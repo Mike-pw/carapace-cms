@@ -42,6 +42,19 @@ The build pulls the content repo into the app repo as an explicit step (a simple
 - **Free to start, pay-as-you-grow, no re-architecture** — same codebase from a personal hobby blog through to real traffic.
 - Should be legitimately runnable by someone else (`git clone` + one command), not just a personal script.
 
+### 2a. Extensibility philosophy
+
+A consistent pattern applies everywhere Carapace touches a vendor/backend choice: **works out of the box with a zero-config default, swappable behind a clean seam for anyone who wants their own.** Concretely, by kind:
+
+- **Already free, no work needed:** LLM/agent choice. MCP is a standard protocol — any MCP-compatible client (Claude, Cursor, others) can call the server the moment it exists. There is no "multi-LLM support" to build; building a real MCP server *is* the multi-LLM support.
+- **Runtime adapter seams (default in-process/local, swappable for a real backend):**
+  - Auth (§5.6): `verifyAuth(request)`, defaults to permissive pass-through, swap in Clerk/NextAuth/BetterAuth/etc. later. Deeper RBAC (roles/scopes per tool) is a real layer to design *on top of* this seam once an actual vendor is plugged in — not designed in the abstract ahead of that.
+  - Assets (§5.7): `public/` + `next/image`, swap in an `uploadAsset(file) → url` adapter (S3/Cloudinary/Vercel Blob) later.
+  - Concurrency (§5.5): in-process mutex/queue, swap in Redis/Vercel KV/Vercel Workflows or equivalent later, same interface either way.
+- **Project-scaffold-time choice, not a runtime seam:** CSS framework (plain CSS by default per the locked-in Phase 1 decision). This is a different *kind* of choice than the above — decided once at project creation (the same moment `create-next-app` itself asks `--tailwind`/`--no-tailwind`), not something a running server swaps between. Belongs to Phase 5's `create-carapace` templatization design, not the live app.
+
+The throughline: build the working default now; build the seam now if it's cheap and already in flight (auth, concurrency); defer the seam's *depth* (RBAC, alternate backends) until an actual second implementation is needed to design against.
+
 ## 3. Non-goals (for v1)
 
 - No concurrent multi-author conflict resolution beyond "branch per author, resolve conflicts like any git conflict."
@@ -147,6 +160,10 @@ That's already sufficient for a normal blog post. **Growth happens by adding pur
 
 Each addition is small, deliberate, and independently reviewable — the base allowlist itself should rarely need to grow past the v1 set.
 
+**Future work: the LLM as a design-system-aware author, not just a prose generator.** Markdown's whole design point is minimizing symbols for a *human* typing by hand — that constraint doesn't bind an LLM at all, so choosing HTML here isn't the "unsafe, harder path" version of Markdown, it's what makes this actually possible. The growth path above already anticipates it (`class` on `code`/`pre`, scoped to known values) — the remaining work, whenever it makes sense to pick up, is two pieces, not a redesign:
+1. Extend the allowlist to permit `class` on specific tags, restricted to an **enumerated set of known values** (not a free-form `class` attribute — that would let the model emit classes that don't exist or do nothing, defeating the point). DOMPurify's `ALLOWED_ATTR` only gates attribute *names*; restricting *values* needs an additional check in `assertValidHtml` (or a DOMPurify hook).
+2. Surface that vocabulary *to* the calling LLM — via MCP tool/resource descriptions (e.g. a `get_style_guide` resource listing available components/classes and what each is for) — so the model knows the grammar before writing, not after being rejected by it.
+
 ### 5.3 Rendering & revalidation (Next.js does the SSG work)
 
 No custom static-site generator is needed — this is exactly what Next.js's ISR is for:
@@ -159,6 +176,8 @@ No custom static-site generator is needed — this is exactly what Next.js's ISR
 
 ### 5.4 MCP server tools (proposed set)
 
+**Transport: Streamable HTTP, not stdio.** stdio ties the server to a single local parent/child process pair with no network boundary — which also means no meaningful place to put auth. Streamable HTTP (MCP's current standard transport for networked servers) is what makes both "runs as a normal local dev server" (`node mcp-server/index.ts`, no different in spirit from `next dev`) and "deployable somewhere real later" (a small persistent Node process — the same "self-hosted Node server" pattern §6 already lists as a hosting option) true at once, without a rewrite to get from one to the other.
+
 | Tool | Purpose |
 |---|---|
 | `list_posts` | List posts (with draft/published status) from the content repo, optionally filtered by branch |
@@ -166,7 +185,8 @@ No custom static-site generator is needed — this is exactly what Next.js's ISR
 | `create_post` | Create a new content file (allowlist-validated), commit it to the content repo |
 | `edit_post` | Update content/metadata of an existing post (allowlist-validated), commit the change |
 | `delete_post` | Remove a post, commit the deletion |
-| `create_branch` | Start a draft branch for a new post or edit, in the content repo |
+| `create_branch` | Start (or resume) the draft branch for a post — see "Per-post draft locking" below |
+| `abandon_draft` | Discard a post's draft branch without publishing, releasing the lock on it |
 | `diff` | Show uncommitted or branch-vs-main changes in the content repo |
 | `publish` | Merge a draft branch into main / open a PR on the content repo, then push |
 | `revalidate` | Trigger Next.js on-demand revalidation (or a Vercel deploy hook) for the affected path(s) |
@@ -175,14 +195,22 @@ No custom static-site generator is needed — this is exactly what Next.js's ISR
 
 Every write tool should **commit as it goes** — one MCP action = one git commit, so history stays meaningful and rollback stays granular. `publish` is the only tool that touches a remote/deploy — everything else can happen fully offline against the local content repo.
 
+**Per-post draft locking, enforced by branch naming convention.** A post's draft branch is always named `draft/<slug>` — the same `<slug>` that names its `slug.html`/`slug.json` pair, so the lock is keyed off the post's existing identity rather than a separate ID scheme. `create_branch(slug)` checks whether `draft/<slug>` already exists (a live git branch, not a separate lock file or database row — state that can't drift out of sync with reality and survives an MCP server restart for free) and fails clearly (naming who holds it and since when, from the branch's last commit author/timestamp) rather than letting a second person start a competing draft on the same post. `publish` merges the branch into main and deletes it, releasing the lock; `abandon_draft` deletes it without merging, so a stale/abandoned draft doesn't permanently lock a post. Direct edits to a slug's `main` copy are blocked the same way while `draft/<slug>` exists, so the two paths (editing main directly vs. editing a draft branch) can't race each other either.
+
+This is a **prevention-first** design, deliberately not an automatic-merge-resolution one: content is prose, and auto-merging two people's simultaneous edits to the same paragraph is far more likely to produce garbage than code is. If a genuine conflict ever does arise anyway (e.g. a branch and main both changed after the branch was cut), the affected tool call fails cleanly with git's own conflict state intact for a human (or the calling agent) to resolve manually using `diff`/`rollback` — no automatic resolution is attempted.
+
+**Author attribution.** Content-op functions accept an optional author identity (name/email), sourced from whatever the auth layer (§5.6) resolves for the caller, and use it as the git commit author. This is what makes "who holds this draft" answerable from git history alone in a multi-user setup, rather than every commit being attributed to one generic bot identity. Falls back to a generic identity when no auth layer is configured (solo/local mode).
+
 ### 5.5 Git as the versioning/collaboration layer, and enforcing MCP as sole writer
 
 - **Solo mode:** commits go straight to main of the content repo, or to short-lived branches if a review step is wanted even solo. Rollback = `git revert`. Preview a draft = push the branch (if a remote exists), let Vercel's git integration on the *app* repo pick up the pulled-in change and build a preview.
 - **Team mode:** `publish` opens a PR on the content repo instead of merging directly; GitHub Actions (or equivalent) runs the allowlist check plus any other scan on the diff before merge; a webhook triggers the app repo's Vercel Deploy Hook once merged.
+- **`publish` mode is a config switch (`PUBLISH_MODE=direct` | `pr`), not two separate code paths built later** — solo and team mode are the same tool, different behavior, decided at deploy time. Defaults to `direct` since `pr` mode isn't functional until the Phase 5 CI/allowlist-scan piece exists to gate the PR, but the switch means turning on team mode later is config, not a rewrite.
 - **Enforcing MCP as the only writer** is done at the repo-permissions level, not just by convention — this is what makes it a real guarantee rather than a house rule:
   - *Local content repo:* run the MCP server under a dedicated service account that owns the repo, with file permissions denying write access to any other local user/account.
   - *Remote content repo (GitHub):* branch protection on `main` requiring PRs and passing status checks, with push access restricted to a single scoped bot token/deploy key that only the MCP server holds — no human token has push access at all.
 - This access control handles "who is allowed to write here." It's a **separate concern** from the allowlist in §5.2, which handles "is this specific content safe to render regardless of who wrote it" — both are needed; neither substitutes for the other.
+- **Soft enforcement now, hard enforcement is on the roadmap (Phase 5), not abandoned.** GitHub branch protection restricts push access by *identity* (a user account or a GitHub App installation), not by which credential authenticated — so a personal fine-grained PAT, however scoped, is still Mike's own identity and can't actually exclude Mike's own account from pushing. Real enforcement needs a separate bot identity. v1 ships **soft enforcement**: the MCP server pushes using its own scoped token (mirroring the read-only Vercel-build token pattern) and every commit carries author attribution (§5.4), so git history alone shows what went through MCP vs. direct — sufficient while there's a single human operator and nothing real to enforce against yet. **Phase 5 roadmap item:** a generic (reusable across any Carapace deployment) GitHub App integration — JWT signing + installation-token refresh — paired with GitHub's **app-manifest flow** so each adopter registers *their own* App for *their own* content repo in essentially one click, with GitHub generating their credentials directly. Explicitly *not* a single shared App owned by one person: that would either require distributing that person's private key to every adopter (a real security hole) or that person running a permanent multi-tenant token-vending service on everyone else's behalf — neither fits "one-click install." Build the generic auth-flow code once; every deployment (including this one) mints its own App instance.
 
 **Concurrency: the MCP server as a single-writer queue.** Git's working directory isn't safe for simultaneous writes — two overlapping `git commit`s (even from the same author firing tool calls in quick succession) throw index-lock errors. Since MCP is already the sole writer (above), it's the natural place to solve this too, rather than treating it as a separate problem:
 
@@ -195,6 +223,7 @@ Every write tool should **commit as it goes** — one MCP action = one git commi
 - **Content-write auth**: gates who can invoke the MCP server's write tools. If a GitHub remote is used for the content repo, this can be sourced directly from GitHub collaborator roles — no separate RBAC system to build.
 - **Site-visitor auth**: not needed for a public blog. If a future need arises (private posts, members-only content), Clerk (or similar) can sit in front of specific routes without affecting the write path at all — it's a Next.js middleware concern, fully decoupled from the MCP/content layer.
 - No auth vendor is required to get a working v1 — both of the above are additive.
+- **MCP server auth is a single pluggable extension point, not a vendor choice made now**: one `verifyAuth(request) → { userId, name, email } | null` function, wired in as HTTP middleware ahead of every tool call. v1 defaults it to a permissive pass-through (solo/local use, no vendor needed). Dropping in Clerk, NextAuth, BetterAuth, or anything else later means replacing that one function's implementation — deliberately not decided now, since the right choice depends on who's actually deploying it, not on anything this spec can know in advance. The resolved identity is what feeds the author-attribution behavior in §5.4.
 
 ### 5.7 Assets
 
@@ -236,23 +265,29 @@ Next.js runs on several hosts; the content/MCP layer is identical regardless of 
 10. Add branch-based drafting and rollback (`git revert`) support.
 
 **Phase 4 — MCP server**
-11. Stand up an MCP server exposing the tools in §5.4, backed by the functions from Phase 3.
-12. Wire `revalidate` to Next.js on-demand revalidation / a Vercel Deploy Hook, triggered after `publish` pushes to the content repo.
-13. Test the full loop from an LLM/agent: "write a post about X" → allowlist check → commit → push (if remote configured) → rebuild triggered → live within moments.
+11. Stand up an MCP server (Streamable HTTP transport, §5.4) exposing the tools in §5.4 plus `abandon_draft`, backed by the functions from Phase 3, extended with per-slug draft locking (`draft/<slug>` branches) and author-attributed commits via the pluggable `verifyAuth` extension point (§5.6).
+12. **Soft** sole-writer enforcement (§5.5): the MCP server pushes with its own scoped token (same pattern as the read-only Vercel-build token) and every commit is author-attributed, so git history shows what went through MCP vs. direct. Hard enforcement (branch protection actually excluding a human account) is deliberately deferred to Phase 5 — a personal token can't achieve that regardless, since GitHub restricts push by identity, not by credential.
+13. Wire `revalidate` to Next.js on-demand revalidation / a Vercel Deploy Hook, triggered after `publish` pushes to the content repo. `publish` itself respects `PUBLISH_MODE` (§5.5): `direct` (push straight to main, the v1 default) or `pr` (open a PR — not functional until Phase 5's CI/allowlist-scan exists to gate it).
+14. Test the full loop from an LLM/agent: "write a post about X" → allowlist check → commit → push (if remote configured) → rebuild triggered → live within moments.
 
 **Phase 5 — Team & polish (pick based on interest)**
-14. Add a GitHub remote to the content repo; PR-based publish + CI allowlist/security scan on the diff.
-15. Source write permissions from GitHub collaborator roles.
-16. Add Pagefind for static search; add a tags/related-posts index.
-17. Add purpose-built components for richer content (embeds, callouts — see §5.2) as the need arises, rather than widening the raw allowlist.
-18. Add pluggable asset adapters (S3/Cloudinary/Vercel Blob) if `public/` + `next/image` stops being enough.
+15. Add a GitHub remote to the content repo; PR-based publish + CI allowlist/security scan on the diff.
+16. **Hard sole-writer enforcement**: a generic (reusable across any Carapace deployment) GitHub App integration — JWT signing + installation-token refresh — paired with GitHub's app-manifest flow so each adopter registers *their own* App for *their own* content repo in essentially one click. Not a single App shared across deployments (§5.5) — build the auth-flow code once, every deployment mints its own App instance. Branch protection on the content repo's main then genuinely excludes even the repo owner's personal account, since push access is scoped to the App installation.
+17. Source write permissions from GitHub collaborator roles.
+18. Add Pagefind for static search; add a tags/related-posts index.
+19. Add purpose-built components for richer content (embeds, callouts — see §5.2) as the need arises, rather than widening the raw allowlist.
+20. Add pluggable asset adapters (S3/Cloudinary/Vercel Blob) if `public/` + `next/image` stops being enough.
+21. The LLM-as-design-system-aware-author extension (§5.2 "Future work"): allowlisted `class` values + surfacing the component vocabulary to the calling model via a style-guide resource.
+22. CSS framework choice as a `create-carapace` scaffolding-time prompt (§2a) — Tailwind/other options alongside the plain-CSS default, decided once at project creation, not a runtime seam.
+23. Targeted revalidation, additive alongside the existing full-rebuild `revalidate` tool (§8): `app/api/revalidate/route.ts` for per-path `revalidatePath`/`revalidateTag`, including Preview/staging support via Vercel-API preview-URL discovery. Both stay available side by side, chosen per call.
+24. **Multiple content types** (authors, categories, etc.), not just `blog`. Not a new paradigm — `content-ops.ts`/`posts.ts` generalize from hardcoded `content/blog/` to a collection-name parameter, so `content/authors/`, `content/categories/`, etc. follow the same `slug.html`+`slug.json` pattern. Relationships (e.g. "posts by this author") are a read-time query concern already supported by the metadata fields (`tags` since Phase 1, an `author` field the same way) — no new infrastructure there. The one real adjustment: draft-lock branch naming becomes `draft/<collection>/<slug>` instead of `draft/<slug>`, since slugs are only unique per collection, not repo-wide. Build when an actual second collection is needed, not before.
 
 ## 8. Open questions to resolve while building
 
 - Exact metadata sidecar format (small JSON/YAML file per post vs. a leading structured comment/meta block) — finalize before wiring up content-reading functions so page components don't need reworking later.
 - Content repo pull mechanism — plain clone/pull script (simpler) vs. git submodule (more "correct" git-native modeling, more ceremony). Recommend starting with the plain script.
-- Revalidation granularity — `revalidatePath` per-post is likely sufficient; decide whether a "rebuild everything" fallback tool is worth keeping for peace of mind.
-- Should `publish` require a confirmation step for a solo author, or is a straight push to main fine? (Branch history is the safety net either way, so likely fine either way — pick based on preference.)
+- ~~Revalidation granularity — `revalidatePath` per-post is likely sufficient; decide whether a "rebuild everything" fallback tool is worth keeping for peace of mind.~~ **Resolved (roadmap item, not this phase):** both capabilities available at once, chosen **per call**, not a deploy-time mode switch like `PUBLISH_MODE` — this is a different shape, since you genuinely want to pick "just this page" vs. "everything" call-by-call (e.g. a single edited post vs. a nav/layout change), not fix one behavior for the whole deployment. `revalidate` (full rebuild via Deploy Hook, v1, shipped) stays; a future `revalidate_path`-style tool (or a `path?` argument on `revalidate` — targeted `revalidatePath`/`revalidateTag` via a new `app/api/revalidate/route.ts`, gated by a shared-secret header) is additive alongside it, for either a draft/preview deployment or production. The genuinely hard part isn't the revalidation call — it's that Production has one fixed, known domain, but a Preview deployment gets a new URL every time, so targeting a *specific* Preview (staging) means first discovering its current URL for a given branch via the Vercel API (a Vercel API token, another credential) before calling that deployment's own revalidate route. Scope that discovery step as its own explicit task when this gets picked up, not an afterthought bundled into the API route itself.
+- ~~Should `publish` require a confirmation step for a solo author, or is a straight push to main fine?~~ **Resolved (Phase 4 design):** no tool-level confirmation handshake — that's the calling agent's job (an LLM should already confirm before invoking something labeled `publish`), not server-side protocol complexity. `PUBLISH_MODE` (direct/pr, §5.5) is the actual solo-vs-team lever.
 - Content repo auth for Vercel builds — a fine-grained GitHub PAT (read-only, single-repo scope) is the v1 mechanism, chosen for low setup friction on a private content repo. Deliberately revisit as a GitHub App + OAuth install flow once this gets templatized (Phase 5) — the PAT is a considered stopgap, not the final answer, since manual token creation doesn't fit the "single-click deploy" goal for other adopters.
 
 ## 9. Known trade-offs and likely gotchas

@@ -4,12 +4,18 @@ import {
   createPost,
   editPost,
   deletePost,
-  createBranch,
+  createDraftBranch,
+  abandonDraft,
   checkoutBranch,
   currentBranch,
   log,
+  diff,
+  publish,
+  preview,
+  revalidate,
   revertCommit,
   revertFile,
+  type PublishMode,
 } from '../lib/content-ops.ts';
 import fs from 'node:fs';
 import type { PostMetadata } from '../lib/posts.ts';
@@ -74,9 +80,15 @@ switch (command) {
     break;
   }
   case 'branch': {
-    const [name] = positional;
-    createBranch(name);
-    console.log(`Created and switched to branch ${name}`);
+    const [slug] = positional;
+    createDraftBranch(slug);
+    console.log(`Created and switched to draft/${slug}`);
+    break;
+  }
+  case 'abandon': {
+    const [slug] = positional;
+    abandonDraft(slug);
+    console.log(`Abandoned draft/${slug}`);
     break;
   }
   case 'checkout': {
@@ -94,6 +106,31 @@ switch (command) {
     console.log(log(slug));
     break;
   }
+  case 'diff': {
+    const [slug] = positional;
+    console.log(diff(slug, flags.against));
+    break;
+  }
+  case 'publish': {
+    const [slug] = positional;
+    const mode = (flags.mode as PublishMode) ?? 'direct';
+    const result = await publish(slug, mode);
+    console.log(`Published ${slug} (${mode})`);
+    if (!result.revalidated) {
+      console.error(`Warning: revalidate failed — ${result.revalidateError}`);
+    }
+    break;
+  }
+  case 'preview': {
+    const [slug] = positional;
+    console.log(JSON.stringify(preview(slug), null, 2));
+    break;
+  }
+  case 'revalidate': {
+    await revalidate();
+    console.log('Revalidated');
+    break;
+  }
   case 'revert-commit': {
     const [hash] = positional;
     revertCommit(hash);
@@ -109,7 +146,7 @@ switch (command) {
   default: {
     console.error(`Unknown command: ${command}`);
     console.error(
-      'Usage: content-cli <list|read|create|edit|delete|branch|checkout|current-branch|log|revert-commit|revert-file> ...',
+      'Usage: content-cli <list|read|create|edit|delete|branch|abandon|checkout|current-branch|log|diff|publish|preview|revalidate|revert-commit|revert-file> ...',
     );
     process.exitCode = 1;
   }

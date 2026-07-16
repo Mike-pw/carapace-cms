@@ -1,0 +1,47 @@
+import express from 'express';
+import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
+import { hostHeaderValidation, localhostHostValidation } from '@modelcontextprotocol/sdk/server/middleware/hostHeaderValidation.js';
+import { registerTools } from './tools.ts';
+import { verifyAuth, toAuthInfo } from './auth.ts';
+
+const PORT = Number(process.env.PORT ?? 3939);
+const ALLOWED_HOSTNAMES = process.env.MCP_ALLOWED_HOSTNAMES?.split(',');
+
+const app = express();
+app.use(express.json());
+app.use(ALLOWED_HOSTNAMES ? hostHeaderValidation(ALLOWED_HOSTNAMES) : localhostHostValidation());
+
+// Stateless: each request gets its own McpServer + transport pair. Simpler to
+// reason about than session-tracked transports, and sufficient since nothing
+// here needs server-initiated notifications between calls — revisit only if
+// that changes.
+app.post('/mcp', async (req, res) => {
+  try {
+    const identity = await verifyAuth(req);
+    if (identity) {
+      (req as express.Request & { auth?: unknown }).auth = toAuthInfo(identity);
+    }
+
+    const server = new McpServer({ name: 'carapace', version: '0.1.0' });
+    registerTools(server);
+
+    const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined });
+    res.on('close', () => {
+      transport.close();
+      server.close();
+    });
+
+    await server.connect(transport);
+    await transport.handleRequest(req, res, req.body);
+  } catch (error) {
+    console.error('MCP request failed:', error);
+    if (!res.headersSent) {
+      res.status(500).json({ error: 'Internal server error' });
+    }
+  }
+});
+
+app.listen(PORT, () => {
+  console.log(`Carapace MCP server listening on http://localhost:${PORT}/mcp`);
+});
