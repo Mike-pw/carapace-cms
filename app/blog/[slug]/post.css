@@ -45,4 +45,23 @@
     border-color: var(--callout-success);
     background: color-mix(in srgb, var(--callout-success) 10%, transparent);
   }
+  .related-posts {
+    margin-top: 3rem;
+    padding-top: 1.5rem;
+    border-top: 1px solid color-mix(in srgb, var(--color-text) 15%, transparent);
+  }
+  .related-posts h2 {
+    font-size: 1.1rem;
+  }
+  .related-posts ul {
+    list-style: none;
+    padding: 0;
+  }
+  .related-posts li {
+    margin-bottom: 0.5rem;
+  }
+  .related-posts time {
+    opacity: 0.6;
+    font-size: 0.9rem;
+  }
 }

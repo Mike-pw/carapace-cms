@@ -52,3 +52,23 @@ export function getPostBySlug(slug: string): Post | null {
   if (post.draft && isProductionEnv()) return null;
   return post;
 }
+
+// Ranked by number of shared tags (most overlap first), tie-broken by most
+// recent. Untagged posts have nothing to relate on, so they get nothing back
+// rather than an arbitrary "recent posts" fallback that isn't actually related.
+export function getRelatedPosts(slug: string, limit = 3): Post[] {
+  const current = getPostBySlug(slug);
+  if (!current?.tags?.length) return [];
+
+  const currentTags = new Set(current.tags);
+  return getAllPosts()
+    .filter((post) => post.slug !== slug)
+    .map((post) => ({
+      post,
+      shared: post.tags?.filter((tag) => currentTags.has(tag)).length ?? 0,
+    }))
+    .filter(({ shared }) => shared > 0)
+    .sort((a, b) => b.shared - a.shared || (a.post.date < b.post.date ? 1 : -1))
+    .slice(0, limit)
+    .map(({ post }) => post);
+}
