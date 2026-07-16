@@ -1,5 +1,7 @@
 import type { Metadata } from 'next';
+import Link from 'next/link';
 import './globals.css';
+import './header.css';
 
 export const metadata: Metadata = {
   title: 'Carapace',
@@ -13,7 +15,12 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" suppressHydrationWarning>
-      <body suppressHydrationWarning>{children}</body>
+      <body suppressHydrationWarning>
+        <header className="site-header">
+          <Link href="/">Carapace</Link>
+        </header>
+        {children}
+      </body>
     </html>
   );
 }
