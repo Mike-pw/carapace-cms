@@ -164,7 +164,9 @@ Each addition is small, deliberate, and independently reviewable — the base al
 1. `class` is allowed, but only on `code`/`pre`, and only from an enumerated set of known values (`ALLOWED_CODE_LANGUAGE_CLASSES`, `lib/sanitize.ts`) — never a free-form `class` attribute, which would let the model emit classes that don't exist or do nothing. DOMPurify's `ALLOWED_ATTR` only gates attribute *names*; a `uponSanitizeAttribute` hook is what actually restricts the *value* per-tag (worth noting for future extensions: the hook alone isn't enough — the attribute name still needs to be in `ALLOWED_ATTR` too, or DOMPurify strips it before the hook gets a say).
 2. That vocabulary is surfaced to the calling LLM via a real MCP resource (`carapace://style-guide`, `mcp-server/resources.ts`) — tags, attributes, allowed classes, and what's rejected, as JSON — so the model can read the grammar before writing, not after being rejected by it.
 
-Next growth step when there's an actual need: purpose-built components (embeds, callouts) rather than widening the raw-tag allowlist further, per the growth philosophy above. Each is its own small addition to this same pattern, not a redesign.
+**Second example shipped the same evening: callouts.** `class` on `blockquote`, from its own enumerated list (`ALLOWED_CALLOUT_CLASSES`: `callout-info`/`callout-warning`/`callout-danger`/`callout-success`), styled distinctly in `app/blog/[slug]/post.css` (colored left border + tinted background per type, light/dark variants via the same `:root` custom-property pattern as the rest of the theme). Cross-tag contamination is rejected — a code-language class on a blockquote (or vice versa) is stripped, not silently accepted — verified directly. The style-guide resource lists both vocabularies.
+
+Next growth step when there's an actual need: embeds (`<YouTubeEmbed id="...">`-style, a real component rather than a raw `<iframe>`) — no enumerated-class trick covers this one, since it needs an actual React component and a way to express "which video" safely, not just a class name. Nothing started on it yet.
 
 ### 5.3 Rendering & revalidation (Next.js does the SSG work)
 

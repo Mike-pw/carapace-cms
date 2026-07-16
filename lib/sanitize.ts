@@ -33,6 +33,16 @@ export const ALLOWED_CODE_LANGUAGE_CLASSES = [
   'language-plaintext',
 ] as const;
 
+// Second example of the same pattern (spec §5.2): callouts/warning boxes as
+// a specific, enumerated set of classes on blockquote — not a generic
+// styled div, and not a free-form class value.
+export const ALLOWED_CALLOUT_CLASSES = [
+  'callout-info',
+  'callout-warning',
+  'callout-danger',
+  'callout-success',
+] as const;
+
 // Allow only http(s):// URLs or schemeless (relative) URLs; reject javascript:,
 // data:, mailto:, vbscript:, etc. This is DOMPurify's documented ALLOWED_URI_REGEXP
 // customization point, narrowed from its own default regex.
@@ -42,8 +52,9 @@ purify.addHook('uponSanitizeAttribute', (node, data) => {
   if (data.attrName !== 'class') return;
   const tag = node.tagName.toLowerCase();
   const allowed =
-    (tag === 'code' || tag === 'pre') &&
-    (ALLOWED_CODE_LANGUAGE_CLASSES as readonly string[]).includes(data.attrValue);
+    ((tag === 'code' || tag === 'pre') &&
+      (ALLOWED_CODE_LANGUAGE_CLASSES as readonly string[]).includes(data.attrValue)) ||
+    (tag === 'blockquote' && (ALLOWED_CALLOUT_CLASSES as readonly string[]).includes(data.attrValue));
   data.keepAttr = allowed;
 });
 

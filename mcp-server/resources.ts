@@ -1,5 +1,10 @@
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import { ALLOWED_TAGS, ALLOWED_ATTR, ALLOWED_CODE_LANGUAGE_CLASSES } from '../lib/sanitize.ts';
+import {
+  ALLOWED_TAGS,
+  ALLOWED_ATTR,
+  ALLOWED_CODE_LANGUAGE_CLASSES,
+  ALLOWED_CALLOUT_CLASSES,
+} from '../lib/sanitize.ts';
 
 /**
  * Surfaces the allowlist vocabulary to the calling LLM (spec §5.2 "Future
@@ -27,10 +32,18 @@ export function registerResources(server: McpServer): void {
               tags: ALLOWED_TAGS,
               attributes: ALLOWED_ATTR,
               classes: {
-                description:
-                  'class is only allowed on code/pre, and only from this exact list — used to mark the language for syntax highlighting.',
-                allowed: ALLOWED_CODE_LANGUAGE_CLASSES,
-                example: '<pre><code class="language-ts">const x = 1;</code></pre>',
+                code_language: {
+                  description:
+                    'class on code/pre, from this exact list — marks the language for syntax highlighting.',
+                  allowed: ALLOWED_CODE_LANGUAGE_CLASSES,
+                  example: '<pre><code class="language-ts">const x = 1;</code></pre>',
+                },
+                callouts: {
+                  description:
+                    'class on blockquote, from this exact list — a styled callout/warning box instead of a plain quote.',
+                  allowed: ALLOWED_CALLOUT_CLASSES,
+                  example: '<blockquote class="callout-warning">Back up your data first.</blockquote>',
+                },
               },
               rejected: [
                 'script',
@@ -39,7 +52,7 @@ export function registerResources(server: McpServer): void {
                 'any on* event handler',
                 'form',
                 'data-* attributes',
-                'class on any tag other than code/pre, or any class value not in the allowed list',
+                'class on any tag other than code/pre/blockquote, or any class value not in that tag\'s allowed list',
               ],
             },
             null,

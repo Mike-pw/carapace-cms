@@ -4,12 +4,22 @@
   --color-accent: #3355ff;
   --font-sans: system-ui, sans-serif;
   --content-width: 42rem;
+
+  --callout-info: #3355ff;
+  --callout-warning: #b45309;
+  --callout-danger: #dc2626;
+  --callout-success: #16a34a;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
     --color-bg: #111214;
     --color-text: #eaeaea;
+
+    --callout-info: #7c9aff;
+    --callout-warning: #f0a828;
+    --callout-danger: #f16565;
+    --callout-success: #4ade80;
   }
 }
 
