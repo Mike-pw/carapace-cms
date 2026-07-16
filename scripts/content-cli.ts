@@ -45,50 +45,51 @@ function metadataFromFlags(flags: Record<string, string>): Partial<PostMetadata>
 
 const [command, ...rest] = process.argv.slice(2);
 const { positional, flags } = parseFlags(rest);
+const collection = flags.collection ?? 'blog';
 
 switch (command) {
   case 'list': {
-    for (const { slug, metadata } of listPosts()) {
+    for (const { slug, metadata } of listPosts(collection)) {
       console.log(`${slug}\t${metadata.title}\t${metadata.date}${metadata.draft ? '\t[draft]' : ''}`);
     }
     break;
   }
   case 'read': {
     const [slug] = positional;
-    console.log(JSON.stringify(readPost(slug), null, 2));
+    console.log(JSON.stringify(readPost(slug, collection), null, 2));
     break;
   }
   case 'create': {
     const [slug] = positional;
     const html = flags.file ? fs.readFileSync(flags.file, 'utf8') : fs.readFileSync(0, 'utf8');
     const metadata = metadataFromFlags(flags) as PostMetadata;
-    createPost(slug, html, metadata);
+    createPost(slug, html, metadata, undefined, collection);
     console.log(`Created ${slug}`);
     break;
   }
   case 'edit': {
     const [slug] = positional;
     const html = flags.file ? fs.readFileSync(flags.file, 'utf8') : undefined;
-    editPost(slug, { html, metadata: metadataFromFlags(flags) });
+    editPost(slug, { html, metadata: metadataFromFlags(flags) }, undefined, collection);
     console.log(`Edited ${slug}`);
     break;
   }
   case 'delete': {
     const [slug] = positional;
-    deletePost(slug);
+    deletePost(slug, undefined, collection);
     console.log(`Deleted ${slug}`);
     break;
   }
   case 'branch': {
     const [slug] = positional;
-    createDraftBranch(slug);
-    console.log(`Created and switched to draft/${slug}`);
+    const branch = createDraftBranch(slug, collection);
+    console.log(`Created and switched to ${branch}`);
     break;
   }
   case 'abandon': {
     const [slug] = positional;
-    abandonDraft(slug);
-    console.log(`Abandoned draft/${slug}`);
+    abandonDraft(slug, collection);
+    console.log(`Abandoned draft/${collection}/${slug}`);
     break;
   }
   case 'checkout': {
@@ -103,18 +104,18 @@ switch (command) {
   }
   case 'log': {
     const [slug] = positional;
-    console.log(log(slug));
+    console.log(log(slug, collection));
     break;
   }
   case 'diff': {
     const [slug] = positional;
-    console.log(diff(slug, flags.against));
+    console.log(diff(slug, flags.against, collection));
     break;
   }
   case 'publish': {
     const [slug] = positional;
     const mode = (flags.mode as PublishMode) ?? 'direct';
-    const result = await publish(slug, mode);
+    const result = await publish(slug, mode, collection);
     console.log(`Published ${slug} (${mode})`);
     if (!result.revalidated) {
       console.error(`Warning: revalidate failed — ${result.revalidateError}`);
@@ -123,7 +124,7 @@ switch (command) {
   }
   case 'preview': {
     const [slug] = positional;
-    console.log(JSON.stringify(preview(slug), null, 2));
+    console.log(JSON.stringify(preview(slug, collection), null, 2));
     break;
   }
   case 'revalidate': {
@@ -139,7 +140,7 @@ switch (command) {
   }
   case 'revert-file': {
     const [slug, hash] = positional;
-    revertFile(slug, hash);
+    revertFile(slug, hash, collection);
     console.log(`Reverted ${slug} to ${hash}`);
     break;
   }

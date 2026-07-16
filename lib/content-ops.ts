@@ -2,10 +2,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { sanitizeHtml } from './sanitize.ts';
-import type { PostMetadata } from './posts.ts';
+import type { EntryMetadata, PostMetadata } from './posts.ts';
+import { CONTENT_REPO_DIR, collectionDir } from './content-paths.ts';
 
-const CONTENT_REPO_DIR = path.join(process.cwd(), 'content');
-const BLOG_DIR = path.join(CONTENT_REPO_DIR, 'blog');
 const SLUG_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 
 export interface AuthorIdentity {
@@ -43,27 +42,28 @@ function assertValidHtml(html: string): void {
   }
 }
 
-function assertValidMetadata(metadata: PostMetadata): void {
+function assertValidMetadata(metadata: EntryMetadata): void {
   if (!metadata.title) throw new ContentValidationError('metadata.title is required');
   if (!/^\d{4}-\d{2}-\d{2}/.test(metadata.date ?? '')) {
     throw new ContentValidationError('metadata.date must be ISO 8601 (e.g. 2026-07-15)');
   }
 }
 
-function htmlPath(slug: string) {
-  return path.join(BLOG_DIR, `${slug}.html`);
+function htmlPath(collection: string, slug: string) {
+  return path.join(collectionDir(collection), `${slug}.html`);
 }
 
-function jsonPath(slug: string) {
-  return path.join(BLOG_DIR, `${slug}.json`);
+function jsonPath(collection: string, slug: string) {
+  return path.join(collectionDir(collection), `${slug}.json`);
 }
 
-function postExists(slug: string): boolean {
-  return fs.existsSync(htmlPath(slug));
+function postExists(collection: string, slug: string): boolean {
+  return fs.existsSync(htmlPath(collection, slug));
 }
 
-function draftBranchName(slug: string): string {
-  return `draft/${slug}`;
+/** `draft/<collection>/<slug>` — collection-qualified because slugs are only unique per collection, not repo-wide. */
+export function draftBranchName(collection: string, slug: string): string {
+  return `draft/${collection}/${slug}`;
 }
 
 function branchExists(name: string): boolean {
@@ -105,40 +105,67 @@ function withPushAuth<T>(fn: () => T): T {
   }
 }
 
-function draftBranchInfo(slug: string): { author: string; date: string } | null {
-  const branch = draftBranchName(slug);
+function hasRemote(name: string): boolean {
+  try {
+    git(['remote', 'get-url', name]);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Pushes local `main` to `origin main`, but only when the working tree is
+ * actually on `main` right now — a draft branch's commits must stay local
+ * until `publish` merges + pushes them. No-ops when there's no remote (solo,
+ * purely-local setups) rather than throwing on every write.
+ */
+function pushIfOnMain(): void {
+  if (currentBranch() !== 'main') return;
+  if (!hasRemote('origin')) return;
+  withPushAuth(() => git(['push', 'origin', 'main']));
+}
+
+function draftBranchInfo(
+  collection: string,
+  slug: string,
+): { author: string; date: string } | null {
+  const branch = draftBranchName(collection, slug);
   if (!branchExists(branch)) return null;
   const [author, date] = git(['log', '-1', '--format=%an <%ae>|%aI', branch]).split('|');
   return { author, date };
 }
 
-function assertSlugEditable(slug: string): void {
-  const branch = draftBranchName(slug);
+function assertSlugEditable(collection: string, slug: string): void {
+  const branch = draftBranchName(collection, slug);
   if (branchExists(branch) && currentBranch() !== branch) {
-    const info = draftBranchInfo(slug)!;
+    const info = draftBranchInfo(collection, slug)!;
     throw new PostLockedError(
       `Post "${slug}" has an active draft on ${branch} (last touched by ${info.author} at ${info.date}). Edit that branch instead, or abandonDraft("${slug}") to release it.`,
     );
   }
 }
 
-export function listPosts(): { slug: string; metadata: PostMetadata }[] {
+export function listPosts(collection = 'blog'): { slug: string; metadata: PostMetadata }[] {
   return fs
-    .readdirSync(BLOG_DIR)
+    .readdirSync(collectionDir(collection))
     .filter((f) => f.endsWith('.html'))
     .map((f) => f.replace(/\.html$/, ''))
     .map((slug) => ({
       slug,
-      metadata: JSON.parse(fs.readFileSync(jsonPath(slug), 'utf8')) as PostMetadata,
+      metadata: JSON.parse(fs.readFileSync(jsonPath(collection, slug), 'utf8')) as PostMetadata,
     }));
 }
 
-export function readPost(slug: string): { html: string; metadata: PostMetadata } {
+export function readPost(
+  slug: string,
+  collection = 'blog',
+): { html: string; metadata: PostMetadata } {
   assertValidSlug(slug);
-  if (!postExists(slug)) throw new PostNotFoundError(`No post with slug "${slug}"`);
+  if (!postExists(collection, slug)) throw new PostNotFoundError(`No post with slug "${slug}"`);
   return {
-    html: fs.readFileSync(htmlPath(slug), 'utf8'),
-    metadata: JSON.parse(fs.readFileSync(jsonPath(slug), 'utf8')) as PostMetadata,
+    html: fs.readFileSync(htmlPath(collection, slug), 'utf8'),
+    metadata: JSON.parse(fs.readFileSync(jsonPath(collection, slug), 'utf8')) as PostMetadata,
   };
 }
 
@@ -147,65 +174,72 @@ export function createPost(
   html: string,
   metadata: PostMetadata,
   author?: AuthorIdentity,
+  collection = 'blog',
 ): void {
   assertValidSlug(slug);
-  if (postExists(slug)) throw new PostExistsError(`Post "${slug}" already exists`);
+  if (postExists(collection, slug)) throw new PostExistsError(`Post "${slug}" already exists`);
   assertValidHtml(html);
   assertValidMetadata(metadata);
 
-  fs.writeFileSync(htmlPath(slug), html);
-  fs.writeFileSync(jsonPath(slug), JSON.stringify(metadata, null, 2) + '\n');
+  fs.writeFileSync(htmlPath(collection, slug), html);
+  fs.writeFileSync(jsonPath(collection, slug), JSON.stringify(metadata, null, 2) + '\n');
 
-  git(['add', `blog/${slug}.html`, `blog/${slug}.json`]);
+  git(['add', `${collection}/${slug}.html`, `${collection}/${slug}.json`]);
   commit(`create post: ${slug}`, author);
+  pushIfOnMain();
 }
 
 export function editPost(
   slug: string,
   updates: { html?: string; metadata?: Partial<PostMetadata> },
   author?: AuthorIdentity,
+  collection = 'blog',
 ): void {
-  assertSlugEditable(slug);
-  const current = readPost(slug);
+  assertSlugEditable(collection, slug);
+  const current = readPost(slug, collection);
   const html = updates.html ?? current.html;
   const metadata = { ...current.metadata, ...updates.metadata };
 
   if (updates.html !== undefined) assertValidHtml(html);
   assertValidMetadata(metadata);
 
-  fs.writeFileSync(htmlPath(slug), html);
-  fs.writeFileSync(jsonPath(slug), JSON.stringify(metadata, null, 2) + '\n');
+  fs.writeFileSync(htmlPath(collection, slug), html);
+  fs.writeFileSync(jsonPath(collection, slug), JSON.stringify(metadata, null, 2) + '\n');
 
-  git(['add', `blog/${slug}.html`, `blog/${slug}.json`]);
+  git(['add', `${collection}/${slug}.html`, `${collection}/${slug}.json`]);
   commit(`edit post: ${slug}`, author);
+  pushIfOnMain();
 }
 
-export function deletePost(slug: string, author?: AuthorIdentity): void {
+export function deletePost(slug: string, author?: AuthorIdentity, collection = 'blog'): void {
   assertValidSlug(slug);
-  assertSlugEditable(slug);
-  if (!postExists(slug)) throw new PostNotFoundError(`No post with slug "${slug}"`);
+  assertSlugEditable(collection, slug);
+  if (!postExists(collection, slug)) throw new PostNotFoundError(`No post with slug "${slug}"`);
 
-  git(['rm', `blog/${slug}.html`, `blog/${slug}.json`]);
+  git(['rm', `${collection}/${slug}.html`, `${collection}/${slug}.json`]);
   commit(`delete post: ${slug}`, author);
+  pushIfOnMain();
 }
 
-/** Starts (or refuses to start a second, competing) draft branch for a post. */
-export function createDraftBranch(slug: string): void {
+/** Starts (or refuses to start a second, competing) draft branch for a post. Returns the branch name. */
+export function createDraftBranch(slug: string, collection = 'blog'): string {
   assertValidSlug(slug);
-  const info = draftBranchInfo(slug);
+  const info = draftBranchInfo(collection, slug);
   if (info) {
     throw new PostLockedError(
-      `Post "${slug}" is already checked out on ${draftBranchName(slug)} (last touched by ${info.author} at ${info.date}). Use that branch, or abandonDraft("${slug}") to release it.`,
+      `Post "${slug}" is already checked out on ${draftBranchName(collection, slug)} (last touched by ${info.author} at ${info.date}). Use that branch, or abandonDraft("${slug}") to release it.`,
     );
   }
   git(['checkout', 'main']);
-  git(['checkout', '-b', draftBranchName(slug)]);
+  const branch = draftBranchName(collection, slug);
+  git(['checkout', '-b', branch]);
+  return branch;
 }
 
 /** Discards a post's draft branch without publishing, releasing the lock on it. */
-export function abandonDraft(slug: string): void {
+export function abandonDraft(slug: string, collection = 'blog'): void {
   assertValidSlug(slug);
-  const branch = draftBranchName(slug);
+  const branch = draftBranchName(collection, slug);
   if (!branchExists(branch)) throw new PostNotFoundError(`No draft branch for "${slug}"`);
   if (currentBranch() === branch) git(['checkout', 'main']);
   git(['branch', '-D', branch]);
@@ -219,29 +253,29 @@ export function currentBranch(): string {
   return git(['branch', '--show-current']);
 }
 
-export function log(slug?: string): string {
+export function log(slug?: string, collection = 'blog'): string {
   const args = ['log', '--oneline'];
   if (slug) {
     assertValidSlug(slug);
-    args.push('--', `blog/${slug}.html`, `blog/${slug}.json`);
+    args.push('--', `${collection}/${slug}.html`, `${collection}/${slug}.json`);
   }
   return git(args);
 }
 
 /** Diffs a post's current working-tree state against a ref (defaults to main). */
-export function diff(slug: string, against = 'main'): string {
+export function diff(slug: string, against = 'main', collection = 'blog'): string {
   assertValidSlug(slug);
-  return git(['diff', against, '--', `blog/${slug}.html`, `blog/${slug}.json`]);
+  return git(['diff', against, '--', `${collection}/${slug}.html`, `${collection}/${slug}.json`]);
 }
 
 export function revertCommit(commitHash: string): void {
   git(['revert', '--no-edit', commitHash]);
 }
 
-export function revertFile(slug: string, commitHash: string): void {
+export function revertFile(slug: string, commitHash: string, collection = 'blog'): void {
   assertValidSlug(slug);
-  if (!postExists(slug)) throw new PostNotFoundError(`No post with slug "${slug}"`);
-  git(['checkout', commitHash, '--', `blog/${slug}.html`, `blog/${slug}.json`]);
+  if (!postExists(collection, slug)) throw new PostNotFoundError(`No post with slug "${slug}"`);
+  git(['checkout', commitHash, '--', `${collection}/${slug}.html`, `${collection}/${slug}.json`]);
   git(['commit', '-m', `revert ${slug} to ${commitHash}`]);
 }
 
@@ -280,9 +314,10 @@ export async function revalidate(): Promise<void> {
 export async function publish(
   slug: string,
   mode: PublishMode = 'direct',
+  collection = 'blog',
 ): Promise<{ revalidated: boolean; revalidateError?: string }> {
   assertValidSlug(slug);
-  const branch = draftBranchName(slug);
+  const branch = draftBranchName(collection, slug);
   if (!branchExists(branch)) {
     throw new PostNotFoundError(`No draft branch for "${slug}" to publish`);
   }
@@ -312,9 +347,9 @@ export async function publish(
 }
 
 /** Pushes a draft branch so the app repo's pre-build pull can find it by name (see scripts/pull-content.mjs). */
-export function preview(slug: string): { branch: string } {
+export function preview(slug: string, collection = 'blog'): { branch: string } {
   assertValidSlug(slug);
-  const branch = draftBranchName(slug);
+  const branch = draftBranchName(collection, slug);
   if (!branchExists(branch)) throw new PostNotFoundError(`No draft branch for "${slug}"`);
   withPushAuth(() => git(['push', '-u', 'origin', branch]));
   return { branch };

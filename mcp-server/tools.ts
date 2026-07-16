@@ -34,10 +34,13 @@ function withLock<T>(fn: () => T): Promise<T> {
 export function registerTools(server: McpServer): void {
   server.registerTool(
     'list_posts',
-    { description: 'List posts (with draft/published status) from the content repo' },
-    async () => {
+    {
+      description: 'List posts (with draft/published status) from the content repo',
+      inputSchema: { collection: z.string().optional() },
+    },
+    async ({ collection }) => {
       try {
-        return ok(contentOps.listPosts());
+        return ok(contentOps.listPosts(collection ?? 'blog'));
       } catch (e) {
         return toolError(e);
       }
@@ -46,10 +49,13 @@ export function registerTools(server: McpServer): void {
 
   server.registerTool(
     'read_post',
-    { description: "Read a post's content and metadata", inputSchema: { slug: z.string() } },
-    async ({ slug }) => {
+    {
+      description: "Read a post's content and metadata",
+      inputSchema: { slug: z.string(), collection: z.string().optional() },
+    },
+    async ({ slug, collection }) => {
       try {
-        return ok(contentOps.readPost(slug));
+        return ok(contentOps.readPost(slug, collection ?? 'blog'));
       } catch (e) {
         return toolError(e);
       }
@@ -67,12 +73,19 @@ export function registerTools(server: McpServer): void {
         date: z.string(),
         draft: z.boolean().optional(),
         tags: z.array(z.string()).optional(),
+        collection: z.string().optional(),
       },
     },
-    async ({ slug, html, title, date, draft, tags }, extra) => {
+    async ({ slug, html, title, date, draft, tags, collection }, extra) => {
       try {
         await withLock(() =>
-          contentOps.createPost(slug, html, { title, date, draft, tags }, authorFrom(extra)),
+          contentOps.createPost(
+            slug,
+            html,
+            { title, date, draft, tags },
+            authorFrom(extra),
+            collection ?? 'blog',
+          ),
         );
         return ok({ created: slug });
       } catch (e) {
@@ -92,12 +105,18 @@ export function registerTools(server: McpServer): void {
         date: z.string().optional(),
         draft: z.boolean().optional(),
         tags: z.array(z.string()).optional(),
+        collection: z.string().optional(),
       },
     },
-    async ({ slug, html, title, date, draft, tags }, extra) => {
+    async ({ slug, html, title, date, draft, tags, collection }, extra) => {
       try {
         await withLock(() =>
-          contentOps.editPost(slug, { html, metadata: { title, date, draft, tags } }, authorFrom(extra)),
+          contentOps.editPost(
+            slug,
+            { html, metadata: { title, date, draft, tags } },
+            authorFrom(extra),
+            collection ?? 'blog',
+          ),
         );
         return ok({ edited: slug });
       } catch (e) {
@@ -108,10 +127,13 @@ export function registerTools(server: McpServer): void {
 
   server.registerTool(
     'delete_post',
-    { description: 'Remove a post, commit the deletion', inputSchema: { slug: z.string() } },
-    async ({ slug }, extra) => {
+    {
+      description: 'Remove a post, commit the deletion',
+      inputSchema: { slug: z.string(), collection: z.string().optional() },
+    },
+    async ({ slug, collection }, extra) => {
       try {
-        await withLock(() => contentOps.deletePost(slug, authorFrom(extra)));
+        await withLock(() => contentOps.deletePost(slug, authorFrom(extra), collection ?? 'blog'));
         return ok({ deleted: slug });
       } catch (e) {
         return toolError(e);
@@ -124,12 +146,12 @@ export function registerTools(server: McpServer): void {
     {
       description:
         'Start (or resume) the draft branch for a post. Fails if another draft is already checked out for this slug — see spec §5.4 "Per-post draft locking".',
-      inputSchema: { slug: z.string() },
+      inputSchema: { slug: z.string(), collection: z.string().optional() },
     },
-    async ({ slug }) => {
+    async ({ slug, collection }) => {
       try {
-        await withLock(() => contentOps.createDraftBranch(slug));
-        return ok({ branch: `draft/${slug}` });
+        const branch = await withLock(() => contentOps.createDraftBranch(slug, collection ?? 'blog'));
+        return ok({ branch });
       } catch (e) {
         return toolError(e);
       }
@@ -140,11 +162,11 @@ export function registerTools(server: McpServer): void {
     'abandon_draft',
     {
       description: "Discard a post's draft branch without publishing, releasing the lock on it",
-      inputSchema: { slug: z.string() },
+      inputSchema: { slug: z.string(), collection: z.string().optional() },
     },
-    async ({ slug }) => {
+    async ({ slug, collection }) => {
       try {
-        await withLock(() => contentOps.abandonDraft(slug));
+        await withLock(() => contentOps.abandonDraft(slug, collection ?? 'blog'));
         return ok({ abandoned: slug });
       } catch (e) {
         return toolError(e);
@@ -156,11 +178,11 @@ export function registerTools(server: McpServer): void {
     'diff',
     {
       description: "Show a post's draft-branch changes against main (or another ref)",
-      inputSchema: { slug: z.string(), against: z.string().optional() },
+      inputSchema: { slug: z.string(), against: z.string().optional(), collection: z.string().optional() },
     },
-    async ({ slug, against }) => {
+    async ({ slug, against, collection }) => {
       try {
-        return ok({ diff: contentOps.diff(slug, against) });
+        return ok({ diff: contentOps.diff(slug, against, collection ?? 'blog') });
       } catch (e) {
         return toolError(e);
       }
@@ -172,12 +194,12 @@ export function registerTools(server: McpServer): void {
     {
       description:
         "Merge a post's draft branch into main, push, and trigger a rebuild. Mode (direct/pr) is set by the PUBLISH_MODE env var, not per-call.",
-      inputSchema: { slug: z.string() },
+      inputSchema: { slug: z.string(), collection: z.string().optional() },
     },
-    async ({ slug }) => {
+    async ({ slug, collection }) => {
       try {
         const mode: PublishMode = process.env.PUBLISH_MODE === 'pr' ? 'pr' : 'direct';
-        const result = await withLock(() => contentOps.publish(slug, mode));
+        const result = await withLock(() => contentOps.publish(slug, mode, collection ?? 'blog'));
         return ok({ published: slug, mode, ...result });
       } catch (e) {
         return toolError(e);
@@ -189,11 +211,11 @@ export function registerTools(server: McpServer): void {
     'preview',
     {
       description: "Push a post's draft branch so a Vercel Preview build can pick it up by branch name",
-      inputSchema: { slug: z.string() },
+      inputSchema: { slug: z.string(), collection: z.string().optional() },
     },
-    async ({ slug }) => {
+    async ({ slug, collection }) => {
       try {
-        const result = await withLock(() => contentOps.preview(slug));
+        const result = await withLock(() => contentOps.preview(slug, collection ?? 'blog'));
         return ok(result);
       } catch (e) {
         return toolError(e);
@@ -219,12 +241,12 @@ export function registerTools(server: McpServer): void {
     {
       description:
         'Revert to a previous commit — pass slug to revert just that post, omit it to revert a whole commit repo-wide',
-      inputSchema: { commitHash: z.string(), slug: z.string().optional() },
+      inputSchema: { commitHash: z.string(), slug: z.string().optional(), collection: z.string().optional() },
     },
-    async ({ commitHash, slug }) => {
+    async ({ commitHash, slug, collection }) => {
       try {
         await withLock(() =>
-          slug ? contentOps.revertFile(slug, commitHash) : contentOps.revertCommit(commitHash),
+          slug ? contentOps.revertFile(slug, commitHash, collection ?? 'blog') : contentOps.revertCommit(commitHash),
         );
         return ok({ reverted: slug ?? 'commit', commitHash });
       } catch (e) {

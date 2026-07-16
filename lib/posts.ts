@@ -1,12 +1,14 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { sanitizeHtml } from './sanitize.ts';
+import { collectionDir } from './content-paths.ts';
 
-const CONTENT_DIR = path.join(process.cwd(), 'content', 'blog');
-
-export interface PostMetadata {
+export interface EntryMetadata {
   title: string;
   date: string; // ISO 8601
+}
+
+export interface PostMetadata extends EntryMetadata {
   draft?: boolean;
   tags?: string[];
 }
@@ -25,30 +27,31 @@ function isProductionEnv(): boolean {
     : process.env.NODE_ENV === 'production';
 }
 
-function getAllSlugs(): string[] {
+function getAllSlugs(collection: string): string[] {
   return fs
-    .readdirSync(CONTENT_DIR)
+    .readdirSync(collectionDir(collection))
     .filter((f) => f.endsWith('.html'))
     .map((f) => f.replace(/\.html$/, ''));
 }
 
-function readPost(slug: string): Post {
-  const rawHtml = fs.readFileSync(path.join(CONTENT_DIR, `${slug}.html`), 'utf8');
+function readPost(slug: string, collection: string): Post {
+  const dir = collectionDir(collection);
+  const rawHtml = fs.readFileSync(path.join(dir, `${slug}.html`), 'utf8');
   const metadata = JSON.parse(
-    fs.readFileSync(path.join(CONTENT_DIR, `${slug}.json`), 'utf8'),
+    fs.readFileSync(path.join(dir, `${slug}.json`), 'utf8'),
   ) as PostMetadata;
   return { slug, ...metadata, html: sanitizeHtml(rawHtml) };
 }
 
-export function getAllPosts(): Post[] {
-  const posts = getAllSlugs().map(readPost);
+export function getAllPosts(collection = 'blog'): Post[] {
+  const posts = getAllSlugs(collection).map((slug) => readPost(slug, collection));
   const visible = isProductionEnv() ? posts.filter((p) => !p.draft) : posts;
   return visible.sort((a, b) => (a.date < b.date ? 1 : -1));
 }
 
-export function getPostBySlug(slug: string): Post | null {
-  if (!getAllSlugs().includes(slug)) return null;
-  const post = readPost(slug);
+export function getPostBySlug(slug: string, collection = 'blog'): Post | null {
+  if (!getAllSlugs(collection).includes(slug)) return null;
+  const post = readPost(slug, collection);
   if (post.draft && isProductionEnv()) return null;
   return post;
 }
@@ -56,12 +59,12 @@ export function getPostBySlug(slug: string): Post | null {
 // Ranked by number of shared tags (most overlap first), tie-broken by most
 // recent. Untagged posts have nothing to relate on, so they get nothing back
 // rather than an arbitrary "recent posts" fallback that isn't actually related.
-export function getRelatedPosts(slug: string, limit = 3): Post[] {
-  const current = getPostBySlug(slug);
+export function getRelatedPosts(slug: string, limit = 3, collection = 'blog'): Post[] {
+  const current = getPostBySlug(slug, collection);
   if (!current?.tags?.length) return [];
 
   const currentTags = new Set(current.tags);
-  return getAllPosts()
+  return getAllPosts(collection)
     .filter((post) => post.slug !== slug)
     .map((post) => ({
       post,

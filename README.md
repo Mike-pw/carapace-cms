@@ -48,7 +48,8 @@ branches, publish, rollback — all allowlist-validated, all git-committed):
 ### Per-post draft locking
 
 Starting a draft (`create_branch`/`pnpm content branch <slug>`) checks out a
-`draft/<slug>` branch and refuses a second concurrent draft on the same post
+`draft/<collection>/<slug>` branch (`collection` defaults to `blog`) and
+refuses a second concurrent draft on the same post
 — it fails with who already holds it and since when. `publish` merges and
 deletes the branch (releasing the lock); `abandon_draft` releases it without
 publishing. See spec §5.4 for the full reasoning (prevention over
