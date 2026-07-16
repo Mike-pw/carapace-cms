@@ -1,4 +1,4 @@
-# Project: NoBody — a git-native, MCP-driven blog, no headless-CMS layer
+# Project: Carapace — a git-native, MCP-driven blog, no headless-CMS layer
 
 ## 1. Vision
 
@@ -229,6 +229,7 @@ This is a **prevention-first** design, deliberately not an automatic-merge-resol
 - **Site-visitor auth**: not needed for a public blog. If a future need arises (private posts, members-only content), Clerk (or similar) can sit in front of specific routes without affecting the write path at all — it's a Next.js middleware concern, fully decoupled from the MCP/content layer.
 - No auth vendor is required to get a working v1 — both of the above are additive.
 - **MCP server auth is a single pluggable extension point, not a vendor choice made now**: one `verifyAuth(request) → { userId, name, email } | null` function, wired in as HTTP middleware ahead of every tool call. v1 defaults it to a permissive pass-through (solo/local use, no vendor needed). Dropping in Clerk, NextAuth, BetterAuth, or anything else later means replacing that one function's implementation — deliberately not decided now, since the right choice depends on who's actually deploying it, not on anything this spec can know in advance. The resolved identity is what feeds the author-attribution behavior in §5.4.
+- **Hard rule while `verifyAuth` is still the permissive pass-through default: don't expose the MCP server beyond localhost/a private network.** The pass-through means anyone who can reach the server's HTTP endpoint can call every write tool, unauthenticated — a reasonable v1 default specifically *because* it's assumed to be localhost-only (host-header validation, §5.4, guards DNS rebinding, not this). Streamable HTTP being a real network transport rather than stdio makes this a live risk the moment the server is reachable from anywhere else, not a theoretical one — wire in a real `verifyAuth` implementation first if that ever changes.
 
 ### 5.7 Assets
 
@@ -289,8 +290,8 @@ Next.js runs on several hosts; the content/MCP layer is identical regardless of 
 
 ## 8. Open questions to resolve while building
 
-- Exact metadata sidecar format (small JSON/YAML file per post vs. a leading structured comment/meta block) — finalize before wiring up content-reading functions so page components don't need reworking later.
-- Content repo pull mechanism — plain clone/pull script (simpler) vs. git submodule (more "correct" git-native modeling, more ceremony). Recommend starting with the plain script.
+- ~~Exact metadata sidecar format (small JSON/YAML file per post vs. a leading structured comment/meta block) — finalize before wiring up content-reading functions so page components don't need reworking later.~~ **Resolved (Phase 1, shipped):** JSON sidecar, `slug.json` alongside `slug.html` — see the tool table in §5.4 and `lib/posts.ts`.
+- ~~Content repo pull mechanism — plain clone/pull script (simpler) vs. git submodule (more "correct" git-native modeling, more ceremony). Recommend starting with the plain script.~~ **Resolved (Phase 2, shipped):** plain script, `scripts/pull-content.mjs`.
 - ~~Revalidation granularity — `revalidatePath` per-post is likely sufficient; decide whether a "rebuild everything" fallback tool is worth keeping for peace of mind.~~ **Resolved (roadmap item, not this phase):** both capabilities available at once, chosen **per call**, not a deploy-time mode switch like `PUBLISH_MODE` — this is a different shape, since you genuinely want to pick "just this page" vs. "everything" call-by-call (e.g. a single edited post vs. a nav/layout change), not fix one behavior for the whole deployment. `revalidate` (full rebuild via Deploy Hook, v1, shipped) stays; a future `revalidate_path`-style tool (or a `path?` argument on `revalidate` — targeted `revalidatePath`/`revalidateTag` via a new `app/api/revalidate/route.ts`, gated by a shared-secret header) is additive alongside it, for either a draft/preview deployment or production. The genuinely hard part isn't the revalidation call — it's that Production has one fixed, known domain, but a Preview deployment gets a new URL every time, so targeting a *specific* Preview (staging) means first discovering its current URL for a given branch via the Vercel API (a Vercel API token, another credential) before calling that deployment's own revalidate route. Scope that discovery step as its own explicit task when this gets picked up, not an afterthought bundled into the API route itself.
 - ~~Should `publish` require a confirmation step for a solo author, or is a straight push to main fine?~~ **Resolved (Phase 4 design):** no tool-level confirmation handshake — that's the calling agent's job (an LLM should already confirm before invoking something labeled `publish`), not server-side protocol complexity. `PUBLISH_MODE` (direct/pr, §5.5) is the actual solo-vs-team lever.
 - Content repo auth for Vercel builds — a fine-grained GitHub PAT (read-only, single-repo scope) is the v1 mechanism, chosen for low setup friction on a private content repo. Deliberately revisit as a GitHub App + OAuth install flow once this gets templatized (Phase 5) — the PAT is a considered stopgap, not the final answer, since manual token creation doesn't fit the "single-click deploy" goal for other adopters.
@@ -314,10 +315,13 @@ No architecture here is free — this section consolidates the trade-offs alread
 
 ## 10. Success criteria for v1
 
-- A working blog runnable via `git clone` (both repos) + a single setup command, deployed to Vercel.
+**Met, verified live (Phase 1–4):**
+- A working blog runnable via `git clone` (both repos) + `pnpm install && pnpm dev`, deployed to Vercel. (Not yet a single fully-automated setup command for a *new* adopter — that's the Phase 5 templatization goal specifically, not this deployment's state.)
 - Creating, editing, and publishing a post is fully achievable through MCP tool calls with no manual file editing or admin UI.
-- MCP is verifiably the only writer to the content repo — enforced by repo/file permissions, not just convention.
 - All stored content passes the HTML allowlist, checked at both write time and render time.
 - No API layer or CMS process exists between content and the live site — Next.js reads content directly.
 - Site stays live and reachable at a custom domain regardless of whether the author's own machine is running.
 - Free-tier hosting sufficient at hobby-blog scale, with a documented, re-architecture-free path to paid tiers if traffic grows.
+
+**Not yet true — explicit Phase 5 deliverable, not a background assumption:**
+- "MCP is verifiably the only writer to the content repo, enforced by repo/file permissions, not just convention." As of Phase 4 this is **soft enforcement only** (§5.5): the repo owner's own personal git credentials can still push directly to the content repo's main today, bypassing MCP entirely, and GitHub branch protection can't stop that yet — it restricts by identity, not by which credential authenticated, and a personal account's own PAT is still that same personal identity no matter how it's scoped. Real enforcement needs the Phase 5 GitHub App work (item 16). Don't treat this bullet as satisfied until that ships.
