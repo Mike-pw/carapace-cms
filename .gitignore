@@ -17,6 +17,9 @@
 /.next/
 /out/
 
+# content repo, pulled in by scripts/pull-content.mjs before build/dev
+/content/
+
 # production
 /build
 
