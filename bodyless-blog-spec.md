@@ -253,6 +253,7 @@ Next.js runs on several hosts; the content/MCP layer is identical regardless of 
 - Content repo pull mechanism — plain clone/pull script (simpler) vs. git submodule (more "correct" git-native modeling, more ceremony). Recommend starting with the plain script.
 - Revalidation granularity — `revalidatePath` per-post is likely sufficient; decide whether a "rebuild everything" fallback tool is worth keeping for peace of mind.
 - Should `publish` require a confirmation step for a solo author, or is a straight push to main fine? (Branch history is the safety net either way, so likely fine either way — pick based on preference.)
+- Content repo auth for Vercel builds — a fine-grained GitHub PAT (read-only, single-repo scope) is the v1 mechanism, chosen for low setup friction on a private content repo. Deliberately revisit as a GitHub App + OAuth install flow once this gets templatized (Phase 5) — the PAT is a considered stopgap, not the final answer, since manual token creation doesn't fit the "single-click deploy" goal for other adopters.
 
 ## 9. Known trade-offs and likely gotchas
 
