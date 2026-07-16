@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { sanitizeHtml } from './sanitize';
+import { sanitizeHtml } from './sanitize.ts';
 
 const CONTENT_DIR = path.join(process.cwd(), 'content', 'blog');
 
