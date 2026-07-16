@@ -4,7 +4,7 @@ Carapace is a git-native blog with no headless CMS and no API layer between
 content and site. Posts are pre-sanitized HTML + JSON metadata sidecars,
 living in a separate content repo, pulled in and read straight from disk at
 build time. An MCP server is the only writer to that content repo — see
-`bodyless-blog-spec.md` for the full design and build phases.
+`carapace-spec.md` for the full design and build phases.
 
 ## Getting started
 
