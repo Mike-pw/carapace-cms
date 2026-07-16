@@ -18,7 +18,7 @@ import {
   type PublishMode,
 } from '../lib/content-ops.ts';
 import fs from 'node:fs';
-import type { PostMetadata } from '../lib/posts.ts';
+import type { PostFrontmatter } from '../lib/posts.ts';
 
 function parseFlags(args: string[]): { positional: string[]; flags: Record<string, string> } {
   const positional: string[] = [];
@@ -34,13 +34,13 @@ function parseFlags(args: string[]): { positional: string[]; flags: Record<strin
   return { positional, flags };
 }
 
-function metadataFromFlags(flags: Record<string, string>): Partial<PostMetadata> {
-  const metadata: Partial<PostMetadata> = {};
-  if (flags.title !== undefined) metadata.title = flags.title;
-  if (flags.date !== undefined) metadata.date = flags.date;
-  if (flags.draft !== undefined) metadata.draft = flags.draft === 'true';
-  if (flags.tags !== undefined) metadata.tags = flags.tags.split(',');
-  return metadata;
+function frontmatterFromFlags(flags: Record<string, string>): Partial<PostFrontmatter> {
+  const frontmatter: Partial<PostFrontmatter> = {};
+  if (flags.title !== undefined) frontmatter.title = flags.title;
+  if (flags.date !== undefined) frontmatter.date = flags.date;
+  if (flags.draft !== undefined) frontmatter.draft = flags.draft === 'true';
+  if (flags.tags !== undefined) frontmatter.tags = flags.tags.split(',');
+  return frontmatter;
 }
 
 const [command, ...rest] = process.argv.slice(2);
@@ -49,8 +49,8 @@ const collection = flags.collection ?? 'blog';
 
 switch (command) {
   case 'list': {
-    for (const { slug, metadata } of listPosts(collection)) {
-      console.log(`${slug}\t${metadata.title}\t${metadata.date}${metadata.draft ? '\t[draft]' : ''}`);
+    for (const { slug, frontmatter } of listPosts(collection)) {
+      console.log(`${slug}\t${frontmatter.title}\t${frontmatter.date}${frontmatter.draft ? '\t[draft]' : ''}`);
     }
     break;
   }
@@ -62,15 +62,15 @@ switch (command) {
   case 'create': {
     const [slug] = positional;
     const html = flags.file ? fs.readFileSync(flags.file, 'utf8') : fs.readFileSync(0, 'utf8');
-    const metadata = metadataFromFlags(flags) as PostMetadata;
-    createPost(slug, html, metadata, undefined, collection);
+    const frontmatter = frontmatterFromFlags(flags) as PostFrontmatter;
+    createPost(slug, html, frontmatter, undefined, collection);
     console.log(`Created ${slug}`);
     break;
   }
   case 'edit': {
     const [slug] = positional;
     const html = flags.file ? fs.readFileSync(flags.file, 'utf8') : undefined;
-    editPost(slug, { html, metadata: metadataFromFlags(flags) }, undefined, collection);
+    editPost(slug, { html, frontmatter: frontmatterFromFlags(flags) }, undefined, collection);
     console.log(`Edited ${slug}`);
     break;
   }

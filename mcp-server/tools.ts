@@ -50,7 +50,7 @@ export function registerTools(server: McpServer): void {
   server.registerTool(
     'read_post',
     {
-      description: "Read a post's content and metadata",
+      description: "Read a post's content and frontmatter",
       inputSchema: { slug: z.string(), collection: z.string().optional() },
     },
     async ({ slug, collection }) => {
@@ -97,7 +97,7 @@ export function registerTools(server: McpServer): void {
   server.registerTool(
     'edit_post',
     {
-      description: 'Update content/metadata of an existing post (allowlist-validated), commit the change',
+      description: 'Update content/frontmatter of an existing post (allowlist-validated), commit the change',
       inputSchema: {
         slug: z.string(),
         html: z.string().optional(),
@@ -113,7 +113,7 @@ export function registerTools(server: McpServer): void {
         await withLock(() =>
           contentOps.editPost(
             slug,
-            { html, metadata: { title, date, draft, tags } },
+            { html, frontmatter: { title, date, draft, tags } },
             authorFrom(extra),
             collection ?? 'blog',
           ),

@@ -132,12 +132,13 @@ Where two options are close on features, pick the one that scores higher here, e
 ### 5.1 Content model
 
 - `content/blog/*.html` (in the **content repo**) holds posts; `app/blog/[slug]/page.tsx` (in the **app repo**) reads from the pulled-in copy — standard Next.js App Router file-based routing, unchanged from prior experience with the framework.
-- Frontmatter-equivalent metadata is stored as a small JSON/YAML sidecar or a leading `<meta>`-style block per file (finalize exact shape in Phase 1 — see §8):
+- **Frontmatter** (renamed from "metadata" on 2026-07-17 — see below) is stored as a small JSON/YAML sidecar or a leading `<meta>`-style block per file (finalize exact shape in Phase 1 — see §8):
   ```
   title, date, draft, tags
   ```
 - Content reading is a plain function (`getPostBySlug`, `getAllPosts`) that reads from the filesystem — no runtime DB or API, same pattern used by Contentlayer/Tina-style tools, just applied to allowlisted HTML instead of Markdown. `generateStaticParams` drives which slugs get built; `draft: true` posts are filtered out of production builds and only visible via preview.
-- Drafts live either as `draft: true` metadata, on a non-main branch of the content repo, or both — same filtering logic handles either.
+- Drafts live either as `draft: true` in the frontmatter, on a non-main branch of the content repo, or both — same filtering logic handles either.
+- **Naming: "frontmatter," not "metadata."** Renamed throughout the codebase (`PostMetadata`/`EntryMetadata` → `PostFrontmatter`/`EntryFrontmatter`, the `metadata` key in `list_posts`/`read_post`/`edit_post` → `frontmatter`) on 2026-07-17. Two reasons, both practical rather than stylistic: (1) "metadata" collides with what most readers actually mean by the word — SEO meta tags — which gets worse once real SEO fields exist (`title` is *already* ambiguous, since it's simultaneously frontmatter and a literal SEO field); (2) Next.js itself already owns the term `Metadata` (`import type { Metadata } from 'next'`, `generateMetadata()`, both already in use in `app/layout.tsx` and `app/blog/[slug]/page.tsx`) — reusing that name for something unrelated works against Carapace's own goal of feeling native to the Next.js/Vercel ecosystem, not bolted-on. "Frontmatter" is the established term for exactly this concept in the wider static-site-generator world (Jekyll/Hugo/Astro/Contentlayer), so it costs newcomers nothing to learn. **Forward-looking implication for real SEO metadata, when it gets built:** it should flow through Next's own `generateMetadata()` export (the stub already in `app/blog/[slug]/page.tsx` today just returns `{ title: post.title }`) rather than being invented as a Carapace-specific mechanism — and any SEO-specific frontmatter fields (description, OG image, canonical URL) should nest under something like `frontmatter.seo` rather than sitting flat alongside `title`/`date`/`tags`, so the two concerns stay visually distinct even though both are technically "frontmatter."
 
 ### 5.2 The HTML allowlist (the core safety mechanism)
 
@@ -188,9 +189,9 @@ No custom static-site generator is needed — this is exactly what Next.js's ISR
 | Tool | Purpose |
 |---|---|
 | `list_posts` | List posts (with draft/published status) from the content repo, optionally filtered by branch |
-| `read_post` | Read a post's content + metadata |
+| `read_post` | Read a post's content + frontmatter |
 | `create_post` | Create a new content file (allowlist-validated), commit it to the content repo |
-| `edit_post` | Update content/metadata of an existing post (allowlist-validated), commit the change |
+| `edit_post` | Update content/frontmatter of an existing post (allowlist-validated), commit the change |
 | `delete_post` | Remove a post, commit the deletion |
 | `create_branch` | Start (or resume) the draft branch for a post — see "Per-post draft locking" below |
 | `abandon_draft` | Discard a post's draft branch without publishing, releasing the lock on it |

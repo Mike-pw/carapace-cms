@@ -3,17 +3,17 @@ import path from 'node:path';
 import { sanitizeHtml } from './sanitize.ts';
 import { collectionDir } from './content-paths.ts';
 
-export interface EntryMetadata {
+export interface EntryFrontmatter {
   title: string;
   date: string; // ISO 8601
 }
 
-export interface PostMetadata extends EntryMetadata {
+export interface PostFrontmatter extends EntryFrontmatter {
   draft?: boolean;
   tags?: string[];
 }
 
-export interface Post extends PostMetadata {
+export interface Post extends PostFrontmatter {
   slug: string;
   html: string; // already sanitized
 }
@@ -37,10 +37,10 @@ function getAllSlugs(collection: string): string[] {
 function readPost(slug: string, collection: string): Post {
   const dir = collectionDir(collection);
   const rawHtml = fs.readFileSync(path.join(dir, `${slug}.html`), 'utf8');
-  const metadata = JSON.parse(
+  const frontmatter = JSON.parse(
     fs.readFileSync(path.join(dir, `${slug}.json`), 'utf8'),
-  ) as PostMetadata;
-  return { slug, ...metadata, html: sanitizeHtml(rawHtml) };
+  ) as PostFrontmatter;
+  return { slug, ...frontmatter, html: sanitizeHtml(rawHtml) };
 }
 
 export function getAllPosts(collection = 'blog'): Post[] {

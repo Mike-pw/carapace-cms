@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { sanitizeHtml } from './sanitize.ts';
-import type { EntryMetadata, PostMetadata } from './posts.ts';
+import type { EntryFrontmatter, PostFrontmatter } from './posts.ts';
 import { CONTENT_REPO_DIR, collectionDir } from './content-paths.ts';
 
 const SLUG_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/;
@@ -42,10 +42,10 @@ function assertValidHtml(html: string): void {
   }
 }
 
-function assertValidMetadata(metadata: EntryMetadata): void {
-  if (!metadata.title) throw new ContentValidationError('metadata.title is required');
-  if (!/^\d{4}-\d{2}-\d{2}/.test(metadata.date ?? '')) {
-    throw new ContentValidationError('metadata.date must be ISO 8601 (e.g. 2026-07-15)');
+function assertValidFrontmatter(frontmatter: EntryFrontmatter): void {
+  if (!frontmatter.title) throw new ContentValidationError('frontmatter.title is required');
+  if (!/^\d{4}-\d{2}-\d{2}/.test(frontmatter.date ?? '')) {
+    throw new ContentValidationError('frontmatter.date must be ISO 8601 (e.g. 2026-07-15)');
   }
 }
 
@@ -146,43 +146,43 @@ function assertSlugEditable(collection: string, slug: string): void {
   }
 }
 
-export function listPosts(collection = 'blog'): { slug: string; metadata: PostMetadata }[] {
+export function listPosts(collection = 'blog'): { slug: string; frontmatter: PostFrontmatter }[] {
   return fs
     .readdirSync(collectionDir(collection))
     .filter((f) => f.endsWith('.html'))
     .map((f) => f.replace(/\.html$/, ''))
     .map((slug) => ({
       slug,
-      metadata: JSON.parse(fs.readFileSync(jsonPath(collection, slug), 'utf8')) as PostMetadata,
+      frontmatter: JSON.parse(fs.readFileSync(jsonPath(collection, slug), 'utf8')) as PostFrontmatter,
     }));
 }
 
 export function readPost(
   slug: string,
   collection = 'blog',
-): { html: string; metadata: PostMetadata } {
+): { html: string; frontmatter: PostFrontmatter } {
   assertValidSlug(slug);
   if (!postExists(collection, slug)) throw new PostNotFoundError(`No post with slug "${slug}"`);
   return {
     html: fs.readFileSync(htmlPath(collection, slug), 'utf8'),
-    metadata: JSON.parse(fs.readFileSync(jsonPath(collection, slug), 'utf8')) as PostMetadata,
+    frontmatter: JSON.parse(fs.readFileSync(jsonPath(collection, slug), 'utf8')) as PostFrontmatter,
   };
 }
 
 export function createPost(
   slug: string,
   html: string,
-  metadata: PostMetadata,
+  frontmatter: PostFrontmatter,
   author?: AuthorIdentity,
   collection = 'blog',
 ): void {
   assertValidSlug(slug);
   if (postExists(collection, slug)) throw new PostExistsError(`Post "${slug}" already exists`);
   assertValidHtml(html);
-  assertValidMetadata(metadata);
+  assertValidFrontmatter(frontmatter);
 
   fs.writeFileSync(htmlPath(collection, slug), html);
-  fs.writeFileSync(jsonPath(collection, slug), JSON.stringify(metadata, null, 2) + '\n');
+  fs.writeFileSync(jsonPath(collection, slug), JSON.stringify(frontmatter, null, 2) + '\n');
 
   git(['add', `${collection}/${slug}.html`, `${collection}/${slug}.json`]);
   commit(`create post: ${slug}`, author);
@@ -191,27 +191,27 @@ export function createPost(
 
 export function editPost(
   slug: string,
-  updates: { html?: string; metadata?: Partial<PostMetadata> },
+  updates: { html?: string; frontmatter?: Partial<PostFrontmatter> },
   author?: AuthorIdentity,
   collection = 'blog',
 ): void {
   assertSlugEditable(collection, slug);
   const current = readPost(slug, collection);
   const html = updates.html ?? current.html;
-  // Only merge in metadata fields that were actually provided — a plain
+  // Only merge in frontmatter fields that were actually provided — a plain
   // spread would let an omitted field (present in the object as `undefined`,
   // e.g. from the MCP tool handler always passing all four keys) silently
   // clobber the existing value instead of leaving it untouched.
-  const providedMetadata = Object.fromEntries(
-    Object.entries(updates.metadata ?? {}).filter(([, value]) => value !== undefined),
+  const providedFrontmatter = Object.fromEntries(
+    Object.entries(updates.frontmatter ?? {}).filter(([, value]) => value !== undefined),
   );
-  const metadata = { ...current.metadata, ...providedMetadata };
+  const frontmatter = { ...current.frontmatter, ...providedFrontmatter };
 
   if (updates.html !== undefined) assertValidHtml(html);
-  assertValidMetadata(metadata);
+  assertValidFrontmatter(frontmatter);
 
   fs.writeFileSync(htmlPath(collection, slug), html);
-  fs.writeFileSync(jsonPath(collection, slug), JSON.stringify(metadata, null, 2) + '\n');
+  fs.writeFileSync(jsonPath(collection, slug), JSON.stringify(frontmatter, null, 2) + '\n');
 
   git(['add', `${collection}/${slug}.html`, `${collection}/${slug}.json`]);
   commit(`edit post: ${slug}`, author);

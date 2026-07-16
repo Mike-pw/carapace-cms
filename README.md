@@ -1,7 +1,7 @@
 # Carapace
 
 Carapace is a git-native blog with no headless CMS and no API layer between
-content and site. Posts are pre-sanitized HTML + JSON metadata sidecars,
+content and site. Posts are pre-sanitized HTML + JSON frontmatter sidecars,
 living in a separate content repo, pulled in and read straight from disk at
 build time. An MCP server is the only writer to that content repo — see
 `carapace-spec.md` for the full design and build phases.
@@ -25,7 +25,7 @@ and is not committed here. `scripts/pull-content.mjs` clones or pulls it into
 Each post is a pair of files in `content/blog/`:
 
 - `slug.html` — sanitized on every read via `lib/sanitize.ts` (DOMPurify + jsdom)
-- `slug.json` — metadata: `title`, `date`, optional `draft`, optional `tags`
+- `slug.json` — frontmatter: `title`, `date`, optional `draft`, optional `tags`
 
 Posts with `"draft": true` are visible in development but excluded from
 production builds and 404 at their URL in production (`lib/posts.ts`).
