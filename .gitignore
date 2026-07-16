@@ -13,15 +13,14 @@
 # testing
 /coverage
 
-# next.js
-/.next/
-/out/
+# build output
+/dist/
 
 # content repo, pulled in by scripts/pull-content.mjs before build/dev
 /content/
 
-# production
-/build
+# local-only build-time image variant cache (site/images.ts), not persisted in CI
+/.image-cache/
 
 # misc
 .DS_Store
@@ -36,9 +35,5 @@ yarn-error.log*
 # env files (can opt-in for committing if needed)
 .env*
 
-# vercel
-.vercel
-
 # typescript
 *.tsbuildinfo
-next-env.d.ts

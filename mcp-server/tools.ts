@@ -31,52 +31,55 @@ function withLock<T>(fn: () => T): Promise<T> {
   return lock.acquire(CONTENT_REPO_LOCK_KEY, fn);
 }
 
-export function registerTools(server: McpServer): void {
-  server.registerTool(
-    'list_posts',
-    {
-      description: 'List posts (with draft/published status) from the content repo',
-      inputSchema: { collection: z.string().optional() },
-    },
-    async ({ collection }) => {
+interface ToolDef {
+  name: string;
+  description: string;
+  inputSchema?: z.ZodRawShape;
+  handler: (args: any, extra: Extra) => Promise<{ content: { type: 'text'; text: string }[]; isError?: boolean }>;
+}
+
+// Central, introspectable list of every MCP tool this server exposes — the
+// single source consumed both by registerTools() below and, later, by a
+// generated MCP Tool Reference docs page (each entry already carries the
+// {name, description, inputSchema} triple that page needs).
+const toolDefs: ToolDef[] = [
+  {
+    name: 'list_posts',
+    description: 'List posts (with draft/published status) from the content repo',
+    inputSchema: { collection: z.string().optional() },
+    handler: async ({ collection }) => {
       try {
         return ok(contentOps.listPosts(collection ?? 'blog'));
       } catch (e) {
         return toolError(e);
       }
     },
-  );
-
-  server.registerTool(
-    'read_post',
-    {
-      description: "Read a post's content and frontmatter",
-      inputSchema: { slug: z.string(), collection: z.string().optional() },
-    },
-    async ({ slug, collection }) => {
+  },
+  {
+    name: 'read_post',
+    description: "Read a post's content and frontmatter",
+    inputSchema: { slug: z.string(), collection: z.string().optional() },
+    handler: async ({ slug, collection }) => {
       try {
         return ok(contentOps.readPost(slug, collection ?? 'blog'));
       } catch (e) {
         return toolError(e);
       }
     },
-  );
-
-  server.registerTool(
-    'create_post',
-    {
-      description: 'Create a new post (allowlist-validated), commit it to the content repo',
-      inputSchema: {
-        slug: z.string(),
-        html: z.string(),
-        title: z.string(),
-        date: z.string(),
-        draft: z.boolean().optional(),
-        tags: z.array(z.string()).optional(),
-        collection: z.string().optional(),
-      },
+  },
+  {
+    name: 'create_post',
+    description: 'Create a new post (allowlist-validated), commit it to the content repo',
+    inputSchema: {
+      slug: z.string(),
+      html: z.string(),
+      title: z.string(),
+      date: z.string(),
+      draft: z.boolean().optional(),
+      tags: z.array(z.string()).optional(),
+      collection: z.string().optional(),
     },
-    async ({ slug, html, title, date, draft, tags, collection }, extra) => {
+    handler: async ({ slug, html, title, date, draft, tags, collection }, extra) => {
       try {
         await withLock(() =>
           contentOps.createPost(
@@ -92,23 +95,20 @@ export function registerTools(server: McpServer): void {
         return toolError(e);
       }
     },
-  );
-
-  server.registerTool(
-    'edit_post',
-    {
-      description: 'Update content/frontmatter of an existing post (allowlist-validated), commit the change',
-      inputSchema: {
-        slug: z.string(),
-        html: z.string().optional(),
-        title: z.string().optional(),
-        date: z.string().optional(),
-        draft: z.boolean().optional(),
-        tags: z.array(z.string()).optional(),
-        collection: z.string().optional(),
-      },
+  },
+  {
+    name: 'edit_post',
+    description: 'Update content/frontmatter of an existing post (allowlist-validated), commit the change',
+    inputSchema: {
+      slug: z.string(),
+      html: z.string().optional(),
+      title: z.string().optional(),
+      date: z.string().optional(),
+      draft: z.boolean().optional(),
+      tags: z.array(z.string()).optional(),
+      collection: z.string().optional(),
     },
-    async ({ slug, html, title, date, draft, tags, collection }, extra) => {
+    handler: async ({ slug, html, title, date, draft, tags, collection }, extra) => {
       try {
         await withLock(() =>
           contentOps.editPost(
@@ -123,15 +123,12 @@ export function registerTools(server: McpServer): void {
         return toolError(e);
       }
     },
-  );
-
-  server.registerTool(
-    'delete_post',
-    {
-      description: 'Remove a post, commit the deletion',
-      inputSchema: { slug: z.string(), collection: z.string().optional() },
-    },
-    async ({ slug, collection }, extra) => {
+  },
+  {
+    name: 'delete_post',
+    description: 'Remove a post, commit the deletion',
+    inputSchema: { slug: z.string(), collection: z.string().optional() },
+    handler: async ({ slug, collection }, extra) => {
       try {
         await withLock(() => contentOps.deletePost(slug, authorFrom(extra), collection ?? 'blog'));
         return ok({ deleted: slug });
@@ -139,16 +136,37 @@ export function registerTools(server: McpServer): void {
         return toolError(e);
       }
     },
-  );
-
-  server.registerTool(
-    'create_branch',
-    {
-      description:
-        'Start (or resume) the draft branch for a post. Fails if another draft is already checked out for this slug — see spec §5.4 "Per-post draft locking".',
-      inputSchema: { slug: z.string(), collection: z.string().optional() },
+  },
+  {
+    name: 'upload_image',
+    description:
+      'Upload an image (base64-encoded) into an existing post\'s image directory and commit it to the content repo. ' +
+      'Reference it in the post\'s HTML as <img src="<filename>" alt="...">, a bare filename — do not write ' +
+      '<picture>/srcset/width/height, those are generated automatically at build time.',
+    inputSchema: {
+      slug: z.string(),
+      filename: z.string(),
+      data: z.string().describe('Base64-encoded image bytes (png, jpg/jpeg, or webp)'),
+      collection: z.string().optional(),
     },
-    async ({ slug, collection }) => {
+    handler: async ({ slug, filename, data, collection }, extra) => {
+      try {
+        const buffer = Buffer.from(data, 'base64');
+        const result = await withLock(() =>
+          contentOps.addImage(slug, filename, buffer, authorFrom(extra), collection ?? 'blog'),
+        );
+        return ok({ uploaded: filename, src: filename, ...result });
+      } catch (e) {
+        return toolError(e);
+      }
+    },
+  },
+  {
+    name: 'create_branch',
+    description:
+      'Start (or resume) the draft branch for a post. Fails if another draft is already checked out for this slug — see spec §5.4 "Per-post draft locking".',
+    inputSchema: { slug: z.string(), collection: z.string().optional() },
+    handler: async ({ slug, collection }) => {
       try {
         const branch = await withLock(() => contentOps.createDraftBranch(slug, collection ?? 'blog'));
         return ok({ branch });
@@ -156,15 +174,12 @@ export function registerTools(server: McpServer): void {
         return toolError(e);
       }
     },
-  );
-
-  server.registerTool(
-    'abandon_draft',
-    {
-      description: "Discard a post's draft branch without publishing, releasing the lock on it",
-      inputSchema: { slug: z.string(), collection: z.string().optional() },
-    },
-    async ({ slug, collection }) => {
+  },
+  {
+    name: 'abandon_draft',
+    description: "Discard a post's draft branch without publishing, releasing the lock on it",
+    inputSchema: { slug: z.string(), collection: z.string().optional() },
+    handler: async ({ slug, collection }) => {
       try {
         await withLock(() => contentOps.abandonDraft(slug, collection ?? 'blog'));
         return ok({ abandoned: slug });
@@ -172,31 +187,25 @@ export function registerTools(server: McpServer): void {
         return toolError(e);
       }
     },
-  );
-
-  server.registerTool(
-    'diff',
-    {
-      description: "Show a post's draft-branch changes against main (or another ref)",
-      inputSchema: { slug: z.string(), against: z.string().optional(), collection: z.string().optional() },
-    },
-    async ({ slug, against, collection }) => {
+  },
+  {
+    name: 'diff',
+    description: "Show a post's draft-branch changes against main (or another ref)",
+    inputSchema: { slug: z.string(), against: z.string().optional(), collection: z.string().optional() },
+    handler: async ({ slug, against, collection }) => {
       try {
         return ok({ diff: contentOps.diff(slug, against, collection ?? 'blog') });
       } catch (e) {
         return toolError(e);
       }
     },
-  );
-
-  server.registerTool(
-    'publish',
-    {
-      description:
-        "Merge a post's draft branch into main, push, and trigger a rebuild. Mode (direct/pr) is set by the PUBLISH_MODE env var, not per-call.",
-      inputSchema: { slug: z.string(), collection: z.string().optional() },
-    },
-    async ({ slug, collection }) => {
+  },
+  {
+    name: 'publish',
+    description:
+      "Merge a post's draft branch into main, push, and trigger a rebuild. Mode (direct/pr) is set by the PUBLISH_MODE env var, not per-call.",
+    inputSchema: { slug: z.string(), collection: z.string().optional() },
+    handler: async ({ slug, collection }) => {
       try {
         const mode: PublishMode = process.env.PUBLISH_MODE === 'pr' ? 'pr' : 'direct';
         const result = await withLock(() => contentOps.publish(slug, mode, collection ?? 'blog'));
@@ -205,15 +214,13 @@ export function registerTools(server: McpServer): void {
         return toolError(e);
       }
     },
-  );
-
-  server.registerTool(
-    'preview',
-    {
-      description: "Push a post's draft branch so a Vercel Preview build can pick it up by branch name",
-      inputSchema: { slug: z.string(), collection: z.string().optional() },
-    },
-    async ({ slug, collection }) => {
+  },
+  {
+    name: 'preview',
+    description:
+      "Push a post's draft branch to the content repo. No hosted preview URL in v1 — check out the branch and run the build locally to view it.",
+    inputSchema: { slug: z.string(), collection: z.string().optional() },
+    handler: async ({ slug, collection }) => {
       try {
         const result = await withLock(() => contentOps.preview(slug, collection ?? 'blog'));
         return ok(result);
@@ -221,12 +228,11 @@ export function registerTools(server: McpServer): void {
         return toolError(e);
       }
     },
-  );
-
-  server.registerTool(
-    'revalidate',
-    { description: 'Trigger a Vercel Deploy Hook to rebuild the site' },
-    async () => {
+  },
+  {
+    name: 'revalidate',
+    description: 'Dispatch the GitHub Actions workflow that rebuilds and redeploys the site to GitHub Pages',
+    handler: async () => {
       try {
         await contentOps.revalidate();
         return ok({ revalidated: true });
@@ -234,16 +240,13 @@ export function registerTools(server: McpServer): void {
         return toolError(e);
       }
     },
-  );
-
-  server.registerTool(
-    'rollback',
-    {
-      description:
-        'Revert to a previous commit — pass slug to revert just that post, omit it to revert a whole commit repo-wide',
-      inputSchema: { commitHash: z.string(), slug: z.string().optional(), collection: z.string().optional() },
-    },
-    async ({ commitHash, slug, collection }) => {
+  },
+  {
+    name: 'rollback',
+    description:
+      'Revert to a previous commit — pass slug to revert just that post, omit it to revert a whole commit repo-wide',
+    inputSchema: { commitHash: z.string(), slug: z.string().optional(), collection: z.string().optional() },
+    handler: async ({ commitHash, slug, collection }) => {
       try {
         await withLock(() =>
           slug ? contentOps.revertFile(slug, commitHash, collection ?? 'blog') : contentOps.revertCommit(commitHash),
@@ -253,5 +256,19 @@ export function registerTools(server: McpServer): void {
         return toolError(e);
       }
     },
-  );
+  },
+];
+
+export function registerTools(server: McpServer): void {
+  for (const { name, description, inputSchema, handler } of toolDefs) {
+    if (inputSchema) {
+      server.registerTool(name, { description, inputSchema }, handler);
+    } else {
+      // No inputSchema means the SDK calls the callback with just (extra),
+      // not (args, extra) — the shared ToolDef.handler shape always takes
+      // both, so bridge the arity gap here rather than special-casing the
+      // type for the one schema-less tool (revalidate).
+      server.registerTool(name, { description }, (extra) => handler(undefined, extra));
+    }
+  }
 }

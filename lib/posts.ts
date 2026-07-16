@@ -18,13 +18,11 @@ export interface Post extends PostFrontmatter {
   html: string; // already sanitized
 }
 
-// Vercel sets NODE_ENV=production for BOTH Preview and Production deploys —
-// VERCEL_ENV is the actual signal that distinguishes them. Fall back to
-// NODE_ENV for local dev/build where VERCEL_ENV is absent.
+// No live server evaluates this per-request anymore — it's read once per
+// static-site build invocation. The GitHub Actions production workflow sets
+// NODE_ENV=production explicitly; local dev builds leave it unset.
 function isProductionEnv(): boolean {
-  return process.env.VERCEL_ENV
-    ? process.env.VERCEL_ENV === 'production'
-    : process.env.NODE_ENV === 'production';
+  return process.env.NODE_ENV === 'production';
 }
 
 function getAllSlugs(collection: string): string[] {

@@ -10,7 +10,10 @@ const PORT = Number(process.env.PORT ?? 3939);
 const ALLOWED_HOSTNAMES = process.env.MCP_ALLOWED_HOSTNAMES?.split(',');
 
 const app = express();
-app.use(express.json());
+// Default express.json() limit is 100kb — nowhere near enough for a
+// base64-encoded photo (upload_image tool). Sized for ~10MB source images
+// (content-ops.ts's MAX_IMAGE_BYTES) plus base64/JSON-envelope overhead.
+app.use(express.json({ limit: '15mb' }));
 app.use(ALLOWED_HOSTNAMES ? hostHeaderValidation(ALLOWED_HOSTNAMES) : localhostHostValidation());
 
 // Stateless: each request gets its own McpServer + transport pair. Simpler to

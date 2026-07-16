@@ -1,11 +1,35 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
+import sharp from 'sharp';
 import { sanitizeHtml } from './sanitize.ts';
 import type { EntryFrontmatter, PostFrontmatter } from './posts.ts';
 import { CONTENT_REPO_DIR, collectionDir } from './content-paths.ts';
 
 const SLUG_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/;
+
+// Lowercase-only (matches SLUG_PATTERN's convention, avoids case-sensitivity
+// drift between a case-insensitive local FS and case-sensitive GitHub Pages).
+// No .gif (sharp silently flattens animated GIFs to one frame — a surprising
+// bug, not a feature worth building around yet) and no .svg (vector, a
+// different problem, separate future scope).
+export const IMAGE_FILENAME_PATTERN = /^[a-z0-9][a-z0-9._-]*\.(png|jpe?g|webp)$/;
+
+const MAX_IMAGE_BYTES = 10 * 1024 * 1024; // matches mcp-server/index.ts's json body limit sizing
+
+export function assertValidImageFilename(filename: string): void {
+  // Belt-and-suspenders: the pattern below already can't match a `/`, but a
+  // literal `..`/`\` check costs nothing and matches the paranoia level
+  // assertValidSlug already applies to path-derived input.
+  if (filename.includes('/') || filename.includes('\\') || filename.includes('..')) {
+    throw new ContentValidationError(`Invalid image filename "${filename}" — must not contain path separators`);
+  }
+  if (!IMAGE_FILENAME_PATTERN.test(filename)) {
+    throw new ContentValidationError(
+      `Invalid image filename "${filename}" — must be lowercase alphanumeric (with . _ -) and end in .png, .jpg, .jpeg, or .webp`,
+    );
+  }
+}
 
 export interface AuthorIdentity {
   name: string;
@@ -59,6 +83,10 @@ function jsonPath(collection: string, slug: string) {
 
 function postExists(collection: string, slug: string): boolean {
   return fs.existsSync(htmlPath(collection, slug));
+}
+
+function imageDir(collection: string, slug: string) {
+  return path.join(collectionDir(collection), slug);
 }
 
 /** `draft/<collection>/<slug>` — collection-qualified because slugs are only unique per collection, not repo-wide. */
@@ -218,12 +246,79 @@ export function editPost(
   pushIfOnMain();
 }
 
+/**
+ * Uploads an image into a post's image directory (`<collection>/<slug>/<filename>`)
+ * and commits it. Requires the post to already exist — this is what guarantees
+ * every image directory this function ever creates belongs to a real post
+ * `deletePost` can find and clean up later; nothing here can create an
+ * orphaned image-only slug. Re-uploading the same filename overwrites in
+ * place rather than accumulating historical versions, keeping repo growth
+ * bounded by "one blob per distinct image ever used," not per edit.
+ *
+ * The upload is decoded, validated, and re-encoded through sharp before
+ * anything touches disk — this rejects non-image or extension-mismatched
+ * bytes outright, strips EXIF/GPS metadata (a real privacy leak otherwise,
+ * permanently in git history), and normalizes orientation. sharp only keeps
+ * metadata with an explicit `.withMetadata()` call, which is deliberately
+ * never made here.
+ */
+export async function addImage(
+  slug: string,
+  filename: string,
+  data: Buffer,
+  author?: AuthorIdentity,
+  collection = 'blog',
+): Promise<{ filename: string; width: number; height: number; bytes: number }> {
+  assertValidSlug(slug);
+  if (!postExists(collection, slug)) throw new PostNotFoundError(`No post with slug "${slug}" to attach an image to`);
+  assertSlugEditable(collection, slug);
+  assertValidImageFilename(filename);
+  if (data.byteLength > MAX_IMAGE_BYTES) {
+    throw new ContentValidationError(`Image is ${data.byteLength} bytes, over the ${MAX_IMAGE_BYTES}-byte limit`);
+  }
+
+  const ext = filename.slice(filename.lastIndexOf('.') + 1).toLowerCase();
+  const expectedFormat = ext === 'png' ? 'png' : ext === 'webp' ? 'webp' : 'jpeg';
+
+  let decodedFormat: string | undefined;
+  let normalized: Buffer;
+  try {
+    decodedFormat = (await sharp(data, { limitInputPixels: 268402689 }).metadata()).format;
+    // .rotate() with no args auto-orients from EXIF before re-encoding —
+    // dimensions can change for a 90/270-degree-rotated source, so intrinsic
+    // width/height are read back from the normalized buffer below, not here.
+    normalized = await sharp(data, { limitInputPixels: 268402689 }).rotate().toBuffer();
+  } catch (e) {
+    throw new ContentValidationError(`"${filename}" is not a valid image: ${e instanceof Error ? e.message : e}`);
+  }
+  if (decodedFormat !== expectedFormat) {
+    throw new ContentValidationError(
+      `"${filename}" claims to be ${expectedFormat} but the bytes decode as ${decodedFormat}`,
+    );
+  }
+  const { width, height } = await sharp(normalized).metadata();
+
+  const dir = imageDir(collection, slug);
+  const target = path.join(dir, filename);
+  const existed = fs.existsSync(target);
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(target, normalized);
+
+  git(['add', `${collection}/${slug}/${filename}`]);
+  commit(`${existed ? 'update' : 'add'} image: ${collection}/${slug}/${filename}`, author);
+  pushIfOnMain();
+
+  return { filename, width: width!, height: height!, bytes: normalized.length };
+}
+
 export function deletePost(slug: string, author?: AuthorIdentity, collection = 'blog'): void {
   assertValidSlug(slug);
   assertSlugEditable(collection, slug);
   if (!postExists(collection, slug)) throw new PostNotFoundError(`No post with slug "${slug}"`);
 
-  git(['rm', `${collection}/${slug}.html`, `${collection}/${slug}.json`]);
+  const paths = [`${collection}/${slug}.html`, `${collection}/${slug}.json`];
+  if (fs.existsSync(imageDir(collection, slug))) paths.push(`${collection}/${slug}`);
+  git(['rm', '-r', ...paths]);
   commit(`delete post: ${slug}`, author);
   pushIfOnMain();
 }
@@ -289,18 +384,32 @@ export function revertFile(slug: string, commitHash: string, collection = 'blog'
 export type PublishMode = 'direct' | 'pr';
 
 /**
- * Hits a Vercel Deploy Hook to trigger a rebuild. Next.js's own on-demand
- * `revalidatePath`/`revalidateTag` API is the finer-grained alternative
- * (roadmap, see spec §8) — this stays available alongside it once that
- * exists, not replaced by it, since sometimes a full rebuild is genuinely
- * what you want (e.g. a nav/layout change vs. a single edited post).
+ * Dispatches the app repo's `.github/workflows/deploy.yml` via GitHub's
+ * Actions REST API, which rebuilds the static site (site/build.ts) and
+ * redeploys to GitHub Pages. Requires GITHUB_REPO (`owner/repo`) and
+ * GITHUB_ACTIONS_TOKEN (a fine-grained PAT scoped to Actions: Read and
+ * write on just this repo) — see .env.example.
  */
 export async function revalidate(): Promise<void> {
-  const url = process.env.VERCEL_DEPLOY_HOOK_URL;
-  if (!url) throw new Error('VERCEL_DEPLOY_HOOK_URL is not configured');
-  const res = await fetch(url, { method: 'POST' });
+  const repo = process.env.GITHUB_REPO;
+  const token = process.env.GITHUB_ACTIONS_TOKEN;
+  if (!repo) throw new Error('GITHUB_REPO is not configured');
+  if (!token) throw new Error('GITHUB_ACTIONS_TOKEN is not configured');
+
+  const res = await fetch(
+    `https://api.github.com/repos/${repo}/actions/workflows/deploy.yml/dispatches`,
+    {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        Accept: 'application/vnd.github+json',
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ ref: 'main' }),
+    },
+  );
   if (!res.ok) {
-    throw new Error(`Deploy hook responded with ${res.status} ${res.statusText}`);
+    throw new Error(`Workflow dispatch responded with ${res.status} ${res.statusText}`);
   }
 }
 
@@ -353,7 +462,12 @@ export async function publish(
   }
 }
 
-/** Pushes a draft branch so the app repo's pre-build pull can find it by name (see scripts/pull-content.mjs). */
+/**
+ * Pushes a draft branch to the content repo. v1 has no hosted preview —
+ * viewing the draft means checking out this branch locally and running
+ * `pnpm build`/`pnpm dev` against it. A hosted preview-subpath workflow is
+ * a real future item, not built yet (see plan notes / spec §5.4).
+ */
 export function preview(slug: string, collection = 'blog'): { branch: string } {
   assertValidSlug(slug);
   const branch = draftBranchName(collection, slug);

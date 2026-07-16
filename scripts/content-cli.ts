@@ -4,6 +4,7 @@ import {
   createPost,
   editPost,
   deletePost,
+  addImage,
   createDraftBranch,
   abandonDraft,
   checkoutBranch,
@@ -80,6 +81,13 @@ switch (command) {
     console.log(`Deleted ${slug}`);
     break;
   }
+  case 'upload-image': {
+    const [slug, filename] = positional;
+    const data = fs.readFileSync(flags.file);
+    const result = await addImage(slug, filename, data, undefined, collection);
+    console.log(`Uploaded ${filename} to ${slug} (${result.width}x${result.height}, ${result.bytes} bytes)`);
+    break;
+  }
   case 'branch': {
     const [slug] = positional;
     const branch = createDraftBranch(slug, collection);
@@ -147,7 +155,7 @@ switch (command) {
   default: {
     console.error(`Unknown command: ${command}`);
     console.error(
-      'Usage: content-cli <list|read|create|edit|delete|branch|abandon|checkout|current-branch|log|diff|publish|preview|revalidate|revert-commit|revert-file> ...',
+      'Usage: content-cli <list|read|create|edit|delete|upload-image|branch|abandon|checkout|current-branch|log|diff|publish|preview|revalidate|revert-commit|revert-file> ...',
     );
     process.exitCode = 1;
   }
