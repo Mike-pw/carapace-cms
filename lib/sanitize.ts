@@ -9,12 +9,43 @@ export const ALLOWED_TAGS = [
   'ul', 'ol', 'li', 'blockquote', 'code', 'pre', 'img',
 ] as const;
 
-export const ALLOWED_ATTR = ['href', 'src', 'alt'] as const;
+// class is here so DOMPurify considers it at all — the uponSanitizeAttribute
+// hook below is what actually restricts it to code/pre + an enumerated value.
+export const ALLOWED_ATTR = ['href', 'src', 'alt', 'class'] as const;
+
+// The first purpose-built growth step named in the spec (§5.2): `class` is
+// allowed, but only on code/pre, and only from an enumerated set of known
+// values — never a free-form class attribute. A free-form class would let a
+// model emit classes that don't exist or do nothing, which defeats the point
+// of surfacing a vocabulary (§5.4 style-guide resource) in the first place:
+// the model should be choosing from something real, not guessing at CSS that
+// may or may not be there.
+export const ALLOWED_CODE_LANGUAGE_CLASSES = [
+  'language-js',
+  'language-ts',
+  'language-jsx',
+  'language-tsx',
+  'language-python',
+  'language-bash',
+  'language-json',
+  'language-html',
+  'language-css',
+  'language-plaintext',
+] as const;
 
 // Allow only http(s):// URLs or schemeless (relative) URLs; reject javascript:,
 // data:, mailto:, vbscript:, etc. This is DOMPurify's documented ALLOWED_URI_REGEXP
 // customization point, narrowed from its own default regex.
 const SAFE_URI_REGEXP = /^(?:(?:https?):|[^a-z]|[a-z+.-]+(?:[^a-z+.-:]|$))/i;
+
+purify.addHook('uponSanitizeAttribute', (node, data) => {
+  if (data.attrName !== 'class') return;
+  const tag = node.tagName.toLowerCase();
+  const allowed =
+    (tag === 'code' || tag === 'pre') &&
+    (ALLOWED_CODE_LANGUAGE_CLASSES as readonly string[]).includes(data.attrValue);
+  data.keepAttr = allowed;
+});
 
 export function sanitizeHtml(dirty: string): string {
   return purify.sanitize(dirty, {

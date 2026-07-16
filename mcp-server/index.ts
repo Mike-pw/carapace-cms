@@ -3,6 +3,7 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import { hostHeaderValidation, localhostHostValidation } from '@modelcontextprotocol/sdk/server/middleware/hostHeaderValidation.js';
 import { registerTools } from './tools.ts';
+import { registerResources } from './resources.ts';
 import { verifyAuth, toAuthInfo } from './auth.ts';
 
 const PORT = Number(process.env.PORT ?? 3939);
@@ -25,6 +26,7 @@ app.post('/mcp', async (req, res) => {
 
     const server = new McpServer({ name: 'carapace', version: '0.1.0' });
     registerTools(server);
+    registerResources(server);
 
     const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined });
     res.on('close', () => {
