@@ -1,9 +1,10 @@
 # Carapace
 
-Phase 1 of Carapace — a git-native, MCP-driven blog. This phase is just the
-Next.js site: it reads pre-sanitized HTML posts and JSON metadata sidecars
-from `content/blog/` at build time. No CMS, no API layer, no MCP server yet
-— see `bodyless-blog-spec.md` for the full design and build phases.
+Carapace is a git-native blog with no headless CMS and no API layer between
+content and site. Posts are pre-sanitized HTML + JSON metadata sidecars,
+pulled from a separate content repo and read straight from disk at build
+time — no MCP server yet, see `bodyless-blog-spec.md` for the full design
+and build phases.
 
 ## Getting started
 
@@ -13,6 +14,16 @@ pnpm dev
 ```
 
 ## Content
+
+Content lives in a separate sibling repo ([carapace-content](https://github.com/Mike-pw/carapace-content))
+and is not committed here. `scripts/pull-content.mjs` clones or pulls it into
+`content/` before `dev`/`build`:
+
+- `CONTENT_REPO` — git URL or local path to the content repo. Defaults to
+  `../carapace-content` for local dev.
+- `CONTENT_REPO_TOKEN` — optional GitHub token, appended to an `https://`
+  `CONTENT_REPO` URL for authenticated cloning (needed in CI/Vercel, since the
+  content repo is private and the build container can't see a local path).
 
 Each post is a pair of files in `content/blog/`:
 
