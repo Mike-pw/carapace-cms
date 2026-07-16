@@ -242,6 +242,16 @@ This is a **prevention-first** design, deliberately not an automatic-merge-resol
 - `next/image` + a `public/` folder covers v1 — no separate asset service needed to get real image optimization.
 - Pluggable adapter interface for later if wanted: `uploadAsset(file) → url`, with implementations for `public/`, S3, Cloudinary, or Vercel Blob — swappable via config, none required for v1.
 
+### 5.8 A possible future tier, not decided: split by Content / Style / Execution, not by atomic-design layer
+
+Prompted by exploring whether templates/components could ever be MCP-editable too (see the embeds/component-registry idea in §5.2). The tempting shape was one repo + one MCP server per atomic-design level (pages, templates, components, atoms, molecules — each its own tier with its own rules). The better axis that fell out of talking it through is the same three-way split the web itself already draws:
+
+- **HTML = Content.** Already built (§5.2) — sanitized, inert data, safe to let MCP write directly because it can never execute. No change from today's design.
+- **CSS = Style.** Not built, but plausible as a second **direct-write, data-shaped** MCP layer — design tokens (colors, spacing, type scale) expressed as data (a `tokens.json`-style file generating the existing `:root` CSS custom properties, see `app/globals.css`) rather than as code, following the same content-type pattern as §7 item 24 (a new collection, its own allowlist). Caveat surfaced in discussion: CSS isn't fully inert the way plain content is — `url()`, `@import`, selector-based tricks — so a tokens layer would still need its own scoped allowlist (validated color/length syntax only, no arbitrary values), the same philosophy as the HTML allowlist, just a narrower one. Not a free pass merely because it's "only styling."
+- **JS = Execution.** Components, templates, pages — real code, real blast radius, the genuinely dangerous tier. Stays **human/code-repo territory**, not direct-write, matching the existing conclusion in §5.2's embeds note. The plausible way for an agent to still participate here isn't a separate repo+MCP-server-per-layer — it's the *same* mechanism §5.5 already designs for content (`PUBLISH_MODE=pr` + a Vercel preview link) turned on for the app repo too: an agent proposes a branch with a live preview, a human reviews and merges. No new infrastructure, just the existing PR-gate dial applied to a second repo.
+
+**Shape explicitly rejected:** one repo + one MCP server per atomic-design level. Every additional repo/server is another GitHub App install, another deploy hook, another set of env vars — directly in tension with the "close to one-click install" mandate (§1, §2a). Three tiers driven by actual risk profile (data that can't execute vs. constrained style data vs. real code) beats five tiers driven by design-system granularity, which don't actually differ in risk from each other. Worth prototyping when this gets picked up, starting with the tokens-as-data tier since it's the most self-contained — nothing here is scheduled yet.
+
 ## 6. Hosting & domains
 
 Next.js runs on several hosts; the content/MCP layer is identical regardless of which is chosen.
