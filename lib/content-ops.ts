@@ -198,7 +198,14 @@ export function editPost(
   assertSlugEditable(collection, slug);
   const current = readPost(slug, collection);
   const html = updates.html ?? current.html;
-  const metadata = { ...current.metadata, ...updates.metadata };
+  // Only merge in metadata fields that were actually provided — a plain
+  // spread would let an omitted field (present in the object as `undefined`,
+  // e.g. from the MCP tool handler always passing all four keys) silently
+  // clobber the existing value instead of leaving it untouched.
+  const providedMetadata = Object.fromEntries(
+    Object.entries(updates.metadata ?? {}).filter(([, value]) => value !== undefined),
+  );
+  const metadata = { ...current.metadata, ...providedMetadata };
 
   if (updates.html !== undefined) assertValidHtml(html);
   assertValidMetadata(metadata);
