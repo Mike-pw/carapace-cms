@@ -1,8 +1,0 @@
-<p>This post exists to prove the sanitizer works, not to be a real article.</p>
-<p>Allowed: <a href="https://example.com">a safe link</a>, <code>inline code</code>, and an image below.</p>
-<img src="/sample.png" alt="a sample image" />
-<script>alert('should never run')</script>
-<p onclick="alert('xss')">This paragraph has an onclick handler that must be stripped.</p>
-<a href="javascript:alert('xss')">this link must lose its href</a>
-<div style="color:red" data-tracking="evil">the div wrapper, inline style, and data- attribute are all rejected — only this text should remain</div>
-<iframe src="https://evil.example.com"></iframe>
