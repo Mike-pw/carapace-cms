@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import './globals.css';
 
 export const metadata: Metadata = {
-  title: 'NoBody',
+  title: 'Carapace',
   description: 'A git-native, MCP-driven blog.',
 };
 

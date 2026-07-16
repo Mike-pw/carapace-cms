@@ -1,6 +1,6 @@
 # Carapace
 
-Phase 1 of "NoBody" — a git-native, MCP-driven blog. This phase is just the
+Phase 1 of Carapace — a git-native, MCP-driven blog. This phase is just the
 Next.js site: it reads pre-sanitized HTML posts and JSON metadata sidecars
 from `content/blog/` at build time. No CMS, no API layer, no MCP server yet
 — see `bodyless-blog-spec.md` for the full design and build phases.

@@ -1,0 +1,22 @@
+@scope (.home) {
+  :scope {
+    max-width: var(--content-width);
+    margin: 0 auto;
+    padding: 2rem 1rem;
+  }
+  ul {
+    list-style: none;
+    padding: 0;
+  }
+  li {
+    margin-bottom: 0.75rem;
+  }
+  a {
+    color: var(--color-accent);
+  }
+  time {
+    color: var(--color-text);
+    opacity: 0.6;
+    font-size: 0.9rem;
+  }
+}
