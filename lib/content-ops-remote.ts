@@ -1,0 +1,504 @@
+import type { PostFrontmatter } from './posts.ts';
+import {
+  assertValidSlug,
+  assertValidHtml,
+  assertValidFrontmatter,
+  processImageUpload,
+  PostNotFoundError,
+  PostExistsError,
+  PostLockedError,
+} from './content-validation.ts';
+import { draftBranchName, type AuthorIdentity, type PublishMode } from './content-ops.ts';
+
+/**
+ * The GitHub-API-backed twin of content-ops.ts, for the eventual
+ * Worker-hosted remote MCP server (spec Phase 4, §10 item 17) — Workers
+ * have no filesystem and no git CLI to shell out to. Validated against a
+ * real disposable repo before this was written (scripts/spike-github-api.ts,
+ * see carapace-spec.md §12): the Contents + Merges API give real
+ * compare-and-swap semantics and a clean, unambiguous conflict signal, so
+ * this module needs no external lock — see the retry-on-conflict note on
+ * putFileWithRetry below.
+ *
+ * NOT wired into mcp-server/ or anything live. lib/content-ops.ts (local
+ * git CLI) is untouched by this file's existence and remains the solo-mode
+ * implementation forever.
+ *
+ * Deliberately different from content-ops.ts in one real way: there is no
+ * "currently checked out branch" in a stateless HTTP API. Every function
+ * here takes an explicit `branch` (defaulting to 'main') instead of relying
+ * on ambient state — see assertSlugEditable below for how the draft-lock
+ * check adapts to that.
+ */
+
+export class MergeConflictError extends Error {}
+
+export interface GitHubApiConfig {
+  owner: string;
+  repo: string;
+  token: string;
+}
+
+const API = 'https://api.github.com';
+
+function repoPath(config: GitHubApiConfig, path: string): string {
+  return `/repos/${config.owner}/${config.repo}${path}`;
+}
+
+async function gh(config: GitHubApiConfig, path: string, init: RequestInit = {}): Promise<Response> {
+  return fetch(`${API}${path}`, {
+    ...init,
+    headers: {
+      Authorization: `Bearer ${config.token}`,
+      Accept: 'application/vnd.github+json',
+      'X-GitHub-Api-Version': '2022-11-28',
+      ...(init.body ? { 'Content-Type': 'application/json' } : {}),
+      ...init.headers,
+    },
+  });
+}
+
+function b64encode(s: string): string {
+  return Buffer.from(s, 'utf8').toString('base64');
+}
+
+function b64decode(s: string): string {
+  return Buffer.from(s, 'base64').toString('utf8');
+}
+
+function entryHtmlPath(collection: string, slug: string): string {
+  return `${collection}/${slug}/index.html`;
+}
+
+function entryJsonPath(collection: string, slug: string): string {
+  return `${collection}/${slug}/index.json`;
+}
+
+async function ghJson(res: Response): Promise<Record<string, unknown>> {
+  return res.json().catch(() => ({}));
+}
+
+interface FileContent {
+  content: string;
+  sha: string;
+}
+
+async function getFile(config: GitHubApiConfig, path: string, ref: string): Promise<FileContent | null> {
+  const res = await gh(config, repoPath(config, `/contents/${path}?ref=${encodeURIComponent(ref)}`));
+  if (res.status === 404) return null;
+  if (!res.ok) throw new Error(`GitHub API error fetching ${path}: HTTP ${res.status} ${JSON.stringify(await ghJson(res))}`);
+  const body = (await res.json()) as { content: string; sha: string };
+  return { content: b64decode(body.content), sha: body.sha };
+}
+
+function authorParams(author?: AuthorIdentity): Record<string, unknown> {
+  if (!author) return {};
+  const identity = { name: author.name, email: author.email };
+  return { author: identity, committer: identity };
+}
+
+/**
+ * Single-attempt file write via the Contents API. Throws on any non-ok
+ * response, including a 409 (stale sha) — callers that want retry-on-
+ * conflict use putFileWithRetry instead; callers where a 409 has a more
+ * specific meaning (e.g. createPost: "already exists") catch it directly.
+ */
+async function putFile(
+  config: GitHubApiConfig,
+  path: string,
+  content: string | Buffer,
+  sha: string | undefined,
+  branch: string,
+  message: string,
+  author?: AuthorIdentity,
+): Promise<{ sha: string }> {
+  const body = {
+    message,
+    content: typeof content === 'string' ? b64encode(content) : content.toString('base64'),
+    branch,
+    ...(sha ? { sha } : {}),
+    ...authorParams(author),
+  };
+  const res = await gh(config, repoPath(config, `/contents/${path}`), { method: 'PUT', body: JSON.stringify(body) });
+  if (!res.ok) {
+    throw new Error(`PUT ${path} failed: HTTP ${res.status} ${JSON.stringify(await ghJson(res))}`);
+  }
+  const resBody = (await res.json()) as { content: { sha: string } };
+  return { sha: resBody.content.sha };
+}
+
+/**
+ * Retry-on-conflict write: re-fetches the current file (or null, if it
+ * doesn't exist), lets computeContent decide what to write against that
+ * current state, and retries on a 409 up to maxAttempts times. This is the
+ * entire concurrency story for this module — validated directly (spike
+ * step 4) that a stale sha is genuinely rejected with a clean 409, not
+ * silently overwritten, so retrying against freshly-fetched state is safe.
+ */
+async function putFileWithRetry(
+  config: GitHubApiConfig,
+  path: string,
+  branch: string,
+  message: string,
+  computeContent: (current: FileContent | null) => string,
+  author?: AuthorIdentity,
+  maxAttempts = 3,
+): Promise<void> {
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    const current = await getFile(config, path, branch);
+    const content = computeContent(current);
+    const res = await gh(config, repoPath(config, `/contents/${path}`), {
+      method: 'PUT',
+      body: JSON.stringify({
+        message,
+        content: b64encode(content),
+        branch,
+        ...(current ? { sha: current.sha } : {}),
+        ...authorParams(author),
+      }),
+    });
+    if (res.ok) return;
+    if (res.status === 409 && attempt < maxAttempts) continue;
+    throw new Error(`PUT ${path} failed: HTTP ${res.status} ${JSON.stringify(await ghJson(res))}`);
+  }
+}
+
+async function deleteFile(
+  config: GitHubApiConfig,
+  path: string,
+  sha: string,
+  branch: string,
+  message: string,
+  author?: AuthorIdentity,
+): Promise<void> {
+  const res = await gh(config, repoPath(config, `/contents/${path}`), {
+    method: 'DELETE',
+    body: JSON.stringify({ message, sha, branch, ...authorParams(author) }),
+  });
+  if (!res.ok) throw new Error(`DELETE ${path} failed: HTTP ${res.status} ${JSON.stringify(await ghJson(res))}`);
+}
+
+async function branchExists(config: GitHubApiConfig, branch: string): Promise<boolean> {
+  const res = await gh(config, repoPath(config, `/git/ref/heads/${branch}`));
+  return res.ok;
+}
+
+async function branchInfo(config: GitHubApiConfig, branch: string): Promise<{ author: string; date: string } | null> {
+  const res = await gh(config, repoPath(config, `/commits/${branch}?per_page=1`));
+  if (!res.ok) return null;
+  const body = (await res.json()) as { commit: { author: { name: string; email: string; date: string } } };
+  return { author: `${body.commit.author.name} <${body.commit.author.email}>`, date: body.commit.author.date };
+}
+
+/**
+ * No implicit "current branch" — editing 'main' while a draft branch
+ * exists is blocked; editing the draft branch itself is always allowed.
+ * Same rule as content-ops.ts::assertSlugEditable, decided from an
+ * explicit `branch` parameter instead of ambient checked-out state.
+ */
+async function assertSlugEditable(config: GitHubApiConfig, collection: string, slug: string, branch: string): Promise<void> {
+  const draft = draftBranchName(collection, slug);
+  if (branch === draft) return;
+  const exists = await branchExists(config, draft);
+  if (!exists) return;
+  const info = await branchInfo(config, draft);
+  throw new PostLockedError(
+    `Post "${slug}" has an active draft on ${draft}${info ? ` (last touched by ${info.author} at ${info.date})` : ''}. Edit that branch instead, or abandonDraft("${slug}") to release it.`,
+  );
+}
+
+export async function readPost(
+  config: GitHubApiConfig,
+  slug: string,
+  collection = 'blog',
+  branch = 'main',
+): Promise<{ html: string; frontmatter: PostFrontmatter }> {
+  assertValidSlug(slug);
+  const html = await getFile(config, entryHtmlPath(collection, slug), branch);
+  const json = await getFile(config, entryJsonPath(collection, slug), branch);
+  if (!html || !json) throw new PostNotFoundError(`No post with slug "${slug}"`);
+  return { html: html.content, frontmatter: JSON.parse(json.content) as PostFrontmatter };
+}
+
+/**
+ * Lists a collection by listing its directory then fetching each entry's
+ * frontmatter individually (N+1 API calls) — the Contents API has no bulk
+ * read. Acceptable at this product's target scale (dozens to low hundreds
+ * of posts, well inside GitHub's rate limits); not optimized further until
+ * that's a measured problem, same "don't build the depth speculatively"
+ * instinct used throughout this spec.
+ */
+export async function listPosts(
+  config: GitHubApiConfig,
+  collection = 'blog',
+  branch = 'main',
+): Promise<{ slug: string; frontmatter: PostFrontmatter }[]> {
+  const res = await gh(config, repoPath(config, `/contents/${collection}?ref=${encodeURIComponent(branch)}`));
+  if (res.status === 404) return [];
+  if (!res.ok) throw new Error(`GitHub API error listing "${collection}": HTTP ${res.status}`);
+  const entries = (await res.json()) as { name: string; type: string }[];
+  const slugs = entries.filter((e) => e.type === 'dir').map((e) => e.name);
+
+  const posts = await Promise.all(
+    slugs.map(async (slug) => {
+      const json = await getFile(config, entryJsonPath(collection, slug), branch);
+      return json ? { slug, frontmatter: JSON.parse(json.content) as PostFrontmatter } : null;
+    }),
+  );
+  return posts.filter((p): p is { slug: string; frontmatter: PostFrontmatter } => p !== null);
+}
+
+export async function createPost(
+  config: GitHubApiConfig,
+  slug: string,
+  html: string,
+  frontmatter: PostFrontmatter,
+  author?: AuthorIdentity,
+  collection = 'blog',
+  branch = 'main',
+): Promise<void> {
+  assertValidSlug(slug);
+  assertValidHtml(html);
+  assertValidFrontmatter(frontmatter);
+
+  const htmlPath = entryHtmlPath(collection, slug);
+  const jsonPath = entryJsonPath(collection, slug);
+
+  const existing = await getFile(config, htmlPath, branch);
+  if (existing) throw new PostExistsError(`Post "${slug}" already exists`);
+
+  try {
+    await putFile(config, htmlPath, html, undefined, branch, `create post: ${slug}`, author);
+  } catch (e) {
+    // A 409 here means someone else created the same slug between our
+    // check above and this write — a genuine (if rare) race, not a bug.
+    throw new PostExistsError(`Post "${slug}" already exists (race detected on create): ${e instanceof Error ? e.message : e}`);
+  }
+  await putFile(
+    config,
+    jsonPath,
+    JSON.stringify(frontmatter, null, 2) + '\n',
+    undefined,
+    branch,
+    `create post: ${slug}`,
+    author,
+  );
+}
+
+export async function editPost(
+  config: GitHubApiConfig,
+  slug: string,
+  updates: { html?: string; frontmatter?: Partial<PostFrontmatter> },
+  author?: AuthorIdentity,
+  collection = 'blog',
+  branch = 'main',
+): Promise<void> {
+  await assertSlugEditable(config, collection, slug, branch);
+
+  const htmlPath = entryHtmlPath(collection, slug);
+  const jsonPath = entryJsonPath(collection, slug);
+
+  if (updates.html !== undefined) assertValidHtml(updates.html);
+
+  if (updates.html !== undefined) {
+    await putFileWithRetry(
+      config,
+      htmlPath,
+      branch,
+      `edit post: ${slug}`,
+      (current) => {
+        if (!current) throw new PostNotFoundError(`No post with slug "${slug}"`);
+        return updates.html!;
+      },
+      author,
+    );
+  }
+
+  await putFileWithRetry(
+    config,
+    jsonPath,
+    branch,
+    `edit post: ${slug}`,
+    (current) => {
+      if (!current) throw new PostNotFoundError(`No post with slug "${slug}"`);
+      const currentFrontmatter = JSON.parse(current.content) as PostFrontmatter;
+      // Only merge in fields actually provided — same reasoning as
+      // content-ops.ts::editPost: an omitted field shouldn't clobber the
+      // existing value with an incidental `undefined`.
+      const provided = Object.fromEntries(
+        Object.entries(updates.frontmatter ?? {}).filter(([, v]) => v !== undefined),
+      );
+      const merged = { ...currentFrontmatter, ...provided };
+      assertValidFrontmatter(merged);
+      return JSON.stringify(merged, null, 2) + '\n';
+    },
+    author,
+  );
+}
+
+export async function deletePost(
+  config: GitHubApiConfig,
+  slug: string,
+  author?: AuthorIdentity,
+  collection = 'blog',
+  branch = 'main',
+): Promise<void> {
+  assertValidSlug(slug);
+  await assertSlugEditable(config, collection, slug, branch);
+
+  const htmlPath = entryHtmlPath(collection, slug);
+  const jsonPath = entryJsonPath(collection, slug);
+  const htmlFile = await getFile(config, htmlPath, branch);
+  if (!htmlFile) throw new PostNotFoundError(`No post with slug "${slug}"`);
+  const jsonFile = await getFile(config, jsonPath, branch);
+
+  // Unlike content-ops.ts's `git rm -r <dir>` (one commit, whole directory,
+  // atomic), the Contents API has no recursive delete — each file is its
+  // own commit. List the entry directory and delete everything in it
+  // individually; a real, honest behavioral difference from the local
+  // implementation, not silently glossed over.
+  const dirRes = await gh(config, repoPath(config, `/contents/${collection}/${slug}?ref=${encodeURIComponent(branch)}`));
+  const dirEntries = dirRes.ok ? ((await dirRes.json()) as { name: string; path: string; sha: string; type: string }[]) : [];
+
+  await deleteFile(config, htmlPath, htmlFile.sha, branch, `delete post: ${slug}`, author);
+  if (jsonFile) await deleteFile(config, jsonPath, jsonFile.sha, branch, `delete post: ${slug}`, author);
+  for (const entry of dirEntries) {
+    if (entry.type !== 'file' || entry.name === 'index.html' || entry.name === 'index.json') continue;
+    await deleteFile(config, entry.path, entry.sha, branch, `delete post: ${slug}`, author);
+  }
+}
+
+export async function addImage(
+  config: GitHubApiConfig,
+  slug: string,
+  filename: string,
+  data: Buffer,
+  author?: AuthorIdentity,
+  collection = 'blog',
+  branch = 'main',
+): Promise<{ filename: string; width: number; height: number; bytes: number }> {
+  assertValidSlug(slug);
+  const existing = await getFile(config, entryHtmlPath(collection, slug), branch);
+  if (!existing) throw new PostNotFoundError(`No post with slug "${slug}" to attach an image to`);
+  await assertSlugEditable(config, collection, slug, branch);
+
+  const { normalized, width, height } = await processImageUpload(filename, data);
+  const imagePath = `${collection}/${slug}/${filename}`;
+  const current = await getFile(config, imagePath, branch);
+  await putFile(
+    config,
+    imagePath,
+    normalized,
+    current?.sha,
+    branch,
+    `${current ? 'update' : 'add'} image: ${imagePath}`,
+    author,
+  );
+
+  return { filename, width, height, bytes: normalized.length };
+}
+
+export async function createDraftBranch(config: GitHubApiConfig, slug: string, collection = 'blog'): Promise<string> {
+  assertValidSlug(slug);
+  const branch = draftBranchName(collection, slug);
+  if (await branchExists(config, branch)) {
+    const info = await branchInfo(config, branch);
+    throw new PostLockedError(
+      `Post "${slug}" is already checked out on ${branch}${info ? ` (last touched by ${info.author} at ${info.date})` : ''}. Use that branch, or abandonDraft("${slug}") to release it.`,
+    );
+  }
+  const mainRef = await gh(config, repoPath(config, '/git/ref/heads/main'));
+  if (!mainRef.ok) throw new Error(`Could not read main ref: HTTP ${mainRef.status}`);
+  const mainBody = (await mainRef.json()) as { object: { sha: string } };
+  const res = await gh(config, repoPath(config, '/git/refs'), {
+    method: 'POST',
+    body: JSON.stringify({ ref: `refs/heads/${branch}`, sha: mainBody.object.sha }),
+  });
+  if (!res.ok) throw new Error(`Could not create branch ${branch}: HTTP ${res.status} ${JSON.stringify(await ghJson(res))}`);
+  return branch;
+}
+
+export async function abandonDraft(config: GitHubApiConfig, slug: string, collection = 'blog'): Promise<void> {
+  assertValidSlug(slug);
+  const branch = draftBranchName(collection, slug);
+  if (!(await branchExists(config, branch))) throw new PostNotFoundError(`No draft branch for "${slug}"`);
+  const res = await gh(config, repoPath(config, `/git/refs/heads/${branch}`), { method: 'DELETE' });
+  if (!res.ok) throw new Error(`Could not delete branch ${branch}: HTTP ${res.status}`);
+}
+
+/** Copied verbatim from content-ops.ts — a plain fetch, doesn't touch git or the GitHub API either way. */
+export async function revalidate(): Promise<void> {
+  const hookUrl = process.env.CLOUDFLARE_DEPLOY_HOOK_URL;
+  if (!hookUrl) throw new Error('CLOUDFLARE_DEPLOY_HOOK_URL is not configured');
+  const res = await fetch(hookUrl, { method: 'POST' });
+  if (!res.ok) throw new Error(`Deploy hook responded with ${res.status} ${res.statusText}`);
+}
+
+/**
+ * Merges a draft branch into main via the Merges API and deletes the
+ * branch, then triggers a rebuild — same shape and same "revalidation
+ * failure doesn't make publish look like it failed" reasoning as
+ * content-ops.ts::publish. A genuine content conflict (validated directly:
+ * spike step 8) surfaces as MergeConflictError instead of a git working-
+ * tree conflict state — there's no working tree here to leave conflicted,
+ * so the caller's remedy is the same "abandon and redo, or manually
+ * resolve via a new commit" as the local version, just reached differently.
+ */
+export async function publish(
+  config: GitHubApiConfig,
+  slug: string,
+  mode: PublishMode = 'direct',
+  collection = 'blog',
+): Promise<{ revalidated: boolean; revalidateError?: string }> {
+  assertValidSlug(slug);
+  const branch = draftBranchName(collection, slug);
+  if (!(await branchExists(config, branch))) throw new PostNotFoundError(`No draft branch for "${slug}" to publish`);
+
+  if (mode === 'pr') {
+    throw new Error(
+      "PUBLISH_MODE=pr is not implemented yet — it depends on Phase 5's CI/allowlist-scan piece to gate the PR before merge. Use direct mode for now.",
+    );
+  }
+
+  const mergeRes = await gh(config, repoPath(config, '/merges'), {
+    method: 'POST',
+    body: JSON.stringify({ base: 'main', head: branch, commit_message: `publish: ${slug}` }),
+  });
+  if (mergeRes.status === 409) {
+    const body = await ghJson(mergeRes);
+    throw new MergeConflictError(
+      `Publishing "${slug}" conflicts with changes already on main: ${JSON.stringify(body)}. Resolve manually (fetch both versions, reconcile, recommit to the draft branch) and retry.`,
+    );
+  }
+  if (!mergeRes.ok) {
+    throw new Error(`Merge failed: HTTP ${mergeRes.status} ${JSON.stringify(await ghJson(mergeRes))}`);
+  }
+
+  const deleteRes = await gh(config, repoPath(config, `/git/refs/heads/${branch}`), { method: 'DELETE' });
+  if (!deleteRes.ok) {
+    // The publish itself already succeeded — a failed branch cleanup is
+    // real but secondary, same "don't make the whole call look failed"
+    // stance as a failed revalidate below.
+    console.warn(`publish("${slug}"): merged successfully but failed to delete branch ${branch}: HTTP ${deleteRes.status}`);
+  }
+
+  try {
+    await revalidate();
+    return { revalidated: true };
+  } catch (e) {
+    return { revalidated: false, revalidateError: e instanceof Error ? e.message : String(e) };
+  }
+}
+
+/**
+ * Simplified from content-ops.ts's version: in the remote model, branches
+ * already live server-side the moment they're created (createDraftBranch
+ * IS the push, there's no separate local-only state) — so preview just
+ * confirms the branch exists and returns its name.
+ */
+export async function preview(config: GitHubApiConfig, slug: string, collection = 'blog'): Promise<{ branch: string }> {
+  assertValidSlug(slug);
+  const branch = draftBranchName(collection, slug);
+  if (!(await branchExists(config, branch))) throw new PostNotFoundError(`No draft branch for "${slug}"`);
+  return { branch };
+}

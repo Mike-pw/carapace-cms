@@ -1,0 +1,224 @@
+/**
+ * Real-network tests against the disposable carapace-spike-test repo — NOT
+ * part of the hermetic `pnpm test` suite (deliberately named
+ * `.realtest.ts`, not `.test.ts`, so the `lib/*.test.ts` glob never picks
+ * it up automatically; README/spec both state `pnpm test` needs no
+ * secrets, and that stays true). Run manually:
+ *
+ *   set -a; source .env.local; set +a
+ *   node --test lib/content-ops-remote.realtest.ts
+ *
+ * Requires GITHUB_SPIKE_TOKEN + GITHUB_SPIKE_REPO (see .env.local) —
+ * same disposable repo the spike script (scripts/spike-github-api.ts)
+ * already uses. Every test uses a run-unique slug so re-running this file
+ * doesn't collide with a previous run's leftover state, same lesson
+ * learned writing the spike script.
+ */
+import { describe, it, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  readPost,
+  listPosts,
+  createPost,
+  editPost,
+  deletePost,
+  addImage,
+  createDraftBranch,
+  abandonDraft,
+  publish,
+  preview,
+  MergeConflictError,
+  type GitHubApiConfig,
+} from './content-ops-remote.ts';
+import { PostNotFoundError, PostExistsError, PostLockedError } from './content-validation.ts';
+
+const TOKEN = process.env.GITHUB_SPIKE_TOKEN;
+const REPO = process.env.GITHUB_SPIKE_REPO;
+
+if (!TOKEN || !REPO) {
+  console.error('Set GITHUB_SPIKE_TOKEN and GITHUB_SPIKE_REPO (see .env.local) before running this file.');
+  process.exit(1);
+}
+
+const [owner, repo] = REPO.split('/');
+const config: GitHubApiConfig = { owner, repo, token: TOKEN };
+const RUN_ID = Date.now().toString(36);
+
+// publish() calls revalidate(), which POSTs to whatever
+// CLOUDFLARE_DEPLOY_HOOK_URL happens to be set — if the full .env.local is
+// sourced to run this file (for GITHUB_SPIKE_*), that's the REAL
+// production deploy hook. Genuinely fired it once running this suite the
+// first time; harmless (rebuilds from unchanged content) but surprising
+// and wasteful. Cleared for the duration of this file so publish() always
+// hits the "not configured" path deterministically, regardless of what's
+// in the sourcing shell's environment.
+let originalDeployHookUrl: string | undefined;
+before(() => {
+  originalDeployHookUrl = process.env.CLOUDFLARE_DEPLOY_HOOK_URL;
+  delete process.env.CLOUDFLARE_DEPLOY_HOOK_URL;
+});
+after(() => {
+  if (originalDeployHookUrl !== undefined) process.env.CLOUDFLARE_DEPLOY_HOOK_URL = originalDeployHookUrl;
+});
+
+/**
+ * Bypasses content-ops-remote.ts's own draft lock — simulates an
+ * out-of-band write to `main` via raw repo access (soft, not hard,
+ * sole-writer enforcement today — spec §8 — means this is a real
+ * scenario, not just a test-only shortcut). Used only to construct a
+ * genuine two-way conflict for the MergeConflictError test below; the
+ * lock correctly refuses this exact edit through editPost() itself,
+ * which the earlier "createDraftBranch locks the slug" test already
+ * confirms.
+ */
+async function rawEditMain(slug: string, html: string): Promise<void> {
+  const path = `blog/${slug}/index.html`;
+  const getRes = await fetch(`https://api.github.com/repos/${owner}/${repo}/contents/${path}?ref=main`, {
+    headers: { Authorization: `Bearer ${TOKEN}` },
+  });
+  const current = (await getRes.json()) as { sha: string };
+  await fetch(`https://api.github.com/repos/${owner}/${repo}/contents/${path}`, {
+    method: 'PUT',
+    headers: { Authorization: `Bearer ${TOKEN}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      message: 'raw out-of-band edit (test-only, simulates a non-MCP writer)',
+      content: Buffer.from(html, 'utf8').toString('base64'),
+      sha: current.sha,
+      branch: 'main',
+    }),
+  });
+}
+
+describe('content-ops-remote — full lifecycle', () => {
+  const slug = `remote-test-${RUN_ID}`;
+
+  it('createPost creates a real post', async () => {
+    await createPost(config, slug, '<p>v1</p>', { title: 'Remote Test', date: '2026-01-01' });
+    const post = await readPost(config, slug);
+    assert.equal(post.html, '<p>v1</p>');
+    assert.equal(post.frontmatter.title, 'Remote Test');
+  });
+
+  it('rejects a duplicate slug', async () => {
+    await assert.rejects(
+      createPost(config, slug, '<p>dup</p>', { title: 'Dup', date: '2026-01-01' }),
+      PostExistsError,
+    );
+  });
+
+  it('listPosts finds the new post', async () => {
+    const posts = await listPosts(config);
+    assert.ok(posts.some((p) => p.slug === slug));
+  });
+
+  it('editPost updates main directly when no draft exists', async () => {
+    await editPost(config, slug, { html: '<p>v2 direct</p>' });
+    const post = await readPost(config, slug);
+    assert.equal(post.html, '<p>v2 direct</p>');
+  });
+
+  it('createDraftBranch locks the slug against direct main edits', async () => {
+    const branch = await createDraftBranch(config, slug);
+    assert.equal(branch, `draft/blog/${slug}`);
+    await assert.rejects(editPost(config, slug, { html: '<p>sneaky</p>' }), PostLockedError);
+  });
+
+  it('editing the draft branch itself succeeds', async () => {
+    await editPost(config, slug, { html: '<p>v3 on draft</p>' }, undefined, 'blog', `draft/blog/${slug}`);
+    const draftPost = await readPost(config, slug, 'blog', `draft/blog/${slug}`);
+    assert.equal(draftPost.html, '<p>v3 on draft</p>');
+    // main is untouched while the draft is out
+    const mainPost = await readPost(config, slug);
+    assert.equal(mainPost.html, '<p>v2 direct</p>');
+  });
+
+  it('a second createDraftBranch on the same slug is rejected', async () => {
+    await assert.rejects(createDraftBranch(config, slug), PostLockedError);
+  });
+
+  it('preview confirms the draft branch exists', async () => {
+    const result = await preview(config, slug);
+    assert.equal(result.branch, `draft/blog/${slug}`);
+  });
+
+  it('publish merges the draft into main', async () => {
+    const result = await publish(config, slug);
+    // Whether revalidated is true or false depends on whatever
+    // CLOUDFLARE_DEPLOY_HOOK_URL happens to be in the environment running
+    // this file — deliberately not asserted here (see the module-level
+    // before() hook, which clears it for exactly this reason: publish()
+    // firing the REAL production deploy hook as a side effect of a test
+    // run is a real, surprising thing that happened once and shouldn't
+    // happen again). What matters for this test is that the merge itself
+    // worked, checked below.
+    assert.equal(typeof result.revalidated, 'boolean');
+    const post = await readPost(config, slug);
+    assert.equal(post.html, '<p>v3 on draft</p>');
+  });
+
+  it('the draft branch no longer exists after publish', async () => {
+    await assert.rejects(preview(config, slug), PostNotFoundError);
+  });
+
+  it('addImage attaches a real image', async () => {
+    const sharp = (await import('sharp')).default;
+    const png = await sharp({ create: { width: 4, height: 4, channels: 3, background: { r: 200, g: 0, b: 0 } } })
+      .png()
+      .toBuffer();
+    const result = await addImage(config, slug, 'photo.png', png);
+    assert.equal(result.width, 4);
+    assert.equal(result.height, 4);
+  });
+
+  it('deletePost removes the post and its image', async () => {
+    await deletePost(config, slug);
+    await assert.rejects(readPost(config, slug), PostNotFoundError);
+  });
+});
+
+describe('content-ops-remote — draft lock', () => {
+  const slug = `remote-lock-test-${RUN_ID}`;
+
+  before(async () => {
+    await createPost(config, slug, '<p>x</p>', { title: 'Lock Test', date: '2026-01-01' });
+  });
+
+  it('abandonDraft releases the lock', async () => {
+    await createDraftBranch(config, slug);
+    await abandonDraft(config, slug);
+    // Lock released: a fresh draft can be started again.
+    const branch = await createDraftBranch(config, slug);
+    assert.equal(branch, `draft/blog/${slug}`);
+    await abandonDraft(config, slug); // cleanup
+  });
+
+  it('cleanup', async () => {
+    await deletePost(config, slug);
+  });
+});
+
+describe('content-ops-remote — real merge conflict', () => {
+  const slug = `remote-conflict-test-${RUN_ID}`;
+
+  before(async () => {
+    await createPost(config, slug, '<p>base</p>', { title: 'Conflict Test', date: '2026-01-01' });
+  });
+
+  it('publish throws MergeConflictError when main and the draft genuinely disagree', async () => {
+    await createDraftBranch(config, slug);
+    // Edit the draft through the real, lock-respecting path...
+    await editPost(config, slug, { html: '<p>changed on draft</p>' }, undefined, 'blog', `draft/blog/${slug}`);
+    // ...then simulate an out-of-band write to main (see rawEditMain's own
+    // comment for why this has to bypass editPost() rather than call it:
+    // the lock correctly refuses this exact edit through the sanctioned
+    // path, which is a feature, not an obstacle to work around quietly).
+    await rawEditMain(slug, '<p>changed on main</p>');
+
+    await assert.rejects(publish(config, slug), MergeConflictError);
+  });
+
+  it('cleanup', async () => {
+    await abandonDraft(config, slug);
+    await deletePost(config, slug);
+  });
+});

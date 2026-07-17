@@ -1,45 +1,30 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import sharp from 'sharp';
-import { sanitizeHtml, findImagesWithoutAlt } from './sanitize.ts';
-import type { EntryFrontmatter, PostFrontmatter } from './posts.ts';
+import type { PostFrontmatter } from './posts.ts';
 import { contentRepoDir, entryDir, entryHtmlPath, entryJsonPath, listSlugs } from './content-paths.ts';
+import {
+  IMAGE_FILENAME_PATTERN,
+  assertValidSlug,
+  assertValidHtml,
+  assertValidFrontmatter,
+  processImageUpload,
+  ContentValidationError,
+  PostNotFoundError,
+  PostExistsError,
+  PostLockedError,
+} from './content-validation.ts';
 
-const SLUG_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/;
-
-// Lowercase-only (matches SLUG_PATTERN's convention, avoids case-sensitivity
-// drift between a case-insensitive local FS and case-sensitive CI/deploy).
-// No .gif (sharp silently flattens animated GIFs to one frame — a surprising
-// bug, not a feature worth building around yet) and no .svg (vector, a
-// different problem, separate future scope).
-export const IMAGE_FILENAME_PATTERN = /^[a-z0-9][a-z0-9._-]*\.(png|jpe?g|webp)$/;
-
-const MAX_IMAGE_BYTES = 10 * 1024 * 1024; // matches mcp-server/index.ts's json body limit sizing
-
-function assertValidImageFilename(filename: string): void {
-  // Belt-and-suspenders: the pattern below already can't match a `/`, but a
-  // literal `..`/`\` check costs nothing and matches the paranoia level
-  // assertValidSlug already applies to path-derived input.
-  if (filename.includes('/') || filename.includes('\\') || filename.includes('..')) {
-    throw new ContentValidationError(`Invalid image filename "${filename}" — must not contain path separators`);
-  }
-  if (!IMAGE_FILENAME_PATTERN.test(filename)) {
-    throw new ContentValidationError(
-      `Invalid image filename "${filename}" — must be lowercase alphanumeric (with . _ -) and end in .png, .jpg, .jpeg, or .webp`,
-    );
-  }
-}
+// Re-exported so existing importers (lib/content-ops.test.ts,
+// scripts/content-cli.ts) don't need to change where they import these
+// from — the actual definitions now live in content-validation.ts,
+// shared with content-ops-remote.ts.
+export { IMAGE_FILENAME_PATTERN, ContentValidationError, PostNotFoundError, PostExistsError, PostLockedError };
 
 export interface AuthorIdentity {
   name: string;
   email: string;
 }
-
-export class ContentValidationError extends Error {}
-export class PostNotFoundError extends Error {}
-export class PostExistsError extends Error {}
-export class PostLockedError extends Error {}
 
 function git(args: string[]): string {
   return execFileSync('git', args, { cwd: contentRepoDir(), encoding: 'utf8' }).trim();
@@ -49,38 +34,6 @@ function commit(message: string, author?: AuthorIdentity): void {
   const args = ['commit', '-m', message];
   if (author) args.push('--author', `${author.name} <${author.email}>`);
   git(args);
-}
-
-function assertValidSlug(slug: string): void {
-  if (!SLUG_PATTERN.test(slug)) {
-    throw new ContentValidationError(`Invalid slug "${slug}" — must be lowercase kebab-case`);
-  }
-}
-
-function assertValidHtml(html: string): void {
-  const sanitized = sanitizeHtml(html);
-  if (sanitized !== html) {
-    throw new ContentValidationError(
-      `Content contains disallowed HTML and was rejected.\n--- submitted ---\n${html}\n--- would become ---\n${sanitized}`,
-    );
-  }
-
-  // alt is allowlisted but not enforced by the sanitizer itself — a
-  // separate, deliberate accessibility gate, same mechanism-over-memory
-  // instinct as the allowlist: don't rely on an author remembering.
-  const missingAlt = findImagesWithoutAlt(html);
-  if (missingAlt.length > 0) {
-    throw new ContentValidationError(
-      `Image(s) missing alt text: ${missingAlt.join(', ')}. Every <img> needs a non-empty alt attribute.`,
-    );
-  }
-}
-
-function assertValidFrontmatter(frontmatter: EntryFrontmatter): void {
-  if (!frontmatter.title) throw new ContentValidationError('frontmatter.title is required');
-  if (!/^\d{4}-\d{2}-\d{2}/.test(frontmatter.date ?? '')) {
-    throw new ContentValidationError('frontmatter.date must be ISO 8601 (e.g. 2026-07-15)');
-  }
 }
 
 function postExists(collection: string, slug: string): boolean {
@@ -268,31 +221,8 @@ export async function addImage(
   assertValidSlug(slug);
   if (!postExists(collection, slug)) throw new PostNotFoundError(`No post with slug "${slug}" to attach an image to`);
   assertSlugEditable(collection, slug);
-  assertValidImageFilename(filename);
-  if (data.byteLength > MAX_IMAGE_BYTES) {
-    throw new ContentValidationError(`Image is ${data.byteLength} bytes, over the ${MAX_IMAGE_BYTES}-byte limit`);
-  }
 
-  const ext = filename.slice(filename.lastIndexOf('.') + 1).toLowerCase();
-  const expectedFormat = ext === 'png' ? 'png' : ext === 'webp' ? 'webp' : 'jpeg';
-
-  let decodedFormat: string | undefined;
-  let normalized: Buffer;
-  try {
-    decodedFormat = (await sharp(data, { limitInputPixels: 268402689 }).metadata()).format;
-    // .rotate() with no args auto-orients from EXIF before re-encoding —
-    // dimensions can change for a 90/270-degree-rotated source, so intrinsic
-    // width/height are read back from the normalized buffer below, not here.
-    normalized = await sharp(data, { limitInputPixels: 268402689 }).rotate().toBuffer();
-  } catch (e) {
-    throw new ContentValidationError(`"${filename}" is not a valid image: ${e instanceof Error ? e.message : e}`);
-  }
-  if (decodedFormat !== expectedFormat) {
-    throw new ContentValidationError(
-      `"${filename}" claims to be ${expectedFormat} but the bytes decode as ${decodedFormat}`,
-    );
-  }
-  const { width, height } = await sharp(normalized).metadata();
+  const { normalized, width, height } = await processImageUpload(filename, data);
 
   const dir = entryDir(collection, slug);
   const target = path.join(dir, filename);
@@ -304,7 +234,7 @@ export async function addImage(
   commit(`${existed ? 'update' : 'add'} image: ${collection}/${slug}/${filename}`, author);
   pushIfOnMain();
 
-  return { filename, width: width!, height: height!, bytes: normalized.length };
+  return { filename, width, height, bytes: normalized.length };
 }
 
 export function deletePost(slug: string, author?: AuthorIdentity, collection = 'blog'): void {
