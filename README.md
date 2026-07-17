@@ -113,6 +113,17 @@ properties on `:root` for theming; the `@scope` at-rule scopes
 template-level styles (see `site/styles/post.css`). Per-page stylesheets are
 just additional `<link>` tags in `site/templates/layout.ts`.
 
+## Testing
+
+`pnpm test` runs `lib/`'s test suite via Node's built-in `node:test` — no
+new dependency. Covers `content-ops.ts` (the git-backed create/edit/delete,
+draft-locking, and publish logic), `posts.ts` (the read layer), `sanitize.ts`
+(the HTML allowlist — the actual security boundary), and `lock.ts` (the
+concurrency queue). Fixtures use real temp git repos rather than mocking
+filesystem/git calls, since git's actual branch/merge/lock behavior is the
+risk worth testing against. Coverage reporting comes free via
+`--experimental-test-coverage`, also built into Node.
+
 ## Hosting
 
 The app repo is deployed to [Cloudflare Pages](https://pages.cloudflare.com/),
