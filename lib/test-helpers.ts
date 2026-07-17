@@ -66,8 +66,8 @@ export function writePostFiles(
   html: string,
   frontmatter: Record<string, unknown>,
 ): void {
-  const dir = path.join(contentDir, collection);
+  const dir = path.join(contentDir, collection, slug);
   fs.mkdirSync(dir, { recursive: true });
-  fs.writeFileSync(path.join(dir, `${slug}.html`), html);
-  fs.writeFileSync(path.join(dir, `${slug}.json`), JSON.stringify(frontmatter, null, 2) + '\n');
+  fs.writeFileSync(path.join(dir, 'index.html'), html);
+  fs.writeFileSync(path.join(dir, 'index.json'), JSON.stringify(frontmatter, null, 2) + '\n');
 }

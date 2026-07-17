@@ -22,12 +22,13 @@ Content lives in a separate sibling repo ([carapace-content](https://github.com/
 and is not committed here. `scripts/pull-content.mjs` clones or pulls it into
 `content/` before `dev`/`build` (see `CONTENT_REPO`/`CONTENT_REPO_TOKEN` below).
 
-Each post is a pair of files in `content/blog/`:
+Each post is its own directory, `content/blog/slug/`:
 
-- `slug.html` — sanitized on every read via `lib/sanitize.ts` (DOMPurify + jsdom)
-- `slug.json` — frontmatter: `title`, `date`, optional `draft`, optional `tags`
+- `index.html` — sanitized on every read via `lib/sanitize.ts` (DOMPurify + jsdom)
+- `index.json` — frontmatter: `title`, `date`, optional `draft`, optional `tags`
+- any uploaded images live alongside those two files, in the same directory (see [Images](#images) below)
 
-A post with images also gets a `content/blog/slug/` directory holding the originals (see [Images](#images) below).
+One self-contained directory per post — everything about an entry lives in one place, so it's a single `rm -r`/`cp -r`/`mv` away from being moved or removed as a unit.
 
 Posts with `"draft": true` are visible in development but excluded from
 production builds and 404 at their URL in production (`lib/posts.ts`).

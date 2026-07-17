@@ -1,7 +1,6 @@
 import fs from 'node:fs';
-import path from 'node:path';
 import { sanitizeHtml } from './sanitize.ts';
-import { collectionDir } from './content-paths.ts';
+import { listSlugs, entryHtmlPath, entryJsonPath } from './content-paths.ts';
 
 export interface EntryFrontmatter {
   title: string;
@@ -26,30 +25,22 @@ function isProductionEnv(): boolean {
   return process.env.NODE_ENV === 'production';
 }
 
-function getAllSlugs(collection: string): string[] {
-  return fs
-    .readdirSync(collectionDir(collection))
-    .filter((f) => f.endsWith('.html'))
-    .map((f) => f.replace(/\.html$/, ''));
-}
-
 function readPost(slug: string, collection: string): Post {
-  const dir = collectionDir(collection);
-  const rawHtml = fs.readFileSync(path.join(dir, `${slug}.html`), 'utf8');
+  const rawHtml = fs.readFileSync(entryHtmlPath(collection, slug), 'utf8');
   const frontmatter = JSON.parse(
-    fs.readFileSync(path.join(dir, `${slug}.json`), 'utf8'),
+    fs.readFileSync(entryJsonPath(collection, slug), 'utf8'),
   ) as PostFrontmatter;
   return { slug, ...frontmatter, html: sanitizeHtml(rawHtml) };
 }
 
 export function getAllPosts(collection = 'blog'): Post[] {
-  const posts = getAllSlugs(collection).map((slug) => readPost(slug, collection));
+  const posts = listSlugs(collection).map((slug) => readPost(slug, collection));
   const visible = isProductionEnv() ? posts.filter((p) => !p.draft) : posts;
   return visible.sort((a, b) => (a.date < b.date ? 1 : -1));
 }
 
 function getPostBySlug(slug: string, collection = 'blog'): Post | null {
-  if (!getAllSlugs(collection).includes(slug)) return null;
+  if (!listSlugs(collection).includes(slug)) return null;
   const post = readPost(slug, collection);
   if (post.draft && isProductionEnv()) return null;
   return post;

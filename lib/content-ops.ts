@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process';
 import sharp from 'sharp';
 import { sanitizeHtml } from './sanitize.ts';
 import type { EntryFrontmatter, PostFrontmatter } from './posts.ts';
-import { contentRepoDir, collectionDir } from './content-paths.ts';
+import { contentRepoDir, entryDir, entryHtmlPath, entryJsonPath, listSlugs } from './content-paths.ts';
 
 const SLUG_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 
@@ -73,20 +73,8 @@ function assertValidFrontmatter(frontmatter: EntryFrontmatter): void {
   }
 }
 
-function htmlPath(collection: string, slug: string) {
-  return path.join(collectionDir(collection), `${slug}.html`);
-}
-
-function jsonPath(collection: string, slug: string) {
-  return path.join(collectionDir(collection), `${slug}.json`);
-}
-
 function postExists(collection: string, slug: string): boolean {
-  return fs.existsSync(htmlPath(collection, slug));
-}
-
-function imageDir(collection: string, slug: string) {
-  return path.join(collectionDir(collection), slug);
+  return fs.existsSync(entryHtmlPath(collection, slug));
 }
 
 /** `draft/<collection>/<slug>` — collection-qualified because slugs are only unique per collection, not repo-wide. */
@@ -175,14 +163,10 @@ function assertSlugEditable(collection: string, slug: string): void {
 }
 
 export function listPosts(collection = 'blog'): { slug: string; frontmatter: PostFrontmatter }[] {
-  return fs
-    .readdirSync(collectionDir(collection))
-    .filter((f) => f.endsWith('.html'))
-    .map((f) => f.replace(/\.html$/, ''))
-    .map((slug) => ({
-      slug,
-      frontmatter: JSON.parse(fs.readFileSync(jsonPath(collection, slug), 'utf8')) as PostFrontmatter,
-    }));
+  return listSlugs(collection).map((slug) => ({
+    slug,
+    frontmatter: JSON.parse(fs.readFileSync(entryJsonPath(collection, slug), 'utf8')) as PostFrontmatter,
+  }));
 }
 
 export function readPost(
@@ -192,8 +176,8 @@ export function readPost(
   assertValidSlug(slug);
   if (!postExists(collection, slug)) throw new PostNotFoundError(`No post with slug "${slug}"`);
   return {
-    html: fs.readFileSync(htmlPath(collection, slug), 'utf8'),
-    frontmatter: JSON.parse(fs.readFileSync(jsonPath(collection, slug), 'utf8')) as PostFrontmatter,
+    html: fs.readFileSync(entryHtmlPath(collection, slug), 'utf8'),
+    frontmatter: JSON.parse(fs.readFileSync(entryJsonPath(collection, slug), 'utf8')) as PostFrontmatter,
   };
 }
 
@@ -209,10 +193,11 @@ export function createPost(
   assertValidHtml(html);
   assertValidFrontmatter(frontmatter);
 
-  fs.writeFileSync(htmlPath(collection, slug), html);
-  fs.writeFileSync(jsonPath(collection, slug), JSON.stringify(frontmatter, null, 2) + '\n');
+  fs.mkdirSync(entryDir(collection, slug), { recursive: true });
+  fs.writeFileSync(entryHtmlPath(collection, slug), html);
+  fs.writeFileSync(entryJsonPath(collection, slug), JSON.stringify(frontmatter, null, 2) + '\n');
 
-  git(['add', `${collection}/${slug}.html`, `${collection}/${slug}.json`]);
+  git(['add', `${collection}/${slug}/index.html`, `${collection}/${slug}/index.json`]);
   commit(`create post: ${slug}`, author);
   pushIfOnMain();
 }
@@ -238,20 +223,21 @@ export function editPost(
   if (updates.html !== undefined) assertValidHtml(html);
   assertValidFrontmatter(frontmatter);
 
-  fs.writeFileSync(htmlPath(collection, slug), html);
-  fs.writeFileSync(jsonPath(collection, slug), JSON.stringify(frontmatter, null, 2) + '\n');
+  fs.writeFileSync(entryHtmlPath(collection, slug), html);
+  fs.writeFileSync(entryJsonPath(collection, slug), JSON.stringify(frontmatter, null, 2) + '\n');
 
-  git(['add', `${collection}/${slug}.html`, `${collection}/${slug}.json`]);
+  git(['add', `${collection}/${slug}/index.html`, `${collection}/${slug}/index.json`]);
   commit(`edit post: ${slug}`, author);
   pushIfOnMain();
 }
 
 /**
- * Uploads an image into a post's image directory (`<collection>/<slug>/<filename>`)
- * and commits it. Requires the post to already exist — this is what guarantees
- * every image directory this function ever creates belongs to a real post
- * `deletePost` can find and clean up later; nothing here can create an
- * orphaned image-only slug. Re-uploading the same filename overwrites in
+ * Uploads an image into a post's entry directory (`<collection>/<slug>/<filename>`,
+ * alongside its index.html/index.json) and commits it. Requires the post to
+ * already exist — this is what guarantees every entry directory this
+ * function ever writes into belongs to a real post `deletePost` can find and
+ * clean up later; nothing here can create an orphaned image-only slug.
+ * Re-uploading the same filename overwrites in
  * place rather than accumulating historical versions, keeping repo growth
  * bounded by "one blob per distinct image ever used," not per edit.
  *
@@ -298,7 +284,7 @@ export async function addImage(
   }
   const { width, height } = await sharp(normalized).metadata();
 
-  const dir = imageDir(collection, slug);
+  const dir = entryDir(collection, slug);
   const target = path.join(dir, filename);
   const existed = fs.existsSync(target);
   fs.mkdirSync(dir, { recursive: true });
@@ -316,9 +302,7 @@ export function deletePost(slug: string, author?: AuthorIdentity, collection = '
   assertSlugEditable(collection, slug);
   if (!postExists(collection, slug)) throw new PostNotFoundError(`No post with slug "${slug}"`);
 
-  const paths = [`${collection}/${slug}.html`, `${collection}/${slug}.json`];
-  if (fs.existsSync(imageDir(collection, slug))) paths.push(`${collection}/${slug}`);
-  git(['rm', '-r', ...paths]);
+  git(['rm', '-r', `${collection}/${slug}`]);
   commit(`delete post: ${slug}`, author);
   pushIfOnMain();
 }
@@ -359,7 +343,7 @@ export function log(slug?: string, collection = 'blog'): string {
   const args = ['log', '--oneline'];
   if (slug) {
     assertValidSlug(slug);
-    args.push('--', `${collection}/${slug}.html`, `${collection}/${slug}.json`);
+    args.push('--', `${collection}/${slug}/index.html`, `${collection}/${slug}/index.json`);
   }
   return git(args);
 }
@@ -367,7 +351,7 @@ export function log(slug?: string, collection = 'blog'): string {
 /** Diffs a post's current working-tree state against a ref (defaults to main). */
 export function diff(slug: string, against = 'main', collection = 'blog'): string {
   assertValidSlug(slug);
-  return git(['diff', against, '--', `${collection}/${slug}.html`, `${collection}/${slug}.json`]);
+  return git(['diff', against, '--', `${collection}/${slug}/index.html`, `${collection}/${slug}/index.json`]);
 }
 
 export function revertCommit(commitHash: string): void {
@@ -377,7 +361,7 @@ export function revertCommit(commitHash: string): void {
 export function revertFile(slug: string, commitHash: string, collection = 'blog'): void {
   assertValidSlug(slug);
   if (!postExists(collection, slug)) throw new PostNotFoundError(`No post with slug "${slug}"`);
-  git(['checkout', commitHash, '--', `${collection}/${slug}.html`, `${collection}/${slug}.json`]);
+  git(['checkout', commitHash, '--', `${collection}/${slug}/index.html`, `${collection}/${slug}/index.json`]);
   git(['commit', '-m', `revert ${slug} to ${commitHash}`]);
 }
 

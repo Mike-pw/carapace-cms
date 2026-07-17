@@ -18,7 +18,7 @@ The pitch: *a headless-CMS alternative with no CMS server. Strapi-style tools gi
 | Admin UI | Web panel | MCP tool calls from an LLM |
 | API layer | REST/GraphQL server | **None** — the build reads content files directly |
 
-**"No API layer" cuts one way, not both.** There is no query *service* to run — but the content is never locked away. The content repo itself is the read API: every entry is structured data (`slug.json` carries what a traditional CMS calls fields; `slug.html` is the WYSIWYG output in different clothes) in a stable, documented layout, readable by any consumer with git or repo-API access, plus read-only MCP resources (§5.2, §10) for agents. A second consumer reads the repo, not the rendered site. What Carapace deliberately does not provide is a hosted query engine — see §13's structural limits for where that line actually bites.
+**"No API layer" cuts one way, not both.** There is no query *service* to run — but the content is never locked away. The content repo itself is the read API: every entry is structured data (`index.json` carries what a traditional CMS calls fields; `index.html` is the WYSIWYG output in different clothes) in a stable, documented layout — one self-contained directory per entry, `content/<collection>/<slug>/` — readable by any consumer with git or repo-API access, plus read-only MCP resources (§5.2, §10) for agents. A second consumer reads the repo, not the rendered site. What Carapace deliberately does not provide is a hosted query engine — see §13's structural limits for where that line actually bites.
 
 ### Why two repos, not a monorepo
 
@@ -75,8 +75,8 @@ These apply to every decision in this spec and everything added later.
                      ┌────────────────────────────────┐
                      │         CONTENT REPO           │
                      │   main ── draft/<coll>/<slug>  │
-                     │   <slug>.html + <slug>.json    │
-                     │   + <slug>/ image originals    │
+                     │   <slug>/index.html + .json    │
+                     │   + originals, all one dir     │
                      └────────┬──────────────┬────────┘
                 pulled at     │              │ read per-request
                 build time    │              │ via GitHub API (planned)
@@ -102,7 +102,7 @@ These apply to every decision in this spec and everything added later.
 
 ### 5.1 Content model
 
-- Each entry is a pair in `content/<collection>/`: `<slug>.html` (sanitized on every read) and `<slug>.json` (frontmatter). Entries with images get a `content/<collection>/<slug>/` directory of originals.
+- Each entry is one self-contained directory, `content/<collection>/<slug>/`: `index.html` (sanitized on every read) and `index.json` (frontmatter), with any uploaded images alongside them in the same directory — one shape for every entry, with or without images, rather than two.
 - `blog` is the first collection; `content-ops.ts`/`posts.ts` take an optional trailing `collection` parameter throughout (via `lib/content-paths.ts::collectionDir`), so further collections follow the same pattern with no rework. Draft branches are `draft/<collection>/<slug>` because slugs are unique per collection, not repo-wide. **`docs` is the committed second collection** (§10 Phase 3, consumed by the product's own site), and brings **per-collection frontmatter schemas** — extra fields with server-side defaults (`pillar` on blog posts; `source` defaulting to `ai-drafted`; `docs_version` defaulting from the installed version) — rather than growing one fixed shape.
 - Reading is plain functions (`getAllPosts`, `getRelatedPosts` in `lib/posts.ts`) against the filesystem. `draft: true` entries are excluded from production builds (`NODE_ENV=production`) and 404 in production.
 - Relationships are a read-time query concern over frontmatter fields (`tags` powers related-posts today; an `author` field works the same way) — no new infrastructure.
@@ -202,7 +202,7 @@ The split the web itself already draws, chosen by **risk profile** (can it execu
 
 Phases are sequential but items within a phase are independent. Each item lists what "done" means.
 
-**Done already (recorded, not restated):** Phases equivalent to core site → split repos → git ops + locking → MCP server with Streamable HTTP, per-entry draft locks, author attribution, image pipeline (including eager-loading + `fetchpriority="high"` on the first/LCP image rather than blanket lazy-loading), callout + syntax vocabularies, style-guide resource, related posts, collection-parameterized content ops, `node:test` coverage of `lib/` (git-backed CRUD, locking, publish, sanitizer, lock queue — real temp git repos as fixtures, not mocks), Cloudflare Pages hosting with deploy-hook revalidation, CI running lint + tests on every push/PR (`.github/workflows/ci.yml`), the content-repo allowlist scan (`scripts/scan-content-allowlist.ts` + `carapace-content/.github/workflows/scan.yml`), and the `create-carapace` npm name reserved with a placeholder package (`packages/create-carapace/`).
+**Done already (recorded, not restated):** Phases equivalent to core site → split repos → git ops + locking → MCP server with Streamable HTTP, per-entry draft locks, author attribution, image pipeline (including eager-loading + `fetchpriority="high"` on the first/LCP image rather than blanket lazy-loading), callout + syntax vocabularies, style-guide resource, related posts, collection-parameterized content ops, `node:test` coverage of `lib/` (git-backed CRUD, locking, publish, sanitizer, lock queue — real temp git repos as fixtures, not mocks), Cloudflare Pages hosting with deploy-hook revalidation, CI running lint + tests on every push/PR (`.github/workflows/ci.yml`), the content-repo allowlist scan (`scripts/scan-content-allowlist.ts` + `carapace-content/.github/workflows/scan.yml`), one-directory-per-entry content storage (`content/<collection>/<slug>/index.html` + `index.json` + images, replacing the old flat-pair layout — a prerequisite `docs` now inherits cleanly rather than being built on top of), and the `create-carapace` npm name reserved with a placeholder package (`packages/create-carapace/`).
 
 ### Phase 1 — Solid ground (ops, feedback, cost)
 1. **CI runs the tests — shipped.** `.github/workflows/ci.yml` runs `pnpm lint` + `pnpm test` on every push to `main` and every PR, no secrets needed (fixtures are self-contained temp repos). Deploy stays on Pages' git integration — this Action tests, it doesn't deploy.
