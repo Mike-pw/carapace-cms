@@ -8,6 +8,7 @@
     "build": "node --env-file-if-exists=.env.local scripts/pull-content.mjs && node --env-file-if-exists=.env.local site/build.ts",
     "start": "node --env-file-if-exists=.env.local site/dev-server.ts",
     "lint": "eslint",
+    "test": "node --test --experimental-test-coverage 'lib/*.test.ts'",
     "mcp": "node --env-file-if-exists=.env.local mcp-server/index.ts",
     "content": "node --env-file-if-exists=.env.local scripts/content-cli.ts"
   },

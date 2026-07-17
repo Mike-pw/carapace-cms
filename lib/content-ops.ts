@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process';
 import sharp from 'sharp';
 import { sanitizeHtml } from './sanitize.ts';
 import type { EntryFrontmatter, PostFrontmatter } from './posts.ts';
-import { CONTENT_REPO_DIR, collectionDir } from './content-paths.ts';
+import { contentRepoDir, collectionDir } from './content-paths.ts';
 
 const SLUG_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 
@@ -42,7 +42,7 @@ export class PostExistsError extends Error {}
 export class PostLockedError extends Error {}
 
 function git(args: string[]): string {
-  return execFileSync('git', args, { cwd: CONTENT_REPO_DIR, encoding: 'utf8' }).trim();
+  return execFileSync('git', args, { cwd: contentRepoDir(), encoding: 'utf8' }).trim();
 }
 
 function commit(message: string, author?: AuthorIdentity): void {

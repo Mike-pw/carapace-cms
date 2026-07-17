@@ -1,0 +1,439 @@
+import { describe, it, beforeEach, afterEach, mock } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { execFileSync } from 'node:child_process';
+import sharp from 'sharp';
+import {
+  createPost,
+  readPost,
+  editPost,
+  deletePost,
+  listPosts,
+  addImage,
+  createDraftBranch,
+  abandonDraft,
+  checkoutBranch,
+  currentBranch,
+  publish,
+  preview,
+  diff,
+  log,
+  revertCommit,
+  revertFile,
+  revalidate,
+  ContentValidationError,
+  PostNotFoundError,
+  PostExistsError,
+  PostLockedError,
+} from './content-ops.ts';
+import {
+  setupTempContentRepo,
+  setupTempContentRepoWithRemote,
+  teardownTempContentRepo,
+  type TempRepo,
+} from './test-helpers.ts';
+
+function makePng(width: number, height: number): Promise<Buffer> {
+  return sharp({ create: { width, height, channels: 3, background: { r: 200, g: 0, b: 0 } } })
+    .png()
+    .toBuffer();
+}
+
+let repo: TempRepo;
+let originalCwd: string;
+
+describe('createPost / readPost', () => {
+  beforeEach(() => {
+    originalCwd = process.cwd();
+    repo = setupTempContentRepo();
+    process.chdir(repo.dir);
+  });
+  afterEach(() => {
+    process.chdir(originalCwd);
+    teardownTempContentRepo(repo);
+  });
+
+  it('creates a post and commits it', () => {
+    createPost('hello-world', '<p>Hello</p>', { title: 'Hello World', date: '2026-01-01' });
+
+    const post = readPost('hello-world');
+    assert.equal(post.html, '<p>Hello</p>');
+    assert.equal(post.frontmatter.title, 'Hello World');
+    assert.match(log(), /create post: hello-world/);
+  });
+
+  it('rejects a duplicate slug', () => {
+    createPost('dup', '<p>x</p>', { title: 'Dup', date: '2026-01-01' });
+    assert.throws(
+      () => createPost('dup', '<p>y</p>', { title: 'Dup2', date: '2026-01-01' }),
+      PostExistsError,
+    );
+  });
+
+  it('rejects an invalid slug shape', () => {
+    assert.throws(
+      () => createPost('Not_Valid', '<p>x</p>', { title: 'x', date: '2026-01-01' }),
+      ContentValidationError,
+    );
+  });
+
+  it('rejects disallowed html', () => {
+    assert.throws(
+      () => createPost('bad-html', '<script>alert(1)</script>', { title: 'x', date: '2026-01-01' }),
+      ContentValidationError,
+    );
+  });
+
+  it('rejects a missing title', () => {
+    assert.throws(
+      () => createPost('no-title', '<p>x</p>', { title: '', date: '2026-01-01' }),
+      ContentValidationError,
+    );
+  });
+
+  it('rejects a malformed date', () => {
+    assert.throws(
+      () => createPost('bad-date', '<p>x</p>', { title: 'x', date: 'not-a-date' }),
+      ContentValidationError,
+    );
+  });
+
+  it('readPost throws PostNotFoundError for a missing slug', () => {
+    assert.throws(() => readPost('nope'), PostNotFoundError);
+  });
+});
+
+describe('editPost', () => {
+  beforeEach(() => {
+    originalCwd = process.cwd();
+    repo = setupTempContentRepo();
+    process.chdir(repo.dir);
+    createPost('post-1', '<p>original</p>', { title: 'Original', date: '2026-01-01', tags: ['a'] });
+  });
+  afterEach(() => {
+    process.chdir(originalCwd);
+    teardownTempContentRepo(repo);
+  });
+
+  it('updates html only, leaving frontmatter untouched', () => {
+    editPost('post-1', { html: '<p>updated</p>' });
+    const post = readPost('post-1');
+    assert.equal(post.html, '<p>updated</p>');
+    assert.equal(post.frontmatter.title, 'Original');
+    assert.deepEqual(post.frontmatter.tags, ['a']);
+  });
+
+  it('updates frontmatter only, leaving html untouched', () => {
+    editPost('post-1', { frontmatter: { title: 'New Title' } });
+    const post = readPost('post-1');
+    assert.equal(post.html, '<p>original</p>');
+    assert.equal(post.frontmatter.title, 'New Title');
+  });
+
+  it('an omitted frontmatter field does not clobber the existing value', () => {
+    // Mirrors the real MCP tool handler shape: it always sends all four
+    // frontmatter keys, undefined for whichever ones the caller didn't set.
+    editPost('post-1', { frontmatter: { title: 'New Title', tags: undefined } });
+    const post = readPost('post-1');
+    assert.equal(post.frontmatter.title, 'New Title');
+    assert.deepEqual(post.frontmatter.tags, ['a']);
+  });
+
+  it('rejects disallowed html on edit', () => {
+    assert.throws(() => editPost('post-1', { html: '<script>x</script>' }), ContentValidationError);
+  });
+});
+
+describe('deletePost', () => {
+  beforeEach(() => {
+    originalCwd = process.cwd();
+    repo = setupTempContentRepo();
+    process.chdir(repo.dir);
+  });
+  afterEach(() => {
+    process.chdir(originalCwd);
+    teardownTempContentRepo(repo);
+  });
+
+  it('removes the post files and commits', () => {
+    createPost('to-delete', '<p>x</p>', { title: 'x', date: '2026-01-01' });
+    deletePost('to-delete');
+    assert.throws(() => readPost('to-delete'), PostNotFoundError);
+    assert.match(log(), /delete post: to-delete/);
+  });
+
+  it('removes the image directory too, if one exists', async () => {
+    createPost('with-image', '<p>x</p>', { title: 'x', date: '2026-01-01' });
+    await addImage('with-image', 'photo.png', await makePng(2, 2));
+
+    const imageDirPath = path.join(repo.contentDir, 'blog', 'with-image');
+    assert.ok(fs.existsSync(imageDirPath));
+
+    deletePost('with-image');
+    assert.ok(!fs.existsSync(imageDirPath));
+  });
+
+  it('throws PostNotFoundError for a missing slug', () => {
+    assert.throws(() => deletePost('nope'), PostNotFoundError);
+  });
+});
+
+describe('listPosts', () => {
+  beforeEach(() => {
+    originalCwd = process.cwd();
+    repo = setupTempContentRepo();
+    process.chdir(repo.dir);
+  });
+  afterEach(() => {
+    process.chdir(originalCwd);
+    teardownTempContentRepo(repo);
+  });
+
+  it('returns every post with its frontmatter', () => {
+    createPost('a', '<p>a</p>', { title: 'A', date: '2026-01-01' });
+    createPost('b', '<p>b</p>', { title: 'B', date: '2026-01-02' });
+    const posts = listPosts();
+    assert.deepEqual(
+      posts.map((p) => p.slug).sort(),
+      ['a', 'b'],
+    );
+  });
+});
+
+describe('draft locking', () => {
+  beforeEach(() => {
+    originalCwd = process.cwd();
+    repo = setupTempContentRepo();
+    process.chdir(repo.dir);
+    createPost('locked-post', '<p>x</p>', { title: 'x', date: '2026-01-01' });
+  });
+  afterEach(() => {
+    process.chdir(originalCwd);
+    teardownTempContentRepo(repo);
+  });
+
+  it('createDraftBranch checks out draft/<collection>/<slug>', () => {
+    const branch = createDraftBranch('locked-post');
+    assert.equal(branch, 'draft/blog/locked-post');
+    assert.equal(currentBranch(), 'draft/blog/locked-post');
+  });
+
+  it('a second createDraftBranch on the same slug throws PostLockedError', () => {
+    createDraftBranch('locked-post');
+    assert.throws(() => createDraftBranch('locked-post'), PostLockedError);
+  });
+
+  it('editing from main while a draft branch exists throws PostLockedError', () => {
+    createDraftBranch('locked-post');
+    checkoutBranch('main');
+    assert.throws(() => editPost('locked-post', { html: '<p>sneaky</p>' }), PostLockedError);
+  });
+
+  it('editing from the draft branch itself succeeds', () => {
+    createDraftBranch('locked-post');
+    editPost('locked-post', { html: '<p>drafted</p>' });
+    assert.equal(readPost('locked-post').html, '<p>drafted</p>');
+  });
+
+  it('abandonDraft releases the lock and deletes the branch', () => {
+    createDraftBranch('locked-post');
+    abandonDraft('locked-post');
+    assert.equal(currentBranch(), 'main');
+
+    // Lock released: a fresh draft can be started again.
+    const branch = createDraftBranch('locked-post');
+    assert.equal(branch, 'draft/blog/locked-post');
+  });
+});
+
+describe('publish', () => {
+  let originalHookUrl: string | undefined;
+
+  beforeEach(() => {
+    originalCwd = process.cwd();
+    repo = setupTempContentRepoWithRemote();
+    process.chdir(repo.dir);
+    createPost('to-publish', '<p>v1</p>', { title: 'V1', date: '2026-01-01' });
+    originalHookUrl = process.env.CLOUDFLARE_DEPLOY_HOOK_URL;
+    delete process.env.CLOUDFLARE_DEPLOY_HOOK_URL;
+  });
+  afterEach(() => {
+    process.chdir(originalCwd);
+    teardownTempContentRepo(repo);
+    if (originalHookUrl === undefined) delete process.env.CLOUDFLARE_DEPLOY_HOOK_URL;
+    else process.env.CLOUDFLARE_DEPLOY_HOOK_URL = originalHookUrl;
+  });
+
+  it('merges the draft branch into main, pushes, and deletes the branch', async () => {
+    createDraftBranch('to-publish');
+    editPost('to-publish', { html: '<p>v2</p>' });
+
+    // revalidate() throws (no CLOUDFLARE_DEPLOY_HOOK_URL here) but publish
+    // reports that as revalidated: false rather than failing the whole
+    // call — the commit/push already genuinely happened by this point.
+    const result = await publish('to-publish');
+    assert.equal(result.revalidated, false);
+
+    assert.equal(currentBranch(), 'main');
+    assert.equal(readPost('to-publish').html, '<p>v2</p>');
+    assert.throws(() => checkoutBranch('draft/blog/to-publish'));
+  });
+
+  it('mode: pr throws not-implemented', async () => {
+    createDraftBranch('to-publish');
+    await assert.rejects(publish('to-publish', 'pr'), /not implemented/);
+  });
+
+  it('throws PostNotFoundError when there is no draft branch', async () => {
+    await assert.rejects(publish('to-publish'), PostNotFoundError);
+  });
+});
+
+describe('preview', () => {
+  beforeEach(() => {
+    originalCwd = process.cwd();
+    repo = setupTempContentRepoWithRemote();
+    process.chdir(repo.dir);
+    createPost('to-preview', '<p>x</p>', { title: 'x', date: '2026-01-01' });
+    createDraftBranch('to-preview');
+  });
+  afterEach(() => {
+    process.chdir(originalCwd);
+    teardownTempContentRepo(repo);
+  });
+
+  it('pushes the draft branch to origin', () => {
+    const result = preview('to-preview');
+    assert.equal(result.branch, 'draft/blog/to-preview');
+
+    const remoteBranches = execFileSync('git', ['ls-remote', '--heads', 'origin', result.branch], {
+      cwd: repo.contentDir,
+      encoding: 'utf8',
+    });
+    assert.match(remoteBranches, /draft\/blog\/to-preview/);
+  });
+
+  it('throws PostNotFoundError when there is no draft branch', () => {
+    assert.throws(() => preview('no-draft'), PostNotFoundError);
+  });
+});
+
+describe('addImage', () => {
+  beforeEach(() => {
+    originalCwd = process.cwd();
+    repo = setupTempContentRepo();
+    process.chdir(repo.dir);
+    createPost('with-image', '<p>x</p>', { title: 'x', date: '2026-01-01' });
+  });
+  afterEach(() => {
+    process.chdir(originalCwd);
+    teardownTempContentRepo(repo);
+  });
+
+  it('adds an image, returns dimensions, and commits it', async () => {
+    const result = await addImage('with-image', 'photo.png', await makePng(4, 4));
+    assert.equal(result.filename, 'photo.png');
+    assert.equal(result.width, 4);
+    assert.equal(result.height, 4);
+    assert.ok(fs.existsSync(path.join(repo.contentDir, 'blog', 'with-image', 'photo.png')));
+    assert.match(log(), /add image: blog\/with-image\/photo\.png/);
+  });
+
+  it('rejects when the target post does not exist', async () => {
+    await assert.rejects(addImage('no-such-post', 'photo.png', await makePng(2, 2)), PostNotFoundError);
+  });
+
+  it('rejects non-image bytes', async () => {
+    await assert.rejects(
+      addImage('with-image', 'photo.png', Buffer.from('not an image')),
+      ContentValidationError,
+    );
+  });
+
+  it('rejects an extension/decoded-format mismatch', async () => {
+    // Real bytes are PNG; filename claims JPEG.
+    await assert.rejects(addImage('with-image', 'photo.jpg', await makePng(2, 2)), ContentValidationError);
+  });
+
+  it('rejects a path-traversal filename', async () => {
+    await assert.rejects(
+      addImage('with-image', '../../etc/photo.png', await makePng(2, 2)),
+      ContentValidationError,
+    );
+  });
+
+  it('rejects oversized input', async () => {
+    const oversized = Buffer.alloc(10 * 1024 * 1024 + 1);
+    await assert.rejects(addImage('with-image', 'photo.png', oversized), ContentValidationError);
+  });
+});
+
+describe('diff / log / revertCommit / revertFile — smoke tests', () => {
+  beforeEach(() => {
+    originalCwd = process.cwd();
+    repo = setupTempContentRepo();
+    process.chdir(repo.dir);
+    createPost('smoke', '<p>v1</p>', { title: 'Smoke', date: '2026-01-01' });
+  });
+  afterEach(() => {
+    process.chdir(originalCwd);
+    teardownTempContentRepo(repo);
+  });
+
+  it('log lists commits touching a slug', () => {
+    assert.match(log('smoke'), /create post: smoke/);
+  });
+
+  it('diff shows no changes against main right after commit', () => {
+    assert.equal(diff('smoke'), '');
+  });
+
+  it('revertCommit reverts the most recent commit', () => {
+    editPost('smoke', { html: '<p>v2</p>' });
+    const latestHash = log('smoke').split('\n')[0].split(' ')[0];
+    revertCommit(latestHash);
+    assert.equal(readPost('smoke').html, '<p>v1</p>');
+  });
+
+  it('revertFile restores a slug to an older commit state', () => {
+    editPost('smoke', { html: '<p>v2</p>' });
+    const createCommitHash = log('smoke').split('\n')[1].split(' ')[0];
+    revertFile('smoke', createCommitHash);
+    assert.equal(readPost('smoke').html, '<p>v1</p>');
+  });
+});
+
+describe('revalidate', () => {
+  let originalHookUrl: string | undefined;
+
+  beforeEach(() => {
+    originalHookUrl = process.env.CLOUDFLARE_DEPLOY_HOOK_URL;
+  });
+  afterEach(() => {
+    if (originalHookUrl === undefined) delete process.env.CLOUDFLARE_DEPLOY_HOOK_URL;
+    else process.env.CLOUDFLARE_DEPLOY_HOOK_URL = originalHookUrl;
+    mock.restoreAll();
+  });
+
+  it('throws when CLOUDFLARE_DEPLOY_HOOK_URL is unset', async () => {
+    delete process.env.CLOUDFLARE_DEPLOY_HOOK_URL;
+    await assert.rejects(revalidate(), /CLOUDFLARE_DEPLOY_HOOK_URL is not configured/);
+  });
+
+  it('resolves when the hook responds ok', async () => {
+    process.env.CLOUDFLARE_DEPLOY_HOOK_URL = 'https://example.com/hook';
+    mock.method(globalThis, 'fetch', async () => new Response(null, { status: 200 }));
+    await assert.doesNotReject(revalidate());
+  });
+
+  it('throws with the status when the hook responds not-ok', async () => {
+    process.env.CLOUDFLARE_DEPLOY_HOOK_URL = 'https://example.com/hook';
+    mock.method(
+      globalThis,
+      'fetch',
+      async () => new Response(null, { status: 500, statusText: 'Internal Server Error' }),
+    );
+    await assert.rejects(revalidate(), /500/);
+  });
+});

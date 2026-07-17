@@ -1,0 +1,139 @@
+import { describe, it, beforeEach, afterEach } from 'node:test';
+import assert from 'node:assert/strict';
+import { getAllPosts, getRelatedPosts } from './posts.ts';
+import {
+  setupTempContentDir,
+  teardownTempContentRepo,
+  writePostFiles,
+  type TempRepo,
+} from './test-helpers.ts';
+
+let repo: TempRepo;
+let originalCwd: string;
+let originalNodeEnv: string | undefined;
+
+beforeEach(() => {
+  originalCwd = process.cwd();
+  originalNodeEnv = process.env.NODE_ENV;
+  repo = setupTempContentDir();
+  process.chdir(repo.dir);
+});
+
+afterEach(() => {
+  process.chdir(originalCwd);
+  teardownTempContentRepo(repo);
+  process.env.NODE_ENV = originalNodeEnv;
+});
+
+describe('getAllPosts', () => {
+  it('sorts by date descending', () => {
+    writePostFiles(repo.contentDir, 'blog', 'older', '<p>a</p>', { title: 'Older', date: '2026-01-01' });
+    writePostFiles(repo.contentDir, 'blog', 'newer', '<p>b</p>', { title: 'Newer', date: '2026-06-01' });
+
+    const posts = getAllPosts();
+    assert.deepEqual(posts.map((p) => p.slug), ['newer', 'older']);
+  });
+
+  it('includes draft posts outside production', () => {
+    delete process.env.NODE_ENV;
+    writePostFiles(repo.contentDir, 'blog', 'draft-post', '<p>d</p>', {
+      title: 'Draft',
+      date: '2026-01-01',
+      draft: true,
+    });
+
+    const posts = getAllPosts();
+    assert.deepEqual(posts.map((p) => p.slug), ['draft-post']);
+  });
+
+  it('excludes draft posts in production', () => {
+    process.env.NODE_ENV = 'production';
+    writePostFiles(repo.contentDir, 'blog', 'draft-post', '<p>d</p>', {
+      title: 'Draft',
+      date: '2026-01-01',
+      draft: true,
+    });
+    writePostFiles(repo.contentDir, 'blog', 'live-post', '<p>l</p>', { title: 'Live', date: '2026-01-02' });
+
+    const posts = getAllPosts();
+    assert.deepEqual(posts.map((p) => p.slug), ['live-post']);
+  });
+
+  it('sanitizes html on read', () => {
+    writePostFiles(repo.contentDir, 'blog', 'dirty', '<p>ok</p><script>alert(1)</script>', {
+      title: 'Dirty',
+      date: '2026-01-01',
+    });
+
+    const [post] = getAllPosts();
+    assert.equal(post.html, '<p>ok</p>');
+  });
+});
+
+describe('getRelatedPosts', () => {
+  it('ranks by shared-tag count, then recency', () => {
+    writePostFiles(repo.contentDir, 'blog', 'current', '<p>c</p>', {
+      title: 'Current',
+      date: '2026-01-01',
+      tags: ['a', 'b', 'c'],
+    });
+    writePostFiles(repo.contentDir, 'blog', 'one-shared-older', '<p>1</p>', {
+      title: 'One shared, older',
+      date: '2026-01-01',
+      tags: ['a'],
+    });
+    writePostFiles(repo.contentDir, 'blog', 'two-shared', '<p>2</p>', {
+      title: 'Two shared',
+      date: '2026-01-01',
+      tags: ['a', 'b'],
+    });
+    writePostFiles(repo.contentDir, 'blog', 'one-shared-newer', '<p>3</p>', {
+      title: 'One shared, newer',
+      date: '2026-02-01',
+      tags: ['c'],
+    });
+    writePostFiles(repo.contentDir, 'blog', 'unrelated', '<p>4</p>', {
+      title: 'Unrelated',
+      date: '2026-03-01',
+      tags: ['z'],
+    });
+
+    const related = getRelatedPosts('current');
+    assert.deepEqual(related.map((p) => p.slug), ['two-shared', 'one-shared-newer', 'one-shared-older']);
+  });
+
+  it('excludes the current post itself even if self-comparison would match', () => {
+    writePostFiles(repo.contentDir, 'blog', 'current', '<p>c</p>', {
+      title: 'Current',
+      date: '2026-01-01',
+      tags: ['a'],
+    });
+
+    const related = getRelatedPosts('current');
+    assert.deepEqual(related, []);
+  });
+
+  it('returns nothing for an untagged post, not an arbitrary recent-posts fallback', () => {
+    writePostFiles(repo.contentDir, 'blog', 'current', '<p>c</p>', { title: 'Current', date: '2026-01-01' });
+    writePostFiles(repo.contentDir, 'blog', 'other', '<p>o</p>', {
+      title: 'Other',
+      date: '2026-02-01',
+      tags: ['a'],
+    });
+
+    assert.deepEqual(getRelatedPosts('current'), []);
+  });
+
+  it('respects the limit', () => {
+    writePostFiles(repo.contentDir, 'blog', 'current', '<p>c</p>', {
+      title: 'Current',
+      date: '2026-01-01',
+      tags: ['a'],
+    });
+    for (const slug of ['p1', 'p2', 'p3']) {
+      writePostFiles(repo.contentDir, 'blog', slug, '<p>x</p>', { title: slug, date: '2026-01-01', tags: ['a'] });
+    }
+
+    assert.equal(getRelatedPosts('current', 2).length, 2);
+  });
+});
