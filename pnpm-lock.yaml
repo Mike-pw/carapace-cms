@@ -52,6 +52,8 @@ importers:
         specifier: ^8
         version: 8.64.0(eslint@9.39.5)(typescript@5.9.3)
 
+  packages/create-carapace: {}
+
 packages:
 
   '@asamuzakjp/css-color@5.1.11':

@@ -17,7 +17,7 @@ export const IMAGE_FILENAME_PATTERN = /^[a-z0-9][a-z0-9._-]*\.(png|jpe?g|webp)$/
 
 const MAX_IMAGE_BYTES = 10 * 1024 * 1024; // matches mcp-server/index.ts's json body limit sizing
 
-export function assertValidImageFilename(filename: string): void {
+function assertValidImageFilename(filename: string): void {
   // Belt-and-suspenders: the pattern below already can't match a `/`, but a
   // literal `..`/`\` check costs nothing and matches the paranoia level
   // assertValidSlug already applies to path-derived input.

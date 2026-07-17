@@ -48,7 +48,7 @@ export function getAllPosts(collection = 'blog'): Post[] {
   return visible.sort((a, b) => (a.date < b.date ? 1 : -1));
 }
 
-export function getPostBySlug(slug: string, collection = 'blog'): Post | null {
+function getPostBySlug(slug: string, collection = 'blog'): Post | null {
   if (!getAllSlugs(collection).includes(slug)) return null;
   const post = readPost(slug, collection);
   if (post.draft && isProductionEnv()) return null;
