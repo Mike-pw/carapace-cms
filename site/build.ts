@@ -5,6 +5,11 @@ import { renderHome } from './templates/home.ts';
 import { renderPost } from './templates/post.ts';
 import { renderNotFound } from './templates/notfound.ts';
 import { processPostImages } from './images.ts';
+import { generateSitemap, generateRobotsTxt, generateLlmsTxt, generateRssFeed } from './seo.ts';
+import { htmlToMarkdown } from './markdown.ts';
+import { generateOgImage } from './og-image.ts';
+import { buildHeadersFile, scriptHash, type PathScriptHashes } from './headers.ts';
+import { SITE_URL } from './config.ts';
 
 const ROOT = process.cwd();
 const DIST = path.join(ROOT, 'dist');
@@ -22,10 +27,34 @@ function copyDir(src: string, dest: string): void {
   }
 }
 
-function write(relPath: string, contents: string): void {
+function write(relPath: string, contents: string | Buffer): void {
   const full = path.join(DIST, relPath);
   fs.mkdirSync(path.dirname(full), { recursive: true });
   fs.writeFileSync(full, contents);
+}
+
+/**
+ * htmlToMarkdown runs on pre-image-processing HTML (a plain <img>, not the
+ * <picture> processPostImages() rewrites it into), so a local image src is
+ * still the original filename. processPostImages() has already written the
+ * real AVIF/WebP/fallback variant files to distDir by the time this runs —
+ * find the largest same-format fallback variant on disk rather than
+ * guessing a filename.
+ */
+function resolveLocalImageSrc(distDir: string, originalSrc: string): string {
+  const dot = originalSrc.lastIndexOf('.');
+  const stem = originalSrc.slice(0, dot);
+  const ext = originalSrc.slice(dot + 1).toLowerCase();
+  const fallbackExt = ext === 'png' ? 'png' : 'jpg';
+  if (!fs.existsSync(distDir)) return originalSrc;
+
+  const variants = fs
+    .readdirSync(distDir)
+    .map((f) => f.match(new RegExp(`^${stem.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}-(\\d+)w\\.${fallbackExt}$`)))
+    .filter((m): m is RegExpMatchArray => m !== null)
+    .sort((a, b) => Number(b[1]) - Number(a[1]));
+
+  return variants[0]?.[0] ?? originalSrc;
 }
 
 export async function build(): Promise<void> {
@@ -35,20 +64,55 @@ export async function build(): Promise<void> {
   copyDir(STYLES_DIR, DIST);
   copyDir(PUBLIC_DIR, DIST);
 
+  const pageHashes: PathScriptHashes[] = [];
   const posts = getAllPosts();
-  write('index.html', renderHome(posts));
+
+  const home = renderHome(posts, `${SITE_URL}/`);
+  write('index.html', home.html);
+  if (home.jsonLdContents.length > 0) {
+    pageHashes.push({ path: '/', hashes: home.jsonLdContents.map(scriptHash) });
+  }
+
   for (const post of posts) {
     const distDir = path.join(DIST, 'blog', post.slug);
     const distUrlPrefix = `/blog/${post.slug}`;
-    const html = await processPostImages(post.html, {
+    const canonicalUrl = `${SITE_URL}${distUrlPrefix}/`;
+
+    const processedHtml = await processPostImages(post.html, {
       collection: 'blog',
       slug: post.slug,
       distDir,
       distUrlPrefix,
     });
-    write(`blog/${post.slug}/index.html`, renderPost({ ...post, html }));
+
+    const ogImage = await generateOgImage(post.title);
+    write(`blog/${post.slug}/og.png`, ogImage);
+
+    const markdown = htmlToMarkdown(post.html, (src) => resolveLocalImageSrc(distDir, src));
+    write(`blog/${post.slug}/index.md`, markdown);
+
+    const rendered = renderPost(
+      { ...post, html: processedHtml },
+      {
+        canonicalUrl,
+        ogImageUrl: `${canonicalUrl}og.png`,
+        markdownUrl: `${canonicalUrl}index.md`,
+      },
+    );
+    write(`blog/${post.slug}/index.html`, rendered.html);
+
+    if (rendered.jsonLdContents.length > 0) {
+      pageHashes.push({ path: `${distUrlPrefix}/`, hashes: rendered.jsonLdContents.map(scriptHash) });
+    }
   }
+
   write('404.html', renderNotFound());
+
+  write('sitemap.xml', generateSitemap(posts));
+  write('robots.txt', generateRobotsTxt());
+  write('llms.txt', generateLlmsTxt(posts));
+  write('rss.xml', generateRssFeed(posts));
+  write('_headers', buildHeadersFile(pageHashes));
 
   console.log(`Built ${posts.length} post(s) to dist/`);
 }

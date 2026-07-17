@@ -1,8 +1,18 @@
 import { getRelatedPosts, type Post } from '../../lib/posts.ts';
 import { escapeHtml } from '../html.ts';
 import { layout } from './layout.ts';
+import { articleJsonLd, breadcrumbJsonLd } from '../structured-data.ts';
 
-export function renderPost(post: Post): string {
+export interface RenderedPost {
+  html: string;
+  /** Raw JSON-LD script contents (not the <script> tag) — for site/build.ts to hash into _headers. */
+  jsonLdContents: string[];
+}
+
+export function renderPost(
+  post: Post,
+  opts: { canonicalUrl: string; ogImageUrl: string; markdownUrl: string },
+): RenderedPost {
   const related = getRelatedPosts(post.slug);
   const relatedHtml =
     related.length > 0
@@ -29,5 +39,24 @@ ${post.html}
 ${relatedHtml}
 </article>`;
 
-  return layout(post.title, body, ['/post.css']);
+  // JSON.stringify runs exactly once per object — the same string gets
+  // embedded in the <script> tag and hashed for CSP, so they can never
+  // drift from each other (a re-serialization anywhere would change the
+  // hash and silently break the script under CSP).
+  const jsonLdContents = [articleJsonLd(post, opts.canonicalUrl), breadcrumbJsonLd(post, opts.canonicalUrl)].map(
+    (obj) => JSON.stringify(obj),
+  );
+  const jsonLdScripts = jsonLdContents.map((json) => `<script type="application/ld+json">${json}</script>`);
+
+  const html = layout({
+    title: post.title,
+    body,
+    extraStyles: ['/post.css'],
+    canonicalUrl: opts.canonicalUrl,
+    ogImageUrl: opts.ogImageUrl,
+    markdownUrl: opts.markdownUrl,
+    jsonLdScripts,
+  });
+
+  return { html, jsonLdContents };
 }

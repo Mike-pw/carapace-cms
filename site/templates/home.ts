@@ -1,8 +1,15 @@
 import type { Post } from '../../lib/posts.ts';
 import { escapeHtml } from '../html.ts';
 import { layout } from './layout.ts';
+import { organizationJsonLd } from '../structured-data.ts';
+import { SITE_NAME } from '../config.ts';
 
-export function renderHome(posts: Post[]): string {
+export interface RenderedHome {
+  html: string;
+  jsonLdContents: string[];
+}
+
+export function renderHome(posts: Post[], canonicalUrl: string): RenderedHome {
   const items = posts
     .map(
       (post) =>
@@ -11,11 +18,22 @@ export function renderHome(posts: Post[]): string {
     .join('\n');
 
   const body = `<main class="home">
-<h1>Carapace</h1>
+<h1>${escapeHtml(SITE_NAME)}</h1>
 <ul>
 ${items}
 </ul>
 </main>`;
 
-  return layout('Carapace', body, ['/home.css']);
+  const jsonLdContents = [JSON.stringify(organizationJsonLd())];
+  const jsonLdScripts = jsonLdContents.map((json) => `<script type="application/ld+json">${json}</script>`);
+
+  const html = layout({
+    title: SITE_NAME,
+    body,
+    extraStyles: ['/home.css'],
+    canonicalUrl,
+    jsonLdScripts,
+  });
+
+  return { html, jsonLdContents };
 }

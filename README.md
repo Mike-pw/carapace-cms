@@ -74,6 +74,7 @@ has a working zero-config default except where noted.
 |---|---|---|
 | `CONTENT_REPO` | `pull-content.mjs`, MCP server | Git URL or local path to the content repo. Defaults to `../carapace-content` (local sibling checkout) — fine for local dev, **required** (a real URL) for the Cloudflare Pages build, which can't see a local path. Also set as a Cloudflare Pages project environment variable for the deployed build. |
 | `CONTENT_REPO_TOKEN` | `pull-content.mjs` | Fine-grained GitHub PAT, **Contents: Read-only**, scoped to just the content repo. Embedded into an `https://` `CONTENT_REPO` URL for authenticated cloning — needed because the content repo is private and the Cloudflare Pages build container has no other credentials. Also set as a Cloudflare Pages project environment variable. |
+| `SITE_URL` | `site/build.ts` | The site's real absolute origin. Sitemap entries, canonical tags, and OG tags all require absolute URLs — unavoidable on any host, not a repeat of the old GitHub-Pages-era `BASE_PATH`/`CUSTOM_DOMAIN` subpath workaround. Defaults to `http://localhost:3000` for local dev; **must** be set as a real Cloudflare Pages project environment variable in production, or these URLs silently point at localhost. `SITE_NAME`/`SITE_DESCRIPTION` are optional cosmetic overrides alongside it (default to "Carapace" and a generic description). |
 | `MCP_PUSH_TOKEN` | MCP server (`publish`/`preview`) | Optional. If set, pushes authenticate as this token instead of ambient git credentials, so the MCP server can push independently of whoever's running it. This is *soft* sole-writer enforcement (audit trail via commit author, not real access control) — see spec §5.5 for why real enforcement needs a separate bot identity (Phase 5 roadmap item), not just a token. |
 | `PUBLISH_MODE` | MCP server (`publish`) | `direct` (default) pushes straight to main. `pr` is not implemented yet — needs Phase 5's CI/allowlist-scan to gate it. |
 | `CLOUDFLARE_DEPLOY_HOOK_URL` | MCP server (`revalidate`, called automatically by `publish`) | Deploy hook URL from the Cloudflare Pages dashboard (project → Settings → Deploy hooks). `publish` triggers this automatically — no separate step to remember. `revalidate` also stays available standalone, for manual rebuilds or batch-publishing where you want one rebuild at the end rather than one per publish. Only needs to exist wherever the MCP server runs. |
@@ -106,6 +107,17 @@ it's safe; that's the one trust boundary in `site/templates/post.ts` worth
 knowing about before touching it. `site/images.ts::processPostImages()` runs
 before that injection, rewriting local `<img>` tags into responsive
 `<picture>` markup — see [Images](#images).
+
+## SEO & AI discoverability
+
+Generated at build time, all in `site/`, no runtime cost:
+
+- `sitemap.xml`, `robots.txt` (with explicit `Allow` directives for GPTBot/ClaudeBot/PerplexityBot/Google-Extended/CCBot — deliberately welcoming, not blocking), and `llms.txt` (`site/seo.ts`)
+- An OG share image per post, rendered via `sharp` compositing an SVG (`site/og-image.ts`) — no headless browser, no new dependency
+- A markdown sibling per post (`blog/slug/index.md`, `site/markdown.ts`), linked via `<link rel="alternate" type="text/markdown">` and indexed in `llms.txt` — a static file at a known URL, not `Accept`-header content negotiation, which would need per-request compute this site otherwise never has
+- Canonical tags, Open Graph/Twitter Card tags, and JSON-LD structured data (Article + BreadcrumbList per post, Organization on the homepage — `site/structured-data.ts`)
+
+JSON-LD needs an inline `<script>` tag, which the site's Content-Security-Policy doesn't allow by default (`default-src 'none'`, no third-party or unreviewed script ever). `site/headers.ts` resolves this by hashing each page's exact JSON-LD content at build time and writing a per-path `script-src` allowance into the generated `dist/_headers` — still fully static, no `unsafe-inline` anywhere. Cloudflare Pages reads `_headers` automatically; no dashboard config needed.
 
 ## Styling
 

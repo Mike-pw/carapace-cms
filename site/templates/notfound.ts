@@ -6,5 +6,5 @@ export function renderNotFound(): string {
 <p><a href="/">Back home</a></p>
 </main>`;
 
-  return layout('Not found — Carapace', body, ['/home.css']);
+  return layout({ title: 'Not found — Carapace', body, extraStyles: ['/home.css'] });
 }

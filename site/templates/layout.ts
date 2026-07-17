@@ -1,9 +1,43 @@
 import { escapeHtml } from '../html.ts';
+import { SITE_NAME, SITE_DESCRIPTION } from '../config.ts';
 
-export function layout(title: string, body: string, extraStyles: string[] = []): string {
+export interface LayoutOptions {
+  title: string;
+  body: string;
+  extraStyles?: string[];
+  description?: string;
+  /** Absolute URL — omitted entirely (no canonical/OG tags) for non-indexable pages like 404. */
+  canonicalUrl?: string;
+  ogImageUrl?: string;
+  markdownUrl?: string;
+  /** Pre-serialized JSON-LD <script> tag(s) — the caller already ran these through structured-data.ts + JSON.stringify. */
+  jsonLdScripts?: string[];
+}
+
+export function layout(opts: LayoutOptions): string {
+  const { title, body, extraStyles = [], jsonLdScripts = [] } = opts;
+  const description = opts.description ?? SITE_DESCRIPTION;
+
   const styleLinks = ['/globals.css', '/header.css', ...extraStyles]
     .map((href) => `<link rel="stylesheet" href="${href}">`)
     .join('\n');
+
+  const seoTags = opts.canonicalUrl
+    ? `<link rel="canonical" href="${escapeHtml(opts.canonicalUrl)}">
+<meta property="og:title" content="${escapeHtml(title)}">
+<meta property="og:description" content="${escapeHtml(description)}">
+<meta property="og:url" content="${escapeHtml(opts.canonicalUrl)}">
+<meta property="og:type" content="article">
+${opts.ogImageUrl ? `<meta property="og:image" content="${escapeHtml(opts.ogImageUrl)}">` : ''}
+<meta name="twitter:card" content="${opts.ogImageUrl ? 'summary_large_image' : 'summary'}">
+<meta name="twitter:title" content="${escapeHtml(title)}">
+<meta name="twitter:description" content="${escapeHtml(description)}">
+${opts.ogImageUrl ? `<meta name="twitter:image" content="${escapeHtml(opts.ogImageUrl)}">` : ''}`
+    : '';
+
+  const markdownLink = opts.markdownUrl
+    ? `<link rel="alternate" type="text/markdown" href="${escapeHtml(opts.markdownUrl)}">`
+    : '';
 
   return `<!doctype html>
 <html lang="en">
@@ -11,12 +45,15 @@ export function layout(title: string, body: string, extraStyles: string[] = []):
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${escapeHtml(title)}</title>
-<meta name="description" content="A git-native, MCP-driven blog.">
+<meta name="description" content="${escapeHtml(description)}">
+${seoTags}
+${markdownLink}
 ${styleLinks}
+${jsonLdScripts.join('\n')}
 </head>
 <body>
 <header class="site-header">
-<a href="/">Carapace</a>
+<a href="/">${escapeHtml(SITE_NAME)}</a>
 </header>
 ${body}
 </body>
