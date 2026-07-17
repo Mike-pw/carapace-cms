@@ -1,0 +1,31 @@
+import { listInstallations } from '../lib/github-app-auth.ts';
+
+/**
+ * Run after installing the App created by create-github-app.ts on a real
+ * repo (https://github.com/apps/<slug>/installations/new) — installing
+ * and creating are two separate GitHub actions, so this is its own
+ * one-time script, not folded into create-github-app.ts.
+ *
+ * Usage: node scripts/find-github-app-installation.ts
+ */
+
+const appId = process.env.GITHUB_APP_ID;
+const privateKeyB64 = process.env.GITHUB_APP_PRIVATE_KEY;
+
+if (!appId || !privateKeyB64) {
+  console.error('GITHUB_APP_ID / GITHUB_APP_PRIVATE_KEY not set — run scripts/create-github-app.ts first.');
+  process.exit(1);
+}
+
+const privateKeyPem = Buffer.from(privateKeyB64, 'base64').toString('utf8');
+
+const installations = await listInstallations(appId, privateKeyPem);
+
+if (installations.length === 0) {
+  console.log('No installations found yet — install the App on a repo first, then re-run this script.');
+} else {
+  console.log('Installations:');
+  for (const i of installations) {
+    console.log(`  ${i.account} — installation id: ${i.id}`);
+  }
+}
