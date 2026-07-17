@@ -17,7 +17,7 @@ export function renderHome(posts: Post[], canonicalUrl: string): RenderedHome {
     )
     .join('\n');
 
-  const body = `<main class="home">
+  const body = `<main class="home" id="main-content">
 <h1>${escapeHtml(SITE_NAME)}</h1>
 <ul>
 ${items}

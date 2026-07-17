@@ -32,7 +32,7 @@ ${related
   // post.html is already sanitized by lib/posts.ts and injected raw — the
   // one place in this file that intentionally does NOT go through
   // escapeHtml(). Everything else here is plain text and must be escaped.
-  const body = `<article class="post">
+  const body = `<article class="post" id="main-content">
 <h1>${escapeHtml(post.title)}</h1>
 <time datetime="${escapeHtml(post.date)}">${escapeHtml(post.date)}</time>
 ${post.html}

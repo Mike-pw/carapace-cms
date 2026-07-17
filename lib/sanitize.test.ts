@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { sanitizeHtml } from './sanitize.ts';
+import { sanitizeHtml, findImagesWithoutAlt } from './sanitize.ts';
 
 describe('sanitizeHtml — allowed content passes through', () => {
   it('keeps every allowed tag', () => {
@@ -89,5 +89,34 @@ describe('sanitizeHtml — class allowlist, per tag', () => {
 
   it('strips class entirely on tags with no class vocabulary at all', () => {
     assert.equal(sanitizeHtml('<p class="language-ts">x</p>'), '<p>x</p>');
+  });
+});
+
+describe('findImagesWithoutAlt', () => {
+  it('returns the src of images missing alt entirely', () => {
+    assert.deepEqual(findImagesWithoutAlt('<img src="a.png">'), ['a.png']);
+  });
+
+  it('returns the src of images with empty alt', () => {
+    assert.deepEqual(findImagesWithoutAlt('<img src="a.png" alt="">'), ['a.png']);
+  });
+
+  it('returns the src of images with whitespace-only alt', () => {
+    assert.deepEqual(findImagesWithoutAlt('<img src="a.png" alt="   ">'), ['a.png']);
+  });
+
+  it('returns an empty array when every image has real alt text', () => {
+    assert.deepEqual(findImagesWithoutAlt('<img src="a.png" alt="a description">'), []);
+  });
+
+  it('returns an empty array for content with no images', () => {
+    assert.deepEqual(findImagesWithoutAlt('<p>no images here</p>'), []);
+  });
+
+  it('reports each offending image independently', () => {
+    assert.deepEqual(
+      findImagesWithoutAlt('<img src="a.png" alt="good"><img src="b.png"><img src="c.png" alt="">'),
+      ['b.png', 'c.png'],
+    );
   });
 });

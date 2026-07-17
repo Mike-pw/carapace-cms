@@ -52,6 +52,7 @@ ${styleLinks}
 ${jsonLdScripts.join('\n')}
 </head>
 <body>
+<a class="skip-link" href="#main-content">Skip to content</a>
 <header class="site-header">
 <a href="/">${escapeHtml(SITE_NAME)}</a>
 </header>

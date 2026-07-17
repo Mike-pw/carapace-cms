@@ -99,6 +99,32 @@ describe('createPost / readPost', () => {
     );
   });
 
+  it('rejects an image missing alt text', () => {
+    assert.throws(
+      () => createPost('no-alt', '<p>x</p><img src="https://example.com/x.png">', { title: 'x', date: '2026-01-01' }),
+      ContentValidationError,
+    );
+  });
+
+  it('rejects an image with empty alt text', () => {
+    assert.throws(
+      () =>
+        createPost('empty-alt', '<p>x</p><img src="https://example.com/x.png" alt="">', {
+          title: 'x',
+          date: '2026-01-01',
+        }),
+      ContentValidationError,
+    );
+  });
+
+  it('accepts an image with real alt text', () => {
+    createPost('with-alt', '<p>x</p><img src="https://example.com/x.png" alt="a description">', {
+      title: 'x',
+      date: '2026-01-01',
+    });
+    assert.match(readPost('with-alt').html, /alt="a description"/);
+  });
+
   it('readPost throws PostNotFoundError for a missing slug', () => {
     assert.throws(() => readPost('nope'), PostNotFoundError);
   });

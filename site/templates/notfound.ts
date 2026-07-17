@@ -1,7 +1,7 @@
 import { layout } from './layout.ts';
 
 export function renderNotFound(): string {
-  const body = `<main class="home">
+  const body = `<main class="home" id="main-content">
 <h1>Page not found</h1>
 <p><a href="/">Back home</a></p>
 </main>`;

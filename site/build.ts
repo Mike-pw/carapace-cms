@@ -9,6 +9,7 @@ import { generateSitemap, generateRobotsTxt, generateLlmsTxt, generateRssFeed } 
 import { htmlToMarkdown } from './markdown.ts';
 import { generateOgImage } from './og-image.ts';
 import { buildHeadersFile, scriptHash, type PathScriptHashes } from './headers.ts';
+import { checkInternalLinks } from './link-check.ts';
 import { SITE_URL } from './config.ts';
 
 const ROOT = process.cwd();
@@ -66,6 +67,11 @@ export async function build(): Promise<void> {
 
   const pageHashes: PathScriptHashes[] = [];
   const posts = getAllPosts();
+
+  const brokenLinks = checkInternalLinks(posts);
+  if (brokenLinks.length > 0) {
+    throw new Error(`Broken internal link(s) found:\n${brokenLinks.map((l) => `  - ${l}`).join('\n')}`);
+  }
 
   const home = renderHome(posts, `${SITE_URL}/`);
   write('index.html', home.html);

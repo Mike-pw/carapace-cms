@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import sharp from 'sharp';
-import { sanitizeHtml } from './sanitize.ts';
+import { sanitizeHtml, findImagesWithoutAlt } from './sanitize.ts';
 import type { EntryFrontmatter, PostFrontmatter } from './posts.ts';
 import { contentRepoDir, entryDir, entryHtmlPath, entryJsonPath, listSlugs } from './content-paths.ts';
 
@@ -62,6 +62,16 @@ function assertValidHtml(html: string): void {
   if (sanitized !== html) {
     throw new ContentValidationError(
       `Content contains disallowed HTML and was rejected.\n--- submitted ---\n${html}\n--- would become ---\n${sanitized}`,
+    );
+  }
+
+  // alt is allowlisted but not enforced by the sanitizer itself — a
+  // separate, deliberate accessibility gate, same mechanism-over-memory
+  // instinct as the allowlist: don't rely on an author remembering.
+  const missingAlt = findImagesWithoutAlt(html);
+  if (missingAlt.length > 0) {
+    throw new ContentValidationError(
+      `Image(s) missing alt text: ${missingAlt.join(', ')}. Every <img> needs a non-empty alt attribute.`,
     );
   }
 }

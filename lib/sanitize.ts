@@ -66,3 +66,17 @@ export function sanitizeHtml(dirty: string): string {
     ALLOWED_URI_REGEXP: SAFE_URI_REGEXP,
   });
 }
+
+/**
+ * alt is allowed on <img> but DOMPurify's allowlist has no concept of a
+ * *required* attribute — this is a separate check, not a sanitizer rule.
+ * Returns the src of every image missing non-empty alt text (empty array
+ * if none) rather than throwing, so the caller (lib/content-ops.ts, which
+ * owns ContentValidationError) decides how to report it.
+ */
+export function findImagesWithoutAlt(html: string): string[] {
+  const dom = new JSDOM(`<!doctype html><body>${html}</body>`);
+  return Array.from(dom.window.document.querySelectorAll('img'))
+    .filter((img) => !img.getAttribute('alt')?.trim())
+    .map((img) => img.getAttribute('src') ?? '(missing src)');
+}
