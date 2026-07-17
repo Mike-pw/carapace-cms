@@ -4,7 +4,7 @@
   "description": "Scaffold a git-native, MCP-driven blog with no headless CMS, no API layer, and no admin UI. Not ready yet — this is a placeholder reserving the name.",
   "type": "module",
   "bin": {
-    "create-carapace": "./bin.js"
+    "create-carapace": "bin.js"
   },
   "files": [
     "bin.js"
@@ -12,7 +12,7 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "https://github.com/Mike-pw/carapace.git",
+    "url": "git+https://github.com/Mike-pw/carapace.git",
     "directory": "packages/create-carapace"
   },
   "homepage": "https://github.com/Mike-pw/carapace",
