@@ -65,3 +65,15 @@ The spec now carries an explicit positioning statement (§13) — align copy wit
 ## 7. What engineering did NOT adopt from the brief
 
 Nothing was rejected outright. Two things were reshaped: the chat widget and public docs endpoint deferrals were kept but given recorded constraints (read-only separation; context-stuffing over RAG), and the brief's Next.js-era vocabulary is corrected per §1. If a future revision of the marketing plan conflicts with `carapace-spec.md`, the spec wins and the conflict should come back to engineering rather than being resolved editorially.
+
+---
+
+## Addendum 1 (sent after the original handoff — additive, nothing above is invalidated)
+
+Three platform commitments were firmed up after the handoff went out. Each is copy-relevant.
+
+1. **The two-ecosystem ceiling is now explicit product truth.** Everything runs on Cloudflare (delivery, previews, scheduling, coordination, the authorization server itself) and GitHub (content, code, identity, enforcement, CI) — and nothing else. No third vendor is load-bearing anywhere on the default path. Copy-safe framing: *"your content lives in GitHub, your site runs on Cloudflare — there is no third place you have to trust."*
+
+2. **The sign-in story (team mode):** authors sign in with GitHub — the same account that already governs the content repo — via an OAuth server Carapace itself runs on Cloudflare. Roles (Writer/Designer/Engineer) derive from GitHub collaborator permissions rather than a separate user database, and team workspaces use fixed client credentials an admin sets once (no Dynamic Client Registration, no per-user setup). Marketing-usable differentiator: *"permissions live where your content lives — there is no user database to manage, breach, or fall out of sync."* Do not name or compare against third-party auth vendors; the story is that none is needed.
+
+3. **Concurrency positioning sharpened.** Per-entry draft branches mean authors never queue behind each other in normal work; the only serialized instant is two publishes racing, resolved safely by git's own semantics. Honest, defensible copy: *"built for a dozen deliberate authors, not a hundred concurrent ones — and honest about it."* This pairs with the quality-over-quantity stance already in §6.
