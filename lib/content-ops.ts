@@ -9,7 +9,7 @@ import { CONTENT_REPO_DIR, collectionDir } from './content-paths.ts';
 const SLUG_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 
 // Lowercase-only (matches SLUG_PATTERN's convention, avoids case-sensitivity
-// drift between a case-insensitive local FS and case-sensitive GitHub Pages).
+// drift between a case-insensitive local FS and case-sensitive CI/deploy).
 // No .gif (sharp silently flattens animated GIFs to one frame — a surprising
 // bug, not a feature worth building around yet) and no .svg (vector, a
 // different problem, separate future scope).
@@ -384,32 +384,19 @@ export function revertFile(slug: string, commitHash: string, collection = 'blog'
 export type PublishMode = 'direct' | 'pr';
 
 /**
- * Dispatches the app repo's `.github/workflows/deploy.yml` via GitHub's
- * Actions REST API, which rebuilds the static site (site/build.ts) and
- * redeploys to GitHub Pages. Requires GITHUB_REPO (`owner/repo`) and
- * GITHUB_ACTIONS_TOKEN (a fine-grained PAT scoped to Actions: Read and
- * write on just this repo) — see .env.example.
+ * POSTs to the app repo's Cloudflare Pages deploy hook, triggering a fresh
+ * build (site/build.ts) and redeploy. Requires CLOUDFLARE_DEPLOY_HOOK_URL —
+ * generated in the Cloudflare Pages dashboard (Settings > Builds &
+ * deployments > Deploy Hooks) — see .env.example. The URL's secrecy is the
+ * only auth; there's no separate token to manage.
  */
 export async function revalidate(): Promise<void> {
-  const repo = process.env.GITHUB_REPO;
-  const token = process.env.GITHUB_ACTIONS_TOKEN;
-  if (!repo) throw new Error('GITHUB_REPO is not configured');
-  if (!token) throw new Error('GITHUB_ACTIONS_TOKEN is not configured');
+  const hookUrl = process.env.CLOUDFLARE_DEPLOY_HOOK_URL;
+  if (!hookUrl) throw new Error('CLOUDFLARE_DEPLOY_HOOK_URL is not configured');
 
-  const res = await fetch(
-    `https://api.github.com/repos/${repo}/actions/workflows/deploy.yml/dispatches`,
-    {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${token}`,
-        Accept: 'application/vnd.github+json',
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({ ref: 'main' }),
-    },
-  );
+  const res = await fetch(hookUrl, { method: 'POST' });
   if (!res.ok) {
-    throw new Error(`Workflow dispatch responded with ${res.status} ${res.statusText}`);
+    throw new Error(`Deploy hook responded with ${res.status} ${res.statusText}`);
   }
 }
 

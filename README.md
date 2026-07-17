@@ -71,13 +71,11 @@ has a working zero-config default except where noted.
 
 | Variable | Used by | Purpose |
 |---|---|---|
-| `CONTENT_REPO` | `pull-content.mjs`, MCP server | Git URL or local path to the content repo. Defaults to `../carapace-content` (local sibling checkout) — fine for local dev, **required** (a real URL) for the GitHub Actions build, which can't see a local path. |
-| `CONTENT_REPO_TOKEN` | `pull-content.mjs` | Fine-grained GitHub PAT, **Contents: Read-only**, scoped to just the content repo. Embedded into an `https://` `CONTENT_REPO` URL for authenticated cloning — needed because the content repo is private and the Actions build container has no other credentials. |
+| `CONTENT_REPO` | `pull-content.mjs`, MCP server | Git URL or local path to the content repo. Defaults to `../carapace-content` (local sibling checkout) — fine for local dev, **required** (a real URL) for the Cloudflare Pages build, which can't see a local path. Also set as a Cloudflare Pages project environment variable for the deployed build. |
+| `CONTENT_REPO_TOKEN` | `pull-content.mjs` | Fine-grained GitHub PAT, **Contents: Read-only**, scoped to just the content repo. Embedded into an `https://` `CONTENT_REPO` URL for authenticated cloning — needed because the content repo is private and the Cloudflare Pages build container has no other credentials. Also set as a Cloudflare Pages project environment variable. |
 | `MCP_PUSH_TOKEN` | MCP server (`publish`/`preview`) | Optional. If set, pushes authenticate as this token instead of ambient git credentials, so the MCP server can push independently of whoever's running it. This is *soft* sole-writer enforcement (audit trail via commit author, not real access control) — see spec §5.5 for why real enforcement needs a separate bot identity (Phase 5 roadmap item), not just a token. |
 | `PUBLISH_MODE` | MCP server (`publish`) | `direct` (default) pushes straight to main. `pr` is not implemented yet — needs Phase 5's CI/allowlist-scan to gate it. |
-| `GITHUB_REPO` | MCP server (`revalidate`, called automatically by `publish`) | `owner/repo` of the app repo, e.g. `mikenoel/carapace`. Tells `revalidate` which repo's Actions workflow to dispatch. |
-| `GITHUB_ACTIONS_TOKEN` | MCP server (`revalidate`, called automatically by `publish`) | Fine-grained GitHub PAT, **Actions: Read and write**, scoped to just the app repo. `publish` triggers this automatically — no separate step to remember. `revalidate` also stays available standalone, for manual rebuilds or batch-publishing where you want one rebuild at the end rather than one per publish. Only needs to exist wherever the MCP server runs. |
-| `CUSTOM_DOMAIN` | `site/build.ts` | Optional (e.g. `blog.example.com`). If set, written into `dist/CNAME` so GitHub Pages serves the site there instead of the default `<user>.github.io` URL. |
+| `CLOUDFLARE_DEPLOY_HOOK_URL` | MCP server (`revalidate`, called automatically by `publish`) | Deploy hook URL from the Cloudflare Pages dashboard (project → Settings → Deploy hooks). `publish` triggers this automatically — no separate step to remember. `revalidate` also stays available standalone, for manual rebuilds or batch-publishing where you want one rebuild at the end rather than one per publish. Only needs to exist wherever the MCP server runs. |
 | `MCP_ALLOWED_HOSTNAMES` | MCP server | Comma-separated hostnames for DNS-rebinding protection. Defaults to localhost-only; set this if the server is ever exposed beyond your own machine. |
 | `PORT` | MCP server | Defaults to `3939`. |
 
@@ -117,27 +115,30 @@ just additional `<link>` tags in `site/templates/layout.ts`.
 
 ## Hosting
 
-The production build (`NODE_ENV=production pnpm build`) is deployed to
-GitHub Pages via `.github/workflows/deploy.yml`, which builds `dist/` and
-uploads it as a Pages artifact. The workflow runs on push to `main` and on
-`workflow_dispatch` — the MCP server's `revalidate` tool (called
-automatically by `publish`) dispatches it via GitHub's Actions REST API
-using `GITHUB_REPO`/`GITHUB_ACTIONS_TOKEN` (see Configuration above).
+The app repo is deployed to [Cloudflare Pages](https://pages.cloudflare.com/),
+connected directly via its git integration — no in-repo CI config needed for
+the build/deploy step itself. Project settings: build command `pnpm build`,
+output directory `dist`, with `CONTENT_REPO`/`CONTENT_REPO_TOKEN`/`NODE_ENV=production`
+set as project environment variables (see Configuration above) and a
+`.node-version` file pinning the Node version the build needs. Every push to
+`main` triggers a fresh build automatically.
 
-For a custom domain, set `CUSTOM_DOMAIN` — `site/build.ts` writes it into
-`dist/CNAME`, which GitHub Pages reads automatically (HTTPS is handled for
-you). Point your domain's DNS at GitHub Pages: an apex domain needs `A`/`AAAA`
-records to GitHub's IPs, a `www` subdomain just needs a `CNAME` record
-to `<user>.github.io`.
+Content lives in a separate repo, so pushing to it doesn't trigger Cloudflare's
+git integration on its own — that's what the MCP server's `revalidate` tool
+(called automatically by `publish`) is for: it POSTs to a **Deploy Hook**
+(`CLOUDFLARE_DEPLOY_HOOK_URL`, generated in the Pages project's Settings →
+Deploy hooks), which triggers the exact same build against the latest content.
 
-Without a custom domain, GitHub Pages serves a project repo at
-`https://<user>.github.io/<repo>/`, not the root — so `dist/`'s links and
-asset paths need that `/<repo>` prefix. `site/build.ts` reads a `BASE_PATH`
-env var for this (empty = root, e.g. local dev); the workflow computes it
-automatically (empty when `CUSTOM_DOMAIN` is set, `/<repo-name>` otherwise),
-nothing to configure by hand.
+Custom domains are attached entirely through the Cloudflare dashboard (Pages
+project → Custom domains) plus DNS — no build-time file or env var involved.
+`dist/` itself is plain static output with nothing Cloudflare-specific baked
+in, so it stays portable to any other static host if that's ever useful.
 
-Draft previews are local-only for now: `preview` pushes the draft branch,
-but there's no hosted preview URL yet — check out the branch and run
-`pnpm build`/`pnpm dev` locally to view it. A hosted preview-subpath
-workflow is a real future item, not built yet.
+Cloudflare Pages also gives every *app-repo* branch/PR its own free preview
+deployment automatically — useful for reviewing template/code changes before
+merging. That's a different thing from **content** draft previews: `preview`
+pushes a draft branch on the separate *content* repo, which Cloudflare's git
+integration for the app repo never sees, so there's still no hosted preview
+URL for a draft post — check out the branch and run `pnpm build`/`pnpm dev`
+locally to view it. A hosted content-preview workflow is a real future item,
+not built yet.

@@ -2,7 +2,7 @@ import { getRelatedPosts, type Post } from '../../lib/posts.ts';
 import { escapeHtml } from '../html.ts';
 import { layout } from './layout.ts';
 
-export function renderPost(post: Post, basePath: string): string {
+export function renderPost(post: Post): string {
   const related = getRelatedPosts(post.slug);
   const relatedHtml =
     related.length > 0
@@ -12,7 +12,7 @@ export function renderPost(post: Post, basePath: string): string {
 ${related
   .map(
     (r) =>
-      `<li><a href="${basePath}/blog/${r.slug}/">${escapeHtml(r.title)}</a> <time datetime="${escapeHtml(r.date)}">${escapeHtml(r.date)}</time></li>`,
+      `<li><a href="/blog/${r.slug}/">${escapeHtml(r.title)}</a> <time datetime="${escapeHtml(r.date)}">${escapeHtml(r.date)}</time></li>`,
   )
   .join('\n')}
 </ul>
@@ -29,5 +29,5 @@ ${post.html}
 ${relatedHtml}
 </article>`;
 
-  return layout(post.title, body, basePath, ['/post.css']);
+  return layout(post.title, body, ['/post.css']);
 }

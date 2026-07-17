@@ -1,13 +1,8 @@
 import { escapeHtml } from '../html.ts';
 
-export function layout(
-  title: string,
-  body: string,
-  basePath: string,
-  extraStyles: string[] = [],
-): string {
+export function layout(title: string, body: string, extraStyles: string[] = []): string {
   const styleLinks = ['/globals.css', '/header.css', ...extraStyles]
-    .map((href) => `<link rel="stylesheet" href="${basePath}${href}">`)
+    .map((href) => `<link rel="stylesheet" href="${href}">`)
     .join('\n');
 
   return `<!doctype html>
@@ -21,7 +16,7 @@ ${styleLinks}
 </head>
 <body>
 <header class="site-header">
-<a href="${basePath}/">Carapace</a>
+<a href="/">Carapace</a>
 </header>
 ${body}
 </body>

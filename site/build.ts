@@ -35,28 +35,20 @@ export async function build(): Promise<void> {
   copyDir(STYLES_DIR, DIST);
   copyDir(PUBLIC_DIR, DIST);
 
-  // Set by CI when the site is served under a GitHub Pages project subpath
-  // (https://<user>.github.io/<repo>/) rather than a custom domain — empty
-  // locally and whenever CUSTOM_DOMAIN is set, since both serve from root.
-  const basePath = (process.env.BASE_PATH ?? '').replace(/\/$/, '');
-
   const posts = getAllPosts();
-  write('index.html', renderHome(posts, basePath));
+  write('index.html', renderHome(posts));
   for (const post of posts) {
     const distDir = path.join(DIST, 'blog', post.slug);
-    const distUrlPrefix = `${basePath}/blog/${post.slug}`;
+    const distUrlPrefix = `/blog/${post.slug}`;
     const html = await processPostImages(post.html, {
       collection: 'blog',
       slug: post.slug,
       distDir,
       distUrlPrefix,
     });
-    write(`blog/${post.slug}/index.html`, renderPost({ ...post, html }, basePath));
+    write(`blog/${post.slug}/index.html`, renderPost({ ...post, html }));
   }
-  write('404.html', renderNotFound(basePath));
-
-  const domain = process.env.CUSTOM_DOMAIN;
-  if (domain) write('CNAME', domain + '\n');
+  write('404.html', renderNotFound());
 
   console.log(`Built ${posts.length} post(s) to dist/`);
 }

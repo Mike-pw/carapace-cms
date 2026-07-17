@@ -30,9 +30,9 @@ function cacheKey(sourceBytes: Buffer, width: number, format: Format): string {
 /**
  * Encodes one (width, format) variant, or returns it from `.image-cache/`
  * (gitignored, keyed on source-byte hash + width + format) if unchanged
- * since the last local build. Only speeds up local iteration — GitHub
- * Actions starts from a fresh checkout every run, so CI always re-encodes
- * everything; an actions/cache step to persist this is a real, easy future
+ * since the last local build. Only speeds up local iteration — Cloudflare
+ * Pages starts from a fresh checkout every build, so CI always re-encodes
+ * everything; persisting this cache across CI builds is a real, easy future
  * addition, not needed for v1 correctness.
  */
 async function getOrRender(sourceBytes: Buffer, width: number, format: Format): Promise<Buffer> {

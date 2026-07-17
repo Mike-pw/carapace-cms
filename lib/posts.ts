@@ -19,8 +19,9 @@ export interface Post extends PostFrontmatter {
 }
 
 // No live server evaluates this per-request anymore — it's read once per
-// static-site build invocation. The GitHub Actions production workflow sets
-// NODE_ENV=production explicitly; local dev builds leave it unset.
+// static-site build invocation. Cloudflare Pages' production environment
+// variables set NODE_ENV=production explicitly; local dev builds leave it
+// unset.
 function isProductionEnv(): boolean {
   return process.env.NODE_ENV === 'production';
 }

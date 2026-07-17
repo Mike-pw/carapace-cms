@@ -231,7 +231,7 @@ const toolDefs: ToolDef[] = [
   },
   {
     name: 'revalidate',
-    description: 'Dispatch the GitHub Actions workflow that rebuilds and redeploys the site to GitHub Pages',
+    description: 'Trigger a Cloudflare Pages rebuild via its deploy hook',
     handler: async () => {
       try {
         await contentOps.revalidate();

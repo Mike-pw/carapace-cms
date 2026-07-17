@@ -1,10 +1,10 @@
 import { layout } from './layout.ts';
 
-export function renderNotFound(basePath: string): string {
+export function renderNotFound(): string {
   const body = `<main class="home">
 <h1>Page not found</h1>
-<p><a href="${basePath}/">Back home</a></p>
+<p><a href="/">Back home</a></p>
 </main>`;
 
-  return layout('Not found — Carapace', body, basePath, ['/home.css']);
+  return layout('Not found — Carapace', body, ['/home.css']);
 }

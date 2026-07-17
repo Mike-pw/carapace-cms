@@ -7,9 +7,9 @@ const CONTENT_DIR = path.join(APP_ROOT, 'content');
 const RAW_SOURCE = process.env.CONTENT_REPO || path.join(APP_ROOT, '..', 'carapace-content');
 const TOKEN = process.env.CONTENT_REPO_TOKEN;
 
-// Vercel's build container can't reach a local filesystem path, so a private
-// GitHub content repo needs an authenticated HTTPS URL there. Local dev stays
-// on the plain local path with no token involved.
+// Cloudflare Pages' build container can't reach a local filesystem path, so
+// a private GitHub content repo needs an authenticated HTTPS URL there.
+// Local dev stays on the plain local path with no token involved.
 const SOURCE =
   TOKEN && RAW_SOURCE.startsWith('https://')
     ? RAW_SOURCE.replace('https://', `https://${TOKEN}@`)

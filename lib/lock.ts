@@ -7,9 +7,10 @@
  * `InProcessLock` is the only implementation. It's correct as long as the MCP
  * server runs as a single persistent process. If it's ever deployed as
  * multiple serverless instances, in-memory state stops being shared across
- * them — that's when a Redis/Vercel KV-backed implementation of this same
- * interface becomes necessary. Not built now: there's nothing to design
- * against until a second implementation is actually needed.
+ * them — that's when an external-store-backed implementation of this same
+ * interface (Redis or similar) becomes necessary. Not built now: there's
+ * nothing to design against until a second implementation is actually
+ * needed.
  */
 export interface Lock {
   acquire<T>(key: string, fn: () => Promise<T> | T): Promise<T>;
