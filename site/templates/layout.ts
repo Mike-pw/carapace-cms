@@ -1,5 +1,6 @@
 import { escapeHtml } from '../html.ts';
 import { SITE_NAME, SITE_DESCRIPTION } from '../config.ts';
+import { SPECULATION_RULES_CONTENT } from '../speculation-rules.ts';
 
 export interface LayoutOptions {
   title: string;
@@ -50,6 +51,7 @@ ${seoTags}
 ${markdownLink}
 ${styleLinks}
 ${jsonLdScripts.join('\n')}
+<script type="speculationrules">${SPECULATION_RULES_CONTENT}</script>
 </head>
 <body>
 <a class="skip-link" href="#main-content">Skip to content</a>

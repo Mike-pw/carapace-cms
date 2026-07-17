@@ -37,17 +37,21 @@ export interface PathScriptHashes {
  * not as an all-or-nothing block replacement — a path-specific
  * Content-Security-Policy line overrides the global one for that header
  * only. Every other header (HSTS, X-Frame-Options, etc.) still applies
- * from the /* block, so those don't need repeating per path.
+ * from the /* block, so those don't need repeating per path. But because
+ * it's a *replacement*, not a merge, a path-specific script-src has to
+ * include globalScriptHashes itself too (e.g. the sitewide Speculation
+ * Rules script) — the global /* CSP line stops applying the moment any
+ * page has its own path-specific override.
  */
-export function buildHeadersFile(pageHashes: PathScriptHashes[]): string {
+export function buildHeadersFile(globalScriptHashes: string[], pageHashes: PathScriptHashes[]): string {
   const lines = [
     '/*',
-    `  Content-Security-Policy: ${cspDirectives()}`,
+    `  Content-Security-Policy: ${cspDirectives(globalScriptHashes)}`,
     ...OTHER_BASELINE_HEADERS.map((h) => `  ${h}`),
   ];
 
   for (const { path, hashes } of pageHashes) {
-    lines.push('', path, `  Content-Security-Policy: ${cspDirectives(hashes)}`);
+    lines.push('', path, `  Content-Security-Policy: ${cspDirectives([...globalScriptHashes, ...hashes])}`);
   }
 
   return lines.join('\n') + '\n';

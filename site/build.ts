@@ -10,6 +10,7 @@ import { htmlToMarkdown } from './markdown.ts';
 import { generateOgImage } from './og-image.ts';
 import { buildHeadersFile, scriptHash, type PathScriptHashes } from './headers.ts';
 import { checkInternalLinks } from './link-check.ts';
+import { SPECULATION_RULES_CONTENT } from './speculation-rules.ts';
 import { SITE_URL } from './config.ts';
 
 const ROOT = process.cwd();
@@ -118,7 +119,7 @@ export async function build(): Promise<void> {
   write('robots.txt', generateRobotsTxt());
   write('llms.txt', generateLlmsTxt(posts));
   write('rss.xml', generateRssFeed(posts));
-  write('_headers', buildHeadersFile(pageHashes));
+  write('_headers', buildHeadersFile([scriptHash(SPECULATION_RULES_CONTENT)], pageHashes));
 
   console.log(`Built ${posts.length} post(s) to dist/`);
 }
