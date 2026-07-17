@@ -68,7 +68,15 @@ export async function processPostImages(
   const dom = new JSDOM(`<!doctype html><body>${html}</body>`);
   const document = dom.window.document;
 
-  for (const img of Array.from(document.querySelectorAll('img'))) {
+  // The first image on the page is commonly the LCP (largest contentful
+  // paint) element — lazy-loading it delays LCP instead of helping it, a
+  // known anti-pattern. Tracked across every <img>, not just processed
+  // ones, so an untouched (external) first image correctly means the next
+  // one isn't "first" either.
+  const allImages = Array.from(document.querySelectorAll('img'));
+
+  for (const [index, img] of allImages.entries()) {
+    const isFirstImage = index === 0;
     const src = img.getAttribute('src') ?? '';
     if (!IMAGE_FILENAME_PATTERN.test(src)) continue;
 
@@ -136,7 +144,12 @@ export async function processPostImages(
     fallbackImg.setAttribute('alt', img.getAttribute('alt') ?? '');
     fallbackImg.setAttribute('width', String(originalWidth));
     fallbackImg.setAttribute('height', String(originalHeight));
-    fallbackImg.setAttribute('loading', 'lazy');
+    if (isFirstImage) {
+      fallbackImg.setAttribute('loading', 'eager');
+      fallbackImg.setAttribute('fetchpriority', 'high');
+    } else {
+      fallbackImg.setAttribute('loading', 'lazy');
+    }
     fallbackImg.setAttribute('decoding', 'async');
     picture.appendChild(fallbackImg);
 
