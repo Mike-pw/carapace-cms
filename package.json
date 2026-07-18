@@ -10,7 +10,8 @@
     "lint": "eslint",
     "test": "node --test --experimental-test-coverage '{lib,site}/*.test.ts'",
     "mcp": "node --env-file-if-exists=.env.local mcp-server/index.ts",
-    "content": "node --env-file-if-exists=.env.local scripts/content-cli.ts"
+    "content": "node --env-file-if-exists=.env.local scripts/content-cli.ts",
+    "fonts": "node scripts/fetch-google-fonts.ts"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.29.0",

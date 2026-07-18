@@ -2,7 +2,8 @@
   --color-bg: #ffffff;
   --color-text: #1a1a1a;
   --color-accent: #3355ff;
-  --font-sans: system-ui, sans-serif;
+  --font-sans: 'IBM Plex Sans', system-ui, sans-serif;
+  --font-heading: 'Space Grotesk', system-ui, sans-serif;
   --content-width: 42rem;
 
   --callout-info: #3355ff;
@@ -34,6 +35,20 @@ body {
   color: var(--color-text);
   font-family: var(--font-sans);
   margin: 0;
+}
+
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
+  font-family: var(--font-heading);
+  /* Only weight fetched for this family is 600 — explicit here so the
+     browser never falls back to its default h1-h6 bold (700), which
+     would silently synthetic-embolden the 600 file instead of using it
+     cleanly. */
+  font-weight: 600;
 }
 
 /* :focus-visible (not :focus) so mouse clicks don't get a visible ring,

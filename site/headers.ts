@@ -9,7 +9,7 @@ const OTHER_BASELINE_HEADERS = [
 ];
 
 function cspDirectives(scriptHashes: string[] = []): string {
-  const directives = ["default-src 'none'", "style-src 'self'", "img-src 'self' https:"];
+  const directives = ["default-src 'none'", "style-src 'self'", "img-src 'self' https:", "font-src 'self'"];
   if (scriptHashes.length > 0) directives.push(`script-src ${scriptHashes.join(' ')}`);
   directives.push("base-uri 'none'", "form-action 'none'", "frame-ancestors 'none'", "object-src 'none'");
   return directives.join('; ');

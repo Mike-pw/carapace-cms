@@ -19,9 +19,21 @@ export function layout(opts: LayoutOptions): string {
   const { title, body, extraStyles = [], jsonLdScripts = [] } = opts;
   const description = opts.description ?? SITE_DESCRIPTION;
 
-  const styleLinks = ['/globals.css', '/header.css', ...extraStyles]
+  const styleLinks = ['/fonts.css', '/globals.css', '/header.css', ...extraStyles]
     .map((href) => `<link rel="stylesheet" href="${href}">`)
     .join('\n');
+
+  // Preloaded because fonts.css's @font-face rule is otherwise the only
+  // thing that tells the browser this file exists — it wouldn't start
+  // fetching until fonts.css itself was fetched and parsed. This is the
+  // single file virtually every page needs immediately (body text,
+  // regular weight, latin) — the other 5 font files aren't preloaded,
+  // since guessing every page needs them all upfront would just compete
+  // for bandwidth with content that matters more.
+  // crossorigin is required even though this is same-origin — fonts are
+  // always fetched in anonymous CORS mode regardless, and an unmatched
+  // mode makes the browser silently double-fetch the file.
+  const fontPreload = `<link rel="preload" href="/fonts/ibm-plex-sans-400-normal-latin.woff2" as="font" type="font/woff2" crossorigin>`;
 
   const seoTags = opts.canonicalUrl
     ? `<link rel="canonical" href="${escapeHtml(opts.canonicalUrl)}">
@@ -49,6 +61,7 @@ ${opts.ogImageUrl ? `<meta name="twitter:image" content="${escapeHtml(opts.ogIma
 <meta name="description" content="${escapeHtml(description)}">
 ${seoTags}
 ${markdownLink}
+${fontPreload}
 ${styleLinks}
 ${jsonLdScripts.join('\n')}
 <script type="speculationrules">${SPECULATION_RULES_CONTENT}</script>

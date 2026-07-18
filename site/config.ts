@@ -33,3 +33,29 @@ export const OG_IMAGE_COLORS = {
   text: '#1a1a1a',
   accent: '#3355ff',
 };
+
+// Self-hosted Google Fonts (scripts/fetch-google-fonts.ts reads this,
+// generates site/styles/fonts.css + public/fonts/*.woff2 — not fetched at
+// build time or runtime, a one-time/on-demand script since font files are
+// stable committed assets, not regenerated every build). Space Grotesk is
+// the marketing plan's heading font; IBM Plex Sans for body copy (not
+// Inter — deliberately distinct from Mike's own personal-work branding,
+// and pairs well with Space Grotesk's technical/geometric character).
+// `role` is documentation, not automation — it labels intent (which
+// --font-* custom property in globals.css this family is meant for) in
+// both this file and the generated fonts.css, but globals.css's own
+// mapping stays a manual one-time edit, same as OG_IMAGE_COLORS above.
+// Deliberately just two weights per family — 400 (body/normal) and 700
+// (bold/headings). Not arbitrary: browsers already render <strong>/<b>
+// and h1-h6 at font-weight: 700 by default with no CSS override in play,
+// so intermediate weights (500/600) would be dead bytes nothing actually
+// requests. Add one back only if real content design calls for it.
+export const FONTS = [
+  { family: 'IBM Plex Sans', weights: [400, 700], role: 'sans' as const },
+  // 600, not 700 — a deliberately subtler heading weight than browsers'
+  // default h1-h6 bold. Only works because globals.css explicitly sets
+  // font-weight: 600 on headings; without that override the browser would
+  // still request 700 by default, not find it, and synthetically
+  // fake-bold the 600 file instead of using it as designed.
+  { family: 'Space Grotesk', weights: [600], role: 'heading' as const },
+];
