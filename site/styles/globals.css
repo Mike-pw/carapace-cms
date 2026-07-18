@@ -44,10 +44,28 @@ h4,
 h5,
 h6 {
   font-family: var(--font-heading);
-  /* Only weight fetched for this family is 600 — explicit here so the
-     browser never falls back to its default h1-h6 bold (700), which
-     would silently synthetic-embolden the 600 file instead of using it
-     cleanly. */
+}
+
+/* Every element browsers render bold by default, restyled to this site's
+   deliberately subtler weight (600, not the standard 700) — one rule
+   here rather than scattered per-component overrides, so a future
+   bold-by-default element doesn't need rediscovering this. A
+   per-deployment styling choice, not a Carapace default forced on every
+   adopter: site/config.ts's FONTS only fetches weight 600 (not 700) for
+   exactly this reason — an adopter who wants standard bold restores 700
+   in both places. Without this, the browser would request 700 by
+   default, not find it, and silently synthetic-embolden the 600 file
+   instead of using it cleanly. */
+h1,
+h2,
+h3,
+h4,
+h5,
+h6,
+strong,
+b,
+th,
+.site-header a {
   font-weight: 600;
 }
 

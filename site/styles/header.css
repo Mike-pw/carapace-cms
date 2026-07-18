@@ -7,7 +7,8 @@
   a {
     color: var(--color-text);
     text-decoration: none;
-    font-weight: 700;
+    /* font-weight set globally (globals.css) — every browser-bold-by-
+       default element gets this site's subtler 600, not standard 700. */
     font-size: 1.1rem;
   }
   a:hover {

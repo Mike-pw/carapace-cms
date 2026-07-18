@@ -51,11 +51,14 @@ export const OG_IMAGE_COLORS = {
 // so intermediate weights (500/600) would be dead bytes nothing actually
 // requests. Add one back only if real content design calls for it.
 export const FONTS = [
-  { family: 'IBM Plex Sans', weights: [400, 700], role: 'sans' as const },
-  // 600, not 700 — a deliberately subtler heading weight than browsers'
-  // default h1-h6 bold. Only works because globals.css explicitly sets
-  // font-weight: 600 on headings; without that override the browser would
-  // still request 700 by default, not find it, and synthetically
-  // fake-bold the 600 file instead of using it as designed.
+  // 400/600, not 400/700 — 600 stands in for "bold" everywhere IBM Plex
+  // Sans is used (body emphasis, the header link), matching the same
+  // subtler-weight call made for Space Grotesk. Requires explicit
+  // font-weight: 600 overrides wherever the browser would otherwise ask
+  // for 700 by default (strong/b, the header link) — see globals.css and
+  // header.css. Without those overrides the requested-but-missing 700
+  // would fall back to *nearest available* nominal weight matching,
+  // which likely still resolves to 600 here, but explicit beats implicit.
+  { family: 'IBM Plex Sans', weights: [400, 600], role: 'sans' as const },
   { family: 'Space Grotesk', weights: [600], role: 'heading' as const },
 ];
