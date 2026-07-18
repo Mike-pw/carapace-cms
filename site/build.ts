@@ -12,6 +12,7 @@ import {
   renderChangelogPage,
 } from './docs-reference.ts';
 import { processPostImages } from './images.ts';
+import { pullImageCache, pushImageCache } from './image-cache-remote.ts';
 import { generateSitemap, generateRobotsTxt, generateLlmsTxt, generateRssFeed } from './seo.ts';
 import { htmlToMarkdown } from './markdown.ts';
 import { generateOgImage } from './og-image.ts';
@@ -69,6 +70,11 @@ function resolveLocalImageSrc(distDir: string, originalSrc: string): string {
 export async function build(): Promise<void> {
   fs.rmSync(DIST, { recursive: true, force: true });
   fs.mkdirSync(DIST, { recursive: true });
+
+  // Before any image processing — a cold CI checkout has no local
+  // .image-cache/ at all; this is what makes "one post edited" mean "one
+  // post's images re-encoded," not the whole site's, even from scratch.
+  await pullImageCache();
 
   copyDir(STYLES_DIR, DIST);
   copyDir(PUBLIC_DIR, DIST);
@@ -171,6 +177,10 @@ export async function build(): Promise<void> {
   write('llms.txt', generateLlmsTxt(posts, docs));
   write('rss.xml', generateRssFeed(posts));
   write('_headers', buildHeadersFile([scriptHash(SPECULATION_RULES_CONTENT)], pageHashes));
+
+  // After everything else — anything encoded fresh this run becomes
+  // available to every future build, local or CI, without re-encoding.
+  await pushImageCache();
 
   console.log(`Built ${posts.length} post(s) and ${docs.length} docs page(s) to dist/`);
 }
