@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { pullImageCache, pushImageCache } from './image-cache-remote.ts';
+import { pullImageCache, pushImageCache, listImageCacheKeys, deleteImageCacheKey } from './image-cache-remote.ts';
 
 const envKeys = [
   'CLOUDFLARE_ACCOUNT_ID',
@@ -138,5 +138,82 @@ describe('pullImageCache / pushImageCache (R2 S3-compatible API)', () => {
     );
 
     await assert.rejects(pullImageCache(), /R2 list failed: HTTP 401/);
+  });
+});
+
+describe('listImageCacheKeys / deleteImageCacheKey', () => {
+  let original: Record<string, string | undefined>;
+
+  beforeEach(() => {
+    original = Object.fromEntries(envKeys.map((k) => [k, process.env[k]]));
+  });
+  afterEach(() => {
+    for (const k of envKeys) {
+      if (original[k] === undefined) delete process.env[k];
+      else process.env[k] = original[k];
+    }
+    mock.restoreAll();
+  });
+
+  it('listImageCacheKeys returns an empty array when R2 is not configured', async () => {
+    delete process.env.CLOUDFLARE_ACCOUNT_ID;
+    assert.deepEqual(await listImageCacheKeys(), []);
+  });
+
+  it('deleteImageCacheKey no-ops silently when R2 is not configured', async () => {
+    delete process.env.CLOUDFLARE_ACCOUNT_ID;
+    await assert.doesNotReject(deleteImageCacheKey('anything'));
+  });
+
+  it('listImageCacheKeys returns every key from a real list response', async () => {
+    process.env.CLOUDFLARE_ACCOUNT_ID = 'acc';
+    process.env.CLOUDFLARE_BUCKET_NAME = 'bucket';
+    process.env.CLOUDFLARE_S3_ACCESS_KEY_ID = 'AKIATEST';
+    process.env.CLOUDFLARE_S3_SECRET_ACCESS_KEY = 'secret';
+
+    mock.method(globalThis, 'fetch', async () => new Response(listResponseXml(['a-w480.avif', 'b-w800.webp']), { status: 200 }));
+
+    assert.deepEqual(await listImageCacheKeys(), ['a-w480.avif', 'b-w800.webp']);
+  });
+
+  it('deleteImageCacheKey issues a signed DELETE against the right URL', async () => {
+    process.env.CLOUDFLARE_ACCOUNT_ID = 'acc';
+    process.env.CLOUDFLARE_BUCKET_NAME = 'bucket';
+    process.env.CLOUDFLARE_S3_ACCESS_KEY_ID = 'AKIATEST';
+    process.env.CLOUDFLARE_S3_SECRET_ACCESS_KEY = 'secret';
+
+    const calls: { url: string; method?: string }[] = [];
+    mock.method(globalThis, 'fetch', async (url: string, init?: RequestInit) => {
+      calls.push({ url, method: init?.method });
+      return new Response(null, { status: 204 });
+    });
+
+    await deleteImageCacheKey('gone-w480.avif');
+
+    assert.equal(calls.length, 1);
+    assert.equal(calls[0].url, 'https://acc.r2.cloudflarestorage.com/bucket/gone-w480.avif');
+    assert.equal(calls[0].method, 'DELETE');
+  });
+
+  it('deleteImageCacheKey treats 404 as success, not an error', async () => {
+    process.env.CLOUDFLARE_ACCOUNT_ID = 'acc';
+    process.env.CLOUDFLARE_BUCKET_NAME = 'bucket';
+    process.env.CLOUDFLARE_S3_ACCESS_KEY_ID = 'AKIATEST';
+    process.env.CLOUDFLARE_S3_SECRET_ACCESS_KEY = 'secret';
+
+    mock.method(globalThis, 'fetch', async () => new Response('not found', { status: 404 }));
+
+    await assert.doesNotReject(deleteImageCacheKey('already-gone.avif'));
+  });
+
+  it('deleteImageCacheKey throws on a real failure', async () => {
+    process.env.CLOUDFLARE_ACCOUNT_ID = 'acc';
+    process.env.CLOUDFLARE_BUCKET_NAME = 'bucket';
+    process.env.CLOUDFLARE_S3_ACCESS_KEY_ID = 'AKIATEST';
+    process.env.CLOUDFLARE_S3_SECRET_ACCESS_KEY = 'secret';
+
+    mock.method(globalThis, 'fetch', async () => new Response('forbidden', { status: 403 }));
+
+    await assert.rejects(deleteImageCacheKey('locked.avif'), /R2 delete failed/);
   });
 });

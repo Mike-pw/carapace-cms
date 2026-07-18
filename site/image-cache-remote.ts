@@ -126,6 +126,36 @@ async function listRemoteKeys(config: R2Config): Promise<Set<string>> {
 }
 
 /**
+ * Lists every key currently in the R2 bucket — exported for one-off
+ * inspection/cleanup (e.g. via a manual script), and the building block
+ * an eventual "prune cache entries no longer referenced by any current
+ * post" feature would need. Not currently wired into the build itself:
+ * that needs site/images.ts to report back which keys a build actually
+ * used, a real interface change, not built speculatively ahead of a
+ * concrete need. Empty array if R2 isn't configured.
+ */
+export async function listImageCacheKeys(): Promise<string[]> {
+  const config = r2Config();
+  if (!config) return [];
+  return [...(await listRemoteKeys(config))];
+}
+
+/**
+ * Deletes one object from R2. No-ops (not an error) if R2 isn't
+ * configured, and treats "already gone" (404) as success, not a failure —
+ * deleting something that doesn't exist achieves the caller's actual goal.
+ */
+export async function deleteImageCacheKey(key: string): Promise<void> {
+  const config = r2Config();
+  if (!config) return;
+  const { url, headers } = signRequest(config, 'DELETE', key, '', null);
+  const res = await fetch(url, { method: 'DELETE', headers });
+  if (!res.ok && res.status !== 404) {
+    throw new Error(`R2 delete failed for "${key}": HTTP ${res.status} ${await res.text()}`);
+  }
+}
+
+/**
  * Pulls whatever's in the R2 bucket that isn't already present locally —
  * run once, before any image processing starts. No-ops silently (not an
  * error) when R2 isn't configured; site/images.ts's local-only cache still
