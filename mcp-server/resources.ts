@@ -5,6 +5,8 @@ import {
   ALLOWED_CODE_LANGUAGE_CLASSES,
   ALLOWED_CALLOUT_CLASSES,
 } from '../lib/sanitize.ts';
+import { toolDefs } from './tools.ts';
+import { parseEnvExample, getChangelogEntries } from '../site/docs-reference.ts';
 
 /**
  * Surfaces the allowlist vocabulary to the calling LLM (spec §5.2 "Future
@@ -60,6 +62,69 @@ export function registerResources(server: McpServer): void {
           ),
         },
       ],
+    }),
+  );
+
+  // Same "no hand-editable source, so it can't drift" reasoning as the
+  // site's auto-generated reference pages (site/docs-reference.ts) — these
+  // three resources read the exact same live sources directly, so any
+  // interactive authoring session (not just a build) can pull current
+  // platform facts on demand while writing/updating docs, without a
+  // separate CI pipeline keeping anything in sync.
+  server.registerResource(
+    'tool-reference',
+    'carapace://tools',
+    {
+      title: 'Carapace MCP tool reference',
+      description: 'Every MCP tool this server exposes, read live from mcp-server/tools.ts — name, description, and parameters.',
+      mimeType: 'application/json',
+    },
+    async (uri) => ({
+      contents: [
+        {
+          uri: uri.href,
+          mimeType: 'application/json',
+          text: JSON.stringify(
+            toolDefs.map((t) => ({
+              name: t.name,
+              description: t.description,
+              params: t.inputSchema
+                ? Object.fromEntries(
+                    Object.entries(t.inputSchema).map(([name, schema]) => [name, schema.isOptional() ? 'optional' : 'required']),
+                  )
+                : {},
+            })),
+            null,
+            2,
+          ),
+        },
+      ],
+    }),
+  );
+
+  server.registerResource(
+    'config-reference',
+    'carapace://config',
+    {
+      title: 'Carapace configuration reference',
+      description: 'Every configurable env var, parsed live from .env.example — name, description, default.',
+      mimeType: 'application/json',
+    },
+    async (uri) => ({
+      contents: [{ uri: uri.href, mimeType: 'application/json', text: JSON.stringify(parseEnvExample(), null, 2) }],
+    }),
+  );
+
+  server.registerResource(
+    'changelog',
+    'carapace://changelog',
+    {
+      title: 'Carapace changelog',
+      description: 'Recent commits on the app repo, read live from git log — not a hand-maintained CHANGELOG.md.',
+      mimeType: 'application/json',
+    },
+    async (uri) => ({
+      contents: [{ uri: uri.href, mimeType: 'application/json', text: JSON.stringify(getChangelogEntries(50), null, 2) }],
     }),
   );
 }

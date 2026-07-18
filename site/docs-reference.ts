@@ -114,26 +114,42 @@ ${rows}
 </table>`;
 }
 
+export interface ChangelogEntry {
+  hash: string;
+  date: string;
+  subject: string;
+}
+
 /**
  * git log, not a hand-maintained CHANGELOG.md — this repo doesn't use
  * conventional commits and won't adopt them retroactively, so this is a
- * flat reverse-chronological list, not a categorized changelog.
+ * flat reverse-chronological list, not a categorized changelog. Structured
+ * data, not HTML — buildChangelog() (below) renders it for the site page;
+ * mcp-server/resources.ts reuses this same function directly for the live
+ * MCP resource, so both consumers read one source, never two.
  */
-export function buildChangelog(limit = 200): string {
+export function getChangelogEntries(limit = 200): ChangelogEntry[] {
   const output = execFileSync(
     'git',
     ['log', '--pretty=format:%h|%ad|%s', '--date=short', '-n', String(limit)],
     { encoding: 'utf8', cwd: process.cwd() },
   );
 
-  const items = output
+  return output
     .split('\n')
     .filter(Boolean)
     .map((line) => {
       const [hash, date, ...subjectParts] = line.split('|');
-      const subject = subjectParts.join('|');
-      return `<li><code>${escapeHtml(hash)}</code> <time datetime="${escapeHtml(date)}">${escapeHtml(date)}</time> — ${escapeHtml(subject)}</li>`;
-    })
+      return { hash, date, subject: subjectParts.join('|') };
+    });
+}
+
+export function buildChangelog(limit = 200): string {
+  const items = getChangelogEntries(limit)
+    .map(
+      (e) =>
+        `<li><code>${escapeHtml(e.hash)}</code> <time datetime="${escapeHtml(e.date)}">${escapeHtml(e.date)}</time> — ${escapeHtml(e.subject)}</li>`,
+    )
     .join('\n');
 
   return `<ul class="changelog">
