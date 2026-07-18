@@ -324,6 +324,60 @@ export async function revalidate(): Promise<void> {
   }
 }
 
+export interface DeployStatus {
+  status: string; // Cloudflare's own stage status: success/failure/canceled/building/deploying/queued/idle
+  url: string;
+  createdOn: string;
+  modifiedOn: string;
+}
+
+/**
+ * Reads the most recent Cloudflare Pages deployment's real state — closes
+ * the loop `revalidate`/`publish` open: a deploy hook accepting a POST
+ * proves nothing about the build actually succeeding (spec §13's gotcha
+ * #3). Needs three separate pieces, not just a token: CLOUDFLARE_DEPLOY_STATUS
+ * (a Pages:Read-scoped API token), CLOUDFLARE_ACCOUNT_ID, and
+ * CLOUDFLARE_PAGES_PROJECT (the project's slug, e.g. "carapace-52x") — the
+ * Cloudflare API endpoint needs the account and project identified, a token
+ * alone can't address a single global deployments list.
+ */
+export async function deployStatus(): Promise<DeployStatus> {
+  const token = process.env.CLOUDFLARE_DEPLOY_STATUS;
+  const accountId = process.env.CLOUDFLARE_ACCOUNT_ID;
+  const project = process.env.CLOUDFLARE_PAGES_PROJECT;
+  if (!token || !accountId || !project) {
+    throw new Error(
+      'CLOUDFLARE_DEPLOY_STATUS, CLOUDFLARE_ACCOUNT_ID, and CLOUDFLARE_PAGES_PROJECT are all required for deploy_status',
+    );
+  }
+
+  const res = await fetch(
+    `https://api.cloudflare.com/client/v4/accounts/${accountId}/pages/projects/${project}/deployments?per_page=1`,
+    { headers: { Authorization: `Bearer ${token}` } },
+  );
+  if (!res.ok) {
+    throw new Error(`Cloudflare API error: HTTP ${res.status} ${await res.text()}`);
+  }
+
+  const body = (await res.json()) as {
+    result: Array<{
+      url: string;
+      created_on: string;
+      modified_on: string;
+      latest_stage?: { status: string };
+    }>;
+  };
+  const deployment = body.result[0];
+  if (!deployment) throw new Error(`No deployments found for Pages project "${project}"`);
+
+  return {
+    status: deployment.latest_stage?.status ?? 'unknown',
+    url: deployment.url,
+    createdOn: deployment.created_on,
+    modifiedOn: deployment.modified_on,
+  };
+}
+
 function parseOwnerRepo(remoteUrl: string): { owner: string; repo: string } {
   const match = remoteUrl.match(/github\.com[:/]([^/]+)\/([^/.]+)(?:\.git)?$/);
   if (!match) {

@@ -22,6 +22,7 @@ import {
   revertCommit,
   revertFile,
   revalidate,
+  deployStatus,
   ContentValidationError,
   PostNotFoundError,
   PostExistsError,
@@ -493,5 +494,66 @@ describe('revalidate', () => {
       async () => new Response(null, { status: 500, statusText: 'Internal Server Error' }),
     );
     await assert.rejects(revalidate(), /500/);
+  });
+});
+
+describe('deployStatus', () => {
+  const envKeys = ['CLOUDFLARE_DEPLOY_STATUS', 'CLOUDFLARE_ACCOUNT_ID', 'CLOUDFLARE_PAGES_PROJECT'] as const;
+  let original: Record<string, string | undefined>;
+
+  beforeEach(() => {
+    original = Object.fromEntries(envKeys.map((k) => [k, process.env[k]]));
+    process.env.CLOUDFLARE_DEPLOY_STATUS = 'test-token';
+    process.env.CLOUDFLARE_ACCOUNT_ID = 'test-account';
+    process.env.CLOUDFLARE_PAGES_PROJECT = 'test-project';
+  });
+  afterEach(() => {
+    for (const k of envKeys) {
+      if (original[k] === undefined) delete process.env[k];
+      else process.env[k] = original[k];
+    }
+    mock.restoreAll();
+  });
+
+  it('throws when any of the three required vars is unset', async () => {
+    delete process.env.CLOUDFLARE_ACCOUNT_ID;
+    await assert.rejects(deployStatus(), /all required for deploy_status/);
+  });
+
+  it('returns the latest deployment\'s status, url, and timestamps', async () => {
+    mock.method(
+      globalThis,
+      'fetch',
+      async () =>
+        new Response(
+          JSON.stringify({
+            result: [
+              {
+                url: 'https://abc123.carapace-52x.pages.dev',
+                created_on: '2026-07-17T00:00:00Z',
+                modified_on: '2026-07-17T00:05:00Z',
+                latest_stage: { status: 'success' },
+              },
+            ],
+          }),
+          { status: 200 },
+        ),
+    );
+
+    const result = await deployStatus();
+    assert.equal(result.status, 'success');
+    assert.equal(result.url, 'https://abc123.carapace-52x.pages.dev');
+    assert.equal(result.createdOn, '2026-07-17T00:00:00Z');
+    assert.equal(result.modifiedOn, '2026-07-17T00:05:00Z');
+  });
+
+  it('throws with the status when the Cloudflare API responds not-ok', async () => {
+    mock.method(globalThis, 'fetch', async () => new Response('unauthorized', { status: 403 }));
+    await assert.rejects(deployStatus(), /403/);
+  });
+
+  it('throws clearly when the project has no deployments at all', async () => {
+    mock.method(globalThis, 'fetch', async () => new Response(JSON.stringify({ result: [] }), { status: 200 }));
+    await assert.rejects(deployStatus(), /No deployments found/);
   });
 });

@@ -243,6 +243,18 @@ export const toolDefs: ToolDef[] = [
     },
   },
   {
+    name: 'deploy_status',
+    description:
+      "Read the most recent Cloudflare Pages deployment's real state — closes the loop publish/revalidate open, since a deploy hook accepting a POST doesn't prove the build actually succeeded",
+    handler: async () => {
+      try {
+        return ok(await contentOps.deployStatus());
+      } catch (e) {
+        return toolError(e);
+      }
+    },
+  },
+  {
     name: 'rollback',
     description:
       'Revert to a previous commit — pass slug to revert just that post, omit it to revert a whole commit repo-wide',
