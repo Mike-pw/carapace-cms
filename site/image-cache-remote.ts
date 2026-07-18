@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import crypto from 'node:crypto';
 
 /**
  * Persists site/images.ts's local `.image-cache/` (gitignored, keyed on
@@ -9,10 +10,17 @@ import path from 'node:path';
  * Content-addressed keys mean push/pull only ever needs to transfer what's
  * actually new, never re-upload or re-download unchanged variants.
  *
- * Uses Cloudflare's native R2 API (api.cloudflare.com, simple Bearer
- * token) rather than the S3-compatible endpoint — avoids hand-rolling AWS
- * SigV4 request signing for what's otherwise a two-verb (GET/PUT object)
- * need, consistent with how deploy_status talks to Cloudflare's API too.
+ * Talks to R2's S3-compatible API (AWS SigV4-signed requests, hand-rolled
+ * via Node's built-in crypto — no new dependency, same "small enough that
+ * a library doesn't earn its keep" call as lib/github-app-auth.ts's JWT
+ * signing) rather than Cloudflare's native REST API. Confirmed directly,
+ * not assumed, and costly to learn: Cloudflare's native API does not
+ * support R2 object-level operations (get/put/list individual files) at
+ * all — verified against both R2's own "Manage R2 API Tokens" credentials
+ * *and* a properly-scoped general Account API Token with full R2 Storage
+ * permissions; both get a flat 403 on every object endpoint regardless of
+ * permission level. The native API only covers R2 bucket management. The
+ * S3-compatible path here is the only one that actually works.
  */
 
 // A function, not a frozen module-level constant — process.cwd() must be
@@ -25,29 +33,96 @@ function cacheDir(): string {
 interface R2Config {
   accountId: string;
   bucket: string;
-  token: string;
+  accessKeyId: string;
+  secretAccessKey: string;
 }
 
 function r2Config(): R2Config | null {
   const accountId = process.env.CLOUDFLARE_ACCOUNT_ID;
   const bucket = process.env.CLOUDFLARE_BUCKET_NAME;
-  const token = process.env.CLOUDFLARE_R2_TOKEN;
-  if (!accountId || !bucket || !token) return null;
-  return { accountId, bucket, token };
+  const accessKeyId = process.env.CLOUDFLARE_S3_ACCESS_KEY_ID;
+  const secretAccessKey = process.env.CLOUDFLARE_S3_SECRET_ACCESS_KEY;
+  if (!accountId || !bucket || !accessKeyId || !secretAccessKey) return null;
+  return { accountId, bucket, accessKeyId, secretAccessKey };
 }
 
-function objectUrl(config: R2Config, key: string): string {
-  return `https://api.cloudflare.com/client/v4/accounts/${config.accountId}/r2/buckets/${config.bucket}/objects/${key}`;
+// Cloudflare's documented value for R2 — confirmed directly this is
+// correct (a "us-east-1" workaround was tried during initial debugging on
+// a suspicion it was a signing bug; it wasn't — the real issue the whole
+// time was a credential/token-type mismatch, see the module doc comment
+// above. Isolated by testing "auto" again once the right credentials were
+// in place, rather than leaving an unverified fix in place.
+const REGION = 'auto';
+const SERVICE = 's3';
+
+function sha256Hex(data: string | Buffer): string {
+  return crypto.createHash('sha256').update(data).digest('hex');
+}
+
+function hmac(key: Buffer | string, data: string): Buffer {
+  return crypto.createHmac('sha256', key).update(data).digest();
+}
+
+function amzDate(): { date: string; dateTime: string } {
+  const iso = new Date().toISOString().replace(/[:-]|\.\d{3}/g, '');
+  return { date: iso.slice(0, 8), dateTime: iso };
+}
+
+/**
+ * Signs one request per AWS Signature Version 4 and returns the headers to
+ * send (Authorization + the two amz headers the signature covers). `query`
+ * is the exact query string to sign (empty string for object get/put,
+ * "list-type=2" for the list operation) — must match what's actually sent
+ * on the wire, since the signature covers it byte-for-byte.
+ */
+function signRequest(
+  config: R2Config,
+  method: string,
+  objectKey: string,
+  query: string,
+  body: Buffer | null,
+): { url: string; headers: Record<string, string> } {
+  const host = `${config.accountId}.r2.cloudflarestorage.com`;
+  const canonicalUri = `/${config.bucket}${objectKey ? '/' + objectKey : ''}`;
+  const { date, dateTime } = amzDate();
+  const payloadHash = sha256Hex(body ?? Buffer.alloc(0));
+
+  const canonicalHeaders = `host:${host}\nx-amz-content-sha256:${payloadHash}\nx-amz-date:${dateTime}\n`;
+  const signedHeaders = 'host;x-amz-content-sha256;x-amz-date';
+
+  const canonicalRequest = [method, canonicalUri, query, canonicalHeaders, signedHeaders, payloadHash].join('\n');
+
+  const credentialScope = `${date}/${REGION}/${SERVICE}/aws4_request`;
+  const stringToSign = ['AWS4-HMAC-SHA256', dateTime, credentialScope, sha256Hex(canonicalRequest)].join('\n');
+
+  const kDate = hmac(`AWS4${config.secretAccessKey}`, date);
+  const kRegion = hmac(kDate, REGION);
+  const kService = hmac(kRegion, SERVICE);
+  const kSigning = hmac(kService, 'aws4_request');
+  const signature = hmac(kSigning, stringToSign).toString('hex');
+
+  const authorization = `AWS4-HMAC-SHA256 Credential=${config.accessKeyId}/${credentialScope}, SignedHeaders=${signedHeaders}, Signature=${signature}`;
+
+  return {
+    url: `https://${host}${canonicalUri}${query ? '?' + query : ''}`,
+    headers: {
+      Authorization: authorization,
+      'x-amz-date': dateTime,
+      'x-amz-content-sha256': payloadHash,
+    },
+  };
+}
+
+/** ListObjectsV2 returns XML, not JSON — a plain regex over <Key> elements is enough, no parser dependency needed for one tag. */
+function parseObjectKeys(xml: string): string[] {
+  return [...xml.matchAll(/<Key>([^<]*)<\/Key>/g)].map((m) => m[1]);
 }
 
 async function listRemoteKeys(config: R2Config): Promise<Set<string>> {
-  const res = await fetch(
-    `https://api.cloudflare.com/client/v4/accounts/${config.accountId}/r2/buckets/${config.bucket}/objects`,
-    { headers: { Authorization: `Bearer ${config.token}` } },
-  );
+  const { url, headers } = signRequest(config, 'GET', '', 'list-type=2', null);
+  const res = await fetch(url, { headers });
   if (!res.ok) throw new Error(`R2 list failed: HTTP ${res.status} ${await res.text()}`);
-  const body = (await res.json()) as { result: Array<{ key: string }> };
-  return new Set(body.result.map((o) => o.key));
+  return new Set(parseObjectKeys(await res.text()));
 }
 
 /**
@@ -67,7 +142,8 @@ export async function pullImageCache(): Promise<void> {
   let pulled = 0;
   for (const key of remoteKeys) {
     if (localKeys.has(key)) continue;
-    const res = await fetch(objectUrl(config, key), { headers: { Authorization: `Bearer ${config.token}` } });
+    const { url, headers } = signRequest(config, 'GET', key, '', null);
+    const res = await fetch(url, { headers });
     if (!res.ok) {
       console.warn(`pullImageCache: failed to fetch "${key}" from R2: HTTP ${res.status} — skipping`);
       continue;
@@ -95,11 +171,8 @@ export async function pushImageCache(): Promise<void> {
   for (const key of localKeys) {
     if (remoteKeys.has(key)) continue;
     const data = fs.readFileSync(path.join(cacheDir(), key));
-    const res = await fetch(objectUrl(config, key), {
-      method: 'PUT',
-      headers: { Authorization: `Bearer ${config.token}` },
-      body: data,
-    });
+    const { url, headers } = signRequest(config, 'PUT', key, '', data);
+    const res = await fetch(url, { method: 'PUT', headers, body: data });
     if (!res.ok) {
       console.warn(`pushImageCache: failed to upload "${key}" to R2: HTTP ${res.status} — skipping`);
       continue;

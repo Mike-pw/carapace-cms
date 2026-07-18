@@ -335,19 +335,19 @@ export interface DeployStatus {
  * Reads the most recent Cloudflare Pages deployment's real state — closes
  * the loop `revalidate`/`publish` open: a deploy hook accepting a POST
  * proves nothing about the build actually succeeding (spec §13's gotcha
- * #3). Needs three separate pieces, not just a token: CLOUDFLARE_DEPLOY_STATUS
+ * #3). Needs three separate pieces, not just a token: CLOUDFLARE_API_TOKEN
  * (a Pages:Read-scoped API token), CLOUDFLARE_ACCOUNT_ID, and
  * CLOUDFLARE_PAGES_PROJECT (the project's slug, e.g. "carapace-52x") — the
  * Cloudflare API endpoint needs the account and project identified, a token
  * alone can't address a single global deployments list.
  */
 export async function deployStatus(): Promise<DeployStatus> {
-  const token = process.env.CLOUDFLARE_DEPLOY_STATUS;
+  const token = process.env.CLOUDFLARE_API_TOKEN;
   const accountId = process.env.CLOUDFLARE_ACCOUNT_ID;
   const project = process.env.CLOUDFLARE_PAGES_PROJECT;
   if (!token || !accountId || !project) {
     throw new Error(
-      'CLOUDFLARE_DEPLOY_STATUS, CLOUDFLARE_ACCOUNT_ID, and CLOUDFLARE_PAGES_PROJECT are all required for deploy_status',
+      'CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID, and CLOUDFLARE_PAGES_PROJECT are all required for deploy_status',
     );
   }
 

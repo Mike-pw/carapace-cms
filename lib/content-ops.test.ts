@@ -498,12 +498,12 @@ describe('revalidate', () => {
 });
 
 describe('deployStatus', () => {
-  const envKeys = ['CLOUDFLARE_DEPLOY_STATUS', 'CLOUDFLARE_ACCOUNT_ID', 'CLOUDFLARE_PAGES_PROJECT'] as const;
+  const envKeys = ['CLOUDFLARE_API_TOKEN', 'CLOUDFLARE_ACCOUNT_ID', 'CLOUDFLARE_PAGES_PROJECT'] as const;
   let original: Record<string, string | undefined>;
 
   beforeEach(() => {
     original = Object.fromEntries(envKeys.map((k) => [k, process.env[k]]));
-    process.env.CLOUDFLARE_DEPLOY_STATUS = 'test-token';
+    process.env.CLOUDFLARE_API_TOKEN = 'test-token';
     process.env.CLOUDFLARE_ACCOUNT_ID = 'test-account';
     process.env.CLOUDFLARE_PAGES_PROJECT = 'test-project';
   });

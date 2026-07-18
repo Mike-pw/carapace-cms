@@ -5,9 +5,19 @@ import os from 'node:os';
 import path from 'node:path';
 import { pullImageCache, pushImageCache } from './image-cache-remote.ts';
 
-const envKeys = ['CLOUDFLARE_ACCOUNT_ID', 'CLOUDFLARE_BUCKET_NAME', 'CLOUDFLARE_R2_TOKEN'] as const;
+const envKeys = [
+  'CLOUDFLARE_ACCOUNT_ID',
+  'CLOUDFLARE_BUCKET_NAME',
+  'CLOUDFLARE_S3_ACCESS_KEY_ID',
+  'CLOUDFLARE_S3_SECRET_ACCESS_KEY',
+] as const;
 
-describe('pullImageCache / pushImageCache', () => {
+function listResponseXml(keys: string[]): string {
+  const contents = keys.map((k) => `<Contents><Key>${k}</Key></Contents>`).join('');
+  return `<?xml version="1.0" encoding="UTF-8"?><ListBucketResult>${contents}</ListBucketResult>`;
+}
+
+describe('pullImageCache / pushImageCache (R2 S3-compatible API)', () => {
   let original: Record<string, string | undefined>;
   let originalCwd: string;
   let tmpDir: string;
@@ -41,31 +51,30 @@ describe('pullImageCache / pushImageCache', () => {
     await assert.doesNotReject(pushImageCache());
   });
 
-  it('pullImageCache fetches only remote keys not already present locally', async () => {
+  it('pullImageCache fetches only remote keys not already present locally, signing against the R2 host', async () => {
     process.env.CLOUDFLARE_ACCOUNT_ID = 'acc';
     process.env.CLOUDFLARE_BUCKET_NAME = 'bucket';
-    process.env.CLOUDFLARE_R2_TOKEN = 'token';
+    process.env.CLOUDFLARE_S3_ACCESS_KEY_ID = 'AKIATEST';
+    process.env.CLOUDFLARE_S3_SECRET_ACCESS_KEY = 'secret';
 
     fs.mkdirSync(path.join(tmpDir, '.image-cache'));
     fs.writeFileSync(path.join(tmpDir, '.image-cache', 'already-local-w480.avif'), 'existing');
 
-    const fetched: string[] = [];
-    mock.method(globalThis, 'fetch', async (url: string) => {
-      if (url.endsWith('/objects')) {
-        return new Response(
-          JSON.stringify({ result: [{ key: 'already-local-w480.avif' }, { key: 'remote-only-w480.avif' }] }),
-          { status: 200 },
-        );
+    const fetchedUrls: string[] = [];
+    mock.method(globalThis, 'fetch', async (url: string, init?: RequestInit) => {
+      const auth = (init?.headers as Record<string, string> | undefined)?.Authorization ?? '';
+      assert.match(auth, /^AWS4-HMAC-SHA256 Credential=AKIATEST\//);
+      if (url.includes('list-type=2')) {
+        assert.equal(url, 'https://acc.r2.cloudflarestorage.com/bucket?list-type=2');
+        return new Response(listResponseXml(['already-local-w480.avif', 'remote-only-w480.avif']), { status: 200 });
       }
-      fetched.push(url);
+      fetchedUrls.push(url);
       return new Response('remote image bytes', { status: 200 });
     });
 
     await pullImageCache();
 
-    assert.deepEqual(fetched, [
-      'https://api.cloudflare.com/client/v4/accounts/acc/r2/buckets/bucket/objects/remote-only-w480.avif',
-    ]);
+    assert.deepEqual(fetchedUrls, ['https://acc.r2.cloudflarestorage.com/bucket/remote-only-w480.avif']);
     assert.equal(
       fs.readFileSync(path.join(tmpDir, '.image-cache', 'remote-only-w480.avif'), 'utf8'),
       'remote image bytes',
@@ -75,7 +84,8 @@ describe('pullImageCache / pushImageCache', () => {
   it('pushImageCache uploads only local keys not already present remotely', async () => {
     process.env.CLOUDFLARE_ACCOUNT_ID = 'acc';
     process.env.CLOUDFLARE_BUCKET_NAME = 'bucket';
-    process.env.CLOUDFLARE_R2_TOKEN = 'token';
+    process.env.CLOUDFLARE_S3_ACCESS_KEY_ID = 'AKIATEST';
+    process.env.CLOUDFLARE_S3_SECRET_ACCESS_KEY = 'secret';
 
     fs.mkdirSync(path.join(tmpDir, '.image-cache'));
     fs.writeFileSync(path.join(tmpDir, '.image-cache', 'already-remote-w480.avif'), 'x');
@@ -83,8 +93,8 @@ describe('pullImageCache / pushImageCache', () => {
 
     const puts: { url: string; method?: string }[] = [];
     mock.method(globalThis, 'fetch', async (url: string, init?: RequestInit) => {
-      if (url.endsWith('/objects')) {
-        return new Response(JSON.stringify({ result: [{ key: 'already-remote-w480.avif' }] }), { status: 200 });
+      if (url.includes('list-type=2')) {
+        return new Response(listResponseXml(['already-remote-w480.avif']), { status: 200 });
       }
       puts.push({ url, method: init?.method });
       return new Response(null, { status: 200 });
@@ -100,11 +110,12 @@ describe('pullImageCache / pushImageCache', () => {
   it('pullImageCache warns and continues past a failed individual fetch', async () => {
     process.env.CLOUDFLARE_ACCOUNT_ID = 'acc';
     process.env.CLOUDFLARE_BUCKET_NAME = 'bucket';
-    process.env.CLOUDFLARE_R2_TOKEN = 'token';
+    process.env.CLOUDFLARE_S3_ACCESS_KEY_ID = 'AKIATEST';
+    process.env.CLOUDFLARE_S3_SECRET_ACCESS_KEY = 'secret';
 
     mock.method(globalThis, 'fetch', async (url: string) => {
-      if (url.endsWith('/objects')) {
-        return new Response(JSON.stringify({ result: [{ key: 'broken-w480.avif' }] }), { status: 200 });
+      if (url.includes('list-type=2')) {
+        return new Response(listResponseXml(['broken-w480.avif']), { status: 200 });
       }
       return new Response('not found', { status: 404 });
     });
@@ -112,5 +123,20 @@ describe('pullImageCache / pushImageCache', () => {
 
     await assert.doesNotReject(pullImageCache());
     assert.ok(!fs.existsSync(path.join(tmpDir, '.image-cache', 'broken-w480.avif')));
+  });
+
+  it('throws with the response body when the R2 list call fails', async () => {
+    process.env.CLOUDFLARE_ACCOUNT_ID = 'acc';
+    process.env.CLOUDFLARE_BUCKET_NAME = 'bucket';
+    process.env.CLOUDFLARE_S3_ACCESS_KEY_ID = 'AKIATEST';
+    process.env.CLOUDFLARE_S3_SECRET_ACCESS_KEY = 'secret';
+
+    mock.method(
+      globalThis,
+      'fetch',
+      async () => new Response('<Error><Code>Unauthorized</Code></Error>', { status: 401 }),
+    );
+
+    await assert.rejects(pullImageCache(), /R2 list failed: HTTP 401/);
   });
 });
