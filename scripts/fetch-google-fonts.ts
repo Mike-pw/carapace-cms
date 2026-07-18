@@ -67,7 +67,7 @@ function parseFontFaceBlocks(css: string): FontFaceBlock[] {
 
 async function main(): Promise<void> {
   const familyParams = FONTS.map((f) => buildFamilyParam(f.family, f.weights)).join('&family=');
-  const apiUrl = `https://fonts.googleapis.com/css2?family=${familyParams}&display=swap`;
+  const apiUrl = `https://fonts.googleapis.com/css2?family=${familyParams}&display=optional`;
 
   console.log(`Fetching ${apiUrl}`);
   const res = await fetch(apiUrl, { headers: { 'User-Agent': USER_AGENT } });
@@ -97,11 +97,17 @@ async function main(): Promise<void> {
     if (!fontRes.ok) throw new Error(`Failed to download ${block.url}: HTTP ${fontRes.status}`);
     fs.writeFileSync(path.join(FONTS_DIR, filename), Buffer.from(await fontRes.arrayBuffer()));
 
+    // font-display: optional, not swap — on a cold first view the font
+    // gets a ~100ms budget, and if it misses, the fallback holds for that
+    // entire view instead of visibly swapping mid-read. Affordable because
+    // /fonts/* is cached immutable for a year (site/headers.ts): the cost
+    // is paid at most once per visitor ever; every later view renders the
+    // real font instantly from cache with zero flash.
     cssParts.push(`@font-face {
   font-family: '${block.family}';
   font-style: ${block.style};
   font-weight: ${block.weight};
-  font-display: swap;
+  font-display: optional;
   src: url(/fonts/${filename}) format('woff2');
   unicode-range: ${block.unicodeRange};
 }`);

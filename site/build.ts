@@ -179,7 +179,8 @@ export async function build(): Promise<void> {
   write('robots.txt', generateRobotsTxt());
   write('llms.txt', generateLlmsTxt(posts, docs));
   write('rss.xml', generateRssFeed(posts));
-  write('_headers', buildHeadersFile([scriptHash(SPECULATION_RULES_CONTENT)], pageHashes));
+  const cssFiles = fs.readdirSync(STYLES_DIR).filter((f) => f.endsWith('.css'));
+  write('_headers', buildHeadersFile([scriptHash(SPECULATION_RULES_CONTENT)], pageHashes, cssFiles));
 
   // After everything else — anything encoded fresh this run becomes
   // available to every future build, local or CI, without re-encoding.

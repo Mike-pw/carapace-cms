@@ -23,17 +23,25 @@ export function layout(opts: LayoutOptions): string {
     .map((href) => `<link rel="stylesheet" href="${href}">`)
     .join('\n');
 
-  // Preloaded because fonts.css's @font-face rule is otherwise the only
-  // thing that tells the browser this file exists — it wouldn't start
-  // fetching until fonts.css itself was fetched and parsed. This is the
-  // single file virtually every page needs immediately (body text,
-  // regular weight, latin) — the other 5 font files aren't preloaded,
-  // since guessing every page needs them all upfront would just compete
-  // for bandwidth with content that matters more.
+  // Preloaded because fonts.css's @font-face rules are otherwise the only
+  // thing that tells the browser these files exist — they wouldn't start
+  // fetching until fonts.css itself was fetched and parsed. That head
+  // start is what lets font-display: optional's short first-paint budget
+  // actually succeed on a cold visit instead of falling back. Two files:
+  // body text (regular, latin) and the heading font — every page has a
+  // prominent above-the-fold heading, so both are needed immediately on
+  // essentially every view. The remaining font files (bold body,
+  // latin-ext subsets) aren't preloaded: guessing every page needs them
+  // upfront would just compete for bandwidth with content that matters.
   // crossorigin is required even though this is same-origin — fonts are
   // always fetched in anonymous CORS mode regardless, and an unmatched
   // mode makes the browser silently double-fetch the file.
-  const fontPreload = `<link rel="preload" href="/fonts/ibm-plex-sans-400-normal-latin.woff2" as="font" type="font/woff2" crossorigin>`;
+  const fontPreload = [
+    '/fonts/ibm-plex-sans-400-normal-latin.woff2',
+    '/fonts/space-grotesk-600-normal-latin.woff2',
+  ]
+    .map((href) => `<link rel="preload" href="${href}" as="font" type="font/woff2" crossorigin>`)
+    .join('\n');
 
   const seoTags = opts.canonicalUrl
     ? `<link rel="canonical" href="${escapeHtml(opts.canonicalUrl)}">

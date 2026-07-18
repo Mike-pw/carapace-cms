@@ -43,12 +43,39 @@ export interface PathScriptHashes {
  * Rules script) — the global /* CSP line stops applying the moment any
  * page has its own path-specific override.
  */
-export function buildHeadersFile(globalScriptHashes: string[], pageHashes: PathScriptHashes[]): string {
+export function buildHeadersFile(
+  globalScriptHashes: string[],
+  pageHashes: PathScriptHashes[],
+  cssFiles: string[] = [],
+): string {
   const lines = [
     '/*',
     `  Content-Security-Policy: ${cspDirectives(globalScriptHashes)}`,
     ...OTHER_BASELINE_HEADERS.map((h) => `  ${h}`),
   ];
+
+  // Without these, Cloudflare Pages serves everything with max-age=0,
+  // must-revalidate — a revalidation round-trip on every single navigation,
+  // which is what caused visible font re-flashing between pages (found by
+  // curling the real production response headers, not hypothesized).
+  // HTML deliberately keeps that default: publishing must never look stale.
+  //
+  // Fonts are immutable-cacheable because they only ever change via a
+  // deliberate manual `pnpm fonts` re-run, which also changes nothing
+  // about their filenames' meaning mid-flight for a deployed visitor —
+  // worst case a returning visitor keeps a previous (valid) font file.
+  lines.push('', '/fonts/*', '  Cache-Control: public, max-age=31536000, immutable');
+
+  // CSS is enumerated per real file (the build passes the actual styles
+  // dir contents) rather than a /*.css glob — Pages' _headers matching
+  // rules around mid-pattern splats are underdocumented, and an explicit
+  // list is verifiable from the emitted file alone. Moderate TTL, not
+  // immutable: these aren't content-hashed filenames, so a real style
+  // update should be picked up within the hour, while navigation within
+  // a session never re-fetches.
+  for (const file of cssFiles) {
+    lines.push('', `/${file}`, '  Cache-Control: public, max-age=3600');
+  }
 
   for (const { path, hashes } of pageHashes) {
     lines.push('', path, `  Content-Security-Policy: ${cspDirectives([...globalScriptHashes, ...hashes])}`);
