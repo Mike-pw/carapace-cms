@@ -61,12 +61,19 @@ async function getOrRender(sourceBytes: Buffer, width: number, format: Format): 
  * sanitizer already permits https:// image sources independently of this
  * feature) is left completely untouched, not treated as an error.
  */
+export interface ProcessedImages {
+  html: string;
+  /** Every cache key this call needed — the "still in use" signal a prune step diffs against. */
+  usedCacheKeys: string[];
+}
+
 export async function processPostImages(
   html: string,
   opts: { collection: string; slug: string; distDir: string; distUrlPrefix: string },
-): Promise<string> {
+): Promise<ProcessedImages> {
   const dom = new JSDOM(`<!doctype html><body>${html}</body>`);
   const document = dom.window.document;
+  const usedCacheKeys: string[] = [];
 
   // The first image on the page is commonly the LCP (largest contentful
   // paint) element — lazy-loading it delays LCP instead of helping it, a
@@ -109,6 +116,7 @@ export async function processPostImages(
         const filename = `${stem}-${width}w.${format === 'jpeg' ? 'jpg' : format}`;
         fs.writeFileSync(path.join(opts.distDir, filename), buf);
         variants.push({ width, filename });
+        usedCacheKeys.push(cacheKey(sourceBytes, width, format));
       }
       return variants;
     }
@@ -156,5 +164,5 @@ export async function processPostImages(
     img.replaceWith(picture);
   }
 
-  return document.body.innerHTML;
+  return { html: document.body.innerHTML, usedCacheKeys };
 }

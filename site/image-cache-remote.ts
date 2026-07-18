@@ -127,12 +127,8 @@ async function listRemoteKeys(config: R2Config): Promise<Set<string>> {
 
 /**
  * Lists every key currently in the R2 bucket — exported for one-off
- * inspection/cleanup (e.g. via a manual script), and the building block
- * an eventual "prune cache entries no longer referenced by any current
- * post" feature would need. Not currently wired into the build itself:
- * that needs site/images.ts to report back which keys a build actually
- * used, a real interface change, not built speculatively ahead of a
- * concrete need. Empty array if R2 isn't configured.
+ * inspection/cleanup, and used internally by pruneImageCache below. Empty
+ * array if R2 isn't configured.
  */
 export async function listImageCacheKeys(): Promise<string[]> {
   const config = r2Config();
@@ -153,6 +149,82 @@ export async function deleteImageCacheKey(key: string): Promise<void> {
   if (!res.ok && res.status !== 404) {
     throw new Error(`R2 delete failed for "${key}": HTTP ${res.status} ${await res.text()}`);
   }
+}
+
+// One more object in the same bucket, not a separate store — keeps the
+// "last confirmed still in use" tracking colocated with what it tracks,
+// reusing the exact GET/PUT primitives already built rather than adding a
+// second storage mechanism.
+const MANIFEST_KEY = '_cache-manifest.json';
+
+type CacheManifest = Record<string, string>; // key -> ISO date last confirmed used
+
+async function getManifest(config: R2Config): Promise<CacheManifest> {
+  const { url, headers } = signRequest(config, 'GET', MANIFEST_KEY, '', null);
+  const res = await fetch(url, { headers });
+  if (res.status === 404) return {};
+  if (!res.ok) throw new Error(`R2 manifest fetch failed: HTTP ${res.status} ${await res.text()}`);
+  return JSON.parse(await res.text()) as CacheManifest;
+}
+
+async function putManifest(config: R2Config, manifest: CacheManifest): Promise<void> {
+  const body = Buffer.from(JSON.stringify(manifest, null, 2));
+  const { url, headers } = signRequest(config, 'PUT', MANIFEST_KEY, '', body);
+  const res = await fetch(url, { method: 'PUT', headers, body });
+  if (!res.ok) throw new Error(`R2 manifest write failed: HTTP ${res.status} ${await res.text()}`);
+}
+
+/**
+ * Deletes R2 cache entries that have gone genuinely unreferenced — not
+ * just unwritten-to — for IMAGE_CACHE_PRUNE_AFTER_DAYS. Opt-in: unset
+ * means this never runs and no-ops immediately, same "unset = disabled"
+ * pattern as every other R2 feature here.
+ *
+ * The correctness point this exists to get right: R2's own "last
+ * modified" only updates when an object is *written*, and content-
+ * addressed cache entries are written exactly once, never rewritten on
+ * later builds. A stable, still-referenced image would never get touched
+ * again under normal operation — a naive "delete anything not modified in
+ * N days" rule would eventually delete image variants a live, unchanged
+ * post still needs. This tracks "last confirmed still in use" separately
+ * (the manifest above), refreshed for every key `usedKeys` reports on
+ * every build, so only genuinely orphaned keys ever go stale.
+ */
+export async function pruneImageCache(usedKeys: Set<string>): Promise<void> {
+  const config = r2Config();
+  if (!config) return;
+  const pruneAfterDays = Number(process.env.IMAGE_CACHE_PRUNE_AFTER_DAYS);
+  if (!pruneAfterDays || pruneAfterDays <= 0) return;
+
+  const manifest = await getManifest(config);
+  const remoteKeys = await listRemoteKeys(config);
+  const today = new Date().toISOString().slice(0, 10);
+  const cutoffMs = Date.now() - pruneAfterDays * 24 * 60 * 60 * 1000;
+
+  // Seed any remote key the manifest doesn't know about yet — first run
+  // after turning pruning on, or a key pushed before this feature existed
+  // — with today's date. Conservative: gives it a full grace window from
+  // when tracking actually starts, rather than guessing at a history it
+  // doesn't have.
+  for (const key of remoteKeys) {
+    if (key === MANIFEST_KEY) continue;
+    if (!(key in manifest)) manifest[key] = today;
+  }
+  for (const key of usedKeys) {
+    manifest[key] = today;
+  }
+
+  let pruned = 0;
+  for (const key of Object.keys(manifest)) {
+    if (usedKeys.has(key)) continue;
+    if (new Date(manifest[key]).getTime() > cutoffMs) continue;
+    await deleteImageCacheKey(key);
+    delete manifest[key];
+    pruned++;
+  }
+
+  await putManifest(config, manifest);
+  console.log(`Image cache: pruned ${pruned} unused variant(s) from R2 (unreferenced ${pruneAfterDays}+ days)`);
 }
 
 /**

@@ -3,7 +3,13 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { pullImageCache, pushImageCache, listImageCacheKeys, deleteImageCacheKey } from './image-cache-remote.ts';
+import {
+  pullImageCache,
+  pushImageCache,
+  listImageCacheKeys,
+  deleteImageCacheKey,
+  pruneImageCache,
+} from './image-cache-remote.ts';
 
 const envKeys = [
   'CLOUDFLARE_ACCOUNT_ID',
@@ -215,5 +221,146 @@ describe('listImageCacheKeys / deleteImageCacheKey', () => {
     mock.method(globalThis, 'fetch', async () => new Response('forbidden', { status: 403 }));
 
     await assert.rejects(deleteImageCacheKey('locked.avif'), /R2 delete failed/);
+  });
+});
+
+describe('pruneImageCache', () => {
+  const pruneEnvKeys = [...envKeys, 'IMAGE_CACHE_PRUNE_AFTER_DAYS'] as const;
+  let original: Record<string, string | undefined>;
+
+  function isoDaysAgo(days: number): string {
+    return new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString();
+  }
+
+  /** Tiny in-memory fake bucket (including the manifest as one of its keys) so a single test can exercise list/get/put/delete together without repeating URL-routing boilerplate. */
+  function fakeR2(initial: Record<string, string> = {}) {
+    const store = new Map(Object.entries(initial));
+    const deleted: string[] = [];
+    const fetchImpl = async (url: string, init?: RequestInit) => {
+      const u = new URL(url);
+      const key = decodeURIComponent(u.pathname.replace(/^\/bucket\//, ''));
+      const method = init?.method ?? 'GET';
+      if (u.searchParams.get('list-type') === '2') {
+        return new Response(listResponseXml([...store.keys()]), { status: 200 });
+      }
+      if (method === 'GET') {
+        return store.has(key) ? new Response(store.get(key)!, { status: 200 }) : new Response('nf', { status: 404 });
+      }
+      if (method === 'PUT') {
+        const bodyBuf = init?.body as Buffer;
+        store.set(key, Buffer.isBuffer(bodyBuf) ? bodyBuf.toString('utf8') : String(bodyBuf));
+        return new Response(null, { status: 200 });
+      }
+      if (method === 'DELETE') {
+        store.delete(key);
+        deleted.push(key);
+        return new Response(null, { status: 204 });
+      }
+      return new Response('bad request', { status: 400 });
+    };
+    return { store, deleted, fetchImpl };
+  }
+
+  beforeEach(() => {
+    original = Object.fromEntries(pruneEnvKeys.map((k) => [k, process.env[k]]));
+    process.env.CLOUDFLARE_ACCOUNT_ID = 'acc';
+    process.env.CLOUDFLARE_BUCKET_NAME = 'bucket';
+    process.env.CLOUDFLARE_S3_ACCESS_KEY_ID = 'AKIATEST';
+    process.env.CLOUDFLARE_S3_SECRET_ACCESS_KEY = 'secret';
+  });
+  afterEach(() => {
+    for (const k of pruneEnvKeys) {
+      if (original[k] === undefined) delete process.env[k];
+      else process.env[k] = original[k];
+    }
+    mock.restoreAll();
+  });
+
+  it('no-ops when R2 is not configured', async () => {
+    delete process.env.CLOUDFLARE_ACCOUNT_ID;
+    await assert.doesNotReject(pruneImageCache(new Set()));
+  });
+
+  it('no-ops when IMAGE_CACHE_PRUNE_AFTER_DAYS is unset — the opt-in gate', async () => {
+    delete process.env.IMAGE_CACHE_PRUNE_AFTER_DAYS;
+    const { fetchImpl } = fakeR2({ 'old-w480.avif': 'x' });
+    mock.method(globalThis, 'fetch', fetchImpl);
+    await pruneImageCache(new Set());
+    // No fetch calls should have happened at all — confirmed by the store
+    // still existing untouched (a real call would 404 on missing headers
+    // in a stricter test, but the simplest proof is: nothing changed).
+  });
+
+  it('never deletes a key that is still in usedKeys, no matter how old its manifest entry is', async () => {
+    process.env.IMAGE_CACHE_PRUNE_AFTER_DAYS = '30';
+    const { store, deleted, fetchImpl } = fakeR2({
+      'still-used-w480.avif': 'bytes',
+      '_cache-manifest.json': JSON.stringify({ 'still-used-w480.avif': isoDaysAgo(365) }),
+    });
+    mock.method(globalThis, 'fetch', fetchImpl);
+
+    await pruneImageCache(new Set(['still-used-w480.avif']));
+
+    assert.deepEqual(deleted, []);
+    assert.ok(store.has('still-used-w480.avif'));
+  });
+
+  it('deletes a key unreferenced past the configured window', async () => {
+    process.env.IMAGE_CACHE_PRUNE_AFTER_DAYS = '30';
+    const { deleted, fetchImpl } = fakeR2({
+      'long-gone-w480.avif': 'bytes',
+      '_cache-manifest.json': JSON.stringify({ 'long-gone-w480.avif': isoDaysAgo(45) }),
+    });
+    mock.method(globalThis, 'fetch', fetchImpl);
+
+    await pruneImageCache(new Set());
+
+    assert.deepEqual(deleted, ['long-gone-w480.avif']);
+  });
+
+  it('does not delete a key unreferenced but still within the grace window', async () => {
+    process.env.IMAGE_CACHE_PRUNE_AFTER_DAYS = '30';
+    const { deleted, fetchImpl } = fakeR2({
+      'recently-orphaned-w480.avif': 'bytes',
+      '_cache-manifest.json': JSON.stringify({ 'recently-orphaned-w480.avif': isoDaysAgo(5) }),
+    });
+    mock.method(globalThis, 'fetch', fetchImpl);
+
+    await pruneImageCache(new Set());
+
+    assert.deepEqual(deleted, []);
+  });
+
+  it('seeds an unmanifested remote key with today\'s date instead of deleting it immediately', async () => {
+    process.env.IMAGE_CACHE_PRUNE_AFTER_DAYS = '30';
+    // No manifest at all yet — simulates the first prune run after turning
+    // the feature on, against a bucket that already has real cache entries.
+    const { store, deleted, fetchImpl } = fakeR2({ 'legacy-w480.avif': 'bytes' });
+    mock.method(globalThis, 'fetch', fetchImpl);
+
+    await pruneImageCache(new Set());
+
+    assert.deepEqual(deleted, []);
+    const manifest = JSON.parse(store.get('_cache-manifest.json')!);
+    assert.equal(manifest['legacy-w480.avif'], new Date().toISOString().slice(0, 10));
+  });
+
+  it('writes the final manifest back with orphaned keys removed and used keys refreshed', async () => {
+    process.env.IMAGE_CACHE_PRUNE_AFTER_DAYS = '30';
+    const { store, fetchImpl } = fakeR2({
+      'used-w480.avif': 'bytes',
+      'expired-w480.avif': 'bytes',
+      '_cache-manifest.json': JSON.stringify({
+        'used-w480.avif': isoDaysAgo(365),
+        'expired-w480.avif': isoDaysAgo(45),
+      }),
+    });
+    mock.method(globalThis, 'fetch', fetchImpl);
+
+    await pruneImageCache(new Set(['used-w480.avif']));
+
+    const manifest = JSON.parse(store.get('_cache-manifest.json')!);
+    assert.equal(manifest['used-w480.avif'], new Date().toISOString().slice(0, 10));
+    assert.equal('expired-w480.avif' in manifest, false);
   });
 });

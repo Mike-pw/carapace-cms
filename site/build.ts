@@ -12,7 +12,7 @@ import {
   renderChangelogPage,
 } from './docs-reference.ts';
 import { processPostImages } from './images.ts';
-import { pullImageCache, pushImageCache } from './image-cache-remote.ts';
+import { pullImageCache, pushImageCache, pruneImageCache } from './image-cache-remote.ts';
 import { generateSitemap, generateRobotsTxt, generateLlmsTxt, generateRssFeed } from './seo.ts';
 import { htmlToMarkdown } from './markdown.ts';
 import { generateOgImage } from './og-image.ts';
@@ -80,6 +80,7 @@ export async function build(): Promise<void> {
   copyDir(PUBLIC_DIR, DIST);
 
   const pageHashes: PathScriptHashes[] = [];
+  const usedCacheKeys = new Set<string>();
   const posts = getAllPosts();
   const docs = getAllPosts('docs');
 
@@ -102,12 +103,13 @@ export async function build(): Promise<void> {
     const distUrlPrefix = `/blog/${post.slug}`;
     const canonicalUrl = `${SITE_URL}${distUrlPrefix}/`;
 
-    const processedHtml = await processPostImages(post.html, {
+    const processed = await processPostImages(post.html, {
       collection: 'blog',
       slug: post.slug,
       distDir,
       distUrlPrefix,
     });
+    for (const key of processed.usedCacheKeys) usedCacheKeys.add(key);
 
     const ogImage = await generateOgImage(post.title);
     write(`blog/${post.slug}/og.png`, ogImage);
@@ -116,7 +118,7 @@ export async function build(): Promise<void> {
     write(`blog/${post.slug}/index.md`, markdown);
 
     const rendered = renderPost(
-      { ...post, html: processedHtml },
+      { ...post, html: processed.html },
       {
         canonicalUrl,
         ogImageUrl: `${canonicalUrl}og.png`,
@@ -139,14 +141,15 @@ export async function build(): Promise<void> {
     const distUrlPrefix = `/docs/${doc.slug}`;
     const canonicalUrl = `${SITE_URL}${distUrlPrefix}/`;
 
-    const processedHtml = await processPostImages(doc.html, {
+    const processed = await processPostImages(doc.html, {
       collection: 'docs',
       slug: doc.slug,
       distDir,
       distUrlPrefix,
     });
+    for (const key of processed.usedCacheKeys) usedCacheKeys.add(key);
 
-    const rendered = renderDocsPage({ ...doc, html: processedHtml }, { canonicalUrl });
+    const rendered = renderDocsPage({ ...doc, html: processed.html }, { canonicalUrl });
     write(`docs/${doc.slug}/index.html`, rendered.html);
 
     if (rendered.jsonLdContents.length > 0) {
@@ -181,6 +184,11 @@ export async function build(): Promise<void> {
   // After everything else — anything encoded fresh this run becomes
   // available to every future build, local or CI, without re-encoding.
   await pushImageCache();
+
+  // Opt-in (IMAGE_CACHE_PRUNE_AFTER_DAYS unset = no-op) — deletes R2 cache
+  // entries no longer referenced by any current post, once they've gone
+  // genuinely unused for the configured window, not just unwritten-to.
+  await pruneImageCache(usedCacheKeys);
 
   console.log(`Built ${posts.length} post(s) and ${docs.length} docs page(s) to dist/`);
 }
