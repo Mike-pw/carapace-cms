@@ -131,3 +131,23 @@ Responding to a batch of questions about what's actually shipped vs. designed vs
 The roadmap items behind this addendum land strictly in order, not in parallel: **17 (OAuth-provider Worker wiring — GitHub as upstream identity)** → **18 (role-gated tool exposure)**. Item 16 (the App credential chain itself) is done; 17 hasn't started. Nothing about tokens, docs, or the component registry (Phase 3) depends on 17/18 landing first — those are a separate, parallel track that can move independently. Worth planning content around: role-gating copy has no real substance to point to until 18 ships, which is strictly after 17.
 
 **Next update trigger:** when the OAuth-provider Worker wiring (item 17) actually starts, or when branch-protection status on the real content repo gets re-verified live — whichever comes first.
+
+---
+
+## Addendum 3 — The image pipeline: real, working, and genuinely differentiated copy material
+
+Flagged as worth surfacing on its own: the image handling is more sophisticated than "we resize images," and every claim below is checked against the actual shipped code (`site/images.ts`, `lib/content-validation.ts`), not aspirational.
+
+**Upload time — privacy and correctness, not just storage:**
+- Every uploaded image is decoded and re-encoded, which strips EXIF/GPS metadata *unconditionally* — not a toggle, not opt-in. Copy-safe claim: *"no photo you publish leaks the GPS coordinates it was taken at, and it's not something you have to remember to turn on."* This matters concretely for a git-native CMS — metadata baked into a committed file is there in history forever unless someone rewrites it, so stripping it before it's ever committed is the only version of this that's actually safe.
+- Orientation is normalized from EXIF before that metadata gets stripped, so a sideways phone photo doesn't end up sideways.
+- Format/size are validated against what the file actually *is*, not just its extension — a mislabeled file is rejected, not silently trusted.
+
+**Build time — real responsive images, not a single re-encode:**
+- Every local image becomes a `<picture>` element with up to 4 width variants (480/800/1200/1600px, capped at the image's real size — never upscaled) in 3 format families (AVIF, WebP, and an original-format fallback) — the browser picks exactly what it needs via standard `srcset`/`sizes`, informed by the site's real content-width breakpoint, not a guess.
+- The largest-contentful-paint image (the first one on the page) is deliberately *not* lazy-loaded — a known, easy-to-miss anti-pattern this pipeline avoids by design.
+- Everything is content-addressed and cached (locally, and now in R2 for CI) — an unchanged image is never re-encoded twice, anywhere.
+
+**Positioning:** this is exactly the kind of "boring infrastructure done right by default" story that's hard for a competitor bolting image optimization on as an afterthought to match — it's not a plugin, it's the only path images take through the system, so there's no "forgot to enable it" failure mode.
+
+**Philosophy question raised in conversation, worth flagging for future copy:** the current defaults (quality levels, width breakpoints, the 10MB upload cap, accepted formats) are fixed, not configurable — deliberately, for now. The stated direction (Mike, in conversation): solid defaults out of the box, with configuration exposed *where reasonable* over time — same "zero-config default, swappable behind a clean seam" principle the spec already commits to elsewhere (§2), just not yet extended to the image pipeline specifically. Not built yet; noted here so copy doesn't get ahead of what's actually configurable versus what's a good fixed default today.
