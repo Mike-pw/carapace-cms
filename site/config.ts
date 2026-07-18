@@ -6,6 +6,17 @@
  * a future create-carapace scaffold prompt) edits directly.
  */
 
+// `process` itself (not just process.env.X) is undefined in a Cloudflare
+// Worker without the nodejs_compat flag — confirmed directly, a real
+// startup crash, not a hypothetical: workers/preview/index.ts imports
+// site/templates/layout.ts, which imports SITE_NAME/SITE_DESCRIPTION from
+// here, and the reference used to execute unconditionally at module-load
+// time. Guarded so this file works in both runtimes without needing that
+// flag — the Worker gets these same sensible defaults, never a crash.
+function env(key: string): string | undefined {
+  return typeof process === 'undefined' ? undefined : process.env[key];
+}
+
 // Sitemap entries, canonical tags, and OG url/image tags all require an
 // absolute origin — there's no way around that, on any static host. Not a
 // repeat of the old BASE_PATH/CUSTOM_DOMAIN mistake (a GitHub-Pages subpath
@@ -13,12 +24,12 @@
 // protocol requirement of sitemaps/OG tags themselves. Must be set as a
 // real Cloudflare Pages project environment variable in production, or
 // these URLs silently point at localhost.
-export const SITE_URL = (process.env.SITE_URL ?? 'http://localhost:3000').replace(/\/$/, '');
+export const SITE_URL = (env('SITE_URL') ?? 'http://localhost:3000').replace(/\/$/, '');
 
-export const SITE_NAME = process.env.SITE_NAME ?? 'Carapace';
+export const SITE_NAME = env('SITE_NAME') ?? 'Carapace';
 
 export const SITE_DESCRIPTION =
-  process.env.SITE_DESCRIPTION ?? 'A git-native, MCP-driven blog with no headless CMS.';
+  env('SITE_DESCRIPTION') ?? 'A git-native, MCP-driven blog with no headless CMS.';
 
 // robots.txt directives for AI crawlers — a deliberate allow-list to name,
 // not a default to leave unset (spec §10 item 5a).

@@ -6,7 +6,12 @@
  * nothing to link to until content lives on GitHub.
  */
 function contentRepoOwnerAndName(): { owner: string; repo: string } | undefined {
-  const raw = process.env.CONTENT_REPO;
+  // `process` itself is undefined in a Cloudflare Worker without the
+  // nodejs_compat flag (confirmed directly — see site/config.ts's env()
+  // helper for the same guard and why). docs.ts calls editUrl()
+  // unconditionally, so workers/preview/index.ts needs this to degrade to
+  // "no edit link" rather than crash the whole render.
+  const raw = typeof process === 'undefined' ? undefined : process.env.CONTENT_REPO;
   if (!raw) return undefined;
   const match = raw.match(/github\.com[:/]([^/@]+)\/([^/.]+)(?:\.git)?$/);
   if (!match) return undefined;

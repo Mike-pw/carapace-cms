@@ -10,7 +10,10 @@ export interface RenderedDocsPage {
   jsonLdContents: string[];
 }
 
-export function renderDocsPage(doc: Post, opts: { canonicalUrl: string }): RenderedDocsPage {
+export function renderDocsPage(
+  doc: Post,
+  opts: { canonicalUrl: string; noindex?: boolean; assetBaseUrl?: string },
+): RenderedDocsPage {
   const edit = editUrl('docs', doc.slug);
   const editLink = edit
     ? `<p class="edit-link"><a href="${escapeHtml(edit)}">Suggest an edit</a></p>`
@@ -36,6 +39,8 @@ ${editLink}
     body,
     extraStyles: ['/docs.css'],
     canonicalUrl: opts.canonicalUrl,
+    noindex: opts.noindex,
+    assetBaseUrl: opts.assetBaseUrl,
     jsonLdScripts,
   });
 

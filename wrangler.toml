@@ -1,0 +1,20 @@
+name = "carapace-preview"
+main = "workers/preview/index.ts"
+compatibility_date = "2026-07-18"
+
+# Non-secret — identifies which repo/branch-pattern to read, no credential
+# involved. GITHUB_TOKEN (the actual credential, a read-only fine-grained
+# PAT scoped to just this repo) is deliberately NOT here — wrangler.toml
+# is committed to git. Set it via `wrangler secret put GITHUB_TOKEN`
+# instead, Workers' own secret store, separate from both this file and
+# Cloudflare Pages' env vars.
+[vars]
+CONTENT_REPO_OWNER = "Mike-pw"
+CONTENT_REPO_NAME = "carapace-content"
+# The real production origin — the preview Worker loads production's
+# actual, current CSS/font files rather than bundling its own copy (see
+# site/templates/layout.ts's assetBaseUrl option for why).
+PRODUCTION_ORIGIN = "https://carapace-52x.pages.dev"
+
+[observability]
+enabled = true

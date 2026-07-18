@@ -219,7 +219,7 @@ export const toolDefs: ToolDef[] = [
   {
     name: 'preview',
     description:
-      "Push a post's draft branch to the content repo. No hosted preview URL in v1 — check out the branch and run the build locally to view it.",
+      "Push a post's draft branch to the content repo and get back a hosted preview URL a reviewer can open, if PREVIEW_WORKER_URL is configured — omitted otherwise (the branch still pushes either way).",
     inputSchema: { slug: z.string(), collection: z.string().optional() },
     handler: async ({ slug, collection }) => {
       try {

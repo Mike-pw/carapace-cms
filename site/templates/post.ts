@@ -1,4 +1,4 @@
-import { getRelatedPosts, type Post } from '../../lib/posts.ts';
+import type { Post } from '../../lib/posts.ts';
 import { escapeHtml } from '../html.ts';
 import { layout } from './layout.ts';
 import { articleJsonLd, breadcrumbJsonLd } from '../structured-data.ts';
@@ -11,9 +11,19 @@ export interface RenderedPost {
 
 export function renderPost(
   post: Post,
-  opts: { canonicalUrl: string; ogImageUrl: string; markdownUrl: string },
+  opts: {
+    canonicalUrl: string;
+    ogImageUrl: string;
+    markdownUrl: string;
+    /** Caller-computed (site/build.ts calls lib/posts.ts::getRelatedPosts) — this keeps renderPost a genuinely pure function with no filesystem access of its own, which is what makes it safely callable from workers/preview/index.ts too. Omit/empty for a single-draft preview context, where "related posts" isn't a meaningful concept anyway. */
+    related?: Post[];
+    /** Draft previews only. */
+    noindex?: boolean;
+    /** Draft previews only — see LayoutOptions.assetBaseUrl. */
+    assetBaseUrl?: string;
+  },
 ): RenderedPost {
-  const related = getRelatedPosts(post.slug);
+  const related = opts.related ?? [];
   const relatedHtml =
     related.length > 0
       ? `<nav class="related-posts" aria-label="Related posts">
@@ -55,6 +65,8 @@ ${relatedHtml}
     canonicalUrl: opts.canonicalUrl,
     ogImageUrl: opts.ogImageUrl,
     markdownUrl: opts.markdownUrl,
+    noindex: opts.noindex,
+    assetBaseUrl: opts.assetBaseUrl,
     jsonLdScripts,
   });
 

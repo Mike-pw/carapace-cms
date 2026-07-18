@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { getAllPosts } from '../lib/posts.ts';
+import { getAllPosts, getRelatedPosts } from '../lib/posts.ts';
 import { renderHome } from './templates/home.ts';
 import { renderPost } from './templates/post.ts';
 import { renderNotFound } from './templates/notfound.ts';
@@ -123,6 +123,7 @@ export async function build(): Promise<void> {
         canonicalUrl,
         ogImageUrl: `${canonicalUrl}og.png`,
         markdownUrl: `${canonicalUrl}index.md`,
+        related: getRelatedPosts(post.slug),
       },
     );
     write(`blog/${post.slug}/index.html`, rendered.html);

@@ -376,6 +376,24 @@ describe('preview', () => {
   it('throws PostNotFoundError when there is no draft branch', () => {
     assert.throws(() => preview('no-draft'), PostNotFoundError);
   });
+
+  it('omits url when PREVIEW_WORKER_URL is unset', () => {
+    delete process.env.PREVIEW_WORKER_URL;
+    const result = preview('to-preview');
+    assert.equal('url' in result, false);
+  });
+
+  it('builds the preview url from PREVIEW_WORKER_URL when set', () => {
+    const original = process.env.PREVIEW_WORKER_URL;
+    process.env.PREVIEW_WORKER_URL = 'https://carapace-preview.example.workers.dev/';
+    try {
+      const result = preview('to-preview');
+      assert.equal(result.url, 'https://carapace-preview.example.workers.dev/draft/blog/to-preview');
+    } finally {
+      if (original === undefined) delete process.env.PREVIEW_WORKER_URL;
+      else process.env.PREVIEW_WORKER_URL = original;
+    }
+  });
 });
 
 describe('addImage', () => {

@@ -36,5 +36,11 @@ yarn-error.log*
 .env*
 !.env.example
 
+# Wrangler (workers/preview/) — .dev.vars is its own local-secrets
+# convention, separate from this project's .env* files; .wrangler/ is
+# local dev-server state/cache.
+.dev.vars
+/.wrangler/
+
 # typescript
 *.tsbuildinfo

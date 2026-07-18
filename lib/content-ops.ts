@@ -470,15 +470,21 @@ export async function publish(
 }
 
 /**
- * Pushes a draft branch to the content repo. v1 has no hosted preview —
- * viewing the draft means checking out this branch locally and running
- * `pnpm build`/`pnpm dev` against it. A hosted preview-subpath workflow is
- * a real future item, not built yet (see plan notes / spec §5.4).
+ * Pushes a draft branch to the content repo, and returns the hosted
+ * preview URL a reviewer can open — the Preview Worker (workers/preview/,
+ * spec §10 Phase 2 item 6) renders draft/<collection>/<slug> live from
+ * that branch via the GitHub API. `url` is omitted (not a broken/guessed
+ * link) when PREVIEW_WORKER_URL isn't configured — the branch still gets
+ * pushed either way, so the underlying draft-sharing mechanism works
+ * regardless of whether the Worker is deployed yet.
  */
-export function preview(slug: string, collection = 'blog'): { branch: string } {
+export function preview(slug: string, collection = 'blog'): { branch: string; url?: string } {
   assertValidSlug(slug);
   const branch = draftBranchName(collection, slug);
   if (!branchExists(branch)) throw new PostNotFoundError(`No draft branch for "${slug}"`);
   withPushAuth(() => git(['push', '-u', 'origin', branch]));
-  return { branch };
+
+  const workerUrl = process.env.PREVIEW_WORKER_URL;
+  const url = workerUrl ? `${workerUrl.replace(/\/$/, '')}/draft/${collection}/${slug}` : undefined;
+  return url ? { branch, url } : { branch };
 }

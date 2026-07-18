@@ -64,7 +64,19 @@ export function buildHeadersFile(
   // deliberate manual `pnpm fonts` re-run, which also changes nothing
   // about their filenames' meaning mid-flight for a deployed visitor —
   // worst case a returning visitor keeps a previous (valid) font file.
-  lines.push('', '/fonts/*', '  Cache-Control: public, max-age=31536000, immutable');
+  // Access-Control-Allow-Origin is needed here specifically because the
+  // preview Worker (workers/preview/) renders pages on its own
+  // *.workers.dev origin but loads these same, real production font
+  // files rather than duplicating a copy — cross-origin @font-face
+  // requests are CORS-restricted by the Font Loading spec regardless of
+  // origin, unlike a plain <link rel="stylesheet">, which isn't. Fonts
+  // are public, non-sensitive assets, so a permissive origin is fine.
+  lines.push(
+    '',
+    '/fonts/*',
+    '  Cache-Control: public, max-age=31536000, immutable',
+    '  Access-Control-Allow-Origin: *',
+  );
 
   // CSS is enumerated per real file (the build passes the actual styles
   // dir contents) rather than a /*.css glob — Pages' _headers matching

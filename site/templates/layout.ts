@@ -13,14 +13,27 @@ export interface LayoutOptions {
   markdownUrl?: string;
   /** Pre-serialized JSON-LD <script> tag(s) — the caller already ran these through structured-data.ts + JSON.stringify. */
   jsonLdScripts?: string[];
+  /** Draft previews only — never true for anything the production build renders. */
+  noindex?: boolean;
+  /**
+   * Prefix for static asset paths (stylesheets, font preloads) — empty
+   * string (default) for the production build, where the page and its
+   * assets share one origin. The preview Worker runs on its own
+   * *.workers.dev origin and doesn't bundle/serve its own copy of these
+   * files, so it sets this to the production origin instead, e.g.
+   * "https://carapace-52x.pages.dev" — loading production's real,
+   * current assets rather than duplicating a copy that could drift.
+   */
+  assetBaseUrl?: string;
 }
 
 export function layout(opts: LayoutOptions): string {
   const { title, body, extraStyles = [], jsonLdScripts = [] } = opts;
   const description = opts.description ?? SITE_DESCRIPTION;
+  const assetBase = opts.assetBaseUrl ?? '';
 
   const styleLinks = ['/fonts.css', '/globals.css', '/header.css', ...extraStyles]
-    .map((href) => `<link rel="stylesheet" href="${href}">`)
+    .map((href) => `<link rel="stylesheet" href="${assetBase}${href}">`)
     .join('\n');
 
   // Preloaded because fonts.css's @font-face rules are otherwise the only
@@ -40,7 +53,7 @@ export function layout(opts: LayoutOptions): string {
     '/fonts/ibm-plex-sans-400-normal-latin.woff2',
     '/fonts/space-grotesk-600-normal-latin.woff2',
   ]
-    .map((href) => `<link rel="preload" href="${href}" as="font" type="font/woff2" crossorigin>`)
+    .map((href) => `<link rel="preload" href="${assetBase}${href}" as="font" type="font/woff2" crossorigin>`)
     .join('\n');
 
   const seoTags = opts.canonicalUrl
@@ -67,6 +80,7 @@ ${opts.ogImageUrl ? `<meta name="twitter:image" content="${escapeHtml(opts.ogIma
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${escapeHtml(title)}</title>
 <meta name="description" content="${escapeHtml(description)}">
+${opts.noindex ? '<meta name="robots" content="noindex">' : ''}
 ${seoTags}
 ${markdownLink}
 ${fontPreload}
