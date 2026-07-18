@@ -77,3 +77,57 @@ Three platform commitments were firmed up after the handoff went out. Each is co
 2. **The sign-in story (team mode):** authors sign in with GitHub — the same account that already governs the content repo — via an OAuth server Carapace itself runs on Cloudflare. Roles (Writer/Designer/Engineer) derive from GitHub collaborator permissions rather than a separate user database, and team workspaces use fixed client credentials an admin sets once (no Dynamic Client Registration, no per-user setup). Marketing-usable differentiator: *"permissions live where your content lives — there is no user database to manage, breach, or fall out of sync."* Do not name or compare against third-party auth vendors; the story is that none is needed.
 
 3. **Concurrency positioning sharpened.** Per-entry draft branches mean authors never queue behind each other in normal work; the only serialized instant is two publishes racing, resolved safely by git's own semantics. Honest, defensible copy: *"built for a dozen deliberate authors, not a hundred concurrent ones — and honest about it."* This pairs with the quality-over-quantity stance already in §6.
+
+---
+
+## Addendum 2 — Workers + GitHub App wiring, status as of 2026-07-17
+
+Responding to a batch of questions about what's actually shipped vs. designed vs. genuinely open in the Phase 4 team-mode work, since that's what's currently in flight. Confidence level is marked per item — several were checked directly against code today, not just against the spec, and two corrections landed on things stated with more confidence than was warranted earlier.
+
+**Read this addendum's confidence tags literally.** "Built & verified" means real code, exercised end-to-end against a real (disposable) repo. "Designed, not built" means it's a committed spec decision with no code yet — safe to describe as roadmap, not as capability. "Open" means genuinely undecided — don't imply a decision exists. "Couldn't verify" means exactly that — not confirmed false, just not re-checked, so don't upgrade it to a fact either direction.
+
+### A. GitHub App / sole-writer enforcement
+
+*Correction: this is spec §10 Phase **4** item 16, not Phase 5 — Phase 5 is templatization and dogfooding, unrelated. If any copy already says Phase 5, fix it.*
+
+1. **Is the one-click-per-adopter App flow real, or a stand-in?** *(Built & verified, but only run once.)* `scripts/create-github-app.ts` drives GitHub's actual app-manifest flow — generates a page that auto-submits to GitHub's own "create this app" confirmation, receives the callback, exchanges the code for real credentials. Not a mock. But it's been run exactly once, by hand, against one disposable test repo. It is not yet wired into anything an adopter running the future `create-carapace` installer would trigger automatically — that packaging is still Phase 5 item 19, unstarted. **Copy-safe today:** "the one-click App registration flow is built and proven." **Not yet copy-safe:** "any adopter gets a one-click install today" — that requires Phase 5 work that hasn't started.
+
+2. **Does this cross the spec's own bar for hard enforcement (repo owner's PAT literally cannot push to main)?** *(Open — and worth flagging as a real gap, not rounding up.)* A GitHub App has its own identity, so branch protection restricting push to just the App *can* genuinely exclude even the owner's personal account — but GitHub's Rulesets/branch-protection only *enforces* that on private repos at GitHub Team tier or above. On Free, the same rule can be defined but stays advisory. This was already hit once running the real content repo. **Live status not re-verified today** — no `gh` CLI and no token scoped to `carapace-content` were available to re-check it in this pass; treat "does the bar get crossed" as unresolved until it's checked again, not as settled either way. Practically: crossing it requires either a plan upgrade or deliberately revoking the owner's own direct push access — neither has happened. **Do not write copy claiming this bar is crossed yet.**
+
+3. **Does the Worker hold long-lived secrets, or only short-lived tokens?** *(Designed, not built — the Worker itself doesn't exist yet.)* By design, yes — it must hold the App's private key and client secret (long-lived, Cloudflare-encrypted) to mint short-lived JWTs (~10 min) and installation tokens (~1 hr) on demand. **Accurate framing:** "callers only ever receive short-lived tokens" — not "the Worker holds nothing sensitive." Once this Worker is live, it's a real thing to secure, unlike the static read path. Keep "nothing to breach" claims scoped to the read path specifically — that one stays true regardless of any of this.
+
+4. **Concurrency: single process, or does this need Durable Objects?** *(Built & verified — stronger claim than previously stated.)* Checked `lib/content-ops-remote.ts` directly: the retry-on-conflict logic is real, working code today (`putFileWithRetry`, retrying on a genuine `HTTP 409`; a real `MergeConflictError` thrown on a genuine publish-time conflict) — not just a documented intention. The local Node deployment keeps its in-memory lock; the Worker/GitHub-API deployment doesn't need one at all, because GitHub's own Contents+Merges API is already compare-and-swap. No Durable Object by default, and that's demonstrated, not assumed. (The architecture diagram in the spec still said "+ DO" until today — fixed, it had drifted from this decision.)
+
+### B. Role-gating (Writer / Designer / Engineer)
+
+5. **Is role resolution being built alongside the App work?** *(Confirmed not — checked the actual auth code.)* No. It's a later, sequential roadmap item (18), after the OAuth-provider wiring (17) — which itself hasn't started. Checked `mcp-server/auth.ts` directly: the `Identity` type has no `role` field at all, and `verifyAuth()` is hardcoded to return one generic identity for every caller, full stop. There is no per-user distinction of any kind in the running server today, let alone role distinction. Source of truth for roles, once built, is designed to be GitHub collaborator/team state directly (no separate user database) — but the exact mapping (which GitHub permission level = which Carapace role) isn't decided anywhere yet.
+
+### C. Preview URLs
+
+6. **Do shareable draft previews need their own access control?** *(Designed, not built — but the decision itself predates and is independent of the App work, so it won't move.)* Yes — gated by Cloudflare Access, a separate zero-trust product sitting in front of the Preview Worker. Not obscure-URL security, and not inherited from whatever the eventual MCP OAuth Worker does. Two distinct mechanisms, deliberately.
+
+### D. Style tier / tokens (Phase 3, not started)
+
+7. **Token edit → full rebuild, or a lighter CSS-only redeploy?** *(Designed, not built.)* Full rebuild, same pipeline as any content edit — tokens are explicitly "same content-type pattern as blog" in the spec. No fast path is designed anywhere.
+
+8. **Does dark/light mode stay purely CSS once real auth exists?** *(True today, and structurally unaffected by anything in this addendum.)* Yes — `prefers-color-scheme`, no session state, no server involvement. Auth governs who can *write* tokens; it has zero relationship to how a visitor's browser *renders* them.
+
+### E. Component registry (Phase 3, not started)
+
+9. **Wire format for an embed like a YouTube component?** *(Open — genuinely undecided, with a concrete precedent worth citing.)* Correction to an earlier answer: the closest shipped precedent (callout boxes) is *not* a custom element — checked `lib/sanitize.ts` directly: it's a standard `blockquote` tag plus a reserved `className` from a fixed allowlist (`callout-info`/`-warning`/`-danger`/`-success`) that the sanitizer specifically checks for. The likely shape for embeds is closer to "a standard tag + a reserved class or data-attribute the sanitizer recognizes" than a novel element name — but this is a prediction from precedent, not a decision. It's an explicit open item in the spec, decided only when Phase 3 embed work actually starts.
+
+### F. Docs collection (Phase 3, next scheduled item)
+
+10. **Does docs get its own role-gating, separate from blog?** *(Designed, not built — and moot today since role-gating doesn't exist yet.)* No distinction planned. Docs is HTML content, same Content tier as blog, same Writer role — no separate docs role anywhere in the design.
+
+### G. `create-carapace` templatization (Phase 5, current top scaffold priority)
+
+11. **Does scaffolding a new project auto-register its own GitHub App?** *(Open — not in the currently documented scope.)* The three documented scaffold-time prompts are site name, content repo URL, CSS choice. App registration isn't among them. Plausible future integration given the script already exists standalone, but not committed.
+
+12. **Does the CSS-framework prompt exist yet, with real options?** *(Not built — confirmed via today's dead-code audit that `packages/create-carapace/` is still just the npm-name-reserving placeholder, no scaffold logic at all.)* The only committed answer so far is the *default*: plain CSS. What alternative options the prompt would ever list is undecided, not just unbuilt — don't imply a menu of framework choices exists.
+
+### H. Sequencing, for planning purposes
+
+The roadmap items behind this addendum land strictly in order, not in parallel: **17 (OAuth-provider Worker wiring — GitHub as upstream identity)** → **18 (role-gated tool exposure)**. Item 16 (the App credential chain itself) is done; 17 hasn't started. Nothing about tokens, docs, or the component registry (Phase 3) depends on 17/18 landing first — those are a separate, parallel track that can move independently. Worth planning content around: role-gating copy has no real substance to point to until 18 ships, which is strictly after 17.
+
+**Next update trigger:** when the OAuth-provider Worker wiring (item 17) actually starts, or when branch-protection status on the real content repo gets re-verified live — whichever comes first.
