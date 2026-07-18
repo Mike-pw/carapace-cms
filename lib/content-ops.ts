@@ -324,25 +324,67 @@ export async function revalidate(): Promise<void> {
   }
 }
 
+function parseOwnerRepo(remoteUrl: string): { owner: string; repo: string } {
+  const match = remoteUrl.match(/github\.com[:/]([^/]+)\/([^/.]+)(?:\.git)?$/);
+  if (!match) {
+    throw new Error(`Cannot open a PR: origin remote "${remoteUrl}" is not a GitHub URL`);
+  }
+  return { owner: match[1], repo: match[2] };
+}
+
 /**
- * Merges a post's draft branch into main, pushes, and triggers a rebuild.
- * `direct` mode (the v1 default) pushes straight to main; `pr` mode isn't
- * functional yet — it needs Phase 5's CI/allowlist-scan piece to gate the
- * PR before merge.
+ * Opens a real GitHub PR from a draft branch into main via the REST API —
+ * mirrors the auth-header pattern lib/content-ops-remote.ts already uses
+ * for its GitHub-API calls, rather than importing that (otherwise unrelated)
+ * module. Reuses MCP_PUSH_TOKEN, the same credential already used for git
+ * push — but a fine-grained PAT's "Pull requests: Write" permission is a
+ * separate scope from "Contents: Write", so a 403 here is a real signal
+ * that the token's scope needs widening, not a bug in this function.
+ */
+async function openPullRequest(branch: string, slug: string): Promise<string> {
+  const token = process.env.MCP_PUSH_TOKEN;
+  if (!token) {
+    throw new Error('MCP_PUSH_TOKEN is required for PUBLISH_MODE=pr (needs "Pull requests: Write" scope)');
+  }
+  const { owner, repo } = parseOwnerRepo(git(['remote', 'get-url', 'origin']));
+
+  const res = await fetch(`https://api.github.com/repos/${owner}/${repo}/pulls`, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${token}`,
+      Accept: 'application/vnd.github+json',
+      'X-GitHub-Api-Version': '2022-11-28',
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({ title: `Publish: ${slug}`, head: branch, base: 'main' }),
+  });
+
+  if (!res.ok) {
+    throw new Error(`Failed to open PR for "${branch}": HTTP ${res.status} ${await res.text()}`);
+  }
+
+  const pr = (await res.json()) as { html_url: string };
+  return pr.html_url;
+}
+
+/**
+ * `direct` mode merges a post's draft branch into main, pushes, and
+ * triggers a rebuild — the one moment content actually reaches what's
+ * deployed, so triggering the rebuild is part of what "publish" means, not
+ * an add-on. If the rebuild-trigger itself fails, that's reported back but
+ * doesn't make the publish look like it failed: the commit and push already
+ * genuinely happened, and the rebuild trigger is independently retryable
+ * via the standalone `revalidate` tool.
  *
- * Revalidation is automatic here, not a separate step to remember — publish
- * is the one moment content actually reaches what's deployed, so triggering
- * the rebuild is part of what "publish" means, not an add-on. If the
- * rebuild-trigger itself fails, that's reported back but doesn't make the
- * publish look like it failed: the commit and push already genuinely
- * happened, and the rebuild trigger is independently retryable via the
- * standalone `revalidate` tool.
+ * `pr` mode pushes the branch and opens a real GitHub PR instead of
+ * merging — nothing reaches main or gets revalidated until a human merges
+ * it themselves, same review-before-merge model as any other GitHub PR.
  */
 export async function publish(
   slug: string,
   mode: PublishMode = 'direct',
   collection = 'blog',
-): Promise<{ revalidated: boolean; revalidateError?: string }> {
+): Promise<{ revalidated: boolean; revalidateError?: string; prUrl?: string }> {
   assertValidSlug(slug);
   const branch = draftBranchName(collection, slug);
   if (!branchExists(branch)) {
@@ -350,9 +392,9 @@ export async function publish(
   }
 
   if (mode === 'pr') {
-    throw new Error(
-      'PUBLISH_MODE=pr is not implemented yet — it depends on Phase 5\'s CI/allowlist-scan piece to gate the PR before merge. Use direct mode for now.',
-    );
+    withPushAuth(() => git(['push', '-u', 'origin', branch]));
+    const prUrl = await openPullRequest(branch, slug);
+    return { revalidated: false, prUrl };
   }
 
   const pushedToRemote = remoteBranchExists(branch);

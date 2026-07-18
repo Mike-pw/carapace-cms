@@ -31,7 +31,7 @@ function withLock<T>(fn: () => T): Promise<T> {
   return lock.acquire(CONTENT_REPO_LOCK_KEY, fn);
 }
 
-interface ToolDef {
+export interface ToolDef {
   name: string;
   description: string;
   inputSchema?: z.ZodRawShape;
@@ -39,10 +39,11 @@ interface ToolDef {
 }
 
 // Central, introspectable list of every MCP tool this server exposes — the
-// single source consumed both by registerTools() below and, later, by a
-// generated MCP Tool Reference docs page (each entry already carries the
+// single source consumed both by registerTools() below and by the
+// build-time-generated MCP Tool Reference docs page (site/docs-reference.ts
+// imports this export directly; each entry already carries the
 // {name, description, inputSchema} triple that page needs).
-const toolDefs: ToolDef[] = [
+export const toolDefs: ToolDef[] = [
   {
     name: 'list_posts',
     description: 'List posts (with draft/published status) from the content repo',
@@ -259,8 +260,17 @@ const toolDefs: ToolDef[] = [
   },
 ];
 
-export function registerTools(server: McpServer): void {
-  for (const { name, description, inputSchema, handler } of toolDefs) {
+/**
+ * `allowedNames`, when given, registers only that subset — real defense in
+ * depth for a caller that shouldn't have the full write surface (e.g. the
+ * docs-refresh CI agent gets read_post/list_posts/create_post/edit_post/
+ * create_branch/publish only; it structurally cannot call delete_post or
+ * rollback because they're never registered on its server instance at all,
+ * not just discouraged by a prompt).
+ */
+export function registerTools(server: McpServer, allowedNames?: string[]): void {
+  const defs = allowedNames ? toolDefs.filter((t) => allowedNames.includes(t.name)) : toolDefs;
+  for (const { name, description, inputSchema, handler } of defs) {
     if (inputSchema) {
       server.registerTool(name, { description, inputSchema }, handler);
     } else {

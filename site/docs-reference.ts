@@ -1,0 +1,158 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { toolDefs } from '../mcp-server/tools.ts';
+import {
+  ALLOWED_TAGS,
+  ALLOWED_ATTR,
+  ALLOWED_CODE_LANGUAGE_CLASSES,
+  ALLOWED_CALLOUT_CLASSES,
+} from '../lib/sanitize.ts';
+import { escapeHtml } from './html.ts';
+import { layout } from './templates/layout.ts';
+
+export interface ReferencePage {
+  html: string;
+}
+
+function wrapReferencePage(title: string, bodyHtml: string, canonicalUrl: string): ReferencePage {
+  const body = `<article class="docs-reference" id="main-content">
+<nav class="breadcrumb" aria-label="Breadcrumb"><a href="/docs/">Docs</a></nav>
+<h1>${escapeHtml(title)}</h1>
+${bodyHtml}
+</article>`;
+  return { html: layout({ title, body, extraStyles: ['/docs.css'], canonicalUrl }) };
+}
+
+/**
+ * Reads mcp-server/tools.ts's own toolDefs export directly — the tool list
+ * this renders is never a second copy that can drift, it's the exact data
+ * structure registerTools() uses to wire up the live server.
+ */
+export function buildToolReference(): string {
+  const rows = toolDefs
+    .map((t) => {
+      const params = t.inputSchema
+        ? Object.entries(t.inputSchema)
+            .map(([name, schema]) => `${name}${schema.isOptional() ? '?' : ''}`)
+            .join(', ')
+        : '(none)';
+      return `<tr><td><code>${escapeHtml(t.name)}</code></td><td>${escapeHtml(t.description)}</td><td><code>${escapeHtml(params)}</code></td></tr>`;
+    })
+    .join('\n');
+
+  return `<table>
+<thead><tr><th scope="col">Tool</th><th scope="col">Description</th><th scope="col">Parameters</th></tr></thead>
+<tbody>
+${rows}
+</tbody>
+</table>`;
+}
+
+/**
+ * Reads lib/sanitize.ts's own allowlist exports directly — same "no second
+ * copy to drift" reasoning as the tool reference above.
+ */
+export function buildStyleGuideReference(): string {
+  const list = (items: readonly string[]) => items.map((v) => `<code>${escapeHtml(v)}</code>`).join(', ');
+  return `<h2>Allowed tags</h2>
+<p>${list(ALLOWED_TAGS)}</p>
+<h2>Allowed attributes</h2>
+<p>${list(ALLOWED_ATTR)}</p>
+<h2>Code block languages</h2>
+<p>${list(ALLOWED_CODE_LANGUAGE_CLASSES)}</p>
+<h2>Callout types</h2>
+<p>${list(ALLOWED_CALLOUT_CLASSES)}</p>`;
+}
+
+export interface ConfigVar {
+  name: string;
+  description: string;
+  defaultValue: string;
+}
+
+/**
+ * .env.example is already one comment block per variable, kept current by
+ * hand as the real source of truth for what's configurable — parsed here
+ * rather than hand-duplicated into a second reference document.
+ */
+export function parseEnvExample(filePath = path.join(process.cwd(), '.env.example')): ConfigVar[] {
+  const content = fs.readFileSync(filePath, 'utf8');
+  const blocks = content.split(/\n\n+/);
+  const vars: ConfigVar[] = [];
+
+  for (const block of blocks) {
+    const lines = block.split('\n').filter((l) => l.length > 0);
+    const varLine = lines.find((l) => /^[A-Z_]+=/.test(l));
+    if (!varLine) continue;
+    const eq = varLine.indexOf('=');
+    const name = varLine.slice(0, eq);
+    const defaultValue = varLine.slice(eq + 1);
+    const description = lines
+      .filter((l) => l.startsWith('#'))
+      .map((l) => l.replace(/^#\s?/, ''))
+      .join(' ');
+    vars.push({ name, description, defaultValue });
+  }
+
+  return vars;
+}
+
+export function buildConfigReference(): string {
+  const rows = parseEnvExample()
+    .map(
+      (v) =>
+        `<tr><td><code>${escapeHtml(v.name)}</code></td><td>${escapeHtml(v.description)}</td><td><code>${escapeHtml(v.defaultValue || '(unset)')}</code></td></tr>`,
+    )
+    .join('\n');
+
+  return `<table>
+<thead><tr><th scope="col">Variable</th><th scope="col">Description</th><th scope="col">Default</th></tr></thead>
+<tbody>
+${rows}
+</tbody>
+</table>`;
+}
+
+/**
+ * git log, not a hand-maintained CHANGELOG.md — this repo doesn't use
+ * conventional commits and won't adopt them retroactively, so this is a
+ * flat reverse-chronological list, not a categorized changelog.
+ */
+export function buildChangelog(limit = 200): string {
+  const output = execFileSync(
+    'git',
+    ['log', '--pretty=format:%h|%ad|%s', '--date=short', '-n', String(limit)],
+    { encoding: 'utf8', cwd: process.cwd() },
+  );
+
+  const items = output
+    .split('\n')
+    .filter(Boolean)
+    .map((line) => {
+      const [hash, date, ...subjectParts] = line.split('|');
+      const subject = subjectParts.join('|');
+      return `<li><code>${escapeHtml(hash)}</code> <time datetime="${escapeHtml(date)}">${escapeHtml(date)}</time> — ${escapeHtml(subject)}</li>`;
+    })
+    .join('\n');
+
+  return `<ul class="changelog">
+${items}
+</ul>`;
+}
+
+export function renderToolReferencePage(canonicalUrl: string): ReferencePage {
+  return wrapReferencePage('MCP Tool Reference', buildToolReference(), canonicalUrl);
+}
+
+export function renderStyleGuideReferencePage(canonicalUrl: string): ReferencePage {
+  return wrapReferencePage('Style Guide Reference', buildStyleGuideReference(), canonicalUrl);
+}
+
+export function renderConfigReferencePage(canonicalUrl: string): ReferencePage {
+  return wrapReferencePage('Configuration Reference', buildConfigReference(), canonicalUrl);
+}
+
+export function renderChangelogPage(canonicalUrl: string): ReferencePage {
+  return wrapReferencePage('Changelog', buildChangelog(), canonicalUrl);
+}

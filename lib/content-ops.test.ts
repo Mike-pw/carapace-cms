@@ -306,9 +306,41 @@ describe('publish', () => {
     assert.throws(() => checkoutBranch('draft/blog/to-publish'));
   });
 
-  it('mode: pr throws not-implemented', async () => {
+  it('mode: pr pushes the branch, then fails clearly on a non-GitHub origin', async () => {
+    // setupTempContentRepoWithRemote()'s origin is a local bare repo, not a
+    // real GitHub URL — this hermetic test can prove the branch-push half
+    // and the clear-failure-on-a-non-GitHub-remote half without any
+    // network; the actual PR-creation call against a real GitHub repo is
+    // covered by lib/content-ops.realtest.ts instead.
     createDraftBranch('to-publish');
-    await assert.rejects(publish('to-publish', 'pr'), /not implemented/);
+    editPost('to-publish', { html: '<p>v2</p>' });
+
+    const original = process.env.MCP_PUSH_TOKEN;
+    process.env.MCP_PUSH_TOKEN = 'dummy-token-for-this-test';
+    try {
+      await assert.rejects(publish('to-publish', 'pr'), /not a GitHub URL/);
+    } finally {
+      if (original === undefined) delete process.env.MCP_PUSH_TOKEN;
+      else process.env.MCP_PUSH_TOKEN = original;
+    }
+
+    const remoteBranches = execFileSync('git', ['ls-remote', '--heads', 'origin', 'draft/blog/to-publish'], {
+      cwd: repo.contentDir,
+      encoding: 'utf8',
+    });
+    assert.match(remoteBranches, /draft\/blog\/to-publish/);
+  });
+
+  it('mode: pr requires MCP_PUSH_TOKEN', async () => {
+    createDraftBranch('to-publish');
+    const original = process.env.MCP_PUSH_TOKEN;
+    delete process.env.MCP_PUSH_TOKEN;
+    try {
+      await assert.rejects(publish('to-publish', 'pr'), /MCP_PUSH_TOKEN is required/);
+    } finally {
+      if (original === undefined) delete process.env.MCP_PUSH_TOKEN;
+      else process.env.MCP_PUSH_TOKEN = original;
+    }
   });
 
   it('throws PostNotFoundError when there is no draft branch', async () => {

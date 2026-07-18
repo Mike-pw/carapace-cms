@@ -8,5 +8,8 @@
  * JSON-LD, which genuinely varies per post.
  */
 export const SPECULATION_RULES_CONTENT = JSON.stringify({
-  prerender: [{ where: { href_matches: '/blog/*' }, eagerness: 'moderate' }],
+  prerender: [
+    { where: { href_matches: '/blog/*' }, eagerness: 'moderate' },
+    { where: { href_matches: '/docs/*' }, eagerness: 'moderate' },
+  ],
 });

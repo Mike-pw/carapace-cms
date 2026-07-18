@@ -4,6 +4,13 @@ import { getAllPosts } from '../lib/posts.ts';
 import { renderHome } from './templates/home.ts';
 import { renderPost } from './templates/post.ts';
 import { renderNotFound } from './templates/notfound.ts';
+import { renderDocsPage, renderDocsIndex } from './templates/docs.ts';
+import {
+  renderToolReferencePage,
+  renderStyleGuideReferencePage,
+  renderConfigReferencePage,
+  renderChangelogPage,
+} from './docs-reference.ts';
 import { processPostImages } from './images.ts';
 import { generateSitemap, generateRobotsTxt, generateLlmsTxt, generateRssFeed } from './seo.ts';
 import { htmlToMarkdown } from './markdown.ts';
@@ -68,8 +75,12 @@ export async function build(): Promise<void> {
 
   const pageHashes: PathScriptHashes[] = [];
   const posts = getAllPosts();
+  const docs = getAllPosts('docs');
 
-  const brokenLinks = checkInternalLinks(posts);
+  const brokenLinks = checkInternalLinks([
+    { prefix: 'blog', posts },
+    { prefix: 'docs', posts: docs },
+  ]);
   if (brokenLinks.length > 0) {
     throw new Error(`Broken internal link(s) found:\n${brokenLinks.map((l) => `  - ${l}`).join('\n')}`);
   }
@@ -113,15 +124,55 @@ export async function build(): Promise<void> {
     }
   }
 
+  // Human-authored docs entries — same collection-generic content-ops
+  // pipeline as blog posts, a simpler template (no related-posts/tags, no
+  // OG image or markdown sibling — reference-style content isn't
+  // chronological, so those don't earn their cost here).
+  for (const doc of docs) {
+    const distDir = path.join(DIST, 'docs', doc.slug);
+    const distUrlPrefix = `/docs/${doc.slug}`;
+    const canonicalUrl = `${SITE_URL}${distUrlPrefix}/`;
+
+    const processedHtml = await processPostImages(doc.html, {
+      collection: 'docs',
+      slug: doc.slug,
+      distDir,
+      distUrlPrefix,
+    });
+
+    const rendered = renderDocsPage({ ...doc, html: processedHtml }, { canonicalUrl });
+    write(`docs/${doc.slug}/index.html`, rendered.html);
+
+    if (rendered.jsonLdContents.length > 0) {
+      pageHashes.push({ path: `${distUrlPrefix}/`, hashes: rendered.jsonLdContents.map(scriptHash) });
+    }
+  }
+
+  write('docs/index.html', renderDocsIndex(docs, `${SITE_URL}/docs/`).html);
+
+  // Auto-generated reference pages — regenerate from code every build, so
+  // they structurally cannot drift from what's actually shipped (no
+  // hand-editable source exists for any of these).
+  const referencePages: [string, (canonicalUrl: string) => { html: string }][] = [
+    ['tools', renderToolReferencePage],
+    ['style-guide', renderStyleGuideReferencePage],
+    ['config', renderConfigReferencePage],
+    ['changelog', renderChangelogPage],
+  ];
+  for (const [slug, render] of referencePages) {
+    const canonicalUrl = `${SITE_URL}/docs/reference/${slug}/`;
+    write(`docs/reference/${slug}/index.html`, render(canonicalUrl).html);
+  }
+
   write('404.html', renderNotFound());
 
-  write('sitemap.xml', generateSitemap(posts));
+  write('sitemap.xml', generateSitemap(posts, docs));
   write('robots.txt', generateRobotsTxt());
-  write('llms.txt', generateLlmsTxt(posts));
+  write('llms.txt', generateLlmsTxt(posts, docs));
   write('rss.xml', generateRssFeed(posts));
   write('_headers', buildHeadersFile([scriptHash(SPECULATION_RULES_CONTENT)], pageHashes));
 
-  console.log(`Built ${posts.length} post(s) to dist/`);
+  console.log(`Built ${posts.length} post(s) and ${docs.length} docs page(s) to dist/`);
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {

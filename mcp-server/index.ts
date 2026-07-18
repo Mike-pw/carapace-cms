@@ -8,6 +8,12 @@ import { verifyAuth, toAuthInfo } from './auth.ts';
 
 const PORT = Number(process.env.PORT ?? 3939);
 const ALLOWED_HOSTNAMES = process.env.MCP_ALLOWED_HOSTNAMES?.split(',');
+// Unset by default (full tool surface, normal solo/interactive use). Set
+// for a restricted-purpose server instance — e.g. the docs-refresh CI
+// workflow starts this server with a narrow allowlist so the agent it runs
+// structurally cannot call delete_post/rollback/abandon_draft, regardless
+// of what its own permission-bypass flags allow.
+const TOOL_ALLOWLIST = process.env.MCP_TOOL_ALLOWLIST?.split(',');
 
 const app = express();
 // Default express.json() limit is 100kb — nowhere near enough for a
@@ -28,7 +34,7 @@ app.post('/mcp', async (req, res) => {
     }
 
     const server = new McpServer({ name: 'carapace', version: '0.1.0' });
-    registerTools(server);
+    registerTools(server, TOOL_ALLOWLIST);
     registerResources(server);
 
     const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined });

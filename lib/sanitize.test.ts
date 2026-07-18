@@ -92,6 +92,42 @@ describe('sanitizeHtml — class allowlist, per tag', () => {
   });
 });
 
+describe('sanitizeHtml — table vocabulary', () => {
+  it('keeps every table tag', () => {
+    const html = '<table><thead><tr><th scope="col">H</th></tr></thead><tbody><tr><td>d</td></tr></tbody></table>';
+    assert.equal(sanitizeHtml(html), html);
+  });
+
+  it('keeps scope="col" and scope="row" on th', () => {
+    // A bare <tr> child of <table> gets auto-wrapped in <tbody> by the
+    // underlying HTML parser (standard parsing behavior, not a sanitizer
+    // decision) — fixtures use explicit <tbody> to avoid asserting against
+    // that normalization.
+    assert.equal(
+      sanitizeHtml('<table><tbody><tr><th scope="col">x</th></tr></tbody></table>'),
+      '<table><tbody><tr><th scope="col">x</th></tr></tbody></table>',
+    );
+    assert.equal(
+      sanitizeHtml('<table><tbody><tr><th scope="row">x</th></tr></tbody></table>'),
+      '<table><tbody><tr><th scope="row">x</th></tr></tbody></table>',
+    );
+  });
+
+  it('strips an unrecognized scope value', () => {
+    assert.equal(
+      sanitizeHtml('<table><tbody><tr><th scope="bogus">x</th></tr></tbody></table>'),
+      '<table><tbody><tr><th>x</th></tr></tbody></table>',
+    );
+  });
+
+  it('strips scope on td (only th carries it)', () => {
+    assert.equal(
+      sanitizeHtml('<table><tbody><tr><td scope="col">x</td></tr></tbody></table>'),
+      '<table><tbody><tr><td>x</td></tr></tbody></table>',
+    );
+  });
+});
+
 describe('findImagesWithoutAlt', () => {
   it('returns the src of images missing alt entirely', () => {
     assert.deepEqual(findImagesWithoutAlt('<img src="a.png">'), ['a.png']);

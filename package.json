@@ -8,7 +8,7 @@
     "build": "node --env-file-if-exists=.env.local scripts/pull-content.mjs && node --env-file-if-exists=.env.local site/build.ts",
     "start": "node --env-file-if-exists=.env.local site/dev-server.ts",
     "lint": "eslint",
-    "test": "node --test --experimental-test-coverage 'lib/*.test.ts'",
+    "test": "node --test --experimental-test-coverage '{lib,site}/*.test.ts'",
     "mcp": "node --env-file-if-exists=.env.local mcp-server/index.ts",
     "content": "node --env-file-if-exists=.env.local scripts/content-cli.ts"
   },
@@ -16,6 +16,7 @@
     "@modelcontextprotocol/sdk": "^1.29.0",
     "dompurify": "^3.4.12",
     "express": "^5.2.1",
+    "jsdom": "^29.1.1",
     "sharp": "^0.34.5",
     "zod": "^4.4.3"
   },
@@ -26,7 +27,6 @@
     "@types/node": "^20",
     "eslint": "^9",
     "globals": "^15",
-    "jsdom": "^29.1.1",
     "typescript": "^5",
     "typescript-eslint": "^8"
   }

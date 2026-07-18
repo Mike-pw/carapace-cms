@@ -7,11 +7,13 @@ const purify = createDOMPurify(window);
 export const ALLOWED_TAGS = [
   'p', 'h1', 'h2', 'h3', 'h4', 'strong', 'em', 'a',
   'ul', 'ol', 'li', 'blockquote', 'code', 'pre', 'img',
+  'table', 'thead', 'tbody', 'tr', 'th', 'td',
 ] as const;
 
-// class is here so DOMPurify considers it at all — the uponSanitizeAttribute
-// hook below is what actually restricts it to code/pre + an enumerated value.
-export const ALLOWED_ATTR = ['href', 'src', 'alt', 'class'] as const;
+// class and scope are here so DOMPurify considers them at all — the
+// uponSanitizeAttribute hook below is what actually restricts class to
+// code/pre/blockquote + an enumerated value, and scope to th + col/row.
+export const ALLOWED_ATTR = ['href', 'src', 'alt', 'class', 'scope'] as const;
 
 // The first purpose-built growth step named in the spec (§5.2): `class` is
 // allowed, but only on code/pre, and only from an enumerated set of known
@@ -49,13 +51,22 @@ export const ALLOWED_CALLOUT_CLASSES = [
 const SAFE_URI_REGEXP = /^(?:(?:https?):|[^a-z]|[a-z+.-]+(?:[^a-z+.-:]|$))/i;
 
 purify.addHook('uponSanitizeAttribute', (node, data) => {
-  if (data.attrName !== 'class') return;
   const tag = node.tagName.toLowerCase();
-  const allowed =
-    ((tag === 'code' || tag === 'pre') &&
-      (ALLOWED_CODE_LANGUAGE_CLASSES as readonly string[]).includes(data.attrValue)) ||
-    (tag === 'blockquote' && (ALLOWED_CALLOUT_CLASSES as readonly string[]).includes(data.attrValue));
-  data.keepAttr = allowed;
+
+  if (data.attrName === 'class') {
+    data.keepAttr =
+      ((tag === 'code' || tag === 'pre') &&
+        (ALLOWED_CODE_LANGUAGE_CLASSES as readonly string[]).includes(data.attrValue)) ||
+      (tag === 'blockquote' && (ALLOWED_CALLOUT_CLASSES as readonly string[]).includes(data.attrValue));
+    return;
+  }
+
+  // Table vocabulary addition (spec §12): scope is only meaningful on th,
+  // and only as col/row — same enumerated-value pattern as the class
+  // vocabularies above, not a free-form attribute.
+  if (data.attrName === 'scope') {
+    data.keepAttr = tag === 'th' && (data.attrValue === 'col' || data.attrValue === 'row');
+  }
 });
 
 export function sanitizeHtml(dirty: string): string {
