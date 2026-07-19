@@ -8,12 +8,15 @@
     "build": "node --env-file-if-exists=.env.local scripts/pull-content.mjs && node --env-file-if-exists=.env.local site/build.ts",
     "start": "node --env-file-if-exists=.env.local site/dev-server.ts",
     "lint": "eslint",
-    "test": "node --test --experimental-test-coverage '{lib,site,workers/preview}/*.test.ts'",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test --experimental-test-coverage '{lib,site,workers/preview,workers/scheduler}/*.test.ts'",
     "mcp": "node --env-file-if-exists=.env.local mcp-server/index.ts",
     "content": "node --env-file-if-exists=.env.local scripts/content-cli.ts",
     "fonts": "node scripts/fetch-google-fonts.ts",
     "preview:dev": "wrangler dev",
-    "preview:deploy": "wrangler deploy"
+    "preview:deploy": "wrangler deploy",
+    "scheduler:dev": "wrangler dev --config workers/scheduler/wrangler.toml --test-scheduled",
+    "scheduler:deploy": "wrangler deploy --config workers/scheduler/wrangler.toml"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.29.0",

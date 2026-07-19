@@ -1,0 +1,29 @@
+# Second Worker, second config — Wrangler's model is one config = one
+# Worker. Deliberately separate from the root wrangler.toml (the Preview
+# Worker): this one is cron-triggered only, no fetch handler, so it's
+# structurally unreachable over HTTP.
+name = "carapace-scheduler"
+main = "index.ts"
+compatibility_date = "2026-07-18"
+
+# Hourly — frequent enough that "a post dated 9am is live at 9am" holds
+# within the hour, infrequent enough to stay far inside GitHub's rate
+# limits even while checking every post's date each tick. The check only
+# POSTs the deploy hook when something is actually newly due, so this
+# never burns Pages build quota on its own.
+[triggers]
+crons = ["0 * * * *"]
+
+# Non-secret vars. Secrets (set via `wrangler secret put <NAME> --config
+# workers/scheduler/wrangler.toml`, never committed): GITHUB_TOKEN (same
+# read-only content-repo PAT the Preview Worker uses — one credential, two
+# Workers), CLOUDFLARE_API_TOKEN (the same Pages:Read token deploy_status
+# uses), CLOUDFLARE_DEPLOY_HOOK_URL (same value as .env.local's).
+[vars]
+CONTENT_REPO_OWNER = "Mike-pw"
+CONTENT_REPO_NAME = "carapace-content"
+CLOUDFLARE_ACCOUNT_ID = "8d1999ec5f0575c8ce76ae8d923938fe"
+CLOUDFLARE_PAGES_PROJECT = "carapace"
+
+[observability]
+enabled = true

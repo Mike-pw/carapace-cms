@@ -33,16 +33,26 @@ function readPost(slug: string, collection: string): Post {
   return { slug, ...frontmatter, html: sanitizeHtml(rawHtml) };
 }
 
+// Scheduled publishing (spec §10 item 7): a post dated in the future is
+// hidden from production the same way a draft is, until its own date
+// arrives — workers/scheduler/ is what notices the arrival and triggers
+// the rebuild that makes it visible, since a static site only reflects
+// this check at the moment it was last built. Never hides anything in
+// non-production builds, matching how drafts stay visible locally too.
+function isFutureDated(post: PostFrontmatter): boolean {
+  return new Date(post.date).getTime() > Date.now();
+}
+
 export function getAllPosts(collection = 'blog'): Post[] {
   const posts = listSlugs(collection).map((slug) => readPost(slug, collection));
-  const visible = isProductionEnv() ? posts.filter((p) => !p.draft) : posts;
+  const visible = isProductionEnv() ? posts.filter((p) => !p.draft && !isFutureDated(p)) : posts;
   return visible.sort((a, b) => (a.date < b.date ? 1 : -1));
 }
 
 function getPostBySlug(slug: string, collection = 'blog'): Post | null {
   if (!listSlugs(collection).includes(slug)) return null;
   const post = readPost(slug, collection);
-  if (post.draft && isProductionEnv()) return null;
+  if ((post.draft || isFutureDated(post)) && isProductionEnv()) return null;
   return post;
 }
 

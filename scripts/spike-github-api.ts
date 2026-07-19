@@ -234,3 +234,8 @@ function report() {
 }
 
 await main();
+
+// Makes this file a module so TypeScript permits the top-level await above
+// — it has no imports (deliberately standalone), so nothing else marks it
+// as one. No runtime effect.
+export {};

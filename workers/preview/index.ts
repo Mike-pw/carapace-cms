@@ -63,7 +63,10 @@ export default {
           return new Response('Not found', { status: 404 });
         }
         const bytes = await getDraftImage(config, branch, collection, slug, filename);
-        return new Response(bytes, {
+        // Copy into a fresh Uint8Array so .buffer is a plain ArrayBuffer —
+        // satisfies BodyInit's typing without a cast (the repo's tsconfig
+        // lib is esnext-only; Response types come from @types/node).
+        return new Response(new Uint8Array(bytes).buffer, {
           headers: { 'Content-Type': contentTypeFor(filename), 'Cache-Control': 'no-store' },
         });
       }

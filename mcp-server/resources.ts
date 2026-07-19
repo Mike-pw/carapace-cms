@@ -1,4 +1,5 @@
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import type { z } from 'zod';
 import {
   ALLOWED_TAGS,
   ALLOWED_ATTR,
@@ -90,7 +91,13 @@ export function registerResources(server: McpServer): void {
               description: t.description,
               params: t.inputSchema
                 ? Object.fromEntries(
-                    Object.entries(t.inputSchema).map(([name, schema]) => [name, schema.isOptional() ? 'optional' : 'required']),
+                    // Same ZodRawShape-vs-ZodType narrowing as
+                    // site/docs-reference.ts::buildToolReference — the
+                    // runtime objects genuinely have .isOptional().
+                    Object.entries(t.inputSchema).map(([name, schema]) => [
+                      name,
+                      (schema as z.ZodType).isOptional() ? 'optional' : 'required',
+                    ]),
                   )
                 : {},
             })),

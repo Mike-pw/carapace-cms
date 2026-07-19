@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
+import type { z } from 'zod';
 import { toolDefs } from '../mcp-server/tools.ts';
 import {
   ALLOWED_TAGS,
@@ -34,7 +35,11 @@ export function buildToolReference(): string {
     .map((t) => {
       const params = t.inputSchema
         ? Object.entries(t.inputSchema)
-            .map(([name, schema]) => `${name}${schema.isOptional() ? '?' : ''}`)
+            // ZodRawShape's value type is zod's core $ZodType, which doesn't
+            // declare .isOptional() — the runtime objects are full ZodType
+            // instances that genuinely have it (proven by the tests), so
+            // narrow rather than restructure real working code.
+            .map(([name, schema]) => `${name}${(schema as z.ZodType).isOptional() ? '?' : ''}`)
             .join(', ')
         : '(none)';
       return `<tr><td><code>${escapeHtml(t.name)}</code></td><td>${escapeHtml(t.description)}</td><td><code>${escapeHtml(params)}</code></td></tr>`;

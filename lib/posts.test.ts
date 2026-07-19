@@ -59,6 +59,34 @@ describe('getAllPosts', () => {
     assert.deepEqual(posts.map((p) => p.slug), ['live-post']);
   });
 
+  it('includes future-dated posts outside production', () => {
+    delete process.env.NODE_ENV;
+    const future = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
+    writePostFiles(repo.contentDir, 'blog', 'future-post', '<p>f</p>', { title: 'Future', date: future });
+
+    const posts = getAllPosts();
+    assert.deepEqual(posts.map((p) => p.slug), ['future-post']);
+  });
+
+  it('excludes future-dated posts in production, even when not marked draft', () => {
+    process.env.NODE_ENV = 'production';
+    const future = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
+    writePostFiles(repo.contentDir, 'blog', 'future-post', '<p>f</p>', { title: 'Future', date: future });
+    writePostFiles(repo.contentDir, 'blog', 'live-post', '<p>l</p>', { title: 'Live', date: '2026-01-02' });
+
+    const posts = getAllPosts();
+    assert.deepEqual(posts.map((p) => p.slug), ['live-post']);
+  });
+
+  it('includes a post the instant its date is in the past, even barely', () => {
+    process.env.NODE_ENV = 'production';
+    const justPast = new Date(Date.now() - 1000).toISOString();
+    writePostFiles(repo.contentDir, 'blog', 'just-live', '<p>j</p>', { title: 'Just live', date: justPast });
+
+    const posts = getAllPosts();
+    assert.deepEqual(posts.map((p) => p.slug), ['just-live']);
+  });
+
   it('sanitizes html on read', () => {
     writePostFiles(repo.contentDir, 'blog', 'dirty', '<p>ok</p><script>alert(1)</script>', {
       title: 'Dirty',
@@ -118,6 +146,23 @@ describe('getRelatedPosts', () => {
     writePostFiles(repo.contentDir, 'blog', 'other', '<p>o</p>', {
       title: 'Other',
       date: '2026-02-01',
+      tags: ['a'],
+    });
+
+    assert.deepEqual(getRelatedPosts('current'), []);
+  });
+
+  it('never suggests a future-dated post as related, in production', () => {
+    process.env.NODE_ENV = 'production';
+    const future = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
+    writePostFiles(repo.contentDir, 'blog', 'current', '<p>c</p>', {
+      title: 'Current',
+      date: '2026-01-01',
+      tags: ['a'],
+    });
+    writePostFiles(repo.contentDir, 'blog', 'not-live-yet', '<p>f</p>', {
+      title: 'Not live yet',
+      date: future,
       tags: ['a'],
     });
 

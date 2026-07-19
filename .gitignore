@@ -36,11 +36,12 @@ yarn-error.log*
 .env*
 !.env.example
 
-# Wrangler (workers/preview/) — .dev.vars is its own local-secrets
-# convention, separate from this project's .env* files; .wrangler/ is
-# local dev-server state/cache.
+# Wrangler (workers/*) — .dev.vars is its own local-secrets convention,
+# separate from this project's .env* files; .wrangler/ is local dev-server
+# state/cache, created beside whichever wrangler.toml is being run
+# (repo root for the Preview Worker, workers/scheduler/ for the scheduler).
 .dev.vars
-/.wrangler/
+.wrangler/
 
 # typescript
 *.tsbuildinfo
