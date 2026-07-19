@@ -83,6 +83,7 @@ has a working zero-config default except where noted.
 | | | **Gotcha, applies to both rows above:** Cloudflare has two separate token systems both called "API tokens" — **User API Tokens** (tied to your login) and **Account API Tokens** (tied to the account itself). Always use an Account API Token for automated/service use like this; Cloudflare's own UI recommends it too, and it's what both rows above assume. |
 | `MCP_ALLOWED_HOSTNAMES` | MCP server | Comma-separated hostnames for DNS-rebinding protection. Defaults to localhost-only; set this if the server is ever exposed beyond your own machine. |
 | `MCP_TOOL_ALLOWLIST` | MCP server | Comma-separated tool names. Unset registers every tool (normal use). Set to restrict a server instance to a subset — a caller structurally cannot call an unregistered tool, regardless of its own tool-approval settings. |
+| `PREVIEW_WORKER_URL` | MCP server (`preview`) | The deployed Preview Worker's base URL (see Workers section). Optional — unset means `preview` still pushes the draft branch, just returns no `url`. |
 | `PORT` | MCP server | Defaults to `3939`. |
 
 ### Auth (MCP server)
@@ -164,9 +165,39 @@ in, so it stays portable to any other static host if that's ever useful.
 
 Cloudflare Pages also gives every *app-repo* branch/PR its own free preview
 deployment automatically — useful for reviewing template/code changes before
-merging. That's a different thing from **content** draft previews: `preview`
-pushes a draft branch on the separate *content* repo, which Cloudflare's git
-integration for the app repo never sees, so there's still no hosted preview
-URL for a draft post — check out the branch and run `pnpm build`/`pnpm dev`
-locally to view it. A hosted content-preview workflow is a real future item,
-not built yet.
+merging. That's a different thing from **content** draft previews, which have
+their own dedicated mechanism (below).
+
+## Workers
+
+Two Cloudflare Workers live in `workers/` — both code-complete and verified
+via `wrangler dev`, deployed separately from the Pages site:
+
+- **`workers/preview/`** (config: root `wrangler.toml`; `pnpm preview:dev` /
+  `pnpm preview:deploy`) — hosted draft previews. Renders
+  `/draft/<collection>/<slug>` on demand straight from the draft branch via
+  the GitHub Contents API, using the same template functions the build uses;
+  post images are proxied from the branch as-is. Pages get `noindex`, and
+  CSS/fonts load from the real production origin so previews always reflect
+  current styling. Deliberately read-only by construction — it never imports
+  any write-capable module. Gate the deployed route with Cloudflare Access
+  (dashboard) before setting its `GITHUB_TOKEN` secret; until Access is on,
+  anyone with the URL could view drafts. Once deployed, set
+  `PREVIEW_WORKER_URL` so the `preview` MCP tool returns real URLs.
+- **`workers/scheduler/`** (config: `workers/scheduler/wrangler.toml`;
+  `pnpm scheduler:dev` / `pnpm scheduler:deploy`) — scheduled publishing.
+  Cron-triggered hourly, no HTTP surface at all. Future-dated posts are
+  excluded from production builds (same mechanism as drafts); this Worker
+  notices when a post's date has arrived since the last deployment (read
+  from Cloudflare's own deployments API — no separate state store) and fires
+  the deploy hook, only when something is actually newly due.
+
+Worker secrets are set via `wrangler secret put <NAME>` (add
+`--config workers/scheduler/wrangler.toml` for the scheduler) — a separate
+store from both `.env.local` and Pages' env vars. Both Workers share one
+credential for `GITHUB_TOKEN`: a fine-grained PAT, Contents: Read-only,
+scoped to the content repo. The scheduler additionally needs
+`CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_DEPLOY_HOOK_URL` (same values as
+`.env.local`'s). Deploying Workers requires the Cloudflare API token to have
+**Account → Workers Scripts → Edit** (and User → Memberships → Read) — a
+Pages-scoped token can't deploy Workers.
