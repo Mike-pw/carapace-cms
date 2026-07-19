@@ -167,3 +167,14 @@ Space Grotesk (headings) and IBM Plex Sans (body — swapped from the original I
 ## Addendum 5 — Hosted draft previews: real, verified, not live yet — hold this claim until deployment lands
 
 Worth flagging precisely so copy doesn't get ahead of reality: the Preview Worker (spec §10 item 6 — "share a live preview link before publishing") is code-complete and verified end-to-end against real content via local testing (`wrangler dev`), but **not yet deployed to a real, reachable URL**, and Cloudflare Access (the actual gate that makes "shareable with teammates, invisible to everyone else" true) isn't configured yet either. Both are manual steps outside the code. **Don't write "draft previews" as a shipped capability until those land** — accurate copy today is "built and proven, going live shortly," not "available now." I'll flag here the moment deployment + Access are actually confirmed live, same as every other addition to this document.
+
+## Addendum 6 — Scheduled publishing: same status, same caveat, same coming copy
+
+Scheduled publishing (spec §10 item 7 — "a post dated tomorrow 9am is live tomorrow 9am with no human action") is now in the same state as draft previews: **fully built and verified against the real APIs, awaiting the same one-time deployment step.** Both verified paths: a future-dated post is genuinely invisible in a real production build (not in the page list, sitemap, RSS, or as its own URL — the page literally isn't generated, there's nothing to "hide"), and the hourly checker correctly detected a real post whose time had arrived and triggered a rebuild — while correctly doing nothing when nothing was due.
+
+Copy-relevant mechanics, all true of the design (present tense once deployed):
+- **Write now, publish later, no human in the loop.** Date a post in the future and it stays off the site until its time arrives — then goes live within the hour, automatically.
+- **No wasted builds.** The checker only triggers a rebuild when a post has actually become due — it never rebuilds on a timer for its own sake. (Genuinely relevant to the "free tier covers it" story: build quota isn't burned by scheduling.)
+- **No scheduling database.** "What's scheduled" is just the post's own date field in git, same as everything else — there is no separate queue to manage, inspect, or fall out of sync.
+
+Same claim discipline as Addendum 5: "built and proven" today, "available" only once deployment lands — one shared deployment blocker covers both (an API-token permission), so they'll likely go live together. Will flag here when they do.
