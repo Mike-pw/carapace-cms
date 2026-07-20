@@ -43,10 +43,12 @@ branches, publish, rollback — all allowlist-validated, all git-committed):
   Run `pnpm content` with no arguments to see the full command list.
 - **MCP server** (the real interface — an LLM/agent calls these as tools):
   `pnpm mcp` starts a Streamable HTTP server at `http://localhost:3939/mcp`
-  exposing the same operations as MCP tools. It also exposes a
-  `carapace://style-guide` resource — the allowed tags/attributes/classes as
-  JSON, so a calling model can read the grammar before writing instead of
-  guessing and getting rejected.
+  exposing the same operations as MCP tools. It also exposes read-only
+  resources for ambient context while authoring: `carapace://style-guide`
+  (allowed tags/attributes/classes, so a calling model can read the grammar
+  before writing instead of guessing and getting rejected), `carapace://tools`,
+  `carapace://config`, `carapace://changelog`, and `carapace://docs/{slug}`
+  (a docs page's frontmatter + content by slug, drafts included).
 
 ### Per-post draft locking
 
