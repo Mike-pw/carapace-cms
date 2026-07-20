@@ -1,0 +1,44 @@
+# Third Worker, third config — same one-config-per-Worker model as the
+# Preview and Scheduler Workers. This one hosts the remote MCP server
+# (spec §10 item 17): Streamable HTTP + OAuth, so a client (Claude's
+# workspace connector) can talk to it over the network with a real GitHub
+# sign-in, no local install.
+name = "carapace-mcp-remote"
+main = "index.ts"
+compatibility_date = "2026-07-20"
+
+# Non-secret — identifies which repo the deployed server writes to,
+# no credential involved (same split as the Preview/Scheduler Workers).
+[vars]
+CONTENT_REPO_OWNER = "Mike-pw"
+CONTENT_REPO_NAME = "carapace-content"
+
+# workers-oauth-provider's own storage for grants/tokens/pre-registered
+# clients. Create with `wrangler kv namespace create OAUTH_KV` (and
+# `--preview` for local dev), then fill in the ids below.
+[[kv_namespaces]]
+binding = "OAUTH_KV"
+id = ""
+preview_id = ""
+
+[observability]
+enabled = true
+
+# Secrets (wrangler secret put <NAME> --config workers/mcp-remote/wrangler.toml),
+# never committed:
+#   GITHUB_OAUTH_CLIENT_ID / GITHUB_OAUTH_CLIENT_SECRET — a plain GitHub OAuth
+#     App (github.com/settings/developers), read:user scope only. Sign-in
+#     identity only — never touches repo contents. Callback URL:
+#     https://<this-worker>/callback
+#   STATE_SIGNING_KEY — any long random string; HMAC-signs the OAuth state
+#     round-tripped through GitHub. Generate with e.g. `openssl rand -hex 32`.
+#   GITHUB_APP_ID / GITHUB_APP_PRIVATE_KEY / GITHUB_APP_INSTALLATION_ID — the
+#     GitHub App that actually writes to the content repo (lib/github-app-auth.ts).
+#     Must be installed with repository access scoped to ONLY
+#     CONTENT_REPO_OWNER/CONTENT_REPO_NAME — never this app repo.
+#   MCP_CLIENT_ID / MCP_CLIENT_SECRET — the pre-registered client Claude's
+#     custom connector uses (spec §7: no DCR). Any values you choose; enter
+#     the same pair into Claude's connector settings.
+#   SETUP_SECRET — gates the one-time POST /setup-client bootstrap route
+#     that registers MCP_CLIENT_ID/SECRET via OAuthHelpers.createClient().
+#     Safe to rotate or delete once that's been run.

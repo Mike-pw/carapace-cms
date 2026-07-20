@@ -15,5 +15,8 @@
     "incremental": true
   },
   "include": ["**/*.ts", "**/*.mts"],
-  "exclude": ["node_modules", "dist"]
+  // workers/mcp-remote has its own tsconfig (@cloudflare/workers-types) —
+  // mixing that with this config's @types/node conflicts (both declare
+  // incompatible globals for fetch/Request/Response/crypto).
+  "exclude": ["node_modules", "dist", "workers/mcp-remote"]
 }

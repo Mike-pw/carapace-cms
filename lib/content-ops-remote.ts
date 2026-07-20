@@ -3,12 +3,26 @@ import {
   assertValidSlug,
   assertValidHtml,
   assertValidFrontmatter,
-  processImageUpload,
   PostNotFoundError,
   PostExistsError,
   PostLockedError,
 } from './content-validation.ts';
-import { draftBranchName, type AuthorIdentity, type PublishMode } from './content-ops.ts';
+import type { AuthorIdentity, PublishMode } from './content-ops.ts';
+
+/**
+ * Duplicated, not imported, from content-ops.ts: that module imports
+ * `node:fs`/`node:child_process` (git CLI shelling) for its other exports,
+ * and a *value* import (unlike a type-only one) pulls the whole module —
+ * and those Node builtins with it — into any bundle that reaches this
+ * file, including the Worker-hosted remote MCP server (spec item 17) this
+ * module exists for. One stable one-line string template is worth
+ * duplicating to keep that Worker's bundle free of git-CLI code it could
+ * never run anyway — confirmed via a real `wrangler dev` build failure
+ * before this fix, not assumed.
+ */
+function draftBranchName(collection: string, slug: string): string {
+  return `draft/${collection}/${slug}`;
+}
 
 /**
  * The GitHub-API-backed twin of content-ops.ts, for the eventual
@@ -41,11 +55,13 @@ export interface GitHubApiConfig {
 
 const API = 'https://api.github.com';
 
-function repoPath(config: GitHubApiConfig, path: string): string {
+/** Exported for lib/content-ops-remote-images.ts. */
+export function repoPath(config: GitHubApiConfig, path: string): string {
   return `/repos/${config.owner}/${config.repo}${path}`;
 }
 
-async function gh(config: GitHubApiConfig, path: string, init: RequestInit = {}): Promise<Response> {
+/** Exported for lib/content-ops-remote-images.ts. */
+export async function gh(config: GitHubApiConfig, path: string, init: RequestInit = {}): Promise<Response> {
   return fetch(`${API}${path}`, {
     ...init,
     headers: {
@@ -58,15 +74,35 @@ async function gh(config: GitHubApiConfig, path: string, init: RequestInit = {})
   });
 }
 
-function b64encode(s: string): string {
-  return Buffer.from(s, 'utf8').toString('base64');
+// Uint8Array + btoa/atob rather than Buffer — this file is imported
+// unmodified by the Worker-hosted remote MCP server (spec item 17), and
+// Buffer isn't a global there without nodejs_compat. These two functions
+// are on every single call this module makes (getFile/putFile use them
+// for every read/write), so this isn't a narrow edge case: an undetected
+// Buffer reference here would have thrown at runtime on literally every
+// tool call, the moment the Worker actually served a request — a real
+// gap wrangler dev's bundler warnings didn't surface on their own (it
+// only flags unresolved `import` specifiers, not undefined globals used
+// directly), caught by tracing through what getFile/putFile actually do,
+// not by the tooling.
+/** Exported for content-ops-remote.test.ts — real regression coverage for the Buffer -> Web-API rewrite, not just typecheck. */
+export function b64encode(s: string): string {
+  const bytes = new TextEncoder().encode(s);
+  let binary = '';
+  for (const byte of bytes) binary += String.fromCharCode(byte);
+  return btoa(binary);
 }
 
-function b64decode(s: string): string {
-  return Buffer.from(s, 'base64').toString('utf8');
+/** Exported for content-ops-remote.test.ts. */
+export function b64decode(s: string): string {
+  const binary = atob(s);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+  return new TextDecoder().decode(bytes);
 }
 
-function entryHtmlPath(collection: string, slug: string): string {
+/** Exported for lib/content-ops-remote-images.ts (addImage lives there, not here — see that file for why). */
+export function entryHtmlPath(collection: string, slug: string): string {
   return `${collection}/${slug}/index.html`;
 }
 
@@ -74,16 +110,23 @@ function entryJsonPath(collection: string, slug: string): string {
   return `${collection}/${slug}/index.json`;
 }
 
-async function ghJson(res: Response): Promise<Record<string, unknown>> {
-  return res.json().catch(() => ({}));
+/** Exported for lib/content-ops-remote-images.ts. */
+export async function ghJson(res: Response): Promise<Record<string, unknown>> {
+  // Response.json()'s return type varies by which lib provides the ambient
+  // Response type (Promise<any> under Node's, Promise<unknown> under
+  // @cloudflare/workers-types) — this file is typechecked under both
+  // (workers/mcp-remote/tsconfig.json imports it too), so the cast is
+  // needed under the stricter of the two, harmless under the other.
+  return res.json().catch(() => ({})) as Promise<Record<string, unknown>>;
 }
 
-interface FileContent {
+export interface FileContent {
   content: string;
   sha: string;
 }
 
-async function getFile(config: GitHubApiConfig, path: string, ref: string): Promise<FileContent | null> {
+/** Exported for lib/content-ops-remote-images.ts. */
+export async function getFile(config: GitHubApiConfig, path: string, ref: string): Promise<FileContent | null> {
   const res = await gh(config, repoPath(config, `/contents/${path}?ref=${encodeURIComponent(ref)}`));
   if (res.status === 404) return null;
   if (!res.ok) throw new Error(`GitHub API error fetching ${path}: HTTP ${res.status} ${JSON.stringify(await ghJson(res))}`);
@@ -91,7 +134,8 @@ async function getFile(config: GitHubApiConfig, path: string, ref: string): Prom
   return { content: b64decode(body.content), sha: body.sha };
 }
 
-function authorParams(author?: AuthorIdentity): Record<string, unknown> {
+/** Exported for lib/content-ops-remote-images.ts. */
+export function authorParams(author?: AuthorIdentity): Record<string, unknown> {
   if (!author) return {};
   const identity = { name: author.name, email: author.email };
   return { author: identity, committer: identity };
@@ -106,7 +150,7 @@ function authorParams(author?: AuthorIdentity): Record<string, unknown> {
 async function putFile(
   config: GitHubApiConfig,
   path: string,
-  content: string | Buffer,
+  content: string,
   sha: string | undefined,
   branch: string,
   message: string,
@@ -114,7 +158,7 @@ async function putFile(
 ): Promise<{ sha: string }> {
   const body = {
     message,
-    content: typeof content === 'string' ? b64encode(content) : content.toString('base64'),
+    content: b64encode(content),
     branch,
     ...(sha ? { sha } : {}),
     ...authorParams(author),
@@ -196,7 +240,8 @@ async function branchInfo(config: GitHubApiConfig, branch: string): Promise<{ au
  * Same rule as content-ops.ts::assertSlugEditable, decided from an
  * explicit `branch` parameter instead of ambient checked-out state.
  */
-async function assertSlugEditable(config: GitHubApiConfig, collection: string, slug: string, branch: string): Promise<void> {
+/** Exported for lib/content-ops-remote-images.ts. */
+export async function assertSlugEditable(config: GitHubApiConfig, collection: string, slug: string, branch: string): Promise<void> {
   const draft = draftBranchName(collection, slug);
   if (branch === draft) return;
   const exists = await branchExists(config, draft);
@@ -366,36 +411,6 @@ export async function deletePost(
     if (entry.type !== 'file' || entry.name === 'index.html' || entry.name === 'index.json') continue;
     await deleteFile(config, entry.path, entry.sha, branch, `delete post: ${slug}`, author);
   }
-}
-
-export async function addImage(
-  config: GitHubApiConfig,
-  slug: string,
-  filename: string,
-  data: Buffer,
-  author?: AuthorIdentity,
-  collection = 'blog',
-  branch = 'main',
-): Promise<{ filename: string; width: number; height: number; bytes: number }> {
-  assertValidSlug(slug);
-  const existing = await getFile(config, entryHtmlPath(collection, slug), branch);
-  if (!existing) throw new PostNotFoundError(`No post with slug "${slug}" to attach an image to`);
-  await assertSlugEditable(config, collection, slug, branch);
-
-  const { normalized, width, height } = await processImageUpload(filename, data);
-  const imagePath = `${collection}/${slug}/${filename}`;
-  const current = await getFile(config, imagePath, branch);
-  await putFile(
-    config,
-    imagePath,
-    normalized,
-    current?.sha,
-    branch,
-    `${current ? 'update' : 'add'} image: ${imagePath}`,
-    author,
-  );
-
-  return { filename, width, height, bytes: normalized.length };
 }
 
 export async function createDraftBranch(config: GitHubApiConfig, slug: string, collection = 'blog'): Promise<string> {

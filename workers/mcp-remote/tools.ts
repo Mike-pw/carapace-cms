@@ -1,0 +1,230 @@
+import { z } from 'zod';
+import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import type { RequestHandlerExtra } from '@modelcontextprotocol/sdk/shared/protocol.js';
+import type { ServerRequest, ServerNotification } from '@modelcontextprotocol/sdk/types.js';
+import {
+  listPosts,
+  readPost,
+  createPost,
+  editPost,
+  deletePost,
+  createDraftBranch,
+  abandonDraft,
+  publish,
+  preview,
+  type GitHubApiConfig,
+} from '../../lib/content-ops-remote.ts';
+import type { AuthorIdentity, PublishMode } from '../../lib/content-ops.ts';
+
+/**
+ * The remote twin of mcp-server/tools.ts, backed by lib/content-ops-remote.ts
+ * (the GitHub-API implementation) instead of lib/content-ops.ts (local git
+ * CLI) — Workers have no filesystem or git binary to shell out to. No
+ * withLock() here unlike the local server: there's no single long-lived
+ * process to hold an in-memory lock across, and none is needed — the
+ * Contents/Merges API's own compare-and-swap semantics are the entire
+ * concurrency story (see content-ops-remote.ts's own module docstring,
+ * validated against a real repo before this was written).
+ *
+ * Named imports deliberately, not `import * as contentOps` — esbuild can
+ * only tree-shake unused exports (and their transitive dependencies) when
+ * imports are named. This matters concretely: content-ops-remote.ts's
+ * `addImage` pulls in lib/content-validation.ts's `processImageUpload`,
+ * which imports `sharp` (a native binary addon) — genuinely incompatible
+ * with a Worker's runtime, not just heavy. Not importing `addImage` here
+ * at all (see the upload_image gap below) plus named-only imports is what
+ * keeps `sharp` out of this Worker's bundle; verified live via
+ * `wrangler dev`, which hard-fails the build if it isn't (caught exactly
+ * that way, not by inspection — a `import *` here originally passed
+ * typecheck cleanly and only failed at actual bundle time).
+ *
+ * Deliberately a smaller tool surface than the local server, not a silent
+ * gap:
+ * - **upload_image is omitted entirely** — sharp cannot run in a Worker
+ *   under any configuration, same constraint the Preview Worker already
+ *   documents for its own image handling. A Workers-compatible upload path
+ *   (format/size validation without sharp's resize/dimension-extraction)
+ *   is a real, separate piece of work, not attempted here speculatively.
+ * - content-ops-remote.ts doesn't yet have deployStatus/revalidate wired
+ *   to this Worker's env (those two are pure fetch calls, no git
+ *   involved, and could be added).
+ * - diff/rollback/log aren't available — they need git history, which the
+ *   Contents API can't cheaply give you.
+ * - listPosts here doesn't return editorial status yet — the local
+ *   version's git/PR-derived status logic (spec item 10) hasn't been
+ *   ported to the remote implementation.
+ * - publish(mode: 'pr') isn't implemented on the remote side yet.
+ *
+ * Each is a real, named follow-up, not forgotten.
+ */
+
+type Extra = RequestHandlerExtra<ServerRequest, ServerNotification>;
+
+function authorFrom(extra: Extra): AuthorIdentity | undefined {
+  const info = extra.authInfo?.extra;
+  if (info && typeof info.name === 'string' && typeof info.email === 'string') {
+    return { name: info.name, email: info.email };
+  }
+  return undefined;
+}
+
+function ok(data: unknown) {
+  return { content: [{ type: 'text' as const, text: JSON.stringify(data, null, 2) }] };
+}
+
+function toolError(e: unknown) {
+  return { content: [{ type: 'text' as const, text: e instanceof Error ? e.message : String(e) }], isError: true };
+}
+
+export interface ToolDef {
+  name: string;
+  description: string;
+  inputSchema?: z.ZodRawShape;
+  handler: (config: GitHubApiConfig, args: any, extra: Extra) => Promise<{ content: { type: 'text'; text: string }[]; isError?: boolean }>;
+}
+
+export const toolDefs: ToolDef[] = [
+  {
+    name: 'list_posts',
+    description: 'List posts from the content repo',
+    inputSchema: { collection: z.string().optional() },
+    handler: async (config, { collection }) => {
+      try {
+        return ok(await listPosts(config, collection ?? 'blog'));
+      } catch (e) {
+        return toolError(e);
+      }
+    },
+  },
+  {
+    name: 'read_post',
+    description: "Read a post's content and frontmatter",
+    inputSchema: { slug: z.string(), collection: z.string().optional() },
+    handler: async (config, { slug, collection }) => {
+      try {
+        return ok(await readPost(config, slug, collection ?? 'blog'));
+      } catch (e) {
+        return toolError(e);
+      }
+    },
+  },
+  {
+    name: 'create_post',
+    description: 'Create a new post (allowlist-validated), commit it to the content repo',
+    inputSchema: {
+      slug: z.string(),
+      html: z.string(),
+      title: z.string(),
+      date: z.string(),
+      draft: z.boolean().optional(),
+      tags: z.array(z.string()).optional(),
+      collection: z.string().optional(),
+    },
+    handler: async (config, { slug, html, title, date, draft, tags, collection }, extra) => {
+      try {
+        await createPost(config, slug, html, { title, date, draft, tags }, authorFrom(extra), collection ?? 'blog');
+        return ok({ created: slug });
+      } catch (e) {
+        return toolError(e);
+      }
+    },
+  },
+  {
+    name: 'edit_post',
+    description: 'Update content/frontmatter of an existing post (allowlist-validated), commit the change',
+    inputSchema: {
+      slug: z.string(),
+      html: z.string().optional(),
+      title: z.string().optional(),
+      date: z.string().optional(),
+      draft: z.boolean().optional(),
+      tags: z.array(z.string()).optional(),
+      collection: z.string().optional(),
+    },
+    handler: async (config, { slug, html, title, date, draft, tags, collection }, extra) => {
+      try {
+        await editPost(config, slug, { html, frontmatter: { title, date, draft, tags } }, authorFrom(extra), collection ?? 'blog');
+        return ok({ edited: slug });
+      } catch (e) {
+        return toolError(e);
+      }
+    },
+  },
+  {
+    name: 'delete_post',
+    description: 'Remove a post, commit the deletion',
+    inputSchema: { slug: z.string(), collection: z.string().optional() },
+    handler: async (config, { slug, collection }, extra) => {
+      try {
+        await deletePost(config, slug, authorFrom(extra), collection ?? 'blog');
+        return ok({ deleted: slug });
+      } catch (e) {
+        return toolError(e);
+      }
+    },
+  },
+  {
+    name: 'create_branch',
+    description: "Start the draft branch for a post. Fails if another draft is already checked out for this slug.",
+    inputSchema: { slug: z.string(), collection: z.string().optional() },
+    handler: async (config, { slug, collection }) => {
+      try {
+        const branch = await createDraftBranch(config, slug, collection ?? 'blog');
+        return ok({ branch });
+      } catch (e) {
+        return toolError(e);
+      }
+    },
+  },
+  {
+    name: 'abandon_draft',
+    description: "Discard a post's draft branch without publishing, releasing the lock on it",
+    inputSchema: { slug: z.string(), collection: z.string().optional() },
+    handler: async (config, { slug, collection }) => {
+      try {
+        await abandonDraft(config, slug, collection ?? 'blog');
+        return ok({ abandoned: slug });
+      } catch (e) {
+        return toolError(e);
+      }
+    },
+  },
+  {
+    name: 'publish',
+    description:
+      "Merge a post's draft branch into main and trigger a rebuild. PUBLISH_MODE=pr is not yet supported on this remote server — direct mode only.",
+    inputSchema: { slug: z.string(), collection: z.string().optional() },
+    handler: async (config, { slug, collection }) => {
+      try {
+        const mode: PublishMode = 'direct';
+        const result = await publish(config, slug, mode, collection ?? 'blog');
+        return ok({ published: slug, mode, ...result });
+      } catch (e) {
+        return toolError(e);
+      }
+    },
+  },
+  {
+    name: 'preview',
+    description: "Confirm a post's draft branch is pushed and get back its branch name.",
+    inputSchema: { slug: z.string(), collection: z.string().optional() },
+    handler: async (config, { slug, collection }) => {
+      try {
+        return ok(await preview(config, slug, collection ?? 'blog'));
+      } catch (e) {
+        return toolError(e);
+      }
+    },
+  },
+];
+
+/** Mirrors mcp-server/tools.ts::registerTools, minus the allowlist param — role-gating (spec item 18) applies it from the caller side once that lands. */
+export function registerTools(server: McpServer, config: GitHubApiConfig): void {
+  for (const { name, description, inputSchema, handler } of toolDefs) {
+    if (inputSchema) {
+      server.registerTool(name, { description, inputSchema }, (args, extra) => handler(config, args, extra));
+    } else {
+      server.registerTool(name, { description }, (extra) => handler(config, undefined, extra));
+    }
+  }
+}

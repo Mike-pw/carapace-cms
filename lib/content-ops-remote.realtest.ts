@@ -22,7 +22,6 @@ import {
   createPost,
   editPost,
   deletePost,
-  addImage,
   createDraftBranch,
   abandonDraft,
   publish,
@@ -30,6 +29,7 @@ import {
   MergeConflictError,
   type GitHubApiConfig,
 } from './content-ops-remote.ts';
+import { addImage } from './content-ops-remote-images.ts';
 import { PostNotFoundError, PostExistsError, PostLockedError } from './content-validation.ts';
 
 const TOKEN = process.env.GITHUB_SPIKE_TOKEN;
