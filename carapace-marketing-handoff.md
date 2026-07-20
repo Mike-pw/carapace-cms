@@ -164,17 +164,40 @@ Space Grotesk (headings) and IBM Plex Sans (body — swapped from the original I
 - **A preload hint for the single highest-value file** (body text, regular weight) shrinks the font-discovery delay that would otherwise exist before the browser even knows the font file exists.
 - **Total footprint: 6 files, 164KB.** Copy-safe claim: *"typography that's fast by construction, not fast because someone remembered to optimize it."*
 
-## Addendum 5 — Hosted draft previews: real, verified, not live yet — hold this claim until deployment lands
+## Addendum 5 — Hosted draft previews: LIVE now, safe to write as a shipped capability
 
-Worth flagging precisely so copy doesn't get ahead of reality: the Preview Worker (spec §10 item 6 — "share a live preview link before publishing") is code-complete and verified end-to-end against real content via local testing (`wrangler dev`), but **not yet deployed to a real, reachable URL**, and Cloudflare Access (the actual gate that makes "shareable with teammates, invisible to everyone else" true) isn't configured yet either. Both are manual steps outside the code. **Don't write "draft previews" as a shipped capability until those land** — accurate copy today is "built and proven, going live shortly," not "available now." I'll flag here the moment deployment + Access are actually confirmed live, same as every other addition to this document.
+**Status update, 2026-07-20: the deployment blocker this addendum originally flagged is resolved.** The Preview Worker is deployed to a real, reachable URL, gated by a real Cloudflare Access policy, and verified end-to-end against actual infrastructure — a real draft, pushed to its own branch, rendered correctly for an authenticated request and correctly bounced to a login page for a logged-out one. **Safe to write "draft previews" as a shipped, present-tense capability now** — "share a live preview link before publishing" is true today, not "coming soon."
 
-## Addendum 6 — Scheduled publishing: same status, same caveat, same coming copy
+## Addendum 6 — Scheduled publishing: also LIVE now, same status update
 
-Scheduled publishing (spec §10 item 7 — "a post dated tomorrow 9am is live tomorrow 9am with no human action") is now in the same state as draft previews: **fully built and verified against the real APIs, awaiting the same one-time deployment step.** Both verified paths: a future-dated post is genuinely invisible in a real production build (not in the page list, sitemap, RSS, or as its own URL — the page literally isn't generated, there's nothing to "hide"), and the hourly checker correctly detected a real post whose time had arrived and triggered a rebuild — while correctly doing nothing when nothing was due.
+**Also resolved as of 2026-07-20**, same shared deployment blocker as Addendum 5 (they did in fact go live together, as predicted below). The Scheduler Worker is deployed and its first real cron tick has been confirmed to have actually fired (verified via Cloudflare's own invocation analytics, not just "the dashboard says deployed"). Both verified paths hold in production: a future-dated post is genuinely invisible in the real build, and the hourly checker correctly rebuilds when — and only when — something has actually become due.
 
-Copy-relevant mechanics, all true of the design (present tense once deployed):
+Copy-relevant mechanics, all now true in present tense, safe to write as shipped:
 - **Write now, publish later, no human in the loop.** Date a post in the future and it stays off the site until its time arrives — then goes live within the hour, automatically.
 - **No wasted builds.** The checker only triggers a rebuild when a post has actually become due — it never rebuilds on a timer for its own sake. (Genuinely relevant to the "free tier covers it" story: build quota isn't burned by scheduling.)
 - **No scheduling database.** "What's scheduled" is just the post's own date field in git, same as everything else — there is no separate queue to manage, inspect, or fall out of sync.
 
-Same claim discipline as Addendum 5: "built and proven" today, "available" only once deployment lands — one shared deployment blocker covers both (an API-token permission), so they'll likely go live together. Will flag here when they do.
+## Addendum 7 — Editorial states: "what's waiting for review?" is now a real, live answer
+
+Shipped and verified against a real GitHub PR, safe to write as present-tense. Every post now carries a real status — drafting, in review, changes requested, published, or archived — read live from git/PR state, not stored anywhere that could drift out of sync with reality.
+
+Copy-relevant framing:
+- **The status can't lie, because it isn't a status field.** There's no "mark as published" checkbox to forget to click, no database row that can disagree with what's actually true. A post shows "in review" because there's a real, open pull request against it — the moment that PR merges or closes, the status changes itself, with no one having to remember to update anything.
+- **Answers "what's waiting for review?" in one question**, not a manual audit across branches and PRs — genuinely useful the moment more than one thing is in flight at once, which is exactly when a stored-status system usually starts drifting from reality in other tools.
+
+## Addendum 8 — Full-text search: shipped, live, zero third-party anything
+
+Site search went live via [Pagefind](https://pagefind.app/) — a static search index generated at build time, with no database, no third-party search service, and no runtime infrastructure of any kind.
+
+Copy-relevant framing, all checked against the real shipped implementation:
+- **Search that doesn't phone home.** No third-party search API, no analytics vendor riding along with the search box, nothing about a visitor's search query ever leaves the site's own origin. Consistent with the site's broader stance (self-hosted fonts, no third-party scripts anywhere) rather than a special case carved out for search.
+- **Instant, because there's no server round-trip to wait on.** The entire index is static files served from the same static host as everything else — there's no search backend to be slow, rate-limited, or down.
+- **Free at any traffic volume**, for the same reason: search cost doesn't scale with visitors or queries, because there's no per-query compute happening anywhere.
+
+**One real caveat worth knowing, not copy material:** getting this actually working in production surfaced two genuinely tricky browser-security bugs (both documented in `carapace-dev-blog.md` and `carapace-spec.md` §10 item 8) — the site's strict Content-Security-Policy needed two specific, narrow exceptions (`'wasm-unsafe-eval'` for Pagefind's WebAssembly runtime, `connect-src 'self'` for its background search worker) before search would actually function in a real browser, despite working perfectly in every local test along the way. Not something to write about externally, but worth knowing if search ever mysteriously stops working after a future security-header change — check those two CSP directives first.
+
+## Addendum 9 — Top nav, About page, and a real FAQ capability — action needed from marketing
+
+The site now has a real top nav (Blog / Docs / About) and an About page, both live. **The About page's copy is explicitly placeholder** — a couple of generic paragraphs and three placeholder FAQ items, written only to prove the layout and the FAQ schema work, not intended to ship as final copy.
+
+**Action needed:** write the real About page copy, and — this was an explicit ask — a real FAQ section with genuine, useful questions (pricing/cost model, self-hosting requirements, how content editing actually works day to day, how this compares to a traditional headless CMS, whatever else visitors are likely to actually ask). The technical capability is already built and ready: `faqJsonLd()` in `site/structured-data.ts` takes a plain list of `{ question, answer }` pairs and produces correct schema.org `FAQPage`/`Question`/`Answer` JSON-LD, which is what makes FAQ rich results eligible in Google search — the About page (`site/templates/about.ts`) already wires it in as the reference example. **Whatever replaces the placeholder FAQ items must go through this same function**, not a hand-written `<script type="application/ld+json">` block, so the markup stays correct and CSP-hash-pinned automatically the same way every other structured-data block on the site already is.
