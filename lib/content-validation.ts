@@ -1,24 +1,27 @@
 import { sanitizeHtml, findImagesWithoutAlt } from './sanitize.ts';
 import type { EntryFrontmatter } from './posts.ts';
-import sharp from 'sharp';
 
 /**
- * Pure, transport-agnostic validation and image processing — no git, no
- * filesystem, no HTTP. Shared between lib/content-ops.ts (local git CLI)
- * and lib/content-ops-remote.ts (GitHub API) so there is exactly one copy
- * of every content-safety rule, never two that can silently drift apart.
+ * Pure, transport-agnostic validation — no git, no filesystem, no HTTP, no
+ * sharp. Shared between lib/content-ops.ts (local git CLI) and
+ * lib/content-ops-remote.ts (GitHub API) so there is exactly one copy of
+ * every content-safety rule, never two that can silently drift apart.
+ *
+ * Image validation (`processImageUpload`) deliberately lives in a
+ * separate file, lib/image-validation.ts, not here — it needs `sharp`, a
+ * native binary addon that can't run in a Cloudflare Worker under any
+ * configuration. Keeping this file sharp-free means anything that needs
+ * *only* the sharp-free checks (assertValidSlug/Html/Frontmatter) — like
+ * content-ops-remote.ts, imported by the Worker-hosted remote MCP server,
+ * spec §10 item 17 — doesn't drag sharp into its bundle just because it's
+ * in the same file. Confirmed necessary, not theoretical: a real
+ * `wrangler dev` build failed on exactly this before the split, even
+ * though nothing in that Worker's own code path used image upload at
+ * all — a single unconditional top-level `import sharp` was enough on
+ * its own, regardless of which of this file's other exports were used.
  */
 
 export const SLUG_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/;
-
-// Lowercase-only (matches SLUG_PATTERN's convention, avoids case-sensitivity
-// drift between a case-insensitive local FS and case-sensitive CI/deploy).
-// No .gif (sharp silently flattens animated GIFs to one frame — a surprising
-// bug, not a feature worth building around yet) and no .svg (vector, a
-// different problem, separate future scope).
-export const IMAGE_FILENAME_PATTERN = /^[a-z0-9][a-z0-9._-]*\.(png|jpe?g|webp)$/;
-
-const MAX_IMAGE_BYTES = 10 * 1024 * 1024; // matches mcp-server/index.ts's json body limit sizing
 
 export class ContentValidationError extends Error {}
 export class PostNotFoundError extends Error {}
@@ -57,55 +60,3 @@ export function assertValidFrontmatter(frontmatter: EntryFrontmatter): void {
   }
 }
 
-export function assertValidImageFilename(filename: string): void {
-  // Belt-and-suspenders: the pattern below already can't match a `/`, but a
-  // literal `..`/`\` check costs nothing and matches the paranoia level
-  // assertValidSlug already applies to path-derived input.
-  if (filename.includes('/') || filename.includes('\\') || filename.includes('..')) {
-    throw new ContentValidationError(`Invalid image filename "${filename}" — must not contain path separators`);
-  }
-  if (!IMAGE_FILENAME_PATTERN.test(filename)) {
-    throw new ContentValidationError(
-      `Invalid image filename "${filename}" — must be lowercase alphanumeric (with . _ -) and end in .png, .jpg, .jpeg, or .webp`,
-    );
-  }
-}
-
-/**
- * Decodes, validates, and re-encodes an uploaded image — extracted from
- * content-ops.ts::addImage so both the local and remote implementations
- * share one copy: rejects non-image or extension-mismatched bytes,
- * strips EXIF/GPS metadata (a real privacy leak otherwise, permanently
- * in git history), and normalizes orientation. Pure transform, no I/O.
- */
-export async function processImageUpload(
-  filename: string,
-  data: Buffer,
-): Promise<{ normalized: Buffer; width: number; height: number }> {
-  assertValidImageFilename(filename);
-  if (data.byteLength > MAX_IMAGE_BYTES) {
-    throw new ContentValidationError(`Image is ${data.byteLength} bytes, over the ${MAX_IMAGE_BYTES}-byte limit`);
-  }
-
-  const ext = filename.slice(filename.lastIndexOf('.') + 1).toLowerCase();
-  const expectedFormat = ext === 'png' ? 'png' : ext === 'webp' ? 'webp' : 'jpeg';
-
-  let decodedFormat: string | undefined;
-  let normalized: Buffer;
-  try {
-    decodedFormat = (await sharp(data, { limitInputPixels: 268402689 }).metadata()).format;
-    // .rotate() with no args auto-orients from EXIF before re-encoding —
-    // dimensions can change for a 90/270-degree-rotated source, so intrinsic
-    // width/height are read back from the normalized buffer below, not here.
-    normalized = await sharp(data, { limitInputPixels: 268402689 }).rotate().toBuffer();
-  } catch (e) {
-    throw new ContentValidationError(`"${filename}" is not a valid image: ${e instanceof Error ? e.message : e}`);
-  }
-  if (decodedFormat !== expectedFormat) {
-    throw new ContentValidationError(
-      `"${filename}" claims to be ${expectedFormat} but the bytes decode as ${decodedFormat}`,
-    );
-  }
-  const { width, height } = await sharp(normalized).metadata();
-  return { normalized, width: width!, height: height! };
-}

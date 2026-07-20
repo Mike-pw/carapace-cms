@@ -4,20 +4,21 @@ import { execFileSync } from 'node:child_process';
 import type { PostFrontmatter } from './posts.ts';
 import { contentRepoDir, entryDir, entryHtmlPath, entryJsonPath } from './content-paths.ts';
 import {
-  IMAGE_FILENAME_PATTERN,
   assertValidSlug,
   assertValidHtml,
   assertValidFrontmatter,
-  processImageUpload,
   ContentValidationError,
   PostNotFoundError,
   PostExistsError,
   PostLockedError,
 } from './content-validation.ts';
+import { IMAGE_FILENAME_PATTERN, processImageUpload } from './image-validation.ts';
 
 // Re-exported so existing importers (lib/content-ops.test.ts,
 // scripts/content-cli.ts) don't need to change where they import these
-// from — the actual definitions now live in content-validation.ts,
+// from — the actual definitions live in content-validation.ts and
+// image-validation.ts (split in two so Worker-bound consumers of the
+// former never bundle sharp just because it's used by the latter),
 // shared with content-ops-remote.ts.
 export { IMAGE_FILENAME_PATTERN, ContentValidationError, PostNotFoundError, PostExistsError, PostLockedError };
 

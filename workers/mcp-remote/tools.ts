@@ -28,15 +28,17 @@ import type { AuthorIdentity, PublishMode } from '../../lib/content-ops.ts';
  *
  * Named imports deliberately, not `import * as contentOps` — esbuild can
  * only tree-shake unused exports (and their transitive dependencies) when
- * imports are named. This matters concretely: content-ops-remote.ts's
- * `addImage` pulls in lib/content-validation.ts's `processImageUpload`,
- * which imports `sharp` (a native binary addon) — genuinely incompatible
- * with a Worker's runtime, not just heavy. Not importing `addImage` here
- * at all (see the upload_image gap below) plus named-only imports is what
- * keeps `sharp` out of this Worker's bundle; verified live via
- * `wrangler dev`, which hard-fails the build if it isn't (caught exactly
- * that way, not by inspection — a `import *` here originally passed
- * typecheck cleanly and only failed at actual bundle time).
+ * imports are named. This matters concretely: `addImage` (deliberately
+ * not imported here — see the upload_image gap below) lives in
+ * lib/content-ops-remote-images.ts specifically because it needs
+ * lib/image-validation.ts's `processImageUpload`, which imports `sharp`
+ * (a native binary addon) — genuinely incompatible with a Worker's
+ * runtime, not just heavy. Not importing addImage plus named-only
+ * imports elsewhere is what keeps `sharp` (and, separately, jsdom — see
+ * lib/sanitize.ts's own history) out of this Worker's bundle; verified
+ * live via `wrangler dev`, which hard-fails the build if either sneaks
+ * back in (caught exactly that way more than once while building this,
+ * not by inspection — passing typecheck was never sufficient evidence).
  *
  * Deliberately a smaller tool surface than the local server, not a silent
  * gap:

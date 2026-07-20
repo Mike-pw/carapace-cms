@@ -21,10 +21,13 @@ import type { Post, PostFrontmatter } from '../../lib/posts.ts';
  * write access to the private content repo, at which point someone has
  * far more dangerous capabilities than an XSS in a preview page.
  * Production's own render-time re-sanitize (lib/posts.ts) is completely
- * unaffected either way; this is a preview-surface-only call. The real
- * blocker this sidesteps: lib/sanitize.ts's DOMPurify-via-jsdom is
- * Node-only (confirmed — see carapace-spec.md), so it couldn't run here
- * regardless.
+ * unaffected either way; this is a preview-surface-only call. Originally
+ * this was also the only option: lib/sanitize.ts's DOMPurify-via-jsdom
+ * was Node-only and couldn't run in a Worker at all. That's no longer
+ * true (sanitize.ts moved to sanitize-html, spec §10 item 17) — this
+ * Worker *could* re-sanitize now if it ever needed to — but the original
+ * reasoning above still holds on its own merits, so it deliberately still
+ * doesn't.
  */
 
 export interface DraftFetchConfig {

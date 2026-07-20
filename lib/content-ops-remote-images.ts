@@ -1,4 +1,5 @@
-import { assertValidSlug, processImageUpload, PostNotFoundError } from './content-validation.ts';
+import { assertValidSlug, PostNotFoundError } from './content-validation.ts';
+import { processImageUpload } from './image-validation.ts';
 import {
   entryHtmlPath,
   getFile,

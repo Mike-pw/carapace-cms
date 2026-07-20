@@ -1,8 +1,25 @@
-import createDOMPurify from 'dompurify';
-import { JSDOM } from 'jsdom';
+import sanitizeHtmlLib from 'sanitize-html';
+import type { IOptions, AllowedAttribute } from 'sanitize-html';
 
-const { window } = new JSDOM('');
-const purify = createDOMPurify(window);
+/**
+ * sanitize-html instead of DOMPurify+jsdom (as of 2026-07-20) — the same
+ * allowlist, same behavior, but this one runs in a Cloudflare Worker.
+ * jsdom is Node-only; a Worker-hosted remote MCP server (spec §10 item
+ * 17) needs to run this exact sanitizer at write time, since it's the
+ * actual allowlist-enforcement point for create_post/edit_post there,
+ * same as it is locally — "trust write-time sanitization" only works if
+ * write-time sanitization can actually run wherever writes happen.
+ * Verified directly in a real Worker (wrangler dev, not just typechecked)
+ * before this replaced the DOMPurify implementation, and against this
+ * file's own pre-existing test suite (lib/sanitize.test.ts, unchanged) to
+ * confirm identical behavior — same allowed tags, same per-tag class/
+ * attribute-value enumeration, same URI scheme restriction, same stripped
+ * content for every disallowed case already covered there. A real bonus,
+ * not just a portability fix: sanitize-html's `allowedClasses` and typed
+ * `{ name, values }` attribute entries express the enumerated-value
+ * vocabularies (spec §5.2) declaratively — no custom hook needed, unlike
+ * the DOMPurify version this replaced.
+ */
 
 export const ALLOWED_TAGS = [
   'p', 'h1', 'h2', 'h3', 'h4', 'strong', 'em', 'a',
@@ -10,9 +27,6 @@ export const ALLOWED_TAGS = [
   'table', 'thead', 'tbody', 'tr', 'th', 'td',
 ] as const;
 
-// class and scope are here so DOMPurify considers them at all — the
-// uponSanitizeAttribute hook below is what actually restricts class to
-// code/pre/blockquote + an enumerated value, and scope to th + col/row.
 export const ALLOWED_ATTR = ['href', 'src', 'alt', 'class', 'scope'] as const;
 
 // The first purpose-built growth step named in the spec (§5.2): `class` is
@@ -45,49 +59,91 @@ export const ALLOWED_CALLOUT_CLASSES = [
   'callout-success',
 ] as const;
 
-// Allow only http(s):// URLs or schemeless (relative) URLs; reject javascript:,
-// data:, mailto:, vbscript:, etc. This is DOMPurify's documented ALLOWED_URI_REGEXP
-// customization point, narrowed from its own default regex.
-const SAFE_URI_REGEXP = /^(?:(?:https?):|[^a-z]|[a-z+.-]+(?:[^a-z+.-:]|$))/i;
+const allowedAttributes: Record<string, AllowedAttribute[]> = {
+  a: ['href'],
+  img: ['src', 'alt'],
+  code: ['class'],
+  pre: ['class'],
+  blockquote: ['class'],
+  th: ['scope'],
+};
 
-purify.addHook('uponSanitizeAttribute', (node, data) => {
-  const tag = node.tagName.toLowerCase();
+const allowedClasses: Record<string, string[]> = {
+  code: [...ALLOWED_CODE_LANGUAGE_CLASSES],
+  pre: [...ALLOWED_CODE_LANGUAGE_CLASSES],
+  blockquote: [...ALLOWED_CALLOUT_CLASSES],
+};
 
-  if (data.attrName === 'class') {
-    data.keepAttr =
-      ((tag === 'code' || tag === 'pre') &&
-        (ALLOWED_CODE_LANGUAGE_CLASSES as readonly string[]).includes(data.attrValue)) ||
-      (tag === 'blockquote' && (ALLOWED_CALLOUT_CLASSES as readonly string[]).includes(data.attrValue));
-    return;
-  }
+const ALLOWED_SCOPE_VALUES = ['col', 'row'];
 
-  // Table vocabulary addition (spec §12): scope is only meaningful on th,
-  // and only as col/row — same enumerated-value pattern as the class
-  // vocabularies above, not a free-form attribute.
-  if (data.attrName === 'scope') {
-    data.keepAttr = tag === 'th' && (data.attrValue === 'col' || data.attrValue === 'row');
-  }
-});
+const SANITIZE_OPTIONS: IOptions = {
+  allowedTags: [...ALLOWED_TAGS],
+  allowedAttributes,
+  allowedClasses,
+  // Only http(s); relative/schemeless URLs (no "scheme:" prefix at all)
+  // aren't scheme-restricted in the first place, so they pass through
+  // without needing a separate allowance. Blocks javascript:, data:,
+  // mailto:, vbscript:, etc. — same intent as the DOMPurify version's
+  // custom ALLOWED_URI_REGEXP, expressed as this library's own
+  // purpose-built option instead of a hand-rolled regex.
+  allowedSchemes: ['http', 'https'],
+  allowedSchemesAppliedToAttributes: ['href', 'src'],
+  allowProtocolRelative: false,
+  // scope's enumerated-value restriction (spec §12: only meaningful on th,
+  // only as col/row) is enforced by hand here rather than via
+  // allowedAttributes' built-in `{ name, values }` form — a real bug in
+  // that feature (verified by reading sanitize-html's own source, not
+  // guessed): it clears a disallowed value but only deletes the attribute
+  // if it was *already* empty before the value check ran, so a rejected
+  // value like "bogus" ends up rendered as a bare `scope` rather than
+  // removed. transformTags gives full manual control instead.
+  transformTags: {
+    th: (tagName, attribs) => {
+      if (attribs.scope !== undefined && !ALLOWED_SCOPE_VALUES.includes(attribs.scope)) {
+        const rest = Object.fromEntries(Object.entries(attribs).filter(([key]) => key !== 'scope'));
+        return { tagName, attribs: rest };
+      }
+      return { tagName, attribs };
+    },
+  },
+};
+
+// sanitize-html's serializer only supports two output modes for a tag —
+// self-closing with a trailing slash (<img ... />) or a full open/close
+// pair — with no third "HTML5 void element, no slash" option, unlike
+// DOMPurify's default output. Purely cosmetic (both are valid HTML5), but
+// this project's existing published content and tests both expect the
+// no-slash form, so it's normalized here rather than changing what every
+// future sanitize pass produces. Anchored to the <img> tag specifically,
+// not a blanket string replace — verified safe against the one real edge
+// case that mattered (literal "/>" text inside a <pre> block, which the
+// sanitizer already HTML-entity-escapes before this ever runs, so it
+// can't collide with this regex).
+function normalizeSelfClosingTags(html: string): string {
+  return html.replace(/(<img\b[^>]*?)\s*\/>/g, '$1>');
+}
 
 export function sanitizeHtml(dirty: string): string {
-  return purify.sanitize(dirty, {
-    ALLOWED_TAGS: [...ALLOWED_TAGS],
-    ALLOWED_ATTR: [...ALLOWED_ATTR],
-    ALLOW_DATA_ATTR: false,
-    ALLOWED_URI_REGEXP: SAFE_URI_REGEXP,
-  });
+  return normalizeSelfClosingTags(sanitizeHtmlLib(dirty, SANITIZE_OPTIONS));
 }
 
 /**
- * alt is allowed on <img> but DOMPurify's allowlist has no concept of a
- * *required* attribute — this is a separate check, not a sanitizer rule.
- * Returns the src of every image missing non-empty alt text (empty array
- * if none) rather than throwing, so the caller (lib/content-ops.ts, which
- * owns ContentValidationError) decides how to report it.
+ * alt is allowed on <img> but the sanitizer's allowlist has no concept of
+ * a *required* attribute — this is a separate check, not a sanitizer
+ * rule. Reuses the sanitizer's own parse pass (onOpenTag fires as the
+ * real underlying parser encounters each tag) rather than a second,
+ * separate HTML parse — one parsing mechanism, not two. Returns the src
+ * of every image missing non-empty alt text (empty array if none) rather
+ * than throwing, so the caller (lib/content-ops.ts, which owns
+ * ContentValidationError) decides how to report it.
  */
 export function findImagesWithoutAlt(html: string): string[] {
-  const dom = new JSDOM(`<!doctype html><body>${html}</body>`);
-  return Array.from(dom.window.document.querySelectorAll('img'))
-    .filter((img) => !img.getAttribute('alt')?.trim())
-    .map((img) => img.getAttribute('src') ?? '(missing src)');
+  const missing: string[] = [];
+  sanitizeHtmlLib(html, {
+    ...SANITIZE_OPTIONS,
+    onOpenTag: (name, attribs) => {
+      if (name === 'img' && !attribs.alt?.trim()) missing.push(attribs.src ?? '(missing src)');
+    },
+  });
+  return missing;
 }
