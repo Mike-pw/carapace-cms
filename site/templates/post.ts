@@ -39,12 +39,20 @@ ${related
 </nav>`
       : '';
 
+  // Surfaces the pillar as a real link (spec §10 item 11) rather than an
+  // invisible frontmatter field — otherwise the pillar page built from it
+  // (site/build.ts) has no inbound link from anywhere on the site.
+  const pillarHtml = post.pillar
+    ? `<p class="post-pillar">Pillar: <a href="/blog/pillar/${escapeHtml(post.pillar)}/">${escapeHtml(post.pillar)}</a></p>`
+    : '';
+
   // post.html is already sanitized by lib/posts.ts and injected raw — the
   // one place in this file that intentionally does NOT go through
   // escapeHtml(). Everything else here is plain text and must be escaped.
   const body = `<article class="post" id="main-content" data-pagefind-body>
 <h1>${escapeHtml(post.title)}</h1>
 <time datetime="${escapeHtml(post.date)}">${escapeHtml(post.date)}</time>
+${pillarHtml}
 ${post.html}
 ${relatedHtml}
 </article>`;

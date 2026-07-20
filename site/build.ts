@@ -3,6 +3,7 @@ import path from 'node:path';
 import * as pagefind from 'pagefind';
 import { getAllPosts, getRelatedPosts } from '../lib/posts.ts';
 import { renderHome } from './templates/home.ts';
+import { renderPillarPage } from './templates/pillar.ts';
 import { renderAbout } from './templates/about.ts';
 import { renderPost } from './templates/post.ts';
 import { renderNotFound } from './templates/notfound.ts';
@@ -133,6 +134,19 @@ export async function build(): Promise<void> {
     if (rendered.jsonLdContents.length > 0) {
       pageHashes.push({ path: `${distUrlPrefix}/`, hashes: rendered.jsonLdContents.map(scriptHash) });
     }
+  }
+
+  // Pillar cluster pages (spec §10 item 11, done-criterion: "a pillar page
+  // lists its cluster via query"). Filters the already-loaded `posts`
+  // array directly rather than calling getPostsByPillar/getAllPillars
+  // (both correct, but each re-reads and re-sanitizes the whole
+  // collection from disk — real cost this build already paid once above).
+  const pillars = [...new Set(posts.map((p) => p.pillar).filter((p): p is string => !!p))].sort();
+  for (const pillar of pillars) {
+    const pillarPosts = posts.filter((p) => p.pillar === pillar);
+    const distUrlPrefix = `/blog/pillar/${pillar}`;
+    const canonicalUrl = `${SITE_URL}${distUrlPrefix}/`;
+    write(`blog/pillar/${pillar}/index.html`, renderPillarPage(pillar, pillarPosts, canonicalUrl).html);
   }
 
   // Human-authored docs entries — same collection-generic content-ops

@@ -80,14 +80,17 @@ export const toolDefs: ToolDef[] = [
       draft: z.boolean().optional(),
       tags: z.array(z.string()).optional(),
       collection: z.string().optional(),
+      pillar: z.string().optional().describe('Blog only — which content cluster this post belongs to (spec §10 item 11). No default; a real editorial decision, not guessed.'),
+      order: z.number().optional().describe('Docs only — sidebar/next-previous position within its section.'),
+      section: z.string().optional().describe('Docs only — sidebar grouping.'),
     },
-    handler: async ({ slug, html, title, date, draft, tags, collection }, extra) => {
+    handler: async ({ slug, html, title, date, draft, tags, collection, pillar, order, section }, extra) => {
       try {
         await withLock(() =>
           contentOps.createPost(
             slug,
             html,
-            { title, date, draft, tags },
+            { title, date, draft, tags, pillar, order, section },
             authorFrom(extra),
             collection ?? 'blog',
           ),
@@ -109,13 +112,16 @@ export const toolDefs: ToolDef[] = [
       draft: z.boolean().optional(),
       tags: z.array(z.string()).optional(),
       collection: z.string().optional(),
+      pillar: z.string().optional().describe('Blog only — which content cluster this post belongs to (spec §10 item 11).'),
+      order: z.number().optional().describe('Docs only — sidebar/next-previous position within its section.'),
+      section: z.string().optional().describe('Docs only — sidebar grouping.'),
     },
-    handler: async ({ slug, html, title, date, draft, tags, collection }, extra) => {
+    handler: async ({ slug, html, title, date, draft, tags, collection, pillar, order, section }, extra) => {
       try {
         await withLock(() =>
           contentOps.editPost(
             slug,
-            { html, frontmatter: { title, date, draft, tags } },
+            { html, frontmatter: { title, date, draft, tags, pillar, order, section } },
             authorFrom(extra),
             collection ?? 'blog',
           ),

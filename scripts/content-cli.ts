@@ -42,6 +42,11 @@ function frontmatterFromFlags(flags: Record<string, string>): Partial<PostFrontm
   if (flags.draft !== undefined) frontmatter.draft = flags.draft === 'true';
   if (flags.archived !== undefined) frontmatter.archived = flags.archived === 'true';
   if (flags.tags !== undefined) frontmatter.tags = flags.tags.split(',');
+  if (flags.pillar !== undefined) frontmatter.pillar = flags.pillar;
+  if (flags.source !== undefined) frontmatter.source = flags.source;
+  if (flags.docsVersion !== undefined) frontmatter.docs_version = flags.docsVersion;
+  if (flags.order !== undefined) frontmatter.order = Number(flags.order);
+  if (flags.section !== undefined) frontmatter.section = flags.section;
   return frontmatter;
 }
 

@@ -121,10 +121,20 @@ export const toolDefs: ToolDef[] = [
       draft: z.boolean().optional(),
       tags: z.array(z.string()).optional(),
       collection: z.string().optional(),
+      pillar: z.string().optional().describe('Blog only — which content cluster this post belongs to (spec §10 item 11). No default; a real editorial decision, not guessed.'),
+      order: z.number().optional().describe('Docs only — sidebar/next-previous position within its section.'),
+      section: z.string().optional().describe('Docs only — sidebar grouping.'),
     },
-    handler: async (config, { slug, html, title, date, draft, tags, collection }, extra) => {
+    handler: async (config, { slug, html, title, date, draft, tags, collection, pillar, order, section }, extra) => {
       try {
-        await createPost(config, slug, html, { title, date, draft, tags }, authorFrom(extra), collection ?? 'blog');
+        await createPost(
+          config,
+          slug,
+          html,
+          { title, date, draft, tags, pillar, order, section },
+          authorFrom(extra),
+          collection ?? 'blog',
+        );
         return ok({ created: slug });
       } catch (e) {
         return toolError(e);
@@ -142,10 +152,19 @@ export const toolDefs: ToolDef[] = [
       draft: z.boolean().optional(),
       tags: z.array(z.string()).optional(),
       collection: z.string().optional(),
+      pillar: z.string().optional().describe('Blog only — which content cluster this post belongs to (spec §10 item 11).'),
+      order: z.number().optional().describe('Docs only — sidebar/next-previous position within its section.'),
+      section: z.string().optional().describe('Docs only — sidebar grouping.'),
     },
-    handler: async (config, { slug, html, title, date, draft, tags, collection }, extra) => {
+    handler: async (config, { slug, html, title, date, draft, tags, collection, pillar, order, section }, extra) => {
       try {
-        await editPost(config, slug, { html, frontmatter: { title, date, draft, tags } }, authorFrom(extra), collection ?? 'blog');
+        await editPost(
+          config,
+          slug,
+          { html, frontmatter: { title, date, draft, tags, pillar, order, section } },
+          authorFrom(extra),
+          collection ?? 'blog',
+        );
         return ok({ edited: slug });
       } catch (e) {
         return toolError(e);

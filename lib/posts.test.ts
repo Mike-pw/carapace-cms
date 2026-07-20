@@ -1,6 +1,6 @@
 import { describe, it, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { getAllPosts, getRelatedPosts } from './posts.ts';
+import { getAllPosts, getRelatedPosts, getPostsByPillar, getPillarOfPost, getAllPillars } from './posts.ts';
 import {
   setupTempContentDir,
   teardownTempContentRepo,
@@ -205,5 +205,67 @@ describe('getRelatedPosts', () => {
     }
 
     assert.equal(getRelatedPosts('current', 2).length, 2);
+  });
+});
+
+describe('pillar queries', () => {
+  it('getPostsByPillar returns every post sharing that pillar, sorted like getAllPosts', () => {
+    writePostFiles(repo.contentDir, 'blog', 'older', '<p>a</p>', {
+      title: 'Older',
+      date: '2026-01-01',
+      pillar: 'architecture',
+    });
+    writePostFiles(repo.contentDir, 'blog', 'newer', '<p>b</p>', {
+      title: 'Newer',
+      date: '2026-02-01',
+      pillar: 'architecture',
+    });
+    writePostFiles(repo.contentDir, 'blog', 'other-pillar', '<p>c</p>', {
+      title: 'Other',
+      date: '2026-01-15',
+      pillar: 'marketing',
+    });
+
+    assert.deepEqual(getPostsByPillar('architecture').map((p) => p.slug), ['newer', 'older']);
+  });
+
+  it('getPostsByPillar returns nothing for a pillar with no posts', () => {
+    writePostFiles(repo.contentDir, 'blog', 'a', '<p>a</p>', { title: 'A', date: '2026-01-01', pillar: 'real' });
+    assert.deepEqual(getPostsByPillar('imaginary'), []);
+  });
+
+  it('getPostsByPillar excludes posts with no pillar set at all', () => {
+    writePostFiles(repo.contentDir, 'blog', 'has-pillar', '<p>a</p>', {
+      title: 'A',
+      date: '2026-01-01',
+      pillar: 'real',
+    });
+    writePostFiles(repo.contentDir, 'blog', 'no-pillar', '<p>b</p>', { title: 'B', date: '2026-01-02' });
+    assert.deepEqual(getPostsByPillar('real').map((p) => p.slug), ['has-pillar']);
+  });
+
+  it('getPillarOfPost returns the post\'s pillar', () => {
+    writePostFiles(repo.contentDir, 'blog', 'a', '<p>a</p>', { title: 'A', date: '2026-01-01', pillar: 'real' });
+    assert.equal(getPillarOfPost('a'), 'real');
+  });
+
+  it('getPillarOfPost returns undefined for a post with no pillar, or a nonexistent post', () => {
+    writePostFiles(repo.contentDir, 'blog', 'a', '<p>a</p>', { title: 'A', date: '2026-01-01' });
+    assert.equal(getPillarOfPost('a'), undefined);
+    assert.equal(getPillarOfPost('does-not-exist'), undefined);
+  });
+
+  it('getAllPillars returns every distinct pillar in use, sorted, deduped', () => {
+    writePostFiles(repo.contentDir, 'blog', 'a', '<p>a</p>', { title: 'A', date: '2026-01-01', pillar: 'zebra' });
+    writePostFiles(repo.contentDir, 'blog', 'b', '<p>b</p>', { title: 'B', date: '2026-01-02', pillar: 'architecture' });
+    writePostFiles(repo.contentDir, 'blog', 'c', '<p>c</p>', { title: 'C', date: '2026-01-03', pillar: 'architecture' });
+    writePostFiles(repo.contentDir, 'blog', 'd', '<p>d</p>', { title: 'D', date: '2026-01-04' });
+
+    assert.deepEqual(getAllPillars(), ['architecture', 'zebra']);
+  });
+
+  it('getAllPillars returns an empty array when nothing has a pillar', () => {
+    writePostFiles(repo.contentDir, 'blog', 'a', '<p>a</p>', { title: 'A', date: '2026-01-01' });
+    assert.deepEqual(getAllPillars(), []);
   });
 });

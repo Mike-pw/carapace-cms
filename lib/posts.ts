@@ -61,11 +61,32 @@ export function getAllPosts(collection = 'blog'): Post[] {
   return visible.sort((a, b) => (a.date < b.date ? 1 : -1));
 }
 
-function getPostBySlug(slug: string, collection = 'blog'): Post | null {
+export function getPostBySlug(slug: string, collection = 'blog'): Post | null {
   if (!listSlugs(collection).includes(slug)) return null;
   const post = readPost(slug, collection);
   if ((post.draft || post.archived || isFutureDated(post)) && isProductionEnv()) return null;
   return post;
+}
+
+// Pillar queries (spec §10 item 11) — "cluster linking as a query, never
+// human memory": which posts share a pillar, and what pillar a given post
+// belongs to, are both derived live from frontmatter rather than tracked
+// by hand anywhere. Blog-scoped in practice (pillar is a blog-only
+// schema-registry field) but not hardcoded to 'blog' — same
+// collection-generic pattern every other query in this file already
+// follows.
+export function getPostsByPillar(pillar: string, collection = 'blog'): Post[] {
+  return getAllPosts(collection).filter((post) => post.pillar === pillar);
+}
+
+export function getPillarOfPost(slug: string, collection = 'blog'): string | undefined {
+  return getPostBySlug(slug, collection)?.pillar;
+}
+
+/** Every distinct pillar value currently in use, sorted — the input to a pillar index page (site/build.ts). */
+export function getAllPillars(collection = 'blog'): string[] {
+  const pillars = new Set(getAllPosts(collection).map((post) => post.pillar).filter((p): p is string => !!p));
+  return [...pillars].sort();
 }
 
 // Ranked by number of shared tags (most overlap first), tie-broken by most
