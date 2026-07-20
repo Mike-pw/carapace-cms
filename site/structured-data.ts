@@ -37,6 +37,25 @@ export function breadcrumbJsonLd(post: Post, url: string): JsonLd {
   };
 }
 
+/**
+ * schema.org FAQPage — the specific structured-data type Google's rich-
+ * result docs require for FAQ rich snippets. Generic and reusable rather
+ * than tied to any one page: any page with a real Q&A section (About,
+ * a future dedicated FAQ page, a docs page) can attach this to its own
+ * jsonLdContents the same way post/docs pages already do for Article.
+ */
+export function faqJsonLd(items: { question: string; answer: string }[]): JsonLd {
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'FAQPage',
+    mainEntity: items.map(({ question, answer }) => ({
+      '@type': 'Question',
+      name: question,
+      acceptedAnswer: { '@type': 'Answer', text: answer },
+    })),
+  };
+}
+
 export function organizationJsonLd(): JsonLd {
   return {
     '@context': 'https://schema.org',

@@ -176,7 +176,11 @@ export async function build(): Promise<void> {
     write(`docs/reference/${slug}/index.html`, render(canonicalUrl).html);
   }
 
-  write('about/index.html', renderAbout(`${SITE_URL}/about/`));
+  const about = renderAbout(`${SITE_URL}/about/`);
+  write('about/index.html', about.html);
+  if (about.jsonLdContents.length > 0) {
+    pageHashes.push({ path: '/about/', hashes: about.jsonLdContents.map(scriptHash) });
+  }
 
   write('404.html', renderNotFound());
 
