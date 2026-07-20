@@ -15,6 +15,7 @@ import {
   type GitHubApiConfig,
 } from '../../lib/content-ops-remote.ts';
 import type { AuthorIdentity, PublishMode } from '../../lib/content-ops.ts';
+import { lintWritingStyle } from '../../lib/style-lint.ts';
 
 /**
  * The remote twin of mcp-server/tools.ts, backed by lib/content-ops-remote.ts
@@ -135,7 +136,8 @@ export const toolDefs: ToolDef[] = [
           authorFrom(extra),
           collection ?? 'blog',
         );
-        return ok({ created: slug });
+        const warnings = lintWritingStyle(html);
+        return ok(warnings.length > 0 ? { created: slug, warnings } : { created: slug });
       } catch (e) {
         return toolError(e);
       }
@@ -165,7 +167,8 @@ export const toolDefs: ToolDef[] = [
           authorFrom(extra),
           collection ?? 'blog',
         );
-        return ok({ edited: slug });
+        const warnings = html ? lintWritingStyle(html) : [];
+        return ok(warnings.length > 0 ? { edited: slug, warnings } : { edited: slug });
       } catch (e) {
         return toolError(e);
       }

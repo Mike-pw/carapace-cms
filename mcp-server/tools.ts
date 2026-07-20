@@ -5,6 +5,7 @@ import type { ServerRequest, ServerNotification } from '@modelcontextprotocol/sd
 import * as contentOps from '../lib/content-ops.ts';
 import type { AuthorIdentity, PublishMode } from '../lib/content-ops.ts';
 import { InProcessLock, type Lock } from '../lib/lock.ts';
+import { lintWritingStyle } from '../lib/style-lint.ts';
 
 const lock: Lock = new InProcessLock();
 const CONTENT_REPO_LOCK_KEY = 'content-repo';
@@ -95,7 +96,8 @@ export const toolDefs: ToolDef[] = [
             collection ?? 'blog',
           ),
         );
-        return ok({ created: slug });
+        const warnings = lintWritingStyle(html);
+        return ok(warnings.length > 0 ? { created: slug, warnings } : { created: slug });
       } catch (e) {
         return toolError(e);
       }
@@ -126,7 +128,8 @@ export const toolDefs: ToolDef[] = [
             collection ?? 'blog',
           ),
         );
-        return ok({ edited: slug });
+        const warnings = html ? lintWritingStyle(html) : [];
+        return ok(warnings.length > 0 ? { edited: slug, warnings } : { edited: slug });
       } catch (e) {
         return toolError(e);
       }
