@@ -2,22 +2,37 @@
   :scope {
     max-width: var(--content-width);
     margin: 0 auto;
-    padding: 1rem 1rem 0;
+    padding: 2.5rem 1rem 0;
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 1rem;
+    gap: 1rem 1.5rem;
     flex-wrap: wrap;
   }
   a {
     color: var(--color-text);
     text-decoration: none;
+  }
+  a:hover {
+    color: var(--color-accent);
+  }
+
+  .site-logo {
     /* font-weight set globally (globals.css) — every browser-bold-by-
        default element gets this site's subtler 600, not standard 700. */
     font-size: 1.1rem;
   }
-  a:hover {
-    color: var(--color-accent);
+
+  .site-nav {
+    display: flex;
+    gap: 1.25rem;
+    /* Grows to soak up the space between the logo and the search box,
+       rather than the three sitting flush together at small widths. */
+    flex: 1 1 auto;
+  }
+
+  .site-nav a {
+    font-size: 0.95rem;
   }
 
   .site-search {

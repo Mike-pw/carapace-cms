@@ -106,7 +106,12 @@ ${jsonLdScripts.join('\n')}
 <body>
 <a class="skip-link" href="#main-content">Skip to content</a>
 <header class="site-header">
-<a href="/">${escapeHtml(SITE_NAME)}</a>
+<a href="/" class="site-logo">${escapeHtml(SITE_NAME)}</a>
+<nav class="site-nav" aria-label="Primary">
+<a href="/">Blog</a>
+<a href="/docs/">Docs</a>
+<a href="/about/">About</a>
+</nav>
 ${searchMarkup}
 </header>
 ${body}

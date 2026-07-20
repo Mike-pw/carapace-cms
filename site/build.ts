@@ -3,6 +3,7 @@ import path from 'node:path';
 import * as pagefind from 'pagefind';
 import { getAllPosts, getRelatedPosts } from '../lib/posts.ts';
 import { renderHome } from './templates/home.ts';
+import { renderAbout } from './templates/about.ts';
 import { renderPost } from './templates/post.ts';
 import { renderNotFound } from './templates/notfound.ts';
 import { renderDocsPage, renderDocsIndex } from './templates/docs.ts';
@@ -174,6 +175,8 @@ export async function build(): Promise<void> {
     const canonicalUrl = `${SITE_URL}/docs/reference/${slug}/`;
     write(`docs/reference/${slug}/index.html`, render(canonicalUrl).html);
   }
+
+  write('about/index.html', renderAbout(`${SITE_URL}/about/`));
 
   write('404.html', renderNotFound());
 
