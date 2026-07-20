@@ -68,6 +68,26 @@ ${items}
 </nav>`;
 }
 
+/**
+ * Version switcher (spec §10 item 11: "the field alone isn't the feature —
+ * a reader needs to see and change it") — plain links to the per-version
+ * listing page (site/templates/docs-version.ts), not a JS <select>; see
+ * that file's own comment for why. Renders nothing for a doc with no
+ * docs_version (draft previews via renderDocsPage's simpler-subset path,
+ * same as an omitted nav/toc) or when it's the only version in use — a
+ * switcher with nothing to switch to isn't a feature, just noise.
+ */
+function renderVersionSwitcher(currentVersion?: string, allVersions?: string[]): string {
+  if (!currentVersion) return '';
+  const others = (allVersions ?? []).filter((v) => v !== currentVersion);
+  if (others.length === 0) return `<p class="docs-version">Version ${escapeHtml(currentVersion)}</p>`;
+
+  const links = others
+    .map((v) => `<a href="/docs/version/${escapeHtml(v)}/">${escapeHtml(v)}</a>`)
+    .join(', ');
+  return `<p class="docs-version">Version ${escapeHtml(currentVersion)} &middot; other versions: ${links}</p>`;
+}
+
 function renderPrevNext(prev?: DocsNavItem, next?: DocsNavItem): string {
   if (!prev && !next) return '';
   return `<nav class="docs-prev-next" aria-label="Docs pagination">
@@ -88,6 +108,8 @@ export function renderDocsPage(
     next?: DocsNavItem;
     /** Caller-computed via site/toc.ts (jsdom, Node-only) — never generated in this file, which workers/preview/index.ts imports directly. Omitted means no TOC, same as an empty one. doc.html must already have matching heading ids injected by that same call. */
     toc?: TocEntry[];
+    /** Every distinct docs_version in use across the whole docs collection (site/docs-nav.ts::getAllDocsVersions) — caller-computed for the same "pure function over passed-in data" reason as nav/prev/next. Omitted means no switcher (draft previews), same as an omitted nav. */
+    allVersions?: string[];
   },
 ): RenderedDocsPage {
   const edit = editUrl('docs', doc.slug);
@@ -98,6 +120,7 @@ export function renderDocsPage(
   const sidebarHtml = opts.nav ? renderSidebar(opts.nav, doc.slug) : '';
   const prevNextHtml = renderPrevNext(opts.prev, opts.next);
   const tocHtml = renderToc(opts.toc ?? []);
+  const versionHtml = renderVersionSwitcher(doc.docs_version, opts.allVersions);
 
   // doc.html is already sanitized by lib/posts.ts and injected raw — same
   // trust boundary as site/templates/post.ts. Everything else here is plain
@@ -107,6 +130,7 @@ ${sidebarHtml}
 <article class="docs-page" id="main-content" data-pagefind-body>
 <nav class="breadcrumb" aria-label="Breadcrumb"><a href="/docs/">Docs</a></nav>
 <h1>${escapeHtml(doc.title)}</h1>
+${versionHtml}
 ${tocHtml}
 ${doc.html}
 ${prevNextHtml}

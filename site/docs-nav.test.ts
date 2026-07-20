@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildDocsNav, flattenDocsNav, getPrevNext, UNSECTIONED_LABEL } from './docs-nav.ts';
+import { buildDocsNav, flattenDocsNav, getPrevNext, getAllDocsVersions, UNSECTIONED_LABEL } from './docs-nav.ts';
 import type { Post } from '../lib/posts.ts';
 
 function doc(slug: string, title: string, extra: Partial<Post> = {}): Post {
@@ -94,5 +94,24 @@ describe('flattenDocsNav / getPrevNext', () => {
   it('getPrevNext returns nothing for a slug not in the list', () => {
     const flat = [{ slug: 'a', title: 'A' }];
     assert.deepEqual(getPrevNext(flat, 'missing'), {});
+  });
+});
+
+describe('getAllDocsVersions', () => {
+  it('returns distinct versions, newest first, numerically not lexically', () => {
+    const versions = getAllDocsVersions([
+      doc('a', 'A', { docs_version: '0.9.0' }),
+      doc('b', 'B', { docs_version: '0.10.0' }),
+      doc('c', 'C', { docs_version: '0.9.0' }),
+    ]);
+    assert.deepEqual(versions, ['0.10.0', '0.9.0']);
+  });
+
+  it('omits docs with no docs_version', () => {
+    assert.deepEqual(getAllDocsVersions([doc('a', 'A')]), []);
+  });
+
+  it('returns an empty array for no docs', () => {
+    assert.deepEqual(getAllDocsVersions([]), []);
   });
 });

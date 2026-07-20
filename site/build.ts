@@ -8,13 +8,14 @@ import { renderAbout } from './templates/about.ts';
 import { renderPost } from './templates/post.ts';
 import { renderNotFound } from './templates/notfound.ts';
 import { renderDocsPage, renderDocsIndex } from './templates/docs.ts';
+import { renderDocsVersionPage } from './templates/docs-version.ts';
 import {
   renderToolReferencePage,
   renderStyleGuideReferencePage,
   renderConfigReferencePage,
   renderChangelogPage,
 } from './docs-reference.ts';
-import { buildDocsNav, flattenDocsNav, getPrevNext } from './docs-nav.ts';
+import { buildDocsNav, flattenDocsNav, getPrevNext, getAllDocsVersions } from './docs-nav.ts';
 import { addHeadingIdsAndBuildToc } from './toc.ts';
 import { processPostImages } from './images.ts';
 import { pullImageCache, pushImageCache, pruneImageCache } from './image-cache-remote.ts';
@@ -156,6 +157,7 @@ export async function build(): Promise<void> {
   // than each page recomputing its own view of the same structure.
   const docsNav = buildDocsNav(docs);
   const docsFlat = flattenDocsNav(docsNav);
+  const docsVersions = getAllDocsVersions(docs);
 
   // Human-authored docs entries — same collection-generic content-ops
   // pipeline as blog posts, a simpler template (no related-posts/tags, no
@@ -179,7 +181,7 @@ export async function build(): Promise<void> {
     const { prev, next } = getPrevNext(docsFlat, doc.slug);
     const rendered = renderDocsPage(
       { ...doc, html: htmlWithHeadingIds },
-      { canonicalUrl, nav: docsNav, prev, next, toc },
+      { canonicalUrl, nav: docsNav, prev, next, toc, allVersions: docsVersions },
     );
     write(`docs/${doc.slug}/index.html`, rendered.html);
 
@@ -189,6 +191,19 @@ export async function build(): Promise<void> {
   }
 
   write('docs/index.html', renderDocsIndex(docs, `${SITE_URL}/docs/`).html);
+
+  // Per-version listing pages (spec §10 item 11's version switcher) — the
+  // link target every "other versions: ..." link in renderVersionSwitcher
+  // points to. Only worth generating when more than one version is
+  // actually in use; a single-version site never links to these, so
+  // skipping them isn't a broken link, just nothing pointing at them yet.
+  if (docsVersions.length > 1) {
+    for (const version of docsVersions) {
+      const versionDocs = docs.filter((d) => d.docs_version === version);
+      const canonicalUrl = `${SITE_URL}/docs/version/${version}/`;
+      write(`docs/version/${version}/index.html`, renderDocsVersionPage(version, versionDocs, canonicalUrl).html);
+    }
+  }
 
   // Auto-generated reference pages — regenerate from code every build, so
   // they structurally cannot drift from what's actually shipped (no

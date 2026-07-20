@@ -84,3 +84,14 @@ export function getPrevNext(flat: DocsNavItem[], slug: string): { prev?: DocsNav
   if (index === -1) return {};
   return { prev: flat[index - 1], next: flat[index + 1] };
 }
+
+/**
+ * Every distinct `docs_version` currently in use, newest first — the input
+ * to both the version switcher (site/templates/docs.ts) and the per-version
+ * listing pages (site/templates/docs-version.ts). Sorted with localeCompare's
+ * numeric mode so "0.10.0" sorts after "0.9.0", not before it lexically.
+ */
+export function getAllDocsVersions(docs: Post[]): string[] {
+  const versions = new Set(docs.map((d) => d.docs_version).filter((v): v is string => !!v));
+  return [...versions].sort((a, b) => b.localeCompare(a, undefined, { numeric: true }));
+}
