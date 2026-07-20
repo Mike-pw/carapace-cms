@@ -73,6 +73,21 @@ ${opts.ogImageUrl ? `<meta name="twitter:image" content="${escapeHtml(opts.ogIma
     ? `<link rel="alternate" type="text/markdown" href="${escapeHtml(opts.markdownUrl)}">`
     : '';
 
+  // Search only renders on the real production build, not the Preview
+  // Worker (assetBaseUrl set): the Pagefind index is a build-time artifact
+  // of whatever's currently on main, and loading it plus search.js
+  // cross-origin from *.workers.dev would need its own CORS carve-out for
+  // a preview-only edge case — same "preview is a deliberately simpler
+  // subset" precedent as the Worker's own images/OG-image gaps.
+  const searchMarkup = assetBase
+    ? ''
+    : `<div class="site-search" data-site-search>
+<label for="site-search-input" class="visually-hidden">Search</label>
+<input type="search" id="site-search-input" placeholder="Search" autocomplete="off" data-site-search-input>
+<ul class="site-search-results" data-site-search-results hidden></ul>
+</div>`;
+  const searchScript = assetBase ? '' : '<script type="module" src="/search.js"></script>';
+
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -92,8 +107,10 @@ ${jsonLdScripts.join('\n')}
 <a class="skip-link" href="#main-content">Skip to content</a>
 <header class="site-header">
 <a href="/">${escapeHtml(SITE_NAME)}</a>
+${searchMarkup}
 </header>
 ${body}
+${searchScript}
 </body>
 </html>
 `;

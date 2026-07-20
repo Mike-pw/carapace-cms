@@ -10,7 +10,18 @@ const OTHER_BASELINE_HEADERS = [
 
 function cspDirectives(scriptHashes: string[] = []): string {
   const directives = ["default-src 'none'", "style-src 'self'", "img-src 'self' https:", "font-src 'self'"];
-  if (scriptHashes.length > 0) directives.push(`script-src ${scriptHashes.join(' ')}`);
+  // 'self' was deliberately not part of the original baseline — every
+  // script on the site was an inert data island (JSON-LD, Speculation
+  // Rules), hash-pinned individually rather than broadly trusting the
+  // origin. Site search (spec §10 Phase 2 item 8) is the first genuinely
+  // executable JS the site ships: a hand-rolled search.js module plus
+  // Pagefind's own generated runtime/index files, both self-hosted,
+  // build-time-generated, non-editable content — the same trust level
+  // style-src/img-src/font-src already grant 'self' broadly rather than
+  // hash-pinning per file. Inline scripts still need their own hash
+  // regardless of 'self' (CSP doesn't extend 'self' to inline content), so
+  // the per-path hash-pinning below is unchanged and still required.
+  directives.push(`script-src 'self'${scriptHashes.length > 0 ? ' ' + scriptHashes.join(' ') : ''}`);
   directives.push("base-uri 'none'", "form-action 'none'", "frame-ancestors 'none'", "object-src 'none'");
   return directives.join('; ');
 }

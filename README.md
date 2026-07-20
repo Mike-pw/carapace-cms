@@ -98,12 +98,15 @@ nothing else in the server needs to change. See spec §5.6.
 
 No framework — `site/build.ts` reads posts via `lib/posts.ts` and renders
 them with plain TypeScript template functions (`site/templates/`) straight
-to static HTML in `dist/`. There's no client-side JavaScript today, so
-there's nothing to bundle; `node site/build.ts` runs directly via Node's
-built-in TypeScript support, same as the MCP server. `pnpm dev` rebuilds on
-change (`site/dev.ts`) and serves `dist/` with a small built-in static
-server (`site/dev-server.ts`); `pnpm start` serves an already-built `dist/`
-without rebuilding.
+to static HTML in `dist/`. `node site/build.ts` runs directly via Node's
+built-in TypeScript support, same as the MCP server — there's still nothing
+to bundle server-side. `pnpm dev` rebuilds on change (`site/dev.ts`) and
+serves `dist/` with a small built-in static server (`site/dev-server.ts`);
+`pnpm start` serves an already-built `dist/` without rebuilding.
+
+The one piece of real client-side JavaScript is site search (below) —
+everything else on a page (JSON-LD, Speculation Rules) is an inert data
+island, not executable.
 
 Every interpolated string that isn't already-sanitized post content goes
 through `escapeHtml()` (`site/html.ts`) — titles, dates, tag text. Post
@@ -123,6 +126,21 @@ Generated at build time, all in `site/`, no runtime cost:
 - Canonical tags, Open Graph/Twitter Card tags, and JSON-LD structured data (Article + BreadcrumbList per post, Organization on the homepage — `site/structured-data.ts`)
 
 JSON-LD needs an inline `<script>` tag, which the site's Content-Security-Policy doesn't allow by default (`default-src 'none'`, no third-party or unreviewed script ever). `site/headers.ts` resolves this by hashing each page's exact JSON-LD content at build time and writing a per-path `script-src` allowance into the generated `dist/_headers` — still fully static, no `unsafe-inline` anywhere. Cloudflare Pages reads `_headers` automatically; no dashboard config needed.
+
+## Search
+
+Full-text search via [Pagefind](https://pagefind.app/) — a static index
+generated at build time (`site/build.ts`, after every page is written), zero
+runtime infrastructure. Only elements marked `data-pagefind-body` get
+indexed (post/docs/reference pages; the home page, docs index, and 404 are
+pure link listings or non-content, so they're excluded automatically rather
+than indexed and filtered after the fact). The search box (`public/search.js`)
+is a small hand-rolled UI over Pagefind's low-level runtime API — not its
+prebuilt `pagefind-ui` bundle — so results are styled with this site's own
+design tokens. The Pagefind runtime (WASM + index) only loads on first
+interaction, not on every page view. Not rendered by the Preview Worker
+(the index reflects `main` at last build, and loading it cross-origin from
+`*.workers.dev` isn't worth a CORS carve-out for a preview-only case).
 
 ## Styling
 

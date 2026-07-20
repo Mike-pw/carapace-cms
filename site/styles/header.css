@@ -3,6 +3,11 @@
     max-width: var(--content-width);
     margin: 0 auto;
     padding: 1rem 1rem 0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    flex-wrap: wrap;
   }
   a {
     color: var(--color-text);
@@ -13,5 +18,80 @@
   }
   a:hover {
     color: var(--color-accent);
+  }
+
+  .site-search {
+    position: relative;
+    flex: 0 1 16rem;
+  }
+
+  .site-search input {
+    width: 100%;
+    padding: 0.4rem 0.6rem;
+    font-family: var(--font-sans);
+    font-size: 0.95rem;
+    color: var(--color-text);
+    background: var(--color-bg);
+    border: 1px solid var(--color-text);
+    border-radius: 0.3rem;
+  }
+
+  .site-search input:focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+  }
+
+  .site-search-results {
+    position: absolute;
+    top: calc(100% + 0.25rem);
+    right: 0;
+    width: min(24rem, 90vw);
+    max-height: 70vh;
+    overflow-y: auto;
+    margin: 0;
+    padding: 0.25rem;
+    list-style: none;
+    background: var(--color-bg);
+    border: 1px solid var(--color-text);
+    border-radius: 0.3rem;
+    box-shadow: 0 4px 12px rgb(0 0 0 / 0.15);
+    z-index: 10;
+  }
+
+  .site-search-results a {
+    display: block;
+    padding: 0.5rem 0.6rem;
+    border-radius: 0.2rem;
+    font-size: 0.9rem;
+  }
+
+  .site-search-results a:hover,
+  .site-search-results a:focus-visible {
+    background: var(--color-accent);
+    color: var(--color-bg);
+    outline: none;
+  }
+
+  .site-search-result-title {
+    display: block;
+    font-weight: 600;
+  }
+
+  .site-search-result-excerpt {
+    display: block;
+    font-size: 0.85rem;
+    opacity: 0.8;
+  }
+
+  .site-search-result-excerpt mark {
+    background: none;
+    color: inherit;
+    font-weight: 700;
+  }
+
+  .site-search-empty {
+    padding: 0.5rem 0.6rem;
+    font-size: 0.9rem;
+    opacity: 0.7;
   }
 }

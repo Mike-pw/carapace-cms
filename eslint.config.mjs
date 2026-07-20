@@ -17,5 +17,14 @@ export default tseslint.config(
       '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_' }],
     },
   },
+  {
+    // public/ ships straight to the browser (copied verbatim into dist/ —
+    // site/build.ts's copyDir(PUBLIC_DIR, DIST)), unlike everywhere else in
+    // this repo, which runs under Node.
+    files: ['public/**/*.js'],
+    languageOptions: {
+      globals: globals.browser,
+    },
+  },
   globalIgnores(['dist/**', 'content/**', '**/.wrangler/**']),
 );

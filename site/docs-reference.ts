@@ -17,7 +17,7 @@ export interface ReferencePage {
 }
 
 function wrapReferencePage(title: string, bodyHtml: string, canonicalUrl: string): ReferencePage {
-  const body = `<article class="docs-reference" id="main-content">
+  const body = `<article class="docs-reference" id="main-content" data-pagefind-body>
 <nav class="breadcrumb" aria-label="Breadcrumb"><a href="/docs/">Docs</a></nav>
 <h1>${escapeHtml(title)}</h1>
 ${bodyHtml}

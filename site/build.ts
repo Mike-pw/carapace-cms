@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import * as pagefind from 'pagefind';
 import { getAllPosts, getRelatedPosts } from '../lib/posts.ts';
 import { renderHome } from './templates/home.ts';
 import { renderPost } from './templates/post.ts';
@@ -182,6 +183,21 @@ export async function build(): Promise<void> {
   write('rss.xml', generateRssFeed(posts));
   const cssFiles = fs.readdirSync(STYLES_DIR).filter((f) => f.endsWith('.css'));
   write('_headers', buildHeadersFile([scriptHash(SPECULATION_RULES_CONTENT)], pageHashes, cssFiles));
+
+  // Runs last among page-generation steps — Pagefind crawls whatever HTML
+  // already exists in dist/, so every page above must be written first.
+  // Only elements carrying data-pagefind-body get indexed (spec §10 Phase 2
+  // item 8): post/docs/reference pages have it, the home page, docs index,
+  // and 404 don't (pure link listings and non-content, respectively) — so
+  // those are excluded automatically rather than indexed and filtered
+  // after the fact.
+  const { index: pagefindIndex, errors: createErrors } = await pagefind.createIndex();
+  if (!pagefindIndex) throw new Error(`Pagefind failed to start: ${createErrors.join(', ')}`);
+  const { errors: addErrors } = await pagefindIndex.addDirectory({ path: DIST });
+  if (addErrors.length > 0) throw new Error(`Pagefind failed to index dist/: ${addErrors.join(', ')}`);
+  const { errors: writeErrors } = await pagefindIndex.writeFiles({ outputPath: path.join(DIST, 'pagefind') });
+  if (writeErrors.length > 0) throw new Error(`Pagefind failed to write its index: ${writeErrors.join(', ')}`);
+  await pagefind.close();
 
   // After everything else — anything encoded fresh this run becomes
   // available to every future build, local or CI, without re-encoding.

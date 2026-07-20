@@ -15,6 +15,12 @@ const MIME: Record<string, string> = {
   '.avif': 'image/avif',
   '.svg': 'image/svg+xml',
   '.ico': 'image/x-icon',
+  // Real browsers enforce a JavaScript MIME type for <script type="module">
+  // (search.js, Pagefind's own runtime) — the previous octet-stream
+  // fallback silently broke module loading in this local dev server only
+  // (Cloudflare Pages' real static-asset serving already gets this right).
+  '.js': 'text/javascript; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
 };
 
 function resolvePath(urlPath: string): string {

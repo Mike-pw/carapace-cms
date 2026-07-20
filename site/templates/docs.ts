@@ -22,7 +22,7 @@ export function renderDocsPage(
   // doc.html is already sanitized by lib/posts.ts and injected raw — same
   // trust boundary as site/templates/post.ts. Everything else here is plain
   // text and must be escaped.
-  const body = `<article class="docs-page" id="main-content">
+  const body = `<article class="docs-page" id="main-content" data-pagefind-body>
 <nav class="breadcrumb" aria-label="Breadcrumb"><a href="/docs/">Docs</a></nav>
 <h1>${escapeHtml(doc.title)}</h1>
 ${doc.html}
