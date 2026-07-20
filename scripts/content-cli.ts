@@ -40,6 +40,7 @@ function frontmatterFromFlags(flags: Record<string, string>): Partial<PostFrontm
   if (flags.title !== undefined) frontmatter.title = flags.title;
   if (flags.date !== undefined) frontmatter.date = flags.date;
   if (flags.draft !== undefined) frontmatter.draft = flags.draft === 'true';
+  if (flags.archived !== undefined) frontmatter.archived = flags.archived === 'true';
   if (flags.tags !== undefined) frontmatter.tags = flags.tags.split(',');
   return frontmatter;
 }
@@ -50,8 +51,8 @@ const collection = flags.collection ?? 'blog';
 
 switch (command) {
   case 'list': {
-    for (const { slug, frontmatter } of listPosts(collection)) {
-      console.log(`${slug}\t${frontmatter.title}\t${frontmatter.date}${frontmatter.draft ? '\t[draft]' : ''}`);
+    for (const { slug, frontmatter, status } of await listPosts(collection)) {
+      console.log(`${slug}\t${frontmatter.title}\t${frontmatter.date}\t[${status}]`);
     }
     break;
   }

@@ -87,6 +87,31 @@ describe('getAllPosts', () => {
     assert.deepEqual(posts.map((p) => p.slug), ['just-live']);
   });
 
+  it('includes archived posts outside production', () => {
+    delete process.env.NODE_ENV;
+    writePostFiles(repo.contentDir, 'blog', 'archived-post', '<p>a</p>', {
+      title: 'Archived',
+      date: '2026-01-01',
+      archived: true,
+    });
+
+    const posts = getAllPosts();
+    assert.deepEqual(posts.map((p) => p.slug), ['archived-post']);
+  });
+
+  it('excludes archived posts in production', () => {
+    process.env.NODE_ENV = 'production';
+    writePostFiles(repo.contentDir, 'blog', 'archived-post', '<p>a</p>', {
+      title: 'Archived',
+      date: '2026-01-01',
+      archived: true,
+    });
+    writePostFiles(repo.contentDir, 'blog', 'live-post', '<p>l</p>', { title: 'Live', date: '2026-01-02' });
+
+    const posts = getAllPosts();
+    assert.deepEqual(posts.map((p) => p.slug), ['live-post']);
+  });
+
   it('sanitizes html on read', () => {
     writePostFiles(repo.contentDir, 'blog', 'dirty', '<p>ok</p><script>alert(1)</script>', {
       title: 'Dirty',

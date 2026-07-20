@@ -207,24 +207,142 @@ describe('deletePost', () => {
 });
 
 describe('listPosts', () => {
+  let originalPushToken: string | undefined;
+
   beforeEach(() => {
     originalCwd = process.cwd();
+    originalPushToken = process.env.MCP_PUSH_TOKEN;
+    delete process.env.MCP_PUSH_TOKEN;
     repo = setupTempContentRepo();
     process.chdir(repo.dir);
   });
   afterEach(() => {
     process.chdir(originalCwd);
     teardownTempContentRepo(repo);
+    if (originalPushToken === undefined) delete process.env.MCP_PUSH_TOKEN;
+    else process.env.MCP_PUSH_TOKEN = originalPushToken;
   });
 
-  it('returns every post with its frontmatter', () => {
+  it('returns every post with its frontmatter', async () => {
     createPost('a', '<p>a</p>', { title: 'A', date: '2026-01-01' });
     createPost('b', '<p>b</p>', { title: 'B', date: '2026-01-02' });
-    const posts = listPosts();
+    const posts = await listPosts();
     assert.deepEqual(
       posts.map((p) => p.slug).sort(),
       ['a', 'b'],
     );
+  });
+
+  it('marks a post with no draft branch as published', async () => {
+    createPost('merged', '<p>a</p>', { title: 'Merged', date: '2026-01-01' });
+    const [post] = await listPosts();
+    assert.equal(post.status, 'published');
+  });
+
+  it('marks an archived post as archived even though it has no draft branch', async () => {
+    createPost('retired', '<p>a</p>', { title: 'Retired', date: '2026-01-01', archived: true });
+    const [post] = await listPosts();
+    assert.equal(post.status, 'archived');
+  });
+
+  it('marks a post being re-edited on its draft branch as drafting, not published', async () => {
+    createPost('being-edited', '<p>a</p>', { title: 'Being edited', date: '2026-01-01' });
+    createDraftBranch('being-edited');
+    const posts = await listPosts();
+    assert.equal(posts.find((p) => p.slug === 'being-edited')?.status, 'drafting');
+  });
+
+  it('surfaces a brand-new post that only exists on its draft branch, not yet on main', async () => {
+    createDraftBranch('never-merged');
+    createPost('never-merged', '<p>a</p>', { title: 'Never merged', date: '2026-01-01' });
+
+    const posts = await listPosts();
+    const post = posts.find((p) => p.slug === 'never-merged');
+    assert.equal(post?.status, 'drafting');
+    assert.equal(post?.frontmatter.title, 'Never merged');
+  });
+
+  it('falls back to drafting (skipping the PR check) when there is no remote configured', async () => {
+    createPost('local-only', '<p>a</p>', { title: 'Local only', date: '2026-01-01' });
+    createDraftBranch('local-only');
+    const posts = await listPosts();
+    assert.equal(posts.find((p) => p.slug === 'local-only')?.status, 'drafting');
+  });
+});
+
+// The git-only statuses above (drafting/published/archived) use real temp
+// repos, same as everywhere else in this file. The PR-state statuses need a
+// real GitHub API response shape, which a local git remote can't provide —
+// so `fetch` is mocked here specifically, the same precedent already set by
+// the `revalidate`/`deployStatus` describe blocks below for exactly this
+// reason (an HTTP dependency, not a git one).
+describe('listPosts — PR-derived status (in review / changes requested)', () => {
+  let originalPushToken: string | undefined;
+
+  beforeEach(() => {
+    originalCwd = process.cwd();
+    originalPushToken = process.env.MCP_PUSH_TOKEN;
+    process.env.MCP_PUSH_TOKEN = 'test-token';
+    repo = setupTempContentRepo();
+    process.chdir(repo.dir);
+    // createPost pushes if it's run on main and a remote exists, so the
+    // post is created before the remote is added — the fake origin below is
+    // never meant to be reachable, only to give parseOwnerRepo a
+    // github.com-shaped URL string to read; branchExists (checked first, and
+    // satisfied by the real local draft branch) means nothing here ever
+    // needs to actually push or fetch against it.
+    createPost('reviewed', '<p>a</p>', { title: 'Reviewed', date: '2026-01-01' });
+    execFileSync('git', ['remote', 'add', 'origin', 'https://github.com/testowner/testrepo.git'], {
+      cwd: repo.contentDir,
+    });
+    createDraftBranch('reviewed');
+  });
+  afterEach(() => {
+    process.chdir(originalCwd);
+    teardownTempContentRepo(repo);
+    if (originalPushToken === undefined) delete process.env.MCP_PUSH_TOKEN;
+    else process.env.MCP_PUSH_TOKEN = originalPushToken;
+    mock.restoreAll();
+  });
+
+  function mockGitHub(reviews: Array<{ user: { login: string }; state: string; submitted_at: string }>) {
+    mock.method(globalThis, 'fetch', async (input: string | URL) => {
+      const url = String(input);
+      if (url.includes('/pulls?')) {
+        return new Response(JSON.stringify([{ number: 42 }]), { status: 200 });
+      }
+      if (url.includes('/pulls/42/reviews')) {
+        return new Response(JSON.stringify(reviews), { status: 200 });
+      }
+      throw new Error(`Unexpected fetch: ${url}`);
+    });
+  }
+
+  it('marks a draft with an open PR and no reviews as "in review"', async () => {
+    mockGitHub([]);
+    const posts = await listPosts();
+    assert.equal(posts.find((p) => p.slug === 'reviewed')?.status, 'in review');
+  });
+
+  it('marks a draft with a changes-requested review as "changes requested"', async () => {
+    mockGitHub([{ user: { login: 'reviewer' }, state: 'CHANGES_REQUESTED', submitted_at: '2026-01-01T00:00:00Z' }]);
+    const posts = await listPosts();
+    assert.equal(posts.find((p) => p.slug === 'reviewed')?.status, 'changes requested');
+  });
+
+  it('uses each reviewer\'s latest review, not their first', async () => {
+    mockGitHub([
+      { user: { login: 'reviewer' }, state: 'CHANGES_REQUESTED', submitted_at: '2026-01-01T00:00:00Z' },
+      { user: { login: 'reviewer' }, state: 'APPROVED', submitted_at: '2026-01-02T00:00:00Z' },
+    ]);
+    const posts = await listPosts();
+    assert.equal(posts.find((p) => p.slug === 'reviewed')?.status, 'in review');
+  });
+
+  it('falls back to drafting when no open PR exists for the branch', async () => {
+    mock.method(globalThis, 'fetch', async () => new Response(JSON.stringify([]), { status: 200 }));
+    const posts = await listPosts();
+    assert.equal(posts.find((p) => p.slug === 'reviewed')?.status, 'drafting');
   });
 });
 

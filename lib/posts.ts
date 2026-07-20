@@ -9,6 +9,7 @@ export interface EntryFrontmatter {
 
 export interface PostFrontmatter extends EntryFrontmatter {
   draft?: boolean;
+  archived?: boolean;
   tags?: string[];
 }
 
@@ -45,14 +46,16 @@ function isFutureDated(post: PostFrontmatter): boolean {
 
 export function getAllPosts(collection = 'blog'): Post[] {
   const posts = listSlugs(collection).map((slug) => readPost(slug, collection));
-  const visible = isProductionEnv() ? posts.filter((p) => !p.draft && !isFutureDated(p)) : posts;
+  const visible = isProductionEnv()
+    ? posts.filter((p) => !p.draft && !p.archived && !isFutureDated(p))
+    : posts;
   return visible.sort((a, b) => (a.date < b.date ? 1 : -1));
 }
 
 function getPostBySlug(slug: string, collection = 'blog'): Post | null {
   if (!listSlugs(collection).includes(slug)) return null;
   const post = readPost(slug, collection);
-  if ((post.draft || isFutureDated(post)) && isProductionEnv()) return null;
+  if ((post.draft || post.archived || isFutureDated(post)) && isProductionEnv()) return null;
   return post;
 }
 

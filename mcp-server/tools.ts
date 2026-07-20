@@ -46,11 +46,12 @@ export interface ToolDef {
 export const toolDefs: ToolDef[] = [
   {
     name: 'list_posts',
-    description: 'List posts (with draft/published status) from the content repo',
+    description:
+      'List posts from the content repo, each with its editorial status (drafting / in review / changes requested / published / archived) derived from git/PR state',
     inputSchema: { collection: z.string().optional() },
     handler: async ({ collection }) => {
       try {
-        return ok(contentOps.listPosts(collection ?? 'blog'));
+        return ok(await contentOps.listPosts(collection ?? 'blog'));
       } catch (e) {
         return toolError(e);
       }

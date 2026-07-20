@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import type { PostFrontmatter } from './posts.ts';
-import { contentRepoDir, entryDir, entryHtmlPath, entryJsonPath, listSlugs } from './content-paths.ts';
+import { contentRepoDir, entryDir, entryHtmlPath, entryJsonPath } from './content-paths.ts';
 import {
   IMAGE_FILENAME_PATTERN,
   assertValidSlug,
@@ -55,7 +55,67 @@ function branchExists(name: string): boolean {
 }
 
 function remoteBranchExists(name: string): boolean {
+  if (!hasRemote('origin')) return false;
   return git(['ls-remote', '--heads', 'origin', name]).length > 0;
+}
+
+/**
+ * Every slug with an active `draft/<collection>/*` branch — local or
+ * remote-only (pushed via `preview()`/`publish(..., 'pr')` but not yet
+ * fetched locally) — deduped by slug. Needed because a brand-new post
+ * drafted straight on its own branch has no entry on `main` at all until
+ * it's merged; without this, "what's waiting for review" would silently
+ * miss exactly the posts most likely to still be under review.
+ *
+ * The remote check degrades to "no remote-only slugs" rather than throwing
+ * when `origin` is configured but unreachable — a listing tool shouldn't go
+ * fully dark over a transient remote issue, matching the same
+ * no-remote-is-fine precedent as `pushIfOnMain`/`remoteBranchExists`.
+ */
+function listDraftBranchSlugs(collection: string): string[] {
+  const prefix = `draft/${collection}/`;
+  const local = git(['for-each-ref', '--format=%(refname:short)', `refs/heads/${prefix}`])
+    .split('\n')
+    .filter(Boolean);
+
+  let remote: string[] = [];
+  if (hasRemote('origin')) {
+    try {
+      remote = git(['ls-remote', '--heads', 'origin', `${prefix}*`])
+        .split('\n')
+        .filter(Boolean)
+        .map((line) => line.split('\t')[1].replace(/^refs\/heads\//, ''));
+    } catch {
+      remote = [];
+    }
+  }
+
+  return [...new Set([...local, ...remote].map((branch) => branch.slice(prefix.length)))];
+}
+
+/**
+ * Slugs that exist on `main`, read via git plumbing rather than
+ * `listSlugs()`'s filesystem scan — the working tree can be sitting on a
+ * draft branch (created by `createDraftBranch` and left there across
+ * separate MCP tool calls), so a filesystem read reflects whatever's
+ * currently checked out, not `main` specifically. `listPosts` needs the
+ * real canonical state regardless of ambient checkout position.
+ */
+function listMainSlugs(collection: string): string[] {
+  let output: string;
+  try {
+    output = git(['ls-tree', '-r', '--name-only', 'main', '--', collection]);
+  } catch {
+    return [];
+  }
+  return output
+    .split('\n')
+    .filter((line) => line.endsWith('/index.html'))
+    .map((line) => line.slice(collection.length + 1, -'/index.html'.length));
+}
+
+function readFrontmatterFromRef(ref: string, collection: string, slug: string): PostFrontmatter {
+  return JSON.parse(git(['show', `${ref}:${collection}/${slug}/index.json`])) as PostFrontmatter;
 }
 
 /**
@@ -125,11 +185,34 @@ function assertSlugEditable(collection: string, slug: string): void {
   }
 }
 
-export function listPosts(collection = 'blog'): { slug: string; frontmatter: PostFrontmatter }[] {
-  return listSlugs(collection).map((slug) => ({
-    slug,
-    frontmatter: JSON.parse(fs.readFileSync(entryJsonPath(collection, slug), 'utf8')) as PostFrontmatter,
-  }));
+/**
+ * Lists every post, published or still in flight, each with its editorial
+ * status (spec §10 Phase 2 item 10) derived live from git/PR reality rather
+ * than a stored field. Covers both posts already on `main` and brand-new
+ * posts that only exist on a `draft/<collection>/*` branch so far — the
+ * latter would otherwise be invisible to "what's waiting for review?".
+ */
+export async function listPosts(
+  collection = 'blog',
+): Promise<{ slug: string; frontmatter: PostFrontmatter; status: EditorialStatus }[]> {
+  const mainSlugs = listMainSlugs(collection);
+  const draftOnlySlugs = listDraftBranchSlugs(collection).filter((slug) => !mainSlugs.includes(slug));
+
+  const entries = [
+    ...mainSlugs.map((slug) => ({ slug, frontmatter: readFrontmatterFromRef('main', collection, slug) })),
+    ...draftOnlySlugs.map((slug) => ({
+      slug,
+      frontmatter: readFrontmatterFromRef(draftBranchName(collection, slug), collection, slug),
+    })),
+  ];
+
+  return Promise.all(
+    entries.map(async ({ slug, frontmatter }) => ({
+      slug,
+      frontmatter,
+      status: await editorialStatus(collection, slug, frontmatter),
+    })),
+  );
 }
 
 export function readPost(
@@ -419,6 +502,104 @@ async function openPullRequest(branch: string, slug: string): Promise<string> {
 
   const pr = (await res.json()) as { html_url: string };
   return pr.html_url;
+}
+
+export type EditorialStatus = 'drafting' | 'in review' | 'changes requested' | 'published' | 'archived';
+
+async function findOpenPullRequest(
+  owner: string,
+  repo: string,
+  branch: string,
+  token: string,
+): Promise<{ number: number } | null> {
+  const res = await fetch(`https://api.github.com/repos/${owner}/${repo}/pulls?head=${owner}:${branch}&state=open`, {
+    headers: {
+      Authorization: `Bearer ${token}`,
+      Accept: 'application/vnd.github+json',
+      'X-GitHub-Api-Version': '2022-11-28',
+    },
+  });
+  if (!res.ok) {
+    throw new Error(`Failed to list PRs for "${branch}": HTTP ${res.status} ${await res.text()}`);
+  }
+  const prs = (await res.json()) as Array<{ number: number }>;
+  return prs[0] ?? null;
+}
+
+/**
+ * GitHub's own "review decision" counts only each reviewer's *latest*
+ * review — an approval after a changes-requested clears it, and a stale
+ * changes-requested from a reviewer who later approved shouldn't linger.
+ * The REST reviews endpoint returns the full timeline, so that reduction
+ * has to happen here rather than trusting a single field.
+ */
+async function pullRequestHasChangesRequested(
+  owner: string,
+  repo: string,
+  prNumber: number,
+  token: string,
+): Promise<boolean> {
+  const res = await fetch(`https://api.github.com/repos/${owner}/${repo}/pulls/${prNumber}/reviews`, {
+    headers: {
+      Authorization: `Bearer ${token}`,
+      Accept: 'application/vnd.github+json',
+      'X-GitHub-Api-Version': '2022-11-28',
+    },
+  });
+  if (!res.ok) {
+    throw new Error(`Failed to list reviews for PR #${prNumber}: HTTP ${res.status} ${await res.text()}`);
+  }
+
+  const reviews = (await res.json()) as Array<{ user: { login: string }; state: string; submitted_at: string }>;
+  const latestByReviewer = new Map<string, (typeof reviews)[number]>();
+  for (const review of reviews) {
+    const existing = latestByReviewer.get(review.user.login);
+    if (!existing || review.submitted_at > existing.submitted_at) latestByReviewer.set(review.user.login, review);
+  }
+  return [...latestByReviewer.values()].some((r) => r.state === 'CHANGES_REQUESTED');
+}
+
+/**
+ * Derives editorial status from git/PR reality rather than a stored field
+ * (spec §10 Phase 2 item 10) — no state machine, no database, so it can't
+ * drift from what's actually true. `archived` is the one genuinely-stored
+ * flag (nothing in git state means "retired"); every other status is read
+ * live: a draft branch existing means drafting, an open PR against it means
+ * in review (or changes requested, per its latest reviews), and neither
+ * existing means the post already made it to main.
+ *
+ * Falls back to the branch-only answer ("drafting", not checking for a PR)
+ * whenever PR state genuinely can't be determined — no MCP_PUSH_TOKEN
+ * configured, or origin isn't a GitHub remote — rather than throwing,
+ * matching pushIfOnMain's same no-remote-is-fine precedent for purely-local
+ * solo setups (spec §5.5).
+ */
+async function editorialStatus(
+  collection: string,
+  slug: string,
+  frontmatter: PostFrontmatter,
+): Promise<EditorialStatus> {
+  if (frontmatter.archived) return 'archived';
+
+  const branch = draftBranchName(collection, slug);
+  if (!branchExists(branch) && !remoteBranchExists(branch)) return 'published';
+
+  const token = process.env.MCP_PUSH_TOKEN;
+  if (!token) return 'drafting';
+
+  let owner: string;
+  let repo: string;
+  try {
+    ({ owner, repo } = parseOwnerRepo(git(['remote', 'get-url', 'origin'])));
+  } catch {
+    return 'drafting';
+  }
+
+  const pr = await findOpenPullRequest(owner, repo, branch, token);
+  if (!pr) return 'drafting';
+
+  const changesRequested = await pullRequestHasChangesRequested(owner, repo, pr.number, token);
+  return changesRequested ? 'changes requested' : 'in review';
 }
 
 /**
