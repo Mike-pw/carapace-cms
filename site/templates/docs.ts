@@ -3,6 +3,7 @@ import { escapeHtml } from '../html.ts';
 import { layout } from './layout.ts';
 import { articleJsonLd, breadcrumbJsonLd } from '../structured-data.ts';
 import { editUrl } from '../edit-link.ts';
+import { REFERENCE_PAGES, type DocsNavSection, type DocsNavItem } from '../docs-nav.ts';
 
 export interface RenderedDocsPage {
   html: string;
@@ -10,24 +11,84 @@ export interface RenderedDocsPage {
   jsonLdContents: string[];
 }
 
+/**
+ * Sidebar nav (spec §10 item 11) — the same grouped structure on every
+ * docs-area page, including the auto-generated reference pages (a docs
+ * reader shouldn't lose navigation just by clicking into the Tool
+ * Reference page — site/docs-reference.ts imports this directly rather
+ * than duplicating it). `currentSlug` gets `aria-current="page"`, not a
+ * class, so screen readers announce it without needing separate
+ * visual-only styling to carry that meaning.
+ */
+export function renderSidebar(nav: DocsNavSection[], currentSlug: string): string {
+  const navItem = (item: DocsNavItem) =>
+    `<li><a href="/docs/${item.slug}/"${item.slug === currentSlug ? ' aria-current="page"' : ''}>${escapeHtml(item.title)}</a></li>`;
+
+  const sections = nav
+    .map(
+      (section) => `<div class="docs-sidebar-section">
+<h2>${escapeHtml(section.section)}</h2>
+<ul>
+${section.items.map(navItem).join('\n')}
+</ul>
+</div>`,
+    )
+    .join('\n');
+
+  const referenceSection = `<div class="docs-sidebar-section">
+<h2>Reference</h2>
+<ul>
+${REFERENCE_PAGES.map(navItem).join('\n')}
+</ul>
+</div>`;
+
+  return `<nav class="docs-sidebar" aria-label="Docs navigation">
+${sections}
+${referenceSection}
+</nav>`;
+}
+
+function renderPrevNext(prev?: DocsNavItem, next?: DocsNavItem): string {
+  if (!prev && !next) return '';
+  return `<nav class="docs-prev-next" aria-label="Docs pagination">
+${prev ? `<a href="/docs/${prev.slug}/" rel="prev">&larr; ${escapeHtml(prev.title)}</a>` : '<span></span>'}
+${next ? `<a href="/docs/${next.slug}/" rel="next">${escapeHtml(next.title)} &rarr;</a>` : ''}
+</nav>`;
+}
+
 export function renderDocsPage(
   doc: Post,
-  opts: { canonicalUrl: string; noindex?: boolean; assetBaseUrl?: string },
+  opts: {
+    canonicalUrl: string;
+    noindex?: boolean;
+    assetBaseUrl?: string;
+    /** Full sidebar structure — caller-computed (site/build.ts), same "keep the template a pure function" reasoning as site/templates/post.ts's `related`. Omitted (e.g. draft previews) means no sidebar, not a broken one. */
+    nav?: DocsNavSection[];
+    prev?: DocsNavItem;
+    next?: DocsNavItem;
+  },
 ): RenderedDocsPage {
   const edit = editUrl('docs', doc.slug);
   const editLink = edit
     ? `<p class="edit-link"><a href="${escapeHtml(edit)}">Suggest an edit</a></p>`
     : '';
 
+  const sidebarHtml = opts.nav ? renderSidebar(opts.nav, doc.slug) : '';
+  const prevNextHtml = renderPrevNext(opts.prev, opts.next);
+
   // doc.html is already sanitized by lib/posts.ts and injected raw — same
   // trust boundary as site/templates/post.ts. Everything else here is plain
   // text and must be escaped.
-  const body = `<article class="docs-page" id="main-content" data-pagefind-body>
+  const body = `<div class="docs-layout">
+${sidebarHtml}
+<article class="docs-page" id="main-content" data-pagefind-body>
 <nav class="breadcrumb" aria-label="Breadcrumb"><a href="/docs/">Docs</a></nav>
 <h1>${escapeHtml(doc.title)}</h1>
 ${doc.html}
+${prevNextHtml}
 ${editLink}
-</article>`;
+</article>
+</div>`;
 
   const jsonLdContents = [articleJsonLd(doc, opts.canonicalUrl), breadcrumbJsonLd(doc, opts.canonicalUrl)].map(
     (obj) => JSON.stringify(obj),
@@ -52,14 +113,9 @@ export function renderDocsIndex(docs: Post[], canonicalUrl: string): RenderedDoc
     .map((d) => `<li><a href="/docs/${d.slug}/">${escapeHtml(d.title)}</a></li>`)
     .join('\n');
 
-  const referenceItems = [
-    ['tools', 'MCP Tool Reference'],
-    ['style-guide', 'Style Guide Reference'],
-    ['config', 'Configuration Reference'],
-    ['changelog', 'Changelog'],
-  ]
-    .map(([slug, title]) => `<li><a href="/docs/reference/${slug}/">${escapeHtml(title)}</a></li>`)
-    .join('\n');
+  const referenceItems = REFERENCE_PAGES.map(
+    (page) => `<li><a href="/docs/${page.slug}/">${escapeHtml(page.title)}</a></li>`,
+  ).join('\n');
 
   const body = `<main class="docs-index" id="main-content">
 <h1>Docs</h1>

@@ -1,8 +1,77 @@
-@scope (.docs-page, .docs-index, .docs-reference) {
+/* .docs-layout wraps the sidebar + the actual page (.docs-page or
+   .docs-reference) as siblings, so both need to be in this @scope's root
+   list even though .docs-page/.docs-reference are nested inside
+   .docs-layout now, not top-level themselves. .docs-index (the plain
+   listing page) has no sidebar and stays its own top-level root. */
+@scope (.docs-layout, .docs-index) {
   :scope {
-    max-width: var(--content-width);
+    max-width: calc(var(--content-width) + 16rem);
     margin: 0 auto;
     padding: 2rem 1rem;
+  }
+  .docs-layout {
+    display: flex;
+    gap: 2.5rem;
+    align-items: flex-start;
+  }
+  .docs-sidebar {
+    flex: 0 0 14rem;
+    position: sticky;
+    top: 1rem;
+  }
+  /* This project's first real responsive breakpoint beyond dark-mode —
+     a fixed-width sidebar sitting beside the article has no graceful
+     fallback on a narrow viewport otherwise; everywhere else so far has
+     gotten by on fluid/flex-wrap layouts alone, but a two-column docs
+     page genuinely needs one. */
+  @media (max-width: 48rem) {
+    .docs-layout {
+      flex-direction: column;
+    }
+    .docs-sidebar {
+      position: static;
+      flex-basis: auto;
+      width: 100%;
+    }
+  }
+  .docs-sidebar-section {
+    margin-bottom: 1.5rem;
+  }
+  .docs-sidebar-section h2 {
+    font-size: 0.8rem;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    opacity: 0.6;
+    margin: 0 0 0.5rem;
+  }
+  .docs-sidebar ul {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+  }
+  .docs-sidebar li {
+    margin-bottom: 0.35rem;
+  }
+  .docs-sidebar a {
+    font-size: 0.9rem;
+  }
+  .docs-sidebar a[aria-current='page'] {
+    color: var(--color-text);
+    font-weight: 600;
+  }
+  .docs-page,
+  .docs-reference {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+  .docs-prev-next {
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-top: 2.5rem;
+    padding-top: 1rem;
+    border-top: 1px solid color-mix(in srgb, var(--color-text) 15%, transparent);
+    font-size: 0.9rem;
   }
   h1 {
     font-size: 2rem;

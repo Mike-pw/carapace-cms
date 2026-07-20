@@ -14,6 +14,7 @@ import {
   renderConfigReferencePage,
   renderChangelogPage,
 } from './docs-reference.ts';
+import { buildDocsNav, flattenDocsNav, getPrevNext } from './docs-nav.ts';
 import { processPostImages } from './images.ts';
 import { pullImageCache, pushImageCache, pruneImageCache } from './image-cache-remote.ts';
 import { generateSitemap, generateRobotsTxt, generateLlmsTxt, generateRssFeed } from './seo.ts';
@@ -149,6 +150,12 @@ export async function build(): Promise<void> {
     write(`blog/pillar/${pillar}/index.html`, renderPillarPage(pillar, pillarPosts, canonicalUrl).html);
   }
 
+  // Sidebar nav + next/previous (spec §10 item 11) — computed once from
+  // the full docs set, reused across every docs-area page below rather
+  // than each page recomputing its own view of the same structure.
+  const docsNav = buildDocsNav(docs);
+  const docsFlat = flattenDocsNav(docsNav);
+
   // Human-authored docs entries — same collection-generic content-ops
   // pipeline as blog posts, a simpler template (no related-posts/tags, no
   // OG image or markdown sibling — reference-style content isn't
@@ -166,7 +173,8 @@ export async function build(): Promise<void> {
     });
     for (const key of processed.usedCacheKeys) usedCacheKeys.add(key);
 
-    const rendered = renderDocsPage({ ...doc, html: processed.html }, { canonicalUrl });
+    const { prev, next } = getPrevNext(docsFlat, doc.slug);
+    const rendered = renderDocsPage({ ...doc, html: processed.html }, { canonicalUrl, nav: docsNav, prev, next });
     write(`docs/${doc.slug}/index.html`, rendered.html);
 
     if (rendered.jsonLdContents.length > 0) {
@@ -179,7 +187,7 @@ export async function build(): Promise<void> {
   // Auto-generated reference pages — regenerate from code every build, so
   // they structurally cannot drift from what's actually shipped (no
   // hand-editable source exists for any of these).
-  const referencePages: [string, (canonicalUrl: string) => { html: string }][] = [
+  const referencePages: [string, (canonicalUrl: string, nav: typeof docsNav) => { html: string }][] = [
     ['tools', renderToolReferencePage],
     ['style-guide', renderStyleGuideReferencePage],
     ['config', renderConfigReferencePage],
@@ -187,7 +195,7 @@ export async function build(): Promise<void> {
   ];
   for (const [slug, render] of referencePages) {
     const canonicalUrl = `${SITE_URL}/docs/reference/${slug}/`;
-    write(`docs/reference/${slug}/index.html`, render(canonicalUrl).html);
+    write(`docs/reference/${slug}/index.html`, render(canonicalUrl, docsNav).html);
   }
 
   const about = renderAbout(`${SITE_URL}/about/`);

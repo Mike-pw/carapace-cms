@@ -11,17 +11,28 @@ import {
 } from '../lib/sanitize.ts';
 import { escapeHtml } from './html.ts';
 import { layout } from './templates/layout.ts';
+import { renderSidebar } from './templates/docs.ts';
+import type { DocsNavSection } from './docs-nav.ts';
 
 export interface ReferencePage {
   html: string;
 }
 
-function wrapReferencePage(title: string, bodyHtml: string, canonicalUrl: string): ReferencePage {
-  const body = `<article class="docs-reference" id="main-content" data-pagefind-body>
+function wrapReferencePage(
+  title: string,
+  bodyHtml: string,
+  canonicalUrl: string,
+  nav: DocsNavSection[],
+  currentSlug: string,
+): ReferencePage {
+  const body = `<div class="docs-layout">
+${renderSidebar(nav, currentSlug)}
+<article class="docs-reference" id="main-content" data-pagefind-body>
 <nav class="breadcrumb" aria-label="Breadcrumb"><a href="/docs/">Docs</a></nav>
 <h1>${escapeHtml(title)}</h1>
 ${bodyHtml}
-</article>`;
+</article>
+</div>`;
   return { html: layout({ title, body, extraStyles: ['/docs.css'], canonicalUrl }) };
 }
 
@@ -162,18 +173,18 @@ ${items}
 </ul>`;
 }
 
-export function renderToolReferencePage(canonicalUrl: string): ReferencePage {
-  return wrapReferencePage('MCP Tool Reference', buildToolReference(), canonicalUrl);
+export function renderToolReferencePage(canonicalUrl: string, nav: DocsNavSection[]): ReferencePage {
+  return wrapReferencePage('MCP Tool Reference', buildToolReference(), canonicalUrl, nav, 'reference/tools');
 }
 
-export function renderStyleGuideReferencePage(canonicalUrl: string): ReferencePage {
-  return wrapReferencePage('Style Guide Reference', buildStyleGuideReference(), canonicalUrl);
+export function renderStyleGuideReferencePage(canonicalUrl: string, nav: DocsNavSection[]): ReferencePage {
+  return wrapReferencePage('Style Guide Reference', buildStyleGuideReference(), canonicalUrl, nav, 'reference/style-guide');
 }
 
-export function renderConfigReferencePage(canonicalUrl: string): ReferencePage {
-  return wrapReferencePage('Configuration Reference', buildConfigReference(), canonicalUrl);
+export function renderConfigReferencePage(canonicalUrl: string, nav: DocsNavSection[]): ReferencePage {
+  return wrapReferencePage('Configuration Reference', buildConfigReference(), canonicalUrl, nav, 'reference/config');
 }
 
-export function renderChangelogPage(canonicalUrl: string): ReferencePage {
-  return wrapReferencePage('Changelog', buildChangelog(), canonicalUrl);
+export function renderChangelogPage(canonicalUrl: string, nav: DocsNavSection[]): ReferencePage {
+  return wrapReferencePage('Changelog', buildChangelog(), canonicalUrl, nav, 'reference/changelog');
 }
