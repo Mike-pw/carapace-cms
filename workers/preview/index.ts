@@ -24,7 +24,7 @@ export interface Env {
   GITHUB_TOKEN: string;
   CONTENT_REPO_OWNER: string;
   CONTENT_REPO_NAME: string;
-  /** Production origin, e.g. "https://carapace-52x.pages.dev" — see LayoutOptions.assetBaseUrl for why this Worker loads production's real assets instead of bundling its own copy. */
+  /** Production origin, e.g. "https://carapace-cms.com" — see LayoutOptions.assetBaseUrl for why this Worker loads production's real assets instead of bundling its own copy. */
   PRODUCTION_ORIGIN: string;
 }
 

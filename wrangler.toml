@@ -14,7 +14,7 @@ CONTENT_REPO_NAME = "carapace-content"
 # The real production origin — the preview Worker loads production's
 # actual, current CSS/font files rather than bundling its own copy (see
 # site/templates/layout.ts's assetBaseUrl option for why).
-PRODUCTION_ORIGIN = "https://carapace-52x.pages.dev"
+PRODUCTION_ORIGIN = "https://carapace-cms.com"
 
 [observability]
 enabled = true

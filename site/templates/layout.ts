@@ -21,7 +21,7 @@ export interface LayoutOptions {
    * assets share one origin. The preview Worker runs on its own
    * *.workers.dev origin and doesn't bundle/serve its own copy of these
    * files, so it sets this to the production origin instead, e.g.
-   * "https://carapace-52x.pages.dev" — loading production's real,
+   * "https://carapace-cms.com" — loading production's real,
    * current assets rather than duplicating a copy that could drift.
    */
   assetBaseUrl?: string;
