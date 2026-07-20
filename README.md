@@ -24,7 +24,7 @@ and is not committed here. `scripts/pull-content.mjs` clones or pulls it into
 
 Each post is its own directory, `content/blog/slug/`:
 
-- `index.html` — sanitized on every read via `lib/sanitize.ts` (DOMPurify + jsdom)
+- `index.html` — sanitized on every read via `lib/sanitize.ts` ([sanitize-html](https://github.com/apostrophecms/sanitize-html) — runs in both Node and Cloudflare Workers, unlike the DOMPurify+jsdom it replaced)
 - `index.json` — frontmatter: `title`, `date`, optional `draft`, optional `tags`
 - any uploaded images live alongside those two files, in the same directory (see [Images](#images) below)
 
