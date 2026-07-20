@@ -1,4 +1,4 @@
-import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import { ResourceTemplate, type McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { z } from 'zod';
 import {
   ALLOWED_TAGS,
@@ -8,6 +8,7 @@ import {
 } from '../lib/sanitize.ts';
 import { toolDefs } from './tools.ts';
 import { parseEnvExample, getChangelogEntries } from '../site/docs-reference.ts';
+import * as contentOps from '../lib/content-ops.ts';
 
 /**
  * Surfaces the allowlist vocabulary to the calling LLM (spec §5.2 "Future
@@ -133,5 +134,43 @@ export function registerResources(server: McpServer): void {
     async (uri) => ({
       contents: [{ uri: uri.href, mimeType: 'application/json', text: JSON.stringify(getChangelogEntries(50), null, 2) }],
     }),
+  );
+
+  // A resource, not read_post/list_posts again — spec §10 item 11's own
+  // framing ("a read-only carapace://docs/* resource so any connected
+  // agent reads current documentation") is about ambient context to pull
+  // while authoring, the same "read for context" role as style-guide/tools
+  // above, not a second way to do what the read_post tool already does.
+  // Goes through lib/content-ops.ts (not lib/posts.ts) deliberately: that's
+  // the same primitive read_post/list_posts already call, so this sees
+  // exactly what an author sees — drafts included, no production-only
+  // filtering — rather than the site build's reader-facing view.
+  server.registerResource(
+    'docs',
+    new ResourceTemplate('carapace://docs/{slug}', {
+      list: async () => {
+        const docs = await contentOps.listPosts('docs');
+        return {
+          resources: docs.map((d) => ({
+            uri: `carapace://docs/${d.slug}`,
+            name: d.frontmatter.title,
+            mimeType: 'application/json',
+          })),
+        };
+      },
+    }),
+    {
+      title: 'Carapace docs',
+      description: "A docs page's frontmatter and content by slug — live from the content repo, drafts included.",
+      mimeType: 'application/json',
+    },
+    async (uri, { slug }) => {
+      const { html, frontmatter } = contentOps.readPost(String(slug), 'docs');
+      return {
+        contents: [
+          { uri: uri.href, mimeType: 'application/json', text: JSON.stringify({ slug, frontmatter, html }, null, 2) },
+        ],
+      };
+    },
   );
 }
