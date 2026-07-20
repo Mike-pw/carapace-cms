@@ -8,6 +8,7 @@ import {
   PostLockedError,
 } from './content-validation.ts';
 import type { AuthorIdentity, PublishMode } from './content-ops.ts';
+import { applySchemaDefaults } from './schema-registry.ts';
 
 /**
  * Duplicated, not imported, from content-ops.ts: that module imports
@@ -305,6 +306,7 @@ export async function createPost(
   assertValidSlug(slug);
   assertValidHtml(html);
   assertValidFrontmatter(frontmatter);
+  const withDefaults = applySchemaDefaults(collection, frontmatter);
 
   const htmlPath = entryHtmlPath(collection, slug);
   const jsonPath = entryJsonPath(collection, slug);
@@ -322,7 +324,7 @@ export async function createPost(
   await putFile(
     config,
     jsonPath,
-    JSON.stringify(frontmatter, null, 2) + '\n',
+    JSON.stringify(withDefaults, null, 2) + '\n',
     undefined,
     branch,
     `create post: ${slug}`,

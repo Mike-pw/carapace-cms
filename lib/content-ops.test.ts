@@ -64,6 +64,19 @@ describe('createPost / readPost', () => {
     assert.match(log(), /create post: hello-world/);
   });
 
+  it('applies schema-registry defaults for real through the actual write path (spec §10 item 11)', () => {
+    createPost('with-defaults', '<p>x</p>', { title: 'T', date: '2026-01-01' });
+    const post = readPost('with-defaults');
+    assert.equal(post.frontmatter.source, 'ai-drafted');
+    assert.equal(post.frontmatter.pillar, undefined);
+  });
+
+  it('does not let a schema default overwrite an explicitly supplied field, through the real write path', () => {
+    createPost('explicit-source', '<p>x</p>', { title: 'T', date: '2026-01-01', source: 'human' });
+    const post = readPost('explicit-source');
+    assert.equal(post.frontmatter.source, 'human');
+  });
+
   it('rejects a duplicate slug', () => {
     createPost('dup', '<p>x</p>', { title: 'Dup', date: '2026-01-01' });
     assert.throws(
@@ -128,6 +141,25 @@ describe('createPost / readPost', () => {
 
   it('readPost throws PostNotFoundError for a missing slug', () => {
     assert.throws(() => readPost('nope'), PostNotFoundError);
+  });
+});
+
+describe('createPost — docs collection schema defaults', () => {
+  beforeEach(() => {
+    originalCwd = process.cwd();
+    repo = setupTempContentRepo(['blog', 'docs']);
+    process.chdir(repo.dir);
+  });
+  afterEach(() => {
+    process.chdir(originalCwd);
+    teardownTempContentRepo(repo);
+  });
+
+  it('applies docs_version on docs, through the real write path — and not source (a blog-only default)', () => {
+    createPost('a-doc', '<p>x</p>', { title: 'A Doc', date: '2026-01-01' }, undefined, 'docs');
+    const post = readPost('a-doc', 'docs');
+    assert.ok(post.frontmatter.docs_version);
+    assert.equal(post.frontmatter.source, undefined);
   });
 });
 

@@ -11,6 +11,15 @@ export interface PostFrontmatter extends EntryFrontmatter {
   draft?: boolean;
   archived?: boolean;
   tags?: string[];
+  // Schema-registry fields (lib/schema-registry.ts, spec §10 item 11) —
+  // flat here regardless of which collection actually uses which field,
+  // same existing pattern as draft/archived/tags above. pillar/source are
+  // blog-scoped; docs_version/order/section are docs-scoped.
+  pillar?: string;
+  source?: string;
+  docs_version?: string;
+  order?: number;
+  section?: string;
 }
 
 export interface Post extends PostFrontmatter {

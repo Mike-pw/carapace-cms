@@ -13,6 +13,7 @@ import {
   PostLockedError,
 } from './content-validation.ts';
 import { IMAGE_FILENAME_PATTERN, processImageUpload } from './image-validation.ts';
+import { applySchemaDefaults } from './schema-registry.ts';
 
 // Re-exported so existing importers (lib/content-ops.test.ts,
 // scripts/content-cli.ts) don't need to change where they import these
@@ -239,10 +240,11 @@ export function createPost(
   if (postExists(collection, slug)) throw new PostExistsError(`Post "${slug}" already exists`);
   assertValidHtml(html);
   assertValidFrontmatter(frontmatter);
+  const withDefaults = applySchemaDefaults(collection, frontmatter);
 
   fs.mkdirSync(entryDir(collection, slug), { recursive: true });
   fs.writeFileSync(entryHtmlPath(collection, slug), html);
-  fs.writeFileSync(entryJsonPath(collection, slug), JSON.stringify(frontmatter, null, 2) + '\n');
+  fs.writeFileSync(entryJsonPath(collection, slug), JSON.stringify(withDefaults, null, 2) + '\n');
 
   git(['add', `${collection}/${slug}/index.html`, `${collection}/${slug}/index.json`]);
   commit(`create post: ${slug}`, author);
