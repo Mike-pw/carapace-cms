@@ -35,6 +35,15 @@ function cspDirectives(scriptHashes: string[] = []): string {
   directives.push(
     `script-src 'self' 'wasm-unsafe-eval'${scriptHashes.length > 0 ? ' ' + scriptHashes.join(' ') : ''}`,
   );
+  // Another real gap the first fix didn't cover, again found by actually
+  // testing the deployed site, not by reasoning about CSP in the abstract:
+  // Pagefind runs its search backend inside a Web Worker, which does its
+  // own fetch() calls for the wasm/index/fragment files — connect-src
+  // governs fetch/XHR and isn't covered by script-src's 'self' at all, so
+  // with no connect-src set it fell back to default-src 'none' and every
+  // one of those fetches failed with "Failed to fetch", even though the
+  // Worker itself had already loaded and started executing.
+  directives.push("connect-src 'self'");
   directives.push("base-uri 'none'", "form-action 'none'", "frame-ancestors 'none'", "object-src 'none'");
   return directives.join('; ');
 }
