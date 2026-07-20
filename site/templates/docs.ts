@@ -4,6 +4,7 @@ import { layout } from './layout.ts';
 import { articleJsonLd, breadcrumbJsonLd } from '../structured-data.ts';
 import { editUrl } from '../edit-link.ts';
 import { REFERENCE_PAGES, type DocsNavSection, type DocsNavItem } from '../docs-nav.ts';
+import type { TocEntry } from '../toc.ts';
 
 export interface RenderedDocsPage {
   html: string;
@@ -48,6 +49,25 @@ ${referenceSection}
 </nav>`;
 }
 
+/**
+ * Pure — just templates over already-extracted TocEntry[] data, no jsdom
+ * (that lives in site/toc.ts, called only from site/build.ts). Safe for
+ * this file to own, unlike the extraction itself, since this file is
+ * imported directly by workers/preview/index.ts.
+ */
+function renderToc(toc: TocEntry[]): string {
+  if (toc.length === 0) return '';
+  const items = toc
+    .map((entry) => `<li class="toc-level-${entry.level}"><a href="#${entry.id}">${escapeHtml(entry.text)}</a></li>`)
+    .join('\n');
+  return `<nav class="docs-toc" aria-label="Table of contents">
+<h2>On this page</h2>
+<ul>
+${items}
+</ul>
+</nav>`;
+}
+
 function renderPrevNext(prev?: DocsNavItem, next?: DocsNavItem): string {
   if (!prev && !next) return '';
   return `<nav class="docs-prev-next" aria-label="Docs pagination">
@@ -66,6 +86,8 @@ export function renderDocsPage(
     nav?: DocsNavSection[];
     prev?: DocsNavItem;
     next?: DocsNavItem;
+    /** Caller-computed via site/toc.ts (jsdom, Node-only) — never generated in this file, which workers/preview/index.ts imports directly. Omitted means no TOC, same as an empty one. doc.html must already have matching heading ids injected by that same call. */
+    toc?: TocEntry[];
   },
 ): RenderedDocsPage {
   const edit = editUrl('docs', doc.slug);
@@ -75,6 +97,7 @@ export function renderDocsPage(
 
   const sidebarHtml = opts.nav ? renderSidebar(opts.nav, doc.slug) : '';
   const prevNextHtml = renderPrevNext(opts.prev, opts.next);
+  const tocHtml = renderToc(opts.toc ?? []);
 
   // doc.html is already sanitized by lib/posts.ts and injected raw — same
   // trust boundary as site/templates/post.ts. Everything else here is plain
@@ -84,6 +107,7 @@ ${sidebarHtml}
 <article class="docs-page" id="main-content" data-pagefind-body>
 <nav class="breadcrumb" aria-label="Breadcrumb"><a href="/docs/">Docs</a></nav>
 <h1>${escapeHtml(doc.title)}</h1>
+${tocHtml}
 ${doc.html}
 ${prevNextHtml}
 ${editLink}

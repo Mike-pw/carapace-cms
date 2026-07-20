@@ -15,6 +15,7 @@ import {
   renderChangelogPage,
 } from './docs-reference.ts';
 import { buildDocsNav, flattenDocsNav, getPrevNext } from './docs-nav.ts';
+import { addHeadingIdsAndBuildToc } from './toc.ts';
 import { processPostImages } from './images.ts';
 import { pullImageCache, pushImageCache, pruneImageCache } from './image-cache-remote.ts';
 import { generateSitemap, generateRobotsTxt, generateLlmsTxt, generateRssFeed } from './seo.ts';
@@ -173,8 +174,13 @@ export async function build(): Promise<void> {
     });
     for (const key of processed.usedCacheKeys) usedCacheKeys.add(key);
 
+    const { html: htmlWithHeadingIds, toc } = addHeadingIdsAndBuildToc(processed.html);
+
     const { prev, next } = getPrevNext(docsFlat, doc.slug);
-    const rendered = renderDocsPage({ ...doc, html: processed.html }, { canonicalUrl, nav: docsNav, prev, next });
+    const rendered = renderDocsPage(
+      { ...doc, html: htmlWithHeadingIds },
+      { canonicalUrl, nav: docsNav, prev, next, toc },
+    );
     write(`docs/${doc.slug}/index.html`, rendered.html);
 
     if (rendered.jsonLdContents.length > 0) {

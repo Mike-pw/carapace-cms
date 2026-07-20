@@ -64,6 +64,34 @@
     flex: 1 1 auto;
     min-width: 0;
   }
+  .docs-toc {
+    margin: 1.5rem 0 2rem;
+    padding: 1rem 1.25rem;
+    border: 1px solid color-mix(in srgb, var(--color-text) 15%, transparent);
+    border-radius: 0.5rem;
+    font-size: 0.9rem;
+  }
+  .docs-toc h2 {
+    font-size: 0.8rem;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    opacity: 0.6;
+    margin: 0 0 0.5rem;
+  }
+  .docs-toc ul {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+  }
+  .docs-toc li {
+    margin-bottom: 0.35rem;
+  }
+  .docs-toc .toc-level-3 {
+    padding-left: 1rem;
+  }
+  .docs-toc .toc-level-4 {
+    padding-left: 2rem;
+  }
   .docs-prev-next {
     display: flex;
     justify-content: space-between;
