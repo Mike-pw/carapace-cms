@@ -45,14 +45,25 @@ if (input && results) {
     }
 
     const thisRequest = ++requestId;
-    const pagefind = await loadPagefind();
-    const search = await pagefind.search(query);
-    if (thisRequest !== requestId) return; // a newer keystroke's search has since started
+    try {
+      const pagefind = await loadPagefind();
+      const search = await pagefind.search(query);
+      if (thisRequest !== requestId) return; // a newer keystroke's search has since started
 
-    const items = await Promise.all(search.results.slice(0, 8).map((r) => r.data()));
-    if (thisRequest !== requestId) return;
+      const items = await Promise.all(search.results.slice(0, 8).map((r) => r.data()));
+      if (thisRequest !== requestId) return;
 
-    renderResults(items);
+      renderResults(items);
+    } catch (err) {
+      if (thisRequest !== requestId) return;
+      // A silent failure here (a rejected promise nobody awaits) looks
+      // identical to "no results" from the user's side — surfacing it
+      // is what caught the missing wasm-unsafe-eval CSP source in the
+      // first place, rather than it just looking like search was broken.
+      console.error('Site search failed:', err);
+      results.innerHTML = '<li class="site-search-empty">Search is unavailable right now</li>';
+      results.hidden = false;
+    }
   }
 
   input.addEventListener('input', () => {
@@ -63,8 +74,10 @@ if (input && results) {
 
   // Warms the index as soon as the user shows intent, so the first real
   // search (after the debounce above) isn't also paying for the WASM
-  // fetch+init.
-  input.addEventListener('focus', () => loadPagefind(), { once: true });
+  // fetch+init. Errors are swallowed here deliberately — this is a fire-
+  // and-forget prefetch, not a user-facing action; runSearch's own error
+  // handling is what actually surfaces a failure once the user types.
+  input.addEventListener('focus', () => loadPagefind().catch(() => {}), { once: true });
 
   input.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {

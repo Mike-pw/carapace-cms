@@ -21,7 +21,20 @@ function cspDirectives(scriptHashes: string[] = []): string {
   // hash-pinning per file. Inline scripts still need their own hash
   // regardless of 'self' (CSP doesn't extend 'self' to inline content), so
   // the per-path hash-pinning below is unchanged and still required.
-  directives.push(`script-src 'self'${scriptHashes.length > 0 ? ' ' + scriptHashes.join(' ') : ''}`);
+  // 'wasm-unsafe-eval' is a real, separate requirement, not an oversight
+  // caught in review — found by actually clicking the search box on a real
+  // deployed preview and getting nothing. Pagefind's runtime compiles and
+  // instantiates WebAssembly, and browsers gate WebAssembly.instantiate()
+  // behind this specific CSP source unless 'unsafe-eval' is present (which
+  // this site deliberately never grants) — without it, WASM instantiation
+  // throws, pagefind.init() rejects, and search silently does nothing.
+  // Scoped to exactly what it permits (WASM compilation, not eval() or the
+  // Function constructor) — that boundary is the entire reason
+  // 'wasm-unsafe-eval' exists as its own CSP source rather than requiring
+  // the broader 'unsafe-eval'.
+  directives.push(
+    `script-src 'self' 'wasm-unsafe-eval'${scriptHashes.length > 0 ? ' ' + scriptHashes.join(' ') : ''}`,
+  );
   directives.push("base-uri 'none'", "form-action 'none'", "frame-ancestors 'none'", "object-src 'none'");
   return directives.join('; ');
 }
