@@ -170,8 +170,8 @@ their own dedicated mechanism (below).
 
 ## Workers
 
-Two Cloudflare Workers live in `workers/` — both code-complete and verified
-via `wrangler dev`, deployed separately from the Pages site:
+Two Cloudflare Workers live in `workers/` — both deployed and live,
+separately from the Pages site:
 
 - **`workers/preview/`** (config: root `wrangler.toml`; `pnpm preview:dev` /
   `pnpm preview:deploy`) — hosted draft previews. Renders
@@ -180,10 +180,10 @@ via `wrangler dev`, deployed separately from the Pages site:
   post images are proxied from the branch as-is. Pages get `noindex`, and
   CSS/fonts load from the real production origin so previews always reflect
   current styling. Deliberately read-only by construction — it never imports
-  any write-capable module. Gate the deployed route with Cloudflare Access
-  (dashboard) before setting its `GITHUB_TOKEN` secret; until Access is on,
-  anyone with the URL could view drafts. Once deployed, set
-  `PREVIEW_WORKER_URL` so the `preview` MCP tool returns real URLs.
+  any write-capable module. The deployed route is gated by Cloudflare Access
+  (dashboard-configured, Include rule on the owner's email) — a logged-out
+  request bounces to Access login rather than serving the draft.
+  `PREVIEW_WORKER_URL` is set so the `preview` MCP tool returns real URLs.
 - **`workers/scheduler/`** (config: `workers/scheduler/wrangler.toml`;
   `pnpm scheduler:dev` / `pnpm scheduler:deploy`) — scheduled publishing.
   Cron-triggered hourly, no HTTP surface at all. Future-dated posts are
