@@ -123,16 +123,17 @@ Generated at build time, all in `site/`, no runtime cost:
 - `sitemap.xml`, `robots.txt` (with explicit `Allow` directives for GPTBot/ClaudeBot/PerplexityBot/Google-Extended/CCBot — deliberately welcoming, not blocking), and `llms.txt` (`site/seo.ts`)
 - An OG share image per post, rendered via `sharp` compositing an SVG (`site/og-image.ts`) — no headless browser, no new dependency
 - A markdown sibling per post (`blog/slug/index.md`, `site/markdown.ts`), linked via `<link rel="alternate" type="text/markdown">` and indexed in `llms.txt` — a static file at a known URL, not `Accept`-header content negotiation, which would need per-request compute this site otherwise never has
-- Canonical tags, Open Graph/Twitter Card tags, and JSON-LD structured data (Article + BreadcrumbList per post, Organization on the homepage — `site/structured-data.ts`)
+- Canonical tags, Open Graph/Twitter Card tags, and JSON-LD structured data (Article + BreadcrumbList per post, Organization on the homepage, FAQPage for any page with a real Q&A section via `faqJsonLd()` — see the About page for the reference example — `site/structured-data.ts`)
 
 JSON-LD needs an inline `<script>` tag, which the site's Content-Security-Policy doesn't allow by default (`default-src 'none'`, no third-party or unreviewed script ever). `site/headers.ts` resolves this by hashing each page's exact JSON-LD content at build time and writing a per-path `script-src` allowance into the generated `dist/_headers` — still fully static, no `unsafe-inline` anywhere. Cloudflare Pages reads `_headers` automatically; no dashboard config needed.
 
 ## Search
 
-Full-text search via [Pagefind](https://pagefind.app/) — a static index
-generated at build time (`site/build.ts`, after every page is written), zero
-runtime infrastructure. Only elements marked `data-pagefind-body` get
-indexed (post/docs/reference pages; the home page, docs index, and 404 are
+Full-text search via [Pagefind](https://pagefind.app/), live in the site's
+top nav (`site/templates/layout.ts`) — a static index generated at build
+time (`site/build.ts`, after every page is written), zero runtime
+infrastructure. Only elements marked `data-pagefind-body` get indexed
+(post/docs/reference/about pages; the home page, docs index, and 404 are
 pure link listings or non-content, so they're excluded automatically rather
 than indexed and filtered after the fact). The search box (`public/search.js`)
 is a small hand-rolled UI over Pagefind's low-level runtime API — not its
@@ -141,6 +142,14 @@ design tokens. The Pagefind runtime (WASM + index) only loads on first
 interaction, not on every page view. Not rendered by the Preview Worker
 (the index reflects `main` at last build, and loading it cross-origin from
 `*.workers.dev` isn't worth a CORS carve-out for a preview-only case).
+
+**CSP note if this ever needs touching:** Pagefind requires both
+`'wasm-unsafe-eval'` in `script-src` (it compiles WebAssembly) and
+`connect-src 'self'` (its search backend runs in a Web Worker that does its
+own `fetch()` calls for the index files — not covered by `script-src`'s
+`'self'`). Both are easy to accidentally remove in a future CSP tightening
+pass without realizing search depends on them; see `site/headers.ts` for the
+full reasoning.
 
 ## Styling
 
