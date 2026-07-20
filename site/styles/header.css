@@ -12,6 +12,15 @@
   a {
     color: var(--color-text);
     text-decoration: none;
+    /* Deterministic box height regardless of font-size — without this,
+       the logo (1.1rem) and nav links (0.95rem) round their default
+       line-heights to a different number of sub-pixels, so align-items:
+       center centers them a fraction of a pixel apart depending on which
+       page happens to repaint first. Visible as the header appearing to
+       "shift" by ~1px between page loads, not a real per-page layout
+       difference (confirmed by measuring — logo/nav position is what
+       varies, not header height or search position). */
+    line-height: 1.2;
   }
   a:hover {
     color: var(--color-accent);

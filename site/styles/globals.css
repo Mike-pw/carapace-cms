@@ -29,6 +29,15 @@
   }
 }
 
+html {
+  /* Reserves the scrollbar gutter on every page, whether or not that
+     page's content is actually tall enough to scroll — without this, a
+     shorter page (no scrollbar) is a few pixels wider than a taller one
+     (scrollbar present), and the centered header (margin: 0 auto) visibly
+     shifts by that amount when navigating between them. */
+  scrollbar-gutter: stable;
+}
+
 html,
 body {
   background: var(--color-bg);
