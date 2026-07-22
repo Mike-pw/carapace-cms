@@ -56,6 +56,11 @@ const manifest = {
   name: `Carapace ${RUN_ID}`, // App names are globally unique on GitHub — the suffix avoids a collision
   url: 'https://github.com/Mike-pw/carapace',
   redirect_url: `http://localhost:${PORT}/callback`,
+  // GitHub redirects here after install/update with ?installation_id=&
+  // setup_action=&state= — lets the script capture the installation id
+  // directly instead of needing a separate find-github-app-installation.ts
+  // run afterward. Real GitHub App manifest field, not a guess.
+  setup_url: `http://localhost:${PORT}/installed`,
   public: false,
   default_permissions: { contents: 'write' },
   default_events: [], // this App is only ever called synchronously by content-ops-remote.ts, never receives webhooks
@@ -73,6 +78,22 @@ function appendEnvLocal(values: Record<string, string>): void {
   const lines = Object.entries(values).map(([k, v]) => `${k}=${v}`);
   const block = `\n# scripts/create-github-app.ts — GitHub App credentials\n${lines.join('\n')}\n`;
   fs.appendFileSync(envLocalPath(), block);
+}
+
+/**
+ * `server.close()` alone only stops accepting *new* connections — it
+ * waits for existing ones (including idle keep-alive sockets a browser or
+ * curl may still be holding open) to close on their own before the
+ * process can actually exit. Confirmed directly, not assumed: a bare
+ * `server.close()` after handling one request left the process running
+ * indefinitely in testing. `closeAllConnections()` (Node 18.2+) forces
+ * every socket shut immediately, which is exactly what's wanted here —
+ * this script's entire point is finishing and handing control back to
+ * the terminal, not lingering.
+ */
+function shutdown(): void {
+  server.close();
+  server.closeAllConnections();
 }
 
 const server = http.createServer(async (req, res) => {
@@ -129,28 +150,61 @@ const server = http.createServer(async (req, res) => {
         GITHUB_APP_PRIVATE_KEY: Buffer.from(app.pem, 'utf8').toString('base64'),
       });
 
-      const installUrl = `https://github.com/apps/${app.slug}/installations/new`;
+      // state round-tripped through the install URL too — GitHub passes it
+      // straight through to setup_url, same CSRF-defense pattern as /callback.
+      const installUrl = `https://github.com/apps/${app.slug}/installations/new?state=${STATE}`;
 
       res.writeHead(200, { 'Content-Type': 'text/html' });
       res.end(`<!doctype html><html><body>
 <h1>App "${app.slug}" created.</h1>
 <p>Credentials written to .env.local.</p>
 <p>Next: install it — <a href="${installUrl}">${installUrl}</a> — pick <strong>only</strong> ${TARGET_REPO}, not "all repositories."</p>
-<p>Then run: node scripts/find-github-app-installation.ts</p>
+<p>This tab will finish itself once you do.</p>
 </body></html>`);
 
       console.log(`\nApp created: ${app.slug} (id ${app.id})`);
       console.log('Credentials written to .env.local.');
       console.log(`\nOpening the install page — pick ONLY ${TARGET_REPO} (not "all repositories"):\n  ${installUrl}`);
-      console.log('Then run: node scripts/find-github-app-installation.ts\n');
+      console.log('Waiting for install to complete — this script finishes itself once it does.\n');
       openInBrowser(installUrl);
+      // No shutdown() here on the success path — /installed below needs
+      // this same server still listening for GitHub's post-install
+      // redirect. The timeout below is the fallback if that never arrives.
     } catch (e) {
       res.writeHead(500, { 'Content-Type': 'text/plain' });
       res.end(`Conversion failed: ${e instanceof Error ? e.message : e}`);
       console.error('Conversion failed:', e);
-    } finally {
-      server.close();
+      shutdown();
     }
+    return;
+  }
+
+  if (url.pathname === '/installed') {
+    const installationId = url.searchParams.get('installation_id');
+    const state = url.searchParams.get('state');
+    if (state !== STATE) {
+      res.writeHead(400, { 'Content-Type': 'text/plain' });
+      res.end('State mismatch — possible CSRF, ignoring. Run scripts/find-github-app-installation.ts manually.');
+      return;
+    }
+    if (!installationId) {
+      res.writeHead(400, { 'Content-Type': 'text/plain' });
+      res.end('No installation_id in callback — run scripts/find-github-app-installation.ts manually.');
+      shutdown();
+      return;
+    }
+
+    appendEnvLocal({ GITHUB_APP_INSTALLATION_ID: installationId });
+    res.writeHead(200, { 'Content-Type': 'text/html' });
+    res.end(`<!doctype html><html><body>
+<h1>Installed.</h1>
+<p>GITHUB_APP_INSTALLATION_ID=${installationId} written to .env.local.</p>
+<p>You can close this tab and go back to the terminal.</p>
+</body></html>`);
+
+    console.log(`Installed — GITHUB_APP_INSTALLATION_ID=${installationId} written to .env.local.\n`);
+    console.log('Next: node --env-file-if-exists=.env.local scripts/setup-mcp-remote-secrets.ts\n');
+    shutdown();
     return;
   }
 
@@ -163,3 +217,14 @@ server.listen(PORT, () => {
   console.log(`\nOpening the browser to create the GitHub App:\n\n  ${startUrl}\n`);
   openInBrowser(startUrl);
 });
+
+// Fallback if the setup_url redirect never arrives (browser closed early,
+// network blip, etc.) — the script shouldn't hang forever waiting. 10
+// minutes covers "went to make coffee mid-flow" without becoming a silent
+// zombie process on a machine left running overnight.
+const TIMEOUT_MS = 10 * 60 * 1000;
+setTimeout(() => {
+  console.log('\nTimed out waiting for the install step. If you completed it, run:');
+  console.log('  node scripts/find-github-app-installation.ts');
+  shutdown();
+}, TIMEOUT_MS).unref();
