@@ -22,6 +22,7 @@ import { pullImageCache, pushImageCache, pruneImageCache } from './image-cache-r
 import { generateSitemap, generateRobotsTxt, generateLlmsTxt, generateRssFeed } from './seo.ts';
 import { htmlToMarkdown } from './markdown.ts';
 import { generateOgImage } from './og-image.ts';
+import { writeTokensCss } from './tokens-css.ts';
 import { buildHeadersFile, scriptHash, type PathScriptHashes } from './headers.ts';
 import { checkInternalLinks } from './link-check.ts';
 import { SPECULATION_RULES_CONTENT } from './speculation-rules.ts';
@@ -84,6 +85,7 @@ export async function build(): Promise<void> {
 
   copyDir(STYLES_DIR, DIST);
   copyDir(PUBLIC_DIR, DIST);
+  writeTokensCss(DIST);
 
   const pageHashes: PathScriptHashes[] = [];
   const usedCacheKeys = new Set<string>();

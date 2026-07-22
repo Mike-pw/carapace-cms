@@ -1,32 +1,22 @@
+/**
+ * The --color-*/--callout-*/--content-width custom properties used to be
+ * hand-written here directly. As of spec §10 item 12 (the `tokens`
+ * collection, Style tier), they're generated at build time instead —
+ * site/build.ts::writeTokensCss reads tokens/tokens.json from the content
+ * repo (falling back to lib/tokens.ts's DEFAULT_TOKENS, which hold
+ * exactly the values this block used to hardcode, if that file doesn't
+ * exist), and prepends the resulting `:root { ... }` +
+ * `@media (prefers-color-scheme: dark)` block to this exact file in
+ * dist/ — this source file is never served as-is. See lib/tokens.ts's
+ * own module docstring for why fonts stay here, hand-written, rather
+ * than becoming tokens too: a font-family value isn't safe to let a
+ * Designer point at an arbitrary string the way a validated color/length
+ * is, and site/config.ts's FONTS array is the actual mechanism deciding
+ * which font files get self-hosted at all.
+ */
 :root {
-  --color-bg: #ffffff;
-  --color-text: #1a1a1a;
-  --color-accent: #3355ff;
   --font-sans: 'IBM Plex Sans', system-ui, sans-serif;
   --font-heading: 'Space Grotesk', system-ui, sans-serif;
-  --content-width: 42rem;
-
-  --callout-info: #3355ff;
-  --callout-warning: #b45309;
-  --callout-danger: #dc2626;
-  --callout-success: #16a34a;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --color-bg: #111214;
-    --color-text: #eaeaea;
-    /* #3355ff (the light-mode value) is only 3.47:1 against this
-       background — fails WCAG AA's 4.5:1 minimum for normal text. Reusing
-       --callout-info's existing dark-mode blue (already vetted, 7.07:1)
-       rather than picking a third color for the same job. */
-    --color-accent: #7c9aff;
-
-    --callout-info: #7c9aff;
-    --callout-warning: #f0a828;
-    --callout-danger: #f16565;
-    --callout-success: #4ade80;
-  }
 }
 
 html {

@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import type { PostFrontmatter } from './posts.ts';
-import { contentRepoDir, entryDir, entryHtmlPath, entryJsonPath } from './content-paths.ts';
+import { contentRepoDir, collectionDir, entryDir, entryHtmlPath, entryJsonPath } from './content-paths.ts';
 import {
   assertValidSlug,
   assertValidHtml,
@@ -14,6 +14,7 @@ import {
 } from './content-validation.ts';
 import { IMAGE_FILENAME_PATTERN, processImageUpload } from './image-validation.ts';
 import { applySchemaDefaults } from './schema-registry.ts';
+import { resolveTokens, mergeTokenUpdate, assertValidTokenUpdate, type TokenSet, type PartialTokenSet } from './tokens.ts';
 
 // Re-exported so existing importers (lib/content-ops.test.ts,
 // scripts/content-cli.ts) don't need to change where they import these
@@ -277,6 +278,50 @@ export function editPost(
 
   git(['add', `${collection}/${slug}/index.html`, `${collection}/${slug}/index.json`]);
   commit(`edit post: ${slug}`, author);
+  pushIfOnMain();
+}
+
+function tokensPath(): string {
+  return path.join(collectionDir('tokens'), 'tokens.json');
+}
+
+function readStoredTokens(): PartialTokenSet | null {
+  if (!fs.existsSync(tokensPath())) return null;
+  return JSON.parse(fs.readFileSync(tokensPath(), 'utf8')) as PartialTokenSet;
+}
+
+/**
+ * Design tokens as data (spec §10 item 12, Style tier) — reuses the exact
+ * same lock/branch/publish machinery every other collection already has
+ * (createDraftBranch/publish/abandonDraft/preview are all already generic
+ * over collection+slug, touching no post-specific files themselves), via
+ * a fixed pseudo-slug: `collection: 'tokens', slug: 'tokens'`. There's
+ * only ever one token set, not a list of many independent entries the
+ * way blog/docs posts are, so unlike those, there's no create/delete —
+ * tokens/tokens.json is created on first edit if it doesn't exist yet,
+ * and always conceptually exists (falling back to DEFAULT_TOKENS when
+ * the file is absent, same "reasonable default, real override" posture
+ * as everything else site/config.ts documents).
+ *
+ * Stored on disk as a partial delta from DEFAULT_TOKENS, not the full
+ * resolved set — see resolveTokens/mergeTokenUpdate in lib/tokens.ts for
+ * why: small, readable diffs, and a future default-palette change in
+ * code still reaches any token a deployment never explicitly overrode.
+ */
+export function readTokens(): TokenSet {
+  return resolveTokens(readStoredTokens());
+}
+
+export function writeTokens(update: PartialTokenSet, author?: AuthorIdentity): void {
+  assertSlugEditable('tokens', 'tokens');
+  assertValidTokenUpdate(update);
+  const merged = mergeTokenUpdate(readStoredTokens(), update);
+
+  fs.mkdirSync(collectionDir('tokens'), { recursive: true });
+  fs.writeFileSync(tokensPath(), JSON.stringify(merged, null, 2) + '\n');
+
+  git(['add', 'tokens/tokens.json']);
+  commit('edit tokens', author);
   pushIfOnMain();
 }
 

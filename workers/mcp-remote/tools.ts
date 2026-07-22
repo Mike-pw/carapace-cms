@@ -17,6 +17,8 @@ import {
   rollbackContent,
   addImageFromUrl,
   addImageFromData,
+  readTokens,
+  writeTokens,
   type GitHubApiConfig,
 } from '../../lib/content-ops-remote.ts';
 import type { AuthorIdentity } from '../../lib/content-ops.ts';
@@ -203,6 +205,40 @@ export const toolDefs: ToolDef[] = [
     },
   },
   {
+    name: 'read_tokens',
+    description:
+      "Read the site's current design tokens (colors, lengths) — the effective values, already merged over the built-in defaults for anything not explicitly overridden.",
+    handler: async (config) => {
+      try {
+        return ok(await readTokens(config));
+      } catch (e) {
+        return toolError(e);
+      }
+    },
+  },
+  {
+    name: 'edit_tokens',
+    description:
+      'Change design tokens (the site palette + a few lengths) — no CSS file editing needed, generates site/styles/globals.css\'s custom properties at build time. ' +
+      'Only known token names are accepted (see read_tokens for the current set); each color needs a "light" and/or "dark" value. ' +
+      'Like any other collection, create_branch/publish_content/submit_for_review/discard_draft all work here too — pass slug: "tokens", collection: "tokens".',
+    inputSchema: {
+      colors: z
+        .record(z.string(), z.object({ light: z.string().optional(), dark: z.string().optional() }))
+        .optional()
+        .describe('e.g. { "color-accent": { "light": "#3355ff", "dark": "#7c9aff" } }'),
+      lengths: z.record(z.string(), z.string()).optional().describe('e.g. { "content-width": "42rem" }'),
+    },
+    handler: async (config, { colors, lengths }, extra) => {
+      try {
+        await writeTokens(config, { colors, lengths }, authorFrom(extra));
+        return ok({ edited: 'tokens', tokens: await readTokens(config) });
+      } catch (e) {
+        return toolError(e);
+      }
+    },
+  },
+  {
     name: 'create_branch',
     description: "Start the draft branch for a post. Fails if another draft is already checked out for this slug.",
     inputSchema: { slug: z.string(), collection: z.string().optional() },
@@ -341,10 +377,15 @@ export const toolDefs: ToolDef[] = [
  * exactly — same "never registered, not just discouraged" defense in depth
  * (spec item 18's mechanism, restricted-by-default is the deployment
  * choice per workers/mcp-remote/wrangler.toml's MCP_TOOL_ALLOWLIST var).
- * Full item 18 (per-session role resolved from GitHub collaborator state,
- * Designer ↔ tokens tier) still needs the tokens collection (item 12) to
- * exist before there's a second tier to gate against; this is the
- * allowlist half of that mechanism, usable today.
+ * Item 12 (the tokens collection) now exists, so there's a real second
+ * tier to gate against — item 18 itself (per-session role resolved from
+ * GitHub collaborator state, Designer ↔ tokens tier) still isn't built:
+ * today every connected session sees whatever MCP_TOOL_ALLOWLIST allows,
+ * with no role distinction, so read_tokens/edit_tokens are reachable by
+ * any session this deployment's allowlist permits, not restricted to a
+ * Designer tier specifically. This allowlist mechanism is the *filtering*
+ * half item 18 will reuse; the *role resolution* half is the remaining
+ * work.
  */
 export function registerTools(server: McpServer, config: GitHubApiConfig, allowedNames?: string[]): void {
   const defs = allowedNames ? toolDefs.filter((t) => allowedNames.includes(t.name)) : toolDefs;

@@ -149,6 +149,40 @@ export const toolDefs: ToolDef[] = [
     },
   },
   {
+    name: 'read_tokens',
+    description:
+      'Read the site\'s current design tokens (colors, lengths) — the effective values, already merged over the built-in defaults for anything not explicitly overridden.',
+    handler: async () => {
+      try {
+        return ok(contentOps.readTokens());
+      } catch (e) {
+        return toolError(e);
+      }
+    },
+  },
+  {
+    name: 'edit_tokens',
+    description:
+      'Change design tokens (the site palette + a few lengths) — no CSS file editing needed, generates site/styles/globals.css\'s custom properties at build time. ' +
+      'Only known token names are accepted (see read_tokens for the current set); each color needs a "light" and/or "dark" value. ' +
+      'Like any other collection, create_branch/publish_content/submit_for_review/discard_draft all work here too — pass slug: "tokens", collection: "tokens".',
+    inputSchema: {
+      colors: z
+        .record(z.string(), z.object({ light: z.string().optional(), dark: z.string().optional() }))
+        .optional()
+        .describe('e.g. { "color-accent": { "light": "#3355ff", "dark": "#7c9aff" } }'),
+      lengths: z.record(z.string(), z.string()).optional().describe('e.g. { "content-width": "42rem" }'),
+    },
+    handler: async ({ colors, lengths }, extra) => {
+      try {
+        await withLock(() => contentOps.writeTokens({ colors, lengths }, authorFrom(extra)));
+        return ok({ edited: 'tokens', tokens: contentOps.readTokens() });
+      } catch (e) {
+        return toolError(e);
+      }
+    },
+  },
+  {
     name: 'upload_image',
     description:
       'Upload an image (base64-encoded) into an existing post\'s image directory and commit it to the content repo. ' +

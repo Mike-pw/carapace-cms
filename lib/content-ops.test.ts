@@ -23,11 +23,14 @@ import {
   revertFile,
   revalidate,
   deployStatus,
+  readTokens,
+  writeTokens,
   ContentValidationError,
   PostNotFoundError,
   PostExistsError,
   PostLockedError,
 } from './content-ops.ts';
+import { DEFAULT_TOKENS } from './tokens.ts';
 import {
   setupTempContentRepo,
   setupTempContentRepoWithRemote,
@@ -201,6 +204,84 @@ describe('editPost', () => {
 
   it('rejects disallowed html on edit', () => {
     assert.throws(() => editPost('post-1', { html: '<script>x</script>' }), ContentValidationError);
+  });
+});
+
+describe('readTokens / writeTokens', () => {
+  beforeEach(() => {
+    originalCwd = process.cwd();
+    repo = setupTempContentRepo();
+    process.chdir(repo.dir);
+  });
+  afterEach(() => {
+    process.chdir(originalCwd);
+    teardownTempContentRepo(repo);
+  });
+
+  it('returns real defaults when no tokens/tokens.json exists yet', () => {
+    assert.deepEqual(readTokens(), DEFAULT_TOKENS);
+  });
+
+  it('writes a real partial override and commits it, creating tokens/tokens.json on first write', () => {
+    assert.equal(fs.existsSync(path.join(repo.contentDir, 'tokens', 'tokens.json')), false);
+    writeTokens({ colors: { 'color-accent': { light: '#ff0000', dark: '#ff8888' } } });
+    assert.equal(fs.existsSync(path.join(repo.contentDir, 'tokens', 'tokens.json')), true);
+
+    const tokens = readTokens();
+    assert.equal(tokens.colors['color-accent'].light, '#ff0000');
+    assert.equal(tokens.colors['color-accent'].dark, '#ff8888');
+    // Untouched tokens keep their defaults.
+    assert.equal(tokens.colors['color-bg'].light, DEFAULT_TOKENS.colors['color-bg'].light);
+
+    const log = execFileSync('git', ['log', '--oneline', '-1'], { cwd: repo.contentDir, encoding: 'utf8' });
+    assert.match(log, /edit tokens/);
+  });
+
+  it('a second write accumulates rather than clobbering the first override', () => {
+    writeTokens({ colors: { 'color-accent': { light: '#ff0000' } } });
+    writeTokens({ lengths: { 'content-width': '50rem' } });
+    const tokens = readTokens();
+    assert.equal(tokens.colors['color-accent'].light, '#ff0000');
+    assert.equal(tokens.lengths['content-width'], '50rem');
+  });
+
+  it('rejects an invalid value and writes nothing', () => {
+    assert.throws(() => writeTokens({ colors: { 'color-accent': { light: 'not-a-color' } } }), ContentValidationError);
+    assert.equal(fs.existsSync(path.join(repo.contentDir, 'tokens', 'tokens.json')), false);
+  });
+
+  it('rejects an unknown token name', () => {
+    assert.throws(() => writeTokens({ colors: { 'made-up': { light: '#fff' } } } as never), ContentValidationError);
+  });
+});
+
+describe('tokens go through the same draft-branch -> publish pipeline as any other collection', () => {
+  let originalHookUrl: string | undefined;
+
+  beforeEach(() => {
+    originalCwd = process.cwd();
+    repo = setupTempContentRepoWithRemote();
+    process.chdir(repo.dir);
+    originalHookUrl = process.env.CLOUDFLARE_DEPLOY_HOOK_URL;
+    delete process.env.CLOUDFLARE_DEPLOY_HOOK_URL;
+  });
+  afterEach(() => {
+    process.chdir(originalCwd);
+    teardownTempContentRepo(repo);
+    if (originalHookUrl === undefined) delete process.env.CLOUDFLARE_DEPLOY_HOOK_URL;
+    else process.env.CLOUDFLARE_DEPLOY_HOOK_URL = originalHookUrl;
+  });
+
+  it('createDraftBranch/writeTokens/publish work unmodified with the fixed tokens/tokens pseudo-slug', async () => {
+    createDraftBranch('tokens', 'tokens');
+    writeTokens({ colors: { 'color-accent': { light: '#00ff00' } } });
+    assert.equal(currentBranch(), 'draft/tokens/tokens');
+
+    const result = await publish('tokens', 'direct', 'tokens');
+    assert.equal(typeof result.revalidated, 'boolean');
+    assert.equal(currentBranch(), 'main');
+    assert.equal(readTokens().colors['color-accent'].light, '#00ff00');
+    assert.throws(() => checkoutBranch('draft/tokens/tokens'));
   });
 });
 

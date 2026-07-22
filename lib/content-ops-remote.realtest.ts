@@ -41,6 +41,8 @@ import {
   rollbackContent,
   addImageFromUrl,
   addImageFromData,
+  readTokens,
+  writeTokens,
   getFile,
   MergeConflictError,
   type GitHubApiConfig,
@@ -104,6 +106,84 @@ async function rawEditMain(slug: string, html: string): Promise<void> {
     }),
   });
 }
+
+/**
+ * Test-only cleanup — there's no deleteTokens in the real module
+ * (deliberate: tokens/tokens.json conceptually always exists, falling
+ * back to defaults, same as it would after this delete), but leaving a
+ * real test's override permanently in carapace-content would silently
+ * change the live-built site's palette. Ignores a 404 (nothing to clean
+ * up, e.g. a test that never got past validation).
+ */
+async function rawDeleteTokensFile(): Promise<void> {
+  const getRes = await fetch(`https://api.github.com/repos/${owner}/${repo}/contents/tokens/tokens.json?ref=main`, {
+    headers: { Authorization: `Bearer ${TOKEN}` },
+  });
+  if (getRes.status === 404) return;
+  const current = (await getRes.json()) as { sha: string };
+  await fetch(`https://api.github.com/repos/${owner}/${repo}/contents/tokens/tokens.json`, {
+    method: 'DELETE',
+    headers: { Authorization: `Bearer ${TOKEN}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ message: 'test cleanup: remove tokens/tokens.json', sha: current.sha, branch: 'main' }),
+  });
+}
+
+describe('content-ops-remote — tokens (Style tier)', () => {
+  before(async () => {
+    // Defensive — a prior interrupted run could have left an override in
+    // place; every test below assumes it starts from real defaults.
+    await rawDeleteTokensFile();
+  });
+
+  it('readTokens returns the real defaults when no tokens.json exists yet', async () => {
+    const tokens = await readTokens(config);
+    assert.equal(tokens.colors['color-bg'].light, '#ffffff');
+    assert.equal(tokens.lengths['content-width'], '42rem');
+  });
+
+  it('writeTokens rejects an invalid value before committing anything', async () => {
+    await assert.rejects(writeTokens(config, { colors: { 'color-accent': { light: 'not-a-color' } } }), ContentValidationError);
+    // Confirms the rejection really did happen before any write — not
+    // just that the promise rejected for some unrelated reason.
+    const tokens = await readTokens(config);
+    assert.equal(tokens.colors['color-accent'].light, '#3355ff');
+  });
+
+  it('writeTokens commits a real partial override; readTokens reflects it merged over the defaults', async () => {
+    await writeTokens(config, { colors: { 'color-accent': { light: '#ff0000', dark: '#ff8888' } } });
+    const tokens = await readTokens(config);
+    assert.equal(tokens.colors['color-accent'].light, '#ff0000');
+    assert.equal(tokens.colors['color-accent'].dark, '#ff8888');
+    // Untouched tokens stay at their defaults — a partial override, not a
+    // full replacement.
+    assert.equal(tokens.colors['color-bg'].light, '#ffffff');
+  });
+
+  it('a second writeTokens call accumulates rather than clobbering the first override', async () => {
+    await writeTokens(config, { lengths: { 'content-width': '50rem' } });
+    const tokens = await readTokens(config);
+    assert.equal(tokens.lengths['content-width'], '50rem');
+    // The earlier test's override is still there.
+    assert.equal(tokens.colors['color-accent'].light, '#ff0000');
+  });
+
+  it('tokens go through the same draft-branch -> publish pipeline as any other collection', async () => {
+    await createDraftBranch(config, 'tokens', 'tokens');
+    await writeTokens(config, { colors: { 'color-accent': { light: '#00ff00' } } }, undefined, 'draft/tokens/tokens');
+    // main is untouched while the draft is out.
+    const onMain = await readTokens(config, 'main');
+    assert.equal(onMain.colors['color-accent'].light, '#ff0000');
+
+    const result = await publish(config, 'tokens', 'tokens');
+    assert.equal(typeof result.revalidated, 'boolean');
+    const published = await readTokens(config);
+    assert.equal(published.colors['color-accent'].light, '#00ff00');
+  });
+
+  it('cleanup', async () => {
+    await rawDeleteTokensFile();
+  });
+});
 
 describe('content-ops-remote — full lifecycle', () => {
   const slug = `remote-test-${RUN_ID}`;

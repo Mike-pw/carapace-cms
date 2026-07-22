@@ -13,6 +13,7 @@ import {
 } from './content-validation.ts';
 import type { AuthorIdentity } from './content-ops.ts';
 import { applySchemaDefaults } from './schema-registry.ts';
+import { resolveTokens, mergeTokenUpdate, assertValidTokenUpdate, type TokenSet, type PartialTokenSet } from './tokens.ts';
 
 /**
  * Duplicated, not imported, from content-ops.ts: that module imports
@@ -505,6 +506,47 @@ export async function deletePost(
     if (entry.type !== 'file' || entry.name === 'index.html' || entry.name === 'index.json') continue;
     await deleteFile(config, entry.path, entry.sha, branch, `delete post: ${slug}`, author);
   }
+}
+
+const TOKENS_PATH = 'tokens/tokens.json';
+
+/**
+ * Design tokens as data (spec §10 item 12, Style tier) — the GitHub-API
+ * twin of content-ops.ts's own readTokens/writeTokens, same fixed
+ * pseudo-slug design (`collection: 'tokens', slug: 'tokens'`) reusing
+ * createDraftBranch/publish/submitForReview/abandonDraft entirely
+ * unmodified, since none of them touch file content directly — only
+ * branch/PR mechanics, already generic over any collection+slug pair.
+ * See content-ops.ts's own comment for the fuller design rationale
+ * (fixed registry, delta-only storage, defaults fallback).
+ */
+export async function readTokens(config: GitHubApiConfig, branch = 'main'): Promise<TokenSet> {
+  const file = await getFile(config, TOKENS_PATH, branch);
+  return resolveTokens(file ? (JSON.parse(file.content) as PartialTokenSet) : null);
+}
+
+export async function writeTokens(
+  config: GitHubApiConfig,
+  update: PartialTokenSet,
+  author?: AuthorIdentity,
+  branch?: string,
+): Promise<void> {
+  branch ??= await resolveWriteBranch(config, 'tokens', 'tokens');
+  await assertSlugEditable(config, 'tokens', 'tokens', branch);
+  assertValidTokenUpdate(update);
+
+  await putFileWithRetry(
+    config,
+    TOKENS_PATH,
+    branch,
+    'edit tokens',
+    (current) => {
+      const stored = current ? (JSON.parse(current.content) as PartialTokenSet) : null;
+      const merged = mergeTokenUpdate(stored, update);
+      return JSON.stringify(merged, null, 2) + '\n';
+    },
+    author,
+  );
 }
 
 /**
