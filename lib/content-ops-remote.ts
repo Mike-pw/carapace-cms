@@ -343,6 +343,21 @@ export async function assertSlugEditable(config: GitHubApiConfig, collection: st
   );
 }
 
+/**
+ * Spec §10 item 18 — the real signal role-gated tool exposure derives
+ * from: not a stored user database, GitHub's own repo-collaborator
+ * reality (same "source of truth as the content itself" instinct as
+ * everything else this project checks live rather than caches). Returns
+ * null (not an error) for a 404 — GitHub returns that for a real
+ * non-collaborator, a normal, expected case here, not a failure.
+ */
+export async function getCollaboratorPermission(config: GitHubApiConfig, username: string): Promise<string | null> {
+  const res = await gh(config, repoPath(config, `/collaborators/${encodeURIComponent(username)}/permission`));
+  if (!res.ok) return null;
+  const body = (await res.json()) as { permission: string };
+  return body.permission;
+}
+
 export async function readPost(
   config: GitHubApiConfig,
   slug: string,

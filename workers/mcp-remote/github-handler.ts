@@ -1,4 +1,7 @@
 import type { OAuthHelpers, AuthRequest } from '@cloudflare/workers-oauth-provider';
+import { getInstallationToken } from '../../lib/github-app-auth.ts';
+import { getCollaboratorPermission } from '../../lib/content-ops-remote.ts';
+import { roleFromGitHubPermission } from '../../lib/roles.ts';
 
 /**
  * GitHub as the upstream identity provider (spec §7) — an author signs in
@@ -15,12 +18,19 @@ import type { OAuthHelpers, AuthRequest } from '@cloudflare/workers-oauth-provid
  * callback, so there's nothing to store server-side between the two
  * requests, matching the rest of this project's stateless-Worker design.
  *
- * NOT YET BUILT (spec item 18, role-gated tool exposure — a deliberate
- * follow-on, not an oversight): any GitHub account that completes this
- * flow is currently granted access. The "must be a collaborator on the
- * content repo" gate belongs there, once role-derivation is designed
- * properly, not bolted on here with a token that may not even have
- * permission to answer the question correctly.
+ * Spec item 18, shipped 2026-07-22: /callback now rejects a real
+ * non-collaborator (or anyone below write access) with a clean 403,
+ * right here — the fix the comment above used to describe as "not yet
+ * built." The check needs the GitHub App's installation token, not this
+ * OAuth App's own `read:user`-scoped one (that token can't answer "is
+ * this person a collaborator on the content repo" — a different
+ * credential, a different question), which is exactly why this was
+ * deliberately deferred until role-derivation itself (lib/roles.ts) was
+ * designed properly rather than bolted on with the wrong token. This is
+ * the fail-fast half; index.ts::mcpApiHandler does the same resolution
+ * again, independently, on every actual tool-call request — the one that
+ * really governs what tools get registered, since a role could
+ * theoretically change between sign-in and a later call.
  */
 
 export interface Env {
@@ -31,6 +41,11 @@ export interface Env {
   STATE_SIGNING_KEY: string;
   /** Gates the one-time /setup-client bootstrap route below — set as a Worker secret, safe to rotate/remove once the pre-registered client has been created. */
   SETUP_SECRET?: string;
+  GITHUB_APP_ID: string;
+  GITHUB_APP_PRIVATE_KEY: string;
+  GITHUB_APP_INSTALLATION_ID: string;
+  CONTENT_REPO_OWNER: string;
+  CONTENT_REPO_NAME: string;
 }
 
 function textToBytes(s: string): Uint8Array {
@@ -227,6 +242,30 @@ async function handle(request: Request, env: Env): Promise<Response> {
       });
       if (!userRes.ok) return new Response('Could not fetch GitHub user identity', { status: 502 });
       const user = (await userRes.json()) as GitHubUser;
+
+      // Spec item 18 — reject a real non-collaborator (or read/triage-only
+      // access) here, with a clear message, rather than letting OAuth
+      // succeed and the person discover separately that every tool call
+      // fails or the tool list is empty. Uses the GitHub App's
+      // installation token, not the OAuth access token just obtained
+      // above — that one only proves identity, it has no access to ask
+      // GitHub anything about the content repo itself.
+      const { token: installationToken } = await getInstallationToken(
+        env.GITHUB_APP_ID,
+        env.GITHUB_APP_PRIVATE_KEY,
+        Number(env.GITHUB_APP_INSTALLATION_ID),
+      );
+      const permission = await getCollaboratorPermission(
+        { owner: env.CONTENT_REPO_OWNER, repo: env.CONTENT_REPO_NAME, token: installationToken },
+        user.login,
+      );
+      const role = permission ? roleFromGitHubPermission(permission) : null;
+      if (!role) {
+        return new Response(
+          `${user.login} is not a collaborator with at least write access on ${env.CONTENT_REPO_OWNER}/${env.CONTENT_REPO_NAME} — this connector is restricted to real collaborators on the content repo.`,
+          { status: 403 },
+        );
+      }
 
       const { redirectTo } = await env.OAUTH_PROVIDER.completeAuthorization({
         request: authRequest,

@@ -427,19 +427,41 @@ export const deprecatedAliasDefs: ToolDef[] = Object.entries(DEPRECATED_ALIASES)
 });
 
 /**
+ * Spec item 18 (§9's Content/Style tiers) — the ONLY tools a Writer
+ * session doesn't get. Everything else (content CRUD, images, publish
+ * lifecycle, introspection) is shared by both roles; Designer is a
+ * strict superset of Writer, not a parallel, equally-restricted tier —
+ * a deliberate reading of §9's own framing, since GitHub's real
+ * collaborator-permission levels (lib/roles.ts) naturally form a
+ * hierarchy (admin/maintain implies write), not a partition.
+ */
+export const STYLE_TIER_ONLY_TOOLS = ['read_tokens', 'edit_tokens'];
+
+/**
+ * The role-based half of item 18's tool-tier filter — index.ts calls
+ * this with the role resolved live from GitHub's own collaborator
+ * permission (lib/roles.ts::roleFromGitHubPermission), then intersects
+ * the result with whatever MCP_TOOL_ALLOWLIST also allows, so the static
+ * env var stays a real outer ceiling (delete_entry, deliberately never
+ * in that list, stays excluded for every role) and role-gating is a
+ * narrower restriction *within* it, not a replacement for it. `null`
+ * (not a real collaborator, or below write access) gets zero tools —
+ * the deployment default for someone who completed GitHub OAuth but
+ * isn't actually trusted with this content repo at all.
+ */
+export function toolNamesForRole(role: 'writer' | 'designer' | null): string[] {
+  const allNames = [...toolDefs, ...deprecatedAliasDefs].map((t) => t.name);
+  if (role === 'designer') return allNames;
+  if (role === 'writer') return allNames.filter((name) => !STYLE_TIER_ONLY_TOOLS.includes(name));
+  return [];
+}
+
+/**
  * Mirrors mcp-server/tools.ts::registerTools's `allowedNames` filtering
- * exactly — same "never registered, not just discouraged" defense in depth
- * (spec item 18's mechanism, restricted-by-default is the deployment
- * choice per workers/mcp-remote/wrangler.toml's MCP_TOOL_ALLOWLIST var).
- * Item 12 (the tokens collection) now exists, so there's a real second
- * tier to gate against — item 18 itself (per-session role resolved from
- * GitHub collaborator state, Designer ↔ tokens tier) still isn't built:
- * today every connected session sees whatever MCP_TOOL_ALLOWLIST allows,
- * with no role distinction, so read_tokens/edit_tokens are reachable by
- * any session this deployment's allowlist permits, not restricted to a
- * Designer tier specifically. This allowlist mechanism is the *filtering*
- * half item 18 will reuse; the *role resolution* half is the remaining
- * work.
+ * exactly — same "never registered, not just discouraged" defense in depth.
+ * `allowedNames` here is already the *combined* result (role tier
+ * intersected with the deployment's static MCP_TOOL_ALLOWLIST) — this
+ * function itself doesn't know or care which of those two produced it.
  */
 export function registerTools(server: McpServer, config: GitHubApiConfig, allowedNames?: string[]): void {
   const allDefs = [...toolDefs, ...deprecatedAliasDefs];

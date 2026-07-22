@@ -3,9 +3,10 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js';
 import type { AuthInfo } from '@modelcontextprotocol/sdk/server/auth/types.js';
 import githubHandler from './github-handler.ts';
-import { registerTools } from './tools.ts';
+import { registerTools, toolNamesForRole } from './tools.ts';
 import { getInstallationToken } from '../../lib/github-app-auth.ts';
-import type { GitHubApiConfig } from '../../lib/content-ops-remote.ts';
+import { getCollaboratorPermission, type GitHubApiConfig } from '../../lib/content-ops-remote.ts';
+import { roleFromGitHubPermission } from '../../lib/roles.ts';
 
 /**
  * The Cloudflare-hosted remote MCP server (spec §10 item 17) — Streamable
@@ -88,8 +89,25 @@ const mcpApiHandler = {
         deployHookUrl: env.CLOUDFLARE_DEPLOY_HOOK_URL,
       };
 
+      // Spec item 18 — resolved fresh from GitHub's own collaborator
+      // reality on every request, not cached from OAuth-grant time (this
+      // Worker holds no session state between requests anyway — see this
+      // file's own docstring — and a role resolved once at sign-in could
+      // go stale if permission changes later without forcing a re-auth).
+      // github-handler.ts's /callback does the same resolution once more,
+      // independently, purely to reject a non-collaborator early with a
+      // clear message — this is the check that actually governs what
+      // tools get registered for the call in front of us right now.
+      const permission = await getCollaboratorPermission(config, props.login);
+      const role = permission ? roleFromGitHubPermission(permission) : null;
+      const roleAllowedNames = toolNamesForRole(role);
+      const staticAllowedNames = env.MCP_TOOL_ALLOWLIST?.split(',');
+      const allowedNames = staticAllowedNames
+        ? roleAllowedNames.filter((name) => staticAllowedNames.includes(name))
+        : roleAllowedNames;
+
       const server = new McpServer({ name: 'carapace-remote', version: '0.1.0' });
-      registerTools(server, config, env.MCP_TOOL_ALLOWLIST?.split(','));
+      registerTools(server, config, allowedNames);
 
       const transport = new WebStandardStreamableHTTPServerTransport({ sessionIdGenerator: undefined });
       await server.connect(transport);
