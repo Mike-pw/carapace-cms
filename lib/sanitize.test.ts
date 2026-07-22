@@ -68,6 +68,13 @@ describe('sanitizeHtml — class allowlist, per tag', () => {
     );
   });
 
+  it('keeps language-typescript alongside language-ts (real gap found live, both are aliases now)', () => {
+    assert.equal(
+      sanitizeHtml('<code class="language-typescript">x</code>'),
+      '<code class="language-typescript">x</code>',
+    );
+  });
+
   it('keeps an allowed callout class on blockquote', () => {
     assert.equal(
       sanitizeHtml('<blockquote class="callout-warning">x</blockquote>'),

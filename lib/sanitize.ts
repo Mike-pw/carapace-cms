@@ -39,6 +39,15 @@ export const ALLOWED_ATTR = ['href', 'src', 'alt', 'class', 'scope'] as const;
 export const ALLOWED_CODE_LANGUAGE_CLASSES = [
   'language-js',
   'language-ts',
+  // Real gap found live (2026-07-22): a connected session naturally wrote
+  // `language-typescript` — GitHub's own fenced-code-block convention,
+  // and Prism.js's default identifier — and got it silently stripped,
+  // since only the `-ts` shorthand was allowed. Added as an additional
+  // alias, not a replacement: no renderer in this project is keyed to
+  // either specific value today (grepped — no Prism/highlight.js/per-
+  // language CSS exists yet, these are inert semantic labels), so widening
+  // the allowlist carries no rendering-behavior risk.
+  'language-typescript',
   'language-jsx',
   'language-tsx',
   'language-python',
