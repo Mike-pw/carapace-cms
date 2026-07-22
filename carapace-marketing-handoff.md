@@ -229,3 +229,25 @@ Copy-relevant framing, once this actually ships (not yet — this is roadmap, sa
 - **The security model gets *better* under the hood, not compromised for convenience.** Even in the fully automated future version, every adopter still ends up owning their own private GitHub App scoped to only their own content — this project's own infrastructure never becomes a shared credential with access to anyone else's site, which is a real, deliberate architectural constraint, not an incidental side effect of how the automation happens to work.
 
 **Not copy material, but worth knowing:** the plan leans on `wrangler login` (Cloudflare's own OAuth-based CLI login) rather than asking an adopter to hand-craft a scoped API token — a real lesson from this project's own experience, where an under-scoped token silently broke a later feature with a confusing error. Worth remembering if a future "why not just use an API key" question comes up: a hand-scoped token is the *higher*-friction, more error-prone path, not the simpler one it sounds like.
+
+## Addendum 13 — Who this is for (and who it isn't), a real brainstorm to build the actual use-cases page from
+
+Requested directly (2026-07-22): a fuller use-cases list than the original three floated earlier, plus the equally useful "who this isn't for" side. This is raw material for a real use-cases page, not finished copy — needs actual writing, not just this list.
+
+**Who it's for:**
+1. **Solo technical writers/indie hackers** who want AI-editable content without running a database or trusting their words to a SaaS CMS vendor — the project's own dogfooding case.
+2. **Open-source project docs** — maintainers (or even trusted contributors) updating documentation conversationally, with the content-repo allowlist-scan CI as the safety net for anything arriving via a public PR.
+3. **Small agencies/dev shops building for non-technical clients** — the client just talks to their site; the agency doesn't have to worry about them breaking anything, because the guardrails are structural, not "please don't."
+4. **Internal engineering blogs/changelogs** — whoever shipped a feature updates the public changelog themselves, conversationally, without learning a CMS dashboard.
+5. **Developer portfolio/professional sites** — exactly what this project's own dogfood site is.
+6. **Small SaaS marketing sites run by the founder** — no dedicated marketing hire, wants AI-assisted content ops without vendor lock-in or a monthly CMS bill.
+7. **Multi-author community publications/collectives** — small groups of writers, where the editorial-states + PR-gated publish workflow (item 9/10) is a real review process, not overkill.
+8. **API/developer-tools documentation** — the docs collection + auto-generated reference pages are close to purpose-built for this.
+9. **Course/educational content maintained by one creator** — conversational updates to lesson content over time.
+
+**Who it's explicitly not for (equally useful for positioning):**
+1. **Large content teams needing complex approval chains** — today's roles are Writer/Designer/Engineer, not granular per-user permissions or multi-stage sign-off.
+2. **E-commerce or anything needing real transactional data** — inventory, accounts, payments. This is a content system, not a database-backed application.
+3. **High-frequency/real-time content** — news wires, live scores. This is a static-site generator; publishing means a rebuild, not an instant push.
+4. **Sites where the "content" is really an interactive app** — dashboards, calculators, embedded tools. The JS=Execution tier (§9) is deliberately human-only, permanently — an agent structurally cannot build these, only a developer can, via ordinary code.
+5. **Teams that specifically want a visual drag-and-drop page builder** — this is conversational and git-native by design, not WYSIWYG.
