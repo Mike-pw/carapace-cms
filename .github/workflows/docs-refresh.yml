@@ -39,7 +39,7 @@ jobs:
 
       - name: Start MCP server, scoped tool set only
         # MCP_TOOL_ALLOWLIST is the real safety mechanism here, not the
-        # prompt below — the agent structurally cannot call delete_post,
+        # prompt below — the agent structurally cannot call delete_entry,
         # rollback_content, or discard_draft, because they're never
         # registered on this server instance. submit_for_review (not
         # publish_content) means nothing this agent does can reach main
@@ -57,7 +57,7 @@ jobs:
             sleep 1
           done
         env:
-          MCP_TOOL_ALLOWLIST: read_post,list_posts,create_post,edit_post,create_branch,submit_for_review
+          MCP_TOOL_ALLOWLIST: read_entry,list_entries,create_entry,edit_entry,create_branch,submit_for_review
           MCP_PUSH_TOKEN: ${{ secrets.DOCS_REFRESH_PUSH_TOKEN }}
 
       - name: Write MCP client config for Claude Code
@@ -81,8 +81,8 @@ jobs:
             Review the git log for commits since the last docs refresh (use
             `git log --oneline -50` in this checkout — the app repo, not
             the content repo). Using the MCP tools available to you
-            (list_posts/read_post against the "docs" collection,
-            create_branch, create_post/edit_post, submit_for_review),
+            (list_entries/read_entry against the "docs" collection,
+            create_branch, create_entry/edit_entry, submit_for_review),
             identify whether any existing docs page is now stale relative
             to what actually shipped, and draft the update.
 

@@ -151,13 +151,13 @@ export function registerResources(server: McpServer): void {
     }),
   );
 
-  // A resource, not read_post/list_posts again — spec §10 item 11's own
+  // A resource, not read_entry/list_entries again — spec §10 item 11's own
   // framing ("a read-only carapace://docs/* resource so any connected
   // agent reads current documentation") is about ambient context to pull
   // while authoring, the same "read for context" role as style-guide/tools
-  // above, not a second way to do what the read_post tool already does.
+  // above, not a second way to do what the read_entry tool already does.
   // Goes through lib/content-ops.ts (not lib/posts.ts) deliberately: that's
-  // the same primitive read_post/list_posts already call, so this sees
+  // the same primitive read_entry/list_entries already call, so this sees
   // exactly what an author sees — drafts included, no production-only
   // filtering — rather than the site build's reader-facing view.
   server.registerResource(

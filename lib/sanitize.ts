@@ -6,7 +6,7 @@ import type { IOptions, AllowedAttribute } from 'sanitize-html';
  * allowlist, same behavior, but this one runs in a Cloudflare Worker.
  * jsdom is Node-only; a Worker-hosted remote MCP server (spec §10 item
  * 17) needs to run this exact sanitizer at write time, since it's the
- * actual allowlist-enforcement point for create_post/edit_post there,
+ * actual allowlist-enforcement point for create_entry/edit_entry there,
  * same as it is locally — "trust write-time sanitization" only works if
  * write-time sanitization can actually run wherever writes happen.
  * Verified directly in a real Worker (wrangler dev, not just typechecked)

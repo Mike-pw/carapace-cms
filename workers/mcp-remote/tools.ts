@@ -69,7 +69,7 @@ import { describeComponents } from '../../lib/components.ts';
  *   to this Worker's env (those two are pure fetch calls, no git
  *   involved, and could be added).
  * - diff/log aren't available — they need git history in a form beyond
- *   what rollback_content/restore_post below already read.
+ *   what rollback_content/restore_entry below already read.
  * - listPosts here doesn't return editorial status yet — the local
  *   version's git/PR-derived status logic (spec item 10) hasn't been
  *   ported to the remote implementation.
@@ -109,7 +109,7 @@ export const toolDefs: ToolDef[] = [
   {
     name: 'describe_collections',
     description:
-      "List every collection this server has (blog, docs, tokens) and its shape — extra frontmatter fields (with real current defaults) for entry-style collections, the known token names for tokens. Discover what a collection accepts before calling create_post/edit_post/edit_tokens against it.",
+      "List every collection this server has (blog, docs, tokens) and its shape — extra frontmatter fields (with real current defaults) for entry-style collections, the known token names for tokens. Discover what a collection accepts before calling create_entry/edit_entry/edit_tokens against it.",
     handler: async () => {
       try {
         return ok(describeCollections());
@@ -131,8 +131,8 @@ export const toolDefs: ToolDef[] = [
     },
   },
   {
-    name: 'list_posts',
-    description: 'List posts from the content repo',
+    name: 'list_entries',
+    description: 'List entries from a collection',
     inputSchema: { collection: z.string().optional() },
     handler: async (config, { collection }) => {
       try {
@@ -143,8 +143,8 @@ export const toolDefs: ToolDef[] = [
     },
   },
   {
-    name: 'read_post',
-    description: "Read a post's content and frontmatter",
+    name: 'read_entry',
+    description: "Read an entry's content and frontmatter",
     inputSchema: { slug: z.string(), collection: z.string().optional() },
     handler: async (config, { slug, collection }) => {
       try {
@@ -155,8 +155,8 @@ export const toolDefs: ToolDef[] = [
     },
   },
   {
-    name: 'create_post',
-    description: 'Create a new post (allowlist-validated), commit it to the content repo',
+    name: 'create_entry',
+    description: 'Create a new entry (allowlist-validated), commit it to the content repo',
     inputSchema: {
       slug: z.string(),
       html: z.string(),
@@ -165,7 +165,7 @@ export const toolDefs: ToolDef[] = [
       draft: z.boolean().optional(),
       tags: z.array(z.string()).optional(),
       collection: z.string().optional(),
-      pillar: z.string().optional().describe('Blog only — which content cluster this post belongs to (spec §10 item 11). No default; a real editorial decision, not guessed.'),
+      pillar: z.string().optional().describe('Blog only — which content cluster this entry belongs to (spec §10 item 11). No default; a real editorial decision, not guessed.'),
       order: z.number().optional().describe('Docs only — sidebar/next-previous position within its section.'),
       section: z.string().optional().describe('Docs only — sidebar grouping.'),
     },
@@ -187,8 +187,8 @@ export const toolDefs: ToolDef[] = [
     },
   },
   {
-    name: 'edit_post',
-    description: 'Update content/frontmatter of an existing post (allowlist-validated), commit the change',
+    name: 'edit_entry',
+    description: 'Update content/frontmatter of an existing entry (allowlist-validated), commit the change',
     inputSchema: {
       slug: z.string(),
       html: z.string().optional(),
@@ -197,7 +197,7 @@ export const toolDefs: ToolDef[] = [
       draft: z.boolean().optional(),
       tags: z.array(z.string()).optional(),
       collection: z.string().optional(),
-      pillar: z.string().optional().describe('Blog only — which content cluster this post belongs to (spec §10 item 11).'),
+      pillar: z.string().optional().describe('Blog only — which content cluster this entry belongs to (spec §10 item 11).'),
       order: z.number().optional().describe('Docs only — sidebar/next-previous position within its section.'),
       section: z.string().optional().describe('Docs only — sidebar grouping.'),
     },
@@ -218,8 +218,8 @@ export const toolDefs: ToolDef[] = [
     },
   },
   {
-    name: 'delete_post',
-    description: 'Remove a post, commit the deletion',
+    name: 'delete_entry',
+    description: 'Remove an entry, commit the deletion',
     inputSchema: { slug: z.string(), collection: z.string().optional() },
     handler: async (config, { slug, collection }, extra) => {
       try {
@@ -266,7 +266,7 @@ export const toolDefs: ToolDef[] = [
   },
   {
     name: 'create_branch',
-    description: "Start the draft branch for a post. Fails if another draft is already checked out for this slug.",
+    description: "Start the draft branch for an entry. Fails if another draft is already checked out for this slug.",
     inputSchema: { slug: z.string(), collection: z.string().optional() },
     handler: async (config, { slug, collection }) => {
       try {
@@ -279,7 +279,7 @@ export const toolDefs: ToolDef[] = [
   },
   {
     name: 'discard_draft',
-    description: "Discard a post's draft without publishing, releasing the lock on it",
+    description: "Discard an entry's draft without publishing, releasing the lock on it",
     inputSchema: { slug: z.string(), collection: z.string().optional() },
     handler: async (config, { slug, collection }) => {
       try {
@@ -293,7 +293,7 @@ export const toolDefs: ToolDef[] = [
   {
     name: 'publish_content',
     description:
-      "Publish a post's draft — makes it live. Always goes through a real GitHub PR + merge under the hood (opens one if submit_for_review hasn't already), but this one call still does the whole thing and results in live content, same as before.",
+      "Publish an entry's draft — makes it live. Always goes through a real GitHub PR + merge under the hood (opens one if submit_for_review hasn't already), but this one call still does the whole thing and results in live content, same as before.",
     inputSchema: { slug: z.string(), collection: z.string().optional() },
     handler: async (config, { slug, collection }) => {
       try {
@@ -307,7 +307,7 @@ export const toolDefs: ToolDef[] = [
   {
     name: 'submit_for_review',
     description:
-      "Open a real GitHub PR for a post's draft and stop there — for when a human review before it goes live is actually wanted. A later publish_content call reuses this same PR rather than opening a duplicate.",
+      "Open a real GitHub PR for an entry's draft and stop there — for when a human review before it goes live is actually wanted. A later publish_content call reuses this same PR rather than opening a duplicate.",
     inputSchema: { slug: z.string(), collection: z.string().optional() },
     handler: async (config, { slug, collection }) => {
       try {
@@ -321,7 +321,7 @@ export const toolDefs: ToolDef[] = [
   {
     name: 'add_image_url',
     description:
-      "Attach an image to a post by URL — fetches it server-side and commits it into the post's directory, same as a local upload. The site's existing build pipeline resizes it into responsive avif/webp/jpeg variants automatically, regardless of the source size, so this doesn't need to be pre-optimized. Note: unlike a local upload, this does NOT strip EXIF/GPS metadata from the source — avoid URLs to photos with location data you don't want permanently in git history. 10MB source size limit.",
+      "Attach an image to an entry by URL — fetches it server-side and commits it into the entry's directory, same as a local upload. The site's existing build pipeline resizes it into responsive avif/webp/jpeg variants automatically, regardless of the source size, so this doesn't need to be pre-optimized. Note: unlike a local upload, this does NOT strip EXIF/GPS metadata from the source — avoid URLs to photos with location data you don't want permanently in git history. 10MB source size limit.",
     inputSchema: {
       slug: z.string(),
       imageUrl: z.string().describe('URL to fetch the image from'),
@@ -340,7 +340,7 @@ export const toolDefs: ToolDef[] = [
   {
     name: 'add_image_data',
     description:
-      "Attach an image to a post from base64-encoded image data (or a data: URI) — only for small images (icons, small screenshots, well under 1MB). This data has to be generated as literal output text to make the tool call, not just referenced — real testing found even a ~1MB base64 payload (from a ~750KB photo) impractically slow to produce. For anything that isn't small — including a typical phone photo — use add_image_url instead (fetch server-side from a URL, no such ceiling), or the workers/image-upload paste page to get a URL first. The 1MB hard limit exists as a backstop, not a target to aim for. Note: does NOT strip EXIF/GPS metadata.",
+      "Attach an image to an entry from base64-encoded image data (or a data: URI) — only for small images (icons, small screenshots, well under 1MB). This data has to be generated as literal output text to make the tool call, not just referenced — real testing found even a ~1MB base64 payload (from a ~750KB photo) impractically slow to produce. For anything that isn't small — including a typical phone photo — use add_image_url instead (fetch server-side from a URL, no such ceiling), or the workers/image-upload paste page to get a URL first. The 1MB hard limit exists as a backstop, not a target to aim for. Note: does NOT strip EXIF/GPS metadata.",
     inputSchema: {
       slug: z.string(),
       imageData: z.string().describe('Base64-encoded image bytes, or a full data: URI'),
@@ -357,9 +357,9 @@ export const toolDefs: ToolDef[] = [
     },
   },
   {
-    name: 'restore_post',
+    name: 'restore_entry',
     description:
-      "Undo a delete — recreates a post using its content from right before it was deleted, read straight from git history. Fails if a post with that slug already exists (nothing to restore over).",
+      "Undo a delete — recreates an entry using its content from right before it was deleted, read straight from git history. Fails if an entry with that slug already exists (nothing to restore over).",
     inputSchema: { slug: z.string(), collection: z.string().optional() },
     handler: async (config, { slug, collection }, extra) => {
       try {
@@ -373,7 +373,7 @@ export const toolDefs: ToolDef[] = [
   {
     name: 'rollback_content',
     description:
-      "Undo the most recent publish for a post — restores the version from right before it, through a real GitHub PR + merge just like any other publish (so it's reviewable and shows up in history, not a silent overwrite). Fails if there's no earlier published version.",
+      "Undo the most recent publish for an entry — restores the version from right before it, through a real GitHub PR + merge just like any other publish (so it's reviewable and shows up in history, not a silent overwrite). Fails if there's no earlier published version.",
     inputSchema: { slug: z.string(), collection: z.string().optional() },
     handler: async (config, { slug, collection }, extra) => {
       try {
@@ -386,7 +386,7 @@ export const toolDefs: ToolDef[] = [
   },
   {
     name: 'preview',
-    description: "Confirm a post's draft branch is pushed and get back its branch name.",
+    description: "Confirm an entry's draft branch is pushed and get back its branch name.",
     inputSchema: { slug: z.string(), collection: z.string().optional() },
     handler: async (config, { slug, collection }) => {
       try {

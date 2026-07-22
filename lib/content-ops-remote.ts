@@ -38,14 +38,14 @@ function draftBranchName(collection: string, slug: string): string {
  * defaulted their `branch` parameter to the literal string `'main'`, and
  * the MCP tool layer (workers/mcp-remote/tools.ts) never exposed a branch
  * parameter to override it — so calling create_branch first did nothing
- * for where content actually landed. create_post would silently commit
+ * for where content actually landed. create_entry would silently commit
  * straight to main (it never checked the lock), and a subsequent
- * edit_post would then correctly refuse, seeing that same now-orphaned
+ * edit_entry would then correctly refuse, seeing that same now-orphaned
  * draft branch as an active lock on a slug whose content wasn't even on
  * it. Found live, via a real connected session hitting exactly this
  * sequence. Auto-resolving here — rather than adding a `branch` parameter
  * to every MCP tool for the calling model to remember and pass — is what
- * makes create_branch/create_post/edit_post/publish/abandon_draft
+ * makes create_branch/create_entry/edit_entry/publish_content/discard_draft
  * actually compose the way their own tool descriptions already implied
  * they did, with no change to the tool surface itself.
  */

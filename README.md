@@ -54,15 +54,15 @@ branches, publish, rollback — all allowlist-validated, all git-committed):
 
 Starting a draft (`create_branch`/`pnpm content branch <slug>`) checks out a
 `draft/<collection>/<slug>` branch (`collection` defaults to `blog`) and
-refuses a second concurrent draft on the same post
-— it fails with who already holds it and since when. `publish` merges and
-deletes the branch (releasing the lock); `abandon_draft` releases it without
-publishing. See spec §5.4 for the full reasoning (prevention over
+refuses a second concurrent draft on the same entry
+— it fails with who already holds it and since when. `publish_content` merges
+and deletes the branch (releasing the lock); `discard_draft` releases it
+without publishing. See spec §5.4 for the full reasoning (prevention over
 auto-merge-resolution, since content is prose).
 
 ## Images
 
-Upload via `upload_image` (MCP tool) or `pnpm content upload-image <slug> <filename> --file <path>` (CLI) — the target post must already exist. Images are validated, EXIF/GPS-stripped, and orientation-normalized through `sharp` before being committed to `content/<collection>/<slug>/<filename>`; filenames must be lowercase and end in `.png`/`.jpg`/`.jpeg`/`.webp`. Reference the upload in the post's HTML as a bare `<img src="filename.jpg" alt="...">` — nothing fancier; `pnpm build` rewrites it at build time into a `<picture>` with AVIF/WebP/fallback `srcset` tiers, correct `width`/`height`, and `loading="lazy"`. Deleting a post (`delete_post`/`pnpm content delete`) removes its images along with it. Same per-post draft-branch lock as editing text content applies to uploads too.
+Upload via `upload_image` (MCP tool) or `pnpm content upload-image <slug> <filename> --file <path>` (CLI) — the target entry must already exist. Images are validated, EXIF/GPS-stripped, and orientation-normalized through `sharp` before being committed to `content/<collection>/<slug>/<filename>`; filenames must be lowercase and end in `.png`/`.jpg`/`.jpeg`/`.webp`. Reference the upload in the entry's HTML as a bare `<img src="filename.jpg" alt="...">` — nothing fancier; `pnpm build` rewrites it at build time into a `<picture>` with AVIF/WebP/fallback `srcset` tiers, correct `width`/`height`, and `loading="lazy"`. Deleting an entry (`delete_entry`/`pnpm content delete`) removes its images along with it. Same per-entry draft-branch lock as editing text content applies to uploads too.
 
 An `<img>` pointing at an external URL is left untouched — this pipeline only optimizes images that live in the content repo.
 

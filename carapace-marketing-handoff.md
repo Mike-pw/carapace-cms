@@ -17,7 +17,7 @@ Everything the brief asked of the CMS layer was accepted and is now a committed 
 | `pillar` / `source` / `docs_version` fields with tool support | Committed — per-collection frontmatter schemas with server-side defaults (`source` → `ai-drafted`, `docs_version` → installed version from package.json), exactly as specified |
 | Posts-by-pillar and pillar-of-post queries | Committed — both directions, in `lib/posts.ts`, so cluster linking is a query, never human memory |
 | `carapace://docs/*` MCP resource | Committed — read-only, reusing existing content-reading functions |
-| Warn-not-block style lint in `create_post`/`edit_post` | Committed — banned-phrase wordlist returned in the tool response, never blocking; your "linter vs. compiler" framing was adopted verbatim into the spec |
+| Warn-not-block style lint in `create_entry`/`edit_entry` | Committed — banned-phrase wordlist returned in the tool response, never blocking; your "linter vs. compiler" framing was adopted verbatim into the spec |
 | Changelog reads the app repo, not the content repo | Confirmed correct — one caveat in §4 below |
 | Tool introspection for the MCP Tool Reference | Confirmed — no server work needed, and it's even simpler than the brief assumed (see §4) |
 
@@ -254,7 +254,7 @@ Requested directly (2026-07-22): a fuller use-cases list than the original three
 
 ## Addendum 14 — "Always fully recoverable": a real, differentiated claim, not a slogan
 
-Design direction settled 2026-07-22, not built yet (`carapace-spec.md` §10 item 2's own note, alongside the tool-naming work): a `restore_post` capability, undoing a delete the same way most familiar CMS editors let you undo one — except this claim is actually true here in a way it structurally can't be for a typical database-backed CMS.
+Design direction settled 2026-07-22, **shipped the same day** (`carapace-spec.md` §10 item 9's own note, alongside the tool-naming work): `restore_entry` undoes a delete the same way most familiar CMS editors let you undo one — except this claim is actually true here in a way it structurally can't be for a typical database-backed CMS.
 
 Copy-relevant framing, once built:
 - **Delete isn't actually permanent, because nothing in git ever is.** Most content tools' "delete" means gone — the row's removed from the database, the history goes with it. Here, every version of every piece of content that ever existed is still sitting in git's own history regardless of what's currently live; "restore" just means reading that history back out, not recovering from a backup or hoping one exists.

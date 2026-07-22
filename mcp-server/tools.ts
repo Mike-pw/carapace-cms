@@ -50,7 +50,7 @@ export const toolDefs: ToolDef[] = [
   {
     name: 'describe_collections',
     description:
-      "List every collection this server has (blog, docs, tokens) and its shape — extra frontmatter fields (with real current defaults) for entry-style collections, the known token names for tokens. Discover what a collection accepts before calling create_post/edit_post/edit_tokens against it.",
+      "List every collection this server has (blog, docs, tokens) and its shape — extra frontmatter fields (with real current defaults) for entry-style collections, the known token names for tokens. Discover what a collection accepts before calling create_entry/edit_entry/edit_tokens against it.",
     handler: async () => {
       try {
         return ok(describeCollections());
@@ -72,9 +72,9 @@ export const toolDefs: ToolDef[] = [
     },
   },
   {
-    name: 'list_posts',
+    name: 'list_entries',
     description:
-      'List posts from the content repo, each with its editorial status (drafting / in review / changes requested / published / archived) derived from git/PR state',
+      'List entries from a collection, each with its editorial status (drafting / in review / changes requested / published / archived) derived from git/PR state',
     inputSchema: { collection: z.string().optional() },
     handler: async ({ collection }) => {
       try {
@@ -85,8 +85,8 @@ export const toolDefs: ToolDef[] = [
     },
   },
   {
-    name: 'read_post',
-    description: "Read a post's content and frontmatter",
+    name: 'read_entry',
+    description: "Read an entry's content and frontmatter",
     inputSchema: { slug: z.string(), collection: z.string().optional() },
     handler: async ({ slug, collection }) => {
       try {
@@ -97,8 +97,8 @@ export const toolDefs: ToolDef[] = [
     },
   },
   {
-    name: 'create_post',
-    description: 'Create a new post (allowlist-validated), commit it to the content repo',
+    name: 'create_entry',
+    description: 'Create a new entry (allowlist-validated), commit it to the content repo',
     inputSchema: {
       slug: z.string(),
       html: z.string(),
@@ -107,7 +107,7 @@ export const toolDefs: ToolDef[] = [
       draft: z.boolean().optional(),
       tags: z.array(z.string()).optional(),
       collection: z.string().optional(),
-      pillar: z.string().optional().describe('Blog only — which content cluster this post belongs to (spec §10 item 11). No default; a real editorial decision, not guessed.'),
+      pillar: z.string().optional().describe('Blog only — which content cluster this entry belongs to (spec §10 item 11). No default; a real editorial decision, not guessed.'),
       order: z.number().optional().describe('Docs only — sidebar/next-previous position within its section.'),
       section: z.string().optional().describe('Docs only — sidebar grouping.'),
     },
@@ -130,8 +130,8 @@ export const toolDefs: ToolDef[] = [
     },
   },
   {
-    name: 'edit_post',
-    description: 'Update content/frontmatter of an existing post (allowlist-validated), commit the change',
+    name: 'edit_entry',
+    description: 'Update content/frontmatter of an existing entry (allowlist-validated), commit the change',
     inputSchema: {
       slug: z.string(),
       html: z.string().optional(),
@@ -140,7 +140,7 @@ export const toolDefs: ToolDef[] = [
       draft: z.boolean().optional(),
       tags: z.array(z.string()).optional(),
       collection: z.string().optional(),
-      pillar: z.string().optional().describe('Blog only — which content cluster this post belongs to (spec §10 item 11).'),
+      pillar: z.string().optional().describe('Blog only — which content cluster this entry belongs to (spec §10 item 11).'),
       order: z.number().optional().describe('Docs only — sidebar/next-previous position within its section.'),
       section: z.string().optional().describe('Docs only — sidebar grouping.'),
     },
@@ -162,8 +162,8 @@ export const toolDefs: ToolDef[] = [
     },
   },
   {
-    name: 'delete_post',
-    description: 'Remove a post, commit the deletion',
+    name: 'delete_entry',
+    description: 'Remove an entry, commit the deletion',
     inputSchema: { slug: z.string(), collection: z.string().optional() },
     handler: async ({ slug, collection }, extra) => {
       try {
@@ -211,8 +211,8 @@ export const toolDefs: ToolDef[] = [
   {
     name: 'upload_image',
     description:
-      'Upload an image (base64-encoded) into an existing post\'s image directory and commit it to the content repo. ' +
-      'Reference it in the post\'s HTML as <img src="<filename>" alt="...">, a bare filename — do not write ' +
+      'Upload an image (base64-encoded) into an existing entry\'s image directory and commit it to the content repo. ' +
+      'Reference it in the entry\'s HTML as <img src="<filename>" alt="...">, a bare filename — do not write ' +
       '<picture>/srcset/width/height, those are generated automatically at build time.',
     inputSchema: {
       slug: z.string(),
@@ -235,7 +235,7 @@ export const toolDefs: ToolDef[] = [
   {
     name: 'create_branch',
     description:
-      'Start (or resume) the draft branch for a post. Fails if another draft is already checked out for this slug — see spec §5.4 "Per-post draft locking".',
+      'Start (or resume) the draft branch for an entry. Fails if another draft is already checked out for this slug — see spec §5.4 "Per-entry draft locking".',
     inputSchema: { slug: z.string(), collection: z.string().optional() },
     handler: async ({ slug, collection }) => {
       try {
@@ -248,7 +248,7 @@ export const toolDefs: ToolDef[] = [
   },
   {
     name: 'discard_draft',
-    description: "Discard a post's draft without publishing, releasing the lock on it",
+    description: "Discard an entry's draft without publishing, releasing the lock on it",
     inputSchema: { slug: z.string(), collection: z.string().optional() },
     handler: async ({ slug, collection }) => {
       try {
@@ -261,7 +261,7 @@ export const toolDefs: ToolDef[] = [
   },
   {
     name: 'diff',
-    description: "Show a post's draft-branch changes against main (or another ref)",
+    description: "Show an entry's draft-branch changes against main (or another ref)",
     inputSchema: { slug: z.string(), against: z.string().optional(), collection: z.string().optional() },
     handler: async ({ slug, against, collection }) => {
       try {
@@ -274,7 +274,7 @@ export const toolDefs: ToolDef[] = [
   {
     name: 'publish_content',
     description:
-      "Publish a post's draft — makes it live. Mode (direct git merge, or open+merge a real GitHub PR) is set by the PUBLISH_MODE env var, not per-call; either way this one call results in live content.",
+      "Publish an entry's draft — makes it live. Mode (direct git merge, or open+merge a real GitHub PR) is set by the PUBLISH_MODE env var, not per-call; either way this one call results in live content.",
     inputSchema: { slug: z.string(), collection: z.string().optional() },
     handler: async ({ slug, collection }) => {
       try {
@@ -289,7 +289,7 @@ export const toolDefs: ToolDef[] = [
   {
     name: 'submit_for_review',
     description:
-      "Open a real GitHub PR for a post's draft and stop there — for when a human review before it goes live is actually wanted, regardless of what PUBLISH_MODE defaults to. Needs MCP_PUSH_TOKEN with \"Pull requests: Write\" scope.",
+      "Open a real GitHub PR for an entry's draft and stop there — for when a human review before it goes live is actually wanted, regardless of what PUBLISH_MODE defaults to. Needs MCP_PUSH_TOKEN with \"Pull requests: Write\" scope.",
     inputSchema: { slug: z.string(), collection: z.string().optional() },
     handler: async ({ slug, collection }) => {
       try {
@@ -303,7 +303,7 @@ export const toolDefs: ToolDef[] = [
   {
     name: 'preview',
     description:
-      "Push a post's draft branch to the content repo and get back a hosted preview URL a reviewer can open, if PREVIEW_WORKER_URL is configured — omitted otherwise (the branch still pushes either way).",
+      "Push an entry's draft branch to the content repo and get back a hosted preview URL a reviewer can open, if PREVIEW_WORKER_URL is configured — omitted otherwise (the branch still pushes either way).",
     inputSchema: { slug: z.string(), collection: z.string().optional() },
     handler: async ({ slug, collection }) => {
       try {
@@ -341,7 +341,7 @@ export const toolDefs: ToolDef[] = [
   {
     name: 'rollback',
     description:
-      'Revert to a previous commit — pass slug to revert just that post, omit it to revert a whole commit repo-wide',
+      'Revert to a previous commit — pass slug to revert just that entry, omit it to revert a whole commit repo-wide',
     inputSchema: { commitHash: z.string(), slug: z.string().optional(), collection: z.string().optional() },
     handler: async ({ commitHash, slug, collection }) => {
       try {
@@ -359,8 +359,8 @@ export const toolDefs: ToolDef[] = [
 /**
  * `allowedNames`, when given, registers only that subset — real defense in
  * depth for a caller that shouldn't have the full write surface (e.g. the
- * docs-refresh CI agent gets read_post/list_posts/create_post/edit_post/
- * create_branch/publish only; it structurally cannot call delete_post or
+ * docs-refresh CI agent gets read_entry/list_entries/create_entry/edit_entry/
+ * create_branch/publish only; it structurally cannot call delete_entry or
  * rollback because they're never registered on its server instance at all,
  * not just discouraged by a prompt).
  */

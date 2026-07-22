@@ -15,13 +15,16 @@ CONTENT_REPO_NAME = "carapace-content"
 # Restricted by default (spec item 18's mechanism) — an internet-facing
 # connector is a different risk profile than the local, interactive,
 # solo-machine server (mcp-server/, which stays full-access by default).
-# This excludes only delete_post, the one permanently-destructive
+# This excludes only delete_entry, the one permanently-destructive
 # operation, from the current tool set (workers/mcp-remote/tools.ts).
 # Widen (or unset entirely, for full access) by editing this list.
 # Tool names updated 2026-07-22 (WordPress-familiar renaming, spec §10
 # sequencing note item 2) -- abandon_draft -> discard_draft, publish ->
-# publish_content, plus the new submit_for_review.
-MCP_TOOL_ALLOWLIST = "describe_collections,describe_components,list_posts,read_post,create_post,edit_post,create_branch,discard_draft,publish_content,submit_for_review,restore_post,rollback_content,add_image_url,add_image_data,read_tokens,edit_tokens,preview"
+# publish_content, plus the new submit_for_review. Renamed again the same
+# day (spec item 13) -- list_posts/read_post/create_post/edit_post/
+# delete_post/restore_post -> list_entries/read_entry/create_entry/
+# edit_entry/delete_entry/restore_entry, the generic-noun vocabulary.
+MCP_TOOL_ALLOWLIST = "describe_collections,describe_components,list_entries,read_entry,create_entry,edit_entry,create_branch,discard_draft,publish_content,submit_for_review,restore_entry,rollback_content,add_image_url,add_image_data,read_tokens,edit_tokens,preview"
 
 # workers-oauth-provider's own storage for grants/tokens/pre-registered
 # clients. Created 2026-07-21 via `wrangler kv namespace create OAUTH_KV`

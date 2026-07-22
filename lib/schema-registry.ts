@@ -87,7 +87,7 @@ export interface CollectionDescription {
  * single source of truth that already governs its behavior
  * (COLLECTION_SCHEMAS for post-shaped collections, lib/tokens.ts's own
  * registry for the tokens singleton), never a second, separately
- * maintained list that could drift from what create_post/edit_tokens
+ * maintained list that could drift from what create_entry/edit_tokens
  * actually accept. Field defaults are called here (not just noted as
  * "has one") so a caller sees the real value a create-time default would
  * produce, e.g. docs_version's real current package version.
