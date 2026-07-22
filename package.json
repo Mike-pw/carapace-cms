@@ -9,7 +9,7 @@
     "start": "node --env-file-if-exists=.env.local site/dev-server.ts",
     "lint": "eslint",
     "typecheck": "tsc --noEmit && tsc --noEmit -p workers/mcp-remote/tsconfig.json",
-    "test": "node --test --experimental-test-coverage '{lib,site,workers/preview,workers/scheduler}/*.test.ts'",
+    "test": "node --test --experimental-test-coverage '{lib,site,mcp-server,workers/preview,workers/scheduler,workers/mcp-remote}/*.test.ts'",
     "mcp": "node --env-file-if-exists=.env.local mcp-server/index.ts",
     "content": "node --env-file-if-exists=.env.local scripts/content-cli.ts",
     "fonts": "node scripts/fetch-google-fonts.ts",

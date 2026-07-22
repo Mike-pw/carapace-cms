@@ -399,6 +399,34 @@ export const toolDefs: ToolDef[] = [
 ];
 
 /**
+ * Temporary, deliberately removable — real friction found live 2026-07-22:
+ * a connected session's own cached tool list (from before the same-day
+ * create_post -> create_entry etc. rename) kept calling the old names and
+ * got "tool not found" until it re-discovered the tool list fresh. These
+ * aliases just delegate to the renamed tool's own handler, so a
+ * stale-cached client keeps working during the transition instead of
+ * breaking outright. Not a permanent doubling of the tool surface — the
+ * fixed-tool-count principle (spec §2) is about the *real* vocabulary,
+ * not a short-lived compatibility shim; delete this block (and the
+ * matching allowlist entries in wrangler.toml) once enough time has
+ * passed that no connected client plausibly still has the old names
+ * cached.
+ */
+const DEPRECATED_ALIASES: Record<string, string> = {
+  list_posts: 'list_entries',
+  read_post: 'read_entry',
+  create_post: 'create_entry',
+  edit_post: 'edit_entry',
+  delete_post: 'delete_entry',
+  restore_post: 'restore_entry',
+};
+export const deprecatedAliasDefs: ToolDef[] = Object.entries(DEPRECATED_ALIASES).flatMap(([oldName, newName]) => {
+  const target = toolDefs.find((t) => t.name === newName);
+  if (!target) return [];
+  return [{ ...target, name: oldName, description: `Deprecated alias for \`${newName}\` — use that instead. Temporary, for sessions with a tool list cached from before the 2026-07-22 rename.` }];
+});
+
+/**
  * Mirrors mcp-server/tools.ts::registerTools's `allowedNames` filtering
  * exactly — same "never registered, not just discouraged" defense in depth
  * (spec item 18's mechanism, restricted-by-default is the deployment
@@ -414,7 +442,8 @@ export const toolDefs: ToolDef[] = [
  * work.
  */
 export function registerTools(server: McpServer, config: GitHubApiConfig, allowedNames?: string[]): void {
-  const defs = allowedNames ? toolDefs.filter((t) => allowedNames.includes(t.name)) : toolDefs;
+  const allDefs = [...toolDefs, ...deprecatedAliasDefs];
+  const defs = allowedNames ? allDefs.filter((t) => allowedNames.includes(t.name)) : allDefs;
   for (const { name, description, inputSchema, handler } of defs) {
     if (inputSchema) {
       server.registerTool(name, { description, inputSchema }, (args, extra) => handler(config, args, extra));

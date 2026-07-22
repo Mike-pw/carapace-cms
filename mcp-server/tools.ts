@@ -357,6 +357,36 @@ export const toolDefs: ToolDef[] = [
 ];
 
 /**
+ * Temporary, deliberately removable — real friction found live 2026-07-22:
+ * a connected session's own cached tool list (from before the same-day
+ * create_post -> create_entry etc. rename) kept calling the old names and
+ * got "tool not found" until it re-discovered the tool list fresh. These
+ * aliases just delegate to the renamed tool's own handler, so a
+ * stale-cached client keeps working during the transition instead of
+ * breaking outright. Deliberately NOT merged into the exported `toolDefs`
+ * itself — that array is also site/docs-reference.ts's direct source for
+ * the public Tool Reference page, and a page documenting deprecated
+ * aliases alongside the real vocabulary would be actively confusing, not
+ * helpful. Not a permanent doubling of the tool surface either way — the
+ * fixed-tool-count principle (spec §2) is about the *real* vocabulary,
+ * not a short-lived compatibility shim; delete this block (and the
+ * matching allowlist entries) once enough time has passed that no
+ * connected client plausibly still has the old names cached.
+ */
+const DEPRECATED_ALIASES: Record<string, string> = {
+  list_posts: 'list_entries',
+  read_post: 'read_entry',
+  create_post: 'create_entry',
+  edit_post: 'edit_entry',
+  delete_post: 'delete_entry',
+};
+export const deprecatedAliasDefs: ToolDef[] = Object.entries(DEPRECATED_ALIASES).flatMap(([oldName, newName]) => {
+  const target = toolDefs.find((t) => t.name === newName);
+  if (!target) return [];
+  return [{ ...target, name: oldName, description: `Deprecated alias for \`${newName}\` — use that instead. Temporary, for sessions with a tool list cached from before the 2026-07-22 rename.` }];
+});
+
+/**
  * `allowedNames`, when given, registers only that subset — real defense in
  * depth for a caller that shouldn't have the full write surface (e.g. the
  * docs-refresh CI agent gets read_entry/list_entries/create_entry/edit_entry/
@@ -365,7 +395,8 @@ export const toolDefs: ToolDef[] = [
  * not just discouraged by a prompt).
  */
 export function registerTools(server: McpServer, allowedNames?: string[]): void {
-  const defs = allowedNames ? toolDefs.filter((t) => allowedNames.includes(t.name)) : toolDefs;
+  const allDefs = [...toolDefs, ...deprecatedAliasDefs];
+  const defs = allowedNames ? allDefs.filter((t) => allowedNames.includes(t.name)) : allDefs;
   for (const { name, description, inputSchema, handler } of defs) {
     if (inputSchema) {
       server.registerTool(name, { description, inputSchema }, handler);
