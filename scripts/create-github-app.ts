@@ -2,6 +2,7 @@ import http from 'node:http';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import { spawn } from 'node:child_process';
 
 /**
  * One-time interactive GitHub App registration via the app-manifest flow
@@ -11,8 +12,33 @@ import path from 'node:path';
  * straight to .env.local, same as every other token this session.
  *
  * Usage: node scripts/create-github-app.ts
- * Then: open the printed URL, click GitHub's "Create GitHub App" confirm.
+ * Opens the confirmation URL in your default browser automatically; if
+ * that fails (headless/SSH/unsupported platform), the URL is still
+ * printed to open by hand. Either way: click GitHub's "Create GitHub App"
+ * confirm.
  */
+
+/**
+ * Best-effort — a failure here just means falling back to the printed URL,
+ * never fatal. Node's child_process emits 'error' asynchronously for a
+ * missing executable (e.g. no xdg-open on a minimal Linux box); without a
+ * listener that's an unhandled 'error' event, which crashes the whole
+ * script — confirmed directly, not assumed, so the listener below is load
+ * bearing, not defensive boilerplate.
+ */
+function openInBrowser(url: string): void {
+  try {
+    const [cmd, args] =
+      process.platform === 'darwin'
+        ? ['open', [url]]
+        : process.platform === 'win32'
+          ? ['cmd', ['/c', 'start', '""', url]]
+          : ['xdg-open', [url]];
+    spawn(cmd, args, { stdio: 'ignore', detached: true }).on('error', () => {}).unref();
+  } catch {
+    // Fall through silently — the printed URL is the real fallback.
+  }
+}
 
 const PORT = Number(process.env.PORT) || 4000;
 // Defaults to the real content repo this app instance is configured for
@@ -115,8 +141,9 @@ const server = http.createServer(async (req, res) => {
 
       console.log(`\nApp created: ${app.slug} (id ${app.id})`);
       console.log('Credentials written to .env.local.');
-      console.log(`\nNext: open ${installUrl} and install on ONLY ${TARGET_REPO} (not "all repositories")`);
+      console.log(`\nOpening the install page — pick ONLY ${TARGET_REPO} (not "all repositories"):\n  ${installUrl}`);
       console.log('Then run: node scripts/find-github-app-installation.ts\n');
+      openInBrowser(installUrl);
     } catch (e) {
       res.writeHead(500, { 'Content-Type': 'text/plain' });
       res.end(`Conversion failed: ${e instanceof Error ? e.message : e}`);
@@ -132,5 +159,7 @@ const server = http.createServer(async (req, res) => {
 });
 
 server.listen(PORT, () => {
-  console.log(`\nOpen this URL to create the GitHub App:\n\n  http://localhost:${PORT}/start\n`);
+  const startUrl = `http://localhost:${PORT}/start`;
+  console.log(`\nOpening the browser to create the GitHub App:\n\n  ${startUrl}\n`);
+  openInBrowser(startUrl);
 });
