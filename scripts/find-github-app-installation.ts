@@ -1,3 +1,5 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { listInstallations } from '../lib/github-app-auth.ts';
 
 /**
@@ -23,8 +25,16 @@ const installations = await listInstallations(appId, privateKeyPem);
 
 if (installations.length === 0) {
   console.log('No installations found yet — install the App on a repo first, then re-run this script.');
+} else if (installations.length === 1) {
+  const [{ account, id }] = installations;
+  const envLocalPath = path.join(process.cwd(), '.env.local');
+  fs.appendFileSync(envLocalPath, `GITHUB_APP_INSTALLATION_ID=${id}\n`);
+  console.log(`Installation found: ${account} (id ${id}) — appended GITHUB_APP_INSTALLATION_ID to .env.local.`);
 } else {
-  console.log('Installations:');
+  // Multiple installations means this App is installed on more than one
+  // account/org — ambiguous which one this deployment should use, so this
+  // stays a manual pick rather than guessing (e.g. the first).
+  console.log('Multiple installations found — pick the right one and set GITHUB_APP_INSTALLATION_ID yourself:');
   for (const i of installations) {
     console.log(`  ${i.account} — installation id: ${i.id}`);
   }

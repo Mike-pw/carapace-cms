@@ -15,12 +15,19 @@ import path from 'node:path';
  */
 
 const PORT = Number(process.env.PORT) || 4000;
-const REPO_OWNER = process.env.GITHUB_SPIKE_REPO?.split('/')[0] ?? 'your-github-username';
+// Defaults to the real content repo this app instance is configured for
+// (matches workers/mcp-remote/wrangler.toml's CONTENT_REPO_OWNER/NAME).
+// Deliberately its own var, not GITHUB_SPIKE_REPO — that one's still live
+// in .env.local from the original disposable-repo validation run and is
+// still read by scripts/spike-github-api.ts and the *.realtest.ts files;
+// reusing it here would have silently pointed a "real" run at the spike
+// repo again. Set GITHUB_APP_TARGET_REPO to override for a one-off test.
+const TARGET_REPO = process.env.GITHUB_APP_TARGET_REPO ?? 'Mike-pw/carapace-content';
 const STATE = crypto.randomBytes(16).toString('hex');
 const RUN_ID = Date.now().toString(36);
 
 const manifest = {
-  name: `Carapace Dev ${RUN_ID}`, // App names are globally unique on GitHub — the suffix avoids a collision
+  name: `Carapace ${RUN_ID}`, // App names are globally unique on GitHub — the suffix avoids a collision
   url: 'https://github.com/Mike-pw/carapace',
   redirect_url: `http://localhost:${PORT}/callback`,
   public: false,
@@ -102,13 +109,13 @@ const server = http.createServer(async (req, res) => {
       res.end(`<!doctype html><html><body>
 <h1>App "${app.slug}" created.</h1>
 <p>Credentials written to .env.local.</p>
-<p>Next: install it on your test repo — <a href="${installUrl}">${installUrl}</a> — pick ${REPO_OWNER}/carapace-spike-test.</p>
+<p>Next: install it — <a href="${installUrl}">${installUrl}</a> — pick <strong>only</strong> ${TARGET_REPO}, not "all repositories."</p>
 <p>Then run: node scripts/find-github-app-installation.ts</p>
 </body></html>`);
 
       console.log(`\nApp created: ${app.slug} (id ${app.id})`);
       console.log('Credentials written to .env.local.');
-      console.log(`\nNext: open ${installUrl} and install on ${REPO_OWNER}/carapace-spike-test`);
+      console.log(`\nNext: open ${installUrl} and install on ONLY ${TARGET_REPO} (not "all repositories")`);
       console.log('Then run: node scripts/find-github-app-installation.ts\n');
     } catch (e) {
       res.writeHead(500, { 'Content-Type': 'text/plain' });

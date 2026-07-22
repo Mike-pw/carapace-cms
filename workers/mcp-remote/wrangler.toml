@@ -21,31 +21,43 @@ CONTENT_REPO_NAME = "carapace-content"
 MCP_TOOL_ALLOWLIST = "list_posts,read_post,create_post,edit_post,create_branch,abandon_draft,publish,preview"
 
 # workers-oauth-provider's own storage for grants/tokens/pre-registered
-# clients. Create with `wrangler kv namespace create OAUTH_KV` (and
-# `--preview` for local dev), then fill in the ids below.
+# clients. Created 2026-07-21 via `wrangler kv namespace create OAUTH_KV`
+# (and `--preview`).
 [[kv_namespaces]]
 binding = "OAUTH_KV"
-id = ""
-preview_id = ""
+id = "07c17d412ba147f3bd2a782f9716b55c"
+preview_id = "05f8e7e9b0f14c50bd2fb745963454b5"
 
 [observability]
 enabled = true
 
-# Secrets (wrangler secret put <NAME> --config workers/mcp-remote/wrangler.toml),
-# never committed:
-#   GITHUB_OAUTH_CLIENT_ID / GITHUB_OAUTH_CLIENT_SECRET — a plain GitHub OAuth
-#     App (github.com/settings/developers), read:user scope only. Sign-in
-#     identity only — never touches repo contents. Callback URL:
-#     https://<this-worker>/callback
-#   STATE_SIGNING_KEY — any long random string; HMAC-signs the OAuth state
-#     round-tripped through GitHub. Generate with e.g. `openssl rand -hex 32`.
+# Secrets — set all of them in one run via:
+#   node --env-file-if-exists=.env.local scripts/setup-mcp-remote-secrets.ts
+# (add --dry-run first to see exactly what's still missing). That script
+# generates STATE_SIGNING_KEY/SETUP_SECRET/MCP_CLIENT_ID/MCP_CLIENT_SECRET
+# itself and reads the GitHub App values scripts/create-github-app.ts +
+# scripts/find-github-app-installation.ts already wrote to .env.local — the
+# only genuinely manual piece left is the plain GitHub OAuth App below,
+# since GitHub has no API for creating one (unlike the GitHub App's
+# manifest flow). To do that by hand instead: github.com/settings/
+# developers > New OAuth App >
+#   Application name:   Carapace (carapace-content)
+#   Homepage URL:        https://github.com/Mike-pw/carapace
+#   Callback URL:         https://carapace-mcp-remote.mknoel88.workers.dev/callback
+#   (read:user scope only — this identity check never touches repo contents)
+# then run the setup script above with GITHUB_OAUTH_CLIENT_ID/SECRET in
+# .env.local to push everything else alongside it.
+#
+# What each secret is, for reference:
+#   GITHUB_OAUTH_CLIENT_ID / GITHUB_OAUTH_CLIENT_SECRET — the plain OAuth App above.
+#   STATE_SIGNING_KEY — HMAC-signs the OAuth state round-tripped through GitHub.
 #   GITHUB_APP_ID / GITHUB_APP_PRIVATE_KEY / GITHUB_APP_INSTALLATION_ID — the
 #     GitHub App that actually writes to the content repo (lib/github-app-auth.ts).
 #     Must be installed with repository access scoped to ONLY
 #     CONTENT_REPO_OWNER/CONTENT_REPO_NAME — never this app repo.
 #   MCP_CLIENT_ID / MCP_CLIENT_SECRET — the pre-registered client Claude's
-#     custom connector uses (spec §7: no DCR). Any values you choose; enter
-#     the same pair into Claude's connector settings.
+#     custom connector uses (spec §7: no DCR). Enter the same pair printed
+#     by the setup script into Claude's connector settings.
 #   SETUP_SECRET — gates the one-time POST /setup-client bootstrap route
 #     that registers MCP_CLIENT_ID/SECRET via OAuthHelpers.createClient().
 #     Safe to rotate or delete once that's been run.
