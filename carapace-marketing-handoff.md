@@ -251,3 +251,13 @@ Requested directly (2026-07-22): a fuller use-cases list than the original three
 3. **High-frequency/real-time content** — news wires, live scores. This is a static-site generator; publishing means a rebuild, not an instant push.
 4. **Sites where the "content" is really an interactive app** — dashboards, calculators, embedded tools. The JS=Execution tier (§9) is deliberately human-only, permanently — an agent structurally cannot build these, only a developer can, via ordinary code.
 5. **Teams that specifically want a visual drag-and-drop page builder** — this is conversational and git-native by design, not WYSIWYG.
+
+## Addendum 14 — "Always fully recoverable": a real, differentiated claim, not a slogan
+
+Design direction settled 2026-07-22, not built yet (`carapace-spec.md` §10 item 2's own note, alongside the tool-naming work): a `restore_post` capability, undoing a delete the same way most familiar CMS editors let you undo one — except this claim is actually true here in a way it structurally can't be for a typical database-backed CMS.
+
+Copy-relevant framing, once built:
+- **Delete isn't actually permanent, because nothing in git ever is.** Most content tools' "delete" means gone — the row's removed from the database, the history goes with it. Here, every version of every piece of content that ever existed is still sitting in git's own history regardless of what's currently live; "restore" just means reading that history back out, not recovering from a backup or hoping one exists.
+- **This isn't a feature bolted on for safety — it's what the architecture already gives you for free**, once it's actually surfaced as a real, callable action instead of a fact only true if you know to go digging through git log yourself.
+
+**Not copy material, but worth knowing:** the direct prompt for this was a real frustration hitting a competing tool's hard-delete-only behavior the same day — worth remembering as a concrete, authentic story if a "why does this matter" question ever comes up, even if the competitor itself shouldn't be named directly in public copy.
