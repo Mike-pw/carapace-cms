@@ -1,7 +1,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import { execFileSync } from 'node:child_process';
+import http from 'node:http';
+import { execFileSync, spawn } from 'node:child_process';
 
 /**
  * Pushes every secret workers/mcp-remote/ needs to the real Worker, in one
@@ -15,31 +16,49 @@ import { execFileSync } from 'node:child_process';
  * generating fresh values that would invalidate whatever's already entered
  * into Claude's connector settings.
  *
- * Values that need a real external action first are read from .env.local
- * if present, or this exits with a precise, per-value error naming exactly
- * what's missing and how to get it — never silently skips a secret the
- * Worker needs to actually run:
- *   - GITHUB_APP_ID / GITHUB_APP_PRIVATE_KEY / GITHUB_APP_INSTALLATION_ID —
- *     scripts/create-github-app.ts (manifest flow, two browser clicks),
- *     then scripts/find-github-app-installation.ts after installing it.
- *   - GITHUB_OAUTH_CLIENT_ID / GITHUB_OAUTH_CLIENT_SECRET — GitHub has no
- *     API for creating a plain OAuth App (unlike the manifest flow for
- *     GitHub Apps above); this one genuinely needs a manual form fill at
- *     github.com/settings/developers. See workers/mcp-remote/wrangler.toml's
- *     comments for the exact name/callback-URL values to enter.
+ * GITHUB_APP_ID / GITHUB_APP_PRIVATE_KEY / GITHUB_APP_INSTALLATION_ID come
+ * from scripts/create-github-app.ts (manifest flow) — if those aren't set
+ * yet, this exits with a precise error rather than guessing; nothing here
+ * can help with that step interactively.
+ *
+ * GITHUB_OAUTH_CLIENT_ID / GITHUB_OAUTH_CLIENT_SECRET are the one piece
+ * GitHub has no API for (no manifest flow for plain OAuth Apps, and no
+ * documented URL pre-fill either — confirmed, not assumed). If those are
+ * the only thing missing, this opens the GitHub OAuth App creation page
+ * *and* a small local page to paste the two resulting values into, so the
+ * only manual work left is the unavoidable GitHub form itself — no editing
+ * .env.local by hand, and this script continues straight on to push
+ * everything once submitted.
  *
  * Usage:
  *   node --env-file-if-exists=.env.local scripts/setup-mcp-remote-secrets.ts [--dry-run]
  *
  * --dry-run resolves and validates every value (including decoding the
- * base64 private key back to PEM) without calling `wrangler secret put` —
- * safe to run before any of the external steps are done, to see exactly
- * what's still missing.
+ * base64 private key back to PEM) without calling `wrangler secret put` or
+ * opening any browser tab — safe to run before any of the external steps
+ * are done, to see exactly what's still missing.
  */
 
 const DRY_RUN = process.argv.includes('--dry-run');
 const WRANGLER_CONFIG = 'workers/mcp-remote/wrangler.toml';
 const ENV_LOCAL = path.join(process.cwd(), '.env.local');
+const PORT = Number(process.env.PORT) || 4010;
+const WORKER_URL = 'carapace-mcp-remote.mknoel88.workers.dev';
+
+/** Same best-effort, never-fatal pattern as create-github-app.ts — see that file's comment for why the 'error' listener is load bearing, not decoration. */
+function openInBrowser(url: string): void {
+  try {
+    const [cmd, args] =
+      process.platform === 'darwin'
+        ? ['open', [url]]
+        : process.platform === 'win32'
+          ? ['cmd', ['/c', 'start', '""', url]]
+          : ['xdg-open', [url]];
+    spawn(cmd, args, { stdio: 'ignore', detached: true }).on('error', () => {}).unref();
+  } catch {
+    // Fall through silently — the printed URL is the real fallback.
+  }
+}
 
 function randomHex(bytes: number): string {
   return crypto.randomBytes(bytes).toString('hex');
@@ -60,17 +79,6 @@ function ensureGenerated(name: string, generate: () => string): string {
   return value;
 }
 
-const missing: string[] = [];
-
-function requireEnv(name: string, hint: string): string | undefined {
-  const value = process.env[name];
-  if (!value) {
-    missing.push(`  ${name} — ${hint}`);
-    return undefined;
-  }
-  return value;
-}
-
 function pushSecret(name: string, value: string): void {
   if (DRY_RUN) {
     console.log(`[dry-run] would push ${name} (${value.length} chars)`);
@@ -82,46 +90,141 @@ function pushSecret(name: string, value: string): void {
   });
 }
 
-// Generated locally — no external action needed, safe to fabricate.
-const stateSigningKey = ensureGenerated('STATE_SIGNING_KEY', () => randomHex(32));
-const setupSecret = ensureGenerated('SETUP_SECRET', () => randomHex(16));
-const mcpClientId = ensureGenerated('MCP_CLIENT_ID', () => `carapace-${randomHex(8)}`);
-const mcpClientSecret = ensureGenerated('MCP_CLIENT_SECRET', () => randomHex(32));
+/**
+ * Opens GitHub's OAuth App creation page (no pre-fill possible — confirmed
+ * unsupported, unlike the GitHub App manifest flow) alongside a tiny local
+ * page to paste the two resulting values into. Resolves once submitted;
+ * writes both to .env.local along the way. Same closeAllConnections()
+ * requirement as create-github-app.ts — server.close() alone leaves an
+ * idle keep-alive socket open and the process hanging (found and fixed
+ * there first; applying the same fix here from the start).
+ */
+function collectOAuthAppCredentials(): Promise<{ clientId: string; clientSecret: string }> {
+  return new Promise((resolve) => {
+    const server = http.createServer((req, res) => {
+      const url = new URL(req.url ?? '/', `http://localhost:${PORT}`);
 
-// From the GitHub App flow.
-const githubAppId = requireEnv('GITHUB_APP_ID', 'run: node scripts/create-github-app.ts');
-const githubAppPrivateKeyB64 = requireEnv('GITHUB_APP_PRIVATE_KEY', 'run: node scripts/create-github-app.ts');
-const githubAppInstallationId = requireEnv(
-  'GITHUB_APP_INSTALLATION_ID',
-  'install the App (URL printed by create-github-app.ts), then run: node scripts/find-github-app-installation.ts',
-);
+      if (url.pathname === '/' && req.method === 'GET') {
+        res.writeHead(200, { 'Content-Type': 'text/html' });
+        res.end(`<!doctype html><html><body>
+<h1>Paste your new GitHub OAuth App credentials</h1>
+<p>From the GitHub tab that just opened, after clicking "Register application" and then "Generate a new client secret."</p>
+<form method="post" action="/submit">
+<p><label>Client ID <input name="clientId" size="40" required></label></p>
+<p><label>Client Secret <input name="clientSecret" size="40" required></label></p>
+<button type="submit">Continue</button>
+</form>
+</body></html>`);
+        return;
+      }
 
-// From a manually-created plain GitHub OAuth App — see wrangler.toml's own comments for the exact values to enter.
-const githubOAuthClientId = requireEnv(
-  'GITHUB_OAUTH_CLIENT_ID',
-  'create a GitHub OAuth App at github.com/settings/developers (see workers/mcp-remote/wrangler.toml comments)',
-);
-const githubOAuthClientSecret = requireEnv('GITHUB_OAUTH_CLIENT_SECRET', 'same OAuth App — its client secret');
+      if (url.pathname === '/submit' && req.method === 'POST') {
+        let body = '';
+        req.on('data', (chunk) => (body += chunk));
+        req.on('end', () => {
+          const params = new URLSearchParams(body);
+          const clientId = params.get('clientId')?.trim();
+          const clientSecret = params.get('clientSecret')?.trim();
+          if (!clientId || !clientSecret) {
+            res.writeHead(400, { 'Content-Type': 'text/plain' });
+            res.end('Both fields are required — go back and try again.');
+            return;
+          }
 
-if (missing.length > 0) {
-  console.error(`Missing required value(s) — not pushing any secrets yet:\n${missing.join('\n')}`);
-  process.exit(1);
+          appendEnvLocal('GITHUB_OAUTH_CLIENT_ID', clientId);
+          appendEnvLocal('GITHUB_OAUTH_CLIENT_SECRET', clientSecret);
+
+          res.writeHead(200, { 'Content-Type': 'text/html' });
+          res.end('<!doctype html><html><body><h1>Got it.</h1><p>Written to .env.local — continuing in the terminal. You can close this tab.</p></body></html>');
+
+          console.log('\nGITHUB_OAUTH_CLIENT_ID / GITHUB_OAUTH_CLIENT_SECRET written to .env.local. Continuing...\n');
+          server.close();
+          server.closeAllConnections();
+          resolve({ clientId, clientSecret });
+        });
+        return;
+      }
+
+      res.writeHead(404);
+      res.end();
+    });
+
+    server.listen(PORT, () => {
+      const localUrl = `http://localhost:${PORT}/`;
+      const githubUrl = 'https://github.com/settings/applications/new';
+      console.log('Opening GitHub to create the OAuth App, and a local page to collect the result:\n');
+      console.log(`  GitHub (fill these in):`);
+      console.log(`    Application name:  Carapace (carapace-content)`);
+      console.log(`    Homepage URL:      https://github.com/Mike-pw/carapace`);
+      console.log(`    Callback URL:      https://${WORKER_URL}/callback`);
+      console.log(`    ${githubUrl}\n`);
+      console.log(`  Then paste the client ID/secret here: ${localUrl}\n`);
+      openInBrowser(githubUrl);
+      openInBrowser(localUrl);
+    });
+  });
 }
 
-pushSecret('STATE_SIGNING_KEY', stateSigningKey);
-pushSecret('SETUP_SECRET', setupSecret);
-pushSecret('MCP_CLIENT_ID', mcpClientId);
-pushSecret('MCP_CLIENT_SECRET', mcpClientSecret);
-pushSecret('GITHUB_APP_ID', githubAppId!);
-// The Worker needs the raw PEM, not the base64 .env.local stores it as
-// (a multi-line PEM doesn't fit cleanly in a KEY=VALUE dotenv line, same
-// reasoning find-github-app-installation.ts already documents).
-pushSecret('GITHUB_APP_PRIVATE_KEY', Buffer.from(githubAppPrivateKeyB64!, 'base64').toString('utf8'));
-pushSecret('GITHUB_APP_INSTALLATION_ID', githubAppInstallationId!);
-pushSecret('GITHUB_OAUTH_CLIENT_ID', githubOAuthClientId!);
-pushSecret('GITHUB_OAUTH_CLIENT_SECRET', githubOAuthClientSecret!);
+async function main() {
+  // Generated locally — no external action needed, safe to fabricate.
+  const stateSigningKey = ensureGenerated('STATE_SIGNING_KEY', () => randomHex(32));
+  const setupSecret = ensureGenerated('SETUP_SECRET', () => randomHex(16));
+  const mcpClientId = ensureGenerated('MCP_CLIENT_ID', () => `carapace-${randomHex(8)}`);
+  const mcpClientSecret = ensureGenerated('MCP_CLIENT_SECRET', () => randomHex(32));
 
-console.log(DRY_RUN ? '\n[dry-run] Nothing was actually pushed.' : '\nAll secrets pushed to the carapace-mcp-remote Worker.');
-console.log(`\nMCP_CLIENT_ID=${mcpClientId}`);
-console.log(`MCP_CLIENT_SECRET=${mcpClientSecret}`);
-console.log("\nEnter this pair into Claude's workspace-connector settings once the Worker is deployed and POST /setup-client has been run.");
+  // From the GitHub App flow — nothing interactive to offer here if these
+  // are missing; create-github-app.ts is its own separate script/flow.
+  const appMissing: string[] = [];
+  const requireApp = (name: string, hint: string): string | undefined => {
+    const value = process.env[name];
+    if (!value) appMissing.push(`  ${name} — ${hint}`);
+    return value;
+  };
+  const githubAppId = requireApp('GITHUB_APP_ID', 'run: pnpm mcp-remote:create-app');
+  const githubAppPrivateKeyB64 = requireApp('GITHUB_APP_PRIVATE_KEY', 'run: pnpm mcp-remote:create-app');
+  const githubAppInstallationId = requireApp(
+    'GITHUB_APP_INSTALLATION_ID',
+    'install the App, then run: pnpm mcp-remote:find-installation',
+  );
+  if (appMissing.length > 0) {
+    console.error(`Missing required value(s) — not pushing any secrets yet:\n${appMissing.join('\n')}`);
+    process.exit(1);
+  }
+
+  // The one piece GitHub has no API for — interactive collection if
+  // missing and this isn't a dry run; dry-run stays purely informational.
+  let githubOAuthClientId = process.env.GITHUB_OAUTH_CLIENT_ID;
+  let githubOAuthClientSecret = process.env.GITHUB_OAUTH_CLIENT_SECRET;
+  if ((!githubOAuthClientId || !githubOAuthClientSecret) && DRY_RUN) {
+    console.error(
+      'Missing required value(s) — not pushing any secrets yet:\n' +
+        '  GITHUB_OAUTH_CLIENT_ID / GITHUB_OAUTH_CLIENT_SECRET — create a GitHub OAuth App at github.com/settings/developers (re-run without --dry-run to be walked through it)',
+    );
+    process.exit(1);
+  }
+  if (!githubOAuthClientId || !githubOAuthClientSecret) {
+    const collected = await collectOAuthAppCredentials();
+    githubOAuthClientId = collected.clientId;
+    githubOAuthClientSecret = collected.clientSecret;
+  }
+
+  pushSecret('STATE_SIGNING_KEY', stateSigningKey);
+  pushSecret('SETUP_SECRET', setupSecret);
+  pushSecret('MCP_CLIENT_ID', mcpClientId);
+  pushSecret('MCP_CLIENT_SECRET', mcpClientSecret);
+  pushSecret('GITHUB_APP_ID', githubAppId!);
+  // The Worker needs the raw PEM, not the base64 .env.local stores it as
+  // (a multi-line PEM doesn't fit cleanly in a KEY=VALUE dotenv line, same
+  // reasoning find-github-app-installation.ts already documents).
+  pushSecret('GITHUB_APP_PRIVATE_KEY', Buffer.from(githubAppPrivateKeyB64!, 'base64').toString('utf8'));
+  pushSecret('GITHUB_APP_INSTALLATION_ID', githubAppInstallationId!);
+  pushSecret('GITHUB_OAUTH_CLIENT_ID', githubOAuthClientId);
+  pushSecret('GITHUB_OAUTH_CLIENT_SECRET', githubOAuthClientSecret);
+
+  console.log(DRY_RUN ? '\n[dry-run] Nothing was actually pushed.' : '\nAll secrets pushed to the carapace-mcp-remote Worker.');
+  console.log(`\nMCP_CLIENT_ID=${mcpClientId}`);
+  console.log(`MCP_CLIENT_SECRET=${mcpClientSecret}`);
+  console.log("\nEnter this pair into Claude's workspace-connector settings once the Worker is deployed and POST /setup-client has been run.");
+}
+
+await main();

@@ -8,7 +8,12 @@ import { listInstallations } from '../lib/github-app-auth.ts';
  * and creating are two separate GitHub actions, so this is its own
  * one-time script, not folded into create-github-app.ts.
  *
- * Usage: node scripts/find-github-app-installation.ts
+ * Usually unnecessary — create-github-app.ts's setup_url captures the
+ * installation id automatically now. This is the manual fallback for when
+ * that redirect doesn't arrive (browser closed early, timeout, etc.), or
+ * for finding an existing App's installation later.
+ *
+ * Usage: pnpm mcp-remote:find-installation
  */
 
 const appId = process.env.GITHUB_APP_ID;

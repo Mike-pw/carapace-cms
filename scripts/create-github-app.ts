@@ -11,7 +11,7 @@ import { spawn } from 'node:child_process';
  * generated private key. Talks to no live app code; writes credentials
  * straight to .env.local, same as every other token this session.
  *
- * Usage: node scripts/create-github-app.ts
+ * Usage: pnpm mcp-remote:create-app
  * Opens the confirmation URL in your default browser automatically; if
  * that fails (headless/SSH/unsupported platform), the URL is still
  * printed to open by hand. Either way: click GitHub's "Create GitHub App"
@@ -184,12 +184,12 @@ const server = http.createServer(async (req, res) => {
     const state = url.searchParams.get('state');
     if (state !== STATE) {
       res.writeHead(400, { 'Content-Type': 'text/plain' });
-      res.end('State mismatch — possible CSRF, ignoring. Run scripts/find-github-app-installation.ts manually.');
+      res.end('State mismatch — possible CSRF, ignoring. Run `pnpm mcp-remote:find-installation` manually.');
       return;
     }
     if (!installationId) {
       res.writeHead(400, { 'Content-Type': 'text/plain' });
-      res.end('No installation_id in callback — run scripts/find-github-app-installation.ts manually.');
+      res.end('No installation_id in callback — run `pnpm mcp-remote:find-installation` manually.');
       shutdown();
       return;
     }
@@ -203,7 +203,7 @@ const server = http.createServer(async (req, res) => {
 </body></html>`);
 
     console.log(`Installed — GITHUB_APP_INSTALLATION_ID=${installationId} written to .env.local.\n`);
-    console.log('Next: node --env-file-if-exists=.env.local scripts/setup-mcp-remote-secrets.ts\n');
+    console.log('Next: pnpm mcp-remote:setup-secrets\n');
     shutdown();
     return;
   }
@@ -225,6 +225,6 @@ server.listen(PORT, () => {
 const TIMEOUT_MS = 10 * 60 * 1000;
 setTimeout(() => {
   console.log('\nTimed out waiting for the install step. If you completed it, run:');
-  console.log('  node scripts/find-github-app-installation.ts');
+  console.log('  pnpm mcp-remote:find-installation');
   shutdown();
 }, TIMEOUT_MS).unref();
