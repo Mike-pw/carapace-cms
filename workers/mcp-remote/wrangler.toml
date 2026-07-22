@@ -21,7 +21,7 @@ CONTENT_REPO_NAME = "carapace-content"
 # Tool names updated 2026-07-22 (WordPress-familiar renaming, spec §10
 # sequencing note item 2) -- abandon_draft -> discard_draft, publish ->
 # publish_content, plus the new submit_for_review.
-MCP_TOOL_ALLOWLIST = "list_posts,read_post,create_post,edit_post,create_branch,discard_draft,publish_content,submit_for_review,preview"
+MCP_TOOL_ALLOWLIST = "list_posts,read_post,create_post,edit_post,create_branch,discard_draft,publish_content,submit_for_review,restore_post,rollback_content,preview"
 
 # workers-oauth-provider's own storage for grants/tokens/pre-registered
 # clients. Created 2026-07-21 via `wrangler kv namespace create OAUTH_KV`

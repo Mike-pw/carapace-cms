@@ -31,20 +31,31 @@ export const SITE_NAME = env('SITE_NAME') ?? 'Carapace';
 export const SITE_DESCRIPTION =
   env('SITE_DESCRIPTION') ?? 'A git-native, MCP-driven blog with no headless CMS.';
 
-// Off by default — analytics is bring-your-own for this template, not a
-// baked-in default (spec §10 item 5, real decision recorded 2026-07-20).
-// This flag is how an adopter who *does* enable Cloudflare's own Web
-// Analytics via their zone dashboard also gets the matching CSP allowance
-// for its beacon script — Cloudflare injects that script at the edge,
-// completely outside this site's own build, so without this the CSP (built
-// from this site's own source, unaware of an edge-level toggle) correctly
-// blocks it. Confirmed live, not hypothetical: enabling Web Analytics in
-// the dashboard without this produced a real, blocked
-// static.cloudflareinsights.com script-src violation. Google Analytics or
-// any other third-party analytics is deliberately NOT given the same
-// treatment here — this project's stance is Cloudflare's own zone
-// analytics only, not a general allow-any-analytics-vendor seam.
-export const CLOUDFLARE_WEB_ANALYTICS = env('CLOUDFLARE_WEB_ANALYTICS') === 'true';
+// ON by default as of 2026-07-22 — real decision reversal, recorded
+// honestly, not silently overwritten (original 2026-07-20 stance: off by
+// default, recorded below for the "why it changed" context). This flag
+// only ever controls the CSP allowance for Cloudflare's own Web Analytics
+// beacon — Cloudflare injects that script at the edge, completely outside
+// this site's own build, when Web Analytics is toggled on in the zone
+// dashboard, so without the matching allowance the CSP (built from this
+// site's own source, unaware of an edge-level toggle) blocks it —
+// confirmed live, not hypothetical. Defaulting the *allowance* on is safe
+// regardless of whether the dashboard toggle is ever flipped: an unused
+// CSP entry for a fixed, Cloudflare-controlled domain costs nothing if
+// the beacon never actually loads. The reasoning for flipping the
+// default (2026-07-22): Cloudflare's own Web Analytics is genuinely
+// cookie-free, no fingerprinting, no persistent identifiers (confirmed
+// against Cloudflare's own privacy documentation, not assumed) — a real,
+// free, zero-install, privacy-respecting default is worth *not* fighting
+// via CSP, matching this project's actual stance precisely: reasonable
+// opinionated defaults, with a real, easy escape hatch for bring-your-own
+// or none-at-all, never a hard ceiling on customizing what's shipped.
+// Explicit `CLOUDFLARE_WEB_ANALYTICS=false` opts out entirely. Google
+// Analytics or any other third-party analytics is deliberately NOT given
+// the same treatment — this project's stance is Cloudflare's own zone
+// analytics specifically getting a default allowance, not a general
+// allow-any-analytics-vendor seam.
+export const CLOUDFLARE_WEB_ANALYTICS = env('CLOUDFLARE_WEB_ANALYTICS') !== 'false';
 
 // robots.txt directives for AI crawlers — a deliberate allow-list to name,
 // not a default to leave unset (spec §10 item 5a).

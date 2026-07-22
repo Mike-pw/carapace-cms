@@ -33,13 +33,12 @@ function cspDirectives(scriptHashes: string[] = []): string {
   // Function constructor) — that boundary is the entire reason
   // 'wasm-unsafe-eval' exists as its own CSP source rather than requiring
   // the broader 'unsafe-eval'.
-  // Cloudflare's own Web Analytics beacon, opt-in only (CLOUDFLARE_WEB_ANALYTICS —
-  // see site/config.ts's own comment for why this needs its own CSP
-  // allowance at all: Cloudflare injects the script at the edge, outside
-  // this site's build, so an adopter who enables it via their zone
-  // dashboard without also setting this flag gets a real, confirmed-live
-  // script-src violation). Off by default, matching this project's
-  // bring-your-own analytics stance.
+  // Cloudflare's own Web Analytics beacon (CLOUDFLARE_WEB_ANALYTICS — see
+  // site/config.ts's own comment for the full reasoning). On by default as
+  // of 2026-07-22: Cloudflare injects the script at the edge, outside this
+  // site's build, whenever Web Analytics is toggled on for the zone, so
+  // this allowance just needs to be present ahead of time, not opted into
+  // per adopter. Set CLOUDFLARE_WEB_ANALYTICS=false to drop it.
   const webAnalyticsScriptSrc = CLOUDFLARE_WEB_ANALYTICS ? ' https://static.cloudflareinsights.com' : '';
   directives.push(
     `script-src 'self' 'wasm-unsafe-eval'${webAnalyticsScriptSrc}${scriptHashes.length > 0 ? ' ' + scriptHashes.join(' ') : ''}`,

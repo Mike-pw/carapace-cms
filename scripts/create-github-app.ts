@@ -62,7 +62,14 @@ const manifest = {
   // run afterward. Real GitHub App manifest field, not a guess.
   setup_url: `http://localhost:${PORT}/installed`,
   public: false,
-  default_permissions: { contents: 'write' },
+  // pull_requests: write is required, not optional — content-ops-remote.ts's
+  // publish()/submitForReview() open and merge real pull requests as the
+  // sole publish mechanism on the remote server (spec §10 sequencing note
+  // item 2). A real, live-verified bug on 2026-07-22: an App created with
+  // only `contents: write` gets an installation token that can read/write
+  // file contents but is rejected with a 403 the moment it tries to open a
+  // PR, breaking all publishing through the deployed connector.
+  default_permissions: { contents: 'write', pull_requests: 'write' },
   default_events: [], // this App is only ever called synchronously by content-ops-remote.ts, never receives webhooks
 };
 

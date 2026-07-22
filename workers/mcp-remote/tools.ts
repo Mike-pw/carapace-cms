@@ -13,6 +13,8 @@ import {
   publish,
   submitForReview,
   preview,
+  restorePost,
+  rollbackContent,
   type GitHubApiConfig,
 } from '../../lib/content-ops-remote.ts';
 import type { AuthorIdentity } from '../../lib/content-ops.ts';
@@ -52,16 +54,11 @@ import { lintWritingStyle } from '../../lib/style-lint.ts';
  * - content-ops-remote.ts doesn't yet have deployStatus/revalidate wired
  *   to this Worker's env (those two are pure fetch calls, no git
  *   involved, and could be added).
- * - diff/rollback/log aren't available — they need git history, which the
- *   Contents API can't cheaply give you.
+ * - diff/log aren't available — they need git history in a form beyond
+ *   what rollback_content/restore_post below already read.
  * - listPosts here doesn't return editorial status yet — the local
  *   version's git/PR-derived status logic (spec item 10) hasn't been
  *   ported to the remote implementation.
- * - rollback_content/restore_post (undo a bad publish; undo a delete) are
- *   designed (spec §10 sequencing note item 2) but not built yet — they
- *   need real "read a file's content at a specific prior commit" logic
- *   the rest of this module doesn't have yet, deliberately not rushed
- *   alongside publish_content/submit_for_review.
  *
  * Each is a real, named follow-up, not forgotten. (publish_content now
  * always goes through a real GitHub PR + merge — no more direct-vs-pr
@@ -244,6 +241,34 @@ export const toolDefs: ToolDef[] = [
       try {
         const result = await submitForReview(config, slug, collection ?? 'blog');
         return ok({ submitted: slug, ...result });
+      } catch (e) {
+        return toolError(e);
+      }
+    },
+  },
+  {
+    name: 'restore_post',
+    description:
+      "Undo a delete — recreates a post using its content from right before it was deleted, read straight from git history. Fails if a post with that slug already exists (nothing to restore over).",
+    inputSchema: { slug: z.string(), collection: z.string().optional() },
+    handler: async (config, { slug, collection }, extra) => {
+      try {
+        await restorePost(config, slug, authorFrom(extra), collection ?? 'blog');
+        return ok({ restored: slug });
+      } catch (e) {
+        return toolError(e);
+      }
+    },
+  },
+  {
+    name: 'rollback_content',
+    description:
+      "Undo the most recent publish for a post — restores the version from right before it, through a real GitHub PR + merge just like any other publish (so it's reviewable and shows up in history, not a silent overwrite). Fails if there's no earlier published version.",
+    inputSchema: { slug: z.string(), collection: z.string().optional() },
+    handler: async (config, { slug, collection }, extra) => {
+      try {
+        const result = await rollbackContent(config, slug, authorFrom(extra), collection ?? 'blog');
+        return ok({ rolledBack: slug, ...result });
       } catch (e) {
         return toolError(e);
       }

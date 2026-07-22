@@ -37,6 +37,8 @@ import {
   publish,
   submitForReview,
   preview,
+  restorePost,
+  rollbackContent,
   MergeConflictError,
   type GitHubApiConfig,
 } from './content-ops-remote.ts';
@@ -223,6 +225,59 @@ describe('content-ops-remote — submitForReview + publish reuse the same PR', (
     assert.equal(result.prUrl, prUrl);
     const mainPost = await readPost(config, slug);
     assert.equal(mainPost.html, '<p>v2 on draft</p>');
+  });
+
+  it('cleanup', async () => {
+    await deletePost(config, slug);
+  });
+});
+
+describe('content-ops-remote — restorePost undoes a real delete', () => {
+  const slug = `remote-restore-test-${RUN_ID}`;
+
+  it('restorePost recreates the post with its pre-delete content', async () => {
+    await createPost(config, slug, '<p>v1</p>', { title: 'Restore Test', date: '2026-01-01' });
+    await editPost(config, slug, { html: '<p>v2, this is what should come back</p>' });
+    await deletePost(config, slug);
+    await assert.rejects(readPost(config, slug), PostNotFoundError);
+
+    await restorePost(config, slug);
+    const restored = await readPost(config, slug);
+    assert.equal(restored.html, '<p>v2, this is what should come back</p>');
+    assert.equal(restored.frontmatter.title, 'Restore Test');
+  });
+
+  it('restorePost refuses to clobber a post that already exists', async () => {
+    await assert.rejects(restorePost(config, slug), PostExistsError);
+  });
+
+  it('cleanup', async () => {
+    await deletePost(config, slug);
+  });
+});
+
+describe('content-ops-remote — rollbackContent undoes a real publish', () => {
+  const slug = `remote-rollback-test-${RUN_ID}`;
+
+  it('rollbackContent restores the version before the last publish, through a real PR', async () => {
+    await createPost(config, slug, '<p>v1, the good version</p>', { title: 'Rollback Test', date: '2026-01-01' });
+    await createDraftBranch(config, slug);
+    await editPost(config, slug, { html: '<p>v2, the bad version</p>' });
+    await publish(config, slug);
+    const bad = await readPost(config, slug);
+    assert.equal(bad.html, '<p>v2, the bad version</p>');
+
+    const result = await rollbackContent(config, slug);
+    assert.match(result.prUrl, /\/pull\/\d+$/);
+    const restored = await readPost(config, slug);
+    assert.equal(restored.html, '<p>v1, the good version</p>');
+  });
+
+  it('rollbackContent refuses when there is no earlier published version', async () => {
+    const freshSlug = `remote-rollback-nohistory-${RUN_ID}`;
+    await createPost(config, freshSlug, '<p>only version</p>', { title: 'No History', date: '2026-01-01' });
+    await assert.rejects(rollbackContent(config, freshSlug), PostNotFoundError);
+    await deletePost(config, freshSlug);
   });
 
   it('cleanup', async () => {

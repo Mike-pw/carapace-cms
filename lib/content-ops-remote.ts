@@ -280,6 +280,27 @@ async function branchInfo(config: GitHubApiConfig, branch: string): Promise<{ au
 }
 
 /**
+ * Finds the commit right before the most recent one that touched `path` on
+ * `branch` — i.e. the state of the file just before whatever changed it
+ * last. GitHub's commits endpoint keeps full history for a path even after
+ * the file is deleted (the delete commit itself still shows up as the
+ * newest entry), which is exactly what restorePost needs; rollbackContent
+ * reuses the same helper for the same reason, just with "last edit"
+ * instead of "delete" as the newest entry. Returns null if there's no
+ * earlier commit — the file's only ever had one, or never existed on this
+ * branch at all.
+ */
+async function previousCommitForPath(config: GitHubApiConfig, path: string, branch: string): Promise<string | null> {
+  const res = await gh(
+    config,
+    repoPath(config, `/commits?path=${encodeURIComponent(path)}&sha=${encodeURIComponent(branch)}&per_page=2`),
+  );
+  if (!res.ok) throw new Error(`Could not read commit history for ${path}: HTTP ${res.status}`);
+  const commits = (await res.json()) as { sha: string }[];
+  return commits.length > 1 ? commits[1].sha : null;
+}
+
+/**
  * No implicit "current branch" — editing 'main' while a draft branch
  * exists is blocked; editing the draft branch itself is always allowed.
  * Same rule as content-ops.ts::assertSlugEditable, decided from an
@@ -622,4 +643,123 @@ export async function preview(config: GitHubApiConfig, slug: string, collection 
   const branch = draftBranchName(collection, slug);
   if (!(await branchExists(config, branch))) throw new PostNotFoundError(`No draft branch for "${slug}"`);
   return { branch };
+}
+
+/**
+ * Undoes a delete — reads the post's html/frontmatter as they existed in
+ * the commit right before the delete and recreates it via createPost,
+ * rather than reinventing existence/validation/schema-default logic here.
+ * Real, live-history difference from a typical database-backed CMS: git
+ * already keeps every deleted version permanently recoverable, this just
+ * surfaces that as a real callable action instead of a fact you'd need to
+ * already know to go dig `git log` for (spec §10 item 9's own note; the
+ * concrete trigger was Mike hitting a competitor's hard-delete-only
+ * behavior).
+ *
+ * Scoped to `main` only, not "wherever the delete happened" — deletePost
+ * itself only ever runs against an unlocked slug (assertSlugEditable), so
+ * in the normal flow a delete lands on main. A delete somehow executed
+ * against a draft branch (there's no product path that does this today)
+ * is out of scope here, same as it would be for a human trying to
+ * reconstruct it by hand.
+ */
+export async function restorePost(
+  config: GitHubApiConfig,
+  slug: string,
+  author?: AuthorIdentity,
+  collection = 'blog',
+): Promise<void> {
+  assertValidSlug(slug);
+  const htmlPath = entryHtmlPath(collection, slug);
+  const jsonPath = entryJsonPath(collection, slug);
+
+  const existing = await getFile(config, htmlPath, 'main');
+  if (existing) throw new PostExistsError(`Post "${slug}" already exists — nothing to restore`);
+
+  // html and index.json are always written as two separate commits (see
+  // createPost/editPost/deletePost) — a real bug found by the realtest
+  // suite here: resolving one "prior commit" and reading both files at
+  // that same sha assumed they were staggered together, but the commit
+  // right before html's own last change and the commit right before
+  // json's own last change are frequently different shas (e.g. right
+  // after createPost, html's own history starts one commit earlier than
+  // json's does, since json is committed second). Resolving each file's
+  // prior version independently is what actually matches "undo the last
+  // change to each file," which is the real semantics restorePost wants.
+  const [priorHtmlSha, priorJsonSha] = await Promise.all([
+    previousCommitForPath(config, htmlPath, 'main'),
+    previousCommitForPath(config, jsonPath, 'main'),
+  ]);
+  if (!priorHtmlSha || !priorJsonSha) throw new PostNotFoundError(`No prior version of "${slug}" found in git history to restore`);
+
+  const priorHtml = await getFile(config, htmlPath, priorHtmlSha);
+  const priorJson = await getFile(config, jsonPath, priorJsonSha);
+  if (!priorHtml || !priorJson) {
+    throw new PostNotFoundError(`Found history for "${slug}" but its content or frontmatter is missing at that commit — cannot restore`);
+  }
+  await createPost(config, slug, priorHtml.content, JSON.parse(priorJson.content) as PostFrontmatter, author, collection, 'main');
+}
+
+/**
+ * Undoes the most recent publish for a slug: reads content as it existed
+ * one commit before the latest change to main, then runs that content back
+ * through the exact same locked draft-branch -> PR -> merge pipeline any
+ * other publish uses, rather than writing straight to main outside review
+ * (spec §10 item 9's "rollback = revert the PR" design — implemented by
+ * reusing the existing edit/publish primitives against historical content
+ * rather than a bespoke git-revert-diff mechanism, same
+ * rides-existing-primitives instinct as the rest of this module).
+ *
+ * Scoped to html + frontmatter only, matching what publish() itself
+ * changes — does not attempt to also revert images added in the version
+ * being rolled back (addImage is a deliberately separate concern, same
+ * split as elsewhere in this module).
+ */
+export async function rollbackContent(
+  config: GitHubApiConfig,
+  slug: string,
+  author?: AuthorIdentity,
+  collection = 'blog',
+): Promise<{ revalidated: boolean; revalidateError?: string; prUrl: string; rolledBackTo: string }> {
+  assertValidSlug(slug);
+  const htmlPath = entryHtmlPath(collection, slug);
+  const jsonPath = entryJsonPath(collection, slug);
+
+  const [currentHtml, currentJson] = await Promise.all([getFile(config, htmlPath, 'main'), getFile(config, jsonPath, 'main')]);
+  if (!currentHtml || !currentJson) throw new PostNotFoundError(`No post with slug "${slug}" to roll back`);
+
+  // html and index.json each get their own independent "commit right
+  // before its own last change" — a real bug found by the realtest suite:
+  // when the version being rolled back only actually changed one of the
+  // two files (e.g. an edit that touched html but left frontmatter
+  // untouched), the unchanged file genuinely has no distinct prior commit
+  // at all — its current content already is what it was before too.
+  // Requiring *both* to have independent history (as an earlier version
+  // of this function did) incorrectly refused to roll back in exactly
+  // that common case. Only refusing when *neither* file has changed since
+  // creation (nothing has ever been published over) is what actually
+  // matches "is there an earlier version to roll back to."
+  const [priorHtmlSha, priorJsonSha] = await Promise.all([
+    previousCommitForPath(config, htmlPath, 'main'),
+    previousCommitForPath(config, jsonPath, 'main'),
+  ]);
+  if (!priorHtmlSha && !priorJsonSha) throw new PostNotFoundError(`"${slug}" has no earlier published version to roll back to`);
+
+  const priorHtml = priorHtmlSha ? await getFile(config, htmlPath, priorHtmlSha) : currentHtml;
+  const priorJson = priorJsonSha ? await getFile(config, jsonPath, priorJsonSha) : currentJson;
+  if (!priorHtml || !priorJson) {
+    throw new PostNotFoundError(`Found history for "${slug}" but its content or frontmatter is missing at that commit — cannot roll back`);
+  }
+
+  const branch = await createDraftBranch(config, slug, collection);
+  await editPost(
+    config,
+    slug,
+    { html: priorHtml.content, frontmatter: JSON.parse(priorJson.content) as PostFrontmatter },
+    author,
+    collection,
+    branch,
+  );
+  const result = await publish(config, slug, collection);
+  return { ...result, rolledBackTo: priorHtmlSha ?? priorJsonSha! };
 }
