@@ -19,7 +19,9 @@
     "scheduler:deploy": "wrangler deploy --config workers/scheduler/wrangler.toml",
     "mcp-remote:create-app": "node --env-file-if-exists=.env.local scripts/create-github-app.ts",
     "mcp-remote:find-installation": "node --env-file-if-exists=.env.local scripts/find-github-app-installation.ts",
-    "mcp-remote:setup-secrets": "node --env-file-if-exists=.env.local scripts/setup-mcp-remote-secrets.ts"
+    "mcp-remote:setup-secrets": "node --env-file-if-exists=.env.local scripts/setup-mcp-remote-secrets.ts",
+    "mcp-remote:dev": "wrangler dev --config workers/mcp-remote/wrangler.toml",
+    "mcp-remote:deploy": "wrangler deploy --config workers/mcp-remote/wrangler.toml"
   },
   "dependencies": {
     "@cloudflare/workers-oauth-provider": "^0.8.2",

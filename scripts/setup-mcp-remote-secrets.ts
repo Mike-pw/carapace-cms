@@ -105,7 +105,7 @@ function collectOAuthAppCredentials(): Promise<{ clientId: string; clientSecret:
       const url = new URL(req.url ?? '/', `http://localhost:${PORT}`);
 
       if (url.pathname === '/' && req.method === 'GET') {
-        res.writeHead(200, { 'Content-Type': 'text/html' });
+        res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
         res.end(`<!doctype html><html><body>
 <h1>Paste your new GitHub OAuth App credentials</h1>
 <p>From the GitHub tab that just opened, after clicking "Register application" and then "Generate a new client secret."</p>
@@ -134,7 +134,7 @@ function collectOAuthAppCredentials(): Promise<{ clientId: string; clientSecret:
           appendEnvLocal('GITHUB_OAUTH_CLIENT_ID', clientId);
           appendEnvLocal('GITHUB_OAUTH_CLIENT_SECRET', clientSecret);
 
-          res.writeHead(200, { 'Content-Type': 'text/html' });
+          res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
           res.end('<!doctype html><html><body><h1>Got it.</h1><p>Written to .env.local — continuing in the terminal. You can close this tab.</p></body></html>');
 
           console.log('\nGITHUB_OAUTH_CLIENT_ID / GITHUB_OAUTH_CLIENT_SECRET written to .env.local. Continuing...\n');

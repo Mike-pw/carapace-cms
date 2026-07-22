@@ -101,7 +101,7 @@ const server = http.createServer(async (req, res) => {
 
   if (url.pathname === '/start') {
     const manifestJson = escapeAttr(JSON.stringify(manifest));
-    res.writeHead(200, { 'Content-Type': 'text/html' });
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
     res.end(`<!doctype html>
 <html><body>
 <p>Redirecting to GitHub to confirm App creation…</p>
@@ -154,7 +154,7 @@ const server = http.createServer(async (req, res) => {
       // straight through to setup_url, same CSRF-defense pattern as /callback.
       const installUrl = `https://github.com/apps/${app.slug}/installations/new?state=${STATE}`;
 
-      res.writeHead(200, { 'Content-Type': 'text/html' });
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
       res.end(`<!doctype html><html><body>
 <h1>App "${app.slug}" created.</h1>
 <p>Credentials written to .env.local.</p>
@@ -195,7 +195,7 @@ const server = http.createServer(async (req, res) => {
     }
 
     appendEnvLocal({ GITHUB_APP_INSTALLATION_ID: installationId });
-    res.writeHead(200, { 'Content-Type': 'text/html' });
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
     res.end(`<!doctype html><html><body>
 <h1>Installed.</h1>
 <p>GITHUB_APP_INSTALLATION_ID=${installationId} written to .env.local.</p>
