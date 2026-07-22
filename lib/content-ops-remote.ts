@@ -76,6 +76,17 @@ export interface GitHubApiConfig {
   owner: string;
   repo: string;
   token: string;
+  /**
+   * Optional — passed through to revalidate() by publish(). Real bug
+   * found live (2026-07-22): revalidate() read `process.env` directly,
+   * copied verbatim from content-ops.ts's Node implementation without
+   * adapting it for the Worker context, where `process` doesn't exist at
+   * all — every real publish() call threw "process is not defined" at
+   * the revalidate step (caught, so publish itself still succeeded, but
+   * the site never actually rebuilt). Same class of bug as site/config.ts
+   * and site/edit-link.ts's own `process` guards, just missed here.
+   */
+  deployHookUrl?: string;
 }
 
 const API = 'https://api.github.com';
@@ -479,9 +490,14 @@ export async function abandonDraft(config: GitHubApiConfig, slug: string, collec
   if (!res.ok) throw new Error(`Could not delete branch ${branch}: HTTP ${res.status}`);
 }
 
-/** Copied verbatim from content-ops.ts — a plain fetch, doesn't touch git or the GitHub API either way. */
-export async function revalidate(): Promise<void> {
-  const hookUrl = process.env.CLOUDFLARE_DEPLOY_HOOK_URL;
+/**
+ * Takes the hook URL explicitly rather than reading `process.env` (unlike
+ * content-ops.ts's Node-only twin) — `process` doesn't exist in the
+ * Workers runtime this function actually runs in, confirmed live via a
+ * real publish() call throwing "process is not defined" before this fix.
+ * Same "not configured" error shape as the local version either way.
+ */
+export async function revalidate(hookUrl: string | undefined): Promise<void> {
   if (!hookUrl) throw new Error('CLOUDFLARE_DEPLOY_HOOK_URL is not configured');
   const res = await fetch(hookUrl, { method: 'POST' });
   if (!res.ok) throw new Error(`Deploy hook responded with ${res.status} ${res.statusText}`);
@@ -536,7 +552,7 @@ export async function publish(
   }
 
   try {
-    await revalidate();
+    await revalidate(config.deployHookUrl);
     return { revalidated: true };
   } catch (e) {
     return { revalidated: false, revalidateError: e instanceof Error ? e.message : String(e) };

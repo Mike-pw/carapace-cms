@@ -54,6 +54,8 @@ export interface Env {
   // internet-facing connector is a meaningfully different risk profile
   // than a local, interactive, solo-machine server.
   MCP_TOOL_ALLOWLIST?: string;
+  /** Passed through to publish()/revalidate() — see GitHubApiConfig's own comment for the real bug this closes. */
+  CLOUDFLARE_DEPLOY_HOOK_URL?: string;
 }
 
 function toAuthInfo(props: Props): AuthInfo {
@@ -79,7 +81,12 @@ const mcpApiHandler = {
         env.GITHUB_APP_PRIVATE_KEY,
         Number(env.GITHUB_APP_INSTALLATION_ID),
       );
-      const config: GitHubApiConfig = { owner: env.CONTENT_REPO_OWNER, repo: env.CONTENT_REPO_NAME, token };
+      const config: GitHubApiConfig = {
+        owner: env.CONTENT_REPO_OWNER,
+        repo: env.CONTENT_REPO_NAME,
+        token,
+        deployHookUrl: env.CLOUDFLARE_DEPLOY_HOOK_URL,
+      };
 
       const server = new McpServer({ name: 'carapace-remote', version: '0.1.0' });
       registerTools(server, config, env.MCP_TOOL_ALLOWLIST?.split(','));

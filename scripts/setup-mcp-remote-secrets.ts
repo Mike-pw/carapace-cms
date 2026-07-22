@@ -224,6 +224,15 @@ async function main() {
   pushSecret('GITHUB_APP_INSTALLATION_ID', githubAppInstallationId!);
   pushSecret('GITHUB_OAUTH_CLIENT_ID', githubOAuthClientId);
   pushSecret('GITHUB_OAUTH_CLIENT_SECRET', githubOAuthClientSecret);
+  // Optional — publish() still works without it (just reports
+  // revalidated: false rather than actually triggering a Pages rebuild),
+  // so this doesn't block on it being present the way the required
+  // secrets above do.
+  if (process.env.CLOUDFLARE_DEPLOY_HOOK_URL) {
+    pushSecret('CLOUDFLARE_DEPLOY_HOOK_URL', process.env.CLOUDFLARE_DEPLOY_HOOK_URL);
+  } else {
+    console.log('CLOUDFLARE_DEPLOY_HOOK_URL not set in .env.local — skipping (publish() will work, just won\'t trigger a rebuild).');
+  }
 
   console.log(DRY_RUN ? '\n[dry-run] Nothing was actually pushed.' : '\nAll secrets pushed to the carapace-mcp-remote Worker.');
   if (!DRY_RUN) {

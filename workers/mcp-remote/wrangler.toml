@@ -62,3 +62,11 @@ enabled = true
 #     ahead of time; see github-handler.ts's /setup-client comments for
 #     the full story of why, a real bug found and fixed 2026-07-22). Safe
 #     to rotate or delete once that route's been called successfully.
+#   CLOUDFLARE_DEPLOY_HOOK_URL — same value as .env.local's, POSTed after a
+#     successful publish() to trigger a Pages rebuild. Optional in the
+#     sense that publish() still succeeds without it (revalidated: false),
+#     but real bug found live 2026-07-22: this was previously read via
+#     `process.env` directly, which doesn't exist in the Workers runtime —
+#     every publish() call threw here silently. Fixed to take it as an
+#     explicit GitHubApiConfig field instead; see that interface's own
+#     comment in lib/content-ops-remote.ts.
