@@ -12,6 +12,13 @@ compatibility_date = "2026-07-20"
 [vars]
 CONTENT_REPO_OWNER = "Mike-pw"
 CONTENT_REPO_NAME = "carapace-content"
+# Restricted by default (spec item 18's mechanism) — an internet-facing
+# connector is a different risk profile than the local, interactive,
+# solo-machine server (mcp-server/, which stays full-access by default).
+# This excludes only delete_post, the one permanently-destructive
+# operation, from the current tool set (workers/mcp-remote/tools.ts).
+# Widen (or unset entirely, for full access) by editing this list.
+MCP_TOOL_ALLOWLIST = "list_posts,read_post,create_post,edit_post,create_branch,abandon_draft,publish,preview"
 
 # workers-oauth-provider's own storage for grants/tokens/pre-registered
 # clients. Create with `wrangler kv namespace create OAUTH_KV` (and

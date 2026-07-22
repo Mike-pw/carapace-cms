@@ -49,6 +49,13 @@ export interface Env {
   GITHUB_APP_INSTALLATION_ID: string;
   CONTENT_REPO_OWNER: string;
   CONTENT_REPO_NAME: string;
+  // Comma-separated tool names — unset means the full surface (mirrors
+  // mcp-server/index.ts's own MCP_TOOL_ALLOWLIST default). This Worker's
+  // own wrangler.toml sets a restricted default for real deployments
+  // (spec item 18's mechanism) rather than leaving it unset, since an
+  // internet-facing connector is a meaningfully different risk profile
+  // than a local, interactive, solo-machine server.
+  MCP_TOOL_ALLOWLIST?: string;
 }
 
 function toAuthInfo(props: Props): AuthInfo {
@@ -77,7 +84,7 @@ const mcpApiHandler = {
       const config: GitHubApiConfig = { owner: env.CONTENT_REPO_OWNER, repo: env.CONTENT_REPO_NAME, token };
 
       const server = new McpServer({ name: 'carapace-remote', version: '0.1.0' });
-      registerTools(server, config);
+      registerTools(server, config, env.MCP_TOOL_ALLOWLIST?.split(','));
 
       const transport = new WebStandardStreamableHTTPServerTransport({ sessionIdGenerator: undefined });
       await server.connect(transport);

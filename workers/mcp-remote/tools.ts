@@ -242,9 +242,19 @@ export const toolDefs: ToolDef[] = [
   },
 ];
 
-/** Mirrors mcp-server/tools.ts::registerTools, minus the allowlist param — role-gating (spec item 18) applies it from the caller side once that lands. */
-export function registerTools(server: McpServer, config: GitHubApiConfig): void {
-  for (const { name, description, inputSchema, handler } of toolDefs) {
+/**
+ * Mirrors mcp-server/tools.ts::registerTools's `allowedNames` filtering
+ * exactly — same "never registered, not just discouraged" defense in depth
+ * (spec item 18's mechanism, restricted-by-default is the deployment
+ * choice per workers/mcp-remote/wrangler.toml's MCP_TOOL_ALLOWLIST var).
+ * Full item 18 (per-session role resolved from GitHub collaborator state,
+ * Designer ↔ tokens tier) still needs the tokens collection (item 12) to
+ * exist before there's a second tier to gate against; this is the
+ * allowlist half of that mechanism, usable today.
+ */
+export function registerTools(server: McpServer, config: GitHubApiConfig, allowedNames?: string[]): void {
+  const defs = allowedNames ? toolDefs.filter((t) => allowedNames.includes(t.name)) : toolDefs;
+  for (const { name, description, inputSchema, handler } of defs) {
     if (inputSchema) {
       server.registerTool(name, { description, inputSchema }, (args, extra) => handler(config, args, extra));
     } else {
