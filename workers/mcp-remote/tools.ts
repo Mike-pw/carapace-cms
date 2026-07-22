@@ -15,6 +15,8 @@ import {
   preview,
   restorePost,
   rollbackContent,
+  addImageFromUrl,
+  addImageFromData,
   type GitHubApiConfig,
 } from '../../lib/content-ops-remote.ts';
 import type { AuthorIdentity } from '../../lib/content-ops.ts';
@@ -46,11 +48,19 @@ import { lintWritingStyle } from '../../lib/style-lint.ts';
  *
  * Deliberately a smaller tool surface than the local server, not a silent
  * gap:
- * - **upload_image is omitted entirely** — sharp cannot run in a Worker
- *   under any configuration, same constraint the Preview Worker already
- *   documents for its own image handling. A Workers-compatible upload path
- *   (format/size validation without sharp's resize/dimension-extraction)
- *   is a real, separate piece of work, not attempted here speculatively.
+ * - **upload_image (sharp-backed, dimension-aware) is omitted entirely**
+ *   — sharp cannot run in a Worker under any configuration, same
+ *   constraint the Preview Worker already documents for its own image
+ *   handling. Two Worker-compatible substitutes exist instead:
+ *   `add_image_url` (fetch server-side from a URL — no size ceiling
+ *   beyond MAX_IMAGE_BYTES) and `add_image_data` (accept base64 directly
+ *   in the tool call, for when a pasted chat image's bytes are already
+ *   available via a code-execution/file-reading tool — real and working,
+ *   confirmed 2026-07-22, just capped much smaller since this data rides
+ *   inside the tool call itself). Neither strips EXIF/GPS metadata (see
+ *   their own comments in content-ops-remote.ts) — a real, honestly
+ *   documented gap versus the sharp-backed local path, not silently
+ *   dropped.
  * - content-ops-remote.ts doesn't yet have deployStatus/revalidate wired
  *   to this Worker's env (those two are pure fetch calls, no git
  *   involved, and could be added).
@@ -241,6 +251,44 @@ export const toolDefs: ToolDef[] = [
       try {
         const result = await submitForReview(config, slug, collection ?? 'blog');
         return ok({ submitted: slug, ...result });
+      } catch (e) {
+        return toolError(e);
+      }
+    },
+  },
+  {
+    name: 'add_image_url',
+    description:
+      "Attach an image to a post by URL — fetches it server-side and commits it into the post's directory, same as a local upload. The site's existing build pipeline resizes it into responsive avif/webp/jpeg variants automatically, regardless of the source size, so this doesn't need to be pre-optimized. Note: unlike a local upload, this does NOT strip EXIF/GPS metadata from the source — avoid URLs to photos with location data you don't want permanently in git history. 10MB source size limit.",
+    inputSchema: {
+      slug: z.string(),
+      imageUrl: z.string().describe('URL to fetch the image from'),
+      filename: z.string().describe('Target filename — lowercase, ending in .png, .jpg, .jpeg, or .webp'),
+      collection: z.string().optional(),
+    },
+    handler: async (config, { slug, imageUrl, filename, collection }, extra) => {
+      try {
+        const result = await addImageFromUrl(config, slug, imageUrl, filename, authorFrom(extra), collection ?? 'blog');
+        return ok({ attached: slug, ...result });
+      } catch (e) {
+        return toolError(e);
+      }
+    },
+  },
+  {
+    name: 'add_image_data',
+    description:
+      "Attach an image to a post from base64-encoded image data (or a data: URI) — for when an image was pasted directly into this conversation and you have its raw bytes available (e.g. via a code-execution/file-reading tool), not just a URL. Kept to a conservative size limit (4MB) since this data travels as part of the tool call itself — for anything larger, use add_image_url instead. Note: does NOT strip EXIF/GPS metadata.",
+    inputSchema: {
+      slug: z.string(),
+      imageData: z.string().describe('Base64-encoded image bytes, or a full data: URI'),
+      filename: z.string().describe('Target filename — lowercase, ending in .png, .jpg, .jpeg, or .webp'),
+      collection: z.string().optional(),
+    },
+    handler: async (config, { slug, imageData, filename, collection }, extra) => {
+      try {
+        const result = await addImageFromData(config, slug, imageData, filename, authorFrom(extra), collection ?? 'blog');
+        return ok({ attached: slug, ...result });
       } catch (e) {
         return toolError(e);
       }

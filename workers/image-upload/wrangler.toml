@@ -1,0 +1,30 @@
+# Deliberately its own small Worker, not a route bolted onto
+# workers/mcp-remote — genuinely different trust model (a shared-secret-
+# gated public upload endpoint, not OAuth-gated MCP tool calls) and its
+# own binding (R2) that mcp-remote has no other reason to carry. Same
+# "one Worker, one concern" precedent as workers/scheduler/ and
+# workers/preview/ already follow.
+name = "carapace-image-upload"
+main = "index.ts"
+compatibility_date = "2026-07-18"
+
+# Same bucket the build-time image cache (site/image-cache-remote.ts)
+# already uses, under its own "tmp/" key prefix — one bucket to manage,
+# not two, and the prefix keeps temp uploads cleanly separated from the
+# cache's own "cache/" keys. Native R2 binding here (not the S3-compatible
+# API image-cache-remote.ts uses) because this runs *in* a Worker, where a
+# binding is simpler and needs no SigV4 signing at all.
+[[r2_buckets]]
+binding = "BUCKET"
+bucket_name = "carapace"
+
+# Daily sweep of anything left in tmp/ past its TTL — the backstop for
+# uploads that were never actually consumed by add_image_url (pasted,
+# then the post was never finished, etc.). Not the primary cleanup path;
+# see index.ts's own comment on why there isn't an "immediate delete on
+# successful ingest" path.
+[triggers]
+crons = ["0 3 * * *"]
+
+[observability]
+enabled = true

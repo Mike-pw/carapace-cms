@@ -39,11 +39,14 @@ import {
   preview,
   restorePost,
   rollbackContent,
+  addImageFromUrl,
+  addImageFromData,
+  getFile,
   MergeConflictError,
   type GitHubApiConfig,
 } from './content-ops-remote.ts';
 import { addImage } from './content-ops-remote-images.ts';
-import { PostNotFoundError, PostExistsError, PostLockedError } from './content-validation.ts';
+import { PostNotFoundError, PostExistsError, PostLockedError, ContentValidationError } from './content-validation.ts';
 
 const TOKEN = process.env.GITHUB_SPIKE_TOKEN;
 const REPO = process.env.GITHUB_SPIKE_REPO;
@@ -225,6 +228,85 @@ describe('content-ops-remote — submitForReview + publish reuse the same PR', (
     assert.equal(result.prUrl, prUrl);
     const mainPost = await readPost(config, slug);
     assert.equal(mainPost.html, '<p>v2 on draft</p>');
+  });
+
+  it('cleanup', async () => {
+    await deletePost(config, slug);
+  });
+});
+
+describe('content-ops-remote — addImageFromUrl fetches a real image over the real network', () => {
+  const slug = `remote-image-url-test-${RUN_ID}`;
+  // A real, small, stable, publicly-fetchable image — not a mock, and
+  // deliberately not hosted in carapace/carapace-content themselves
+  // (both private repos; raw.githubusercontent.com 404s on private repo
+  // content without auth, confirmed directly, not assumed).
+  const REAL_PNG_URL = 'https://github.githubassets.com/images/modules/logos_page/GitHub-Mark.png';
+
+  before(async () => {
+    await createPost(config, slug, '<p>has an image</p>', { title: 'Image URL Test', date: '2026-01-01' });
+  });
+
+  it('fetches a real image over HTTP and commits it', async () => {
+    const result = await addImageFromUrl(config, slug, REAL_PNG_URL, 'mark.png');
+    assert.equal(result.filename, 'mark.png');
+    assert.ok(result.bytes > 0);
+    const committed = await getFile(config, `blog/${slug}/mark.png`, 'main');
+    assert.ok(committed);
+  });
+
+  it('rejects when the claimed extension does not match the fetched bytes', async () => {
+    await assert.rejects(addImageFromUrl(config, slug, REAL_PNG_URL, 'mark.jpg'), ContentValidationError);
+  });
+
+  it('rejects fetched content that is not an image at all', async () => {
+    await assert.rejects(addImageFromUrl(config, slug, 'https://api.github.com', 'mark.png'), ContentValidationError);
+  });
+
+  it('rejects when the post does not exist', async () => {
+    await assert.rejects(
+      addImageFromUrl(config, `${slug}-does-not-exist`, REAL_PNG_URL, 'mark.png'),
+      PostNotFoundError,
+    );
+  });
+
+  it('cleanup', async () => {
+    await deletePost(config, slug);
+  });
+});
+
+describe('content-ops-remote — addImageFromData commits real base64 image bytes', () => {
+  const slug = `remote-image-data-test-${RUN_ID}`;
+  let pngBase64: string;
+
+  before(async () => {
+    await createPost(config, slug, '<p>has an image</p>', { title: 'Image Data Test', date: '2026-01-01' });
+    const sharp = (await import('sharp')).default;
+    const png = await sharp({ create: { width: 3, height: 3, channels: 3, background: { r: 10, g: 20, b: 30 } } })
+      .png()
+      .toBuffer();
+    pngBase64 = png.toString('base64');
+  });
+
+  it('decodes and commits real base64 image data', async () => {
+    const result = await addImageFromData(config, slug, pngBase64, 'inline.png');
+    assert.equal(result.filename, 'inline.png');
+    assert.ok(result.bytes > 0);
+    const committed = await getFile(config, `blog/${slug}/inline.png`, 'main');
+    assert.ok(committed);
+  });
+
+  it('also accepts a full data: URI, not just a bare base64 string', async () => {
+    const result = await addImageFromData(config, slug, `data:image/png;base64,${pngBase64}`, 'inline2.png');
+    assert.equal(result.filename, 'inline2.png');
+  });
+
+  it('rejects when the claimed extension does not match the decoded bytes', async () => {
+    await assert.rejects(addImageFromData(config, slug, pngBase64, 'inline.jpg'), ContentValidationError);
+  });
+
+  it('rejects malformed base64', async () => {
+    await assert.rejects(addImageFromData(config, slug, 'not valid base64 at all!!!', 'inline.png'), ContentValidationError);
   });
 
   it('cleanup', async () => {

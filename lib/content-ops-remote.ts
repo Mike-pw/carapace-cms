@@ -3,6 +3,10 @@ import {
   assertValidSlug,
   assertValidHtml,
   assertValidFrontmatter,
+  assertValidImageFilename,
+  sniffImageFormat,
+  ContentValidationError,
+  MAX_IMAGE_BYTES,
   PostNotFoundError,
   PostExistsError,
   PostLockedError,
@@ -130,20 +134,40 @@ export async function gh(config: GitHubApiConfig, path: string, init: RequestIni
 // only flags unresolved `import` specifiers, not undefined globals used
 // directly), caught by tracing through what getFile/putFile actually do,
 // not by the tooling.
-/** Exported for content-ops-remote.test.ts — real regression coverage for the Buffer -> Web-API rewrite, not just typecheck. */
-export function b64encode(s: string): string {
-  const bytes = new TextEncoder().encode(s);
+/**
+ * Exported for lib/content-ops-remote-images.ts's binary-safe sibling and
+ * for addImageFromUrl below — the same bytes-to-base64 loop b64encode
+ * already did internally for UTF-8 text, factored out so raw fetched
+ * image bytes (never valid UTF-8 in general) can go through it directly
+ * instead of via a lossy text encode/decode round-trip.
+ */
+export function b64encodeBytes(bytes: Uint8Array): string {
   let binary = '';
   for (const byte of bytes) binary += String.fromCharCode(byte);
   return btoa(binary);
 }
 
-/** Exported for content-ops-remote.test.ts. */
-export function b64decode(s: string): string {
+/** Exported for content-ops-remote.test.ts — real regression coverage for the Buffer -> Web-API rewrite, not just typecheck. */
+export function b64encode(s: string): string {
+  return b64encodeBytes(new TextEncoder().encode(s));
+}
+
+/**
+ * Binary-safe counterpart to b64decode below (which text-decodes as
+ * UTF-8 — correct for GitHub Contents API responses, wrong for arbitrary
+ * binary payloads like an image). Used by addImageFromData, same
+ * "factor out the bytes-level primitive" reasoning as b64encodeBytes.
+ */
+export function b64decodeBytes(s: string): Uint8Array {
   const binary = atob(s);
   const bytes = new Uint8Array(binary.length);
   for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
-  return new TextDecoder().decode(bytes);
+  return bytes;
+}
+
+/** Exported for content-ops-remote.test.ts. */
+export function b64decode(s: string): string {
+  return new TextDecoder().decode(b64decodeBytes(s));
 }
 
 /** Exported for lib/content-ops-remote-images.ts (addImage lives there, not here — see that file for why). */
@@ -481,6 +505,161 @@ export async function deletePost(
     if (entry.type !== 'file' || entry.name === 'index.html' || entry.name === 'index.json') continue;
     await deleteFile(config, entry.path, entry.sha, branch, `delete post: ${slug}`, author);
   }
+}
+
+/**
+ * The Worker-compatible twin of lib/content-ops-remote-images.ts::addImage
+ * — that one needs `sharp` (native addon, can't run in a Worker) to
+ * decode/re-encode/strip-metadata; this one can't do any of that, so it
+ * doesn't try to. Design direction from spec item 15's 2026-07-22
+ * brainstorm: fetch the bytes server-side and commit them into the post's
+ * directory exactly as if uploaded — the *existing* Node-side build
+ * pipeline (site/images.ts, unchanged) already independently re-derives
+ * width/height and generates resized avif/webp/jpeg variants from
+ * whatever raw bytes it finds at build time, regardless of how they got
+ * there, so nothing about the served, optimized output depends on
+ * anything happening here.
+ *
+ * Real, deliberate, honestly-documented gap versus the sharp-backed path:
+ * **no EXIF/GPS metadata stripping happens here.** processImageUpload's
+ * re-encode is what strips that today; a URL-sourced photo that still
+ * carries GPS EXIF data will commit — and stay, permanently, in git
+ * history — with that metadata intact. A pure-JS/WASM EXIF strip (no
+ * sharp needed, feasible: JPEG EXIF sits in a locatable APP1 segment,
+ * PNG metadata in named chunks) is real, worthwhile follow-up work, not
+ * attempted here. What *is* enforced, without sharp: the same size cap
+ * (`MAX_IMAGE_BYTES`) and filename validation the local path uses, plus
+ * magic-byte format sniffing (`sniffImageFormat`, content-validation.ts) catching the
+ * same "claims .png, is actually a JPEG" class of mistake
+ * processImageUpload's real decode would also catch — covering the sizing
+ * and identification failure classes even though the metadata one is a
+ * known, open gap.
+ */
+/**
+ * Shared by addImageFromUrl and addImageFromData below — everything past
+ * "here are the raw bytes and the target filename" is identical
+ * regardless of how those bytes arrived. Same size cap, same magic-byte
+ * sniff-and-match, same Contents API commit.
+ */
+async function commitImageBytes(
+  config: GitHubApiConfig,
+  slug: string,
+  filename: string,
+  buffer: Uint8Array,
+  sourceDescription: string,
+  author?: AuthorIdentity,
+  collection = 'blog',
+  branch = 'main',
+): Promise<{ filename: string; bytes: number }> {
+  assertValidSlug(slug);
+  assertValidImageFilename(filename);
+  const existing = await getFile(config, entryHtmlPath(collection, slug), branch);
+  if (!existing) throw new PostNotFoundError(`No post with slug "${slug}" to attach an image to`);
+  await assertSlugEditable(config, collection, slug, branch);
+
+  if (buffer.byteLength > MAX_IMAGE_BYTES) {
+    throw new ContentValidationError(`${sourceDescription} is ${buffer.byteLength} bytes, over the ${MAX_IMAGE_BYTES}-byte limit`);
+  }
+
+  const ext = filename.slice(filename.lastIndexOf('.') + 1).toLowerCase();
+  const expectedFormat = ext === 'png' ? 'png' : ext === 'webp' ? 'webp' : 'jpeg';
+  const sniffed = sniffImageFormat(buffer);
+  if (!sniffed) throw new ContentValidationError(`${sourceDescription} doesn't look like a PNG, JPEG, or WEBP image`);
+  if (sniffed !== expectedFormat) {
+    throw new ContentValidationError(`"${filename}" claims to be ${expectedFormat} but ${sourceDescription.toLowerCase()} looks like ${sniffed}`);
+  }
+
+  const imagePath = `${collection}/${slug}/${filename}`;
+  const current = await getFile(config, imagePath, branch);
+  const putRes = await gh(config, repoPath(config, `/contents/${imagePath}`), {
+    method: 'PUT',
+    body: JSON.stringify({
+      message: `${current ? 'update' : 'add'} image: ${imagePath}`,
+      content: b64encodeBytes(buffer),
+      branch,
+      ...(current ? { sha: current.sha } : {}),
+      ...authorParams(author),
+    }),
+  });
+  if (!putRes.ok) {
+    throw new Error(`PUT ${imagePath} failed: HTTP ${putRes.status} ${JSON.stringify(await ghJson(putRes))}`);
+  }
+
+  return { filename, bytes: buffer.byteLength };
+}
+
+export async function addImageFromUrl(
+  config: GitHubApiConfig,
+  slug: string,
+  imageUrl: string,
+  filename: string,
+  author?: AuthorIdentity,
+  collection = 'blog',
+  branch = 'main',
+): Promise<{ filename: string; bytes: number }> {
+  let res: Response;
+  try {
+    // Same real reason every other fetch() in this module sets this
+    // explicitly: some hosts reject requests with no User-Agent at all,
+    // and Workers' fetch (unlike Node's) supplies no default.
+    res = await fetch(imageUrl, { headers: { 'User-Agent': 'carapace-mcp-remote' } });
+  } catch (e) {
+    throw new ContentValidationError(`Could not fetch "${imageUrl}": ${e instanceof Error ? e.message : e}`);
+  }
+  if (!res.ok) throw new ContentValidationError(`Fetching "${imageUrl}" returned HTTP ${res.status}`);
+
+  const contentLength = res.headers.get('content-length');
+  if (contentLength && Number(contentLength) > MAX_IMAGE_BYTES) {
+    throw new ContentValidationError(`Image at "${imageUrl}" is ${contentLength} bytes, over the ${MAX_IMAGE_BYTES}-byte limit`);
+  }
+  const buffer = new Uint8Array(await res.arrayBuffer());
+  return commitImageBytes(config, slug, filename, buffer, `Image at "${imageUrl}"`, author, collection, branch);
+}
+
+// Deliberately much smaller than MAX_IMAGE_BYTES (10MB) — this path's
+// bytes travel as a base64 string inside an MCP tool call argument, which
+// counts against the conversation's own context/token budget in a way a
+// URL fetch or a direct-to-R2 browser upload never does. Anthropic's own
+// exact tool-call/message size ceilings aren't published precisely enough
+// to target exactly (found conflicting-sounding numbers researching this,
+// not a case of picking one and trusting it blindly), so this stays
+// deliberately conservative — comfortably covers a typical phone photo or
+// screenshot, the case this path actually exists for (spec item 15,
+// 2026-07-22: Claude's code-execution sandbox can base64-encode a pasted
+// file and pass the resulting text into a tool call — a real, working
+// mechanism, just not a cheap one). Anything bigger should go through
+// addImageFromUrl or the workers/image-upload paste page instead, both of
+// which have no such ceiling at all.
+const MAX_INLINE_BASE64_IMAGE_BYTES = 4 * 1024 * 1024;
+
+export async function addImageFromData(
+  config: GitHubApiConfig,
+  slug: string,
+  base64Data: string,
+  filename: string,
+  author?: AuthorIdentity,
+  collection = 'blog',
+  branch = 'main',
+): Promise<{ filename: string; bytes: number }> {
+  // A full data: URI (data:image/png;base64,AAAA...) is accepted as a
+  // convenience — a base64-encoding shell command's output is sometimes
+  // wrapped this way — but only the payload after the comma is decoded.
+  const commaIndex = base64Data.indexOf(',');
+  const payload = base64Data.startsWith('data:') && commaIndex !== -1 ? base64Data.slice(commaIndex + 1) : base64Data;
+
+  let buffer: Uint8Array;
+  try {
+    buffer = b64decodeBytes(payload);
+  } catch (e) {
+    throw new ContentValidationError(`Could not decode base64 image data: ${e instanceof Error ? e.message : e}`);
+  }
+  if (buffer.byteLength > MAX_INLINE_BASE64_IMAGE_BYTES) {
+    throw new ContentValidationError(
+      `Image data is ${buffer.byteLength} bytes, over the ${MAX_INLINE_BASE64_IMAGE_BYTES}-byte limit for inline uploads. ` +
+        `Use add_image_url instead (fetch it from a URL, or use the image-upload paste page) — that path has no size ceiling.`,
+    );
+  }
+  return commitImageBytes(config, slug, filename, buffer, 'Provided image data', author, collection, branch);
 }
 
 export async function createDraftBranch(config: GitHubApiConfig, slug: string, collection = 'blog'): Promise<string> {

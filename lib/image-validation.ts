@@ -1,5 +1,5 @@
 import sharp from 'sharp';
-import { ContentValidationError } from './content-validation.ts';
+import { ContentValidationError, IMAGE_FILENAME_PATTERN, MAX_IMAGE_BYTES, assertValidImageFilename } from './content-validation.ts';
 
 /**
  * Separate from content-validation.ts on purpose: this file needs `sharp`,
@@ -10,30 +10,15 @@ import { ContentValidationError } from './content-validation.ts';
  * sharp into a bundle just by being in the same module. See
  * content-validation.ts's own module docstring for the real build failure
  * that made this split necessary, not just tidy.
+ *
+ * IMAGE_FILENAME_PATTERN/assertValidImageFilename/MAX_IMAGE_BYTES used to
+ * be defined here; moved to content-validation.ts (2026-07-22) since
+ * they're sharp-free and content-ops-remote.ts's new URL-based image
+ * ingestion (spec item 15) needs them without pulling sharp into the
+ * Worker bundle. Re-exported here so nothing importing them from this
+ * file (lib/content-ops.ts, mcp-server/tools.ts) has to change.
  */
-
-// Lowercase-only (matches SLUG_PATTERN's convention, avoids case-sensitivity
-// drift between a case-insensitive local FS and case-sensitive CI/deploy).
-// No .gif (sharp silently flattens animated GIFs to one frame — a surprising
-// bug, not a feature worth building around yet) and no .svg (vector, a
-// different problem, separate future scope).
-export const IMAGE_FILENAME_PATTERN = /^[a-z0-9][a-z0-9._-]*\.(png|jpe?g|webp)$/;
-
-const MAX_IMAGE_BYTES = 10 * 1024 * 1024; // matches mcp-server/index.ts's json body limit sizing
-
-export function assertValidImageFilename(filename: string): void {
-  // Belt-and-suspenders: the pattern below already can't match a `/`, but a
-  // literal `..`/`\` check costs nothing and matches the paranoia level
-  // assertValidSlug already applies to path-derived input.
-  if (filename.includes('/') || filename.includes('\\') || filename.includes('..')) {
-    throw new ContentValidationError(`Invalid image filename "${filename}" — must not contain path separators`);
-  }
-  if (!IMAGE_FILENAME_PATTERN.test(filename)) {
-    throw new ContentValidationError(
-      `Invalid image filename "${filename}" — must be lowercase alphanumeric (with . _ -) and end in .png, .jpg, .jpeg, or .webp`,
-    );
-  }
-}
+export { IMAGE_FILENAME_PATTERN, assertValidImageFilename };
 
 /**
  * Decodes, validates, and re-encodes an uploaded image — extracted from
