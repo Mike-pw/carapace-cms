@@ -340,7 +340,7 @@ export const toolDefs: ToolDef[] = [
   {
     name: 'add_image_data',
     description:
-      "Attach an image to a post from base64-encoded image data (or a data: URI) — for when an image was pasted directly into this conversation and you have its raw bytes available (e.g. via a code-execution/file-reading tool), not just a URL. Kept to a conservative size limit (4MB) since this data travels as part of the tool call itself — for anything larger, use add_image_url instead. Note: does NOT strip EXIF/GPS metadata.",
+      "Attach an image to a post from base64-encoded image data (or a data: URI) — only for small images (icons, small screenshots, well under 1MB). This data has to be generated as literal output text to make the tool call, not just referenced — real testing found even a ~1MB base64 payload (from a ~750KB photo) impractically slow to produce. For anything that isn't small — including a typical phone photo — use add_image_url instead (fetch server-side from a URL, no such ceiling), or the workers/image-upload paste page to get a URL first. The 1MB hard limit exists as a backstop, not a target to aim for. Note: does NOT strip EXIF/GPS metadata.",
     inputSchema: {
       slug: z.string(),
       imageData: z.string().describe('Base64-encoded image bytes, or a full data: URI'),

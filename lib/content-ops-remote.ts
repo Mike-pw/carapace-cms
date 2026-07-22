@@ -661,18 +661,19 @@ export async function addImageFromUrl(
 // Deliberately much smaller than MAX_IMAGE_BYTES (10MB) — this path's
 // bytes travel as a base64 string inside an MCP tool call argument, which
 // counts against the conversation's own context/token budget in a way a
-// URL fetch or a direct-to-R2 browser upload never does. Anthropic's own
-// exact tool-call/message size ceilings aren't published precisely enough
-// to target exactly (found conflicting-sounding numbers researching this,
-// not a case of picking one and trusting it blindly), so this stays
-// deliberately conservative — comfortably covers a typical phone photo or
-// screenshot, the case this path actually exists for (spec item 15,
-// 2026-07-22: Claude's code-execution sandbox can base64-encode a pasted
-// file and pass the resulting text into a tool call — a real, working
-// mechanism, just not a cheap one). Anything bigger should go through
-// addImageFromUrl or the workers/image-upload paste page instead, both of
-// which have no such ceiling at all.
-const MAX_INLINE_BASE64_IMAGE_BYTES = 4 * 1024 * 1024;
+// URL fetch or a direct-to-R2 browser upload never does. Started at 4MB
+// (a conservative guess — Anthropic's exact tool-call size ceilings
+// aren't published precisely enough to target exactly), lowered to 1MB
+// the same day after real usage: a live test found a ~1MB base64 payload
+// (from a ~750KB photo) already impractically slow to produce, because
+// the model has to generate that entire string as literal output text to
+// make the call at all — a genuinely different, much more expensive
+// operation than "reference a URL," not just a bigger version of it. The
+// cap sits at the edge of what real testing showed was already too slow,
+// not comfortably above it. Anything at or near this size should go
+// through addImageFromUrl or the workers/image-upload paste page instead,
+// both of which have no such ceiling at all.
+const MAX_INLINE_BASE64_IMAGE_BYTES = 1 * 1024 * 1024;
 
 export async function addImageFromData(
   config: GitHubApiConfig,
