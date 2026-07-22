@@ -187,13 +187,13 @@ export const toolDefs: ToolDef[] = [
     },
   },
   {
-    name: 'abandon_draft',
-    description: "Discard a post's draft branch without publishing, releasing the lock on it",
+    name: 'discard_draft',
+    description: "Discard a post's draft without publishing, releasing the lock on it",
     inputSchema: { slug: z.string(), collection: z.string().optional() },
     handler: async ({ slug, collection }) => {
       try {
         await withLock(() => contentOps.abandonDraft(slug, collection ?? 'blog'));
-        return ok({ abandoned: slug });
+        return ok({ discarded: slug });
       } catch (e) {
         return toolError(e);
       }
@@ -212,15 +212,29 @@ export const toolDefs: ToolDef[] = [
     },
   },
   {
-    name: 'publish',
+    name: 'publish_content',
     description:
-      "Merge a post's draft branch into main, push, and trigger a rebuild. Mode (direct/pr) is set by the PUBLISH_MODE env var, not per-call.",
+      "Publish a post's draft — makes it live. Mode (direct git merge, or open+merge a real GitHub PR) is set by the PUBLISH_MODE env var, not per-call; either way this one call results in live content.",
     inputSchema: { slug: z.string(), collection: z.string().optional() },
     handler: async ({ slug, collection }) => {
       try {
         const mode: PublishMode = process.env.PUBLISH_MODE === 'pr' ? 'pr' : 'direct';
         const result = await withLock(() => contentOps.publish(slug, mode, collection ?? 'blog'));
         return ok({ published: slug, mode, ...result });
+      } catch (e) {
+        return toolError(e);
+      }
+    },
+  },
+  {
+    name: 'submit_for_review',
+    description:
+      "Open a real GitHub PR for a post's draft and stop there — for when a human review before it goes live is actually wanted, regardless of what PUBLISH_MODE defaults to. Needs MCP_PUSH_TOKEN with \"Pull requests: Write\" scope.",
+    inputSchema: { slug: z.string(), collection: z.string().optional() },
+    handler: async ({ slug, collection }) => {
+      try {
+        const result = await withLock(() => contentOps.publish(slug, 'pr', collection ?? 'blog'));
+        return ok({ submitted: slug, ...result });
       } catch (e) {
         return toolError(e);
       }

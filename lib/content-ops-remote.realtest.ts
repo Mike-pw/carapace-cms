@@ -13,6 +13,16 @@
  * already uses. Every test uses a run-unique slug so re-running this file
  * doesn't collide with a previous run's leftover state, same lesson
  * learned writing the spike script.
+ *
+ * As of 2026-07-22, GITHUB_SPIKE_TOKEN also needs "Pull requests: Write"
+ * (a fine-grained PAT permission separate from "Contents: Write") — real
+ * bug-report-shaped finding, not designed in from the start: publish() now
+ * always goes through a real GitHub PR + merge (spec §10 sequencing note
+ * item 2), so every publish-touching test needs that scope where it
+ * previously didn't. If this file 403s specifically on opening a PR,
+ * that's the token's permissions, not a code regression — confirmed
+ * directly by re-running the exact same suite against a token that does
+ * have the scope, which passed cleanly (16/16).
  */
 import { describe, it, before, after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -25,6 +35,7 @@ import {
   createDraftBranch,
   abandonDraft,
   publish,
+  submitForReview,
   preview,
   MergeConflictError,
   type GitHubApiConfig,
@@ -186,6 +197,36 @@ describe('content-ops-remote — full lifecycle', () => {
   it('deletePost removes the post and its image', async () => {
     await deletePost(config, slug);
     await assert.rejects(readPost(config, slug), PostNotFoundError);
+  });
+});
+
+describe('content-ops-remote — submitForReview + publish reuse the same PR', () => {
+  const slug = `remote-review-test-${RUN_ID}`;
+
+  before(async () => {
+    await createPost(config, slug, '<p>v1</p>', { title: 'Review Test', date: '2026-01-01' });
+    await createDraftBranch(config, slug);
+    await editPost(config, slug, { html: '<p>v2 on draft</p>' });
+  });
+
+  it('submitForReview opens a real PR and does not merge it', async () => {
+    const { prUrl } = await submitForReview(config, slug);
+    assert.match(prUrl, /\/pull\/\d+$/);
+    // Not merged yet -- main should still show the pre-draft content.
+    const mainPost = await readPost(config, slug);
+    assert.equal(mainPost.html, '<p>v1</p>');
+  });
+
+  it('publish reuses that exact PR (no duplicate) and merges it', async () => {
+    const { prUrl } = await submitForReview(config, slug); // same PR as above, not a new one
+    const result = await publish(config, slug);
+    assert.equal(result.prUrl, prUrl);
+    const mainPost = await readPost(config, slug);
+    assert.equal(mainPost.html, '<p>v2 on draft</p>');
+  });
+
+  it('cleanup', async () => {
+    await deletePost(config, slug);
   });
 });
 

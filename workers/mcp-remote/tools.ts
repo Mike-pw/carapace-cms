@@ -11,10 +11,11 @@ import {
   createDraftBranch,
   abandonDraft,
   publish,
+  submitForReview,
   preview,
   type GitHubApiConfig,
 } from '../../lib/content-ops-remote.ts';
-import type { AuthorIdentity, PublishMode } from '../../lib/content-ops.ts';
+import type { AuthorIdentity } from '../../lib/content-ops.ts';
 import { lintWritingStyle } from '../../lib/style-lint.ts';
 
 /**
@@ -56,9 +57,16 @@ import { lintWritingStyle } from '../../lib/style-lint.ts';
  * - listPosts here doesn't return editorial status yet — the local
  *   version's git/PR-derived status logic (spec item 10) hasn't been
  *   ported to the remote implementation.
- * - publish(mode: 'pr') isn't implemented on the remote side yet.
+ * - rollback_content/restore_post (undo a bad publish; undo a delete) are
+ *   designed (spec §10 sequencing note item 2) but not built yet — they
+ *   need real "read a file's content at a specific prior commit" logic
+ *   the rest of this module doesn't have yet, deliberately not rushed
+ *   alongside publish_content/submit_for_review.
  *
- * Each is a real, named follow-up, not forgotten.
+ * Each is a real, named follow-up, not forgotten. (publish_content now
+ * always goes through a real GitHub PR + merge — no more direct-vs-pr
+ * mode split on this server, see content-ops-remote.ts::publish's own
+ * comment.)
  */
 
 type Extra = RequestHandlerExtra<ServerRequest, ServerNotification>;
@@ -201,28 +209,41 @@ export const toolDefs: ToolDef[] = [
     },
   },
   {
-    name: 'abandon_draft',
-    description: "Discard a post's draft branch without publishing, releasing the lock on it",
+    name: 'discard_draft',
+    description: "Discard a post's draft without publishing, releasing the lock on it",
     inputSchema: { slug: z.string(), collection: z.string().optional() },
     handler: async (config, { slug, collection }) => {
       try {
         await abandonDraft(config, slug, collection ?? 'blog');
-        return ok({ abandoned: slug });
+        return ok({ discarded: slug });
       } catch (e) {
         return toolError(e);
       }
     },
   },
   {
-    name: 'publish',
+    name: 'publish_content',
     description:
-      "Merge a post's draft branch into main and trigger a rebuild. PUBLISH_MODE=pr is not yet supported on this remote server — direct mode only.",
+      "Publish a post's draft — makes it live. Always goes through a real GitHub PR + merge under the hood (opens one if submit_for_review hasn't already), but this one call still does the whole thing and results in live content, same as before.",
     inputSchema: { slug: z.string(), collection: z.string().optional() },
     handler: async (config, { slug, collection }) => {
       try {
-        const mode: PublishMode = 'direct';
-        const result = await publish(config, slug, mode, collection ?? 'blog');
-        return ok({ published: slug, mode, ...result });
+        const result = await publish(config, slug, collection ?? 'blog');
+        return ok({ published: slug, ...result });
+      } catch (e) {
+        return toolError(e);
+      }
+    },
+  },
+  {
+    name: 'submit_for_review',
+    description:
+      "Open a real GitHub PR for a post's draft and stop there — for when a human review before it goes live is actually wanted. A later publish_content call reuses this same PR rather than opening a duplicate.",
+    inputSchema: { slug: z.string(), collection: z.string().optional() },
+    handler: async (config, { slug, collection }) => {
+      try {
+        const result = await submitForReview(config, slug, collection ?? 'blog');
+        return ok({ submitted: slug, ...result });
       } catch (e) {
         return toolError(e);
       }

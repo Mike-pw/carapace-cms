@@ -7,7 +7,7 @@ import {
   PostExistsError,
   PostLockedError,
 } from './content-validation.ts';
-import type { AuthorIdentity, PublishMode } from './content-ops.ts';
+import type { AuthorIdentity } from './content-ops.ts';
 import { applySchemaDefaults } from './schema-registry.ts';
 
 /**
@@ -504,44 +504,78 @@ export async function revalidate(hookUrl: string | undefined): Promise<void> {
 }
 
 /**
- * Merges a draft branch into main via the Merges API and deletes the
- * branch, then triggers a rebuild — same shape and same "revalidation
- * failure doesn't make publish look like it failed" reasoning as
- * content-ops.ts::publish. A genuine content conflict (validated directly:
- * spike step 8) surfaces as MergeConflictError instead of a git working-
- * tree conflict state — there's no working tree here to leave conflicted,
- * so the caller's remedy is the same "abandon and redo, or manually
- * resolve via a new commit" as the local version, just reached differently.
+ * Finds the slug's already-open PR if `submitForReview` already opened one
+ * (idempotent — publishing after a review doesn't open a duplicate), else
+ * opens a fresh one. One shared primitive behind both `publish` and
+ * `submitForReview` below, so "submit for review, then later publish" and
+ * "just publish" both end up going through the exact same PR either way.
  */
-export async function publish(
+async function findOrCreatePullRequest(
   config: GitHubApiConfig,
+  branch: string,
   slug: string,
-  mode: PublishMode = 'direct',
-  collection = 'blog',
-): Promise<{ revalidated: boolean; revalidateError?: string }> {
-  assertValidSlug(slug);
-  const branch = draftBranchName(collection, slug);
-  if (!(await branchExists(config, branch))) throw new PostNotFoundError(`No draft branch for "${slug}" to publish`);
-
-  if (mode === 'pr') {
-    throw new Error(
-      "PUBLISH_MODE=pr is not implemented yet — it depends on Phase 5's CI/allowlist-scan piece to gate the PR before merge. Use direct mode for now.",
-    );
+): Promise<{ number: number; htmlUrl: string }> {
+  const listRes = await gh(config, repoPath(config, `/pulls?head=${config.owner}:${branch}&state=open`));
+  if (listRes.ok) {
+    const prs = (await listRes.json()) as { number: number; html_url: string }[];
+    if (prs.length > 0) return { number: prs[0].number, htmlUrl: prs[0].html_url };
   }
-
-  const mergeRes = await gh(config, repoPath(config, '/merges'), {
+  const createRes = await gh(config, repoPath(config, '/pulls'), {
     method: 'POST',
-    body: JSON.stringify({ base: 'main', head: branch, commit_message: `publish: ${slug}` }),
+    body: JSON.stringify({ title: `Publish: ${slug}`, head: branch, base: 'main' }),
   });
-  if (mergeRes.status === 409) {
-    const body = await ghJson(mergeRes);
+  if (!createRes.ok) {
+    throw new Error(`Failed to open PR for "${branch}": HTTP ${createRes.status} ${JSON.stringify(await ghJson(createRes))}`);
+  }
+  const pr = (await createRes.json()) as { number: number; html_url: string };
+  return { number: pr.number, htmlUrl: pr.html_url };
+}
+
+/**
+ * PUT /pulls/{number}/merge — verified directly against a real conflict
+ * (2026-07-22, not assumed): a genuine content conflict comes back as a
+ * clean `405 "Pull Request has merge conflicts"`, the PR-API's equivalent
+ * of the direct Merges API's `409` this project already trusted. Same
+ * MergeConflictError either way, so callers never need to know which
+ * underlying endpoint actually ran.
+ */
+async function mergePullRequest(config: GitHubApiConfig, prNumber: number, slug: string): Promise<void> {
+  const res = await gh(config, repoPath(config, `/pulls/${prNumber}/merge`), { method: 'PUT', body: JSON.stringify({}) });
+  if (res.status === 405) {
+    const body = await ghJson(res);
     throw new MergeConflictError(
       `Publishing "${slug}" conflicts with changes already on main: ${JSON.stringify(body)}. Resolve manually (fetch both versions, reconcile, recommit to the draft branch) and retry.`,
     );
   }
-  if (!mergeRes.ok) {
-    throw new Error(`Merge failed: HTTP ${mergeRes.status} ${JSON.stringify(await ghJson(mergeRes))}`);
+  if (!res.ok) {
+    throw new Error(`Merge failed: HTTP ${res.status} ${JSON.stringify(await ghJson(res))}`);
   }
+}
+
+/**
+ * Opens (or reuses) a PR and merges it immediately — PR + merge is the
+ * only mechanism now, not an alternate mode (real design decision,
+ * 2026-07-22: git-native PR/merge primitives always, but still one call
+ * that results in live content by default, so nothing about the calling
+ * experience changes). This is deliberately scoped to *this* file only —
+ * content-ops.ts (the local git-CLI implementation) keeps its own
+ * `direct`/`pr` mode choice, because unlike this GitHub-API-backed module
+ * (which always needs network access to GitHub regardless), the local
+ * server's direct mode has no such dependency at all and is what keeps
+ * fully-offline solo use working — collapsing that down to PR-only there
+ * would remove a real capability, not just rename one.
+ */
+export async function publish(
+  config: GitHubApiConfig,
+  slug: string,
+  collection = 'blog',
+): Promise<{ revalidated: boolean; revalidateError?: string; prUrl: string }> {
+  assertValidSlug(slug);
+  const branch = draftBranchName(collection, slug);
+  if (!(await branchExists(config, branch))) throw new PostNotFoundError(`No draft branch for "${slug}" to publish`);
+
+  const { number, htmlUrl } = await findOrCreatePullRequest(config, branch, slug);
+  await mergePullRequest(config, number, slug);
 
   const deleteRes = await gh(config, repoPath(config, `/git/refs/heads/${branch}`), { method: 'DELETE' });
   if (!deleteRes.ok) {
@@ -553,10 +587,28 @@ export async function publish(
 
   try {
     await revalidate(config.deployHookUrl);
-    return { revalidated: true };
+    return { revalidated: true, prUrl: htmlUrl };
   } catch (e) {
-    return { revalidated: false, revalidateError: e instanceof Error ? e.message : String(e) };
+    return { revalidated: false, revalidateError: e instanceof Error ? e.message : String(e), prUrl: htmlUrl };
   }
+}
+
+/**
+ * The deliberate slower path (spec §10 sequencing note item 2, WordPress's
+ * own "Submit for Review" terminology): opens a PR and stops there, no
+ * merge. A later `publish` call on the same slug reuses this exact PR
+ * (`findOrCreatePullRequest` above) rather than opening a second one.
+ */
+export async function submitForReview(
+  config: GitHubApiConfig,
+  slug: string,
+  collection = 'blog',
+): Promise<{ prUrl: string }> {
+  assertValidSlug(slug);
+  const branch = draftBranchName(collection, slug);
+  if (!(await branchExists(config, branch))) throw new PostNotFoundError(`No draft branch for "${slug}" to submit for review`);
+  const { htmlUrl } = await findOrCreatePullRequest(config, branch, slug);
+  return { prUrl: htmlUrl };
 }
 
 /**

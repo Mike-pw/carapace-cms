@@ -40,9 +40,12 @@ jobs:
       - name: Start MCP server, scoped tool set only
         # MCP_TOOL_ALLOWLIST is the real safety mechanism here, not the
         # prompt below — the agent structurally cannot call delete_post,
-        # rollback, or abandon_draft, because they're never registered on
-        # this server instance. PUBLISH_MODE=pr means nothing this agent
-        # does can reach main without a human merging the PR it opens.
+        # rollback_content, or discard_draft, because they're never
+        # registered on this server instance. submit_for_review (not
+        # publish_content) means nothing this agent does can reach main
+        # without a human merging the PR it opens — that's now the tool's
+        # own fixed behavior, not something PUBLISH_MODE has to be set
+        # correctly for (spec §10 sequencing note item 2, 2026-07-22).
         run: |
           node --env-file-if-exists=.env.local mcp-server/index.ts &
           echo "MCP_SERVER_PID=$!" >> "$GITHUB_ENV"
@@ -54,9 +57,8 @@ jobs:
             sleep 1
           done
         env:
-          MCP_TOOL_ALLOWLIST: read_post,list_posts,create_post,edit_post,create_branch,publish
+          MCP_TOOL_ALLOWLIST: read_post,list_posts,create_post,edit_post,create_branch,submit_for_review
           MCP_PUSH_TOKEN: ${{ secrets.DOCS_REFRESH_PUSH_TOKEN }}
-          PUBLISH_MODE: pr
 
       - name: Write MCP client config for Claude Code
         run: |
@@ -80,19 +82,19 @@ jobs:
             `git log --oneline -50` in this checkout — the app repo, not
             the content repo). Using the MCP tools available to you
             (list_posts/read_post against the "docs" collection,
-            create_branch, create_post/edit_post, publish), identify
-            whether any existing docs page is now stale relative to what
-            actually shipped, and draft the update.
+            create_branch, create_post/edit_post, submit_for_review),
+            identify whether any existing docs page is now stale relative
+            to what actually shipped, and draft the update.
 
             If no docs pages exist yet, or nothing you find genuinely
             needs updating, say so plainly and stop — do not invent
             content or force a change just to have done something.
 
             For each real update: create_branch for that slug, make the
-            edit, then call publish with that slug (mode is fixed by
-            PUBLISH_MODE=pr server-side, not something you set) so it
-            lands as a PR for a human to review — never assume anything
-            you write is correct enough to skip review.
+            edit, then call submit_for_review with that slug so it opens
+            a real PR for a human to review — never assume anything you
+            write is correct enough to skip review, and never call
+            publish_content, which isn't in this agent's tool set anyway.
           claude_args: |
             --mcp-config .mcp.json
             --max-turns 15
