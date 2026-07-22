@@ -9,6 +9,7 @@ import {
 import { toolDefs } from './tools.ts';
 import { parseEnvExample, getChangelogEntries } from '../site/docs-reference.ts';
 import * as contentOps from '../lib/content-ops.ts';
+import { describeComponents } from '../lib/components.ts';
 
 /**
  * Surfaces the allowlist vocabulary to the calling LLM (spec §5.2 "Future
@@ -51,7 +52,7 @@ export function registerResources(server: McpServer): void {
               },
               rejected: [
                 'script',
-                'iframe',
+                'raw iframe (see the carapace://components resource / describe_components tool for the sanctioned video-embed alternative)',
                 'inline style attribute',
                 'any on* event handler',
                 'form',
@@ -107,6 +108,20 @@ export function registerResources(server: McpServer): void {
           ),
         },
       ],
+    }),
+  );
+
+  server.registerResource(
+    'components',
+    'carapace://components',
+    {
+      title: 'Carapace component registry',
+      description:
+        "Purpose-built components beyond plain HTML (spec §10 item 14) — the tag to write, required attributes, and a usage example. The same source describe_components (the tool, also available on the remote server, which has no resource-serving infrastructure) reads.",
+      mimeType: 'application/json',
+    },
+    async (uri) => ({
+      contents: [{ uri: uri.href, mimeType: 'application/json', text: JSON.stringify(describeComponents(), null, 2) }],
     }),
   );
 

@@ -25,9 +25,33 @@ export const ALLOWED_TAGS = [
   'p', 'h1', 'h2', 'h3', 'h4', 'strong', 'em', 'a',
   'ul', 'ol', 'li', 'blockquote', 'code', 'pre', 'img',
   'table', 'thead', 'tbody', 'tr', 'th', 'td',
+  // Spec §10 item 14 — the first purpose-built component: a *reserved*
+  // element the sanitizer specifically recognizes and tightly validates,
+  // not a door opened to raw <iframe> (still explicitly rejected — see
+  // mcp-server/resources.ts's style-guide resource). An author writes
+  // this inert, safe tag; site/embeds.ts transforms it into a real
+  // <iframe> at build time, the same "safe input, real output generated
+  // downstream" shape already established for <img> -> <picture>
+  // (site/images.ts).
+  'video-embed',
 ] as const;
 
-export const ALLOWED_ATTR = ['href', 'src', 'alt', 'class', 'scope'] as const;
+export const ALLOWED_ATTR = ['href', 'src', 'alt', 'class', 'scope', 'provider', 'id', 'title'] as const;
+
+// Deliberately just one provider for v1 — "a few basics will go a long
+// way" (spec §9's product-strategy framing), not an attempt to cover
+// every video host up front. A real, reviewed code change (plus the
+// matching case in site/embeds.ts's URL-building) is what it takes to
+// add another, same growth model as every other enumerated vocabulary
+// here.
+export const ALLOWED_VIDEO_PROVIDERS = ['youtube'] as const;
+
+// YouTube's own video ID format: exactly 11 characters from this set.
+// Strict, not "close enough" — this value ends up interpolated directly
+// into a build-time-generated iframe src URL (site/embeds.ts), so it's
+// validated with the same rigor as anything else that becomes part of a
+// URL a browser will actually request.
+export const VIDEO_ID_PATTERN = /^[A-Za-z0-9_-]{11}$/;
 
 // The first purpose-built growth step named in the spec (§5.2): `class` is
 // allowed, but only on code/pre, and only from an enumerated set of known
@@ -75,6 +99,7 @@ const allowedAttributes: Record<string, AllowedAttribute[]> = {
   pre: ['class'],
   blockquote: ['class'],
   th: ['scope'],
+  'video-embed': ['provider', 'id', 'title'],
 };
 
 const allowedClasses: Record<string, string[]> = {
@@ -85,10 +110,25 @@ const allowedClasses: Record<string, string[]> = {
 
 const ALLOWED_SCOPE_VALUES = ['col', 'row'];
 
+/**
+ * All three attributes are required for a video-embed to mean anything at
+ * all (unlike `scope`, there's no valid "video-embed with no id") — so an
+ * invalid one removes the *whole element* via exclusiveFilter below,
+ * rather than clearing just the bad attribute the way th/scope does.
+ */
+function isValidVideoEmbed(attribs: Record<string, string>): boolean {
+  return (
+    (ALLOWED_VIDEO_PROVIDERS as readonly string[]).includes(attribs.provider) &&
+    VIDEO_ID_PATTERN.test(attribs.id ?? '') &&
+    Boolean(attribs.title?.trim())
+  );
+}
+
 const SANITIZE_OPTIONS: IOptions = {
   allowedTags: [...ALLOWED_TAGS],
   allowedAttributes,
   allowedClasses,
+  exclusiveFilter: (frame) => frame.tag === 'video-embed' && !isValidVideoEmbed(frame.attribs),
   // Only http(s); relative/schemeless URLs (no "scheme:" prefix at all)
   // aren't scheme-restricted in the first place, so they pass through
   // without needing a separate allowance. Blocks javascript:, data:,

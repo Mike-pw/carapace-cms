@@ -7,6 +7,7 @@ import type { AuthorIdentity, PublishMode } from '../lib/content-ops.ts';
 import { InProcessLock, type Lock } from '../lib/lock.ts';
 import { lintWritingStyle } from '../lib/style-lint.ts';
 import { describeCollections } from '../lib/schema-registry.ts';
+import { describeComponents } from '../lib/components.ts';
 
 const lock: Lock = new InProcessLock();
 const CONTENT_REPO_LOCK_KEY = 'content-repo';
@@ -53,6 +54,18 @@ export const toolDefs: ToolDef[] = [
     handler: async () => {
       try {
         return ok(describeCollections());
+      } catch (e) {
+        return toolError(e);
+      }
+    },
+  },
+  {
+    name: 'describe_components',
+    description:
+      'List purpose-built components available beyond plain HTML (e.g. video-embed) — the tag to write, its required attributes, and a real usage example. Discover these instead of guessing at a raw <iframe> or similar, which will be rejected.',
+    handler: async () => {
+      try {
+        return ok(describeComponents());
       } catch (e) {
         return toolError(e);
       }

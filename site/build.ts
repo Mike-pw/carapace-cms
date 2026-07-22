@@ -18,6 +18,7 @@ import {
 import { buildDocsNav, flattenDocsNav, getPrevNext, getAllDocsVersions } from './docs-nav.ts';
 import { addHeadingIdsAndBuildToc } from './toc.ts';
 import { processPostImages } from './images.ts';
+import { processVideoEmbeds } from './embeds.ts';
 import { pullImageCache, pushImageCache, pruneImageCache } from './image-cache-remote.ts';
 import { generateSitemap, generateRobotsTxt, generateLlmsTxt, generateRssFeed } from './seo.ts';
 import { htmlToMarkdown } from './markdown.ts';
@@ -117,6 +118,7 @@ export async function build(): Promise<void> {
       distDir,
       distUrlPrefix,
     });
+    processed.html = processVideoEmbeds(processed.html);
     for (const key of processed.usedCacheKeys) usedCacheKeys.add(key);
 
     const ogImage = await generateOgImage(post.title);
@@ -176,6 +178,7 @@ export async function build(): Promise<void> {
       distDir,
       distUrlPrefix,
     });
+    processed.html = processVideoEmbeds(processed.html);
     for (const key of processed.usedCacheKeys) usedCacheKeys.add(key);
 
     const { html: htmlWithHeadingIds, toc } = addHeadingIdsAndBuildToc(processed.html);

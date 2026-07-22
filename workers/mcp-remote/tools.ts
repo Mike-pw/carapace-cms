@@ -24,6 +24,7 @@ import {
 import type { AuthorIdentity } from '../../lib/content-ops.ts';
 import { lintWritingStyle } from '../../lib/style-lint.ts';
 import { describeCollections } from '../../lib/schema-registry.ts';
+import { describeComponents } from '../../lib/components.ts';
 
 /**
  * The remote twin of mcp-server/tools.ts, backed by lib/content-ops-remote.ts
@@ -112,6 +113,18 @@ export const toolDefs: ToolDef[] = [
     handler: async () => {
       try {
         return ok(describeCollections());
+      } catch (e) {
+        return toolError(e);
+      }
+    },
+  },
+  {
+    name: 'describe_components',
+    description:
+      'List purpose-built components available beyond plain HTML (e.g. video-embed) — the tag to write, its required attributes, and a real usage example. Discover these instead of guessing at a raw <iframe> or similar, which will be rejected.',
+    handler: async () => {
+      try {
+        return ok(describeComponents());
       } catch (e) {
         return toolError(e);
       }

@@ -80,6 +80,18 @@ export function htmlToMarkdown(html: string, resolveImageSrc?: (originalSrc: str
         const text = (codeEl ?? el).textContent ?? '';
         return `\`\`\`${lang}\n${text}\n\`\`\`\n\n`;
       }
+      // Runs on the pre-video-embeds.ts HTML (see site/build.ts, same
+      // "pre-image-processing" ordering already established for <img>)
+      // — still the raw <video-embed>, not yet the generated <iframe>.
+      // Without this case it would hit the default below and silently
+      // produce a blank line (no text content to render inline) — a real
+      // watch-page link is a genuinely useful markdown representation,
+      // not just "don't render nothing."
+      case 'video-embed': {
+        const id = el.getAttribute('id') ?? '';
+        const title = el.getAttribute('title') ?? 'Video';
+        return `[${title}](https://www.youtube.com/watch?v=${id})\n\n`;
+      }
       default:
         return `${inline()}\n\n`;
     }

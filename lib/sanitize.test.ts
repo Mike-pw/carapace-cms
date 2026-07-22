@@ -22,6 +22,32 @@ describe('sanitizeHtml — allowed content passes through', () => {
   });
 });
 
+describe('sanitizeHtml — video-embed (spec item 14)', () => {
+  it('keeps a fully-valid video-embed unchanged', () => {
+    const html = '<video-embed provider="youtube" id="dQw4w9WgXcQ" title="A real video"></video-embed>';
+    assert.equal(sanitizeHtml(html), html);
+  });
+
+  it('strips the whole element when the video id is not 11 chars from the valid set', () => {
+    assert.equal(sanitizeHtml('<video-embed provider="youtube" id="short" title="x"></video-embed>'), '');
+    assert.equal(sanitizeHtml('<video-embed provider="youtube" id="waytoolongforavalidid" title="x"></video-embed>'), '');
+    assert.equal(sanitizeHtml('<video-embed provider="youtube" id="has spaces!" title="x"></video-embed>'), '');
+  });
+
+  it('strips the whole element for an unsupported provider', () => {
+    assert.equal(sanitizeHtml('<video-embed provider="vimeo" id="dQw4w9WgXcQ" title="x"></video-embed>'), '');
+  });
+
+  it('strips the whole element when title is missing or blank', () => {
+    assert.equal(sanitizeHtml('<video-embed provider="youtube" id="dQw4w9WgXcQ"></video-embed>'), '');
+    assert.equal(sanitizeHtml('<video-embed provider="youtube" id="dQw4w9WgXcQ" title="   "></video-embed>'), '');
+  });
+
+  it('still rejects a raw <iframe> even though video-embed is now allowed', () => {
+    assert.equal(sanitizeHtml('<iframe src="https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ"></iframe>'), '');
+  });
+});
+
 describe('sanitizeHtml — disallowed content is stripped', () => {
   it('strips <script> entirely, including its content', () => {
     assert.equal(sanitizeHtml('<p>ok</p><script>alert(1)</script>'), '<p>ok</p>');

@@ -59,6 +59,14 @@ function cspDirectives(scriptHashes: string[] = []): string {
   // than assumed unnecessary from the zone-proxied case alone.
   const webAnalyticsConnectSrc = CLOUDFLARE_WEB_ANALYTICS ? ' https://cloudflareinsights.com' : '';
   directives.push(`connect-src 'self'${webAnalyticsConnectSrc}`);
+  // Spec §10 item 14's video-embed component (site/embeds.ts) generates a
+  // real <iframe> pointed at YouTube's privacy-enhanced embed domain —
+  // frame-src has no 'self'-style implicit allowance the way img-src
+  // does, and default-src 'none' blocks it without this. Not env-gated
+  // like Web Analytics' allowance: video embeds are core allowlist
+  // functionality once shipped (an author can always write one), not an
+  // opt-in integration a deployment turns on separately.
+  directives.push("frame-src https://www.youtube-nocookie.com");
   directives.push("base-uri 'none'", "form-action 'none'", "frame-ancestors 'none'", "object-src 'none'");
   return directives.join('; ');
 }

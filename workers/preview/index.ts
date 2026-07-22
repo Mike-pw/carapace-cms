@@ -17,6 +17,16 @@ import { getDraftPost, getDraftImage, DraftNotFoundError, type DraftFetchConfig 
  * regex is worth duplicating to keep this Worker's dependency surface
  * genuinely minimal — the same reasoning content.ts documents for not
  * importing lib/content-ops-remote.ts wholesale.
+ *
+ * Same "deliberately simpler subset" gap as images (no processPostImages
+ * equivalent here, raw <img src> served as-is) now applies to spec item
+ * 14's video-embed component too: site/embeds.ts::processVideoEmbeds
+ * needs jsdom, Node-only, same incompatibility as sharp — a previewed
+ * draft renders a raw, un-transformed `<video-embed>` element (inert,
+ * invisible — browsers don't know what to do with an unrecognized custom
+ * element), not a working video. Real, not yet solved: a lightweight
+ * regex-based transform (no jsdom) is the same shape of fix a
+ * Worker-compatible image path would eventually need too.
  */
 const IMAGE_FILENAME_PATTERN = /^[a-z0-9][a-z0-9._-]*\.(png|jpe?g|webp)$/;
 
