@@ -1,7 +1,8 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import packageJson from '../package.json' with { type: 'json' };
-import { applySchemaDefaults } from './schema-registry.ts';
+import { applySchemaDefaults, describeCollections } from './schema-registry.ts';
+import { COLOR_TOKEN_NAMES, LENGTH_TOKEN_NAMES } from './tokens.ts';
 
 describe('applySchemaDefaults', () => {
   it('applies source: ai-drafted on blog when not supplied', () => {
@@ -57,5 +58,32 @@ describe('applySchemaDefaults', () => {
     const result = applySchemaDefaults('blog', { title: 'T', date: '2026-01-01', draft: true, tags: ['a', 'b'] });
     assert.equal(result.draft, true);
     assert.deepEqual(result.tags, ['a', 'b']);
+  });
+});
+
+describe('describeCollections', () => {
+  it('describes blog and docs as entry-style collections with title/date base fields', () => {
+    const collections = describeCollections();
+    assert.equal(collections.blog.kind, 'entries');
+    assert.deepEqual(collections.blog.baseFields, ['title', 'date']);
+    assert.equal(collections.docs.kind, 'entries');
+  });
+
+  it("includes each collection's real extra fields, with the real default value where one exists", () => {
+    const collections = describeCollections();
+    const source = collections.blog.extraFields?.find((f) => f.name === 'source');
+    assert.equal(source?.default, 'ai-drafted');
+    const pillar = collections.blog.extraFields?.find((f) => f.name === 'pillar');
+    assert.equal(pillar?.default, undefined);
+    const docsVersion = collections.docs.extraFields?.find((f) => f.name === 'docs_version');
+    assert.equal(docsVersion?.default, packageJson.version);
+  });
+
+  it('describes tokens as a singleton with the real color/length token registry, not an entries list', () => {
+    const collections = describeCollections();
+    assert.equal(collections.tokens.kind, 'singleton');
+    assert.deepEqual(collections.tokens.colorTokens, COLOR_TOKEN_NAMES);
+    assert.deepEqual(collections.tokens.lengthTokens, LENGTH_TOKEN_NAMES);
+    assert.equal(collections.tokens.baseFields, undefined);
   });
 });

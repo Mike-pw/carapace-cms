@@ -6,6 +6,7 @@ import * as contentOps from '../lib/content-ops.ts';
 import type { AuthorIdentity, PublishMode } from '../lib/content-ops.ts';
 import { InProcessLock, type Lock } from '../lib/lock.ts';
 import { lintWritingStyle } from '../lib/style-lint.ts';
+import { describeCollections } from '../lib/schema-registry.ts';
 
 const lock: Lock = new InProcessLock();
 const CONTENT_REPO_LOCK_KEY = 'content-repo';
@@ -45,6 +46,18 @@ export interface ToolDef {
 // imports this export directly; each entry already carries the
 // {name, description, inputSchema} triple that page needs).
 export const toolDefs: ToolDef[] = [
+  {
+    name: 'describe_collections',
+    description:
+      "List every collection this server has (blog, docs, tokens) and its shape — extra frontmatter fields (with real current defaults) for entry-style collections, the known token names for tokens. Discover what a collection accepts before calling create_post/edit_post/edit_tokens against it.",
+    handler: async () => {
+      try {
+        return ok(describeCollections());
+      } catch (e) {
+        return toolError(e);
+      }
+    },
+  },
   {
     name: 'list_posts',
     description:

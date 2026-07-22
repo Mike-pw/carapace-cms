@@ -23,6 +23,7 @@ import {
 } from '../../lib/content-ops-remote.ts';
 import type { AuthorIdentity } from '../../lib/content-ops.ts';
 import { lintWritingStyle } from '../../lib/style-lint.ts';
+import { describeCollections } from '../../lib/schema-registry.ts';
 
 /**
  * The remote twin of mcp-server/tools.ts, backed by lib/content-ops-remote.ts
@@ -104,6 +105,18 @@ export interface ToolDef {
 }
 
 export const toolDefs: ToolDef[] = [
+  {
+    name: 'describe_collections',
+    description:
+      "List every collection this server has (blog, docs, tokens) and its shape — extra frontmatter fields (with real current defaults) for entry-style collections, the known token names for tokens. Discover what a collection accepts before calling create_post/edit_post/edit_tokens against it.",
+    handler: async () => {
+      try {
+        return ok(describeCollections());
+      } catch (e) {
+        return toolError(e);
+      }
+    },
+  },
   {
     name: 'list_posts',
     description: 'List posts from the content repo',

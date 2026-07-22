@@ -3,6 +3,7 @@ import packageJson from '../package.json' with { type: 'json' };
 // stays safe even though lib/posts.ts itself has a real fs dependency
 // (unlike the earlier draftBranchName bug, which was a *value* import).
 import type { PostFrontmatter } from './posts.ts';
+import { COLOR_TOKEN_NAMES, LENGTH_TOKEN_NAMES } from './tokens.ts';
 
 /**
  * Per-collection frontmatter schema — extra allowed fields beyond the base
@@ -69,4 +70,40 @@ export function applySchemaDefaults(collection: string, frontmatter: PostFrontma
     }
   }
   return result as unknown as PostFrontmatter;
+}
+
+export interface CollectionDescription {
+  /** "entries" = a list of many independent posts (blog/docs); "singleton" = exactly one fixed record (tokens — see lib/tokens.ts's own module docstring for why it's modeled this way). */
+  kind: 'entries' | 'singleton';
+  baseFields?: string[];
+  extraFields?: { name: string; default?: string }[];
+  colorTokens?: string[];
+  lengthTokens?: string[];
+}
+
+/**
+ * The MCP introspection surface for spec §10 item 13 (`describe_collections`)
+ * — every collection this server actually has, described from the same
+ * single source of truth that already governs its behavior
+ * (COLLECTION_SCHEMAS for post-shaped collections, lib/tokens.ts's own
+ * registry for the tokens singleton), never a second, separately
+ * maintained list that could drift from what create_post/edit_tokens
+ * actually accept. Field defaults are called here (not just noted as
+ * "has one") so a caller sees the real value a create-time default would
+ * produce, e.g. docs_version's real current package version.
+ */
+export function describeCollections(): Record<string, CollectionDescription> {
+  const entries: Record<string, CollectionDescription> = {};
+  for (const [name, schema] of Object.entries(COLLECTION_SCHEMAS)) {
+    entries[name] = {
+      kind: 'entries',
+      baseFields: ['title', 'date'],
+      extraFields: schema.fields.map((field) => ({
+        name: field.name,
+        ...(field.default ? { default: field.default() } : {}),
+      })),
+    };
+  }
+  entries.tokens = { kind: 'singleton', colorTokens: COLOR_TOKEN_NAMES, lengthTokens: LENGTH_TOKEN_NAMES };
+  return entries;
 }
