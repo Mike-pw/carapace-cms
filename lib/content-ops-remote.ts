@@ -69,6 +69,15 @@ export async function gh(config: GitHubApiConfig, path: string, init: RequestIni
       Authorization: `Bearer ${config.token}`,
       Accept: 'application/vnd.github+json',
       'X-GitHub-Api-Version': '2022-11-28',
+      // GitHub's REST API hard-requires this; Workers' fetch doesn't
+      // supply a default one the way Node's does, so every call through
+      // this helper — every MCP tool that touches GitHub — silently
+      // worked in every prior Node-based test/spike and would have
+      // 403'd on first real use from the deployed Worker. Found live via
+      // the same class of bug already hit in lib/github-app-auth.ts and
+      // workers/preview/content.ts; fixed here proactively before it
+      // could bite the same way a third time.
+      'User-Agent': 'carapace-mcp-remote',
       ...(init.body ? { 'Content-Type': 'application/json' } : {}),
       ...init.headers,
     },

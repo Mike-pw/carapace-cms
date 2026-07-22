@@ -104,6 +104,15 @@ async function githubApi(path: string, jwt: string, init: RequestInit = {}): Pro
       Authorization: `Bearer ${jwt}`,
       Accept: 'application/vnd.github+json',
       'X-GitHub-Api-Version': '2022-11-28',
+      // GitHub's REST API hard-requires this — Node's fetch supplies a
+      // default one (masking the requirement everywhere this ran
+      // locally), Workers' fetch does not. Same class of bug already
+      // found and fixed in workers/preview/content.ts; missed here until
+      // a real deployed connection attempt hit it live (HTTP 403
+      // "Request forbidden by administrative rules... make sure your
+      // request has a User-Agent header"), confirmed via wrangler tail
+      // against the actual exception, not guessed.
+      'User-Agent': 'carapace-mcp-remote',
       ...init.headers,
     },
   });
