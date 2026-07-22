@@ -34,17 +34,17 @@ enabled = true
 # Secrets — set all of them in one run via:
 #   node --env-file-if-exists=.env.local scripts/setup-mcp-remote-secrets.ts
 # (add --dry-run first to see exactly what's still missing). That script
-# generates STATE_SIGNING_KEY/SETUP_SECRET/MCP_CLIENT_ID/MCP_CLIENT_SECRET
-# itself and reads the GitHub App values scripts/create-github-app.ts +
-# scripts/find-github-app-installation.ts already wrote to .env.local — the
-# only genuinely manual piece left is the plain GitHub OAuth App below,
-# since GitHub has no API for creating one (unlike the GitHub App's
-# manifest flow). To do that by hand instead: github.com/settings/
-# developers > New OAuth App >
-#   Application name:   Carapace (carapace-content)
-#   Homepage URL:        https://github.com/Mike-pw/carapace
-#   Callback URL:         https://carapace-mcp-remote.mknoel88.workers.dev/callback
-#   (read:user scope only — this identity check never touches repo contents)
+# generates STATE_SIGNING_KEY/SETUP_SECRET itself and reads the GitHub App
+# values scripts/create-github-app.ts + scripts/find-github-app-installation.ts
+# already wrote to .env.local — the only genuinely manual piece left is the
+# plain GitHub OAuth App below, since GitHub has no API for creating one
+# (unlike the GitHub App's manifest flow). To do that by hand instead:
+# github.com/settings/developers > New OAuth App >
+#   Application name:          Carapace CMS
+#   Homepage URL:              https://carapace-cms.com
+#   Application description:   Sign-in for the Carapace content editing connector.
+#   Authorization callback URL: https://carapace-mcp-remote.mknoel88.workers.dev/callback
+#   Enable Device Flow:        leave unchecked — unused by this server's flow
 # then run the setup script above with GITHUB_OAUTH_CLIENT_ID/SECRET in
 # .env.local to push everything else alongside it.
 #
@@ -55,9 +55,10 @@ enabled = true
 #     GitHub App that actually writes to the content repo (lib/github-app-auth.ts).
 #     Must be installed with repository access scoped to ONLY
 #     CONTENT_REPO_OWNER/CONTENT_REPO_NAME — never this app repo.
-#   MCP_CLIENT_ID / MCP_CLIENT_SECRET — the pre-registered client Claude's
-#     custom connector uses (spec §7: no DCR). Enter the same pair printed
-#     by the setup script into Claude's connector settings.
-#   SETUP_SECRET — gates the one-time POST /setup-client bootstrap route
-#     that registers MCP_CLIENT_ID/SECRET via OAuthHelpers.createClient().
-#     Safe to rotate or delete once that's been run.
+#   SETUP_SECRET — gates the one-time POST /setup-client bootstrap route,
+#     which is what actually mints the real client Claude's connector uses
+#     (@cloudflare/workers-oauth-provider generates its own clientId/
+#     clientSecret there — there's no separate MCP_CLIENT_ID/SECRET to set
+#     ahead of time; see github-handler.ts's /setup-client comments for
+#     the full story of why, a real bug found and fixed 2026-07-22). Safe
+#     to rotate or delete once that route's been called successfully.

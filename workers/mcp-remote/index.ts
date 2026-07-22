@@ -42,8 +42,6 @@ export interface Env {
   GITHUB_OAUTH_CLIENT_SECRET: string;
   STATE_SIGNING_KEY: string;
   SETUP_SECRET?: string;
-  MCP_CLIENT_ID?: string;
-  MCP_CLIENT_SECRET?: string;
   GITHUB_APP_ID: string;
   GITHUB_APP_PRIVATE_KEY: string;
   GITHUB_APP_INSTALLATION_ID: string;

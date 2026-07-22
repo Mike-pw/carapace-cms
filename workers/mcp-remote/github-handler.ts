@@ -31,8 +31,6 @@ export interface Env {
   STATE_SIGNING_KEY: string;
   /** Gates the one-time /setup-client bootstrap route below — set as a Worker secret, safe to rotate/remove once the pre-registered client has been created. */
   SETUP_SECRET?: string;
-  MCP_CLIENT_ID?: string;
-  MCP_CLIENT_SECRET?: string;
 }
 
 function textToBytes(s: string): Uint8Array {
@@ -87,39 +85,94 @@ interface GitHubUser {
 
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
+    try {
+      return await handle(request, env);
+    } catch (error) {
+      // Top-level safety net, same pattern as index.ts's mcpApiHandler —
+      // an internet-facing OAuth endpoint should never surface a raw
+      // Cloudflare error page for an unexpected exception (confirmed live:
+      // the /authorize fix below was found exactly this way, via a real
+      // uncaught exception, not by inspection). The specific /authorize
+      // and /callback try/catches give better-than-generic error messages
+      // for the failure modes already known to happen; this catches
+      // anything else, e.g. completeAuthorization failing for a reason
+      // not yet seen in practice.
+      console.error('GitHub OAuth handler failed:', error);
+      return new Response('Internal server error', { status: 500 });
+    }
+  },
+};
+
+async function handle(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
 
     // One-time bootstrap: registers the pre-registered client Claude's
-    // workspace connector uses (MCP_CLIENT_ID/SECRET), so there's a real
-    // client to look up in the /authorize check below. Not exposed
-    // publicly — requires SETUP_SECRET, a Worker secret set once and safe
-    // to remove/rotate after the client's been created, since createClient
-    // is idempotent-by-clientId-collision-risk otherwise (calling it twice
-    // creates a second, different client with the same ID's worth of
-    // config but a new random ID unless clientId is passed explicitly —
-    // this passes it explicitly, so re-running just overwrites).
+    // workspace connector uses, so there's a real client to look up in the
+    // /authorize check below. Not exposed publicly — requires SETUP_SECRET,
+    // a Worker secret set once and safe to remove/rotate after the
+    // client's been created.
+    //
+    // Idempotent by clientName, not by a caller-supplied clientId — real
+    // bug found and fixed here (2026-07-22), not designed this way from
+    // the start: @cloudflare/workers-oauth-provider's createClient()
+    // always mints its own random clientId/clientSecret and *silently
+    // ignores* any clientId/clientSecret passed in (confirmed directly
+    // against the library's source, not the docs — ClientInfo's fields
+    // are accepted by the type but the implementation never reads them).
+    // The original version here passed MCP_CLIENT_ID/SECRET expecting
+    // "pre-registered, stable, known ahead of time," but every call
+    // silently created a *different* client instead, and running it twice
+    // (which happened) left multiple stray real clients behind, not one
+    // reused one. Checking listClients() by clientName first is what
+    // actually makes this safe to re-run — a second call returns the
+    // existing client's id rather than minting another. The client secret
+    // itself is still only ever shown once, at creation, matching normal
+    // OAuth practice (only a hash is stored) — if it's lost, delete the
+    // KV key (`client:<id>`) and re-run this to get a fresh one.
     if (url.pathname === '/setup-client' && request.method === 'POST') {
       if (!env.SETUP_SECRET || request.headers.get('Authorization') !== `Bearer ${env.SETUP_SECRET}`) {
         return new Response('Not found', { status: 404 });
-      }
-      if (!env.MCP_CLIENT_ID || !env.MCP_CLIENT_SECRET) {
-        return new Response('MCP_CLIENT_ID and MCP_CLIENT_SECRET must be set as secrets first', { status: 400 });
       }
       const redirectUris = (await request.text()).split(',').map((s) => s.trim()).filter(Boolean);
       if (redirectUris.length === 0) {
         return new Response('POST body must be a comma-separated list of allowed redirect URIs', { status: 400 });
       }
-      const client = await env.OAUTH_PROVIDER.createClient({
-        clientId: env.MCP_CLIENT_ID,
-        clientSecret: env.MCP_CLIENT_SECRET,
-        redirectUris,
-        clientName: 'Carapace content connector',
-      });
+
+      const CLIENT_NAME = 'Carapace content connector';
+      const { items: existingClients } = await env.OAUTH_PROVIDER.listClients();
+      const already = existingClients.find((c) => c.clientName === CLIENT_NAME);
+      if (already) {
+        return new Response(
+          JSON.stringify(
+            {
+              ...already,
+              note: 'A client already exists (not creating a duplicate). Its secret was only shown once, at creation — if you no longer have it, delete this KV key and POST here again: client:' +
+                already.clientId,
+            },
+            null,
+            2,
+          ),
+          { headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+
+      const client = await env.OAUTH_PROVIDER.createClient({ redirectUris, clientName: CLIENT_NAME });
       return new Response(JSON.stringify(client, null, 2), { headers: { 'Content-Type': 'application/json' } });
     }
 
     if (url.pathname === '/authorize') {
-      const authRequest = await env.OAUTH_PROVIDER.parseAuthRequest(request);
+      // parseAuthRequest throws a plain Error on a missing/malformed
+      // redirect_uri or other required param — confirmed live against the
+      // real deployed Worker (a bare GET with no query params produced an
+      // uncaught exception, Cloudflare error 1101 / a raw 500), not just
+      // reasoned about. Same try/catch-to-clean-400 pattern /callback's
+      // verifyState already uses below.
+      let authRequest: AuthRequest;
+      try {
+        authRequest = await env.OAUTH_PROVIDER.parseAuthRequest(request);
+      } catch (e) {
+        return new Response(e instanceof Error ? e.message : 'Invalid authorization request', { status: 400 });
+      }
 
       // No Dynamic Client Registration (spec §7) — the client must already
       // be pre-registered via OAuthHelpers.createClient(). Rejecting an
@@ -190,5 +243,4 @@ export default {
     }
 
     return new Response('Not found', { status: 404 });
-  },
-};
+}
