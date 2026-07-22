@@ -261,3 +261,44 @@ Copy-relevant framing, once built:
 - **This isn't a feature bolted on for safety — it's what the architecture already gives you for free**, once it's actually surfaced as a real, callable action instead of a fact only true if you know to go digging through git log yourself.
 
 **Not copy material, but worth knowing:** the direct prompt for this was a real frustration hitting a competing tool's hard-delete-only behavior the same day — worth remembering as a concrete, authentic story if a "why does this matter" question ever comes up, even if the competitor itself shouldn't be named directly in public copy.
+
+## Addendum 15 — Change the site's look by asking, not by editing CSS
+
+Shipped and verified live, 2026-07-22 (`carapace-spec.md` §10 item 12). Colors and a couple of layout values are now real, editable data — ask for a different accent color in a chat, and the change shows up in the actual generated stylesheet at the next build, no CSS file ever touched.
+
+Copy-relevant framing:
+- **"Change your palette by asking" is a real, working sentence, not aspirational.** Confirmed with an actual build: a real committed color override showed up correctly in the generated `globals.css`.
+- **Still guardrailed, on purpose.** Only a fixed, known set of values can change (the real palette + a couple of lengths) — there's no way to ask for something that breaks the design, because the vocabulary of "things you can change" is deliberately narrow, the same philosophy as the HTML side.
+
+**Not copy material, but worth knowing:** this is the first real piece of the "Designer" role/tier story (vs. "Writer") — as of the same day, this now actually gates on real GitHub permissions too (Addendum 18 below), so "who gets to touch the palette" is a real, enforced distinction, not just a planned one.
+
+## Addendum 16 — Safe by construction, not by policy: the first real example, live
+
+Shipped and verified live in an actual browser, 2026-07-22 (`carapace-spec.md` §10 item 14). The first purpose-built component: write a plain, safe tag for a YouTube video, and a real embedded player appears on the page — without ever being able to write a raw `<iframe>` yourself, which stays rejected no matter what.
+
+Copy-relevant framing:
+- **"Ask for a video, get a video — never a security hole" is a real, demonstrable claim now, not a hypothetical one.** This is the concrete first instance of a bigger idea worth its own explainer eventually: a small, growing set of real, safe building blocks (a video today; things like image comparisons, countdowns, and copy-to-clipboard buttons are real candidates already written down) — versus "eventually anything goes," which is explicitly not the direction here.
+
+**Not copy material, but worth knowing:** verifying this one taught a real lesson about how *not* to just trust a green checkmark — the actual proof was a real headless browser confirming the video loads with zero security-policy errors, not just "the code looks right." Good instinct to carry into any future "is this actually safe" claim: check it in a real browser, not just in the code.
+
+## Addendum 17 — Getting an image in, from wherever it actually lives
+
+Shipped and verified live, 2026-07-22 (`carapace-spec.md` §10 item 15). Three real ways to get an image attached to a post through a chat, each suited to a different situation:
+- **Already have a URL for it somewhere** (a screenshot host, anywhere on the web) — just give the URL, it's fetched and attached automatically.
+- **A small image already in the conversation** (an icon, a small screenshot) — can go in directly, no extra steps, as long as it's genuinely small.
+- **A real photo, from your own device** — a small dedicated page for pasting/dropping an image, which hands back a plain link to use.
+
+Copy-relevant framing:
+- **No image gets left unoptimized** — whichever of the three paths it comes in through, the site automatically generates the properly-sized, modern-format versions it actually serves to visitors. The "getting it in" step and the "making it fast" step are completely separate, and the second one is never something to think about.
+
+**Not copy material, but a real, honest caveat worth remembering before overclaiming:** the URL-based and paste-page paths don't currently strip location/camera metadata from photos the way a traditional file upload does — worth being precise about this rather than implying every path is equally private, until that gap is closed.
+
+## Addendum 18 — Access follows GitHub automatically, not a separate login system
+
+Shipped and verified live, 2026-07-22 (`carapace-spec.md` §10 item 18). Who can do what through the connector is no longer "whoever has the link" — it's determined by the same GitHub permissions that already govern the content repo, checked fresh every time, automatically.
+
+Copy-relevant framing:
+- **"No separate user management, ever" is a real, structural claim, not a policy promise.** There's no invite system, no password, no separate role assignment to keep in sync — access is derived live from a system of record you already have and already trust, the same one the content itself lives in.
+- **A real trust story for a team-use pitch eventually:** someone who shouldn't have access literally cannot get a working connection, not "is asked nicely not to."
+
+**Not copy material, but worth knowing:** this closed a real gap that existed since the connector first went live — worth being aware of internally, not something to ever mention externally, since it was fixed before it mattered in practice (this remains a one-person deployment today).

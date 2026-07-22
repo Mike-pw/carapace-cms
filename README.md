@@ -22,15 +22,15 @@ Content lives in a separate sibling repo ([carapace-content](https://github.com/
 and is not committed here. `scripts/pull-content.mjs` clones or pulls it into
 `content/` before `dev`/`build` (see `CONTENT_REPO`/`CONTENT_REPO_TOKEN` below).
 
-Each post is its own directory, `content/blog/slug/`:
+Content is organized into **collections** — `blog` (posts), `docs`, and `tokens` (site-wide design values, a singleton, not a list of entries) — each its own top-level directory in the content repo. Every entry-style collection follows the same shape, `content/<collection>/slug/`; blog is the example below:
 
 - `index.html` — sanitized on every read via `lib/sanitize.ts` ([sanitize-html](https://github.com/apostrophecms/sanitize-html) — runs in both Node and Cloudflare Workers, unlike the DOMPurify+jsdom it replaced)
 - `index.json` — frontmatter: `title`, `date`, optional `draft`, optional `tags`
 - any uploaded images live alongside those two files, in the same directory (see [Images](#images) below)
 
-One self-contained directory per post — everything about an entry lives in one place, so it's a single `rm -r`/`cp -r`/`mv` away from being moved or removed as a unit.
+One self-contained directory per entry — everything about it lives in one place, so it's a single `rm -r`/`cp -r`/`mv` away from being moved or removed as a unit.
 
-Posts with `"draft": true` are visible in development but excluded from
+Entries with `"draft": true` are visible in development but excluded from
 production builds and 404 at their URL in production (`lib/posts.ts`).
 
 ## Editing content
@@ -50,7 +50,7 @@ branches, publish, rollback — all allowlist-validated, all git-committed):
   `carapace://config`, `carapace://changelog`, and `carapace://docs/{slug}`
   (a docs page's frontmatter + content by slug, drafts included).
 
-### Per-post draft locking
+### Per-entry draft locking
 
 Starting a draft (`create_branch`/`pnpm content branch <slug>`) checks out a
 `draft/<collection>/<slug>` branch (`collection` defaults to `blog`) and
@@ -125,7 +125,7 @@ Generated at build time, all in `site/`, no runtime cost:
 - `sitemap.xml`, `robots.txt` (with explicit `Allow` directives for GPTBot/ClaudeBot/PerplexityBot/Google-Extended/CCBot — deliberately welcoming, not blocking), and `llms.txt` (`site/seo.ts`)
 - An OG share image per post, rendered via `sharp` compositing an SVG (`site/og-image.ts`) — no headless browser, no new dependency
 - A markdown sibling per post (`blog/slug/index.md`, `site/markdown.ts`), linked via `<link rel="alternate" type="text/markdown">` and indexed in `llms.txt` — a static file at a known URL, not `Accept`-header content negotiation, which would need per-request compute this site otherwise never has
-- Canonical tags, Open Graph/Twitter Card tags, and JSON-LD structured data (Article + BreadcrumbList per post, Organization on the homepage, FAQPage for any page with a real Q&A section via `faqJsonLd()` — see the About page for the reference example — `site/structured-data.ts`)
+- Canonical tags, Open Graph/Twitter Card tags, and JSON-LD structured data (Article + BreadcrumbList per entry, Organization on the homepage, FAQPage for any page with a real Q&A section via `faqJsonLd()` — see the About page for the reference example — `site/structured-data.ts`)
 
 JSON-LD needs an inline `<script>` tag, which the site's Content-Security-Policy doesn't allow by default (`default-src 'none'`, no third-party or unreviewed script ever). `site/headers.ts` resolves this by hashing each page's exact JSON-LD content at build time and writing a per-path `script-src` allowance into the generated `dist/_headers` — still fully static, no `unsafe-inline` anywhere. Cloudflare Pages reads `_headers` automatically; no dashboard config needed.
 
@@ -206,7 +206,7 @@ separately from the Pages site:
   `pnpm preview:deploy`) — hosted draft previews. Renders
   `/draft/<collection>/<slug>` on demand straight from the draft branch via
   the GitHub Contents API, using the same template functions the build uses;
-  post images are proxied from the branch as-is. Pages get `noindex`, and
+  entry images are proxied from the branch as-is. Pages get `noindex`, and
   CSS/fonts load from the real production origin so previews always reflect
   current styling. Deliberately read-only by construction — it never imports
   any write-capable module. The deployed route is gated by Cloudflare Access

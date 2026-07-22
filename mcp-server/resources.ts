@@ -24,7 +24,7 @@ export function registerResources(server: McpServer): void {
     {
       title: 'Carapace content style guide',
       description:
-        'The allowlisted HTML vocabulary posts can use — tags, attributes, and known class values. Anything outside this is rejected at write time, not silently modified.',
+        'The allowlisted HTML vocabulary entries can use — tags, attributes, and known class values. Anything outside this is rejected at write time, not silently modified.',
       mimeType: 'application/json',
     },
     async (uri) => ({
