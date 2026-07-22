@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import { CLOUDFLARE_WEB_ANALYTICS } from './config.ts';
 
 const OTHER_BASELINE_HEADERS = [
   'Strict-Transport-Security: max-age=63072000; includeSubDomains; preload',
@@ -32,8 +33,16 @@ function cspDirectives(scriptHashes: string[] = []): string {
   // Function constructor) — that boundary is the entire reason
   // 'wasm-unsafe-eval' exists as its own CSP source rather than requiring
   // the broader 'unsafe-eval'.
+  // Cloudflare's own Web Analytics beacon, opt-in only (CLOUDFLARE_WEB_ANALYTICS —
+  // see site/config.ts's own comment for why this needs its own CSP
+  // allowance at all: Cloudflare injects the script at the edge, outside
+  // this site's build, so an adopter who enables it via their zone
+  // dashboard without also setting this flag gets a real, confirmed-live
+  // script-src violation). Off by default, matching this project's
+  // bring-your-own analytics stance.
+  const webAnalyticsScriptSrc = CLOUDFLARE_WEB_ANALYTICS ? ' https://static.cloudflareinsights.com' : '';
   directives.push(
-    `script-src 'self' 'wasm-unsafe-eval'${scriptHashes.length > 0 ? ' ' + scriptHashes.join(' ') : ''}`,
+    `script-src 'self' 'wasm-unsafe-eval'${webAnalyticsScriptSrc}${scriptHashes.length > 0 ? ' ' + scriptHashes.join(' ') : ''}`,
   );
   // Another real gap the first fix didn't cover, again found by actually
   // testing the deployed site, not by reasoning about CSP in the abstract:
@@ -43,7 +52,14 @@ function cspDirectives(scriptHashes: string[] = []): string {
   // with no connect-src set it fell back to default-src 'none' and every
   // one of those fetches failed with "Failed to fetch", even though the
   // Worker itself had already loaded and started executing.
-  directives.push("connect-src 'self'");
+  // For the auto-injected (zone-toggle) beacon on a domain already proxied
+  // through Cloudflare, RUM data reports back to this same origin's own
+  // /cdn-cgi/rum endpoint (already covered by 'self') — but Cloudflare's
+  // own docs list cloudflareinsights.com as the connect-src target too
+  // (the manual-snippet reporting path), so it's included here rather
+  // than assumed unnecessary from the zone-proxied case alone.
+  const webAnalyticsConnectSrc = CLOUDFLARE_WEB_ANALYTICS ? ' https://cloudflareinsights.com' : '';
+  directives.push(`connect-src 'self'${webAnalyticsConnectSrc}`);
   directives.push("base-uri 'none'", "form-action 'none'", "frame-ancestors 'none'", "object-src 'none'");
   return directives.join('; ');
 }

@@ -31,6 +31,21 @@ export const SITE_NAME = env('SITE_NAME') ?? 'Carapace';
 export const SITE_DESCRIPTION =
   env('SITE_DESCRIPTION') ?? 'A git-native, MCP-driven blog with no headless CMS.';
 
+// Off by default — analytics is bring-your-own for this template, not a
+// baked-in default (spec §10 item 5, real decision recorded 2026-07-20).
+// This flag is how an adopter who *does* enable Cloudflare's own Web
+// Analytics via their zone dashboard also gets the matching CSP allowance
+// for its beacon script — Cloudflare injects that script at the edge,
+// completely outside this site's own build, so without this the CSP (built
+// from this site's own source, unaware of an edge-level toggle) correctly
+// blocks it. Confirmed live, not hypothetical: enabling Web Analytics in
+// the dashboard without this produced a real, blocked
+// static.cloudflareinsights.com script-src violation. Google Analytics or
+// any other third-party analytics is deliberately NOT given the same
+// treatment here — this project's stance is Cloudflare's own zone
+// analytics only, not a general allow-any-analytics-vendor seam.
+export const CLOUDFLARE_WEB_ANALYTICS = env('CLOUDFLARE_WEB_ANALYTICS') === 'true';
+
 // robots.txt directives for AI crawlers — a deliberate allow-list to name,
 // not a default to leave unset (spec §10 item 5a).
 export const AI_CRAWLER_USER_AGENTS = ['GPTBot', 'ClaudeBot', 'PerplexityBot', 'Google-Extended', 'CCBot'];
