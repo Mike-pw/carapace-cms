@@ -117,19 +117,32 @@ describe('content-ops-remote — full lifecycle', () => {
     assert.equal(post.html, '<p>v2 direct</p>');
   });
 
-  it('createDraftBranch locks the slug against direct main edits', async () => {
+  it('createDraftBranch, then an unspecified-branch edit auto-targets that draft, not main', async () => {
+    // Real bug found and fixed 2026-07-22 (see resolveWriteBranch's own
+    // comment in content-ops-remote.ts): editPost previously defaulted
+    // its branch parameter to the literal string 'main' no matter what,
+    // so this exact sequence — create a draft, then edit without
+    // explicitly re-passing the branch name — silently tried to edit
+    // main and got rejected by the lock, even though the whole point of
+    // calling createDraftBranch first is to edit the draft next. Caught
+    // live via a real connected session hitting exactly this.
     const branch = await createDraftBranch(config, slug);
     assert.equal(branch, `draft/blog/${slug}`);
-    await assert.rejects(editPost(config, slug, { html: '<p>sneaky</p>' }), PostLockedError);
-  });
-
-  it('editing the draft branch itself succeeds', async () => {
-    await editPost(config, slug, { html: '<p>v3 on draft</p>' }, undefined, 'blog', `draft/blog/${slug}`);
-    const draftPost = await readPost(config, slug, 'blog', `draft/blog/${slug}`);
+    await editPost(config, slug, { html: '<p>v3 on draft</p>' });
+    const draftPost = await readPost(config, slug, 'blog', branch);
     assert.equal(draftPost.html, '<p>v3 on draft</p>');
-    // main is untouched while the draft is out
+    // main is untouched while the draft is out — auto-resolving to the
+    // draft never means silently touching already-published content.
     const mainPost = await readPost(config, slug);
     assert.equal(mainPost.html, '<p>v2 direct</p>');
+  });
+
+  it('explicitly targeting main while a draft exists is still rejected', async () => {
+    // The safety property the old default-to-main behavior was actually
+    // protecting: a caller that deliberately means main (not "whatever
+    // draft happens to exist") still gets a clear, actionable error, not
+    // a silent redirect.
+    await assert.rejects(editPost(config, slug, { html: '<p>sneaky</p>' }, undefined, 'blog', 'main'), PostLockedError);
   });
 
   it('a second createDraftBranch on the same slug is rejected', async () => {

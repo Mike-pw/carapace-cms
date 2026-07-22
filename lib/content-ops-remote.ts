@@ -26,6 +26,30 @@ function draftBranchName(collection: string, slug: string): string {
 }
 
 /**
+ * Resolves which branch a write should actually land on when the caller
+ * doesn't say explicitly: the slug's own draft branch if one exists,
+ * `main` otherwise. Real bug found and fixed here (2026-07-22), not
+ * designed this way from the start: createPost/editPost/deletePost all
+ * defaulted their `branch` parameter to the literal string `'main'`, and
+ * the MCP tool layer (workers/mcp-remote/tools.ts) never exposed a branch
+ * parameter to override it — so calling create_branch first did nothing
+ * for where content actually landed. create_post would silently commit
+ * straight to main (it never checked the lock), and a subsequent
+ * edit_post would then correctly refuse, seeing that same now-orphaned
+ * draft branch as an active lock on a slug whose content wasn't even on
+ * it. Found live, via a real connected session hitting exactly this
+ * sequence. Auto-resolving here — rather than adding a `branch` parameter
+ * to every MCP tool for the calling model to remember and pass — is what
+ * makes create_branch/create_post/edit_post/publish/abandon_draft
+ * actually compose the way their own tool descriptions already implied
+ * they did, with no change to the tool surface itself.
+ */
+async function resolveWriteBranch(config: GitHubApiConfig, collection: string, slug: string): Promise<string> {
+  const draft = draftBranchName(collection, slug);
+  return (await branchExists(config, draft)) ? draft : 'main';
+}
+
+/**
  * The GitHub-API-backed twin of content-ops.ts, for the eventual
  * Worker-hosted remote MCP server (spec Phase 4, §10 item 17) — Workers
  * have no filesystem and no git CLI to shell out to. Validated against a
@@ -310,12 +334,13 @@ export async function createPost(
   frontmatter: PostFrontmatter,
   author?: AuthorIdentity,
   collection = 'blog',
-  branch = 'main',
+  branch?: string,
 ): Promise<void> {
   assertValidSlug(slug);
   assertValidHtml(html);
   assertValidFrontmatter(frontmatter);
   const withDefaults = applySchemaDefaults(collection, frontmatter);
+  branch ??= await resolveWriteBranch(config, collection, slug);
 
   const htmlPath = entryHtmlPath(collection, slug);
   const jsonPath = entryJsonPath(collection, slug);
@@ -347,8 +372,9 @@ export async function editPost(
   updates: { html?: string; frontmatter?: Partial<PostFrontmatter> },
   author?: AuthorIdentity,
   collection = 'blog',
-  branch = 'main',
+  branch?: string,
 ): Promise<void> {
+  branch ??= await resolveWriteBranch(config, collection, slug);
   await assertSlugEditable(config, collection, slug, branch);
 
   const htmlPath = entryHtmlPath(collection, slug);
@@ -397,9 +423,10 @@ export async function deletePost(
   slug: string,
   author?: AuthorIdentity,
   collection = 'blog',
-  branch = 'main',
+  branch?: string,
 ): Promise<void> {
   assertValidSlug(slug);
+  branch ??= await resolveWriteBranch(config, collection, slug);
   await assertSlugEditable(config, collection, slug, branch);
 
   const htmlPath = entryHtmlPath(collection, slug);
