@@ -1,0 +1,138 @@
+#!/usr/bin/env node
+import readline from 'node:readline/promises';
+import { execFileSync } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+import { generateAdopterRepos } from './src/generate-repos.ts';
+import { createGitHubApp } from './src/create-github-app.ts';
+import { provisionCloudflare } from './src/provision-cloudflare.ts';
+
+/**
+ * The real `create-carapace` orchestrator (spec item 19) — wires the
+ * proven pieces (`src/generate-repos.ts`, `src/create-github-app.ts`,
+ * `src/provision-cloudflare.ts`, each ported from carapace's own
+ * scripts/, live-verified there) into one sequential CLI run instead of
+ * five separate manual invocations.
+ *
+ * Two real, honest gaps, not glossed over — the "Triangle of Trust"
+ * (spec item 19) covers what a user *authorizes*; these are two things
+ * they still have to *paste*, and neither has a clean automation path
+ * found yet:
+ *
+ * 1. **A classic GitHub PAT with `repo` scope**, to generate the two
+ *    repos. Confirmed live (2026-07-22): neither a fine-grained PAT nor
+ *    a GitHub App can create repositories at all — repo creation is an
+ *    account-level action, not a repo-scoped permission a GitHub App can
+ *    ever request. The clean fix is a proper OAuth device-flow using a
+ *    Carapace-owned OAuth App (the same shape `gh auth login` uses) —
+ *    not built here, since registering new Carapace-owned OAuth
+ *    infrastructure is a real decision, not something to create silently
+ *    on Mike's behalf.
+ * 2. **A scoped Cloudflare API Token** (Account → Cloudflare Pages:Read),
+ *    for the Scheduler Worker's *ongoing* deployment-status checks.
+ *    Confirmed live (2026-07-23): the `wrangler login` OAuth session
+ *    this whole flow otherwise rides on cannot create new API tokens —
+ *    a real `GET /user/tokens/permission_groups` call with that session
+ *    returned a clean 403 ("Unauthorized to access requested
+ *    resource"), confirming token-management rights aren't something an
+ *    OAuth-authorized CLI session can hold, by Cloudflare's own design
+ *    (a sensible boundary — an authorized session shouldn't be able to
+ *    mint itself broader, longer-lived credentials). This one is
+ *    structural, not a missing scope to add.
+ *
+ * Everything else in the flow — both GitHub App authorize moments, the
+ * Cloudflare account authorize, KV/R2/secrets/deploy/Pages creation —
+ * needs zero manual credential entry, only clicks.
+ */
+
+async function main(): Promise<void> {
+  console.log(`
+create-carapace
+Scaffold a new Carapace site: two GitHub repos, a GitHub App, and a
+fully provisioned Cloudflare deployment.
+`);
+
+  const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
+
+  try {
+    const projectName = (await rl.question('Project name (used for both repos, e.g. "my-blog"): ')).trim();
+    const owner = (await rl.question('Your GitHub username or org: ')).trim();
+
+    console.log(
+      '\nStep 1 of 4 needs a classic GitHub PAT with `repo` scope (fine-grained PATs and GitHub Apps structurally cannot create repos):\n' +
+        '  github.com/settings/tokens/new -> check "repo" -> Generate token\n',
+    );
+    const githubGenerateToken = (await rl.question('Paste that token: ')).trim();
+
+    console.log('\nStep 1 of 4: generating your two repos...');
+    const { contentRepo, appRepo } = await generateAdopterRepos(githubGenerateToken, owner, projectName, false, (msg) =>
+      console.log(`  ${msg}`),
+    );
+    console.log(`  Content: https://github.com/${contentRepo.fullName}`);
+    console.log(`  App:     https://github.com/${appRepo.fullName}`);
+
+    console.log('\nStep 2 of 4: creating your GitHub App (a browser tab will open)...');
+    const githubApp = await createGitHubApp({
+      appRepoFullName: appRepo.fullName,
+      contentRepoFullName: contentRepo.fullName,
+      onProgress: (msg) => console.log(`  ${msg}`),
+    });
+
+    console.log('\nStep 3 of 4: cloning your new repo locally...');
+    const repoDir = path.join(process.cwd(), projectName);
+    execFileSync('git', ['clone', `https://github.com/${appRepo.fullName}.git`, repoDir], { stdio: 'inherit' });
+
+    const envLocalLines = [
+      `GITHUB_APP_ID=${githubApp.appId}`,
+      `GITHUB_APP_CLIENT_ID=${githubApp.clientId}`,
+      `GITHUB_APP_CLIENT_SECRET=${githubApp.clientSecret}`,
+      `GITHUB_APP_PRIVATE_KEY=${Buffer.from(githubApp.privateKeyPem, 'utf8').toString('base64')}`,
+      `GITHUB_APP_INSTALLATION_ID=${githubApp.installationId}`,
+      `CONTENT_REPO=https://github.com/${contentRepo.fullName}`,
+    ];
+    fs.writeFileSync(path.join(repoDir, '.env.local'), `${envLocalLines.join('\n')}\n`);
+    console.log(`  Cloned to ${repoDir}, GitHub App credentials written to .env.local.`);
+
+    console.log(
+      '\nStep 4 of 4 needs a scoped Cloudflare API Token, for the Scheduler Worker\'s ongoing deployment-status checks\n' +
+        '(this is separate from the account access you\'ll authorize next — that one provisions your infrastructure,\n' +
+        'this one is what the scheduler keeps using afterward):\n' +
+        '  dash.cloudflare.com -> My Profile -> API Tokens -> Create Token -> Custom Token\n' +
+        '  Permissions: Account | Cloudflare Pages | Read\n',
+    );
+    const cloudflareApiToken = (await rl.question('Paste that token: ')).trim();
+
+    console.log('\nProvisioning Cloudflare (a browser tab will open to authorize account access)...');
+    const result = await provisionCloudflare({
+      repoDir,
+      projectName,
+      owner,
+      githubApp: { appId: githubApp.appId, privateKeyPem: githubApp.privateKeyPem, installationId: githubApp.installationId },
+      cloudflareApiToken,
+      onProgress: (msg) => console.log(`  ${msg}`),
+    });
+
+    console.log('\nDone.');
+    if (result.pagesUrl) {
+      console.log(`Site: ${result.pagesUrl}`);
+    } else if (result.pagesCreationBlocked) {
+      console.log(
+        `Couldn't create the Pages project yet — ${owner}/${projectName} hasn't been granted to Cloudflare's "Workers & Pages"\n` +
+          'GitHub App. Fix: dash.cloudflare.com -> Workers & Pages -> Settings -> Connections -> manage the GitHub connection,\n' +
+          `add ${projectName} (or switch to "All repositories" so future sites skip this), then create the Pages project by hand\n` +
+          'pointing at your new app repo.',
+      );
+    }
+    console.log(
+      `\nLast step: from inside ${projectName}/, run \`pnpm mcp-remote:setup-secrets\` then \`pnpm mcp-remote:deploy\`,\n` +
+        'then follow the printed instructions to connect Claude.',
+    );
+  } finally {
+    rl.close();
+  }
+}
+
+main().catch((e) => {
+  console.error(e instanceof Error ? e.message : e);
+  process.exit(1);
+});

@@ -1,13 +1,14 @@
 {
   "name": "create-carapace",
-  "version": "0.0.1",
-  "description": "Scaffold a git-native, MCP-driven blog with no headless CMS, no API layer, and no admin UI. Not ready yet — this is a placeholder reserving the name.",
+  "version": "0.1.0",
+  "description": "Scaffold a git-native, MCP-driven blog with no headless CMS, no API layer, and no admin UI — generates your two repos, your GitHub App, and a fully provisioned Cloudflare deployment.",
   "type": "module",
   "bin": {
-    "create-carapace": "bin.js"
+    "create-carapace": "bin.ts"
   },
   "files": [
-    "bin.js"
+    "bin.ts",
+    "src"
   ],
   "license": "MIT",
   "repository": {
