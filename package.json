@@ -13,6 +13,7 @@
     "mcp": "node --env-file-if-exists=.env.local node_modules/@carapace/core/bin/carapace.js mcp",
     "content": "node --env-file-if-exists=.env.local scripts/content-cli.ts",
     "fonts": "node scripts/fetch-google-fonts.ts",
+    "generate-adopter-repos": "node --env-file-if-exists=.env.local scripts/generate-adopter-repos.ts",
     "preview:dev": "wrangler dev",
     "preview:deploy": "wrangler deploy",
     "scheduler:dev": "wrangler dev --config workers/scheduler/wrangler.toml --test-scheduled",
