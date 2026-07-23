@@ -394,6 +394,30 @@ Phases are sequential but items within a phase are independent. Each item lists 
 
     *Done when running one command gets a real adopter from "nothing" to "a working, deployed Carapace instance with the connector live in Claude," with every step above either fully automated or reduced to the smallest possible manual action GitHub's or Anthropic's own platforms actually require — not zero manual steps (some are structurally irreducible), but zero *unnecessary* ones.*
 
+    **The Triangle of Trust — real copy for the guided flow's intro and per-step screens, drafted 2026-07-23, not yet wired into any actual UI (there isn't one yet).** Named directly by Mike mid-conversation, kept as the actual framing because it's accurate, not just memorable: three distinct trust relationships, not one chain, and a user who doesn't see that coming reasonably wonders why "connect GitHub" seems to happen twice.
+
+    *The shape of it, plain:* three nodes — **Carapace**, **GitHub**, **Cloudflare** — three edges, each authorized separately because each is a structurally different relationship:
+    - **Carapace ↔ GitHub** (the GitHub App): lets your instance write posts to your content repo and proves who's signing in later. Never touches your site's actual code.
+    - **Carapace ↔ Cloudflare** (the scoped OAuth grant): lets your instance provision the infrastructure it runs on — narrowly, not full account control.
+    - **Cloudflare ↔ GitHub** (Cloudflare's own Pages connection): the one edge Carapace doesn't broker at all — it's Cloudflare's own product asking GitHub directly, so it can pull your code and rebuild your site. This is the edge that looks like a repeat and isn't.
+
+    *Intro screen, shown once, before any of the three authorize moments fire:*
+    > Getting your site live needs three separate approvals — not extra caution, three genuinely different systems, each only getting the narrow slice it actually needs. You'll see GitHub twice: once for us, once for Cloudflare talking to GitHub directly on its own. That's not a loop, it's two different products asking separately.
+
+    *Leg 1 of 3 — Carapace ↔ GitHub, right before the redirect:*
+    > GitHub will ask you to install an app scoped to exactly one repository — the content repo we just created, nothing else. This is what lets [project-name] publish posts, and it's also how we confirm it's you when you sign back in later. It never sees your site's actual code.
+
+    *Leg 2 of 3 — Carapace ↔ Cloudflare, right before the redirect:*
+    > Cloudflare will ask you to approve six specific permissions — enough to set up what your site runs on (its Workers, a small key-value store, your live deployment), nothing broader than that.
+
+    *Leg 3 of 3 — Cloudflare ↔ GitHub, right before the redirect:*
+    > Last one. Cloudflare needs its own direct connection to GitHub to actually host your site — this is between Cloudflare and GitHub, not something we can fold into the steps above. First time doing this? Choose **"All repositories,"** not "select repositories" — that's what makes every *future* Carapace site skip this step entirely instead of asking again.
+
+    *Completion screen:*
+    > All three connections are in place. Here's your live site — and everything you need to finish connecting Claude.
+
+    Same copy for both flows, `carapace-app`'s hosted redirects and `create-carapace`'s terminal-opens-a-browser-tab version — only the surrounding chrome differs (a web page's "Next" button vs. a CLI's "press enter to continue"), not the actual explanation. Doesn't replace the About-page FAQ (item 19's other addition, `packages/core/site/templates/about.default.ts`) — that's the *after-the-fact, come back and check* reference; this is the *in-the-moment, right before you click* version, shorter and more immediate on purpose.
+
     **Adjacent idea, 2026-07-22 brainstorm, not scoped or started:** a public, zero-install demo — a Carapace-team-owned sandbox instance (a resettable demo content repo) where anyone can chat directly with a connected agent and get a real, live preview URL back instantly, no setup at all. Genuinely closer to assembly than invention: the Preview Worker already turns any draft branch into a real live URL, which *is* the mechanism this needs — a public demo is mostly "point the existing pieces at a sandboxed, publicly-shareable content repo," not a new subsystem. Worth real design attention (reset cadence, abuse/rate limiting, since it'd be a genuinely open write surface) before building, not attempted speculatively here.
 20. **Dogfood: the product's own site.** `carapace-cms.com` is **live now** (2026-07-20), exactly via the "direct clone rather than template instance" path this item already allowed for — the domain currently points straight at this repo's own Pages project, running today's actual site (nav, search, the placeholder About/FAQ page), not a separate templated deployment yet. What's still ahead for this item specifically: real marketing/docs/blog content replacing the placeholders (blocked on item 17's connector, per the sequencing note above — that's how marketing actually gets to write it), and eventually the docs collection/pillar queries/registry consumers this item originally specified. A personal blog remains the optional second dogfood.
 21. **`carapace-cms.com` live + v1.0** when §13's not-yet-true items are all true.
