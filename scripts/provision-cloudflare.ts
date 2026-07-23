@@ -1,15 +1,24 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import crypto from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 
 /**
  * Spec item 19, step 4 (Cloudflare provisioning) — real, not assumed from
  * the spec's original text (which only ever described the mechanism,
- * never tried it against this project's own Cloudflare account). This
- * script does OAuth login, the OAUTH_KV namespace `workers/mcp-remote/`
- * needs, and Pages project creation with graceful failure handling.
- * Secrets pushing for the other three Workers and deploying all four
- * Workers are still separate, not-yet-built pieces.
+ * never tried it against this project's own Cloudflare account). Does
+ * the full provisioning pass: OAuth login, OAUTH_KV for mcp-remote, an
+ * R2 bucket for image-upload, GitHub App secrets pushed to preview/
+ * scheduler/mcp-remote (same three values, minted into installation
+ * tokens per request — no separate GITHUB_TOKEN PAT, spec item 19,
+ * 2026-07-23), scheduler's own CLOUDFLARE_API_TOKEN/DEPLOY_HOOK_URL,
+ * image-upload's generated UPLOAD_SECRET, and optional Pages project
+ * creation. Deploying preview/scheduler/image-upload is opt-in via
+ * `--deploy` — provisioning resources and pushing secrets is safe to
+ * re-run, actually deploying live Workers isn't something this defaults
+ * to. `mcp-remote` itself still deploys via its own existing
+ * `pnpm mcp-remote:deploy` / `scripts/setup-mcp-remote-secrets.ts`, not
+ * duplicated here.
  *
  * Two real things confirmed live before writing the login/KV half:
  *
@@ -55,11 +64,16 @@ import { execFileSync } from 'node:child_process';
  * error 8000012 specifically and prints that guidance rather than a raw
  * API error.
  *
- * Usage: node scripts/provision-cloudflare.ts --project-name <name> --owner <owner> --repo <repo>
+ * Usage: node --env-file-if-exists=.env.local scripts/provision-cloudflare.ts \
+ *   [--bucket-name <name>] [--project-name <name> --owner <owner> --repo <repo>] [--deploy]
  */
 
 const SCOPES = ['account:read', 'user:read', 'workers:write', 'workers_kv:write', 'workers_scripts:write', 'pages:write'];
 const MCP_REMOTE_WRANGLER_TOML = path.join(process.cwd(), 'workers', 'mcp-remote', 'wrangler.toml');
+const PREVIEW_WRANGLER_TOML = path.join(process.cwd(), 'wrangler.toml');
+const SCHEDULER_WRANGLER_TOML = path.join(process.cwd(), 'workers', 'scheduler', 'wrangler.toml');
+const IMAGE_UPLOAD_WRANGLER_TOML = path.join(process.cwd(), 'workers', 'image-upload', 'wrangler.toml');
+const ENV_LOCAL = path.join(process.cwd(), '.env.local');
 
 function wrangler(args: string[]): string {
   return execFileSync('npx', ['wrangler', ...args], { encoding: 'utf8', stdio: ['inherit', 'pipe', 'inherit'] });
@@ -124,6 +138,80 @@ function writeKvIdsToWranglerToml(id: string, previewId: string): void {
   }
   fs.writeFileSync(MCP_REMOTE_WRANGLER_TOML, updated);
   console.log(`Updated ${MCP_REMOTE_WRANGLER_TOML} with the new OAUTH_KV id/preview_id.`);
+}
+
+/**
+ * The image-upload Worker's R2 bucket, referenced by name (not an id, the
+ * way KV namespaces are) — creating it and writing the name into its
+ * wrangler.toml is the direct R2 equivalent of the KV functions above.
+ * Bucket creation confirmed live 2026-07-23 to work through the exact
+ * same six OAuth scopes above — no separate r2:write scope exists at
+ * all (checked against `wrangler login --scopes-list`), and a real
+ * throwaway bucket created and deleted cleanly to confirm.
+ */
+function createR2Bucket(bucketName: string): void {
+  wrangler(['r2', 'bucket', 'create', bucketName]);
+  console.log(`Created R2 bucket "${bucketName}".`);
+}
+
+function writeR2BucketNameToWranglerToml(bucketName: string): void {
+  const original = fs.readFileSync(IMAGE_UPLOAD_WRANGLER_TOML, 'utf8');
+  const updated = original.replace(/bucket_name = "[^"]+"/, `bucket_name = "${bucketName}"`);
+  if (updated === original) {
+    throw new Error(`Could not find the existing bucket_name line in ${IMAGE_UPLOAD_WRANGLER_TOML} — has its shape changed?`);
+  }
+  fs.writeFileSync(IMAGE_UPLOAD_WRANGLER_TOML, updated);
+  console.log(`Updated ${IMAGE_UPLOAD_WRANGLER_TOML} with the new R2 bucket name.`);
+}
+
+function randomHex(bytes: number): string {
+  return crypto.randomBytes(bytes).toString('hex');
+}
+
+/** Same pattern as setup-mcp-remote-secrets.ts's own — generates once, persists to .env.local, reuses on every later run. */
+function ensureGenerated(name: string): string {
+  const existing = process.env[name];
+  if (existing) return existing;
+  const value = randomHex(16);
+  fs.appendFileSync(ENV_LOCAL, `${name}=${value}\n`);
+  process.env[name] = value;
+  console.log(`Generated ${name} (written to .env.local).`);
+  return value;
+}
+
+function pushSecret(name: string, value: string, wranglerConfig: string): void {
+  execFileSync('npx', ['wrangler', 'secret', 'put', name, '--config', wranglerConfig], {
+    input: value,
+    stdio: ['pipe', 'inherit', 'inherit'],
+  });
+}
+
+function requireEnv(name: string): string {
+  const value = process.env[name];
+  if (!value) throw new Error(`${name} is required in .env.local — run: pnpm mcp-remote:create-app`);
+  return value;
+}
+
+/**
+ * The GitHub App's own credentials — preview, scheduler, and mcp-remote
+ * all need the same three to mint installation tokens (spec item 19,
+ * 2026-07-23's GITHUB_TOKEN elimination). Pushed once here to whichever
+ * Worker configs are given, rather than duplicated per-Worker.
+ */
+function pushGitHubAppSecrets(wranglerConfigs: string[]): void {
+  const appId = requireEnv('GITHUB_APP_ID');
+  const privateKeyPem = Buffer.from(requireEnv('GITHUB_APP_PRIVATE_KEY'), 'base64').toString('utf8');
+  const installationId = requireEnv('GITHUB_APP_INSTALLATION_ID');
+  for (const config of wranglerConfigs) {
+    pushSecret('GITHUB_APP_ID', appId, config);
+    pushSecret('GITHUB_APP_PRIVATE_KEY', privateKeyPem, config);
+    pushSecret('GITHUB_APP_INSTALLATION_ID', installationId, config);
+    console.log(`Pushed GitHub App secrets to ${config}.`);
+  }
+}
+
+function deployWorker(wranglerConfig: string): void {
+  wrangler(['deploy', '--config', wranglerConfig]);
 }
 
 /**
@@ -207,6 +295,18 @@ async function createPagesProject(
 }
 
 async function main(): Promise<void> {
+  const flags: Record<string, string> = {};
+  const boolFlags = new Set<string>();
+  for (let i = 0; i < process.argv.length; i++) {
+    if (process.argv[i].startsWith('--')) {
+      const name = process.argv[i].slice(2);
+      const next = process.argv[i + 1];
+      if (!next || next.startsWith('--')) boolFlags.add(name);
+      else flags[name] = next;
+    }
+  }
+  const shouldDeploy = boolFlags.has('deploy');
+
   ensureLogin();
 
   console.log('\nCreating OAUTH_KV namespace (workers/mcp-remote needs this for @cloudflare/workers-oauth-provider)...');
@@ -214,10 +314,25 @@ async function main(): Promise<void> {
   const previewId = createKvNamespace('OAUTH_KV', true);
   writeKvIdsToWranglerToml(id, previewId);
 
-  const flags: Record<string, string> = {};
-  for (let i = 0; i < process.argv.length; i++) {
-    if (process.argv[i].startsWith('--')) flags[process.argv[i].slice(2)] = process.argv[i + 1];
+  const bucketName = flags['bucket-name'] ?? 'carapace';
+  console.log(`\nCreating R2 bucket "${bucketName}" (workers/image-upload needs this)...`);
+  createR2Bucket(bucketName);
+  writeR2BucketNameToWranglerToml(bucketName);
+
+  console.log('\nPushing GitHub App secrets to preview, scheduler, and mcp-remote...');
+  pushGitHubAppSecrets([PREVIEW_WRANGLER_TOML, SCHEDULER_WRANGLER_TOML, MCP_REMOTE_WRANGLER_TOML]);
+
+  console.log('\nPushing scheduler-specific secrets...');
+  pushSecret('CLOUDFLARE_API_TOKEN', requireEnv('CLOUDFLARE_API_TOKEN'), SCHEDULER_WRANGLER_TOML);
+  if (process.env.CLOUDFLARE_DEPLOY_HOOK_URL) {
+    pushSecret('CLOUDFLARE_DEPLOY_HOOK_URL', process.env.CLOUDFLARE_DEPLOY_HOOK_URL, SCHEDULER_WRANGLER_TOML);
+  } else {
+    console.log('CLOUDFLARE_DEPLOY_HOOK_URL not set — skipping (scheduler still works, just never triggers a rebuild).');
   }
+
+  console.log('\nPushing image-upload secret...');
+  pushSecret('UPLOAD_SECRET', ensureGenerated('UPLOAD_SECRET'), IMAGE_UPLOAD_WRANGLER_TOML);
+
   const { 'project-name': projectName, owner, repo } = flags;
   if (projectName && owner && repo) {
     console.log(`\nCreating Pages project "${projectName}" for ${owner}/${repo}...`);
@@ -238,7 +353,14 @@ async function main(): Promise<void> {
     console.log('\n--project-name/--owner/--repo not given — skipping Pages project creation for this run.');
   }
 
-  console.log('\nStill needed, not built here: pushing secrets for the other three Workers and deploying all four.');
+  if (shouldDeploy) {
+    console.log('\nDeploying preview, scheduler, and image-upload (mcp-remote deploys separately, pnpm mcp-remote:deploy)...');
+    deployWorker(PREVIEW_WRANGLER_TOML);
+    deployWorker(SCHEDULER_WRANGLER_TOML);
+    deployWorker(IMAGE_UPLOAD_WRANGLER_TOML);
+  } else {
+    console.log('\nSecrets pushed, resources provisioned — not deployed (pass --deploy to also deploy preview/scheduler/image-upload).');
+  }
 }
 
 main().catch((e) => {
