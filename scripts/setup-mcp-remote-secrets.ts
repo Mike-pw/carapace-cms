@@ -51,7 +51,24 @@ const DRY_RUN = process.argv.includes('--dry-run');
 const WRANGLER_CONFIG = 'workers/mcp-remote/wrangler.toml';
 const ENV_LOCAL = path.join(process.cwd(), '.env.local');
 const PORT = Number(process.env.PORT) || 4010;
+// Still hardcoded to Carapace's own deployed Worker, unlike the App
+// name/homepage below — spec item 19 step 4 (Cloudflare provisioning via
+// `wrangler login`) hasn't been built yet, and an adopter's own
+// *.workers.dev subdomain only exists after that step runs. Generalizing
+// this specific value means threading real Cloudflare account info in,
+// not just deriving from git the way the two values below can — left for
+// when step 4 actually gets built, not guessed at now.
 const WORKER_URL = 'carapace-mcp-remote.mknoel88.workers.dev';
+
+/** Same git-remote derivation as create-github-app.ts — see that file's comment for the full reasoning. */
+function originOwnerRepo(): string {
+  const url = execFileSync('git', ['remote', 'get-url', 'origin'], { encoding: 'utf8' }).trim();
+  const match = url.match(/github\.com[:/]([^/]+)\/([^/.]+?)(?:\.git)?$/);
+  if (!match) {
+    throw new Error(`Could not parse a GitHub owner/repo from git remote "origin" (${url}). Run this from a real clone of your generated app repo.`);
+  }
+  return `${match[1]}/${match[2]}`;
+}
 
 /** Same best-effort, never-fatal pattern as create-github-app.ts — see that file's comment for why the 'error' listener is load bearing, not decoration. */
 function openInBrowser(url: string): void {
@@ -161,9 +178,10 @@ function collectOAuthAppCredentials(): Promise<{ clientId: string; clientSecret:
       const localUrl = `http://localhost:${PORT}/`;
       const githubUrl = 'https://github.com/settings/applications/new';
       console.log('Opening GitHub to create the OAuth App, and a local page to collect the result:\n');
+      const appRepo = originOwnerRepo();
       console.log(`  GitHub (fill these in):`);
-      console.log(`    Application name:  Carapace (carapace-content)`);
-      console.log(`    Homepage URL:      https://github.com/Mike-pw/carapace`);
+      console.log(`    Application name:  ${appRepo.split('/')[1]}`);
+      console.log(`    Homepage URL:      https://github.com/${appRepo}`);
       console.log(`    Callback URL:      https://${WORKER_URL}/callback`);
       console.log(`    ${githubUrl}\n`);
       console.log(`  Then paste the client ID/secret here: ${localUrl}\n`);
