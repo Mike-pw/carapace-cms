@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
-import { sanitizeHtml } from '../lib/sanitize.ts';
+import { sanitizeHtml } from '@carapace/core/lib/sanitize';
 
 /**
  * Runs in the content repo's own CI (a separate repo from this one — see

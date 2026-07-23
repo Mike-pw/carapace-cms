@@ -2,6 +2,9 @@
 
 # dependencies
 /node_modules
+# Every workspace package (packages/*) can get its own nested node_modules
+# from pnpm depending on how it hoists — not just the root one.
+node_modules
 /.pnp
 .pnp.*
 .yarn/*

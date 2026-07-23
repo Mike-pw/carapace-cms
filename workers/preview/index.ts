@@ -1,104 +1,24 @@
-import { renderPost } from '../../site/templates/post.ts';
-import { renderDocsPage } from '../../site/templates/docs.ts';
-import { getDraftPost, getDraftImage, DraftNotFoundError, type DraftFetchConfig } from './content.ts';
+import { createPreviewHandler, type Env } from '@carapace/core/workers/preview';
+import { configureSiteInfo } from '@carapace/core/site/site-info';
+// carapace-cms.com itself carries no site/templates/ override (spec item
+// 18a's own "real proof" — this repo runs on @carapace/core's defaults,
+// same as any other adopter would out of the box). An adopter who *does*
+// override site/templates/post.ts or docs.ts swaps these two imports for
+// their own local relative paths instead — that edit is the entire
+// override surface for this Worker (see packages/core/workers/preview's
+// own doc comment for why: Wrangler bundles imports statically, so there's
+// no filesystem to check an override against here the way the Node build
+// step can).
+import { renderPost } from '@carapace/core/site/templates/post';
+import { renderDocsPage } from '@carapace/core/site/templates/docs';
+// A plain static import, safe for Wrangler to bundle (config.ts's own
+// env() guard already makes it Worker-safe — it just falls back to
+// defaults since Workers have no `process`). This is what layout.default.ts
+// and structured-data.ts actually render with; see site-info.ts for why
+// they can't resolve site/config.ts themselves the way build.ts does.
+import { SITE_NAME, SITE_DESCRIPTION, SITE_URL } from '../../site/config.ts';
 
-/**
- * Spec §10 Phase 2 item 6: "preview returns a URL a reviewer can open."
- * Renders draft/<collection>/<slug> on demand via the same pure template
- * functions the static build uses (site/templates/post.ts, docs.ts,
- * layout.ts) — content fetched live from the branch via content.ts, never
- * from a git checkout (this Worker has none). Gated by Cloudflare Access
- * at the platform level, configured on this Worker's route in the
- * dashboard — not something this code enforces itself.
- *
- * Duplicated, not imported, from lib/content-validation.ts: that module
- * also imports `sharp` (a native binary addon), which would get bundled
- * into this Worker transitively and fail to build. One small, stable
- * regex is worth duplicating to keep this Worker's dependency surface
- * genuinely minimal — the same reasoning content.ts documents for not
- * importing lib/content-ops-remote.ts wholesale.
- *
- * Same "deliberately simpler subset" gap as images (no processPostImages
- * equivalent here, raw <img src> served as-is) now applies to spec item
- * 14's video-embed component too: site/embeds.ts::processVideoEmbeds
- * needs jsdom, Node-only, same incompatibility as sharp — a previewed
- * draft renders a raw, un-transformed `<video-embed>` element (inert,
- * invisible — browsers don't know what to do with an unrecognized custom
- * element), not a working video. Real, not yet solved: a lightweight
- * regex-based transform (no jsdom) is the same shape of fix a
- * Worker-compatible image path would eventually need too.
- */
-const IMAGE_FILENAME_PATTERN = /^[a-z0-9][a-z0-9._-]*\.(png|jpe?g|webp)$/;
+configureSiteInfo({ name: SITE_NAME, description: SITE_DESCRIPTION, url: SITE_URL });
 
-export interface Env {
-  GITHUB_TOKEN: string;
-  CONTENT_REPO_OWNER: string;
-  CONTENT_REPO_NAME: string;
-  /** Production origin, e.g. "https://carapace-cms.com" — see LayoutOptions.assetBaseUrl for why this Worker loads production's real assets instead of bundling its own copy. */
-  PRODUCTION_ORIGIN: string;
-}
-
-function draftBranchName(collection: string, slug: string): string {
-  return `draft/${collection}/${slug}`;
-}
-
-function contentTypeFor(filename: string): string {
-  const ext = filename.slice(filename.lastIndexOf('.') + 1).toLowerCase();
-  if (ext === 'png') return 'image/png';
-  if (ext === 'webp') return 'image/webp';
-  return 'image/jpeg';
-}
-
-export default {
-  async fetch(request: Request, env: Env): Promise<Response> {
-    const url = new URL(request.url);
-    // /draft/<collection>/<slug>[/<filename>]
-    const parts = url.pathname.split('/').filter(Boolean);
-
-    if (parts[0] !== 'draft' || parts.length < 3 || parts.length > 4) {
-      return new Response('Not found', { status: 404 });
-    }
-    const [, collection, slug, filename] = parts;
-
-    const config: DraftFetchConfig = {
-      owner: env.CONTENT_REPO_OWNER,
-      repo: env.CONTENT_REPO_NAME,
-      token: env.GITHUB_TOKEN,
-    };
-    const branch = draftBranchName(collection, slug);
-
-    try {
-      if (filename) {
-        if (!IMAGE_FILENAME_PATTERN.test(filename)) {
-          return new Response('Not found', { status: 404 });
-        }
-        const bytes = await getDraftImage(config, branch, collection, slug, filename);
-        // Copy into a fresh Uint8Array so .buffer is a plain ArrayBuffer —
-        // satisfies BodyInit's typing without a cast (the repo's tsconfig
-        // lib is esnext-only; Response types come from @types/node).
-        return new Response(new Uint8Array(bytes).buffer, {
-          headers: { 'Content-Type': contentTypeFor(filename), 'Cache-Control': 'no-store' },
-        });
-      }
-
-      const post = await getDraftPost(config, branch, collection, slug);
-      const canonicalUrl = `${url.origin}${url.pathname}`;
-      const renderOpts = { canonicalUrl, noindex: true, assetBaseUrl: env.PRODUCTION_ORIGIN };
-
-      const rendered =
-        collection === 'docs'
-          ? renderDocsPage(post, renderOpts)
-          : renderPost(post, { ...renderOpts, ogImageUrl: '', markdownUrl: '', related: [] });
-
-      return new Response(rendered.html, {
-        headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' },
-      });
-    } catch (e) {
-      if (e instanceof DraftNotFoundError) {
-        return new Response(e.message, { status: 404 });
-      }
-      console.error(e);
-      return new Response('Internal error rendering preview', { status: 500 });
-    }
-  },
-};
+export type { Env };
+export default createPreviewHandler({ renderPost, renderDocsPage });

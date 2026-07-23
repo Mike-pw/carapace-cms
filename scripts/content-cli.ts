@@ -17,9 +17,9 @@ import {
   revertCommit,
   revertFile,
   type PublishMode,
-} from '../lib/content-ops.ts';
+} from '@carapace/core/lib/content-ops';
 import fs from 'node:fs';
-import type { PostFrontmatter } from '../lib/posts.ts';
+import type { PostFrontmatter } from '@carapace/core/lib/posts';
 
 function parseFlags(args: string[]): { positional: string[]; flags: Record<string, string> } {
   const positional: string[] = [];

@@ -1,5 +1,5 @@
 import type { Post } from '../lib/posts.ts';
-import { SITE_NAME, SITE_URL, SITE_DESCRIPTION } from './config.ts';
+import { getSiteInfo } from './site-info.ts';
 
 /**
  * Plain objects, not pre-serialized strings — keeps these testable as data
@@ -11,6 +11,7 @@ import { SITE_NAME, SITE_URL, SITE_DESCRIPTION } from './config.ts';
 export type JsonLd = Record<string, unknown>;
 
 export function articleJsonLd(post: Post, url: string): JsonLd {
+  const { name } = getSiteInfo();
   return {
     '@context': 'https://schema.org',
     '@type': 'Article',
@@ -18,8 +19,8 @@ export function articleJsonLd(post: Post, url: string): JsonLd {
     datePublished: post.date,
     dateModified: post.date,
     url,
-    author: { '@type': 'Organization', name: SITE_NAME },
-    publisher: { '@type': 'Organization', name: SITE_NAME },
+    author: { '@type': 'Organization', name },
+    publisher: { '@type': 'Organization', name },
   };
 }
 
@@ -27,11 +28,12 @@ export function articleJsonLd(post: Post, url: string): JsonLd {
 // eventually wants needs the `pillar` frontmatter field, which doesn't
 // exist yet (spec §10 Phase 3, the docs collection item).
 export function breadcrumbJsonLd(post: Post, url: string): JsonLd {
+  const { name, url: siteUrl } = getSiteInfo();
   return {
     '@context': 'https://schema.org',
     '@type': 'BreadcrumbList',
     itemListElement: [
-      { '@type': 'ListItem', position: 1, name: SITE_NAME, item: SITE_URL },
+      { '@type': 'ListItem', position: 1, name, item: siteUrl },
       { '@type': 'ListItem', position: 2, name: post.title, item: url },
     ],
   };
@@ -57,11 +59,12 @@ export function faqJsonLd(items: { question: string; answer: string }[]): JsonLd
 }
 
 export function organizationJsonLd(): JsonLd {
+  const { name, description, url } = getSiteInfo();
   return {
     '@context': 'https://schema.org',
     '@type': 'Organization',
-    name: SITE_NAME,
-    description: SITE_DESCRIPTION,
-    url: SITE_URL,
+    name,
+    description,
+    url,
   };
 }

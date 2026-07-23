@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { listInstallations } from '../lib/github-app-auth.ts';
+import { listInstallations } from '@carapace/core/lib/github-app-auth';
 
 /**
  * Run after installing the App created by create-github-app.ts on a real

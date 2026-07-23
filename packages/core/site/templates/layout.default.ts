@@ -1,5 +1,5 @@
 import { escapeHtml } from '../html.ts';
-import { SITE_NAME, SITE_DESCRIPTION } from '../config.ts';
+import { getSiteInfo } from '../site-info.ts';
 import { SPECULATION_RULES_CONTENT } from '../speculation-rules.ts';
 
 export interface LayoutOptions {
@@ -28,8 +28,9 @@ export interface LayoutOptions {
 }
 
 export function layout(opts: LayoutOptions): string {
+  const siteInfo = getSiteInfo();
   const { title, body, extraStyles = [], jsonLdScripts = [] } = opts;
-  const description = opts.description ?? SITE_DESCRIPTION;
+  const description = opts.description ?? siteInfo.description;
   const assetBase = opts.assetBaseUrl ?? '';
 
   const styleLinks = ['/fonts.css', '/globals.css', '/header.css', ...extraStyles]
@@ -106,7 +107,7 @@ ${jsonLdScripts.join('\n')}
 <body>
 <a class="skip-link" href="#main-content">Skip to content</a>
 <header class="site-header">
-<a href="/" class="site-logo">${escapeHtml(SITE_NAME)}</a>
+<a href="/" class="site-logo">${escapeHtml(siteInfo.name)}</a>
 <nav class="site-nav" aria-label="Primary">
 <a href="/">Blog</a>
 <a href="/docs/">Docs</a>

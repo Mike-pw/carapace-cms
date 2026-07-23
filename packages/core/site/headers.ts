@@ -1,5 +1,7 @@
 import crypto from 'node:crypto';
-import { CLOUDFLARE_WEB_ANALYTICS } from './config.ts';
+import { loadAdopterConfig } from './resolve-override.ts';
+
+const { CLOUDFLARE_WEB_ANALYTICS } = await loadAdopterConfig();
 
 const OTHER_BASELINE_HEADERS = [
   'Strict-Transport-Security: max-age=63072000; includeSubDomains; preload',

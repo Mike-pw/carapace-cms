@@ -1,6 +1,8 @@
 import type { Post } from '../lib/posts.ts';
 import { escapeHtml } from './html.ts';
-import { SITE_URL, SITE_NAME, SITE_DESCRIPTION, AI_CRAWLER_USER_AGENTS } from './config.ts';
+import { loadAdopterConfig } from './resolve-override.ts';
+
+const { SITE_URL, SITE_NAME, SITE_DESCRIPTION, AI_CRAWLER_USER_AGENTS } = await loadAdopterConfig();
 
 // Pure functions — string/XML in, no filesystem access, same discipline as
 // the existing templates (site/templates/*.ts).

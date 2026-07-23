@@ -1,6 +1,6 @@
 import type { Post } from '../../lib/posts.ts';
 import { escapeHtml } from '../html.ts';
-import { layout } from './layout.ts';
+import { layout } from './layout.default.ts';
 import { articleJsonLd, breadcrumbJsonLd } from '../structured-data.ts';
 
 export interface RenderedPost {

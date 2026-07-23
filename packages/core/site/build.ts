@@ -1,14 +1,15 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import * as pagefind from 'pagefind';
 import { getAllPosts, getRelatedPosts } from '../lib/posts.ts';
-import { renderHome } from './templates/home.ts';
-import { renderPillarPage } from './templates/pillar.ts';
-import { renderAbout } from './templates/about.ts';
-import { renderPost } from './templates/post.ts';
-import { renderNotFound } from './templates/notfound.ts';
-import { renderDocsPage, renderDocsIndex } from './templates/docs.ts';
-import { renderDocsVersionPage } from './templates/docs-version.ts';
+import type { renderHome as RenderHome } from './templates/home.default.ts';
+import type { renderPillarPage as RenderPillarPage } from './templates/pillar.default.ts';
+import type { renderAbout as RenderAbout } from './templates/about.default.ts';
+import type { renderPost as RenderPost } from './templates/post.default.ts';
+import type { renderNotFound as RenderNotFound } from './templates/notfound.default.ts';
+import type { renderDocsPage as RenderDocsPage, renderDocsIndex as RenderDocsIndex } from './templates/docs.default.ts';
+import type { renderDocsVersionPage as RenderDocsVersionPage } from './templates/docs-version.default.ts';
 import {
   renderToolReferencePage,
   renderStyleGuideReferencePage,
@@ -27,12 +28,54 @@ import { writeTokensCss } from './tokens-css.ts';
 import { buildHeadersFile, scriptHash, type PathScriptHashes } from './headers.ts';
 import { checkInternalLinks } from './link-check.ts';
 import { SPECULATION_RULES_CONTENT } from './speculation-rules.ts';
-import { SITE_URL } from './config.ts';
+import { loadAdopterConfig, resolveOverridableModule, resolveOverridableDir } from './resolve-override.ts';
+import { configureSiteInfo } from './site-info.ts';
+
+const { SITE_URL, SITE_NAME, SITE_DESCRIPTION } = await loadAdopterConfig();
+// layout.default.ts and structured-data.ts read site name/description/url
+// from here rather than resolving config.ts themselves — they're also
+// bundled directly into workers/preview (via post.default.ts/docs.default.ts),
+// where fs-based config resolution is structurally impossible. See
+// site-info.ts's own comment for the full reasoning.
+configureSiteInfo({ name: SITE_NAME, description: SITE_DESCRIPTION, url: SITE_URL });
+
+// This package's own default site/styles/ dir, for when the consumer has
+// no site/styles/ override at all (carapace-cms.com's own dogfooded state
+// today — spec item 18a's "real proof").
+const PACKAGE_DEFAULT_STYLES_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), 'styles');
 
 const ROOT = process.cwd();
 const DIST = path.join(ROOT, 'dist');
-const STYLES_DIR = path.join(ROOT, 'site', 'styles');
+const STYLES_DIR = resolveOverridableDir('site/styles', PACKAGE_DEFAULT_STYLES_DIR);
 const PUBLIC_DIR = path.join(ROOT, 'public');
+
+const { renderHome } = await resolveOverridableModule<{ renderHome: typeof RenderHome }>(
+  'site/templates/home.ts',
+  () => import('./templates/home.default.ts'),
+);
+const { renderPillarPage } = await resolveOverridableModule<{ renderPillarPage: typeof RenderPillarPage }>(
+  'site/templates/pillar.ts',
+  () => import('./templates/pillar.default.ts'),
+);
+const { renderAbout } = await resolveOverridableModule<{ renderAbout: typeof RenderAbout }>(
+  'site/templates/about.ts',
+  () => import('./templates/about.default.ts'),
+);
+const { renderPost } = await resolveOverridableModule<{ renderPost: typeof RenderPost }>(
+  'site/templates/post.ts',
+  () => import('./templates/post.default.ts'),
+);
+const { renderNotFound } = await resolveOverridableModule<{ renderNotFound: typeof RenderNotFound }>(
+  'site/templates/notfound.ts',
+  () => import('./templates/notfound.default.ts'),
+);
+const { renderDocsPage, renderDocsIndex } = await resolveOverridableModule<{
+  renderDocsPage: typeof RenderDocsPage;
+  renderDocsIndex: typeof RenderDocsIndex;
+}>('site/templates/docs.ts', () => import('./templates/docs.default.ts'));
+const { renderDocsVersionPage } = await resolveOverridableModule<{
+  renderDocsVersionPage: typeof RenderDocsVersionPage;
+}>('site/templates/docs-version.ts', () => import('./templates/docs-version.default.ts'));
 
 function copyDir(src: string, dest: string): void {
   if (!fs.existsSync(src)) return;

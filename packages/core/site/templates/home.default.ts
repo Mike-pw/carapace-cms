@@ -1,8 +1,10 @@
 import type { Post } from '../../lib/posts.ts';
 import { escapeHtml } from '../html.ts';
-import { layout } from './layout.ts';
+import { layout } from './layout.default.ts';
 import { organizationJsonLd } from '../structured-data.ts';
-import { SITE_NAME } from '../config.ts';
+import { loadAdopterConfig } from '../resolve-override.ts';
+
+const { SITE_NAME } = await loadAdopterConfig();
 
 export interface RenderedHome {
   html: string;

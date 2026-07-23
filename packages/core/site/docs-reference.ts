@@ -10,9 +10,24 @@ import {
   ALLOWED_CALLOUT_CLASSES,
 } from '../lib/sanitize.ts';
 import { escapeHtml } from './html.ts';
-import { layout } from './templates/layout.ts';
-import { renderSidebar } from './templates/docs.ts';
+import { resolveOverridableModule } from './resolve-override.ts';
+import type { layout as LayoutFn } from './templates/layout.default.ts';
+import type { renderSidebar as RenderSidebarFn } from './templates/docs.default.ts';
 import type { DocsNavSection } from './docs-nav.ts';
+
+// Resolved the same way build.ts resolves these for the primary docs
+// templates — an adopter who overrides site/templates/layout.ts or
+// docs.ts gets that override reflected here too, so an auto-generated
+// reference page (Tool Reference, Style Guide, etc.) still matches the
+// rest of their docs section visually.
+const { layout } = await resolveOverridableModule<{ layout: typeof LayoutFn }>(
+  'site/templates/layout.ts',
+  () => import('./templates/layout.default.ts'),
+);
+const { renderSidebar } = await resolveOverridableModule<{ renderSidebar: typeof RenderSidebarFn }>(
+  'site/templates/docs.ts',
+  () => import('./templates/docs.default.ts'),
+);
 
 export interface ReferencePage {
   html: string;

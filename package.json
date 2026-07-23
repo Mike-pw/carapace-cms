@@ -4,13 +4,13 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "node --env-file-if-exists=.env.local scripts/pull-content.mjs && node --env-file-if-exists=.env.local site/dev.ts",
-    "build": "node --env-file-if-exists=.env.local scripts/pull-content.mjs && node --env-file-if-exists=.env.local site/build.ts",
-    "start": "node --env-file-if-exists=.env.local site/dev-server.ts",
+    "dev": "node --env-file-if-exists=.env.local scripts/pull-content.mjs && node --env-file-if-exists=.env.local node_modules/@carapace/core/bin/carapace.js dev",
+    "build": "node --env-file-if-exists=.env.local scripts/pull-content.mjs && node --env-file-if-exists=.env.local node_modules/@carapace/core/bin/carapace.js build",
+    "start": "node --env-file-if-exists=.env.local node_modules/@carapace/core/bin/carapace.js start",
     "lint": "eslint",
-    "typecheck": "tsc --noEmit && tsc --noEmit -p workers/mcp-remote/tsconfig.json",
-    "test": "node --test --experimental-test-coverage '{lib,site,mcp-server,workers/preview,workers/scheduler,workers/mcp-remote}/*.test.ts'",
-    "mcp": "node --env-file-if-exists=.env.local mcp-server/index.ts",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p workers/mcp-remote/tsconfig.json && tsc --noEmit -p packages/core/tsconfig.json && tsc --noEmit -p packages/core/workers/mcp-remote/tsconfig.json",
+    "test": "node --test --experimental-test-coverage 'packages/core/{lib,site,mcp-server,workers/preview,workers/scheduler,workers/mcp-remote}/*.test.ts'",
+    "mcp": "node --env-file-if-exists=.env.local node_modules/@carapace/core/bin/carapace.js mcp",
     "content": "node --env-file-if-exists=.env.local scripts/content-cli.ts",
     "fonts": "node scripts/fetch-google-fonts.ts",
     "preview:dev": "wrangler dev",
@@ -26,24 +26,14 @@
     "image-upload:deploy": "wrangler deploy --config workers/image-upload/wrangler.toml"
   },
   "dependencies": {
-    "@cloudflare/workers-oauth-provider": "^0.8.2",
-    "@modelcontextprotocol/sdk": "^1.29.0",
-    "express": "^5.2.1",
-    "jsdom": "^29.1.1",
-    "sanitize-html": "^2.17.6",
-    "sharp": "^0.34.5",
-    "zod": "^4.4.3"
+    "@carapace/core": "workspace:*"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^5.20260719.1",
     "@eslint/js": "^9",
-    "@types/express": "^5.0.6",
-    "@types/jsdom": "^28.0.3",
     "@types/node": "^20",
-    "@types/sanitize-html": "^2.16.1",
     "eslint": "^9",
     "globals": "^15",
-    "pagefind": "^1.5.2",
     "typescript": "^5",
     "typescript-eslint": "^8",
     "wrangler": "^4"

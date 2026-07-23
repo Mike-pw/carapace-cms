@@ -1,5 +1,7 @@
 import sharp from 'sharp';
-import { SITE_NAME, OG_IMAGE_COLORS } from './config.ts';
+import { loadAdopterConfig } from './resolve-override.ts';
+
+const { SITE_NAME, OG_IMAGE_COLORS } = await loadAdopterConfig();
 
 // Standard OG image dimensions (1.91:1, what Facebook/Twitter/LinkedIn
 // preview cards expect).

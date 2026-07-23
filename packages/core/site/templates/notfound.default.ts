@@ -1,4 +1,4 @@
-import { layout } from './layout.ts';
+import { layout } from './layout.default.ts';
 
 export function renderNotFound(): string {
   const body = `<main class="home" id="main-content">

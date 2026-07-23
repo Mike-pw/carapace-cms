@@ -1,6 +1,6 @@
 import type { Post } from '../../lib/posts.ts';
 import { escapeHtml } from '../html.ts';
-import { layout } from './layout.ts';
+import { layout } from './layout.default.ts';
 
 /**
  * A pillar's cluster page (spec §10 item 11) — "a pillar page lists its

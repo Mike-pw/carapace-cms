@@ -8,6 +8,37 @@ importers:
 
   .:
     dependencies:
+      '@carapace/core':
+        specifier: workspace:*
+        version: link:packages/core
+    devDependencies:
+      '@cloudflare/workers-types':
+        specifier: ^5.20260719.1
+        version: 5.20260719.1
+      '@eslint/js':
+        specifier: ^9
+        version: 9.39.5
+      '@types/node':
+        specifier: ^20
+        version: 20.19.43
+      eslint:
+        specifier: ^9
+        version: 9.39.5
+      globals:
+        specifier: ^15
+        version: 15.15.0
+      typescript:
+        specifier: ^5
+        version: 5.9.3
+      typescript-eslint:
+        specifier: ^8
+        version: 8.64.0(eslint@9.39.5)(typescript@5.9.3)
+      wrangler:
+        specifier: ^4
+        version: 4.112.0(@cloudflare/workers-types@5.20260719.1)
+
+  packages/core:
+    dependencies:
       '@cloudflare/workers-oauth-provider':
         specifier: ^0.8.2
         version: 0.8.2
@@ -20,6 +51,9 @@ importers:
       jsdom:
         specifier: ^29.1.1
         version: 29.1.1
+      pagefind:
+        specifier: ^1.5.2
+        version: 1.5.2
       sanitize-html:
         specifier: ^2.17.6
         version: 2.17.6
@@ -33,39 +67,15 @@ importers:
       '@cloudflare/workers-types':
         specifier: ^5.20260719.1
         version: 5.20260719.1
-      '@eslint/js':
-        specifier: ^9
-        version: 9.39.5
       '@types/express':
         specifier: ^5.0.6
         version: 5.0.6
       '@types/jsdom':
         specifier: ^28.0.3
         version: 28.0.3
-      '@types/node':
-        specifier: ^20
-        version: 20.19.43
       '@types/sanitize-html':
         specifier: ^2.16.1
         version: 2.16.1
-      eslint:
-        specifier: ^9
-        version: 9.39.5
-      globals:
-        specifier: ^15
-        version: 15.15.0
-      pagefind:
-        specifier: ^1.5.2
-        version: 1.5.2
-      typescript:
-        specifier: ^5
-        version: 5.9.3
-      typescript-eslint:
-        specifier: ^8
-        version: 8.64.0(eslint@9.39.5)(typescript@5.9.3)
-      wrangler:
-        specifier: ^4
-        version: 4.112.0(@cloudflare/workers-types@5.20260719.1)
 
   packages/create-carapace: {}
 
