@@ -75,13 +75,22 @@ const SCHEDULER_WRANGLER_TOML = path.join(process.cwd(), 'workers', 'scheduler',
 const IMAGE_UPLOAD_WRANGLER_TOML = path.join(process.cwd(), 'workers', 'image-upload', 'wrangler.toml');
 const ENV_LOCAL = path.join(process.cwd(), '.env.local');
 
+// -y on every npx invocation — found as a real bug 2026-07-23 in the
+// ported copy of this file (packages/create-carapace/src/provision-
+// cloudflare.ts), running against a freshly-cloned adopter repo with no
+// node_modules yet: without -y, npx prints an interactive install-
+// confirmation prompt before fetching wrangler, and isLoggedInViaOAuth's
+// piped stdout makes that prompt invisible — the whole flow just hangs.
+// Never triggered here specifically only because this script has always
+// run against this repo, which already has wrangler installed locally —
+// same latent bug, fixed here too for consistency.
 function wrangler(args: string[]): string {
-  return execFileSync('npx', ['wrangler', ...args], { encoding: 'utf8', stdio: ['inherit', 'pipe', 'inherit'] });
+  return execFileSync('npx', ['-y', 'wrangler', ...args], { encoding: 'utf8', stdio: ['inherit', 'pipe', 'inherit'] });
 }
 
 function isLoggedInViaOAuth(): boolean {
   try {
-    const output = execFileSync('npx', ['wrangler', 'whoami'], { encoding: 'utf8', stdio: ['inherit', 'pipe', 'pipe'] });
+    const output = execFileSync('npx', ['-y', 'wrangler', 'whoami'], { encoding: 'utf8', stdio: ['inherit', 'pipe', 'pipe'] });
     return output.includes('OAuth Token');
   } catch {
     return false;
@@ -94,7 +103,7 @@ function ensureLogin(): void {
     return;
   }
   console.log(`Logging in via OAuth, scoped to exactly what this needs (${SCOPES.join(', ')})...`);
-  execFileSync('npx', ['wrangler', 'login', '--scopes', ...SCOPES], { stdio: 'inherit' });
+  execFileSync('npx', ['-y', 'wrangler', 'login', '--scopes', ...SCOPES], { stdio: 'inherit' });
 }
 
 /**

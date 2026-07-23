@@ -46,13 +46,20 @@ export interface ProvisionCloudflareResult {
   pagesCreationBlocked: boolean;
 }
 
+// -y on every npx invocation, no exceptions — a freshly-cloned adopter
+// repo has no node_modules yet, so npx needs to fetch wrangler on first
+// use and, without -y, prints an interactive install-confirmation prompt
+// first. Confirmed live as a real bug, not theoretical: isLoggedInViaOAuth
+// pipes stdout (to inspect the whoami output programmatically), so that
+// prompt was completely invisible — the whole flow just hung forever,
+// silently waiting on a confirmation nobody could see was being asked.
 function wrangler(args: string[], cwd: string): string {
-  return execFileSync('npx', ['wrangler', ...args], { encoding: 'utf8', cwd, stdio: ['inherit', 'pipe', 'inherit'] });
+  return execFileSync('npx', ['-y', 'wrangler', ...args], { encoding: 'utf8', cwd, stdio: ['inherit', 'pipe', 'inherit'] });
 }
 
 function isLoggedInViaOAuth(cwd: string): boolean {
   try {
-    const output = execFileSync('npx', ['wrangler', 'whoami'], { encoding: 'utf8', cwd, stdio: ['inherit', 'pipe', 'pipe'] });
+    const output = execFileSync('npx', ['-y', 'wrangler', 'whoami'], { encoding: 'utf8', cwd, stdio: ['inherit', 'pipe', 'pipe'] });
     return output.includes('OAuth Token');
   } catch {
     return false;
@@ -65,7 +72,7 @@ function ensureLogin(cwd: string, onProgress: (message: string) => void): void {
     return;
   }
   onProgress(`Logging in via OAuth, scoped to exactly what this needs (${SCOPES.join(', ')})...`);
-  execFileSync('npx', ['wrangler', 'login', '--scopes', ...SCOPES], { cwd, stdio: 'inherit' });
+  execFileSync('npx', ['-y', 'wrangler', 'login', '--scopes', ...SCOPES], { cwd, stdio: 'inherit' });
 }
 
 /** See the original script's own comment for why this is anchored, not a bare substring match — "preview_id" contains the literal text "id = ...". */
@@ -76,22 +83,88 @@ function parseNamespaceId(createOutput: string, preview: boolean): string {
   return match[1];
 }
 
-function createKvNamespace(mcpRemoteToml: string, cwd: string, binding: string, preview: boolean): string {
-  const args = ['kv', 'namespace', 'create', binding, '--config', mcpRemoteToml];
+/**
+ * Real, live-verified output shape (`npx wrangler kv namespace list`,
+ * checked directly against this repo's own account): a plain JSON array,
+ * no extra flag needed.
+ *
+ * The namespace *title* passed to `create`/searched for here is prefixed
+ * with `projectName` (`<projectName>-OAUTH_KV`), never just the bare
+ * binding name — found as a real, serious near-miss 2026-07-23:
+ * `wrangler kv namespace create <name>` titles the namespace with exactly
+ * whatever string it's given, with no automatic per-project scoping at
+ * all. A bare "OAUTH_KV" search against an account that already has
+ * Carapace's own real production namespace (same title, same account —
+ * exactly the case when testing create-carapace from the account that
+ * also runs Carapace itself) matched *that* namespace, not one specific
+ * to the project being provisioned. Undetected, that would have pointed
+ * a brand-new adopter's Worker at Carapace's own live OAuth token store.
+ * The wrangler.toml `binding = "OAUTH_KV"` name is unaffected either way
+ * — that's just the JS variable name the Worker code uses, unrelated to
+ * the namespace's own title on Cloudflare's side.
+ */
+function findExistingKvNamespaceId(cwd: string, projectName: string, binding: string, preview: boolean): string | null {
+  const output = wrangler(['kv', 'namespace', 'list'], cwd);
+  const namespaces = JSON.parse(output) as Array<{ id: string; title: string }>;
+  const wantTitle = preview ? `${projectName}-${binding}_preview` : `${projectName}-${binding}`;
+  return namespaces.find((ns) => ns.title === wantTitle)?.id ?? null;
+}
+
+/**
+ * Checks for an existing namespace before creating one — found as a real
+ * bug 2026-07-23: a run that dies partway through Step 3 (the exact npx
+ * -y bug this whole checkpointing effort started from) can leave a real
+ * OAUTH_KV namespace already created on Cloudflare; re-running from
+ * scratch then hits "A KV namespace with the title ... already exists"
+ * and fails outright, unlike secret pushes or Pages creation, which are
+ * already safe to retry directly.
+ */
+function createKvNamespace(mcpRemoteToml: string, cwd: string, projectName: string, binding: string, preview: boolean): string {
+  const existing = findExistingKvNamespaceId(cwd, projectName, binding, preview);
+  if (existing) return existing;
+  const args = ['kv', 'namespace', 'create', `${projectName}-${binding}`, '--config', mcpRemoteToml];
   if (preview) args.push('--preview');
   return parseNamespaceId(wrangler(args, cwd), preview);
 }
 
+/**
+ * Checks whether the pattern *matches* directly, not whether the output
+ * *changed* — found as a real bug 2026-07-23, right after the KV lookup
+ * became idempotent (findExistingKvNamespaceId, above): once the correct,
+ * already-existing `<projectName>-OAUTH_KV` id is exactly what's already
+ * sitting in the file (the normal, expected case on a resumed run), the
+ * replace legitimately produces byte-identical output. "did the string
+ * change" is the wrong signal for "did the pattern match" — it conflates
+ * a real failure (the id/preview_id lines genuinely missing) with a
+ * correct no-op (found the right id, it just happens to already be
+ * there), throwing a false "has its shape changed?" on the second case.
+ */
 function writeKvIdsToWranglerToml(mcpRemoteToml: string, id: string, previewId: string): void {
   const original = fs.readFileSync(mcpRemoteToml, 'utf8');
-  const updated = original.replace(/id = "[a-f0-9]+"\npreview_id = "[a-f0-9]+"/, `id = "${id}"\npreview_id = "${previewId}"`);
-  if (updated === original) {
+  const pattern = /id = "[a-f0-9]+"\npreview_id = "[a-f0-9]+"/;
+  if (!pattern.test(original)) {
     throw new Error(`Could not find the existing OAUTH_KV id/preview_id lines in ${mcpRemoteToml} — has its shape changed?`);
   }
-  fs.writeFileSync(mcpRemoteToml, updated);
+  fs.writeFileSync(mcpRemoteToml, original.replace(pattern, `id = "${id}"\npreview_id = "${previewId}"`));
 }
 
+/**
+ * `r2 bucket list` has no --json flag (checked directly — --help doesn't
+ * list one, and passing it errors "Unknown argument"), unlike `kv
+ * namespace list`. Human-readable text only, confirmed live: a `name:
+ * <value>` line per bucket, mixed in with decorative header/rule lines
+ * on the same stdout stream — a targeted per-line regex skips the
+ * decoration cleanly without needing to separate streams.
+ */
+function bucketExists(cwd: string, bucketName: string): boolean {
+  const output = wrangler(['r2', 'bucket', 'list'], cwd);
+  const names = [...output.matchAll(/^name:\s+(\S+)/gm)].map((m) => m[1]);
+  return names.includes(bucketName);
+}
+
+/** Same idempotency reasoning as createKvNamespace, same real trigger — a run dying partway through Step 3 can leave a real bucket already created. */
 function createR2Bucket(cwd: string, bucketName: string): void {
+  if (bucketExists(cwd, bucketName)) return;
   wrangler(['r2', 'bucket', 'create', bucketName], cwd);
 }
 
@@ -105,7 +178,7 @@ function writeR2BucketNameToWranglerToml(imageUploadToml: string, bucketName: st
 }
 
 function pushSecret(cwd: string, name: string, value: string, wranglerConfig: string): void {
-  execFileSync('npx', ['wrangler', 'secret', 'put', name, '--config', wranglerConfig], {
+  execFileSync('npx', ['-y', 'wrangler', 'secret', 'put', name, '--config', wranglerConfig], {
     cwd,
     input: value,
     stdio: ['pipe', 'inherit', 'inherit'],
@@ -159,6 +232,22 @@ async function getAccountId(token: string): Promise<string> {
 
 const PAGES_REPO_NOT_GRANTED_ERROR_CODE = 8000012;
 
+/**
+ * Checked first, not caught after — Cloudflare's own API docs don't
+ * enumerate an error code for "a Pages project with this name already
+ * exists" (checked directly, not assumed), so matching a specific,
+ * unverified code the way PAGES_REPO_NOT_GRANTED_ERROR_CODE does isn't
+ * safe here. A plain existence check sidesteps needing to know it at
+ * all — same real trigger as the KV/R2 fixes above: a run dying partway
+ * through Step 3 can leave a real Pages project already created.
+ */
+async function getExistingPagesProject(token: string, accountId: string, projectName: string): Promise<string | null> {
+  const res = await cloudflareApi(token, `/accounts/${accountId}/pages/projects/${projectName}`);
+  if (!res.ok) return null;
+  const body = (await res.json()) as { success: boolean; result: { subdomain: string } | null };
+  return body.success && body.result ? `https://${body.result.subdomain}` : null;
+}
+
 async function createPagesProject(
   token: string,
   accountId: string,
@@ -166,6 +255,9 @@ async function createPagesProject(
   owner: string,
   repo: string,
 ): Promise<{ created: true; url: string } | { created: false; reason: 'repo-not-granted' }> {
+  const existingUrl = await getExistingPagesProject(token, accountId, projectName);
+  if (existingUrl) return { created: true, url: existingUrl };
+
   const res = await cloudflareApi(token, `/accounts/${accountId}/pages/projects`, {
     method: 'POST',
     body: JSON.stringify({
@@ -197,8 +289,8 @@ export async function provisionCloudflare(options: ProvisionCloudflareOptions): 
   ensureLogin(repoDir, onProgress);
 
   onProgress('Creating OAUTH_KV namespace...');
-  const id = createKvNamespace(mcpRemoteToml, repoDir, 'OAUTH_KV', false);
-  const previewId = createKvNamespace(mcpRemoteToml, repoDir, 'OAUTH_KV', true);
+  const id = createKvNamespace(mcpRemoteToml, repoDir, projectName, 'OAUTH_KV', false);
+  const previewId = createKvNamespace(mcpRemoteToml, repoDir, projectName, 'OAUTH_KV', true);
   writeKvIdsToWranglerToml(mcpRemoteToml, id, previewId);
 
   onProgress(`Creating R2 bucket "${bucketName}"...`);
