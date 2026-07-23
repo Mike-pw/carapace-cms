@@ -1,22 +1,40 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { execFileSync } from 'node:child_process';
+
 /**
- * Ported from carapace's own scripts/generate-adopter-repos.ts (spec item
- * 19 step 1, live-verified there 2026-07-22) — same logic, reshaped into
- * a plain importable function instead of its own CLI entry point, since
- * `bin.ts` here sequences this alongside the App-creation and Cloudflare
- * steps in one continuous run rather than three separate script
- * invocations. Behavior is unchanged; only `main()`'s env/argv reading
- * and `process.exit` calls are gone, replaced by explicit parameters and
- * thrown errors `bin.ts` catches itself.
+ * Redesigned 2026-07-23 to need zero GitHub credential of any kind — the
+ * original version (see git history) used a classic PAT, then briefly an
+ * OAuth device-flow token, to call `POST /repos/{owner}/{repo}/generate`.
+ * Real problem with both: that endpoint needs `public_repo` scope, which
+ * grants read/write on *every* public repo the account can touch, plus
+ * organization-level visibility — asked for by a brand-new, single-
+ * developer-authored app ("Carapace Installer by Mike Noel", not a
+ * trusted household name), to a CLI audience of developers who are
+ * correctly trained to be suspicious of exactly that kind of consent
+ * screen. The credential was only ever needed for one moment (creating
+ * two repos) and never for anything ongoing — MCP's actual scoped write
+ * access comes entirely from the separate per-adopter GitHub App
+ * installed on just the content repo (create-github-app.ts), unaffected
+ * by any of this.
  *
- * Generates a content repo and an app repo from Carapace's own template
- * repos (`POST /repos/{owner}/{repo}/generate`), then writes the new
- * content repo's identity into the new app repo's three `wrangler.toml`
- * files via the Contents API. Naming is enforced, not asked for twice:
- * the app repo is `<projectName>`, the content repo is
- * `<projectName>-content`.
+ * So: clone the two template repos directly (public, no auth needed to
+ * read), strip their git history and start fresh (replicating what
+ * `generate` did — a clean single commit, not the template's own commit
+ * history), edit the app repo's wrangler.toml files as plain local file
+ * writes instead of three API calls, then `gh repo create --source
+ * --push` using the user's own already-authenticated `gh` session —
+ * Carapace asks for nothing new at all.
+ *
+ * `gh` is a hard requirement, not an optional fast path with a manual
+ * fallback — deliberately: it's the standard tool for exactly this in the
+ * actual audience (developers scaffolding from a terminal), an earlier
+ * "print manual git commands and wait" fallback was real complexity for a
+ * genuinely rare case, and `bin.ts` fails fast with a clear install
+ * pointer (isGhAvailable, below) rather than silently degrading to a
+ * worse experience.
  */
 
-const API = 'https://api.github.com';
 const TEMPLATE_OWNER = 'Mike-pw';
 const CONTENT_TEMPLATE = 'carapace-content';
 const APP_TEMPLATE = 'carapace';
@@ -27,11 +45,16 @@ const APP_TEMPLATE = 'carapace';
 // loudly (see updateContentRepoVars's own check below), not silently.
 const WRANGLER_TOML_PATHS = ['wrangler.toml', 'workers/scheduler/wrangler.toml', 'workers/mcp-remote/wrangler.toml'];
 
+// All four Workers' configs — a superset of WRANGLER_TOML_PATHS, since
+// image-upload doesn't need CONTENT_REPO_OWNER/NAME but does need its own
+// name scoped like every other Worker.
+const ALL_WRANGLER_TOML_PATHS = [...WRANGLER_TOML_PATHS, 'workers/image-upload/wrangler.toml'];
+
 export interface GeneratedRepo {
   fullName: string;
   owner: string;
   name: string;
-  defaultBranch: string;
+  localDir: string;
 }
 
 export interface GeneratedRepoPair {
@@ -39,108 +62,120 @@ export interface GeneratedRepoPair {
   appRepo: GeneratedRepo;
 }
 
-async function gh(token: string, path: string, init: RequestInit = {}): Promise<Response> {
-  return fetch(`${API}${path}`, {
-    ...init,
-    headers: {
-      Authorization: `Bearer ${token}`,
-      Accept: 'application/vnd.github+json',
-      'X-GitHub-Api-Version': '2022-11-28',
-      'User-Agent': 'create-carapace',
-      ...(init.body ? { 'Content-Type': 'application/json' } : {}),
-      ...init.headers,
-    },
-  });
+/** True only if `gh` is both installed and authenticated — `gh auth status` exits non-zero for either failure, which is exactly the "fall back to manual" signal this needs. */
+export function isGhAvailable(): boolean {
+  try {
+    execFileSync('gh', ['auth', 'status'], { stdio: 'ignore' });
+    return true;
+  } catch {
+    return false;
+  }
 }
 
-async function generateFromTemplate(
-  token: string,
-  templateOwner: string,
-  templateRepo: string,
-  newOwner: string,
-  newName: string,
-  isPrivate: boolean,
-): Promise<GeneratedRepo> {
-  const res = await gh(token, `/repos/${templateOwner}/${templateRepo}/generate`, {
-    method: 'POST',
-    body: JSON.stringify({ owner: newOwner, name: newName, private: isPrivate, include_all_branches: false }),
-  });
-  if (!res.ok) {
-    throw new Error(
-      `generate ${templateOwner}/${templateRepo} -> ${newOwner}/${newName} failed: HTTP ${res.status} ${JSON.stringify(await res.json().catch(() => ({})))}`,
-    );
-  }
-  const body = (await res.json()) as { full_name: string; owner: { login: string }; name: string; default_branch: string };
-  return { fullName: body.full_name, owner: body.owner.login, name: body.name, defaultBranch: body.default_branch };
+export function getGhUsername(): string {
+  return execFileSync('gh', ['api', 'user', '--jq', '.login'], { encoding: 'utf8' }).trim();
 }
 
 /**
- * GitHub populates a generated repo's contents asynchronously — the
- * `generate` call can return before the default branch actually has
- * files in it. Polls a real file rather than a fixed sleep, so this only
- * waits as long as GitHub actually needs.
+ * Clones a template repo and re-roots its history — a fresh `git init` +
+ * one commit, not the template's own commit log, the same end result
+ * `POST .../generate` produced. `--depth 1` since the template's history
+ * is being discarded anyway, no reason to fetch it.
  */
-async function waitUntilReady(token: string, owner: string, name: string, probePath: string, timeoutMs = 20000): Promise<void> {
-  const start = Date.now();
-  while (Date.now() - start < timeoutMs) {
-    const res = await gh(token, `/repos/${owner}/${name}/contents/${probePath}`);
-    if (res.ok) return;
-    await new Promise((resolve) => setTimeout(resolve, 1000));
-  }
-  throw new Error(`timed out waiting for ${owner}/${name} to be ready (checked ${probePath})`);
+function cloneTemplateFresh(templateRepo: string, destDir: string): void {
+  execFileSync('git', ['clone', '--depth', '1', `https://github.com/${TEMPLATE_OWNER}/${templateRepo}.git`, destDir], {
+    stdio: 'inherit',
+  });
+  fs.rmSync(path.join(destDir, '.git'), { recursive: true, force: true });
+  execFileSync('git', ['init', '-b', 'main'], { cwd: destDir, stdio: 'inherit' });
 }
 
-async function updateContentRepoVars(token: string, appRepo: GeneratedRepo, contentRepo: GeneratedRepo): Promise<void> {
-  for (const path of WRANGLER_TOML_PATHS) {
-    const getRes = await gh(token, `/repos/${appRepo.owner}/${appRepo.name}/contents/${path}?ref=${appRepo.defaultBranch}`);
-    if (!getRes.ok) {
-      throw new Error(`fetching ${path} from the generated app repo failed: HTTP ${getRes.status}`);
-    }
-    const file = (await getRes.json()) as { content: string; sha: string };
-    const original = Buffer.from(file.content, 'base64').toString('utf8');
-    const updated = original
-      .replace(/CONTENT_REPO_OWNER = ".*"/, `CONTENT_REPO_OWNER = "${contentRepo.owner}"`)
-      .replace(/CONTENT_REPO_NAME = ".*"/, `CONTENT_REPO_NAME = "${contentRepo.name}"`);
-    if (updated === original) {
-      throw new Error(`${path}: CONTENT_REPO_OWNER/CONTENT_REPO_NAME pattern not found — has the template file's shape changed?`);
-    }
+function commitAll(dir: string, message: string): void {
+  execFileSync('git', ['add', '-A'], { cwd: dir, stdio: 'inherit' });
+  execFileSync('git', ['-c', 'user.email=create-carapace@localhost', '-c', 'user.name=create-carapace', 'commit', '-m', message], {
+    cwd: dir,
+    stdio: 'inherit',
+  });
+}
 
-    const putRes = await gh(token, `/repos/${appRepo.owner}/${appRepo.name}/contents/${path}`, {
-      method: 'PUT',
-      body: JSON.stringify({
-        message: `Point at generated content repo ${contentRepo.fullName}`,
-        content: Buffer.from(updated, 'utf8').toString('base64'),
-        sha: file.sha,
-        branch: appRepo.defaultBranch,
-      }),
-    });
-    if (!putRes.ok) {
-      throw new Error(`updating ${path} failed: HTTP ${putRes.status} ${JSON.stringify(await putRes.json().catch(() => ({})))}`);
+function updateContentRepoVars(appRepoDir: string, contentOwner: string, contentName: string): void {
+  for (const relPath of WRANGLER_TOML_PATHS) {
+    const filePath = path.join(appRepoDir, relPath);
+    const original = fs.readFileSync(filePath, 'utf8');
+    const ownerPattern = /CONTENT_REPO_OWNER = ".*"/;
+    const namePattern = /CONTENT_REPO_NAME = ".*"/;
+    if (!ownerPattern.test(original) || !namePattern.test(original)) {
+      throw new Error(`${relPath}: CONTENT_REPO_OWNER/CONTENT_REPO_NAME pattern not found — has the template file's shape changed?`);
     }
+    const updated = original
+      .replace(ownerPattern, `CONTENT_REPO_OWNER = "${contentOwner}"`)
+      .replace(namePattern, `CONTENT_REPO_NAME = "${contentName}"`);
+    fs.writeFileSync(filePath, updated);
   }
+}
+
+/**
+ * Rewrites every Worker's `name = "carapace-*"` to `name = "<projectName>-*"`
+ * — found as a real, serious bug 2026-07-23: this was never done at all,
+ * so every generated adopter repo's four Workers kept Carapace's own
+ * literal names (carapace-preview, carapace-scheduler, carapace-mcp-remote,
+ * carapace-image-upload). `wrangler secret put`/`wrangler deploy` target
+ * whatever `name` is in the config — completely independent of which
+ * GitHub repo or Cloudflare account is being worked from. On any account
+ * that already has a real Carapace deployment (exactly the case testing
+ * create-carapace from Carapace's own dev account), every Step 3 secret
+ * push and deploy was silently overwriting Carapace's actual live
+ * production Workers' secrets, not anything scoped to the new project.
+ * Confirmed live: carapace-preview's real GitHub App credentials got
+ * overwritten with a test project's during exactly this kind of run.
+ */
+function updateWorkerNames(appRepoDir: string, projectName: string): void {
+  for (const relPath of ALL_WRANGLER_TOML_PATHS) {
+    const filePath = path.join(appRepoDir, relPath);
+    const original = fs.readFileSync(filePath, 'utf8');
+    const pattern = /^name = "carapace-/m;
+    if (!pattern.test(original)) {
+      throw new Error(`${relPath}: no 'name = "carapace-..."' line found — has the template file's shape changed?`);
+    }
+    fs.writeFileSync(filePath, original.replace(pattern, `name = "${projectName}-`));
+  }
+}
+
+function createAndPushViaGh(owner: string, name: string, dir: string): void {
+  execFileSync('gh', ['repo', 'create', `${owner}/${name}`, '--public', '--source', dir, '--remote', 'origin', '--push'], {
+    cwd: dir,
+    stdio: 'inherit',
+  });
 }
 
 export async function generateAdopterRepos(
-  token: string,
   owner: string,
   projectName: string,
-  isPrivate: boolean,
+  workDir: string,
   onProgress: (message: string) => void = () => {},
 ): Promise<GeneratedRepoPair> {
   const contentRepoName = `${projectName}-content`;
   const appRepoName = projectName;
+  const contentRepoDir = path.join(workDir, contentRepoName);
+  const appRepoDir = path.join(workDir, appRepoName);
 
-  onProgress(`Generating content repo ${owner}/${contentRepoName}...`);
-  const contentRepo = await generateFromTemplate(token, TEMPLATE_OWNER, CONTENT_TEMPLATE, owner, contentRepoName, isPrivate);
+  onProgress(`Cloning the content template into ${contentRepoDir}...`);
+  cloneTemplateFresh(CONTENT_TEMPLATE, contentRepoDir);
+  commitAll(contentRepoDir, 'Initial commit from the Carapace content template');
 
-  onProgress(`Generating app repo ${owner}/${appRepoName}...`);
-  const appRepo = await generateFromTemplate(token, TEMPLATE_OWNER, APP_TEMPLATE, owner, appRepoName, isPrivate);
+  onProgress(`Cloning the app template into ${appRepoDir}...`);
+  cloneTemplateFresh(APP_TEMPLATE, appRepoDir);
+  updateContentRepoVars(appRepoDir, owner, contentRepoName);
+  updateWorkerNames(appRepoDir, projectName);
+  commitAll(appRepoDir, 'Initial commit from the Carapace template');
 
-  onProgress('Waiting for the generated app repo to be ready...');
-  await waitUntilReady(token, appRepo.owner, appRepo.name, WRANGLER_TOML_PATHS[0]);
+  onProgress(`Creating ${owner}/${contentRepoName} on GitHub and pushing (via gh, your existing session)...`);
+  createAndPushViaGh(owner, contentRepoName, contentRepoDir);
+  onProgress(`Creating ${owner}/${appRepoName} on GitHub and pushing (via gh, your existing session)...`);
+  createAndPushViaGh(owner, appRepoName, appRepoDir);
 
-  onProgress("Wiring the app repo's config to the generated content repo...");
-  await updateContentRepoVars(token, appRepo, contentRepo);
-
-  return { contentRepo, appRepo };
+  return {
+    contentRepo: { fullName: `${owner}/${contentRepoName}`, owner, name: contentRepoName, localDir: contentRepoDir },
+    appRepo: { fullName: `${owner}/${appRepoName}`, owner, name: appRepoName, localDir: appRepoDir },
+  };
 }

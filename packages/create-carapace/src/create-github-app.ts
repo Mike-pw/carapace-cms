@@ -1,6 +1,7 @@
 import http from 'node:http';
 import crypto from 'node:crypto';
-import { spawn } from 'node:child_process';
+import { openInBrowser } from './open-browser.ts';
+import { hyperlink } from './terminal-style.ts';
 
 /**
  * Ported from carapace's own scripts/create-github-app.ts (spec item 19
@@ -38,21 +39,6 @@ export interface GitHubAppCredentials {
   clientSecret: string;
   privateKeyPem: string;
   installationId: string;
-}
-
-/** Same best-effort, never-fatal pattern as the original — see that file's comment for why the 'error' listener is load bearing. */
-function openInBrowser(url: string): void {
-  try {
-    const [cmd, args] =
-      process.platform === 'darwin'
-        ? ['open', [url]]
-        : process.platform === 'win32'
-          ? ['cmd', ['/c', 'start', '""', url]]
-          : ['xdg-open', [url]];
-    spawn(cmd, args, { stdio: 'ignore', detached: true }).on('error', () => {}).unref();
-  } catch {
-    // Fall through silently — the printed URL is the real fallback.
-  }
 }
 
 function escapeAttr(value: string): string {
@@ -140,7 +126,8 @@ export function createGitHubApp(options: CreateGitHubAppOptions): Promise<GitHub
 </body></html>`);
 
           onProgress(`App created: ${app.slug} (id ${app.id})`);
-          onProgress(`Opening the install page — pick ONLY ${contentRepoFullName} (not "all repositories"): ${installUrl}`);
+          onProgress(`Opening the install page — pick ONLY ${contentRepoFullName} (not "all repositories"):`);
+          onProgress(`  ${hyperlink(installUrl)}`);
           openInBrowser(installUrl);
 
           // Stashed on the request handler's closure via a mutable
@@ -197,7 +184,8 @@ export function createGitHubApp(options: CreateGitHubAppOptions): Promise<GitHub
 
     server.listen(port, () => {
       const startUrl = `http://localhost:${port}/start`;
-      onProgress(`Opening the browser to create the GitHub App: ${startUrl}`);
+      onProgress('Opening the browser to create the GitHub App:');
+      onProgress(`  ${hyperlink(startUrl)}`);
       openInBrowser(startUrl);
     });
 
