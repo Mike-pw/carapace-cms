@@ -25,7 +25,17 @@
  * token, the same class of gap as the earlier `is_template` PATCH. The
  * real hosted install flow (spec item 19's `carapace-app`) gets this the
  * correct way, via per-adopter OAuth `repo` scope at sign-in; for local/
- * manual use, a classic PAT with `repo` scope works.
+ * manual use, a classic PAT with `repo` scope works — live-verified
+ * 2026-07-22, generated a real content+app repo pair and confirmed both
+ * populated correctly and wired together.
+ *
+ * `repo` scope is NOT enough to clean up a test run, worth knowing before
+ * reaching for this again: deleting a repo needs the separate
+ * `delete_repo` scope, which `repo` doesn't include — confirmed live via
+ * a real 403 ("Must have admin rights to Repository") even though `repo`
+ * was sufficient to create, read, and write the same repo seconds
+ * earlier. GitHub deliberately splits these two rights, presumably
+ * because delete is destructive and creation isn't.
  *
  * Usage:
  *   GITHUB_GENERATE_TOKEN=ghp_... node scripts/generate-adopter-repos.ts \
