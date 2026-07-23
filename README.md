@@ -98,13 +98,15 @@ nothing else in the server needs to change. See spec §5.6.
 
 ## Rendering
 
-No framework — `site/build.ts` reads posts via `lib/posts.ts` and renders
-them with plain TypeScript template functions (`site/templates/`) straight
-to static HTML in `dist/`. `node site/build.ts` runs directly via Node's
-built-in TypeScript support, same as the MCP server — there's still nothing
-to bundle server-side. `pnpm dev` rebuilds on change (`site/dev.ts`) and
-serves `dist/` with a small built-in static server (`site/dev-server.ts`);
-`pnpm start` serves an already-built `dist/` without rebuilding.
+No framework — `build.ts` (part of `@carapace/core`, spec item 18a — see
+below) reads posts via `posts.ts` and renders them with plain TypeScript
+template functions straight to static HTML in `dist/`, still nothing to
+bundle server-side. Your own `site/templates/*.ts` override the package's
+defaults by existing at that same path; nothing there means the package's
+own template runs instead. `pnpm build`/`pnpm dev`/`pnpm start` all run via
+the `carapace` CLI `@carapace/core` ships (same shape as `next build`/
+`next dev`) — `pnpm dev` rebuilds on change and serves `dist/`, `pnpm start`
+serves an already-built `dist/` without rebuilding.
 
 The one piece of real client-side JavaScript is site search (below) —
 everything else on a page (JSON-LD, Speculation Rules) is an inert data
