@@ -2,6 +2,7 @@ import http from 'node:http';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import { execFileSync } from 'node:child_process';
 import { spawn } from 'node:child_process';
 
 /**
@@ -16,7 +17,45 @@ import { spawn } from 'node:child_process';
  * that fails (headless/SSH/unsupported platform), the URL is still
  * printed to open by hand. Either way: click GitHub's "Create GitHub App"
  * confirm.
+ *
+ * Generalized 2026-07-22 (spec item 19, step 2) — this file itself is part
+ * of the `carapace` template, so it's copied verbatim into every adopter's
+ * generated app repo (spec item 19 step 1, `scripts/generate-adopter-repos.ts`).
+ * What used to be hardcoded to Carapace's own repo is now derived from the
+ * repo it's actually running in: the App's manifest `url` and `name` come
+ * from `git remote get-url origin` (this really is the adopter's own repo
+ * by the time they run this — they cloned their generated app repo to get
+ * here), and the target content repo comes from
+ * `workers/mcp-remote/wrangler.toml`'s own `CONTENT_REPO_OWNER`/
+ * `CONTENT_REPO_NAME` — already correctly wired to the adopter's generated
+ * content repo by step 1, so there's nothing left to ask for.
  */
+
+/** Parses a GitHub remote URL (https or ssh form) into "owner/repo". */
+function originOwnerRepo(): string {
+  const url = execFileSync('git', ['remote', 'get-url', 'origin'], { encoding: 'utf8' }).trim();
+  const match = url.match(/github\.com[:/]([^/]+)\/([^/.]+?)(?:\.git)?$/);
+  if (!match) {
+    throw new Error(`Could not parse a GitHub owner/repo from git remote "origin" (${url}). Run this from a real clone of your generated app repo.`);
+  }
+  return `${match[1]}/${match[2]}`;
+}
+
+/**
+ * Reads the content repo this app instance is actually wired to, straight
+ * from the same file spec item 19 step 1 already wrote it into — one real
+ * source of truth, not a second value that could drift from it.
+ */
+function targetRepoFromWranglerToml(): string {
+  const tomlPath = path.join(process.cwd(), 'workers', 'mcp-remote', 'wrangler.toml');
+  const toml = fs.readFileSync(tomlPath, 'utf8');
+  const owner = toml.match(/CONTENT_REPO_OWNER = "(.*)"/)?.[1];
+  const name = toml.match(/CONTENT_REPO_NAME = "(.*)"/)?.[1];
+  if (!owner || !name) {
+    throw new Error(`Could not find CONTENT_REPO_OWNER/CONTENT_REPO_NAME in ${tomlPath}.`);
+  }
+  return `${owner}/${name}`;
+}
 
 /**
  * Best-effort — a failure here just means falling back to the printed URL,
@@ -41,20 +80,25 @@ function openInBrowser(url: string): void {
 }
 
 const PORT = Number(process.env.PORT) || 4000;
-// Defaults to the real content repo this app instance is configured for
-// (matches workers/mcp-remote/wrangler.toml's CONTENT_REPO_OWNER/NAME).
-// Deliberately its own var, not GITHUB_SPIKE_REPO — that one's still live
-// in .env.local from the original disposable-repo validation run and is
-// still read by scripts/spike-github-api.ts and the *.realtest.ts files;
-// reusing it here would have silently pointed a "real" run at the spike
-// repo again. Set GITHUB_APP_TARGET_REPO to override for a one-off test.
-const TARGET_REPO = process.env.GITHUB_APP_TARGET_REPO ?? 'Mike-pw/carapace-content';
+// The real content repo this app instance is configured for, read straight
+// from workers/mcp-remote/wrangler.toml (see targetRepoFromWranglerToml's
+// own comment) — correct for any adopter automatically, not just Carapace's
+// own setup. Deliberately overridable, not replaced, by GITHUB_APP_TARGET_REPO
+// (not GITHUB_SPIKE_REPO — that one's still live in .env.local from the
+// original disposable-repo validation run and is still read by
+// scripts/spike-github-api.ts and the *.realtest.ts files; reusing it here
+// would have silently pointed a "real" run at the spike repo again).
+const TARGET_REPO = process.env.GITHUB_APP_TARGET_REPO ?? targetRepoFromWranglerToml();
+const APP_REPO = originOwnerRepo();
 const STATE = crypto.randomBytes(16).toString('hex');
 const RUN_ID = Date.now().toString(36);
 
 const manifest = {
-  name: `Carapace ${RUN_ID}`, // App names are globally unique on GitHub — the suffix avoids a collision
-  url: 'https://github.com/Mike-pw/carapace',
+  // App names are globally unique on GitHub — the repo name plus the
+  // run-id suffix avoids a collision both across adopters and across
+  // repeated runs of your own.
+  name: `${APP_REPO.split('/')[1]} ${RUN_ID}`,
+  url: `https://github.com/${APP_REPO}`,
   redirect_url: `http://localhost:${PORT}/callback`,
   // GitHub redirects here after install/update with ?installation_id=&
   // setup_action=&state= — lets the script capture the installation id
