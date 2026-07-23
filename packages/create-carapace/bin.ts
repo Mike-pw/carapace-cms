@@ -183,6 +183,12 @@ fully provisioned Cloudflare deployment.
     owner,
     githubApp: { appId: githubApp.appId, privateKeyPem: githubApp.privateKeyPem, installationId: githubApp.installationId },
     cloudflareApiToken,
+    // Unlike the standalone scripts/provision-cloudflare.ts (a re-runnable
+    // dev tool that deliberately defaults to not touching already-live
+    // Workers), this is a one-shot fresh-adopter run — nothing is live yet
+    // to protect, and the spec's own "done when" bar is a *deployed*
+    // instance, not just provisioned resources.
+    deploy: true,
     onProgress: (msg) => console.log(`  ${msg}`),
   });
 
