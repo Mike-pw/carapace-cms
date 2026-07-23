@@ -65,7 +65,7 @@ import { execFileSync } from 'node:child_process';
  * API error.
  *
  * Usage: node --env-file-if-exists=.env.local scripts/provision-cloudflare.ts \
- *   [--bucket-name <name>] [--name <name> --owner <owner> [--project-name <override>]] [--deploy]
+ *   [--bucket-name <name>] [--project-name <name> --owner <owner> [--pages-project-name <override>]] [--deploy]
  */
 
 const SCOPES = ['account:read', 'user:read', 'workers:write', 'workers_kv:write', 'workers_scripts:write', 'pages:write'];
@@ -334,29 +334,32 @@ async function main(): Promise<void> {
   pushSecret('UPLOAD_SECRET', ensureGenerated('UPLOAD_SECRET'), IMAGE_UPLOAD_WRANGLER_TOML);
 
   // Same enforced naming as generate-adopter-repos.ts (2026-07-23) — the
-  // app repo is always just `--name`, so that's the Pages project name
-  // and the repo to link by default too. --project-name stays available
-  // to override only if Cloudflare's own project-name rules ever reject
-  // the plain repo name (e.g. a collision).
-  const { name, owner } = flags;
-  const projectName = flags['project-name'] ?? name;
-  if (name && owner) {
-    console.log(`\nCreating Pages project "${projectName}" for ${owner}/${name}...`);
+  // app repo is always just `--project-name`, so that's the Pages project
+  // name and the repo to link by default too. --pages-project-name stays
+  // available to override only if Cloudflare's own project-name rules
+  // ever reject the plain repo name (e.g. a collision) — a different flag
+  // from --project-name itself, not a synonym, so there's no ambiguity
+  // between "the adopter's overall project name" and "what this one
+  // Pages project happens to be called."
+  const { 'project-name': projectName, owner } = flags;
+  const pagesProjectName = flags['pages-project-name'] ?? projectName;
+  if (projectName && owner) {
+    console.log(`\nCreating Pages project "${pagesProjectName}" for ${owner}/${projectName}...`);
     const oauthToken = getWranglerOAuthToken();
     const accountId = await getAccountId(oauthToken);
-    const result = await createPagesProject(oauthToken, accountId, projectName, owner, name);
+    const result = await createPagesProject(oauthToken, accountId, pagesProjectName, owner, projectName);
     if (result.created) {
       console.log(`Created: ${result.url}`);
     } else {
       console.log(
-        `\nCouldn't create the Pages project — ${owner}/${name} hasn't been granted to Cloudflare's "Workers & Pages" GitHub App yet.\n` +
+        `\nCouldn't create the Pages project — ${owner}/${projectName} hasn't been granted to Cloudflare's "Workers & Pages" GitHub App yet.\n` +
           `Fix: dash.cloudflare.com → Workers & Pages → your account → Settings → Connections → manage the GitHub connection\n` +
-          `and either add ${name} to the selected repositories, or switch it to "All repositories" so every future\n` +
+          `and either add ${projectName} to the selected repositories, or switch it to "All repositories" so every future\n` +
           `generated site works automatically without repeating this step.`,
       );
     }
   } else {
-    console.log('\n--name/--owner not given — skipping Pages project creation for this run.');
+    console.log('\n--project-name/--owner not given — skipping Pages project creation for this run.');
   }
 
   if (shouldDeploy) {

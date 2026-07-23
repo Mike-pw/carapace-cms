@@ -37,15 +37,17 @@
  * earlier. GitHub deliberately splits these two rights, presumably
  * because delete is destructive and creation isn't.
  *
- * Naming is enforced, not asked for twice (2026-07-23) — the content repo
- * is always `<name>-content`, the app repo is always `<name>`. One input
- * instead of two means the rest of the flow can always predict both repo
- * names from the single name an adopter typed, rather than tracking two
- * independently-chosen strings through every later step.
+ * Naming is enforced, not asked for twice (2026-07-23) — an adopter picks
+ * one project name, and everything else is a fixed convention built from
+ * it: the app repo is `<project-name>`, the content repo is
+ * `<project-name>-content`. One input instead of two means the rest of
+ * the flow can always predict both repo names from that single project
+ * name, rather than tracking two independently-chosen strings through
+ * every later step.
  *
  * Usage:
  *   GITHUB_GENERATE_TOKEN=ghp_... node scripts/generate-adopter-repos.ts \
- *     --owner some-github-username --name my-blog [--private]
+ *     --owner some-github-username --project-name my-blog [--private]
  */
 
 const API = 'https://api.github.com';
@@ -150,7 +152,7 @@ async function updateContentRepoVars(token: string, appRepo: GeneratedRepo, cont
   }
 }
 
-function parseArgs(argv: string[]): { owner: string; name: string; isPrivate: boolean } {
+function parseArgs(argv: string[]): { owner: string; projectName: string; isPrivate: boolean } {
   const flags: Record<string, string> = {};
   let isPrivate = false;
   for (let i = 0; i < argv.length; i++) {
@@ -163,12 +165,12 @@ function parseArgs(argv: string[]): { owner: string; name: string; isPrivate: bo
       i++;
     }
   }
-  const { owner, name } = flags;
-  if (!owner || !name) {
-    console.error('Usage: GITHUB_GENERATE_TOKEN=... node scripts/generate-adopter-repos.ts --owner <owner> --name <name> [--private]');
+  const { owner, 'project-name': projectName } = flags;
+  if (!owner || !projectName) {
+    console.error('Usage: GITHUB_GENERATE_TOKEN=... node scripts/generate-adopter-repos.ts --owner <owner> --project-name <name> [--private]');
     process.exit(1);
   }
-  return { owner, name, isPrivate };
+  return { owner, projectName, isPrivate };
 }
 
 async function main(): Promise<void> {
@@ -179,9 +181,9 @@ async function main(): Promise<void> {
     );
     process.exit(1);
   }
-  const { owner, name, isPrivate } = parseArgs(process.argv.slice(2));
-  const contentRepoName = `${name}-content`;
-  const appRepoName = name;
+  const { owner, projectName, isPrivate } = parseArgs(process.argv.slice(2));
+  const contentRepoName = `${projectName}-content`;
+  const appRepoName = projectName;
 
   console.log(`Generating content repo ${owner}/${contentRepoName} from ${TEMPLATE_OWNER}/${CONTENT_TEMPLATE}...`);
   const contentRepo = await generateFromTemplate(token, TEMPLATE_OWNER, CONTENT_TEMPLATE, owner, contentRepoName, isPrivate);
