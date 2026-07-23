@@ -28,6 +28,22 @@ const PLACEHOLDER_FAQS = [
     question: 'How do edits get published?',
     answer: 'An author (human or AI agent) calls MCP tools to create or edit content, which commits directly to the content repository. Publishing merges the change and triggers a rebuild.',
   },
+  {
+    question: 'Why does the setup process need access to my GitHub account?',
+    answer: `A single GitHub App is installed with write access to your content repository only — never the app repository your site's own code lives in. It's what lets edits (yours or an AI agent's) get committed and published, and it's the same credential that proves who you are when you sign in — it doesn't do anything with your GitHub account beyond those two things.`,
+  },
+  {
+    question: 'Why does setup need access to my Cloudflare account?',
+    answer: 'To create the handful of resources your site actually runs on — a KV namespace for sign-in sessions, the secrets your Workers need, and the deployments themselves. The access requested is scoped to exactly those things (account info, Workers, KV, and Pages), not blanket control over your whole Cloudflare account.',
+  },
+  {
+    question: 'Why do I need to connect Cloudflare to GitHub separately?',
+    answer: `That's a one-time step in Cloudflare's own dashboard, not something ${SITE_NAME} can do on your behalf — it's what lets Cloudflare pull your app repository and rebuild your site automatically every time something is published.`,
+  },
+  {
+    question: "Why do I have to add the connector to Claude's settings myself?",
+    answer: "Registering an MCP connector happens in Claude's own settings, not on any external site — there's no way for a setup flow to do that step for you. Everything before it is designed to get you to that one paste-and-click moment with nothing else left to configure.",
+  },
 ];
 
 export function renderAbout(canonicalUrl: string): RenderedAbout {
