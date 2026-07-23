@@ -37,10 +37,15 @@
  * earlier. GitHub deliberately splits these two rights, presumably
  * because delete is destructive and creation isn't.
  *
+ * Naming is enforced, not asked for twice (2026-07-23) — the content repo
+ * is always `<name>-content`, the app repo is always `<name>`. One input
+ * instead of two means the rest of the flow can always predict both repo
+ * names from the single name an adopter typed, rather than tracking two
+ * independently-chosen strings through every later step.
+ *
  * Usage:
  *   GITHUB_GENERATE_TOKEN=ghp_... node scripts/generate-adopter-repos.ts \
- *     --owner some-github-username --content-repo my-blog-content \
- *     --app-repo my-blog [--private]
+ *     --owner some-github-username --name my-blog [--private]
  */
 
 const API = 'https://api.github.com';
@@ -145,7 +150,7 @@ async function updateContentRepoVars(token: string, appRepo: GeneratedRepo, cont
   }
 }
 
-function parseArgs(argv: string[]): { owner: string; contentRepo: string; appRepo: string; isPrivate: boolean } {
+function parseArgs(argv: string[]): { owner: string; name: string; isPrivate: boolean } {
   const flags: Record<string, string> = {};
   let isPrivate = false;
   for (let i = 0; i < argv.length; i++) {
@@ -158,14 +163,12 @@ function parseArgs(argv: string[]): { owner: string; contentRepo: string; appRep
       i++;
     }
   }
-  const { owner, 'content-repo': contentRepo, 'app-repo': appRepo } = flags;
-  if (!owner || !contentRepo || !appRepo) {
-    console.error(
-      'Usage: GITHUB_GENERATE_TOKEN=... node scripts/generate-adopter-repos.ts --owner <owner> --content-repo <name> --app-repo <name> [--private]',
-    );
+  const { owner, name } = flags;
+  if (!owner || !name) {
+    console.error('Usage: GITHUB_GENERATE_TOKEN=... node scripts/generate-adopter-repos.ts --owner <owner> --name <name> [--private]');
     process.exit(1);
   }
-  return { owner, contentRepo, appRepo, isPrivate };
+  return { owner, name, isPrivate };
 }
 
 async function main(): Promise<void> {
@@ -176,7 +179,9 @@ async function main(): Promise<void> {
     );
     process.exit(1);
   }
-  const { owner, contentRepo: contentRepoName, appRepo: appRepoName, isPrivate } = parseArgs(process.argv.slice(2));
+  const { owner, name, isPrivate } = parseArgs(process.argv.slice(2));
+  const contentRepoName = `${name}-content`;
+  const appRepoName = name;
 
   console.log(`Generating content repo ${owner}/${contentRepoName} from ${TEMPLATE_OWNER}/${CONTENT_TEMPLATE}...`);
   const contentRepo = await generateFromTemplate(token, TEMPLATE_OWNER, CONTENT_TEMPLATE, owner, contentRepoName, isPrivate);
