@@ -105,6 +105,19 @@ const manifest = {
   // directly instead of needing a separate find-github-app-installation.ts
   // run afterward. Real GitHub App manifest field, not a guess.
   setup_url: `http://localhost:${PORT}/installed`,
+  // This App now also serves as the OAuth identity provider for the
+  // deployed connector (github-handler.ts, spec item 19) — GitHub Apps
+  // validate their OAuth callback URL strictly, unlike redirect_url
+  // above (a one-time thing used only during this creation flow).
+  // GITHUB_APP_CALLBACK_URL is the deployed Worker's own
+  // `https://<worker>.<subdomain>.workers.dev/callback` — only knowable
+  // once a Cloudflare *.workers.dev subdomain exists, so this is genuinely
+  // optional here: set it when that's already known (this repo's own
+  // real setup can, since its Worker's already deployed at a stable
+  // name), omit it otherwise and add the Callback URL by hand once,
+  // in the App's own settings — one manual step instead of an entire
+  // second App, either way.
+  ...(process.env.GITHUB_APP_CALLBACK_URL ? { callback_urls: [process.env.GITHUB_APP_CALLBACK_URL] } : {}),
   public: false,
   // pull_requests: write is required, not optional — content-ops-remote.ts's
   // publish()/submitForReview() open and merge real pull requests as the

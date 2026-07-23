@@ -48,20 +48,22 @@ enabled = true
 # (add --dry-run first to see exactly what's still missing). That script
 # generates STATE_SIGNING_KEY/SETUP_SECRET itself and reads the GitHub App
 # values scripts/create-github-app.ts + scripts/find-github-app-installation.ts
-# already wrote to .env.local — the only genuinely manual piece left is the
-# plain GitHub OAuth App below, since GitHub has no API for creating one
-# (unlike the GitHub App's manifest flow). To do that by hand instead:
-# github.com/settings/developers > New OAuth App >
-#   Application name:          Carapace CMS
-#   Homepage URL:              https://carapace-cms.com
-#   Application description:   Sign-in for the Carapace content editing connector.
-#   Authorization callback URL: https://carapace-mcp-remote.mknoel88.workers.dev/callback
-#   Enable Device Flow:        leave unchecked — unused by this server's flow
-# then run the setup script above with GITHUB_OAUTH_CLIENT_ID/SECRET in
-# .env.local to push everything else alongside it.
+# already wrote to .env.local — including GITHUB_APP_CLIENT_ID/SECRET,
+# which now double as the OAuth sign-in identity provider too (spec item
+# 19, 2026-07-23 — confirmed live, the App's own client_id/secret drive
+# the exact same authorize/token flow a separate plain OAuth App would
+# have). No separate OAuth App to create by hand anymore — the one real
+# manual piece left is making sure this App has a Callback URL configured
+# (GitHub Apps validate this strictly): App settings > "Identifying and
+# authorizing users" > Callback URL >
+#   https://carapace-mcp-remote.mknoel88.workers.dev/callback
+# scripts/create-github-app.ts sets this automatically via the manifest's
+# callback_urls field when GITHUB_APP_CALLBACK_URL is set ahead of App
+# creation — this App predates that, hence the one-time manual add.
 #
 # What each secret is, for reference:
-#   GITHUB_OAUTH_CLIENT_ID / GITHUB_OAUTH_CLIENT_SECRET — the plain OAuth App above.
+#   GITHUB_APP_CLIENT_ID / GITHUB_APP_CLIENT_SECRET — the GitHub App's own
+#     OAuth credentials, doubling as sign-in identity (see above).
 #   STATE_SIGNING_KEY — HMAC-signs the OAuth state round-tripped through GitHub.
 #   GITHUB_APP_ID / GITHUB_APP_PRIVATE_KEY / GITHUB_APP_INSTALLATION_ID — the
 #     GitHub App that actually writes to the content repo (lib/github-app-auth.ts).

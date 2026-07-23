@@ -5,11 +5,28 @@ import { roleFromGitHubPermission } from '../../lib/roles.ts';
 
 /**
  * GitHub as the upstream identity provider (spec §7) — an author signs in
- * with the same GitHub account that already governs the content repo. This
- * is deliberately a *separate* credential from the GitHub App used for the
- * actual content-repo writes (lib/github-app-auth.ts): this one only ever
- * proves "who is this person," via a plain GitHub OAuth App with
- * `read:user` scope — it never touches repo contents.
+ * with the same GitHub account that already governs the content repo.
+ *
+ * Uses the *same* GitHub App that governs actual content-repo writes
+ * (lib/github-app-auth.ts) as the OAuth identity provider too — not a
+ * separate plain OAuth App, as earlier versions of this file did. GitHub
+ * Apps support the identical `github.com/login/oauth/authorize` +
+ * `github.com/login/oauth/access_token` flow a plain OAuth App uses, via
+ * the App's own client_id/client_secret (confirmed live 2026-07-23, not
+ * assumed from docs alone — a real end-to-end test against this
+ * project's own App). This eliminates an entire manual setup step (spec
+ * item 19 used to call plain-OAuth-App creation "the one step with no
+ * automation ceiling to raise" — that's no longer true). Reusing the
+ * credential doesn't widen what this flow can do: the resulting user
+ * access token is still only ever used for identity (the `GET /user`
+ * call below), never for repo access — that's still exclusively the
+ * App's separate *installation* token (lib/github-app-auth.ts), a
+ * structurally different credential from the one this file obtains.
+ * Requires the App to have a Callback URL configured (GitHub Apps
+ * validate this strictly, unlike the manifest's one-time redirect_url) —
+ * scripts/create-github-app.ts sets this automatically via the
+ * manifest's `callback_urls` field when the Worker's URL is known ahead
+ * of time, falls back to a one-time manual dashboard step otherwise.
  *
  * State handling: rather than a cookie (which needs its own domain/
  * SameSite reasoning across the redirect chain through github.com and
@@ -21,10 +38,11 @@ import { roleFromGitHubPermission } from '../../lib/roles.ts';
  * Spec item 18, shipped 2026-07-22: /callback now rejects a real
  * non-collaborator (or anyone below write access) with a clean 403,
  * right here — the fix the comment above used to describe as "not yet
- * built." The check needs the GitHub App's installation token, not this
- * OAuth App's own `read:user`-scoped one (that token can't answer "is
- * this person a collaborator on the content repo" — a different
- * credential, a different question), which is exactly why this was
+ * built." The check needs the GitHub App's *installation* token, not the
+ * `read:user`-scoped user access token this file itself obtains (that
+ * token can't answer "is this person a collaborator on the content
+ * repo" — a different credential, a different question, even though
+ * both now come from the same App), which is exactly why this was
  * deliberately deferred until role-derivation itself (lib/roles.ts) was
  * designed properly rather than bolted on with the wrong token. This is
  * the fail-fast half; index.ts::mcpApiHandler does the same resolution
@@ -35,8 +53,8 @@ import { roleFromGitHubPermission } from '../../lib/roles.ts';
 
 export interface Env {
   OAUTH_PROVIDER: OAuthHelpers;
-  GITHUB_OAUTH_CLIENT_ID: string;
-  GITHUB_OAUTH_CLIENT_SECRET: string;
+  GITHUB_APP_CLIENT_ID: string;
+  GITHUB_APP_CLIENT_SECRET: string;
   /** HMAC key for signing the round-tripped state blob — a Worker secret, not the GitHub App's own key. */
   STATE_SIGNING_KEY: string;
   /** Gates the one-time /setup-client bootstrap route below — set as a Worker secret, safe to rotate/remove once the pre-registered client has been created. */
@@ -200,7 +218,7 @@ async function handle(request: Request, env: Env): Promise<Response> {
       const state = await signState(authRequest, key);
 
       const githubAuthorizeUrl = new URL('https://github.com/login/oauth/authorize');
-      githubAuthorizeUrl.searchParams.set('client_id', env.GITHUB_OAUTH_CLIENT_ID);
+      githubAuthorizeUrl.searchParams.set('client_id', env.GITHUB_APP_CLIENT_ID);
       githubAuthorizeUrl.searchParams.set('redirect_uri', `${url.origin}/callback`);
       githubAuthorizeUrl.searchParams.set('scope', 'read:user');
       githubAuthorizeUrl.searchParams.set('state', state);
@@ -223,8 +241,8 @@ async function handle(request: Request, env: Env): Promise<Response> {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'User-Agent': 'carapace-mcp-remote' },
         body: JSON.stringify({
-          client_id: env.GITHUB_OAUTH_CLIENT_ID,
-          client_secret: env.GITHUB_OAUTH_CLIENT_SECRET,
+          client_id: env.GITHUB_APP_CLIENT_ID,
+          client_secret: env.GITHUB_APP_CLIENT_SECRET,
           code,
           redirect_uri: `${url.origin}/callback`,
         }),

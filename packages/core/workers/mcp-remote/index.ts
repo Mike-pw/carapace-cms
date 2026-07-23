@@ -39,8 +39,11 @@ export interface Env {
   // a single Env type, not one per handler).
   OAUTH_PROVIDER: import('@cloudflare/workers-oauth-provider').OAuthHelpers;
   OAUTH_KV: KVNamespace;
-  GITHUB_OAUTH_CLIENT_ID: string;
-  GITHUB_OAUTH_CLIENT_SECRET: string;
+  // The GitHub App's own client_id/secret, doubling as the OAuth identity
+  // provider — see github-handler.ts's own header comment for the full
+  // reasoning (no separate plain OAuth App anymore, spec item 19).
+  GITHUB_APP_CLIENT_ID: string;
+  GITHUB_APP_CLIENT_SECRET: string;
   STATE_SIGNING_KEY: string;
   SETUP_SECRET?: string;
   GITHUB_APP_ID: string;
