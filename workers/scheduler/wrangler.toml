@@ -15,10 +15,13 @@ compatibility_date = "2026-07-18"
 crons = ["0 * * * *"]
 
 # Non-secret vars. Secrets (set via `wrangler secret put <NAME> --config
-# workers/scheduler/wrangler.toml`, never committed): GITHUB_TOKEN (same
-# read-only content-repo PAT the Preview Worker uses — one credential, two
-# Workers), CLOUDFLARE_API_TOKEN (the same Pages:Read token deploy_status
-# uses), CLOUDFLARE_DEPLOY_HOOK_URL (same value as .env.local's).
+# workers/scheduler/wrangler.toml`, never committed): GITHUB_APP_ID /
+# GITHUB_APP_PRIVATE_KEY / GITHUB_APP_INSTALLATION_ID (the same GitHub
+# App workers/mcp-remote/ and workers/preview/ use — one credential
+# reused, not a separate GITHUB_TOKEN PAT anymore, spec item 19,
+# 2026-07-23), CLOUDFLARE_API_TOKEN (the same Pages:Read token
+# deploy_status uses), CLOUDFLARE_DEPLOY_HOOK_URL (same value as
+# .env.local's).
 [vars]
 CONTENT_REPO_OWNER = "Mike-pw"
 CONTENT_REPO_NAME = "carapace-content"

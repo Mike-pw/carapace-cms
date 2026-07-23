@@ -3,11 +3,12 @@ main = "workers/preview/index.ts"
 compatibility_date = "2026-07-18"
 
 # Non-secret — identifies which repo/branch-pattern to read, no credential
-# involved. GITHUB_TOKEN (the actual credential, a read-only fine-grained
-# PAT scoped to just this repo) is deliberately NOT here — wrangler.toml
-# is committed to git. Set it via `wrangler secret put GITHUB_TOKEN`
-# instead, Workers' own secret store, separate from both this file and
-# Cloudflare Pages' env vars.
+# involved. The actual credential is a fresh installation token minted
+# per request from the GitHub App (GITHUB_APP_ID/PRIVATE_KEY/
+# INSTALLATION_ID — the same App workers/mcp-remote/ uses, spec item 19,
+# 2026-07-23; this Worker no longer has its own separate GITHUB_TOKEN PAT).
+# Set via `wrangler secret put <NAME>`, Workers' own secret store,
+# separate from both this file and Cloudflare Pages' env vars.
 [vars]
 CONTENT_REPO_OWNER = "Mike-pw"
 CONTENT_REPO_NAME = "carapace-content"

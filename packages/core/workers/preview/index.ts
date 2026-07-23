@@ -1,4 +1,5 @@
 import { getDraftPost, getDraftImage, DraftNotFoundError, type DraftFetchConfig } from './content.ts';
+import { getInstallationToken } from '../../lib/github-app-auth.ts';
 import type { renderPost as RenderPost } from '../../site/templates/post.default.ts';
 import type { renderDocsPage as RenderDocsPage } from '../../site/templates/docs.default.ts';
 
@@ -34,11 +35,20 @@ import type { renderDocsPage as RenderDocsPage } from '../../site/templates/docs
  * element), not a working video. Real, not yet solved: a lightweight
  * regex-based transform (no jsdom) is the same shape of fix a
  * Worker-compatible image path would eventually need too.
+ *
+ * Reads content via the GitHub App's own installation token (minted
+ * fresh per request via lib/github-app-auth.ts), not a separate static
+ * GITHUB_TOKEN PAT — spec item 19, 2026-07-23, same simplification as
+ * github-handler.ts's OAuth-identity reuse: one fewer manually-created
+ * GitHub credential, no change in what this Worker can actually do,
+ * since it already only ever reads.
  */
 const IMAGE_FILENAME_PATTERN = /^[a-z0-9][a-z0-9._-]*\.(png|jpe?g|webp)$/;
 
 export interface Env {
-  GITHUB_TOKEN: string;
+  GITHUB_APP_ID: string;
+  GITHUB_APP_PRIVATE_KEY: string;
+  GITHUB_APP_INSTALLATION_ID: string;
   CONTENT_REPO_OWNER: string;
   CONTENT_REPO_NAME: string;
   /** Production origin, e.g. "https://carapace-cms.com" — see LayoutOptions.assetBaseUrl for why this Worker loads production's real assets instead of bundling its own copy. */
@@ -73,14 +83,19 @@ export function createPreviewHandler(deps: PreviewHandlerDeps) {
       }
       const [, collection, slug, filename] = parts;
 
-      const config: DraftFetchConfig = {
-        owner: env.CONTENT_REPO_OWNER,
-        repo: env.CONTENT_REPO_NAME,
-        token: env.GITHUB_TOKEN,
-      };
       const branch = draftBranchName(collection, slug);
 
       try {
+        const { token } = await getInstallationToken(
+          env.GITHUB_APP_ID,
+          env.GITHUB_APP_PRIVATE_KEY,
+          Number(env.GITHUB_APP_INSTALLATION_ID),
+        );
+        const config: DraftFetchConfig = {
+          owner: env.CONTENT_REPO_OWNER,
+          repo: env.CONTENT_REPO_NAME,
+          token,
+        };
         if (filename) {
           if (!IMAGE_FILENAME_PATTERN.test(filename)) {
             return new Response('Not found', { status: 404 });
