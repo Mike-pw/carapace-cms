@@ -50,15 +50,49 @@ import { execFileSync } from 'node:child_process';
 const DRY_RUN = process.argv.includes('--dry-run');
 const WRANGLER_CONFIG = 'workers/mcp-remote/wrangler.toml';
 const ENV_LOCAL = path.join(process.cwd(), '.env.local');
-// Still hardcoded to Carapace's own deployed Worker — spec item 19 step 4
-// (Cloudflare provisioning via `wrangler login`) is only partially built,
-// and an adopter's own *.workers.dev subdomain only exists once it runs.
-// Generalizing this means threading real Cloudflare account info in, not
-// guessed at now.
-const WORKER_URL = 'carapace-mcp-remote.mknoel88.workers.dev';
 
 function randomHex(bytes: number): string {
   return crypto.randomBytes(bytes).toString('hex');
+}
+
+function getWorkerName(): string {
+  const toml = fs.readFileSync(WRANGLER_CONFIG, 'utf8');
+  const match = toml.match(/^name = "([^"]+)"/m);
+  if (!match) throw new Error(`Could not find a 'name = "..."' line in ${WRANGLER_CONFIG}`);
+  return match[1];
+}
+
+/**
+ * Was hardcoded to Carapace's own real deployed Worker
+ * (carapace-mcp-remote.mknoel88.workers.dev) — a real bug, found live
+ * 2026-07-24 while testing create-carapace's generated my-blog project:
+ * this script ships as part of the app template, so every generated
+ * project printed a curl command pointing at Carapace's own production
+ * Worker instead of its own. Reads wrangler's own stored OAuth session
+ * (same trick provision-cloudflare.ts's getWranglerOAuthToken uses) to
+ * ask Cloudflare directly for the account's real workers.dev subdomain,
+ * rather than guessing or hardcoding it.
+ */
+function getWranglerOAuthToken(): string {
+  const configPath = path.join(process.env.HOME ?? '', 'Library', 'Preferences', '.wrangler', 'config', 'default.toml');
+  const toml = fs.readFileSync(configPath, 'utf8');
+  const match = toml.match(/^oauth_token = "([^"]+)"/m);
+  if (!match) throw new Error(`Could not find oauth_token in ${configPath} — run wrangler login first.`);
+  return match[1];
+}
+
+async function cloudflareApi(token: string, apiPath: string): Promise<unknown> {
+  const res = await fetch(`https://api.cloudflare.com/client/v4${apiPath}`, { headers: { Authorization: `Bearer ${token}` } });
+  const body = (await res.json()) as { success: boolean; result: unknown; errors: unknown };
+  if (!body.success) throw new Error(`Cloudflare API error for ${apiPath}: ${JSON.stringify(body.errors)}`);
+  return body.result;
+}
+
+async function getWorkerUrl(): Promise<string> {
+  const token = getWranglerOAuthToken();
+  const accounts = (await cloudflareApi(token, '/accounts')) as { id: string }[];
+  const { subdomain } = (await cloudflareApi(token, `/accounts/${accounts[0].id}/workers/subdomain`)) as { subdomain: string };
+  return `${getWorkerName()}.${subdomain}.workers.dev`;
 }
 
 function appendEnvLocal(name: string, value: string): void {
@@ -137,14 +171,15 @@ async function main() {
     console.log('CLOUDFLARE_DEPLOY_HOOK_URL not set in .env.local — skipping (publish() will work, just won\'t trigger a rebuild).');
   }
 
-  console.log(DRY_RUN ? '\n[dry-run] Nothing was actually pushed.' : '\nAll secrets pushed to the carapace-mcp-remote Worker.');
+  console.log(DRY_RUN ? '\n[dry-run] Nothing was actually pushed.' : `\nAll secrets pushed to the ${getWorkerName()} Worker.`);
   if (!DRY_RUN) {
     // The exact resolved value, not a $VAR placeholder someone might
     // paste literally — that exact mistake already happened once with an
     // earlier hand-written version of this instruction.
+    const workerUrl = await getWorkerUrl();
     console.log('\nNext: POST to /setup-client to get the real, one-time client credentials for Claude:\n');
     console.log(
-      `  curl -X POST https://${WORKER_URL}/setup-client -H "Authorization: Bearer ${setupSecret}" -d "https://claude.ai/api/mcp/auth_callback"\n`,
+      `  curl -X POST https://${workerUrl}/setup-client -H "Authorization: Bearer ${setupSecret}" -d "https://claude.ai/api/mcp/auth_callback"\n`,
     );
     console.log('Re-running this is safe (returns the existing client instead of creating a duplicate) — see that route\'s own comments for why.');
   }

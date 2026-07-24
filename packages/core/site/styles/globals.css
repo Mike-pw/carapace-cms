@@ -1,5 +1,5 @@
 /**
- * The --color-*/--callout-*/--content-width custom properties used to be
+ * The --color-*, --callout-*, and --content-width custom properties used to be
  * hand-written here directly. As of spec §10 item 12 (the `tokens`
  * collection, Style tier), they're generated at build time instead —
  * site/build.ts::writeTokensCss reads tokens/tokens.json from the content
