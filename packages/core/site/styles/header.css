@@ -6,7 +6,7 @@
    identical "no repeated .site-header prefix" ergonomics with none of that
    risk — it's been broadly supported for longer. */
 .site-header {
-  max-width: var(--content-width);
+  max-width: var(--wide-content-width);
   margin: 0 auto;
   padding: 2.5rem 1rem 0;
   display: flex;
@@ -53,7 +53,31 @@
 
   .site-search {
     position: relative;
-    flex: 0 1 16rem;
+    flex: 0 1 13rem;
+  }
+
+  /* One button, not one per install method — a reader doesn't need to
+     pick between "Web Installer" and "CLI" from the header, just find
+     where installing starts; the destination page (Getting Started)
+     covers create-carapace directly and can grow a web-installer link
+     later without this button needing a second variant. */
+  .site-cta {
+    background: var(--color-accent);
+    color: var(--color-bg);
+    text-decoration: none;
+    font-size: 0.95rem;
+    font-weight: 600;
+    padding: 0.45rem 0.9rem;
+    border-radius: 0.3rem;
+    white-space: nowrap;
+  }
+
+  .site-cta:hover {
+    /* Overrides the general `a:hover` color swap above — that pattern
+       (text turns accent-colored) doesn't apply to a filled button, which
+       already uses the accent color as its background. */
+    opacity: 0.85;
+    color: var(--color-bg);
   }
 
   .site-search input {

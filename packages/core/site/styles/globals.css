@@ -17,6 +17,15 @@
 :root {
   --font-sans: 'IBM Plex Sans', system-ui, sans-serif;
   --font-heading: 'Space Grotesk', system-ui, sans-serif;
+  /* docs.css's 3-column max-width (280px nav rail + 2.5rem gap +
+     content-width + 2.5rem gap + 280px TOC rail) — hoisted here, not a
+     docs.css-local value, once header.css needed the same "wide
+     container" width too (the header should span as wide as the docs
+     layout does, not stay pinned to the narrower single-column
+     content-width). A fixed value, not itself a Style-tier token: it's
+     structural (derived from the rail widths docs.css hardcodes), not
+     something a Designer edits directly the way content-width is. */
+  --wide-content-width: 1320px;
 }
 
 html {

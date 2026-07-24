@@ -10,7 +10,7 @@
    `h1 { ... }` would. */
 .docs-layout,
 .docs-index {
-  max-width: calc(var(--content-width) + 2 * 280px + 2 * 2.5rem);
+  max-width: var(--wide-content-width);
   margin: 0 auto;
   padding: 2rem 1rem;
 
@@ -99,7 +99,7 @@
   /* The exact width the three fixed tracks + two gaps add up to — above
      this, extra viewport space just becomes outer margin (via
      justify-content: center) rather than stretching anything. */
-  max-width: calc(280px * 2 + 2.5rem * 2 + var(--content-width));
+  max-width: var(--wide-content-width);
 }
 
 /* Below the point where nav rail + content + TOC rail + both gaps
@@ -108,9 +108,8 @@
    max-width/centering every non-docs page already uses, rather than
    cramming a narrower, misaligned 3-column attempt into the remaining
    space. Media conditions can't reference custom properties, so this is
-   the same 1320px spelled out as a literal — keep it matched to
-   lib/tokens.ts's DEFAULT_TOKENS content-width (42.5rem/680px) if that
-   ever changes. */
+   globals.css's --wide-content-width spelled out as a literal — keep it
+   matched if that value ever changes. */
 @media (max-width: 1320px) {
   .docs-layout {
     display: block;

@@ -139,12 +139,20 @@ export function buildHeadersFile(
   // CSS is enumerated per real file (the build passes the actual styles
   // dir contents) rather than a /*.css glob — Pages' _headers matching
   // rules around mid-pattern splats are underdocumented, and an explicit
-  // list is verifiable from the emitted file alone. Moderate TTL, not
-  // immutable: these aren't content-hashed filenames, so a real style
-  // update should be picked up within the hour, while navigation within
-  // a session never re-fetches.
+  // list is verifiable from the emitted file alone. Short TTL, not
+  // immutable: these aren't content-hashed filenames, so there's no way
+  // for a returning visitor (or Cloudflare's own edge cache) to know a
+  // deploy changed one without either waiting this out or an explicit
+  // purge — found live 2026-07-24, a real style change stayed invisible
+  // on the production site well past the previous 3600s value, and this
+  // project has no cache-purge step in its deploy flow yet (the scoped
+  // OAuth token `wrangler login` uses has no Cache Purge permission,
+  // deliberately narrow — see provision-cloudflare.ts's own SCOPES
+  // comment). 60s is a stopgap until either content-hashed filenames or
+  // a real purge step exists — short enough that iterating on styles
+  // doesn't require thinking about caching at all.
   for (const file of cssFiles) {
-    lines.push('', `/${file}`, '  Cache-Control: public, max-age=3600');
+    lines.push('', `/${file}`, '  Cache-Control: public, max-age=60');
   }
 
   for (const { path, hashes } of pageHashes) {

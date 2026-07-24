@@ -115,6 +115,7 @@ ${jsonLdScripts.join('\n')}
 <a href="${escapeHtml(siteInfo.docsLandingPath ?? '/docs/')}">Docs</a>
 </nav>
 ${searchMarkup}
+<a href="${escapeHtml(siteInfo.docsLandingPath ?? '/docs/')}" class="site-cta">Get Started</a>
 </header>
 ${body}
 ${searchScript}
