@@ -2,6 +2,15 @@ packages:
   - "."
   - "packages/*"
 
+overrides:
+  # @modelcontextprotocol/sdk pins @hono/node-server to ^1.19.9, which caps
+  # below 2.0.5, the patched version for GHSA-frvp-7c67-39w9 (path
+  # traversal in serve-static on Windows). Our own MCP server usage only
+  # ever imports getRequestListener (plain HTTP adapter), never
+  # serveStatic — not actually exploitable via our code path — but
+  # forcing the resolution is cheap and correct regardless.
+  "@hono/node-server": "^2.0.11"
+
 allowBuilds:
   esbuild: true
   sharp: true

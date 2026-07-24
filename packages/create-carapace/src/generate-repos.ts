@@ -37,15 +37,26 @@ import { execFileSync } from 'node:child_process';
 
 const TEMPLATE_OWNER = 'Mike-pw';
 const CONTENT_TEMPLATE = 'carapace-content-starter';
-const APP_TEMPLATE = 'carapace';
+// Was 'carapace' (Carapace's own dev monorepo) — switched 2026-07-24 to a
+// genuinely separate, slimmed, genericized template repo (carapace-starter),
+// closing the last "template = whole monorepo" gap (see
+// carapace_item19_seamless_install memory). Also depends on carapace-cms
+// from the npm registry, not workspace:*, so pnpm is no longer required
+// (see isPnpmAvailable's removal in this same change).
+const APP_TEMPLATE = 'carapace-starter';
 
 // Every wrangler.toml in the app repo carrying its own copy of
 // CONTENT_REPO_OWNER/CONTENT_REPO_NAME — one per Worker. A template file
 // renamed or a new Worker added without updating this list should fail
 // loudly (see updateContentRepoVars's own check below), not silently.
-const WRANGLER_TOML_PATHS = ['wrangler.toml', 'workers/scheduler/wrangler.toml', 'workers/mcp-remote/wrangler.toml'];
+const WRANGLER_TOML_PATHS = [
+  'wrangler.toml',
+  'workers/scheduler/wrangler.toml',
+  'workers/mcp-remote/wrangler.toml',
+  'workers/isr/wrangler.toml',
+];
 
-// All four Workers' configs — a superset of WRANGLER_TOML_PATHS, since
+// All five Workers' configs — a superset of WRANGLER_TOML_PATHS, since
 // image-upload doesn't need CONTENT_REPO_OWNER/NAME but does need its own
 // name scoped like every other Worker.
 const ALL_WRANGLER_TOML_PATHS = [...WRANGLER_TOML_PATHS, 'workers/image-upload/wrangler.toml'];
@@ -66,21 +77,6 @@ export interface GeneratedRepoPair {
 export function isGhAvailable(): boolean {
   try {
     execFileSync('gh', ['auth', 'status'], { stdio: 'ignore' });
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-/**
- * The app template's `carapace-cms` dependency is `workspace:*` — correct
- * for its actual context (the template repo is Carapace's own monorepo,
- * `packages/core` included), but only resolvable via pnpm's workspace
- * symlinking, not npm/yarn. Same hard-requirement shape as isGhAvailable.
- */
-export function isPnpmAvailable(): boolean {
-  try {
-    execFileSync('pnpm', ['--version'], { stdio: 'ignore' });
     return true;
   } catch {
     return false;
@@ -148,9 +144,9 @@ function updateWorkerNames(appRepoDir: string, projectName: string): void {
   for (const relPath of ALL_WRANGLER_TOML_PATHS) {
     const filePath = path.join(appRepoDir, relPath);
     const original = fs.readFileSync(filePath, 'utf8');
-    const pattern = /^name = "carapace-/m;
+    const pattern = /^name = "my-site-/m;
     if (!pattern.test(original)) {
-      throw new Error(`${relPath}: no 'name = "carapace-..."' line found — has the template file's shape changed?`);
+      throw new Error(`${relPath}: no 'name = "my-site-..."' line found — has the template file's shape changed?`);
     }
     fs.writeFileSync(filePath, original.replace(pattern, `name = "${projectName}-`));
   }
@@ -181,10 +177,12 @@ function updatePagesProjectVar(appRepoDir: string, projectName: string): void {
  * Without this, node_modules never exists in the generated repo — found
  * live 2026-07-23 as the direct cause of `wrangler deploy` failing with
  * "Could not resolve carapace-cms/...": nothing in this flow ever
- * installed dependencies before deploy tried to bundle them.
+ * installed dependencies before deploy tried to bundle them. Plain `npm`
+ * since carapace-cms is a real registry dependency in carapace-starter,
+ * not workspace:* — no pnpm requirement anymore.
  */
 function installDeps(appRepoDir: string): void {
-  execFileSync('pnpm', ['install'], { cwd: appRepoDir, stdio: 'inherit' });
+  execFileSync('npm', ['install'], { cwd: appRepoDir, stdio: 'inherit' });
 }
 
 function createAndPushViaGh(owner: string, name: string, dir: string): void {
@@ -215,7 +213,7 @@ export async function generateAdopterRepos(
   updateWorkerNames(appRepoDir, projectName);
   updatePagesProjectVar(appRepoDir, projectName);
 
-  onProgress('Installing dependencies (pnpm install)...');
+  onProgress('Installing dependencies (npm install)...');
   installDeps(appRepoDir);
 
   commitAll(appRepoDir, 'Initial commit from the Carapace template');

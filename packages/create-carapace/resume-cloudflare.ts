@@ -112,7 +112,7 @@ async function main(): Promise<void> {
     );
   }
   console.log(
-    `\nLast step: from inside ${projectName}/, run \`pnpm mcp-remote:setup-secrets\` then \`pnpm mcp-remote:deploy\`,\n` +
+    `\nLast step: from inside ${projectName}/, run \`npm run mcp-remote:setup-secrets\` then \`npm run mcp-remote:deploy\`,\n` +
       'then follow the printed instructions to connect Claude.',
   );
 }

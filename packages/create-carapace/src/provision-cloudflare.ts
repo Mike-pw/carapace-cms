@@ -202,6 +202,25 @@ function writeProductionOriginToWranglerToml(previewToml: string, origin: string
   fs.writeFileSync(previewToml, original.replace(pattern, `PRODUCTION_ORIGIN = "${origin}"`));
 }
 
+/**
+ * Same class of bug as writeR2BucketNameToWranglerToml/updateWorkerNames:
+ * the scheduler's CLOUDFLARE_ACCOUNT_ID shipped in the template as a
+ * placeholder (never scoped per-adopter), used by deploy-check.ts to call
+ * the Cloudflare API alongside the adopter's own CLOUDFLARE_API_TOKEN —
+ * an unset/wrong account id fails that call outright regardless of the
+ * token being correct. The real value is already resolved once per run
+ * (getAccountId, called just below for Pages project creation), so this
+ * just writes that same id into the file instead of leaving it as-is.
+ */
+function writeCloudflareAccountIdToWranglerToml(schedulerToml: string, accountId: string): void {
+  const original = fs.readFileSync(schedulerToml, 'utf8');
+  const pattern = /CLOUDFLARE_ACCOUNT_ID = "[^"]*"/;
+  if (!pattern.test(original)) {
+    throw new Error(`Could not find the existing CLOUDFLARE_ACCOUNT_ID line in ${schedulerToml} — has its shape changed?`);
+  }
+  fs.writeFileSync(schedulerToml, original.replace(pattern, `CLOUDFLARE_ACCOUNT_ID = "${accountId}"`));
+}
+
 function pushSecret(cwd: string, name: string, value: string, wranglerConfig: string): void {
   execFileSync('npx', ['-y', 'wrangler', 'secret', 'put', name, '--config', wranglerConfig], {
     cwd,
@@ -316,7 +335,7 @@ async function createPagesProject(
       // null through two real pushes, site 522'd indefinitely). Matches
       // Carapace's own real Pages project's build_config exactly — same
       // app template, same build.
-      build_config: { build_command: 'pnpm build', destination_dir: 'dist', root_dir: '' },
+      build_config: { build_command: 'npm run build', destination_dir: 'dist', root_dir: '' },
       deployment_configs: { production: { env_vars: buildEnvVars(owner, projectName) } },
     }),
   });
@@ -395,6 +414,7 @@ export async function provisionCloudflare(options: ProvisionCloudflareOptions): 
   onProgress(`Creating Pages project "${projectName}"...`);
   const oauthToken = getWranglerOAuthToken();
   const accountId = await getAccountId(oauthToken);
+  writeCloudflareAccountIdToWranglerToml(schedulerToml, accountId);
   const pagesResult = await createPagesProject(oauthToken, accountId, projectName, owner, projectName);
   if (pagesResult.created) {
     writeProductionOriginToWranglerToml(previewToml, pagesResult.url);

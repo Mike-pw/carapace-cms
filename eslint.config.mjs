@@ -26,5 +26,5 @@ export default tseslint.config(
       globals: globals.browser,
     },
   },
-  globalIgnores(['dist/**', 'content/**', '**/.wrangler/**']),
+  globalIgnores(['dist/**', '**/dist/**', 'content/**', '**/.wrangler/**']),
 );

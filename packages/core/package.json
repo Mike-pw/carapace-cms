@@ -1,16 +1,10 @@
 {
   "name": "carapace-cms",
-  "version": "1.0.1",
+  "version": "1.0.3",
   "description": "Carapace's core engine — sanitizer, content-ops, schema/tokens/component registries, build orchestrator, MCP server, and Workers. Versioned like any other dependency (spec item 18a); customize by overriding a file at the same conventional path in your own project, never by editing this package directly.",
   "type": "module",
   "license": "MIT",
-  "repository": {
-    "type": "git",
-    "url": "git+https://github.com/Mike-pw/carapace.git",
-    "directory": "packages/core"
-  },
   "homepage": "https://carapace-cms.com",
-  "bugs": "https://github.com/Mike-pw/carapace/issues",
   "engines": {
     "node": ">=22.6.0"
   },
@@ -86,7 +80,7 @@
     "jsdom": "^29.1.1",
     "pagefind": "^1.5.2",
     "sanitize-html": "^2.17.6",
-    "sharp": "^0.34.5",
+    "sharp": "^0.35.3",
     "zod": "^4.4.3"
   },
   "devDependencies": {
