@@ -52,7 +52,7 @@
 
 const API = 'https://api.github.com';
 const TEMPLATE_OWNER = 'Mike-pw';
-const CONTENT_TEMPLATE = 'carapace-content';
+const CONTENT_TEMPLATE = 'carapace-content-starter';
 const APP_TEMPLATE = 'carapace';
 
 // Every wrangler.toml in the app repo carrying its own copy of
