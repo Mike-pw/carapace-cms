@@ -139,13 +139,20 @@ function createKvNamespace(binding: string, preview: boolean): string {
  * hand-commented — same caution as generate-adopter-repos.ts's own
  * CONTENT_REPO_OWNER replacement, which this mirrors).
  */
+// Checks the pattern matches directly rather than inferring it from
+// "did the output change" — fixed 2026-07-23 after the ported copy of
+// this file (packages/create-carapace/src/provision-cloudflare.ts) hit
+// this for real: when the found id already matches what's in the file
+// (the normal case re-running this against an already-provisioned repo),
+// the replace is legitimately a no-op, which the old check misread as
+// "pattern not found."
 function writeKvIdsToWranglerToml(id: string, previewId: string): void {
   const original = fs.readFileSync(MCP_REMOTE_WRANGLER_TOML, 'utf8');
-  const updated = original.replace(/id = "[a-f0-9]+"\npreview_id = "[a-f0-9]+"/, `id = "${id}"\npreview_id = "${previewId}"`);
-  if (updated === original) {
+  const pattern = /id = "[a-f0-9]+"\npreview_id = "[a-f0-9]+"/;
+  if (!pattern.test(original)) {
     throw new Error(`Could not find the existing OAUTH_KV id/preview_id lines in ${MCP_REMOTE_WRANGLER_TOML} — has its shape changed?`);
   }
-  fs.writeFileSync(MCP_REMOTE_WRANGLER_TOML, updated);
+  fs.writeFileSync(MCP_REMOTE_WRANGLER_TOML, original.replace(pattern, `id = "${id}"\npreview_id = "${previewId}"`));
   console.log(`Updated ${MCP_REMOTE_WRANGLER_TOML} with the new OAUTH_KV id/preview_id.`);
 }
 
@@ -163,13 +170,14 @@ function createR2Bucket(bucketName: string): void {
   console.log(`Created R2 bucket "${bucketName}".`);
 }
 
+// Same fix, same reasoning as writeKvIdsToWranglerToml above.
 function writeR2BucketNameToWranglerToml(bucketName: string): void {
   const original = fs.readFileSync(IMAGE_UPLOAD_WRANGLER_TOML, 'utf8');
-  const updated = original.replace(/bucket_name = "[^"]+"/, `bucket_name = "${bucketName}"`);
-  if (updated === original) {
+  const pattern = /bucket_name = "[^"]+"/;
+  if (!pattern.test(original)) {
     throw new Error(`Could not find the existing bucket_name line in ${IMAGE_UPLOAD_WRANGLER_TOML} — has its shape changed?`);
   }
-  fs.writeFileSync(IMAGE_UPLOAD_WRANGLER_TOML, updated);
+  fs.writeFileSync(IMAGE_UPLOAD_WRANGLER_TOML, original.replace(pattern, `bucket_name = "${bucketName}"`));
   console.log(`Updated ${IMAGE_UPLOAD_WRANGLER_TOML} with the new R2 bucket name.`);
 }
 

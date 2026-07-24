@@ -129,12 +129,14 @@ async function updateContentRepoVars(token: string, appRepo: GeneratedRepo, cont
     }
     const file = (await getRes.json()) as { content: string; sha: string };
     const original = Buffer.from(file.content, 'base64').toString('utf8');
-    const updated = original
-      .replace(/CONTENT_REPO_OWNER = ".*"/, `CONTENT_REPO_OWNER = "${contentRepo.owner}"`)
-      .replace(/CONTENT_REPO_NAME = ".*"/, `CONTENT_REPO_NAME = "${contentRepo.name}"`);
-    if (updated === original) {
+    const ownerPattern = /CONTENT_REPO_OWNER = ".*"/;
+    const namePattern = /CONTENT_REPO_NAME = ".*"/;
+    if (!ownerPattern.test(original) || !namePattern.test(original)) {
       throw new Error(`${path}: CONTENT_REPO_OWNER/CONTENT_REPO_NAME pattern not found — has the template file's shape changed?`);
     }
+    const updated = original
+      .replace(ownerPattern, `CONTENT_REPO_OWNER = "${contentRepo.owner}"`)
+      .replace(namePattern, `CONTENT_REPO_NAME = "${contentRepo.name}"`);
 
     const putRes = await gh(token, `/repos/${appRepo.owner}/${appRepo.name}/contents/${path}`, {
       method: 'PUT',

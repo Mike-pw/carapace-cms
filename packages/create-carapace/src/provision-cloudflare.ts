@@ -168,13 +168,16 @@ function createR2Bucket(cwd: string, bucketName: string): void {
   wrangler(['r2', 'bucket', 'create', bucketName], cwd);
 }
 
+// Same "check the pattern matches directly" fix as writeKvIdsToWranglerToml,
+// same real trigger: the bucket found already matching what's in the file
+// (the normal case on a resumed run) used to falsely read as "not found."
 function writeR2BucketNameToWranglerToml(imageUploadToml: string, bucketName: string): void {
   const original = fs.readFileSync(imageUploadToml, 'utf8');
-  const updated = original.replace(/bucket_name = "[^"]+"/, `bucket_name = "${bucketName}"`);
-  if (updated === original) {
+  const pattern = /bucket_name = "[^"]+"/;
+  if (!pattern.test(original)) {
     throw new Error(`Could not find the existing bucket_name line in ${imageUploadToml} — has its shape changed?`);
   }
-  fs.writeFileSync(imageUploadToml, updated);
+  fs.writeFileSync(imageUploadToml, original.replace(pattern, `bucket_name = "${bucketName}"`));
 }
 
 function pushSecret(cwd: string, name: string, value: string, wranglerConfig: string): void {
