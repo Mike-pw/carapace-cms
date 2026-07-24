@@ -1,0 +1,43 @@
+# Fourth Worker, fourth config — same one-config-per-Worker model as the
+# Preview/Scheduler/mcp-remote Workers. First real build of the ISR design
+# in carapace-spec.md §10 item 7's "First real design, 2026-07-24" note —
+# hosted-flow-only (spec item 19's local-CLI-vs-hosted-app split), a
+# production-serving sibling of the Preview Worker, not a rewrite of it.
+#
+# NOT YET DEPLOYED ANYWHERE — deliberately. Verified so far via
+# `pnpm typecheck`, the full test suite, and `wrangler deploy --dry-run`
+# only. Pointing any real domain's traffic at this is a separate,
+# deliberate, reviewed step, not bundled into building the mechanism.
+name = "carapace-isr"
+main = "index.ts"
+compatibility_date = "2026-07-24"
+
+# Non-secret vars — same credential-sharing shape as every other Worker
+# here: the GitHub App (GITHUB_APP_ID/GITHUB_APP_PRIVATE_KEY/
+# GITHUB_APP_INSTALLATION_ID, set as secrets, never here) mints a fresh
+# installation token per request, no separate PAT.
+[vars]
+CONTENT_REPO_OWNER = "Mike-pw"
+CONTENT_REPO_NAME = "carapace-content"
+# Also doubles as the stable basis for cache keys (see workers/isr's own
+# module comment in packages/core) — computed identically regardless of
+# which real hostname (custom domain vs *.workers.dev) received the request.
+PRODUCTION_ORIGIN = "https://carapace-cms.com"
+# Safety-net TTL — the real invalidation path is the webhook purge below,
+# not this. One hour is a reasonable starting value, not load-bearing.
+ISR_CACHE_TTL_SECONDS = "3600"
+
+[observability]
+enabled = true
+
+# Secrets (set via `wrangler secret put <NAME> --config workers/isr/wrangler.toml`,
+# never committed):
+#   GITHUB_APP_ID / GITHUB_APP_PRIVATE_KEY / GITHUB_APP_INSTALLATION_ID —
+#     the same GitHub App every other Worker here already uses.
+#   ISR_WEBHOOK_SECRET — a random secret shared with carapace-content's
+#     webhook config (Settings -> Webhooks -> Add webhook, this Worker's
+#     URL + "/_purge", content type application/json, "Just the push
+#     event", Secret = this same value). GitHub signs every delivery with
+#     it (X-Hub-Signature-256); the Worker verifies before purging
+#     anything. Not yet created — this webhook doesn't exist on the real
+#     content repo yet, since this Worker isn't deployed yet either.

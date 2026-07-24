@@ -18,6 +18,7 @@
     "./mcp-server": "./mcp-server/index.ts",
     "./mcp-server/*": "./mcp-server/*.ts",
     "./workers/preview": "./workers/preview/index.ts",
+    "./workers/isr": "./workers/isr/index.ts",
     "./workers/scheduler": "./workers/scheduler/index.ts",
     "./workers/mcp-remote": "./workers/mcp-remote/index.ts",
     "./workers/image-upload": "./workers/image-upload/index.ts"
