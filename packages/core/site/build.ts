@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import * as pagefind from 'pagefind';
 import { getAllPosts, getRelatedPosts } from '../lib/posts.ts';
 import type { renderHome as RenderHome } from './templates/home.default.ts';
+import type { renderBlogIndex as RenderBlogIndex } from './templates/blog-index.default.ts';
 import type { renderPillarPage as RenderPillarPage } from './templates/pillar.default.ts';
 import type { renderAbout as RenderAbout } from './templates/about.default.ts';
 import type { renderPost as RenderPost } from './templates/post.default.ts';
@@ -52,6 +53,10 @@ const PUBLIC_DIR = path.join(ROOT, 'public');
 const { renderHome } = await resolveOverridableModule<{ renderHome: typeof RenderHome }>(
   'site/templates/home.ts',
   () => import('./templates/home.default.ts'),
+);
+const { renderBlogIndex } = await resolveOverridableModule<{ renderBlogIndex: typeof RenderBlogIndex }>(
+  'site/templates/blog-index.ts',
+  () => import('./templates/blog-index.default.ts'),
 );
 const { renderPillarPage } = await resolveOverridableModule<{ renderPillarPage: typeof RenderPillarPage }>(
   'site/templates/pillar.ts',
@@ -144,10 +149,16 @@ export async function build(): Promise<void> {
     throw new Error(`Broken internal link(s) found:\n${brokenLinks.map((l) => `  - ${l}`).join('\n')}`);
   }
 
-  const home = renderHome(posts, `${SITE_URL}/`);
+  const home = renderHome(`${SITE_URL}/`);
   write('index.html', home.html);
   if (home.jsonLdContents.length > 0) {
     pageHashes.push({ path: '/', hashes: home.jsonLdContents.map(scriptHash) });
+  }
+
+  const blogIndex = renderBlogIndex(posts, `${SITE_URL}/blog/`);
+  write('blog/index.html', blogIndex.html);
+  if (blogIndex.jsonLdContents.length > 0) {
+    pageHashes.push({ path: '/blog/', hashes: blogIndex.jsonLdContents.map(scriptHash) });
   }
 
   for (const post of posts) {

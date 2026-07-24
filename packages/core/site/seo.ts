@@ -12,6 +12,8 @@ const REFERENCE_PAGE_SLUGS = ['tools', 'style-guide', 'config', 'changelog'];
 export function generateSitemap(posts: Post[], docs: Post[] = []): string {
   const urls = [
     `  <url><loc>${SITE_URL}/</loc></url>`,
+    `  <url><loc>${SITE_URL}/about/</loc></url>`,
+    `  <url><loc>${SITE_URL}/blog/</loc></url>`,
     `  <url><loc>${SITE_URL}/docs/</loc></url>`,
     ...posts.map(
       (p) => `  <url><loc>${SITE_URL}/blog/${p.slug}/</loc><lastmod>${escapeHtml(p.date)}</lastmod></url>`,

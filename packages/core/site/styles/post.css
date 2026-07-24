@@ -1,16 +1,19 @@
-@scope (.post) {
-  :scope {
-    max-width: var(--content-width);
-    margin: 0 auto;
-    padding: 2rem 1rem;
-  }
+/* Was @scope (.post) — see header.css's own comment for why this moved to
+   plain CSS nesting instead. */
+.post {
+  max-width: var(--content-width);
+  margin: 0 auto;
+  padding: 2rem 1rem;
+
   h1 {
     font-size: 2rem;
   }
+
   img {
     max-width: 100%;
     height: auto;
   }
+
   /* site/embeds.ts generates this at build time from a <video-embed>
      element — a raw <iframe> has no intrinsic responsive sizing on its
      own, aspect-ratio is the modern, no-wrapper-div way to keep it at
@@ -22,21 +25,26 @@
     border: 0;
     border-radius: 0.25rem;
   }
+
   a {
     color: var(--color-accent);
   }
+
   .post-pillar {
     font-size: 0.9rem;
     opacity: 0.75;
   }
+
   blockquote {
     margin: 1.5rem 0;
     padding: 0.75rem 1rem;
   }
+
   blockquote:not([class]) {
     border-left: 3px solid var(--color-text);
     opacity: 0.85;
   }
+
   blockquote.callout-info,
   blockquote.callout-warning,
   blockquote.callout-danger,
@@ -44,37 +52,46 @@
     border-left: 3px solid;
     border-radius: 0 0.25rem 0.25rem 0;
   }
+
   blockquote.callout-info {
     border-color: var(--callout-info);
     background: color-mix(in srgb, var(--callout-info) 10%, transparent);
   }
+
   blockquote.callout-warning {
     border-color: var(--callout-warning);
     background: color-mix(in srgb, var(--callout-warning) 10%, transparent);
   }
+
   blockquote.callout-danger {
     border-color: var(--callout-danger);
     background: color-mix(in srgb, var(--callout-danger) 10%, transparent);
   }
+
   blockquote.callout-success {
     border-color: var(--callout-success);
     background: color-mix(in srgb, var(--callout-success) 10%, transparent);
   }
+
   .related-posts {
     margin-top: 3rem;
     padding-top: 1.5rem;
     border-top: 1px solid color-mix(in srgb, var(--color-text) 15%, transparent);
   }
+
   .related-posts h2 {
     font-size: 1.1rem;
   }
+
   .related-posts ul {
     list-style: none;
     padding: 0;
   }
+
   .related-posts li {
     margin-bottom: 0.5rem;
   }
+
   .related-posts time {
     opacity: 0.6;
     font-size: 0.9rem;

@@ -110,9 +110,9 @@ ${jsonLdScripts.join('\n')}
 <header class="site-header">
 <a href="/" class="site-logo">${escapeHtml(siteInfo.name)}</a>
 <nav class="site-nav" aria-label="Primary">
-<a href="/">Blog</a>
-<a href="/docs/">Docs</a>
 <a href="/about/">About</a>
+<a href="/blog/">Blog</a>
+<a href="/docs/">Docs</a>
 </nav>
 ${searchMarkup}
 </header>

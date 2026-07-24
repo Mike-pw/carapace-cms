@@ -1,14 +1,20 @@
-@scope (.site-header) {
-  :scope {
-    max-width: var(--content-width);
-    margin: 0 auto;
-    padding: 2.5rem 1rem 0;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 1rem 1.5rem;
-    flex-wrap: wrap;
-  }
+/* Was @scope (.site-header) — replaced 2026-07-24 with plain CSS nesting.
+   Found live: @scope's own scope-root element (matched by a plain class
+   selector or even :scope itself, not just descendants) intermittently
+   failed to receive its declared styles in testing, a narrower/newer
+   feature than nesting with real compatibility risk. Nesting achieves the
+   identical "no repeated .site-header prefix" ergonomics with none of that
+   risk — it's been broadly supported for longer. */
+.site-header {
+  max-width: var(--content-width);
+  margin: 0 auto;
+  padding: 2.5rem 1rem 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem 1.5rem;
+  flex-wrap: wrap;
+
   a {
     color: var(--color-text);
     text-decoration: none;
@@ -22,6 +28,7 @@
        varies, not header height or search position). */
     line-height: 1.2;
   }
+
   a:hover {
     color: var(--color-accent);
   }
@@ -38,10 +45,10 @@
     /* Grows to soak up the space between the logo and the search box,
        rather than the three sitting flush together at small widths. */
     flex: 1 1 auto;
-  }
 
-  .site-nav a {
-    font-size: 0.95rem;
+    a {
+      font-size: 0.95rem;
+    }
   }
 
   .site-search {
