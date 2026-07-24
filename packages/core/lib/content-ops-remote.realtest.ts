@@ -138,7 +138,7 @@ describe('content-ops-remote — tokens (Style tier)', () => {
   it('readTokens returns the real defaults when no tokens.json exists yet', async () => {
     const tokens = await readTokens(config);
     assert.equal(tokens.colors['color-bg'].light, '#ffffff');
-    assert.equal(tokens.lengths['content-width'], '42rem');
+    assert.equal(tokens.lengths['content-width'], '42.5rem');
   });
 
   it('writeTokens rejects an invalid value before committing anything', async () => {

@@ -118,7 +118,7 @@ describe('tokensToCss', () => {
     const css = tokensToCss(DEFAULT_TOKENS);
     assert.match(css, /^:root \{/);
     assert.match(css, /--color-bg: #ffffff;/);
-    assert.match(css, /--content-width: 42rem;/);
+    assert.match(css, /--content-width: 42.5rem;/);
     assert.match(css, /@media \(prefers-color-scheme: dark\) \{/);
     assert.match(css, /--color-bg: #111214;/);
   });

@@ -112,7 +112,7 @@ ${jsonLdScripts.join('\n')}
 <nav class="site-nav" aria-label="Primary">
 <a href="/about/">About</a>
 <a href="/blog/">Blog</a>
-<a href="/docs/">Docs</a>
+<a href="${escapeHtml(siteInfo.docsLandingPath ?? '/docs/')}">Docs</a>
 </nav>
 ${searchMarkup}
 </header>

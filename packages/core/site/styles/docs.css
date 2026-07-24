@@ -1,16 +1,16 @@
 /* Was @scope (.docs-layout, .docs-index) — see header.css's own comment
    for why this moved to plain CSS nesting instead. .docs-layout wraps the
-   sidebar + the actual page (.docs-page or .docs-reference) as siblings,
-   so both roots still need the shared width/margin/padding rule below
-   even though .docs-page/.docs-reference are nested inside .docs-layout,
-   not top-level themselves. .docs-index (the plain listing page) has no
-   sidebar and shares only that one rule. The generic element selectors
-   (h1, a, img, table, etc.) are nested under both roots deliberately, so
-   they stay scoped to docs pages instead of leaking into every page's
-   styling the way an unprefixed `h1 { ... }` would. */
+   sidebar + the actual page (.docs-page or .docs-reference) + the TOC
+   sidebar as siblings, so all three still need the shared rule below even
+   though they're nested inside .docs-layout, not top-level themselves.
+   .docs-index (the plain listing page) has no rails and shares only that
+   one rule. The generic element selectors (h1, a, img, table, etc.) are
+   nested under both roots deliberately, so they stay scoped to docs pages
+   instead of leaking into every page's styling the way an unprefixed
+   `h1 { ... }` would. */
 .docs-layout,
 .docs-index {
-  max-width: calc(var(--content-width) + 16rem);
+  max-width: calc(var(--content-width) + 2 * 280px + 2 * 2.5rem);
   margin: 0 auto;
   padding: 2rem 1rem;
 
@@ -79,44 +79,83 @@
   }
 }
 
+/* Three FIXED tracks: nav rail | content | TOC rail — content is a bare
+   var(--content-width), not minmax(0, ...). A shrinking middle track
+   sounds nice in theory but breaks the actual goal (home/blog/docs all
+   sharing one content position): once the rails' fixed 280px + gaps eat
+   into a narrower viewport, a shrinking middle column ends up narrower
+   *and* differently positioned than every other page's own fixed
+   max-width column — confirmed live, they visibly didn't line up. Fixed
+   width sidesteps that: either there's room for the true 3-column layout
+   below (only above the breakpoint), or it stacks (below it) into
+   exactly the same single centered column every other page uses — never
+   an in-between state that's neither. */
 .docs-layout {
-  display: flex;
-  gap: 2.5rem;
-  align-items: flex-start;
+  display: grid;
+  grid-template-columns: 280px var(--content-width) 280px;
+  column-gap: 2.5rem;
+  justify-content: center;
+  align-items: start;
+  /* The exact width the three fixed tracks + two gaps add up to — above
+     this, extra viewport space just becomes outer margin (via
+     justify-content: center) rather than stretching anything. */
+  max-width: calc(280px * 2 + 2.5rem * 2 + var(--content-width));
 }
 
-/* This project's first real responsive breakpoint beyond dark-mode — a
-   fixed-width sidebar sitting beside the article has no graceful fallback
-   on a narrow viewport otherwise; everywhere else so far has gotten by on
-   fluid/flex-wrap layouts alone, but a two-column docs page genuinely
-   needs one. */
-@media (max-width: 48rem) {
+/* Below the point where nav rail + content + TOC rail + both gaps
+   actually fit (this container's own max-width, above), there's no
+   graceful shrink — stack into one column at exactly the same
+   max-width/centering every non-docs page already uses, rather than
+   cramming a narrower, misaligned 3-column attempt into the remaining
+   space. Media conditions can't reference custom properties, so this is
+   the same 1320px spelled out as a literal — keep it matched to
+   lib/tokens.ts's DEFAULT_TOKENS content-width (42.5rem/680px) if that
+   ever changes. */
+@media (max-width: 1320px) {
   .docs-layout {
-    flex-direction: column;
+    display: block;
+    max-width: var(--content-width);
+  }
+  .docs-sidebar,
+  .docs-toc-sidebar {
+    position: static;
+    width: 100%;
+    max-height: none;
   }
   .docs-sidebar {
-    position: static;
-    flex-basis: auto;
-    width: 100%;
+    margin-bottom: 2rem;
+  }
+  .docs-toc-sidebar {
+    margin-top: 2rem;
   }
 }
 
-.docs-sidebar {
-  flex: 0 0 14rem;
+.docs-sidebar,
+.docs-toc-sidebar {
   position: sticky;
   top: 1rem;
+  /* Own scrollbar once the rail's content runs taller than the viewport
+     (a long nav tree, or a long TOC) — without this the rail just gets
+     cut off at the viewport edge with no way to reach the rest of it. */
+  max-height: calc(100vh - 2rem);
+  overflow-y: auto;
 }
 
+/* Each section is a <details> now (site/templates/docs.ts) — real,
+   native expand/collapse with a disclosure triangle, no JS. `summary`'s
+   default marker/cursor are enough on their own; this just matches the
+   heading styling the old non-collapsible version had. */
 .docs-sidebar-section {
-  margin-bottom: 1.5rem;
+  margin-bottom: 2rem;
 }
 
-.docs-sidebar-section h2 {
-  font-size: 0.8rem;
+.docs-sidebar-section summary {
+  font-size: 0.9rem;
   text-transform: uppercase;
   letter-spacing: 0.03em;
   opacity: 0.6;
-  margin: 0 0 0.5rem;
+  margin: 0 0 0.75rem;
+  cursor: pointer;
 }
 
 .docs-sidebar ul {
@@ -126,11 +165,12 @@
 }
 
 .docs-sidebar li {
-  margin-bottom: 0.35rem;
+  margin-bottom: 0.5rem;
 }
 
 .docs-sidebar a {
-  font-size: 0.9rem;
+  font-size: 20px;
+  line-height: 28px;
 }
 
 .docs-sidebar a[aria-current='page'] {
@@ -140,7 +180,6 @@
 
 .docs-page,
 .docs-reference {
-  flex: 1 1 auto;
   min-width: 0;
 }
 
@@ -151,11 +190,8 @@
 }
 
 .docs-toc {
-  margin: 1.5rem 0 2rem;
-  padding: 1rem 1.25rem;
-  border: 1px solid color-mix(in srgb, var(--color-text) 15%, transparent);
-  border-radius: 0.5rem;
-  font-size: 0.9rem;
+  font-size: 16px;
+  line-height: 24px;
 }
 
 .docs-toc h2 {
@@ -173,7 +209,7 @@
 }
 
 .docs-toc li {
-  margin-bottom: 0.35rem;
+  margin-bottom: 0.4rem;
 }
 
 .docs-toc .toc-level-3 {

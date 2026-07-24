@@ -68,7 +68,7 @@ export const DEFAULT_TOKENS: TokenSet = {
     'callout-success': { light: '#16a34a', dark: '#4ade80' },
   },
   lengths: {
-    'content-width': '42rem',
+    'content-width': '42.5rem',
   },
 };
 

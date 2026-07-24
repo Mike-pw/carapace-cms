@@ -33,6 +33,19 @@ body {
   background: var(--color-bg);
   color: var(--color-text);
   font-family: var(--font-sans);
+}
+
+body {
+  /* Copy default, on body specifically, not html — html's font-size is
+     what rem actually resolves against, so putting it there would have
+     silently rescaled every rem-based measurement site-wide (spacing,
+     rem-sized headings, the docs grid's column math) to an 18/16 ratio
+     instead of just changing body text size, which is all this is meant
+     to do. Confirmed live: that's exactly what happened on the first pass
+     of this rule, caught by the docs grid's columns coming out at 765px
+     instead of the intended 680px cap. */
+  font-size: 18px;
+  line-height: 26px;
   margin: 0;
 }
 

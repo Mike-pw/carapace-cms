@@ -197,7 +197,7 @@ export const toolDefs: ToolDef[] = [
         .record(z.string(), z.object({ light: z.string().optional(), dark: z.string().optional() }))
         .optional()
         .describe('e.g. { "color-accent": { "light": "#3355ff", "dark": "#7c9aff" } }'),
-      lengths: z.record(z.string(), z.string()).optional().describe('e.g. { "content-width": "42rem" }'),
+      lengths: z.record(z.string(), z.string()).optional().describe('e.g. { "content-width": "42.5rem" }'),
     },
     handler: async ({ colors, lengths }, extra) => {
       try {

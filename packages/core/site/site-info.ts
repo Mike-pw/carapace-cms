@@ -2,12 +2,26 @@ export interface SiteInfo {
   name: string;
   description: string;
   url: string;
+  /**
+   * Where the nav's "Docs" link points — the first real docs page
+   * (site/build.ts computes this from the actual docs nav order) rather
+   * than the plain index/listing page, so clicking Docs lands a reader on
+   * content immediately instead of a page of links to click through.
+   * Optional: defaults to the index itself, for callers with no docs nav
+   * to compute this from — workers/preview/index.ts renders one post/doc
+   * per request, not a full site, so it has no reasonable answer here and
+   * doesn't try to fake one.
+   */
+  docsLandingPath?: string;
 }
 
-let siteInfo: SiteInfo = {
+const DEFAULT_DOCS_LANDING_PATH = '/docs/';
+
+let siteInfo: Omit<SiteInfo, 'docsLandingPath'> & { docsLandingPath: string } = {
   name: 'Carapace',
   description: 'A git-native, MCP-driven blog with no headless CMS.',
   url: 'http://localhost:3000',
+  docsLandingPath: DEFAULT_DOCS_LANDING_PATH,
 };
 
 /**
@@ -26,7 +40,7 @@ let siteInfo: SiteInfo = {
  * SITE_URL reads it from here instead of resolving config.ts itself.
  */
 export function configureSiteInfo(info: SiteInfo): void {
-  siteInfo = info;
+  siteInfo = { ...info, docsLandingPath: info.docsLandingPath ?? DEFAULT_DOCS_LANDING_PATH };
 }
 
 export function getSiteInfo(): SiteInfo {

@@ -10,10 +10,10 @@ const CACHE_DIR = path.join(process.cwd(), '.image-cache');
 
 const WIDTHS = [480, 800, 1200, 1600];
 
-// site/styles/globals.css: --content-width: 42rem (672px) — the one real
-// breakpoint this layout has; there's no per-image layout metadata to do
-// better than this default.
-const SIZES = '(min-width: 672px) 672px, 100vw';
+// lib/tokens.ts DEFAULT_TOKENS: content-width: 42.5rem (680px) — the one
+// real breakpoint this layout has; there's no per-image layout metadata to
+// do better than this default.
+const SIZES = '(min-width: 680px) 680px, 100vw';
 
 type Format = 'avif' | 'webp' | 'jpeg' | 'png';
 

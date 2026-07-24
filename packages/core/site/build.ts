@@ -149,6 +149,23 @@ export async function build(): Promise<void> {
     throw new Error(`Broken internal link(s) found:\n${brokenLinks.map((l) => `  - ${l}`).join('\n')}`);
   }
 
+  // Sidebar nav + next/previous (spec §10 item 11) — computed once from
+  // the full docs set, reused across every docs-area page below rather
+  // than each page recomputing its own view of the same structure.
+  // Computed before any layout() call (home/blog included, right below)
+  // so the nav's "Docs" link can point at the first real docs page —
+  // reconfiguring site-info.ts's docsLandingPath needs to happen before
+  // anything reads it, not just before docs pages themselves render.
+  const docsNav = buildDocsNav(docs);
+  const docsFlat = flattenDocsNav(docsNav);
+  const docsVersions = getAllDocsVersions(docs);
+  configureSiteInfo({
+    name: SITE_NAME,
+    description: SITE_DESCRIPTION,
+    url: SITE_URL,
+    docsLandingPath: docsFlat[0] ? `/docs/${docsFlat[0].slug}/` : undefined,
+  });
+
   const home = renderHome(`${SITE_URL}/`);
   write('index.html', home.html);
   if (home.jsonLdContents.length > 0) {
@@ -209,13 +226,6 @@ export async function build(): Promise<void> {
     const canonicalUrl = `${SITE_URL}${distUrlPrefix}/`;
     write(`blog/pillar/${pillar}/index.html`, renderPillarPage(pillar, pillarPosts, canonicalUrl).html);
   }
-
-  // Sidebar nav + next/previous (spec §10 item 11) — computed once from
-  // the full docs set, reused across every docs-area page below rather
-  // than each page recomputing its own view of the same structure.
-  const docsNav = buildDocsNav(docs);
-  const docsFlat = flattenDocsNav(docsNav);
-  const docsVersions = getAllDocsVersions(docs);
 
   // Human-authored docs entries — same collection-generic content-ops
   // pipeline as blog posts, a simpler template (no related-posts/tags, no

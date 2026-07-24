@@ -20,6 +20,12 @@ export interface RenderedDocsPage {
  * than duplicating it). `currentSlug` gets `aria-current="page"`, not a
  * class, so screen readers announce it without needing separate
  * visual-only styling to carry that meaning.
+ *
+ * Each section is a <details>, not a plain <div> — real, native nesting
+ * (expand/collapse, disclosure triangle, keyboard-operable) for free, no
+ * JS. Sections start expanded (`open`): a reader landing on any docs page
+ * should see the whole nav laid out, not have to go discover that
+ * sections are collapsed first.
  */
 export function renderSidebar(nav: DocsNavSection[], currentSlug: string): string {
   const navItem = (item: DocsNavItem) =>
@@ -27,21 +33,21 @@ export function renderSidebar(nav: DocsNavSection[], currentSlug: string): strin
 
   const sections = nav
     .map(
-      (section) => `<div class="docs-sidebar-section">
-<h2>${escapeHtml(section.section)}</h2>
+      (section) => `<details class="docs-sidebar-section" open>
+<summary>${escapeHtml(section.section)}</summary>
 <ul>
 ${section.items.map(navItem).join('\n')}
 </ul>
-</div>`,
+</details>`,
     )
     .join('\n');
 
-  const referenceSection = `<div class="docs-sidebar-section">
-<h2>Reference</h2>
+  const referenceSection = `<details class="docs-sidebar-section" open>
+<summary>Reference</summary>
 <ul>
 ${REFERENCE_PAGES.map(navItem).join('\n')}
 </ul>
-</div>`;
+</details>`;
 
   return `<nav class="docs-sidebar" aria-label="Docs navigation">
 ${sections}
@@ -54,18 +60,26 @@ ${referenceSection}
  * (that lives in site/toc.ts, called only from site/build.ts). Safe for
  * this file to own, unlike the extraction itself, since this file is
  * imported directly by workers/preview/index.ts.
+ *
+ * Its own right-hand column (spec §10 item 11 revisit, 2026-07-24), not
+ * inline at the top of the article — the anchors it links to (real,
+ * copy/pasteable #hash URLs into each heading) stay reachable while
+ * scrolling, the actual point of a table of contents on a long reference
+ * page.
  */
 function renderToc(toc: TocEntry[]): string {
   if (toc.length === 0) return '';
   const items = toc
     .map((entry) => `<li class="toc-level-${entry.level}"><a href="#${entry.id}">${escapeHtml(entry.text)}</a></li>`)
     .join('\n');
-  return `<nav class="docs-toc" aria-label="Table of contents">
+  return `<aside class="docs-toc-sidebar">
+<nav class="docs-toc" aria-label="Table of contents">
 <h2>On this page</h2>
 <ul>
 ${items}
 </ul>
-</nav>`;
+</nav>
+</aside>`;
 }
 
 /**
@@ -131,11 +145,11 @@ ${sidebarHtml}
 <nav class="breadcrumb" aria-label="Breadcrumb"><a href="/docs/">Docs</a></nav>
 <h1>${escapeHtml(doc.title)}</h1>
 ${versionHtml}
-${tocHtml}
 ${doc.html}
 ${prevNextHtml}
 ${editLink}
 </article>
+${tocHtml}
 </div>`;
 
   const jsonLdContents = [articleJsonLd(doc, opts.canonicalUrl), breadcrumbJsonLd(doc, opts.canonicalUrl)].map(
