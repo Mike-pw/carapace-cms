@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// The @carapace/core CLI (spec item 18a) — the same shape as `next build`/
+// The carapace-cms CLI (spec item 18a) — the same shape as `next build`/
 // `next dev`: a thin dispatcher shipped inside the package, invoked from
 // the consumer's own package.json scripts, never copied into their repo.
 // Each subcommand just imports the real module, which runs its own

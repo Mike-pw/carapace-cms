@@ -15,7 +15,7 @@
     "node": ">=22.6.0"
   },
   "bin": {
-    "carapace": "./bin/carapace.js"
+    "carapace": "bin/carapace.js"
   },
   "exports": {
     "./lib/*": "./lib/*.ts",
