@@ -3,7 +3,7 @@ import readline from 'node:readline/promises';
 import fs from 'node:fs';
 import path from 'node:path';
 import { styleText } from 'node:util';
-import { generateAdopterRepos, isGhAvailable, getGhUsername, type GeneratedRepo } from './src/generate-repos.ts';
+import { generateAdopterRepos, isGhAvailable, isPnpmAvailable, getGhUsername, type GeneratedRepo } from './src/generate-repos.ts';
 import { createGitHubApp, type GitHubAppCredentials } from './src/create-github-app.ts';
 import { provisionCloudflare } from './src/provision-cloudflare.ts';
 import { gray, green, orange, red, hyperlink } from './src/terminal-style.ts';
@@ -269,6 +269,19 @@ Scaffold a new Carapace site:
         '  Windows:  winget install --id GitHub.cli\n' +
         '  Linux:    see the link above for your distro (apt/dnf/etc.)\n' +
         '\nThen:    gh auth login\n',
+    );
+    process.exit(1);
+  }
+
+  // Also hard-required: the app template depends on @carapace/core via
+  // pnpm's workspace protocol, which npm/yarn can't resolve.
+  if (!isPnpmAvailable()) {
+    console.error(
+      error('pnpm is required and was not found.') +
+        `\n\nInstall:\n\n  ${hyperlink('https://pnpm.io/installation')}\n\n` +
+        '  macOS/Linux:  curl -fsSL https://get.pnpm.io/install.sh | sh -\n' +
+        '  Windows:      iwr https://get.pnpm.io/install.ps1 -useb | iex\n' +
+        '  Any OS:       npm install -g pnpm\n',
     );
     process.exit(1);
   }

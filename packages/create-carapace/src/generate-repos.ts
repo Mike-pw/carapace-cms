@@ -72,6 +72,21 @@ export function isGhAvailable(): boolean {
   }
 }
 
+/**
+ * The app template's `@carapace/core` dependency is `workspace:*` — correct
+ * for its actual context (the template repo is Carapace's own monorepo,
+ * `packages/core` included), but only resolvable via pnpm's workspace
+ * symlinking, not npm/yarn. Same hard-requirement shape as isGhAvailable.
+ */
+export function isPnpmAvailable(): boolean {
+  try {
+    execFileSync('pnpm', ['--version'], { stdio: 'ignore' });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export function getGhUsername(): string {
   return execFileSync('gh', ['api', 'user', '--jq', '.login'], { encoding: 'utf8' }).trim();
 }
@@ -141,6 +156,37 @@ function updateWorkerNames(appRepoDir: string, projectName: string): void {
   }
 }
 
+/**
+ * Same class of bug as updateWorkerNames, found right after fixing it
+ * live 2026-07-23: the scheduler's CLOUDFLARE_PAGES_PROJECT was still
+ * literally "carapace", pointing every generated project's hourly cron
+ * at Carapace's own real Pages project (read-only deployStatus() calls,
+ * so not destructive, but definitely wrong — every adopter's scheduler
+ * would report on Carapace's deploys, never their own). The Pages
+ * project this points at is always named exactly `projectName` — see
+ * provision-cloudflare.ts's createPagesProject, which requests that name
+ * — so this is knowable and safe to set here at generation time.
+ */
+function updatePagesProjectVar(appRepoDir: string, projectName: string): void {
+  const filePath = path.join(appRepoDir, 'workers', 'scheduler', 'wrangler.toml');
+  const original = fs.readFileSync(filePath, 'utf8');
+  const pattern = /CLOUDFLARE_PAGES_PROJECT = "[^"]*"/;
+  if (!pattern.test(original)) {
+    throw new Error(`workers/scheduler/wrangler.toml: no CLOUDFLARE_PAGES_PROJECT line found — has the template file's shape changed?`);
+  }
+  fs.writeFileSync(filePath, original.replace(pattern, `CLOUDFLARE_PAGES_PROJECT = "${projectName}"`));
+}
+
+/**
+ * Without this, node_modules never exists in the generated repo — found
+ * live 2026-07-23 as the direct cause of `wrangler deploy` failing with
+ * "Could not resolve @carapace/core/...": nothing in this flow ever
+ * installed dependencies before deploy tried to bundle them.
+ */
+function installDeps(appRepoDir: string): void {
+  execFileSync('pnpm', ['install'], { cwd: appRepoDir, stdio: 'inherit' });
+}
+
 function createAndPushViaGh(owner: string, name: string, dir: string): void {
   execFileSync('gh', ['repo', 'create', `${owner}/${name}`, '--public', '--source', dir, '--remote', 'origin', '--push'], {
     cwd: dir,
@@ -167,6 +213,11 @@ export async function generateAdopterRepos(
   cloneTemplateFresh(APP_TEMPLATE, appRepoDir);
   updateContentRepoVars(appRepoDir, owner, contentRepoName);
   updateWorkerNames(appRepoDir, projectName);
+  updatePagesProjectVar(appRepoDir, projectName);
+
+  onProgress('Installing dependencies (pnpm install)...');
+  installDeps(appRepoDir);
+
   commitAll(appRepoDir, 'Initial commit from the Carapace template');
 
   onProgress(`Creating ${owner}/${contentRepoName} on GitHub and pushing (via gh, your existing session)...`);

@@ -180,6 +180,28 @@ function writeR2BucketNameToWranglerToml(imageUploadToml: string, bucketName: st
   fs.writeFileSync(imageUploadToml, original.replace(pattern, `bucket_name = "${bucketName}"`));
 }
 
+/**
+ * Same class of bug as the Worker-name/KV-title fixes: PRODUCTION_ORIGIN
+ * shipped in the app template hardcoded to Carapace's own real domain
+ * (https://carapace-cms.com), used only to load preview-render assets
+ * (CSS/JS/Pagefind index — see workers/preview/index.ts's assetBaseUrl),
+ * so not a write/security risk, but every generated preview Worker would
+ * load Carapace's own assets instead of its own. The real value isn't
+ * knowable at repo-generation time — Cloudflare can suffix the slug
+ * (confirmed live: requesting "my-blog" got "my-blog-72p.pages.dev", not
+ * the guessable "my-blog.pages.dev") — so this writes the actual
+ * subdomain the Pages API just returned, the same pattern as
+ * writeKvIdsToWranglerToml/writeR2BucketNameToWranglerToml above.
+ */
+function writeProductionOriginToWranglerToml(previewToml: string, origin: string): void {
+  const original = fs.readFileSync(previewToml, 'utf8');
+  const pattern = /PRODUCTION_ORIGIN = "[^"]*"/;
+  if (!pattern.test(original)) {
+    throw new Error(`Could not find the existing PRODUCTION_ORIGIN line in ${previewToml} — has its shape changed?`);
+  }
+  fs.writeFileSync(previewToml, original.replace(pattern, `PRODUCTION_ORIGIN = "${origin}"`));
+}
+
 function pushSecret(cwd: string, name: string, value: string, wranglerConfig: string): void {
   execFileSync('npx', ['-y', 'wrangler', 'secret', 'put', name, '--config', wranglerConfig], {
     cwd,
@@ -251,6 +273,27 @@ async function getExistingPagesProject(token: string, accountId: string, project
   return body.success && body.result ? `https://${body.result.subdomain}` : null;
 }
 
+/**
+ * The build itself needs these to succeed at all, not just to be correct
+ * — found live 2026-07-23, right after fixing the missing build_config
+ * above: with that alone, the build ran but `pull-content.mjs` failed
+ * outright (`git clone /opt/buildhome/carapace-content` — its local-dev
+ * fallback path, since CONTENT_REPO was never set in the Pages build
+ * environment; this is a build-time env var Cloudflare Pages reads
+ * separately from wrangler.toml's `[vars]`, which only apply to Workers).
+ * CONTENT_REPO_TOKEN stays empty — content repos are always created
+ * public (generate-repos.ts's `gh repo create --public`), matching
+ * Carapace's own real Pages project's config exactly. `${projectName}-content`
+ * is the content repo naming convention generate-repos.ts already commits to.
+ */
+function buildEnvVars(owner: string, projectName: string): Record<string, { type: string; value: string }> {
+  return {
+    CONTENT_REPO: { type: 'plain_text', value: `https://github.com/${owner}/${projectName}-content.git` },
+    CONTENT_REPO_TOKEN: { type: 'secret_text', value: '' },
+    NODE_ENV: { type: 'plain_text', value: 'production' },
+  };
+}
+
 async function createPagesProject(
   token: string,
   accountId: string,
@@ -267,6 +310,14 @@ async function createPagesProject(
       name: projectName,
       production_branch: 'main',
       source: { type: 'github', config: { owner, repo_name: repo, production_branch: 'main' } },
+      // Without this, Cloudflare has no idea how to build the site —
+      // found live 2026-07-23: the project was created and connected to
+      // GitHub fine, but never built at all (latest_deployment stayed
+      // null through two real pushes, site 522'd indefinitely). Matches
+      // Carapace's own real Pages project's build_config exactly — same
+      // app template, same build.
+      build_config: { build_command: 'pnpm build', destination_dir: 'dist', root_dir: '' },
+      deployment_configs: { production: { env_vars: buildEnvVars(owner, projectName) } },
     }),
   });
   const body = (await res.json()) as {
@@ -277,6 +328,35 @@ async function createPagesProject(
   if (body.success && body.result) return { created: true, url: `https://${body.result.subdomain}` };
   if (body.errors.some((e) => e.code === PAGES_REPO_NOT_GRANTED_ERROR_CODE)) return { created: false, reason: 'repo-not-granted' };
   throw new Error(`Pages project creation failed: ${JSON.stringify(body.errors)}`);
+}
+
+/**
+ * SITE_URL isn't knowable until the project's actually created (same
+ * "Cloudflare can suffix the slug" reasoning as PRODUCTION_ORIGIN above),
+ * so it's set in a second call rather than the initial creation POST.
+ * Not build-fatal if this were skipped (site/config.ts falls back to
+ * localhost:3000), but the sitemap/canonical URLs would be wrong.
+ */
+async function setSiteUrlEnvVar(token: string, accountId: string, projectName: string, url: string): Promise<void> {
+  await cloudflareApi(token, `/accounts/${accountId}/pages/projects/${projectName}`, {
+    method: 'PATCH',
+    body: JSON.stringify({ deployment_configs: { production: { env_vars: { SITE_URL: { type: 'plain_text', value: url } } } } }),
+  });
+}
+
+/**
+ * Cloudflare Pages only builds on a *push made after* the GitHub
+ * connection exists — found live 2026-07-23: the app repo's initial
+ * commit was pushed by generateAdopterRepos() before this project even
+ * existed, so no webhook ever fired for it, and the site sat at
+ * `latest_deployment: null` (a real 522) indefinitely with no further
+ * action. This POST is the same thing a manual "Retry deployment" click
+ * in the dashboard does — needed exactly once, here, to get the first
+ * build running; every deploy after this happens automatically via the
+ * GitHub webhook on the adopter's own future pushes.
+ */
+async function triggerPagesDeployment(token: string, accountId: string, projectName: string): Promise<void> {
+  await cloudflareApi(token, `/accounts/${accountId}/pages/projects/${projectName}/deployments`, { method: 'POST' });
 }
 
 export async function provisionCloudflare(options: ProvisionCloudflareOptions): Promise<ProvisionCloudflareResult> {
@@ -316,6 +396,11 @@ export async function provisionCloudflare(options: ProvisionCloudflareOptions): 
   const oauthToken = getWranglerOAuthToken();
   const accountId = await getAccountId(oauthToken);
   const pagesResult = await createPagesProject(oauthToken, accountId, projectName, owner, projectName);
+  if (pagesResult.created) {
+    writeProductionOriginToWranglerToml(previewToml, pagesResult.url);
+    await setSiteUrlEnvVar(oauthToken, accountId, projectName, pagesResult.url);
+    await triggerPagesDeployment(oauthToken, accountId, projectName);
+  }
 
   if (options.deploy) {
     onProgress('Deploying preview, scheduler, and image-upload...');
