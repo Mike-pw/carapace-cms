@@ -9,10 +9,10 @@
 const command = process.argv[2];
 
 const commands = {
-  build: '../site/build.ts',
-  dev: '../site/dev.ts',
-  start: '../site/dev-server.ts',
-  mcp: '../mcp-server/index.ts',
+  build: '../dist/site/build.js',
+  dev: '../dist/site/dev.js',
+  start: '../dist/site/dev-server.js',
+  mcp: '../dist/mcp-server/index.js',
 };
 
 const target = commands[command];

@@ -1,6 +1,6 @@
 {
   "name": "carapace-cms",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Carapace's core engine — sanitizer, content-ops, schema/tokens/component registries, build orchestrator, MCP server, and Workers. Versioned like any other dependency (spec item 18a); customize by overriding a file at the same conventional path in your own project, never by editing this package directly.",
   "type": "module",
   "license": "MIT",
@@ -17,20 +17,67 @@
   "bin": {
     "carapace": "bin/carapace.js"
   },
+  "files": [
+    "bin",
+    "dist"
+  ],
+  "scripts": {
+    "build": "rm -rf dist && tsc -p tsconfig.json --declaration --outDir dist --noEmit false --rewriteRelativeImportExtensions && tsc -p workers/mcp-remote/tsconfig.json --declaration --outDir dist --rootDir . --noEmit false --rewriteRelativeImportExtensions && cp -r site/styles dist/site/styles && find dist -name '*.tsbuildinfo' -delete && find dist -name '*.test.*' -delete && find dist -name '*.realtest.*' -delete",
+    "prepublishOnly": "npm run build"
+  },
   "exports": {
-    "./lib/*": "./lib/*.ts",
-    "./site/build": "./site/build.ts",
-    "./site/dev": "./site/dev.ts",
-    "./site/dev-server": "./site/dev-server.ts",
-    "./site/templates/*": "./site/templates/*.default.ts",
-    "./site/site-info": "./site/site-info.ts",
-    "./mcp-server": "./mcp-server/index.ts",
-    "./mcp-server/*": "./mcp-server/*.ts",
-    "./workers/preview": "./workers/preview/index.ts",
-    "./workers/isr": "./workers/isr/index.ts",
-    "./workers/scheduler": "./workers/scheduler/index.ts",
-    "./workers/mcp-remote": "./workers/mcp-remote/index.ts",
-    "./workers/image-upload": "./workers/image-upload/index.ts"
+    "./lib/*": {
+      "types": "./dist/lib/*.d.ts",
+      "default": "./dist/lib/*.js"
+    },
+    "./site/build": {
+      "types": "./dist/site/build.d.ts",
+      "default": "./dist/site/build.js"
+    },
+    "./site/dev": {
+      "types": "./dist/site/dev.d.ts",
+      "default": "./dist/site/dev.js"
+    },
+    "./site/dev-server": {
+      "types": "./dist/site/dev-server.d.ts",
+      "default": "./dist/site/dev-server.js"
+    },
+    "./site/templates/*": {
+      "types": "./dist/site/templates/*.default.d.ts",
+      "default": "./dist/site/templates/*.default.js"
+    },
+    "./site/site-info": {
+      "types": "./dist/site/site-info.d.ts",
+      "default": "./dist/site/site-info.js"
+    },
+    "./mcp-server": {
+      "types": "./dist/mcp-server/index.d.ts",
+      "default": "./dist/mcp-server/index.js"
+    },
+    "./mcp-server/*": {
+      "types": "./dist/mcp-server/*.d.ts",
+      "default": "./dist/mcp-server/*.js"
+    },
+    "./workers/preview": {
+      "types": "./dist/workers/preview/index.d.ts",
+      "default": "./dist/workers/preview/index.js"
+    },
+    "./workers/isr": {
+      "types": "./dist/workers/isr/index.d.ts",
+      "default": "./dist/workers/isr/index.js"
+    },
+    "./workers/scheduler": {
+      "types": "./dist/workers/scheduler/index.d.ts",
+      "default": "./dist/workers/scheduler/index.js"
+    },
+    "./workers/mcp-remote": {
+      "types": "./dist/workers/mcp-remote/index.d.ts",
+      "default": "./dist/workers/mcp-remote/index.js"
+    },
+    "./workers/image-upload": {
+      "types": "./dist/workers/image-upload/index.d.ts",
+      "default": "./dist/workers/image-upload/index.js"
+    }
   },
   "dependencies": {
     "@cloudflare/workers-oauth-provider": "^0.8.2",

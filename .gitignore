@@ -48,3 +48,14 @@ yarn-error.log*
 
 # typescript
 *.tsbuildinfo
+
+# carapace-cms's real compiled output (js + d.ts), the package's actual
+# runtime/types surface as of 1.0.1 — see packages/core/package.json's
+# build/prepublishOnly and this package's own note in git history: Node
+# hard-blocks type-stripping for .ts files resolved literally inside
+# node_modules (ERR_UNSUPPORTED_NODE_MODULES_TYPE_STRIPPING), so shipping
+# raw .ts as the runtime default (the original 1.0.0 approach) only
+# "worked" via the workspace symlink in this repo and was actually broken
+# for every real npm consumer. Regenerated fresh before every publish,
+# never committed.
+packages/core/dist/
