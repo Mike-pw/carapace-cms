@@ -1,5 +1,6 @@
 import type { Post } from '../lib/posts.ts';
 import { getSiteInfo } from './site-info.ts';
+import type { BreadcrumbItem } from './breadcrumb.ts';
 
 /**
  * Plain objects, not pre-serialized strings — keeps these testable as data
@@ -24,18 +25,26 @@ export function articleJsonLd(post: Post, url: string): JsonLd {
   };
 }
 
-// Home -> Post only for now — the pillar-based hierarchy the marketing plan
-// eventually wants needs the `pillar` frontmatter field, which doesn't
-// exist yet (spec §10 Phase 3, the docs collection item).
-export function breadcrumbJsonLd(post: Post, url: string): JsonLd {
-  const { name, url: siteUrl } = getSiteInfo();
+/**
+ * Takes the exact same BreadcrumbItem[] the page's visible
+ * site/breadcrumb.ts::renderBreadcrumb() call rendered — see that file's
+ * own comment for why (was two independently hand-maintained shapes that
+ * had already drifted). The last item never carries an href (it's the
+ * current page, not a link) — currentUrl fills that item's absolute URL;
+ * every earlier item's href is site-relative and gets resolved against
+ * siteUrl.
+ */
+export function breadcrumbJsonLd(items: BreadcrumbItem[], currentUrl: string): JsonLd {
+  const { url: siteUrl } = getSiteInfo();
   return {
     '@context': 'https://schema.org',
     '@type': 'BreadcrumbList',
-    itemListElement: [
-      { '@type': 'ListItem', position: 1, name, item: siteUrl },
-      { '@type': 'ListItem', position: 2, name: post.title, item: url },
-    ],
+    itemListElement: items.map((item, i) => ({
+      '@type': 'ListItem',
+      position: i + 1,
+      name: item.label,
+      item: item.href ? `${siteUrl}${item.href}` : currentUrl,
+    })),
   };
 }
 

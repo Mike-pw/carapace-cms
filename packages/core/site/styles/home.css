@@ -14,7 +14,11 @@
     margin-bottom: 0.75rem;
   }
 
-  a {
+  /* Excludes button-classed links for the same specificity reason as
+     header.css's identical exclusion — pre-emptive here (home.default.ts
+     doesn't use a button-classed link today), consistent with every other
+     stylesheet that has this same ambient a { color } shape. */
+  a:not(.button-primary):not(.button-secondary) {
     color: var(--color-accent);
   }
 

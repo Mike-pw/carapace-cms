@@ -10,6 +10,8 @@ import {
   ALLOWED_CALLOUT_CLASSES,
 } from '../lib/sanitize.ts';
 import { escapeHtml } from './html.ts';
+import { getSiteInfo } from './site-info.ts';
+import { renderBreadcrumb } from './breadcrumb.ts';
 import { resolveOverridableModule } from './resolve-override.ts';
 import type { layout as LayoutFn } from './templates/layout.default.ts';
 import type { renderSidebar as RenderSidebarFn } from './templates/docs.default.ts';
@@ -40,10 +42,20 @@ function wrapReferencePage(
   nav: DocsNavSection[],
   currentSlug: string,
 ): ReferencePage {
+  // Visual-only — matches docs.default.ts's Home > Docs > title breadcrumb
+  // exactly, but these auto-generated reference pages carry no
+  // structured-data (ReferencePage has no jsonLdContents field, unlike
+  // RenderedDocsPage) at all yet, so there's no breadcrumbJsonLd call to
+  // keep in sync here the way there is on a real docs page.
+  const breadcrumbHtml = renderBreadcrumb([
+    { label: getSiteInfo().name, href: '/' },
+    { label: 'Docs', href: '/docs/' },
+    { label: title },
+  ]);
   const body = `<div class="docs-layout">
 ${renderSidebar(nav, currentSlug)}
 <article class="docs-reference" id="main-content" data-pagefind-body>
-<nav class="breadcrumb" aria-label="Breadcrumb"><a href="/docs/">Docs</a></nav>
+${breadcrumbHtml}
 <h1>${escapeHtml(title)}</h1>
 ${bodyHtml}
 </article>

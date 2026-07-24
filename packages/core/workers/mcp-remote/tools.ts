@@ -19,6 +19,8 @@ import {
   addImageFromData,
   readTokens,
   writeTokens,
+  readNav,
+  writeNav,
   type GitHubApiConfig,
 } from '../../lib/content-ops-remote.ts';
 import type { AuthorIdentity } from '../../lib/content-ops.ts';
@@ -109,7 +111,7 @@ export const toolDefs: ToolDef[] = [
   {
     name: 'describe_collections',
     description:
-      "List every collection this server has (blog, docs, tokens) and its shape — extra frontmatter fields (with real current defaults) for entry-style collections, the known token names for tokens. Discover what a collection accepts before calling create_entry/edit_entry/edit_tokens against it.",
+      "List every collection this server has (blog, docs, tokens, nav) and its shape — extra frontmatter fields (with real current defaults) for entry-style collections, the known token names for tokens, an example items/cta shape for nav. Discover what a collection accepts before calling create_entry/edit_entry/edit_tokens/edit_nav against it.",
     handler: async () => {
       try {
         return ok(describeCollections());
@@ -156,7 +158,7 @@ export const toolDefs: ToolDef[] = [
   },
   {
     name: 'create_entry',
-    description: 'Create a new entry (allowlist-validated), commit it to the content repo',
+    description: 'Create a new entry (allowlist-validated), commit it to the content repo. Call describe_components first for the full HTML vocabulary — layout primitives (stack/wrap/card/carousel/column/section), video-embed, and button classes — beyond plain text.',
     inputSchema: {
       slug: z.string(),
       html: z.string(),
@@ -188,7 +190,7 @@ export const toolDefs: ToolDef[] = [
   },
   {
     name: 'edit_entry',
-    description: 'Update content/frontmatter of an existing entry (allowlist-validated), commit the change',
+    description: 'Update content/frontmatter of an existing entry (allowlist-validated), commit the change. Call describe_components first for the full HTML vocabulary — layout primitives (stack/wrap/card/carousel/column/section), video-embed, and button classes — beyond plain text.',
     inputSchema: {
       slug: z.string(),
       html: z.string().optional(),
@@ -259,6 +261,40 @@ export const toolDefs: ToolDef[] = [
       try {
         await writeTokens(config, { colors, lengths }, authorFrom(extra));
         return ok({ edited: 'tokens', tokens: await readTokens(config) });
+      } catch (e) {
+        return toolError(e);
+      }
+    },
+  },
+  {
+    name: 'read_nav',
+    description:
+      "Read the site's current top nav — the plain text links (\"items\") plus the one filled-button call to action (\"cta\") — the effective values, already merged over the built-in defaults for anything not explicitly overridden.",
+    handler: async (config) => {
+      try {
+        return ok(await readNav(config));
+      } catch (e) {
+        return toolError(e);
+      }
+    },
+  },
+  {
+    name: 'edit_nav',
+    description:
+      'Change the site\'s top nav — no template editing needed. Pass "items" (the ordered list of plain text links) and/or "cta" (the one button) to replace that part wholesale; whichever you omit keeps its current stored value. ' +
+      'Each item needs a "label" and a site-relative "href" (starting with "/") or an https:// URL. ' +
+      'Like any other collection, create_branch/publish_content/submit_for_review/discard_draft all work here too — pass slug: "nav", collection: "nav".',
+    inputSchema: {
+      items: z
+        .array(z.object({ label: z.string(), href: z.string() }))
+        .optional()
+        .describe('e.g. [{ "label": "About", "href": "/about/" }, { "label": "Blog", "href": "/blog/" }]'),
+      cta: z.object({ label: z.string(), href: z.string() }).optional().describe('e.g. { "label": "Get Started", "href": "/docs/" }'),
+    },
+    handler: async (config, { items, cta }, extra) => {
+      try {
+        await writeNav(config, { items, cta }, authorFrom(extra));
+        return ok({ edited: 'nav', nav: await readNav(config) });
       } catch (e) {
         return toolError(e);
       }
@@ -435,7 +471,7 @@ export const deprecatedAliasDefs: ToolDef[] = Object.entries(DEPRECATED_ALIASES)
  * collaborator-permission levels (lib/roles.ts) naturally form a
  * hierarchy (admin/maintain implies write), not a partition.
  */
-export const STYLE_TIER_ONLY_TOOLS = ['read_tokens', 'edit_tokens'];
+export const STYLE_TIER_ONLY_TOOLS = ['read_tokens', 'edit_tokens', 'read_nav', 'edit_nav'];
 
 /**
  * The role-based half of item 18's tool-tier filter — index.ts calls

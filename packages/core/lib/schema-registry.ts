@@ -4,6 +4,7 @@ import packageJson from '../package.json' with { type: 'json' };
 // (unlike the earlier draftBranchName bug, which was a *value* import).
 import type { PostFrontmatter } from './posts.ts';
 import { COLOR_TOKEN_NAMES, LENGTH_TOKEN_NAMES } from './tokens.ts';
+import { DEFAULT_NAV } from './nav.ts';
 
 /**
  * Per-collection frontmatter schema — extra allowed fields beyond the base
@@ -73,12 +74,14 @@ export function applySchemaDefaults(collection: string, frontmatter: PostFrontma
 }
 
 export interface CollectionDescription {
-  /** "entries" = a list of many independent posts (blog/docs); "singleton" = exactly one fixed record (tokens — see lib/tokens.ts's own module docstring for why it's modeled this way). */
+  /** "entries" = a list of many independent posts (blog/docs); "singleton" = exactly one fixed record (tokens, nav — see each one's own module docstring for why it's modeled this way). */
   kind: 'entries' | 'singleton';
   baseFields?: string[];
   extraFields?: { name: string; default?: string }[];
   colorTokens?: string[];
   lengthTokens?: string[];
+  /** nav singleton only — the default shape (items/cta), a worked example before calling edit_nav. read_nav is what returns the live, currently-stored value. */
+  navShape?: { items: { label: string; href: string }[]; cta: { label: string; href: string } };
 }
 
 /**
@@ -105,5 +108,6 @@ export function describeCollections(): Record<string, CollectionDescription> {
     };
   }
   entries.tokens = { kind: 'singleton', colorTokens: COLOR_TOKEN_NAMES, lengthTokens: LENGTH_TOKEN_NAMES };
+  entries.nav = { kind: 'singleton', navShape: DEFAULT_NAV };
   return entries;
 }

@@ -39,7 +39,7 @@ export type ColorTokenName =
   | 'callout-danger'
   | 'callout-success';
 
-export type LengthTokenName = 'content-width';
+export type LengthTokenName = 'content-width' | 'gap-sm' | 'gap-md' | 'gap-lg';
 
 export interface TokenSet {
   colors: Record<ColorTokenName, { light: string; dark: string }>;
@@ -69,6 +69,14 @@ export const DEFAULT_TOKENS: TokenSet = {
   },
   lengths: {
     'content-width': '42.5rem',
+    // Backs the gap="sm"/"md"/"lg" prop on the stack/cluster/scroller
+    // layout primitives (lib/sanitize.ts) — an author picks a size from
+    // that fixed enumerated menu, a Designer tunes what each size
+    // actually resolves to sitewide via edit_tokens, same split as every
+    // other token here.
+    'gap-sm': '0.5rem',
+    'gap-md': '1.5rem',
+    'gap-lg': '3rem',
   },
 };
 

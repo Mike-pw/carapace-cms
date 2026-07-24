@@ -14,6 +14,7 @@ import {
 import type { AuthorIdentity } from './content-ops.ts';
 import { applySchemaDefaults } from './schema-registry.ts';
 import { resolveTokens, mergeTokenUpdate, assertValidTokenUpdate, type TokenSet, type PartialTokenSet } from './tokens.ts';
+import { resolveNav, mergeNavUpdate, assertValidNavUpdate, type NavSet, type PartialNavSet } from './nav.ts';
 
 /**
  * Duplicated, not imported, from content-ops.ts: that module imports
@@ -558,6 +559,45 @@ export async function writeTokens(
     (current) => {
       const stored = current ? (JSON.parse(current.content) as PartialTokenSet) : null;
       const merged = mergeTokenUpdate(stored, update);
+      return JSON.stringify(merged, null, 2) + '\n';
+    },
+    author,
+  );
+}
+
+const NAV_PATH = 'nav/nav.json';
+
+/**
+ * Site nav as data — the GitHub-API twin of content-ops.ts's own
+ * readNav/writeNav, same fixed pseudo-slug design (`collection: 'nav',
+ * slug: 'nav'`) reusing createDraftBranch/publish/submitForReview/
+ * abandonDraft entirely unmodified. See lib/nav.ts's own module docstring
+ * for the fuller design rationale (free-form list, not a fixed registry;
+ * items/cta replace wholesale, not element-by-element).
+ */
+export async function readNav(config: GitHubApiConfig, branch = 'main'): Promise<NavSet> {
+  const file = await getFile(config, NAV_PATH, branch);
+  return resolveNav(file ? (JSON.parse(file.content) as PartialNavSet) : null);
+}
+
+export async function writeNav(
+  config: GitHubApiConfig,
+  update: PartialNavSet,
+  author?: AuthorIdentity,
+  branch?: string,
+): Promise<void> {
+  branch ??= await resolveWriteBranch(config, 'nav', 'nav');
+  await assertSlugEditable(config, 'nav', 'nav', branch);
+  assertValidNavUpdate(update);
+
+  await putFileWithRetry(
+    config,
+    NAV_PATH,
+    branch,
+    'edit nav',
+    (current) => {
+      const stored = current ? (JSON.parse(current.content) as PartialNavSet) : null;
+      const merged = mergeNavUpdate(stored, update);
       return JSON.stringify(merged, null, 2) + '\n';
     },
     author,

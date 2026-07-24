@@ -18,19 +18,12 @@
     font-size: 2rem;
   }
 
-  .breadcrumb {
-    font-size: 0.9rem;
-    opacity: 0.7;
-    margin-bottom: 0.5rem;
-  }
-
-  a {
+  /* Excludes button-classed links for the same specificity reason as
+     header.css's identical exclusion — a content author's
+     <a class="button-primary"> needs its own color to win over this
+     ambient rule, not get silently overridden by it. */
+  a:not(.button-primary):not(.button-secondary) {
     color: var(--color-accent);
-  }
-
-  img {
-    max-width: 100%;
-    height: auto;
   }
 
   table {

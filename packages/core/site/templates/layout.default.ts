@@ -1,5 +1,7 @@
 import { escapeHtml } from '../html.ts';
 import { getSiteInfo } from '../site-info.ts';
+import { getNav } from '../nav-info.ts';
+import { resolveNavHref } from '../../lib/nav.ts';
 import { SPECULATION_RULES_CONTENT } from '../speculation-rules.ts';
 
 export interface LayoutOptions {
@@ -29,9 +31,15 @@ export interface LayoutOptions {
 
 export function layout(opts: LayoutOptions): string {
   const siteInfo = getSiteInfo();
+  const nav = getNav();
   const { title, body, extraStyles = [], jsonLdScripts = [] } = opts;
   const description = opts.description ?? siteInfo.description;
   const assetBase = opts.assetBaseUrl ?? '';
+
+  const navLinksMarkup = nav.items
+    .map((item) => `<a href="${escapeHtml(resolveNavHref(item.href, siteInfo.docsLandingPath))}">${escapeHtml(item.label)}</a>`)
+    .join('\n');
+  const ctaMarkup = `<a href="${escapeHtml(resolveNavHref(nav.cta.href, siteInfo.docsLandingPath))}" class="button-primary site-cta">${escapeHtml(nav.cta.label)}</a>`;
 
   const styleLinks = ['/fonts.css', '/globals.css', '/header.css', ...extraStyles]
     .map((href) => `<link rel="stylesheet" href="${assetBase}${href}">`)
@@ -110,12 +118,10 @@ ${jsonLdScripts.join('\n')}
 <header class="site-header">
 <a href="/" class="site-logo">${escapeHtml(siteInfo.name)}</a>
 <nav class="site-nav" aria-label="Primary">
-<a href="/about/">About</a>
-<a href="/blog/">Blog</a>
-<a href="${escapeHtml(siteInfo.docsLandingPath ?? '/docs/')}">Docs</a>
+${navLinksMarkup}
 </nav>
 ${searchMarkup}
-<a href="${escapeHtml(siteInfo.docsLandingPath ?? '/docs/')}" class="site-cta">Get Started</a>
+${ctaMarkup}
 </header>
 ${body}
 ${searchScript}

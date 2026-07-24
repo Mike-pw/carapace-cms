@@ -5,6 +5,7 @@ import {
   ALLOWED_ATTR,
   ALLOWED_CODE_LANGUAGE_CLASSES,
   ALLOWED_CALLOUT_CLASSES,
+  ALLOWED_BUTTON_CLASSES,
 } from '../lib/sanitize.ts';
 import { toolDefs } from './tools.ts';
 import { parseEnvExample, getChangelogEntries } from '../site/docs-reference.ts';
@@ -49,6 +50,12 @@ export function registerResources(server: McpServer): void {
                   allowed: ALLOWED_CALLOUT_CLASSES,
                   example: '<blockquote class="callout-warning">Back up your data first.</blockquote>',
                 },
+                buttons: {
+                  description:
+                    'class on <a>, from this exact list — a link styled as a button. Link-mode only: there is no interactive <button>, since static content has no way to attach real behavior to one.',
+                  allowed: ALLOWED_BUTTON_CLASSES,
+                  example: '<a href="/docs/" class="button-primary">Get started</a>',
+                },
               },
               rejected: [
                 'script',
@@ -57,7 +64,7 @@ export function registerResources(server: McpServer): void {
                 'any on* event handler',
                 'form',
                 'data-* attributes',
-                'class on any tag other than code/pre/blockquote, or any class value not in that tag\'s allowed list',
+                'class on any tag other than code/pre/blockquote/a, or any class value not in that tag\'s allowed list',
               ],
             },
             null,

@@ -31,6 +31,8 @@ import { checkInternalLinks } from './link-check.ts';
 import { SPECULATION_RULES_CONTENT } from './speculation-rules.ts';
 import { loadAdopterConfig, resolveOverridableModule, resolveOverridableDir } from './resolve-override.ts';
 import { configureSiteInfo } from './site-info.ts';
+import { configureNav } from './nav-info.ts';
+import { readNav } from '../lib/content-ops.ts';
 
 const { SITE_URL, SITE_NAME, SITE_DESCRIPTION } = await loadAdopterConfig();
 // layout.default.ts and structured-data.ts read site name/description/url
@@ -165,6 +167,7 @@ export async function build(): Promise<void> {
     url: SITE_URL,
     docsLandingPath: docsFlat[0] ? `/docs/${docsFlat[0].slug}/` : undefined,
   });
+  configureNav(readNav());
 
   const home = renderHome(`${SITE_URL}/`);
   write('index.html', home.html);

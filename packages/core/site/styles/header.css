@@ -15,7 +15,19 @@
   gap: 1rem 1.5rem;
   flex-wrap: wrap;
 
-  a {
+  /* :not(.button-primary):not(.button-secondary) — a plain header link
+     (logo, nav items) wants this ambient color; a button-classed <a>
+     already sets its own color deliberately, and the nesting here
+     (:is(.site-header) a) would otherwise outrank a bare .button-primary
+     class and silently win, since a single un-nested class has lower
+     specificity than a class-plus-element descendant selector. Excluding
+     both variant classes (not a shared .button — content-authored button
+     links, lib/sanitize.ts's allowedClasses for <a>, only ever carry the
+     variant class, never a bare .button) keeps the component's own color
+     rules authoritative without a specificity fight. Same exclusion
+     needed anywhere content flows through an ambient `a { color: ... }`
+     rule — see post.css/docs.css for the identical fix. */
+  a:not(.button-primary):not(.button-secondary) {
     color: var(--color-text);
     text-decoration: none;
     /* Deterministic box height regardless of font-size — without this,
@@ -29,7 +41,7 @@
     line-height: 1.2;
   }
 
-  a:hover {
+  a:not(.button-primary):not(.button-secondary):hover {
     color: var(--color-accent);
   }
 
@@ -56,29 +68,15 @@
     flex: 0 1 13rem;
   }
 
-  /* One button, not one per install method — a reader doesn't need to
-     pick between "Web Installer" and "CLI" from the header, just find
-     where installing starts; the destination page (Getting Started)
-     covers create-carapace directly and can grow a web-installer link
-     later without this button needing a second variant. */
-  .site-cta {
-    background: var(--color-accent);
-    color: var(--color-bg);
-    text-decoration: none;
-    font-size: 0.95rem;
-    font-weight: 600;
-    padding: 0.45rem 0.9rem;
-    border-radius: 0.3rem;
-    white-space: nowrap;
-  }
-
-  .site-cta:hover {
-    /* Overrides the general `a:hover` color swap above — that pattern
-       (text turns accent-colored) doesn't apply to a filled button, which
-       already uses the accent color as its background. */
-    opacity: 0.85;
-    color: var(--color-bg);
-  }
+  /* Sizing/color come from the shared .button/.button-primary atom
+     (globals.css) — .site-cta itself carries no styling, it's just a
+     hook for the one specific button that lives in the header, in case a
+     header-only override is ever needed. One button, not one per install
+     method: a reader doesn't need to pick between "Web Installer" and
+     "CLI" from the header, just find where installing starts; the
+     destination page (Getting Started) covers create-carapace directly
+     and can grow a web-installer link later without this button needing
+     a second variant. */
 
   .site-search input {
     width: 100%;

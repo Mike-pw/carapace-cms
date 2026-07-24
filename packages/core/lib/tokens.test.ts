@@ -86,6 +86,13 @@ describe('resolveTokens', () => {
     const resolved = resolveTokens({ lengths: { 'content-width': '60rem' } });
     assert.equal(resolved.lengths['content-width'], '60rem');
   });
+
+  it('overlays a gap override, leaving the other gap sizes at their defaults', () => {
+    const resolved = resolveTokens({ lengths: { 'gap-md': '1rem' } });
+    assert.equal(resolved.lengths['gap-md'], '1rem');
+    assert.equal(resolved.lengths['gap-sm'], DEFAULT_TOKENS.lengths['gap-sm']);
+    assert.equal(resolved.lengths['gap-lg'], DEFAULT_TOKENS.lengths['gap-lg']);
+  });
 });
 
 describe('mergeTokenUpdate', () => {
@@ -119,6 +126,9 @@ describe('tokensToCss', () => {
     assert.match(css, /^:root \{/);
     assert.match(css, /--color-bg: #ffffff;/);
     assert.match(css, /--content-width: 42.5rem;/);
+    assert.match(css, /--gap-sm: 0.5rem;/);
+    assert.match(css, /--gap-md: 1.5rem;/);
+    assert.match(css, /--gap-lg: 3rem;/);
     assert.match(css, /@media \(prefers-color-scheme: dark\) \{/);
     assert.match(css, /--color-bg: #111214;/);
   });

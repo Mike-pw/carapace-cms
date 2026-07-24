@@ -1,7 +1,9 @@
 import type { Post } from '../../lib/posts.ts';
 import { escapeHtml } from '../html.ts';
 import { layout } from './layout.default.ts';
+import { getSiteInfo } from '../site-info.ts';
 import { articleJsonLd, breadcrumbJsonLd } from '../structured-data.ts';
+import { renderBreadcrumb, type BreadcrumbItem } from '../breadcrumb.ts';
 import { editUrl } from '../edit-link.ts';
 import { REFERENCE_PAGES, type DocsNavSection, type DocsNavItem } from '../docs-nav.ts';
 import type { TocEntry } from '../toc.ts';
@@ -136,13 +138,27 @@ export function renderDocsPage(
   const tocHtml = renderToc(opts.toc ?? []);
   const versionHtml = renderVersionSwitcher(doc.docs_version, opts.allVersions);
 
+  // Home > Docs > title — no section level: a doc's `section` is a
+  // sidebar-grouping label only, not a real navigable page of its own, and
+  // schema.org's BreadcrumbList expects every item to resolve to a real
+  // URL. Previously the visible breadcrumb (just "Docs") and the JSON-LD
+  // (Home > title, no "Docs" at all) were two independently hand-written
+  // shapes that had already drifted from each other — one array now
+  // drives both.
+  const breadcrumbItems: BreadcrumbItem[] = [
+    { label: getSiteInfo().name, href: '/' },
+    { label: 'Docs', href: '/docs/' },
+    { label: doc.title },
+  ];
+  const breadcrumbHtml = renderBreadcrumb(breadcrumbItems);
+
   // doc.html is already sanitized by lib/posts.ts and injected raw — same
   // trust boundary as site/templates/post.ts. Everything else here is plain
   // text and must be escaped.
   const body = `<div class="docs-layout">
 ${sidebarHtml}
 <article class="docs-page" id="main-content" data-pagefind-body>
-<nav class="breadcrumb" aria-label="Breadcrumb"><a href="/docs/">Docs</a></nav>
+${breadcrumbHtml}
 <h1>${escapeHtml(doc.title)}</h1>
 ${versionHtml}
 ${doc.html}
@@ -152,9 +168,10 @@ ${editLink}
 ${tocHtml}
 </div>`;
 
-  const jsonLdContents = [articleJsonLd(doc, opts.canonicalUrl), breadcrumbJsonLd(doc, opts.canonicalUrl)].map(
-    (obj) => JSON.stringify(obj),
-  );
+  const jsonLdContents = [
+    articleJsonLd(doc, opts.canonicalUrl),
+    breadcrumbJsonLd(breadcrumbItems, opts.canonicalUrl),
+  ].map((obj) => JSON.stringify(obj));
   const jsonLdScripts = jsonLdContents.map((json) => `<script type="application/ld+json">${json}</script>`);
 
   const html = layout({

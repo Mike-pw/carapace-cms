@@ -15,6 +15,7 @@ import {
 import { IMAGE_FILENAME_PATTERN, processImageUpload } from './image-validation.ts';
 import { applySchemaDefaults } from './schema-registry.ts';
 import { resolveTokens, mergeTokenUpdate, assertValidTokenUpdate, type TokenSet, type PartialTokenSet } from './tokens.ts';
+import { resolveNav, mergeNavUpdate, assertValidNavUpdate, type NavSet, type PartialNavSet } from './nav.ts';
 
 // Re-exported so existing importers (lib/content-ops.test.ts,
 // scripts/content-cli.ts) don't need to change where they import these
@@ -322,6 +323,40 @@ export function writeTokens(update: PartialTokenSet, author?: AuthorIdentity): v
 
   git(['add', 'tokens/tokens.json']);
   commit('edit tokens', author);
+  pushIfOnMain();
+}
+
+function navPath(): string {
+  return path.join(collectionDir('nav'), 'nav.json');
+}
+
+function readStoredNav(): PartialNavSet | null {
+  if (!fs.existsSync(navPath())) return null;
+  return JSON.parse(fs.readFileSync(navPath(), 'utf8')) as PartialNavSet;
+}
+
+/**
+ * Site nav as data (spec §10 — component data, Style tier) — same fixed
+ * pseudo-slug/singleton treatment as tokens above: `collection: 'nav',
+ * slug: 'nav'`, created on first edit, always conceptually exists via
+ * DEFAULT_NAV. See lib/nav.ts's own module docstring for why items/cta
+ * replace wholesale rather than merging element-by-element the way
+ * tokens' colors/lengths do.
+ */
+export function readNav(): NavSet {
+  return resolveNav(readStoredNav());
+}
+
+export function writeNav(update: PartialNavSet, author?: AuthorIdentity): void {
+  assertSlugEditable('nav', 'nav');
+  assertValidNavUpdate(update);
+  const merged = mergeNavUpdate(readStoredNav(), update);
+
+  fs.mkdirSync(collectionDir('nav'), { recursive: true });
+  fs.writeFileSync(navPath(), JSON.stringify(merged, null, 2) + '\n');
+
+  git(['add', 'nav/nav.json']);
+  commit('edit nav', author);
   pushIfOnMain();
 }
 

@@ -33,9 +33,27 @@ describe('articleJsonLd / breadcrumbJsonLd / organizationJsonLd', () => {
     assert.equal(jsonLd.url, 'https://example.com/blog/hello/');
   });
 
-  it('breadcrumbJsonLd builds a two-level Home -> Post trail', () => {
-    const jsonLd = breadcrumbJsonLd(post, 'https://example.com/blog/hello/') as { itemListElement: unknown[] };
+  it('breadcrumbJsonLd builds a trail matching the passed-in items, resolving hrefs against siteUrl and the last item against currentUrl', () => {
+    const jsonLd = breadcrumbJsonLd(
+      [{ label: 'Carapace', href: '/' }, { label: post.title }],
+      'https://example.com/blog/hello/',
+    ) as { itemListElement: { position: number; name: string; item: string }[] };
     assert.equal(jsonLd.itemListElement.length, 2);
+    assert.deepEqual(jsonLd.itemListElement[0], { '@type': 'ListItem', position: 1, name: 'Carapace', item: 'http://localhost:3000/' });
+    assert.deepEqual(jsonLd.itemListElement[1], {
+      '@type': 'ListItem',
+      position: 2,
+      name: 'Hello',
+      item: 'https://example.com/blog/hello/',
+    });
+  });
+
+  it('supports a longer trail (e.g. Home > Docs > title)', () => {
+    const jsonLd = breadcrumbJsonLd(
+      [{ label: 'Carapace', href: '/' }, { label: 'Docs', href: '/docs/' }, { label: post.title }],
+      'https://example.com/docs/hello/',
+    ) as { itemListElement: unknown[] };
+    assert.equal(jsonLd.itemListElement.length, 3);
   });
 
   it('organizationJsonLd sets the schema.org Organization type', () => {

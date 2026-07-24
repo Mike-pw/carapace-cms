@@ -1,7 +1,9 @@
 import type { Post } from '../../lib/posts.ts';
 import { escapeHtml } from '../html.ts';
 import { layout } from './layout.default.ts';
+import { getSiteInfo } from '../site-info.ts';
 import { articleJsonLd, breadcrumbJsonLd } from '../structured-data.ts';
+import { renderBreadcrumb, type BreadcrumbItem } from '../breadcrumb.ts';
 
 export interface RenderedPost {
   html: string;
@@ -46,10 +48,17 @@ ${related
     ? `<p class="post-pillar">Pillar: <a href="/blog/pillar/${escapeHtml(post.pillar)}/">${escapeHtml(post.pillar)}</a></p>`
     : '';
 
+  const breadcrumbItems: BreadcrumbItem[] = [
+    { label: getSiteInfo().name, href: '/' },
+    { label: post.title },
+  ];
+  const breadcrumbHtml = renderBreadcrumb(breadcrumbItems);
+
   // post.html is already sanitized by lib/posts.ts and injected raw — the
   // one place in this file that intentionally does NOT go through
   // escapeHtml(). Everything else here is plain text and must be escaped.
   const body = `<article class="post" id="main-content" data-pagefind-body>
+${breadcrumbHtml}
 <h1>${escapeHtml(post.title)}</h1>
 <time datetime="${escapeHtml(post.date)}">${escapeHtml(post.date)}</time>
 ${pillarHtml}
@@ -61,9 +70,10 @@ ${relatedHtml}
   // embedded in the <script> tag and hashed for CSP, so they can never
   // drift from each other (a re-serialization anywhere would change the
   // hash and silently break the script under CSP).
-  const jsonLdContents = [articleJsonLd(post, opts.canonicalUrl), breadcrumbJsonLd(post, opts.canonicalUrl)].map(
-    (obj) => JSON.stringify(obj),
-  );
+  const jsonLdContents = [
+    articleJsonLd(post, opts.canonicalUrl),
+    breadcrumbJsonLd(breadcrumbItems, opts.canonicalUrl),
+  ].map((obj) => JSON.stringify(obj));
   const jsonLdScripts = jsonLdContents.map((json) => `<script type="application/ld+json">${json}</script>`);
 
   const html = layout({

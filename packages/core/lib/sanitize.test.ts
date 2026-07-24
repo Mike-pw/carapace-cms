@@ -22,6 +22,31 @@ describe('sanitizeHtml — allowed content passes through', () => {
   });
 });
 
+describe('sanitizeHtml — button classes on <a> (link-mode only)', () => {
+  it('keeps button-primary and button-secondary', () => {
+    assert.equal(
+      sanitizeHtml('<a href="/docs/" class="button-primary">Get started</a>'),
+      '<a href="/docs/" class="button-primary">Get started</a>',
+    );
+    assert.equal(
+      sanitizeHtml('<a href="/docs/" class="button-secondary">Learn more</a>'),
+      '<a href="/docs/" class="button-secondary">Learn more</a>',
+    );
+  });
+
+  it('strips a bare "button" class — content only ever gets a real variant', () => {
+    assert.equal(sanitizeHtml('<a href="/x" class="button">x</a>'), '<a href="/x">x</a>');
+  });
+
+  it('strips an unrecognized class value on <a>', () => {
+    assert.equal(sanitizeHtml('<a href="/x" class="made-up">x</a>'), '<a href="/x">x</a>');
+  });
+
+  it('never allows a real <button> element at all', () => {
+    assert.equal(sanitizeHtml('<button>Click</button>'), 'Click');
+  });
+});
+
 describe('sanitizeHtml — video-embed (spec item 14)', () => {
   it('keeps a fully-valid video-embed unchanged', () => {
     const html = '<video-embed provider="youtube" id="dQw4w9WgXcQ" title="A real video"></video-embed>';
@@ -45,6 +70,65 @@ describe('sanitizeHtml — video-embed (spec item 14)', () => {
 
   it('still rejects a raw <iframe> even though video-embed is now allowed', () => {
     assert.equal(sanitizeHtml('<iframe src="https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ"></iframe>'), '');
+  });
+});
+
+describe('sanitizeHtml — standard semantic tags (figure/figcaption/aside)', () => {
+  it('keeps figure/figcaption/aside unchanged, with no attributes', () => {
+    const html = '<figure><img src="a.png" alt="a"><figcaption>A caption</figcaption></figure><aside><p>A note.</p></aside>';
+    assert.equal(sanitizeHtml(html), html);
+  });
+
+  it('strips any attribute written on them — no attribute vocabulary of their own', () => {
+    assert.equal(sanitizeHtml('<aside class="whatever" id="x"><p>a</p></aside>'), '<aside><p>a</p></aside>');
+  });
+});
+
+describe('sanitizeHtml — layout primitives (stack/wrap/card/carousel/column/section)', () => {
+  it('keeps stack with a valid direction and gap', () => {
+    const html = '<stack direction="row" gap="lg"><p>a</p></stack>';
+    assert.equal(sanitizeHtml(html), html);
+  });
+
+  it('strips only an invalid direction value, keeping the element and its children', () => {
+    assert.equal(sanitizeHtml('<stack direction="diagonal"><p>a</p></stack>'), '<stack><p>a</p></stack>');
+  });
+
+  it('strips only an invalid gap value on stack/wrap/carousel', () => {
+    assert.equal(sanitizeHtml('<stack gap="huge"><p>a</p></stack>'), '<stack><p>a</p></stack>');
+    assert.equal(sanitizeHtml('<wrap gap="huge"><p>a</p></wrap>'), '<wrap><p>a</p></wrap>');
+    assert.equal(sanitizeHtml('<carousel gap="huge"><p>a</p></carousel>'), '<carousel><p>a</p></carousel>');
+  });
+
+  it('keeps card with no attributes and arbitrary allowed children, stripping any attribute written on it', () => {
+    assert.equal(sanitizeHtml('<card class="whatever"><p>a</p></card>'), '<card><p>a</p></card>');
+  });
+
+  it('keeps every valid column width', () => {
+    for (const width of ['half', 'third', 'two-thirds', 'quarter', 'three-quarters', 'two-fifths', 'three-fifths']) {
+      const html = `<column width="${width}"><p>a</p></column>`;
+      assert.equal(sanitizeHtml(html), html);
+    }
+  });
+
+  it('strips an invalid column width, keeping the element', () => {
+    assert.equal(sanitizeHtml('<column width="60-40"><p>a</p></column>'), '<column><p>a</p></column>');
+  });
+
+  it('keeps every valid section width', () => {
+    for (const width of ['standard', 'wide', 'full-bleed']) {
+      const html = `<section width="${width}"><p>a</p></section>`;
+      assert.equal(sanitizeHtml(html), html);
+    }
+  });
+
+  it('strips an invalid section width, keeping the element', () => {
+    assert.equal(sanitizeHtml('<section width="huge"><p>a</p></section>'), '<section><p>a</p></section>');
+  });
+
+  it('allows real content nested arbitrarily deep across these primitives', () => {
+    const html = '<section width="wide"><wrap gap="md"><card><stack><p>x</p><a href="/y">y</a></stack></card></wrap></section>';
+    assert.equal(sanitizeHtml(html), html);
   });
 });
 

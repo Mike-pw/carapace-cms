@@ -25,6 +25,17 @@ export const ALLOWED_TAGS = [
   'p', 'h1', 'h2', 'h3', 'h4', 'strong', 'em', 'a',
   'ul', 'ol', 'li', 'blockquote', 'code', 'pre', 'img',
   'table', 'thead', 'tbody', 'tr', 'th', 'td',
+  // Standard HTML, not invented tags (unlike the layout primitives below)
+  // — an author already knows what these mean, so unlike stack/wrap/
+  // etc. they get no describeComponents() entry, just this allowlist
+  // entry. No attributes of their own (see allowedAttributes below): pure
+  // semantic wrappers. figure/figcaption for an image with a caption;
+  // aside for a pull quote or a tangential note within a post — real
+  // page-landmark elements (article/main/nav/header/footer) stay
+  // deliberately excluded, since the template shell (layout.default.ts)
+  // already owns the one real <article>/landmark per page and a content
+  // author emitting a second one means nothing.
+  'figure', 'figcaption', 'aside',
   // Spec §10 item 14 — the first purpose-built component: a *reserved*
   // element the sanitizer specifically recognizes and tightly validates,
   // not a door opened to raw <iframe> (still explicitly rejected — see
@@ -34,9 +45,56 @@ export const ALLOWED_TAGS = [
   // downstream" shape already established for <img> -> <picture>
   // (site/images.ts).
   'video-embed',
+  // Layout primitives — reserved elements the sanitizer recognizes, same
+  // "safe input written directly by an author" posture as video-embed,
+  // but unlike it these need no build-time transform: they're plain flex
+  // containers with no non-CSS behavior, so the tag itself (styled by
+  // site/styles/globals.css via tag-name + attribute selectors) IS the
+  // real output, not an inert placeholder for one. `class` staying
+  // reserved for the code/pre/blockquote vocabulary below is exactly why
+  // these are dedicated tags rather than `<div class="stack">` — a
+  // generic div+class escape hatch would let an author (or a model)
+  // reach for arbitrary/nonexistent classes; a fixed tag with a fixed,
+  // enumerated attribute vocabulary can't.
+  'stack',
+  'wrap',
+  'card',
+  'carousel',
+  'column',
+  'section',
 ] as const;
 
-export const ALLOWED_ATTR = ['href', 'src', 'alt', 'class', 'scope', 'provider', 'id', 'title'] as const;
+export const ALLOWED_ATTR = ['href', 'src', 'alt', 'class', 'scope', 'provider', 'id', 'title', 'direction', 'gap', 'width'] as const;
+
+// stack's direction prop (default column when omitted — see globals.css).
+export const ALLOWED_STACK_DIRECTIONS = ['column', 'row'] as const;
+
+// gap prop shared by stack/wrap/carousel — backs the gap-sm/md/lg length
+// tokens (lib/tokens.ts), not a raw CSS value: an author picks a size, a
+// Designer tunes what it resolves to.
+export const ALLOWED_GAP_SIZES = ['sm', 'md', 'lg'] as const;
+
+// column's width prop — clean fractions only, halves/thirds/quarters/
+// fifths, drawn there deliberately: once any percentage is allowed this
+// stops being a fixed vocabulary and becomes "type any CSS," which is
+// exactly what the enumerated-props approach exists to avoid. A real need
+// for a ratio outside this set is a deliberate, reviewed addition here,
+// same growth model as every other enumerated set in this file.
+export const ALLOWED_COLUMN_WIDTHS = [
+  'half',
+  'third',
+  'two-thirds',
+  'quarter',
+  'three-quarters',
+  'two-fifths',
+  'three-fifths',
+] as const;
+
+// section's width prop — standard (the site's normal reading column),
+// wide (docs.css's 3-rail width), full-bleed (breaks out to the viewport
+// edge). Backed by the existing --content-width/--wide-content-width
+// custom properties, not new tokens of their own.
+export const ALLOWED_SECTION_WIDTHS = ['standard', 'wide', 'full-bleed'] as const;
 
 // Deliberately just one provider for v1 — "a few basics will go a long
 // way" (spec §9's product-strategy framing), not an attempt to cover
@@ -92,20 +150,35 @@ export const ALLOWED_CALLOUT_CLASSES = [
   'callout-success',
 ] as const;
 
+// Third example of the same pattern: link-mode only, on <a> — no bare
+// "button" (content always picks a real variant, never an unstyled shape)
+// and no real <button> tag at all. An interactive control needs
+// client-side state/JS to do anything, which static MCP-authored content
+// has no way to attach — same reasoning that ruled out form controls
+// entirely (lib/components.ts's own module comment).
+export const ALLOWED_BUTTON_CLASSES = ['button-primary', 'button-secondary'] as const;
+
 const allowedAttributes: Record<string, AllowedAttribute[]> = {
-  a: ['href'],
+  a: ['href', 'class'],
   img: ['src', 'alt'],
   code: ['class'],
   pre: ['class'],
   blockquote: ['class'],
   th: ['scope'],
   'video-embed': ['provider', 'id', 'title'],
+  stack: ['direction', 'gap'],
+  wrap: ['gap'],
+  carousel: ['gap'],
+  column: ['width'],
+  section: ['width'],
+  // card carries no attributes at all — it's a surface, nothing to configure.
 };
 
 const allowedClasses: Record<string, string[]> = {
   code: [...ALLOWED_CODE_LANGUAGE_CLASSES],
   pre: [...ALLOWED_CODE_LANGUAGE_CLASSES],
   blockquote: [...ALLOWED_CALLOUT_CLASSES],
+  a: [...ALLOWED_BUTTON_CLASSES],
 };
 
 const ALLOWED_SCOPE_VALUES = ['col', 'row'];
@@ -124,6 +197,14 @@ function isValidVideoEmbed(attribs: Record<string, string>): boolean {
   );
 }
 
+/** Removes `name` from attribs when present but not one of `allowed` — leaves attribs untouched (same reference) otherwise. Shared by every enumerated-value transformTags entry below. */
+function stripInvalidValue(attribs: Record<string, string>, name: string, allowed: readonly string[]): Record<string, string> {
+  if (attribs[name] !== undefined && !allowed.includes(attribs[name])) {
+    return Object.fromEntries(Object.entries(attribs).filter(([key]) => key !== name));
+  }
+  return attribs;
+}
+
 const SANITIZE_OPTIONS: IOptions = {
   allowedTags: [...ALLOWED_TAGS],
   allowedAttributes,
@@ -138,22 +219,23 @@ const SANITIZE_OPTIONS: IOptions = {
   allowedSchemes: ['http', 'https'],
   allowedSchemesAppliedToAttributes: ['href', 'src'],
   allowProtocolRelative: false,
-  // scope's enumerated-value restriction (spec §12: only meaningful on th,
-  // only as col/row) is enforced by hand here rather than via
-  // allowedAttributes' built-in `{ name, values }` form — a real bug in
-  // that feature (verified by reading sanitize-html's own source, not
-  // guessed): it clears a disallowed value but only deletes the attribute
-  // if it was *already* empty before the value check ran, so a rejected
-  // value like "bogus" ends up rendered as a bare `scope` rather than
-  // removed. transformTags gives full manual control instead.
+  // Every enumerated-value attribute below (scope, direction, gap, width)
+  // is validated by hand via transformTags rather than allowedAttributes'
+  // built-in `{ name, values }` form — a real bug in that feature
+  // (verified by reading sanitize-html's own source, not guessed): it
+  // clears a disallowed value but only deletes the attribute if it was
+  // *already* empty before the value check ran, so a rejected value like
+  // "bogus" ends up rendered as a bare attribute rather than removed.
   transformTags: {
-    th: (tagName, attribs) => {
-      if (attribs.scope !== undefined && !ALLOWED_SCOPE_VALUES.includes(attribs.scope)) {
-        const rest = Object.fromEntries(Object.entries(attribs).filter(([key]) => key !== 'scope'));
-        return { tagName, attribs: rest };
-      }
-      return { tagName, attribs };
-    },
+    th: (tagName, attribs) => ({ tagName, attribs: stripInvalidValue(attribs, 'scope', ALLOWED_SCOPE_VALUES) }),
+    stack: (tagName, attribs) => ({
+      tagName,
+      attribs: stripInvalidValue(stripInvalidValue(attribs, 'direction', ALLOWED_STACK_DIRECTIONS), 'gap', ALLOWED_GAP_SIZES),
+    }),
+    wrap: (tagName, attribs) => ({ tagName, attribs: stripInvalidValue(attribs, 'gap', ALLOWED_GAP_SIZES) }),
+    carousel: (tagName, attribs) => ({ tagName, attribs: stripInvalidValue(attribs, 'gap', ALLOWED_GAP_SIZES) }),
+    column: (tagName, attribs) => ({ tagName, attribs: stripInvalidValue(attribs, 'width', ALLOWED_COLUMN_WIDTHS) }),
+    section: (tagName, attribs) => ({ tagName, attribs: stripInvalidValue(attribs, 'width', ALLOWED_SECTION_WIDTHS) }),
   },
 };
 

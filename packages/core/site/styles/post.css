@@ -9,11 +9,6 @@
     font-size: 2rem;
   }
 
-  img {
-    max-width: 100%;
-    height: auto;
-  }
-
   /* site/embeds.ts generates this at build time from a <video-embed>
      element — a raw <iframe> has no intrinsic responsive sizing on its
      own, aspect-ratio is the modern, no-wrapper-div way to keep it at
@@ -26,7 +21,11 @@
     border-radius: 0.25rem;
   }
 
-  a {
+  /* Excludes button-classed links for the same specificity reason as
+     header.css's identical exclusion — a content author's
+     <a class="button-primary"> needs its own color to win over this
+     ambient rule, not get silently overridden by it. */
+  a:not(.button-primary):not(.button-secondary) {
     color: var(--color-accent);
   }
 
