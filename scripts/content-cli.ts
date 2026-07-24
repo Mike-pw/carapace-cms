@@ -17,9 +17,9 @@ import {
   revertCommit,
   revertFile,
   type PublishMode,
-} from '@carapace/core/lib/content-ops';
+} from 'carapace-cms/lib/content-ops';
 import fs from 'node:fs';
-import type { PostFrontmatter } from '@carapace/core/lib/posts';
+import type { EntryMetadata } from 'carapace-cms/lib/posts';
 
 function parseFlags(args: string[]): { positional: string[]; flags: Record<string, string> } {
   const positional: string[] = [];
@@ -35,19 +35,19 @@ function parseFlags(args: string[]): { positional: string[]; flags: Record<strin
   return { positional, flags };
 }
 
-function frontmatterFromFlags(flags: Record<string, string>): Partial<PostFrontmatter> {
-  const frontmatter: Partial<PostFrontmatter> = {};
-  if (flags.title !== undefined) frontmatter.title = flags.title;
-  if (flags.date !== undefined) frontmatter.date = flags.date;
-  if (flags.draft !== undefined) frontmatter.draft = flags.draft === 'true';
-  if (flags.archived !== undefined) frontmatter.archived = flags.archived === 'true';
-  if (flags.tags !== undefined) frontmatter.tags = flags.tags.split(',');
-  if (flags.pillar !== undefined) frontmatter.pillar = flags.pillar;
-  if (flags.source !== undefined) frontmatter.source = flags.source;
-  if (flags.docsVersion !== undefined) frontmatter.docs_version = flags.docsVersion;
-  if (flags.order !== undefined) frontmatter.order = Number(flags.order);
-  if (flags.section !== undefined) frontmatter.section = flags.section;
-  return frontmatter;
+function metadataFromFlags(flags: Record<string, string>): Partial<EntryMetadata> {
+  const metadata: Partial<EntryMetadata> = {};
+  if (flags.title !== undefined) metadata.title = flags.title;
+  if (flags.date !== undefined) metadata.date = flags.date;
+  if (flags.draft !== undefined) metadata.draft = flags.draft === 'true';
+  if (flags.archived !== undefined) metadata.archived = flags.archived === 'true';
+  if (flags.tags !== undefined) metadata.tags = flags.tags.split(',');
+  if (flags.pillar !== undefined) metadata.pillar = flags.pillar;
+  if (flags.source !== undefined) metadata.source = flags.source;
+  if (flags.docsVersion !== undefined) metadata.docs_version = flags.docsVersion;
+  if (flags.order !== undefined) metadata.order = Number(flags.order);
+  if (flags.section !== undefined) metadata.section = flags.section;
+  return metadata;
 }
 
 const [command, ...rest] = process.argv.slice(2);
@@ -56,8 +56,8 @@ const collection = flags.collection ?? 'blog';
 
 switch (command) {
   case 'list': {
-    for (const { slug, frontmatter, status } of await listPosts(collection)) {
-      console.log(`${slug}\t${frontmatter.title}\t${frontmatter.date}\t[${status}]`);
+    for (const { slug, metadata, status } of await listPosts(collection)) {
+      console.log(`${slug}\t${metadata.title}\t${metadata.date}\t[${status}]`);
     }
     break;
   }
@@ -69,15 +69,15 @@ switch (command) {
   case 'create': {
     const [slug] = positional;
     const html = flags.file ? fs.readFileSync(flags.file, 'utf8') : fs.readFileSync(0, 'utf8');
-    const frontmatter = frontmatterFromFlags(flags) as PostFrontmatter;
-    createPost(slug, html, frontmatter, undefined, collection);
+    const metadata = metadataFromFlags(flags) as EntryMetadata;
+    createPost(slug, html, metadata, undefined, collection);
     console.log(`Created ${slug}`);
     break;
   }
   case 'edit': {
     const [slug] = positional;
     const html = flags.file ? fs.readFileSync(flags.file, 'utf8') : undefined;
-    editPost(slug, { html, frontmatter: frontmatterFromFlags(flags) }, undefined, collection);
+    editPost(slug, { html, metadata: metadataFromFlags(flags) }, undefined, collection);
     console.log(`Edited ${slug}`);
     break;
   }

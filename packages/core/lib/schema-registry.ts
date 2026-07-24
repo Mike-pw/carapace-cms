@@ -2,13 +2,13 @@ import packageJson from '../package.json' with { type: 'json' };
 // import type erases fully at compile time — zero runtime import, so this
 // stays safe even though lib/posts.ts itself has a real fs dependency
 // (unlike the earlier draftBranchName bug, which was a *value* import).
-import type { PostFrontmatter } from './posts.ts';
+import type { EntryMetadata } from './posts.ts';
 import { COLOR_TOKEN_NAMES, LENGTH_TOKEN_NAMES } from './tokens.ts';
 import { DEFAULT_NAV } from './nav.ts';
 
 /**
- * Per-collection frontmatter schema — extra allowed fields beyond the base
- * EntryFrontmatter (title, date), each with an optional server-side
+ * Per-collection metadata schema — extra allowed fields beyond the base
+ * BaseEntryMetadata (title, date), each with an optional server-side
  * default applied at create time (spec §10 item 11). Deliberately the seed
  * of item 13's generic-tools introspection (`describe_collections`): this
  * is already the one place that knows what fields a collection has, so
@@ -55,22 +55,22 @@ export const COLLECTION_SCHEMAS: Record<string, CollectionSchema> = {
 
 /**
  * Fills in server-side defaults for any schema field not already present
- * in the supplied frontmatter — called once, at create time
+ * in the supplied metadata — called once, at create time
  * (content-ops.ts/content-ops-remote.ts::createPost), never at edit time
  * (an edit shouldn't silently reintroduce a default over a field the
  * author deliberately cleared).
  */
-export function applySchemaDefaults(collection: string, frontmatter: PostFrontmatter): PostFrontmatter {
+export function applySchemaDefaults(collection: string, metadata: EntryMetadata): EntryMetadata {
   const schema = COLLECTION_SCHEMAS[collection];
-  if (!schema) return frontmatter;
+  if (!schema) return metadata;
 
-  const result: Record<string, unknown> = { ...frontmatter };
+  const result: Record<string, unknown> = { ...metadata };
   for (const field of schema.fields) {
     if (result[field.name] === undefined && field.default) {
       result[field.name] = field.default();
     }
   }
-  return result as unknown as PostFrontmatter;
+  return result as unknown as EntryMetadata;
 }
 
 export interface CollectionDescription {

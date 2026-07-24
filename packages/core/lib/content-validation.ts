@@ -1,5 +1,5 @@
 import { sanitizeHtml, findImagesWithoutAlt } from './sanitize.ts';
-import type { EntryFrontmatter } from './posts.ts';
+import type { BaseEntryMetadata } from './posts.ts';
 
 /**
  * Pure, transport-agnostic validation — no git, no filesystem, no HTTP, no
@@ -11,7 +11,7 @@ import type { EntryFrontmatter } from './posts.ts';
  * separate file, lib/image-validation.ts, not here — it needs `sharp`, a
  * native binary addon that can't run in a Cloudflare Worker under any
  * configuration. Keeping this file sharp-free means anything that needs
- * *only* the sharp-free checks (assertValidSlug/Html/Frontmatter) — like
+ * *only* the sharp-free checks (assertValidSlug/Html/Metadata) — like
  * content-ops-remote.ts, imported by the Worker-hosted remote MCP server,
  * spec §10 item 17 — doesn't drag sharp into its bundle just because it's
  * in the same file. Confirmed necessary, not theoretical: a real
@@ -53,10 +53,10 @@ export function assertValidHtml(html: string): void {
   }
 }
 
-export function assertValidFrontmatter(frontmatter: EntryFrontmatter): void {
-  if (!frontmatter.title) throw new ContentValidationError('frontmatter.title is required');
-  if (!/^\d{4}-\d{2}-\d{2}/.test(frontmatter.date ?? '')) {
-    throw new ContentValidationError('frontmatter.date must be ISO 8601 (e.g. 2026-07-15)');
+export function assertValidMetadata(metadata: BaseEntryMetadata): void {
+  if (!metadata.title) throw new ContentValidationError('metadata.title is required');
+  if (!/^\d{4}-\d{2}-\d{2}/.test(metadata.date ?? '')) {
+    throw new ContentValidationError('metadata.date must be ISO 8601 (e.g. 2026-07-15)');
   }
 }
 

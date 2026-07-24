@@ -1,4 +1,4 @@
-import type { Post, PostFrontmatter } from '../../lib/posts.ts';
+import type { Post, EntryMetadata } from '../../lib/posts.ts';
 
 /**
  * The Worker-side equivalent of lib/posts.ts::getPostBySlug, for a draft
@@ -91,9 +91,9 @@ export async function getDraftPost(
   ]);
 
   const html = b64decodeText(htmlB64);
-  const frontmatter = JSON.parse(b64decodeText(jsonB64)) as PostFrontmatter;
+  const metadata = JSON.parse(b64decodeText(jsonB64)) as EntryMetadata;
 
-  return { slug, ...frontmatter, html };
+  return { slug, ...metadata, html };
 }
 
 /** For the image proxy route — no responsive-variant pipeline (that's sharp, a native binary addon, can't run in a Worker at all). Previews are a review surface, not the production visitor experience, so raw original bytes served as-is is a deliberate simplification. */

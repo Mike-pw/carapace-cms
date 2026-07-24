@@ -8,7 +8,7 @@ importers:
 
   .:
     dependencies:
-      '@carapace/core':
+      carapace-cms:
         specifier: workspace:*
         version: link:packages/core
     devDependencies:

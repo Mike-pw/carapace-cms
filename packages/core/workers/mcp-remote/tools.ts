@@ -111,7 +111,7 @@ export const toolDefs: ToolDef[] = [
   {
     name: 'describe_collections',
     description:
-      "List every collection this server has (blog, docs, tokens, nav) and its shape — extra frontmatter fields (with real current defaults) for entry-style collections, the known token names for tokens, an example items/cta shape for nav. Discover what a collection accepts before calling create_entry/edit_entry/edit_tokens/edit_nav against it.",
+      "List every collection this server has (blog, docs, tokens, nav) and its shape — extra metadata fields (with real current defaults) for entry-style collections, the known token names for tokens, an example items/cta shape for nav. Discover what a collection accepts before calling create_entry/edit_entry/edit_tokens/edit_nav against it.",
     handler: async () => {
       try {
         return ok(describeCollections());
@@ -146,7 +146,7 @@ export const toolDefs: ToolDef[] = [
   },
   {
     name: 'read_entry',
-    description: "Read an entry's content and frontmatter",
+    description: "Read an entry's content and metadata",
     inputSchema: { slug: z.string(), collection: z.string().optional() },
     handler: async (config, { slug, collection }) => {
       try {
@@ -190,7 +190,7 @@ export const toolDefs: ToolDef[] = [
   },
   {
     name: 'edit_entry',
-    description: 'Update content/frontmatter of an existing entry (allowlist-validated), commit the change. Call describe_components first for the full HTML vocabulary — layout primitives (stack/wrap/card/carousel/column/section), video-embed, and button classes — beyond plain text.',
+    description: 'Update content/metadata of an existing entry (allowlist-validated), commit the change. Call describe_components first for the full HTML vocabulary — layout primitives (stack/wrap/card/carousel/column/section), video-embed, and button classes — beyond plain text.',
     inputSchema: {
       slug: z.string(),
       html: z.string().optional(),
@@ -208,7 +208,7 @@ export const toolDefs: ToolDef[] = [
         await editPost(
           config,
           slug,
-          { html, frontmatter: { title, date, draft, tags, pillar, order, section } },
+          { html, metadata: { title, date, draft, tags, pillar, order, section } },
           authorFrom(extra),
           collection ?? 'blog',
         );

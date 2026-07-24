@@ -4,13 +4,13 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "node --env-file-if-exists=.env.local scripts/pull-content.mjs && node --env-file-if-exists=.env.local node_modules/@carapace/core/bin/carapace.js dev",
-    "build": "node --env-file-if-exists=.env.local scripts/pull-content.mjs && node --env-file-if-exists=.env.local node_modules/@carapace/core/bin/carapace.js build",
-    "start": "node --env-file-if-exists=.env.local node_modules/@carapace/core/bin/carapace.js start",
+    "dev": "node --env-file-if-exists=.env.local scripts/pull-content.mjs && node --env-file-if-exists=.env.local node_modules/carapace-cms/bin/carapace.js dev",
+    "build": "node --env-file-if-exists=.env.local scripts/pull-content.mjs && node --env-file-if-exists=.env.local node_modules/carapace-cms/bin/carapace.js build",
+    "start": "node --env-file-if-exists=.env.local node_modules/carapace-cms/bin/carapace.js start",
     "lint": "eslint",
     "typecheck": "tsc --noEmit && tsc --noEmit -p workers/mcp-remote/tsconfig.json && tsc --noEmit -p packages/core/tsconfig.json && tsc --noEmit -p packages/core/workers/mcp-remote/tsconfig.json",
     "test": "node --test --experimental-test-coverage 'packages/core/{lib,site,mcp-server,workers/preview,workers/scheduler,workers/mcp-remote,workers/isr}/*.test.ts'",
-    "mcp": "node --env-file-if-exists=.env.local node_modules/@carapace/core/bin/carapace.js mcp",
+    "mcp": "node --env-file-if-exists=.env.local node_modules/carapace-cms/bin/carapace.js mcp",
     "content": "node --env-file-if-exists=.env.local scripts/content-cli.ts",
     "fonts": "node scripts/fetch-google-fonts.ts",
     "generate-adopter-repos": "node --env-file-if-exists=.env.local scripts/generate-adopter-repos.ts",
@@ -30,7 +30,7 @@
     "image-upload:deploy": "wrangler deploy --config workers/image-upload/wrangler.toml"
   },
   "dependencies": {
-    "@carapace/core": "workspace:*"
+    "carapace-cms": "workspace:*"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^5.20260719.1",

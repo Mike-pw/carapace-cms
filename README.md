@@ -1,7 +1,7 @@
 # Carapace
 
 Carapace is a git-native blog with no headless CMS and no API layer between
-content and site. Posts are pre-sanitized HTML + JSON frontmatter sidecars,
+content and site. Posts are pre-sanitized HTML + JSON metadata sidecars,
 living in a separate content repo, pulled in and read straight from disk at
 build time. An MCP server is the only writer to that content repo — see
 `carapace-spec.md` for the full design and build phases.
@@ -25,7 +25,7 @@ and is not committed here. `scripts/pull-content.mjs` clones or pulls it into
 Content is organized into **collections** — `blog` (posts), `docs`, and `tokens` (site-wide design values, a singleton, not a list of entries) — each its own top-level directory in the content repo. Every entry-style collection follows the same shape, `content/<collection>/slug/`; blog is the example below:
 
 - `index.html` — sanitized on every read via `lib/sanitize.ts` ([sanitize-html](https://github.com/apostrophecms/sanitize-html) — runs in both Node and Cloudflare Workers, unlike the DOMPurify+jsdom it replaced)
-- `index.json` — frontmatter: `title`, `date`, optional `draft`, optional `tags`
+- `index.json` — metadata: `title`, `date`, optional `draft`, optional `tags`
 - any uploaded images live alongside those two files, in the same directory (see [Images](#images) below)
 
 One self-contained directory per entry — everything about it lives in one place, so it's a single `rm -r`/`cp -r`/`mv` away from being moved or removed as a unit.
@@ -48,7 +48,7 @@ branches, publish, rollback — all allowlist-validated, all git-committed):
   (allowed tags/attributes/classes, so a calling model can read the grammar
   before writing instead of guessing and getting rejected), `carapace://tools`,
   `carapace://config`, `carapace://changelog`, and `carapace://docs/{slug}`
-  (a docs page's frontmatter + content by slug, drafts included).
+  (a docs page's metadata + content by slug, drafts included).
 
 ### Per-entry draft locking
 
@@ -98,13 +98,13 @@ nothing else in the server needs to change. See spec §5.6.
 
 ## Rendering
 
-No framework — `build.ts` (part of `@carapace/core`, spec item 18a — see
+No framework — `build.ts` (part of `carapace-cms`, spec item 18a — see
 below) reads posts via `posts.ts` and renders them with plain TypeScript
 template functions straight to static HTML in `dist/`, still nothing to
 bundle server-side. Your own `site/templates/*.ts` override the package's
 defaults by existing at that same path; nothing there means the package's
 own template runs instead. `pnpm build`/`pnpm dev`/`pnpm start` all run via
-the `carapace` CLI `@carapace/core` ships (same shape as `next build`/
+the `carapace` CLI `carapace-cms` ships (same shape as `next build`/
 `next dev`) — `pnpm dev` rebuilds on change and serves `dist/`, `pnpm start`
 serves an already-built `dist/` without rebuilding.
 

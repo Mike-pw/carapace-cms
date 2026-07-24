@@ -132,7 +132,7 @@ export type PartialTokenSet = {
  * Validates a partial token update — whatever fields are actually
  * present, checked against the fixed registry above. Throws on any key
  * (top-level, or a color/length name) that isn't in the registry — the
- * allowlist enforcement, same posture as assertValidFrontmatter/
+ * allowlist enforcement, same posture as assertValidMetadata/
  * assertValidHtml elsewhere in this project.
  */
 export function assertValidTokenUpdate(update: unknown): asserts update is PartialTokenSet {

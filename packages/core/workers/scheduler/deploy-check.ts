@@ -69,8 +69,8 @@ export async function listBlogPostDates(config: DeployCheckConfig): Promise<Post
         throw new Error(`GitHub API error fetching blog/${slug}/index.json: HTTP ${res.status}`);
       }
       const body = (await res.json()) as { content: string };
-      const frontmatter = JSON.parse(b64decodeText(body.content)) as { date: string; draft?: boolean };
-      return { slug, date: frontmatter.date, draft: frontmatter.draft };
+      const metadata = JSON.parse(b64decodeText(body.content)) as { date: string; draft?: boolean };
+      return { slug, date: metadata.date, draft: metadata.draft };
     }),
   );
 }

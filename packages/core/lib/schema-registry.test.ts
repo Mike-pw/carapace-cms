@@ -49,7 +49,7 @@ describe('applySchemaDefaults', () => {
     assert.equal(docsResult.source, undefined);
   });
 
-  it('passes frontmatter through unchanged for a collection with no registered schema', () => {
+  it('passes metadata through unchanged for a collection with no registered schema', () => {
     const result = applySchemaDefaults('tokens', { title: 'T', date: '2026-01-01' });
     assert.deepEqual(result, { title: 'T', date: '2026-01-01' });
   });

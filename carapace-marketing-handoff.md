@@ -305,22 +305,22 @@ Copy-relevant framing:
 
 ## Addendum 19 — A real answer to "is this a toy or a real product," decided 2026-07-22
 
-The single most consequential decision of the day, and genuinely useful copy material once it's built, not just internal architecture: Carapace is moving to the same upgrade model as Next.js and Strapi — a real, versioned core package (`@carapace/core`) an instance depends on, not a one-time copy frozen at whatever version existed the day you installed it.
+The single most consequential decision of the day, and genuinely useful copy material once it's built, not just internal architecture: Carapace is moving to the same upgrade model as Next.js and Strapi — a real, versioned core package (`carapace-cms`) an instance depends on, not a one-time copy frozen at whatever version existed the day you installed it.
 
 Copy-relevant framing, once built:
 - **"Update like any other dependency" is a real, standard-practice claim, not marketing spin.** `npm update`, same motion as updating any other library — new features and fixes arrive the same way they would for any real framework, because that's exactly what this is.
 - **Fully yours where it should be, automatically current everywhere else.** Your templates, your styles, your palette — genuinely yours, never overwritten, never merged. Everything else — the parts nobody actually wants to hand-maintain themselves, like the content-safety engine or the publish pipeline — gets Carapace's own improvements automatically.
 - **A real, honest answer to "what happens when you fix a bug or ship a feature after I've already installed this."** Most "starter template" tools (the `create-x` category broadly) don't have a good answer to this at all — you're on your own the moment you generate. Carapace choosing the dependency model instead is a genuine point of difference worth naming directly, once it's real and not just decided.
 
-**Not copy material, but worth knowing precisely, since getting this wrong in public copy would be a real credibility problem:** this is decided and being built, not shipped yet — the actual package split (`packages/core/`) hasn't happened as of this addendum. Don't claim the update story as a live feature until Carapace's own dogfooded site is genuinely running on `@carapace/core` as a real dependency, not colocated source (see `carapace-spec.md` item 18a's own success metrics for exactly what "actually true" means here).
+**Not copy material, but worth knowing precisely, since getting this wrong in public copy would be a real credibility problem:** this is decided and being built, not shipped yet — the actual package split (`packages/core/`) hasn't happened as of this addendum. Don't claim the update story as a live feature until Carapace's own dogfooded site is genuinely running on `carapace-cms` as a real dependency, not colocated source (see `carapace-spec.md` item 18a's own success metrics for exactly what "actually true" means here).
 
 **A real, deliberate rejection worth remembering if the question ever comes up publicly:** the alternative of putting easily-customizable pieces (CSS, components) inside the *content* repo instead of a package boundary was considered and turned down — it would have meant the same automated system that writes blog posts could also write executable site code, which breaks the "the connector cannot touch site code" guarantee this project has built its actual trust story on. The right home for "easy to customize" turned out to be the adopter's own app-repo files (templates, styles, config) with real defaults, not the content repo.
 
 ## Addendum 20 — The caveat above is resolved: the dependency story is real now, same day
 
-Addendum 19 said not to claim the update story as live until Carapace's own site genuinely runs on `@carapace/core` as a real dependency, not colocated source. That happened the same day, verified for real rather than assumed:
+Addendum 19 said not to claim the update story as live until Carapace's own site genuinely runs on `carapace-cms` as a real dependency, not colocated source. That happened the same day, verified for real rather than assumed:
 
-- Root's own `package.json` lists exactly one runtime dependency — `@carapace/core`, `workspace:*` — the same relationship every future adopter will have.
+- Root's own `package.json` lists exactly one runtime dependency — `carapace-cms`, `workspace:*` — the same relationship every future adopter will have.
 - A real build (`pnpm build`) produces carapace-cms.com's actual site — same posts, same styles, same security headers — sourced entirely from the package's own shipped defaults, since this instance carries zero overrides of its own today.
 - The override half is proven too, not just assumed: a temporary template file swapped in completely, confirmed live, then reverted cleanly.
 

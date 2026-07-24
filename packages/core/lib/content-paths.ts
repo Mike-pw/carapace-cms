@@ -9,7 +9,7 @@ export function collectionDir(collection: string): string {
   return path.join(contentRepoDir(), collection);
 }
 
-/** One self-contained directory per entry — text, frontmatter, and images all live here. */
+/** One self-contained directory per entry — text, metadata, and images all live here. */
 export function entryDir(collection: string, slug: string): string {
   return path.join(collectionDir(collection), slug);
 }

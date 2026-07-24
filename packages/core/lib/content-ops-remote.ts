@@ -1,8 +1,8 @@
-import type { PostFrontmatter } from './posts.ts';
+import type { EntryMetadata } from './posts.ts';
 import {
   assertValidSlug,
   assertValidHtml,
-  assertValidFrontmatter,
+  assertValidMetadata,
   assertValidImageFilename,
   sniffImageFormat,
   ContentValidationError,
@@ -364,17 +364,17 @@ export async function readPost(
   slug: string,
   collection = 'blog',
   branch = 'main',
-): Promise<{ html: string; frontmatter: PostFrontmatter }> {
+): Promise<{ html: string; metadata: EntryMetadata }> {
   assertValidSlug(slug);
   const html = await getFile(config, entryHtmlPath(collection, slug), branch);
   const json = await getFile(config, entryJsonPath(collection, slug), branch);
   if (!html || !json) throw new PostNotFoundError(`No post with slug "${slug}"`);
-  return { html: html.content, frontmatter: JSON.parse(json.content) as PostFrontmatter };
+  return { html: html.content, metadata: JSON.parse(json.content) as EntryMetadata };
 }
 
 /**
  * Lists a collection by listing its directory then fetching each entry's
- * frontmatter individually (N+1 API calls) — the Contents API has no bulk
+ * metadata individually (N+1 API calls) — the Contents API has no bulk
  * read. Acceptable at this product's target scale (dozens to low hundreds
  * of posts, well inside GitHub's rate limits); not optimized further until
  * that's a measured problem, same "don't build the depth speculatively"
@@ -384,7 +384,7 @@ export async function listPosts(
   config: GitHubApiConfig,
   collection = 'blog',
   branch = 'main',
-): Promise<{ slug: string; frontmatter: PostFrontmatter }[]> {
+): Promise<{ slug: string; metadata: EntryMetadata }[]> {
   const res = await gh(config, repoPath(config, `/contents/${collection}?ref=${encodeURIComponent(branch)}`));
   if (res.status === 404) return [];
   if (!res.ok) throw new Error(`GitHub API error listing "${collection}": HTTP ${res.status}`);
@@ -394,25 +394,25 @@ export async function listPosts(
   const posts = await Promise.all(
     slugs.map(async (slug) => {
       const json = await getFile(config, entryJsonPath(collection, slug), branch);
-      return json ? { slug, frontmatter: JSON.parse(json.content) as PostFrontmatter } : null;
+      return json ? { slug, metadata: JSON.parse(json.content) as EntryMetadata } : null;
     }),
   );
-  return posts.filter((p): p is { slug: string; frontmatter: PostFrontmatter } => p !== null);
+  return posts.filter((p): p is { slug: string; metadata: EntryMetadata } => p !== null);
 }
 
 export async function createPost(
   config: GitHubApiConfig,
   slug: string,
   html: string,
-  frontmatter: PostFrontmatter,
+  metadata: EntryMetadata,
   author?: AuthorIdentity,
   collection = 'blog',
   branch?: string,
 ): Promise<void> {
   assertValidSlug(slug);
   assertValidHtml(html);
-  assertValidFrontmatter(frontmatter);
-  const withDefaults = applySchemaDefaults(collection, frontmatter);
+  assertValidMetadata(metadata);
+  const withDefaults = applySchemaDefaults(collection, metadata);
   branch ??= await resolveWriteBranch(config, collection, slug);
 
   const htmlPath = entryHtmlPath(collection, slug);
@@ -442,7 +442,7 @@ export async function createPost(
 export async function editPost(
   config: GitHubApiConfig,
   slug: string,
-  updates: { html?: string; frontmatter?: Partial<PostFrontmatter> },
+  updates: { html?: string; metadata?: Partial<EntryMetadata> },
   author?: AuthorIdentity,
   collection = 'blog',
   branch?: string,
@@ -476,15 +476,15 @@ export async function editPost(
     `edit post: ${slug}`,
     (current) => {
       if (!current) throw new PostNotFoundError(`No post with slug "${slug}"`);
-      const currentFrontmatter = JSON.parse(current.content) as PostFrontmatter;
+      const currentMetadata = JSON.parse(current.content) as EntryMetadata;
       // Only merge in fields actually provided — same reasoning as
       // content-ops.ts::editPost: an omitted field shouldn't clobber the
       // existing value with an incidental `undefined`.
       const provided = Object.fromEntries(
-        Object.entries(updates.frontmatter ?? {}).filter(([, v]) => v !== undefined),
+        Object.entries(updates.metadata ?? {}).filter(([, v]) => v !== undefined),
       );
-      const merged = { ...currentFrontmatter, ...provided };
-      assertValidFrontmatter(merged);
+      const merged = { ...currentMetadata, ...provided };
+      assertValidMetadata(merged);
       return JSON.stringify(merged, null, 2) + '\n';
     },
     author,
@@ -923,7 +923,7 @@ export async function preview(config: GitHubApiConfig, slug: string, collection 
 }
 
 /**
- * Undoes a delete — reads the post's html/frontmatter as they existed in
+ * Undoes a delete — reads the post's html/metadata as they existed in
  * the commit right before the delete and recreates it via createPost,
  * rather than reinventing existence/validation/schema-default logic here.
  * Real, live-history difference from a typical database-backed CMS: git
@@ -972,9 +972,9 @@ export async function restorePost(
   const priorHtml = await getFile(config, htmlPath, priorHtmlSha);
   const priorJson = await getFile(config, jsonPath, priorJsonSha);
   if (!priorHtml || !priorJson) {
-    throw new PostNotFoundError(`Found history for "${slug}" but its content or frontmatter is missing at that commit — cannot restore`);
+    throw new PostNotFoundError(`Found history for "${slug}" but its content or metadata is missing at that commit — cannot restore`);
   }
-  await createPost(config, slug, priorHtml.content, JSON.parse(priorJson.content) as PostFrontmatter, author, collection, 'main');
+  await createPost(config, slug, priorHtml.content, JSON.parse(priorJson.content) as EntryMetadata, author, collection, 'main');
 }
 
 /**
@@ -987,7 +987,7 @@ export async function restorePost(
  * rather than a bespoke git-revert-diff mechanism, same
  * rides-existing-primitives instinct as the rest of this module).
  *
- * Scoped to html + frontmatter only, matching what publish() itself
+ * Scoped to html + metadata only, matching what publish() itself
  * changes — does not attempt to also revert images added in the version
  * being rolled back (addImage is a deliberately separate concern, same
  * split as elsewhere in this module).
@@ -1008,7 +1008,7 @@ export async function rollbackContent(
   // html and index.json each get their own independent "commit right
   // before its own last change" — a real bug found by the realtest suite:
   // when the version being rolled back only actually changed one of the
-  // two files (e.g. an edit that touched html but left frontmatter
+  // two files (e.g. an edit that touched html but left metadata
   // untouched), the unchanged file genuinely has no distinct prior commit
   // at all — its current content already is what it was before too.
   // Requiring *both* to have independent history (as an earlier version
@@ -1025,14 +1025,14 @@ export async function rollbackContent(
   const priorHtml = priorHtmlSha ? await getFile(config, htmlPath, priorHtmlSha) : currentHtml;
   const priorJson = priorJsonSha ? await getFile(config, jsonPath, priorJsonSha) : currentJson;
   if (!priorHtml || !priorJson) {
-    throw new PostNotFoundError(`Found history for "${slug}" but its content or frontmatter is missing at that commit — cannot roll back`);
+    throw new PostNotFoundError(`Found history for "${slug}" but its content or metadata is missing at that commit — cannot roll back`);
   }
 
   const branch = await createDraftBranch(config, slug, collection);
   await editPost(
     config,
     slug,
-    { html: priorHtml.content, frontmatter: JSON.parse(priorJson.content) as PostFrontmatter },
+    { html: priorHtml.content, metadata: JSON.parse(priorJson.content) as EntryMetadata },
     author,
     collection,
     branch,

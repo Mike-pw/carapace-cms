@@ -17,7 +17,7 @@ import type { Post } from '../../lib/posts.ts';
  * that module reads from a local git checkout (fs), structurally impossible
  * here, the same class of constraint as every other Worker in this project.
  * Any future change to that visibility rule needs updating both places; a
- * shared, dependency-free predicate (taking just the frontmatter fields it
+ * shared, dependency-free predicate (taking just the metadata fields it
  * needs) would be a real, worthwhile follow-up if it drifts.
  */
 export class EntryNotVisibleError extends Error {}

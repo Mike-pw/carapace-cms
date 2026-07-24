@@ -1,1 +1,1 @@
-export { default, type Env } from '@carapace/core/workers/mcp-remote';
+export { default, type Env } from 'carapace-cms/workers/mcp-remote';

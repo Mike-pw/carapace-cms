@@ -1,12 +1,12 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import type { PostFrontmatter } from './posts.ts';
+import type { EntryMetadata } from './posts.ts';
 import { contentRepoDir, collectionDir, entryDir, entryHtmlPath, entryJsonPath } from './content-paths.ts';
 import {
   assertValidSlug,
   assertValidHtml,
-  assertValidFrontmatter,
+  assertValidMetadata,
   ContentValidationError,
   PostNotFoundError,
   PostExistsError,
@@ -118,8 +118,8 @@ function listMainSlugs(collection: string): string[] {
     .map((line) => line.slice(collection.length + 1, -'/index.html'.length));
 }
 
-function readFrontmatterFromRef(ref: string, collection: string, slug: string): PostFrontmatter {
-  return JSON.parse(git(['show', `${ref}:${collection}/${slug}/index.json`])) as PostFrontmatter;
+function readMetadataFromRef(ref: string, collection: string, slug: string): EntryMetadata {
+  return JSON.parse(git(['show', `${ref}:${collection}/${slug}/index.json`])) as EntryMetadata;
 }
 
 /**
@@ -198,23 +198,23 @@ function assertSlugEditable(collection: string, slug: string): void {
  */
 export async function listPosts(
   collection = 'blog',
-): Promise<{ slug: string; frontmatter: PostFrontmatter; status: EditorialStatus }[]> {
+): Promise<{ slug: string; metadata: EntryMetadata; status: EditorialStatus }[]> {
   const mainSlugs = listMainSlugs(collection);
   const draftOnlySlugs = listDraftBranchSlugs(collection).filter((slug) => !mainSlugs.includes(slug));
 
   const entries = [
-    ...mainSlugs.map((slug) => ({ slug, frontmatter: readFrontmatterFromRef('main', collection, slug) })),
+    ...mainSlugs.map((slug) => ({ slug, metadata: readMetadataFromRef('main', collection, slug) })),
     ...draftOnlySlugs.map((slug) => ({
       slug,
-      frontmatter: readFrontmatterFromRef(draftBranchName(collection, slug), collection, slug),
+      metadata: readMetadataFromRef(draftBranchName(collection, slug), collection, slug),
     })),
   ];
 
   return Promise.all(
-    entries.map(async ({ slug, frontmatter }) => ({
+    entries.map(async ({ slug, metadata }) => ({
       slug,
-      frontmatter,
-      status: await editorialStatus(collection, slug, frontmatter),
+      metadata,
+      status: await editorialStatus(collection, slug, metadata),
     })),
   );
 }
@@ -222,27 +222,27 @@ export async function listPosts(
 export function readPost(
   slug: string,
   collection = 'blog',
-): { html: string; frontmatter: PostFrontmatter } {
+): { html: string; metadata: EntryMetadata } {
   assertValidSlug(slug);
   if (!postExists(collection, slug)) throw new PostNotFoundError(`No post with slug "${slug}"`);
   return {
     html: fs.readFileSync(entryHtmlPath(collection, slug), 'utf8'),
-    frontmatter: JSON.parse(fs.readFileSync(entryJsonPath(collection, slug), 'utf8')) as PostFrontmatter,
+    metadata: JSON.parse(fs.readFileSync(entryJsonPath(collection, slug), 'utf8')) as EntryMetadata,
   };
 }
 
 export function createPost(
   slug: string,
   html: string,
-  frontmatter: PostFrontmatter,
+  metadata: EntryMetadata,
   author?: AuthorIdentity,
   collection = 'blog',
 ): void {
   assertValidSlug(slug);
   if (postExists(collection, slug)) throw new PostExistsError(`Post "${slug}" already exists`);
   assertValidHtml(html);
-  assertValidFrontmatter(frontmatter);
-  const withDefaults = applySchemaDefaults(collection, frontmatter);
+  assertValidMetadata(metadata);
+  const withDefaults = applySchemaDefaults(collection, metadata);
 
   fs.mkdirSync(entryDir(collection, slug), { recursive: true });
   fs.writeFileSync(entryHtmlPath(collection, slug), html);
@@ -255,27 +255,27 @@ export function createPost(
 
 export function editPost(
   slug: string,
-  updates: { html?: string; frontmatter?: Partial<PostFrontmatter> },
+  updates: { html?: string; metadata?: Partial<EntryMetadata> },
   author?: AuthorIdentity,
   collection = 'blog',
 ): void {
   assertSlugEditable(collection, slug);
   const current = readPost(slug, collection);
   const html = updates.html ?? current.html;
-  // Only merge in frontmatter fields that were actually provided — a plain
+  // Only merge in metadata fields that were actually provided — a plain
   // spread would let an omitted field (present in the object as `undefined`,
   // e.g. from the MCP tool handler always passing all four keys) silently
   // clobber the existing value instead of leaving it untouched.
-  const providedFrontmatter = Object.fromEntries(
-    Object.entries(updates.frontmatter ?? {}).filter(([, value]) => value !== undefined),
+  const providedMetadata = Object.fromEntries(
+    Object.entries(updates.metadata ?? {}).filter(([, value]) => value !== undefined),
   );
-  const frontmatter = { ...current.frontmatter, ...providedFrontmatter };
+  const metadata = { ...current.metadata, ...providedMetadata };
 
   if (updates.html !== undefined) assertValidHtml(html);
-  assertValidFrontmatter(frontmatter);
+  assertValidMetadata(metadata);
 
   fs.writeFileSync(entryHtmlPath(collection, slug), html);
-  fs.writeFileSync(entryJsonPath(collection, slug), JSON.stringify(frontmatter, null, 2) + '\n');
+  fs.writeFileSync(entryJsonPath(collection, slug), JSON.stringify(metadata, null, 2) + '\n');
 
   git(['add', `${collection}/${slug}/index.html`, `${collection}/${slug}/index.json`]);
   commit(`edit post: ${slug}`, author);
@@ -660,9 +660,9 @@ async function pullRequestHasChangesRequested(
 async function editorialStatus(
   collection: string,
   slug: string,
-  frontmatter: PostFrontmatter,
+  metadata: EntryMetadata,
 ): Promise<EditorialStatus> {
-  if (frontmatter.archived) return 'archived';
+  if (metadata.archived) return 'archived';
 
   const branch = draftBranchName(collection, slug);
   if (!branchExists(branch) && !remoteBranchExists(branch)) return 'published';

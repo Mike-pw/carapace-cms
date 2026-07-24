@@ -273,7 +273,7 @@ Scaffold a new Carapace site:
     process.exit(1);
   }
 
-  // Also hard-required: the app template depends on @carapace/core via
+  // Also hard-required: the app template depends on carapace-cms via
   // pnpm's workspace protocol, which npm/yarn can't resolve.
   if (!isPnpmAvailable()) {
     console.error(

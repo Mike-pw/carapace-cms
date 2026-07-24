@@ -1,1 +1,1 @@
-export { default } from '@carapace/core/workers/image-upload';
+export { default } from 'carapace-cms/workers/image-upload';

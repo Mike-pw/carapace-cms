@@ -64,7 +64,7 @@ Everything below was open when this document was first drafted; Mike answered al
 - Close the remote-server `describe_components` gap soon — a real functional papercut for any remote-connected Writer, not just a documentation nice-to-have.
 - Real site content for `carapace-cms.com` is **not** blocked on JS primitives or anything else engineering-side — just needs MCP + the site set up correctly, then it's a marketing (Mike) task, independent of any remaining roadmap item.
 - The public zero-install demo sandbox idea is worth a real design pass soon (elevated from "shelved" — genuine interest, not just a someday-idea).
-- `@carapace/core`'s public npm publish bar is **time-based**: a set dogfooding period running live, not gated on a second adopter existing.
+- `carapace-cms`'s public npm publish bar is **time-based**: a set dogfooding period running live, not gated on a second adopter existing.
 - The public issue-triage pipeline stays not-now — this document doesn't change its actual blocker (test-coverage rigor), confirmed directly.
 - This document itself stays an internal/contributor artifact for now — but content from it (like everything else engineering produces) may get fed to marketing later and reshaped for an external audience; keeping it accurate matters for that reason too, not just for contributors.
 

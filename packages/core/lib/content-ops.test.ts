@@ -63,21 +63,21 @@ describe('createPost / readPost', () => {
 
     const post = readPost('hello-world');
     assert.equal(post.html, '<p>Hello</p>');
-    assert.equal(post.frontmatter.title, 'Hello World');
+    assert.equal(post.metadata.title, 'Hello World');
     assert.match(log(), /create post: hello-world/);
   });
 
   it('applies schema-registry defaults for real through the actual write path (spec §10 item 11)', () => {
     createPost('with-defaults', '<p>x</p>', { title: 'T', date: '2026-01-01' });
     const post = readPost('with-defaults');
-    assert.equal(post.frontmatter.source, 'ai-drafted');
-    assert.equal(post.frontmatter.pillar, undefined);
+    assert.equal(post.metadata.source, 'ai-drafted');
+    assert.equal(post.metadata.pillar, undefined);
   });
 
   it('does not let a schema default overwrite an explicitly supplied field, through the real write path', () => {
     createPost('explicit-source', '<p>x</p>', { title: 'T', date: '2026-01-01', source: 'human' });
     const post = readPost('explicit-source');
-    assert.equal(post.frontmatter.source, 'human');
+    assert.equal(post.metadata.source, 'human');
   });
 
   it('rejects a duplicate slug', () => {
@@ -161,8 +161,8 @@ describe('createPost — docs collection schema defaults', () => {
   it('applies docs_version on docs, through the real write path — and not source (a blog-only default)', () => {
     createPost('a-doc', '<p>x</p>', { title: 'A Doc', date: '2026-01-01' }, undefined, 'docs');
     const post = readPost('a-doc', 'docs');
-    assert.ok(post.frontmatter.docs_version);
-    assert.equal(post.frontmatter.source, undefined);
+    assert.ok(post.metadata.docs_version);
+    assert.equal(post.metadata.source, undefined);
   });
 });
 
@@ -178,28 +178,28 @@ describe('editPost', () => {
     teardownTempContentRepo(repo);
   });
 
-  it('updates html only, leaving frontmatter untouched', () => {
+  it('updates html only, leaving metadata untouched', () => {
     editPost('post-1', { html: '<p>updated</p>' });
     const post = readPost('post-1');
     assert.equal(post.html, '<p>updated</p>');
-    assert.equal(post.frontmatter.title, 'Original');
-    assert.deepEqual(post.frontmatter.tags, ['a']);
+    assert.equal(post.metadata.title, 'Original');
+    assert.deepEqual(post.metadata.tags, ['a']);
   });
 
-  it('updates frontmatter only, leaving html untouched', () => {
-    editPost('post-1', { frontmatter: { title: 'New Title' } });
+  it('updates metadata only, leaving html untouched', () => {
+    editPost('post-1', { metadata: { title: 'New Title' } });
     const post = readPost('post-1');
     assert.equal(post.html, '<p>original</p>');
-    assert.equal(post.frontmatter.title, 'New Title');
+    assert.equal(post.metadata.title, 'New Title');
   });
 
-  it('an omitted frontmatter field does not clobber the existing value', () => {
+  it('an omitted metadata field does not clobber the existing value', () => {
     // Mirrors the real MCP tool handler shape: it always sends all four
-    // frontmatter keys, undefined for whichever ones the caller didn't set.
-    editPost('post-1', { frontmatter: { title: 'New Title', tags: undefined } });
+    // metadata keys, undefined for whichever ones the caller didn't set.
+    editPost('post-1', { metadata: { title: 'New Title', tags: undefined } });
     const post = readPost('post-1');
-    assert.equal(post.frontmatter.title, 'New Title');
-    assert.deepEqual(post.frontmatter.tags, ['a']);
+    assert.equal(post.metadata.title, 'New Title');
+    assert.deepEqual(post.metadata.tags, ['a']);
   });
 
   it('rejects disallowed html on edit', () => {
@@ -336,7 +336,7 @@ describe('listPosts', () => {
     else process.env.MCP_PUSH_TOKEN = originalPushToken;
   });
 
-  it('returns every post with its frontmatter', async () => {
+  it('returns every post with its metadata', async () => {
     createPost('a', '<p>a</p>', { title: 'A', date: '2026-01-01' });
     createPost('b', '<p>b</p>', { title: 'B', date: '2026-01-02' });
     const posts = await listPosts();
@@ -372,7 +372,7 @@ describe('listPosts', () => {
     const posts = await listPosts();
     const post = posts.find((p) => p.slug === 'never-merged');
     assert.equal(post?.status, 'drafting');
-    assert.equal(post?.frontmatter.title, 'Never merged');
+    assert.equal(post?.metadata.title, 'Never merged');
   });
 
   it('falls back to drafting (skipping the PR check) when there is no remote configured', async () => {

@@ -42,7 +42,7 @@ ${related
       : '';
 
   // Surfaces the pillar as a real link (spec §10 item 11) rather than an
-  // invisible frontmatter field — otherwise the pillar page built from it
+  // invisible metadata field — otherwise the pillar page built from it
   // (site/build.ts) has no inbound link from anywhere on the site.
   const pillarHtml = post.pillar
     ? `<p class="post-pillar">Pillar: <a href="/blog/pillar/${escapeHtml(post.pillar)}/">${escapeHtml(post.pillar)}</a></p>`

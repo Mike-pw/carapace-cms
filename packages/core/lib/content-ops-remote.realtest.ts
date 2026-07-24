@@ -192,7 +192,7 @@ describe('content-ops-remote — full lifecycle', () => {
     await createPost(config, slug, '<p>v1</p>', { title: 'Remote Test', date: '2026-01-01' });
     const post = await readPost(config, slug);
     assert.equal(post.html, '<p>v1</p>');
-    assert.equal(post.frontmatter.title, 'Remote Test');
+    assert.equal(post.metadata.title, 'Remote Test');
   });
 
   it('rejects a duplicate slug', async () => {
@@ -406,7 +406,7 @@ describe('content-ops-remote — restorePost undoes a real delete', () => {
     await restorePost(config, slug);
     const restored = await readPost(config, slug);
     assert.equal(restored.html, '<p>v2, this is what should come back</p>');
-    assert.equal(restored.frontmatter.title, 'Restore Test');
+    assert.equal(restored.metadata.title, 'Restore Test');
   });
 
   it('restorePost refuses to clobber a post that already exists', async () => {

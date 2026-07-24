@@ -9,12 +9,12 @@ function b64(s: string): string {
   return Buffer.from(s, 'utf8').toString('base64');
 }
 
-function mockEntry(frontmatter: Record<string, unknown>): void {
+function mockEntry(metadata: Record<string, unknown>): void {
   mock.method(globalThis, 'fetch', async (url: string) => {
     if (url.includes('index.html')) {
       return new Response(JSON.stringify({ content: b64('<p>Hello</p>') }), { status: 200 });
     }
-    return new Response(JSON.stringify({ content: b64(JSON.stringify(frontmatter)) }), { status: 200 });
+    return new Response(JSON.stringify({ content: b64(JSON.stringify(metadata)) }), { status: 200 });
   });
 }
 

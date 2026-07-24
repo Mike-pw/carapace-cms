@@ -73,7 +73,7 @@ export function isGhAvailable(): boolean {
 }
 
 /**
- * The app template's `@carapace/core` dependency is `workspace:*` — correct
+ * The app template's `carapace-cms` dependency is `workspace:*` — correct
  * for its actual context (the template repo is Carapace's own monorepo,
  * `packages/core` included), but only resolvable via pnpm's workspace
  * symlinking, not npm/yarn. Same hard-requirement shape as isGhAvailable.
@@ -180,7 +180,7 @@ function updatePagesProjectVar(appRepoDir: string, projectName: string): void {
 /**
  * Without this, node_modules never exists in the generated repo — found
  * live 2026-07-23 as the direct cause of `wrangler deploy` failing with
- * "Could not resolve @carapace/core/...": nothing in this flow ever
+ * "Could not resolve carapace-cms/...": nothing in this flow ever
  * installed dependencies before deploy tried to bundle them.
  */
 function installDeps(appRepoDir: string): void {

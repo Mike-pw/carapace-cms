@@ -73,7 +73,7 @@ function assertValidNavItem(item: unknown, context: string): asserts item is Nav
  * Validates a partial nav update — whatever's actually present, checked
  * against the shape above. Throws on any top-level key that isn't "items"
  * or "cta", same allowlist posture as assertValidTokenUpdate/
- * assertValidFrontmatter elsewhere in this project.
+ * assertValidMetadata elsewhere in this project.
  */
 export function assertValidNavUpdate(update: unknown): asserts update is PartialNavSet {
   if (typeof update !== 'object' || update === null || Array.isArray(update)) {

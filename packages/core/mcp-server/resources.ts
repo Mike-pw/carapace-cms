@@ -175,7 +175,7 @@ export function registerResources(server: McpServer): void {
         return {
           resources: docs.map((d) => ({
             uri: `carapace://docs/${d.slug}`,
-            name: d.frontmatter.title,
+            name: d.metadata.title,
             mimeType: 'application/json',
           })),
         };
@@ -183,14 +183,14 @@ export function registerResources(server: McpServer): void {
     }),
     {
       title: 'Carapace docs',
-      description: "A docs page's frontmatter and content by slug — live from the content repo, drafts included.",
+      description: "A docs page's metadata and content by slug — live from the content repo, drafts included.",
       mimeType: 'application/json',
     },
     async (uri, { slug }) => {
-      const { html, frontmatter } = contentOps.readPost(String(slug), 'docs');
+      const { html, metadata } = contentOps.readPost(String(slug), 'docs');
       return {
         contents: [
-          { uri: uri.href, mimeType: 'application/json', text: JSON.stringify({ slug, frontmatter, html }, null, 2) },
+          { uri: uri.href, mimeType: 'application/json', text: JSON.stringify({ slug, metadata, html }, null, 2) },
         ],
       };
     },

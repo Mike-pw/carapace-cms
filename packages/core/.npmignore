@@ -1,0 +1,11 @@
+# Real published-package hygiene — the test suite, dev-only tsconfig, and
+# incremental build cache have no reason to ship to a consumer's
+# node_modules. Everything else (lib/, site/, mcp-server/, workers/, bin/)
+# ships as-is, including .ts source — this project runs on Node's native
+# TypeScript support by design (no separate build/transpile step), so
+# shipping compiled JS would be a departure from how the whole project
+# already works, not a simplification.
+*.test.ts
+*.realtest.ts
+*.tsbuildinfo
+tsconfig.json

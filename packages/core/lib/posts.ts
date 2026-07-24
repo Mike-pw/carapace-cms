@@ -2,12 +2,12 @@ import fs from 'node:fs';
 import { sanitizeHtml } from './sanitize.ts';
 import { listSlugs, entryHtmlPath, entryJsonPath } from './content-paths.ts';
 
-export interface EntryFrontmatter {
+export interface BaseEntryMetadata {
   title: string;
   date: string; // ISO 8601
 }
 
-export interface PostFrontmatter extends EntryFrontmatter {
+export interface EntryMetadata extends BaseEntryMetadata {
   draft?: boolean;
   archived?: boolean;
   tags?: string[];
@@ -22,7 +22,7 @@ export interface PostFrontmatter extends EntryFrontmatter {
   section?: string;
 }
 
-export interface Post extends PostFrontmatter {
+export interface Post extends EntryMetadata {
   slug: string;
   html: string; // already sanitized
 }
@@ -37,10 +37,10 @@ function isProductionEnv(): boolean {
 
 function readPost(slug: string, collection: string): Post {
   const rawHtml = fs.readFileSync(entryHtmlPath(collection, slug), 'utf8');
-  const frontmatter = JSON.parse(
+  const metadata = JSON.parse(
     fs.readFileSync(entryJsonPath(collection, slug), 'utf8'),
-  ) as PostFrontmatter;
-  return { slug, ...frontmatter, html: sanitizeHtml(rawHtml) };
+  ) as EntryMetadata;
+  return { slug, ...metadata, html: sanitizeHtml(rawHtml) };
 }
 
 // Scheduled publishing (spec §10 item 7): a post dated in the future is
@@ -49,7 +49,7 @@ function readPost(slug: string, collection: string): Post {
 // the rebuild that makes it visible, since a static site only reflects
 // this check at the moment it was last built. Never hides anything in
 // non-production builds, matching how drafts stay visible locally too.
-function isFutureDated(post: PostFrontmatter): boolean {
+function isFutureDated(post: EntryMetadata): boolean {
   return new Date(post.date).getTime() > Date.now();
 }
 
@@ -70,7 +70,7 @@ export function getPostBySlug(slug: string, collection = 'blog'): Post | null {
 
 // Pillar queries (spec §10 item 11) — "cluster linking as a query, never
 // human memory": which posts share a pillar, and what pillar a given post
-// belongs to, are both derived live from frontmatter rather than tracked
+// belongs to, are both derived live from metadata rather than tracked
 // by hand anywhere. Blog-scoped in practice (pillar is a blog-only
 // schema-registry field) but not hardcoded to 'blog' — same
 // collection-generic pattern every other query in this file already
