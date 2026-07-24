@@ -4,6 +4,7 @@ import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/
 import type { AuthInfo } from '@modelcontextprotocol/sdk/server/auth/types.js';
 import githubHandler from './github-handler.ts';
 import { registerTools, toolNamesForRole } from './tools.ts';
+import { registerResources } from './resources.ts';
 import { getInstallationToken } from '../../lib/github-app-auth.ts';
 import { getCollaboratorPermission, type GitHubApiConfig } from '../../lib/content-ops-remote.ts';
 import { roleFromGitHubPermission } from '../../lib/roles.ts';
@@ -111,6 +112,7 @@ const mcpApiHandler = {
 
       const server = new McpServer({ name: 'carapace-remote', version: '0.1.0' });
       registerTools(server, config, allowedNames);
+      registerResources(server);
 
       const transport = new WebStandardStreamableHTTPServerTransport({ sessionIdGenerator: undefined });
       await server.connect(transport);

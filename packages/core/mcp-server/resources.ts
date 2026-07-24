@@ -124,7 +124,7 @@ export function registerResources(server: McpServer): void {
     {
       title: 'Carapace component registry',
       description:
-        "Purpose-built components beyond plain HTML (spec §10 item 14) — the tag to write, required attributes, and a usage example. The same source describe_components (the tool, also available on the remote server, which has no resource-serving infrastructure) reads.",
+        'Purpose-built components beyond plain HTML (spec §10 item 14) — the tag to write, required attributes, and a usage example. Same source describe_components (the tool, on both servers) reads — this exact resource is also registered on the remote server (workers/mcp-remote/resources.ts).',
       mimeType: 'application/json',
     },
     async (uri) => ({
