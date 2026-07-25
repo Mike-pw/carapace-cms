@@ -36,7 +36,7 @@ import { execFileSync } from 'node:child_process';
  */
 
 const TEMPLATE_OWNER = 'Mike-pw';
-const CONTENT_TEMPLATE = 'carapace-content-starter';
+const CONTENT_TEMPLATE = 'carapace-starter-content';
 // Was 'carapace' (Carapace's own dev monorepo) — switched 2026-07-24 to a
 // genuinely separate, slimmed, genericized template repo (carapace-starter),
 // closing the last "template = whole monorepo" gap (see

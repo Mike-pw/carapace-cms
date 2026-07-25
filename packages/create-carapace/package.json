@@ -11,12 +11,7 @@
     "src"
   ],
   "license": "MIT",
-  "repository": {
-    "type": "git",
-    "url": "git+https://github.com/Mike-pw/carapace.git",
-    "directory": "packages/create-carapace"
-  },
-  "homepage": "https://github.com/Mike-pw/carapace",
+  "homepage": "https://carapace-cms.com",
   "keywords": [
     "blog",
     "cms",
