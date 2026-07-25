@@ -1,6 +1,6 @@
 {
   "name": "carapace-cms",
-  "version": "1.0.3",
+  "version": "1.1.0",
   "description": "Carapace's core engine — sanitizer, content-ops, schema/tokens/component registries, build orchestrator, MCP server, and Workers. Versioned like any other dependency (spec item 18a); customize by overriding a file at the same conventional path in your own project, never by editing this package directly.",
   "type": "module",
   "license": "MIT",
@@ -13,10 +13,12 @@
   },
   "files": [
     "bin",
-    "dist"
+    "dist",
+    "eslint-config.mjs",
+    "tsconfig.base.json"
   ],
   "scripts": {
-    "build": "rm -rf dist && tsc -p tsconfig.json --declaration --outDir dist --noEmit false --rewriteRelativeImportExtensions && tsc -p workers/mcp-remote/tsconfig.json --declaration --outDir dist --rootDir . --noEmit false --rewriteRelativeImportExtensions && cp -r site/styles dist/site/styles && find dist -name '*.tsbuildinfo' -delete && find dist -name '*.test.*' -delete && find dist -name '*.realtest.*' -delete",
+    "build": "rm -rf dist && tsc -p tsconfig.json --declaration --outDir dist --noEmit false --rewriteRelativeImportExtensions && tsc -p workers/mcp-remote/tsconfig.json --declaration --outDir dist --rootDir . --noEmit false --rewriteRelativeImportExtensions && cp -r site/styles dist/site/styles && cp -r site/public dist/site/public && find dist -name '*.tsbuildinfo' -delete && find dist -name '*.test.*' -delete && find dist -name '*.realtest.*' -delete",
     "prepublishOnly": "npm run build"
   },
   "exports": {
@@ -71,7 +73,9 @@
     "./workers/image-upload": {
       "types": "./dist/workers/image-upload/index.d.ts",
       "default": "./dist/workers/image-upload/index.js"
-    }
+    },
+    "./eslint-config": "./eslint-config.mjs",
+    "./tsconfig.base.json": "./tsconfig.base.json"
   },
   "dependencies": {
     "@cloudflare/workers-oauth-provider": "^0.8.2",
@@ -87,6 +91,22 @@
     "@cloudflare/workers-types": "^5.20260719.1",
     "@types/express": "^5.0.6",
     "@types/jsdom": "^28.0.3",
-    "@types/sanitize-html": "^2.16.1"
+    "@types/sanitize-html": "^2.16.1",
+    "@eslint/js": "^9",
+    "eslint": "^9",
+    "globals": "^15",
+    "typescript-eslint": "^8"
+  },
+  "peerDependencies": {
+    "@eslint/js": "^9",
+    "eslint": "^9",
+    "globals": "^15",
+    "typescript-eslint": "^8"
+  },
+  "peerDependenciesMeta": {
+    "@eslint/js": { "optional": true },
+    "eslint": { "optional": true },
+    "globals": { "optional": true },
+    "typescript-eslint": { "optional": true }
   }
 }

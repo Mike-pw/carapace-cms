@@ -29,7 +29,7 @@ import { writeTokensCss } from './tokens-css.ts';
 import { buildHeadersFile, scriptHash, type PathScriptHashes } from './headers.ts';
 import { checkInternalLinks } from './link-check.ts';
 import { SPECULATION_RULES_CONTENT } from './speculation-rules.ts';
-import { loadAdopterConfig, resolveOverridableModule, resolveOverridableDir } from './resolve-override.ts';
+import { loadAdopterConfig, resolveOverridableModule, resolveOverridableDir, resolveOverridableFile } from './resolve-override.ts';
 import { configureSiteInfo } from './site-info.ts';
 import { configureNav } from './nav-info.ts';
 import { readNav } from '../lib/content-ops.ts';
@@ -46,11 +46,16 @@ configureSiteInfo({ name: SITE_NAME, description: SITE_DESCRIPTION, url: SITE_UR
 // no site/styles/ override at all (carapace-cms.com's own dogfooded state
 // today — spec item 18a's "real proof").
 const PACKAGE_DEFAULT_STYLES_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), 'styles');
+// Same idea, one file instead of a directory — see resolveOverridableFile's
+// own comment for why public/ needs file-granularity, not
+// resolveOverridableDir's whole-directory swap.
+const PACKAGE_DEFAULT_SEARCH_JS = path.join(path.dirname(fileURLToPath(import.meta.url)), 'public', 'search.js');
 
 const ROOT = process.cwd();
 const DIST = path.join(ROOT, 'dist');
 const STYLES_DIR = resolveOverridableDir('site/styles', PACKAGE_DEFAULT_STYLES_DIR);
 const PUBLIC_DIR = path.join(ROOT, 'public');
+const SEARCH_JS_PATH = resolveOverridableFile('public/search.js', PACKAGE_DEFAULT_SEARCH_JS);
 
 const { renderHome } = await resolveOverridableModule<{ renderHome: typeof RenderHome }>(
   'site/templates/home.ts',
@@ -136,6 +141,12 @@ export async function build(): Promise<void> {
 
   copyDir(STYLES_DIR, DIST);
   copyDir(PUBLIC_DIR, DIST);
+  // search.js is real package logic (the Pagefind search UI), not adopter
+  // content like the rest of public/ — copyDir above already copied the
+  // adopter's own public/search.js if they have one; this fills in the
+  // package default when they don't, same override precedence as
+  // site/templates/site/styles.
+  fs.copyFileSync(SEARCH_JS_PATH, path.join(DIST, 'search.js'));
   writeTokensCss(DIST);
 
   const pageHashes: PathScriptHashes[] = [];

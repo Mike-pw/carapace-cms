@@ -20,8 +20,11 @@ export default tseslint.config(
   {
     // public/ ships straight to the browser (copied verbatim into dist/ —
     // site/build.ts's copyDir(PUBLIC_DIR, DIST)), unlike everywhere else in
-    // this repo, which runs under Node.
-    files: ['public/**/*.js'],
+    // this repo, which runs under Node. packages/core/site/public/ is the
+    // same idea, one level down — the package's own default search.js,
+    // copied into dist/site/public at build time (see this package's own
+    // package.json build script).
+    files: ['public/**/*.js', 'packages/core/site/public/**/*.js'],
     languageOptions: {
       globals: globals.browser,
     },

@@ -36,15 +36,29 @@ export function resolveOverridableDir(conventionalRelDir: string, packageDefault
 }
 
 /**
+ * File-granularity version, for a single static asset like public/search.js
+ * — resolveOverridableDir works at directory-granularity (site/styles/),
+ * but public/ mixes package-default files (search.js, real logic) with
+ * purely adopter-owned files (favicon.svg, no package default makes
+ * sense) in the same directory, so a whole-directory swap doesn't fit.
+ * Returns the absolute path to whichever version should win: the
+ * adopter's own file, if present, else the package's own default.
+ */
+export function resolveOverridableFile(conventionalRelPath: string, packageDefaultAbsPath: string): string {
+  const consumerPath = path.join(process.cwd(), conventionalRelPath);
+  return fs.existsSync(consumerPath) ? consumerPath : packageDefaultAbsPath;
+}
+
+/**
  * site/config.ts is Type B, not Type A: a required adopter-owned file with
  * no package default to fall back to at all (the scaffold generates a real
  * one at project-creation time). Every core module that needs a config
  * value calls this instead of statically importing named constants from a
  * relative './config.ts' — that path doesn't exist inside this package,
  * only inside the consumer's own project. AdopterConfig mirrors
- * site/config.ts's real exported shape (minus FONTS, which only
- * scripts/fetch-google-fonts.ts — an adopter-side one-time script, not
- * part of this package — ever reads).
+ * site/config.ts's real exported shape, FONTS included — scripts/
+ * fetch-google-fonts.ts moved into this package (it was previously an
+ * adopter-side one-time script, hence FONTS being excluded here until now).
  */
 export interface AdopterConfig {
   SITE_URL: string;
@@ -53,6 +67,7 @@ export interface AdopterConfig {
   CLOUDFLARE_WEB_ANALYTICS: boolean;
   AI_CRAWLER_USER_AGENTS: string[];
   OG_IMAGE_COLORS: { background: string; text: string; accent: string };
+  FONTS: { family: string; weights: number[]; role: 'sans' | 'heading' }[];
 }
 
 export async function loadAdopterConfig(): Promise<AdopterConfig> {
