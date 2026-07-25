@@ -59,3 +59,4 @@ yarn-error.log*
 # for every real npm consumer. Regenerated fresh before every publish,
 # never committed.
 packages/core/dist/
+packages/create-carapace/dist/

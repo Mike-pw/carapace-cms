@@ -4,12 +4,15 @@
   "description": "Scaffold a git-native, MCP-driven blog with no headless CMS, no API layer, and no admin UI — generates your two repos, your GitHub App, and a fully provisioned Cloudflare deployment.",
   "type": "module",
   "bin": {
-    "create-carapace": "bin.ts"
+    "create-carapace": "dist/bin.js"
   },
   "files": [
-    "bin.ts",
-    "src"
+    "dist"
   ],
+  "scripts": {
+    "build": "rm -rf dist && tsc -p tsconfig.json --declaration --outDir dist --noEmit false --rewriteRelativeImportExtensions && find dist -name '*.tsbuildinfo' -delete",
+    "prepublishOnly": "npm run build"
+  },
   "license": "MIT",
   "homepage": "https://carapace-cms.com",
   "keywords": [
