@@ -313,6 +313,28 @@ function buildEnvVars(owner: string, projectName: string): Record<string, { type
   };
 }
 
+/**
+ * Found live 2026-07-24: an existing project (same name already on the
+ * account — e.g. a leftover from a previous real deployment that was
+ * never actually deleted) got silently adopted by getExistingPagesProject
+ * below with its build_config/env_vars completely untouched — still
+ * whatever a stale prior setup left there (`pnpm build`, in the real
+ * case this was found against), which fails outright on a fresh repo
+ * that doesn't have pnpm's lockfile shape. build_config/env_vars must be
+ * just as correct on the "adopted existing project" path as the "created
+ * new project" path below — this makes that PATCH explicit and always
+ * run, not assumed from whatever was already there.
+ */
+async function reconcilePagesProjectConfig(token: string, accountId: string, projectName: string, owner: string): Promise<void> {
+  await cloudflareApi(token, `/accounts/${accountId}/pages/projects/${projectName}`, {
+    method: 'PATCH',
+    body: JSON.stringify({
+      build_config: { build_command: 'npm run build', destination_dir: 'dist', root_dir: '' },
+      deployment_configs: { production: { env_vars: buildEnvVars(owner, projectName) } },
+    }),
+  });
+}
+
 async function createPagesProject(
   token: string,
   accountId: string,
@@ -321,7 +343,10 @@ async function createPagesProject(
   repo: string,
 ): Promise<{ created: true; url: string } | { created: false; reason: 'repo-not-granted' }> {
   const existingUrl = await getExistingPagesProject(token, accountId, projectName);
-  if (existingUrl) return { created: true, url: existingUrl };
+  if (existingUrl) {
+    await reconcilePagesProjectConfig(token, accountId, projectName, owner);
+    return { created: true, url: existingUrl };
+  }
 
   const res = await cloudflareApi(token, `/accounts/${accountId}/pages/projects`, {
     method: 'POST',
