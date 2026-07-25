@@ -46,7 +46,6 @@ export interface Env {
   GITHUB_APP_CLIENT_ID: string;
   GITHUB_APP_CLIENT_SECRET: string;
   STATE_SIGNING_KEY: string;
-  SETUP_SECRET?: string;
   GITHUB_APP_ID: string;
   GITHUB_APP_PRIVATE_KEY: string;
   GITHUB_APP_INSTALLATION_ID: string;
@@ -127,14 +126,52 @@ const mcpApiHandler = {
   },
 };
 
+// Real OAuth Dynamic Client Registration (RFC 7591), replacing the old
+// admin-gated /setup-client single-client bootstrap (spec §7, 2026-07-25
+// reversal). That approach worked but was real, recurring friction — every
+// time the OAUTH_KV namespace gets reset (a real Worker reprovision, not
+// rare), the one pre-registered client goes with it, and reconnecting
+// meant manually re-running a curl command and pasting a clientId into
+// Claude's connector settings by hand. DCR means Claude's connector just
+// registers itself the normal way.
+//
+// The actual security boundary in this system was never "is the client
+// pre-registered" — it's GitHub sign-in (/callback, below) plus the
+// GitHub App's own installation scope (limited to just the content repo).
+// Registering a client grants no access by itself; open DCR's real risk
+// is a *phishing* one (a malicious client tricking a user into
+// authorizing it via an attacker-controlled redirect_uri) — mitigated
+// here with a real allowlist, not just "DCR is on, hope for the best":
+const ALLOWED_REDIRECT_URI_PREFIXES = ['https://claude.ai/'];
+
 export default new OAuthProvider({
   apiRoute: '/mcp',
   apiHandler: mcpApiHandler,
   defaultHandler: githubHandler,
   authorizeEndpoint: '/authorize',
   tokenEndpoint: '/token',
-  // No clientRegistrationEndpoint — no DCR (spec §7). The pre-registered
-  // client is created once via OAuthHelpers.createClient(), not through a
-  // public registration endpoint this Worker exposes.
+  clientRegistrationEndpoint: '/register',
+  // Confidential clients only (a real client_secret required) — a public
+  // client (no secret, e.g. a bare SPA) registering here would still be
+  // gated by the redirect_uri allowlist and GitHub sign-in below, but
+  // requiring a secret is a cheap extra bar for a server only ever meant
+  // to serve one real client (Claude's connector).
+  disallowPublicClientRegistration: true,
+  clientRegistrationCallback: ({ clientMetadata }) => {
+    const redirectUris = clientMetadata.redirect_uris;
+    if (!Array.isArray(redirectUris) || redirectUris.length === 0) {
+      return { code: 'invalid_redirect_uri', description: 'redirect_uris is required', status: 400 };
+    }
+    const allAllowed = redirectUris.every(
+      (uri) => typeof uri === 'string' && ALLOWED_REDIRECT_URI_PREFIXES.some((prefix) => uri.startsWith(prefix)),
+    );
+    if (!allAllowed) {
+      return {
+        code: 'invalid_redirect_uri',
+        description: `Every redirect_uri must start with one of: ${ALLOWED_REDIRECT_URI_PREFIXES.join(', ')}`,
+        status: 400,
+      };
+    }
+  },
   scopesSupported: ['content:write'],
 });
