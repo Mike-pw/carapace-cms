@@ -1,6 +1,85 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { assertValidHtml, assertValidSlug, assertValidMetadata, ContentValidationError } from './content-validation.ts';
+import {
+  assertValidHtml,
+  assertValidSlug,
+  assertValidMetadata,
+  ContentValidationError,
+  stripJpegMetadata,
+  stripPngMetadata,
+  stripWebpMetadata,
+} from './content-validation.ts';
+
+// Hand-built, deliberately minimal fixtures — the strippers never validate
+// CRC/checksums (only length fields, to know where a chunk/segment ends),
+// so these don't need real ones either, just correct structure.
+
+function jpegWithApp1Exif(): Uint8Array {
+  return Uint8Array.of(
+    0xff, 0xd8, // SOI
+    0xff, 0xe0, 0x00, 0x04, 0x4a, 0x46, // fake APP0/JFIF, segLen=4 (2 length + 2 payload bytes "JF")
+    0xff, 0xe1, 0x00, 0x06, 0x45, 0x78, 0x69, 0x66, // fake APP1/EXIF, segLen=6 (2 length + 4 payload bytes "Exif")
+    0xff, 0xda, 0x00, 0x02, 0x00, 0x01, // SOS + trivial "scan data"
+    0xff, 0xd9, // EOI
+  );
+}
+
+function pngWithTextChunk(): Uint8Array {
+  const sig = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
+  const chunk = (type: string, data: number[]) => {
+    const len = data.length;
+    const typeBytes = [...type].map((c) => c.charCodeAt(0));
+    return [
+      (len >>> 24) & 0xff,
+      (len >>> 16) & 0xff,
+      (len >>> 8) & 0xff,
+      len & 0xff,
+      ...typeBytes,
+      ...data,
+      0, 0, 0, 0, // fake CRC — never checked
+    ];
+  };
+  return Uint8Array.of(
+    ...sig,
+    ...chunk('IHDR', [0, 0, 0, 1, 0, 0, 0, 1, 8, 6, 0, 0, 0]),
+    ...chunk('tEXt', [0x43, 0x6f, 0x6d, 0x6d, 0x65, 0x6e, 0x74]), // "Comment"
+    ...chunk('IDAT', [0x01, 0x02, 0x03]),
+    ...chunk('IEND', []),
+  );
+}
+
+function webpWithExifChunk(): Uint8Array {
+  const chunk = (fourCC: string, data: number[]) => {
+    const size = data.length;
+    const padding = size % 2 === 0 ? [] : [0];
+    return [
+      ...[...fourCC].map((c) => c.charCodeAt(0)),
+      size & 0xff,
+      (size >>> 8) & 0xff,
+      (size >>> 16) & 0xff,
+      (size >>> 24) & 0xff,
+      ...data,
+      ...padding,
+    ];
+  };
+  const body = [...chunk('VP8 ', [0x00, 0x01]), ...chunk('EXIF', [0x01, 0x02, 0x03, 0x04])];
+  const totalSize = 4 + body.length; // "WEBP" + body, per the RIFF size field's own definition
+  return Uint8Array.of(
+    0x52, 0x49, 0x46, 0x46, // "RIFF"
+    totalSize & 0xff,
+    (totalSize >>> 8) & 0xff,
+    (totalSize >>> 16) & 0xff,
+    (totalSize >>> 24) & 0xff,
+    0x57, 0x45, 0x42, 0x50, // "WEBP"
+    ...body,
+  );
+}
+
+function bytesToString(bytes: Uint8Array): string {
+  return Array.from(bytes)
+    .map((b) => String.fromCharCode(b))
+    .join('');
+}
 
 describe('assertValidHtml — rejection diff specificity', () => {
   it('passes through content the sanitizer leaves unchanged', () => {
@@ -72,5 +151,56 @@ describe('assertValidSlug / assertValidMetadata — unaffected by the diff-messa
 
   it('requires an ISO 8601 date', () => {
     assert.throws(() => assertValidMetadata({ title: 'T', date: 'not-a-date' }), ContentValidationError);
+  });
+});
+
+describe('stripJpegMetadata', () => {
+  it('removes the APP1/EXIF segment entirely, preserving everything else byte-for-byte', () => {
+    const input = jpegWithApp1Exif();
+    const result = stripJpegMetadata(input);
+    assert.ok(!bytesToString(result).includes('Exif'), 'EXIF payload should be gone');
+    assert.ok(bytesToString(result).includes('JF'), 'the unrelated APP0 segment should survive');
+    // SOI(2) + APP0(6) + SOS/scan/EOI(8) = 16; the 8-byte APP1 segment is gone.
+    assert.equal(result.length, 16);
+    assert.equal(result[0], 0xff);
+    assert.equal(result[1], 0xd8);
+  });
+
+  it('leaves non-JPEG bytes untouched rather than corrupting them', () => {
+    const notJpeg = Uint8Array.of(0x00, 0x01, 0x02, 0x03);
+    assert.deepEqual(stripJpegMetadata(notJpeg), notJpeg);
+  });
+});
+
+describe('stripPngMetadata', () => {
+  it('removes tEXt (and other text/EXIF) chunks, preserving IHDR/IDAT/IEND', () => {
+    const input = pngWithTextChunk();
+    const result = stripPngMetadata(input);
+    assert.ok(!bytesToString(result).includes('Comment'), 'tEXt payload should be gone');
+    assert.ok(bytesToString(result).includes('IHDR'), 'IHDR should survive');
+    assert.ok(bytesToString(result).includes('IDAT'), 'IDAT should survive');
+    assert.ok(bytesToString(result).includes('IEND'), 'IEND should survive');
+  });
+
+  it('leaves too-short/non-PNG bytes untouched', () => {
+    const tooShort = Uint8Array.of(0x89, 0x50);
+    assert.deepEqual(stripPngMetadata(tooShort), tooShort);
+  });
+});
+
+describe('stripWebpMetadata', () => {
+  it('removes the EXIF chunk and rewrites the RIFF size field to match', () => {
+    const input = webpWithExifChunk();
+    const result = stripWebpMetadata(input);
+    assert.ok(!bytesToString(result).includes('EXIF'), 'EXIF chunk should be gone');
+    assert.ok(bytesToString(result).includes('VP8 '), 'the actual image chunk should survive');
+
+    const declaredSize = result[4] | (result[5] << 8) | (result[6] << 16) | (result[7] << 24);
+    assert.equal(declaredSize, result.length - 8, 'RIFF size field must match the file after stripping');
+  });
+
+  it('leaves too-short/non-WEBP bytes untouched', () => {
+    const tooShort = Uint8Array.of(0x52, 0x49);
+    assert.deepEqual(stripWebpMetadata(tooShort), tooShort);
   });
 });

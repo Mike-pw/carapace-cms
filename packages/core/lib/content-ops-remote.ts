@@ -5,6 +5,7 @@ import {
   assertValidMetadata,
   assertValidImageFilename,
   sniffImageFormat,
+  stripImageMetadata,
   ContentValidationError,
   MAX_IMAGE_BYTES,
   PostNotFoundError,
@@ -715,20 +716,17 @@ export async function writeNav(
  * there, so nothing about the served, optimized output depends on
  * anything happening here.
  *
- * Real, deliberate, honestly-documented gap versus the sharp-backed path:
- * **no EXIF/GPS metadata stripping happens here.** processImageUpload's
- * re-encode is what strips that today; a URL-sourced photo that still
- * carries GPS EXIF data will commit — and stay, permanently, in git
- * history — with that metadata intact. A pure-JS/WASM EXIF strip (no
- * sharp needed, feasible: JPEG EXIF sits in a locatable APP1 segment,
- * PNG metadata in named chunks) is real, worthwhile follow-up work, not
- * attempted here. What *is* enforced, without sharp: the same size cap
- * (`MAX_IMAGE_BYTES`) and filename validation the local path uses, plus
- * magic-byte format sniffing (`sniffImageFormat`, content-validation.ts) catching the
- * same "claims .png, is actually a JPEG" class of mistake
- * processImageUpload's real decode would also catch — covering the sizing
- * and identification failure classes even though the metadata one is a
- * known, open gap.
+ * EXIF/GPS metadata stripping (2026-07-26, real gap found live via field
+ * feedback): commitImageBytes below runs stripImageMetadata
+ * (content-validation.ts) — a pure-JS, no-sharp, format-specific strip —
+ * on the exact bytes about to be committed, closing what used to be a
+ * real, honestly-documented gap versus the sharp-backed local upload
+ * path (processImageUpload's re-encode strips this as a side effect of
+ * decoding). Same size cap (`MAX_IMAGE_BYTES`) and filename validation
+ * the local path uses, plus magic-byte format sniffing
+ * (`sniffImageFormat`, content-validation.ts) catching the same "claims
+ * .png, is actually a JPEG" class of mistake processImageUpload's real
+ * decode would also catch.
  */
 /**
  * Shared by addImageFromUrl and addImageFromData below — everything past
@@ -764,13 +762,25 @@ async function commitImageBytes(
     throw new ContentValidationError(`"${filename}" claims to be ${expectedFormat} but ${sourceDescription.toLowerCase()} looks like ${sniffed}`);
   }
 
+  // Closes a real gap this function's own module docstring named as
+  // open, worthwhile follow-up: without a sharp re-encode available in a
+  // Worker, a URL/base64-sourced photo previously committed with its
+  // EXIF/GPS metadata permanently intact in git history. stripImageMetadata
+  // is a pure-JS/no-sharp format-specific strip (content-validation.ts),
+  // run on the exact bytes about to be committed — same "committed source
+  // shouldn't carry it at all" bar the local upload path already meets,
+  // not just relying on the separate build-time sharp pipeline (which
+  // strips metadata from the *served* responsive variants regardless, but
+  // never touches the raw source file sitting in git history).
+  const scrubbed = stripImageMetadata(buffer, sniffed);
+
   const imagePath = `${collection}/${slug}/${filename}`;
   const current = await getFile(config, imagePath, branch);
   const putRes = await gh(config, repoPath(config, `/contents/${imagePath}`), {
     method: 'PUT',
     body: JSON.stringify({
       message: `${current ? 'update' : 'add'} image: ${imagePath}`,
-      content: b64encodeBytes(buffer),
+      content: b64encodeBytes(scrubbed),
       branch,
       ...(current ? { sha: current.sha } : {}),
       ...authorParams(author),
@@ -780,7 +790,7 @@ async function commitImageBytes(
     throw new Error(`PUT ${imagePath} failed: HTTP ${putRes.status} ${JSON.stringify(await ghJson(putRes))}`);
   }
 
-  return { filename, bytes: buffer.byteLength };
+  return { filename, bytes: scrubbed.byteLength };
 }
 
 export async function addImageFromUrl(

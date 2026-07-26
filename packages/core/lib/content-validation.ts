@@ -185,3 +185,176 @@ export function sniffImageFormat(bytes: Uint8Array): 'png' | 'jpeg' | 'webp' | u
   }
   return undefined;
 }
+
+function concatChunks(chunks: Uint8Array[]): Uint8Array {
+  const total = chunks.reduce((n, c) => n + c.length, 0);
+  const result = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    result.set(chunk, offset);
+    offset += chunk.length;
+  }
+  return result;
+}
+
+/**
+ * Strips EXIF (APP1) segments from a JPEG — the pure-JS/WASM-free
+ * follow-up content-ops-remote.ts's own commitImageBytes comment named as
+ * real, worthwhile work: the Worker-hosted remote MCP server has no
+ * `sharp` (native addon, can't run there), so a URL/base64-sourced photo
+ * previously committed to git history with GPS EXIF intact — permanent,
+ * unlike the locally-uploaded path (processImageUpload's sharp re-encode
+ * already strips this). JPEG segment structure is simple enough to parse
+ * by hand: SOI, then a sequence of FFxx markers each carrying a 2-byte
+ * big-endian length, until SOS (start of scan/entropy-coded image data,
+ * which isn't segmented and runs to EOI) — APP1 (0xFFE1) is where EXIF
+ * (and sometimes XMP) lives; every other segment (JFIF, ICC profile,
+ * quantization/Huffman tables, the scan itself) is preserved untouched.
+ * Malformed input (marker parsing goes out of bounds) bails by copying
+ * the remaining bytes verbatim rather than risking a corrupted file —
+ * this only ever runs on bytes sniffImageFormat already confirmed look
+ * like a real JPEG, so that path is a defensive fallback, not the
+ * expected case.
+ */
+export function stripJpegMetadata(bytes: Uint8Array): Uint8Array {
+  if (bytes.length < 4 || bytes[0] !== 0xff || bytes[1] !== 0xd8) return bytes;
+
+  const keep: Uint8Array[] = [bytes.subarray(0, 2)];
+  let i = 2;
+  while (i < bytes.length) {
+    if (bytes[i] !== 0xff) {
+      keep.push(bytes.subarray(i));
+      break;
+    }
+    let markerPos = i + 1;
+    while (markerPos < bytes.length && bytes[markerPos] === 0xff) markerPos++;
+    if (markerPos >= bytes.length) {
+      keep.push(bytes.subarray(i));
+      break;
+    }
+    const marker = bytes[markerPos];
+
+    if (marker === 0xd9) {
+      // EOI — nothing follows.
+      keep.push(bytes.subarray(i, markerPos + 1));
+      break;
+    }
+    if (marker === 0xda) {
+      // Start of scan — everything from here (entropy-coded data + EOI) is
+      // opaque image data, not further segments; copy it as-is.
+      keep.push(bytes.subarray(i));
+      break;
+    }
+    if (marker >= 0xd0 && marker <= 0xd7) {
+      // RST markers carry no length field.
+      keep.push(bytes.subarray(i, markerPos + 1));
+      i = markerPos + 1;
+      continue;
+    }
+
+    const lenPos = markerPos + 1;
+    if (lenPos + 1 >= bytes.length) {
+      keep.push(bytes.subarray(i));
+      break;
+    }
+    const segLen = (bytes[lenPos] << 8) | bytes[lenPos + 1]; // includes the 2 length bytes themselves
+    const segEnd = lenPos + segLen;
+    if (segEnd > bytes.length) {
+      keep.push(bytes.subarray(i));
+      break;
+    }
+    if (marker !== 0xe1) keep.push(bytes.subarray(i, segEnd));
+    i = segEnd;
+  }
+  return concatChunks(keep);
+}
+
+/**
+ * Strips text/EXIF ancillary chunks from a PNG — same real gap and
+ * reasoning as stripJpegMetadata above. PNG's chunk format (8-byte
+ * signature, then a sequence of [4-byte length][4-byte type][data][4-byte
+ * CRC] chunks) makes this simpler than JPEG's marker parsing: only
+ * eXIf/tEXt/zTXt/iTXt (the chunk types that can carry EXIF/GPS or
+ * arbitrary free-text, e.g. an author comment) are dropped. Everything
+ * that affects how the image actually decodes or displays — IHDR, PLTE,
+ * IDAT, gAMA/cHRM/sRGB/iCCP (color), pHYs (pixel density), tIME
+ * (last-modified, not personally identifying) — is preserved untouched.
+ */
+export function stripPngMetadata(bytes: Uint8Array): Uint8Array {
+  const SIGNATURE_LENGTH = 8;
+  if (bytes.length < SIGNATURE_LENGTH) return bytes;
+  const STRIP_CHUNK_TYPES = new Set(['eXIf', 'tEXt', 'zTXt', 'iTXt']);
+
+  const keep: Uint8Array[] = [bytes.subarray(0, SIGNATURE_LENGTH)];
+  let i = SIGNATURE_LENGTH;
+  while (i + 8 <= bytes.length) {
+    const length = ((bytes[i] << 24) | (bytes[i + 1] << 16) | (bytes[i + 2] << 8) | bytes[i + 3]) >>> 0;
+    const type = String.fromCharCode(bytes[i + 4], bytes[i + 5], bytes[i + 6], bytes[i + 7]);
+    const chunkEnd = i + 8 + length + 4; // header(8) + data(length) + CRC(4)
+    if (chunkEnd > bytes.length) {
+      keep.push(bytes.subarray(i));
+      i = bytes.length;
+      break;
+    }
+    if (!STRIP_CHUNK_TYPES.has(type)) keep.push(bytes.subarray(i, chunkEnd));
+    i = chunkEnd;
+    if (type === 'IEND') break;
+  }
+  if (i < bytes.length) keep.push(bytes.subarray(i));
+  return concatChunks(keep);
+}
+
+/**
+ * Strips EXIF/XMP RIFF chunks from a WEBP — same real gap and reasoning
+ * as stripJpegMetadata above. WEBP's container (RIFF: "RIFF" + 4-byte
+ * little-endian size + "WEBP", then a sequence of [4-byte FourCC][4-byte
+ * little-endian size][data, padded to an even length] chunks) is simpler
+ * still: only the "EXIF" and "XMP " chunks carry metadata; VP8/VP8L/VP8X/
+ * ALPH/ANIM/ANMF (actual image/animation data) are untouched. Doesn't
+ * rewrite the VP8X flags byte that advertises EXIF/XMP presence when one
+ * gets removed — a stale flag bit pointing at an absent chunk is harmless
+ * to every real decoder (browsers just find nothing there and move on),
+ * and rewriting it correctly needs parsing VP8X's own bitfield layout for
+ * no real behavioral gain.
+ */
+export function stripWebpMetadata(bytes: Uint8Array): Uint8Array {
+  const HEADER_LENGTH = 12; // "RIFF" + size(4) + "WEBP"
+  if (bytes.length < HEADER_LENGTH) return bytes;
+  const STRIP_FOURCCS = new Set(['EXIF', 'XMP ']);
+
+  const keep: Uint8Array[] = [bytes.subarray(0, HEADER_LENGTH)];
+  let i = HEADER_LENGTH;
+  while (i + 8 <= bytes.length) {
+    const fourCC = String.fromCharCode(bytes[i], bytes[i + 1], bytes[i + 2], bytes[i + 3]);
+    const size = bytes[i + 4] | (bytes[i + 5] << 8) | (bytes[i + 6] << 16) | (bytes[i + 7] << 24);
+    const padding = size % 2; // RIFF chunks pad odd-length data to an even boundary
+    const chunkEnd = i + 8 + size + padding;
+    if (size < 0 || chunkEnd > bytes.length) {
+      keep.push(bytes.subarray(i));
+      i = bytes.length;
+      break;
+    }
+    if (!STRIP_FOURCCS.has(fourCC)) keep.push(bytes.subarray(i, chunkEnd));
+    i = chunkEnd;
+  }
+  if (i < bytes.length) keep.push(bytes.subarray(i));
+
+  const result = concatChunks(keep);
+  // The container's own top-level size field (bytes 4-7, little-endian)
+  // has to reflect any chunks just dropped — "RIFF"/"WEBP" + this field
+  // aren't optional bookkeeping, a mismatched size is a malformed file by
+  // the RIFF spec itself, unlike VP8X's advisory flags above.
+  const newSize = result.length - 8;
+  result[4] = newSize & 0xff;
+  result[5] = (newSize >>> 8) & 0xff;
+  result[6] = (newSize >>> 16) & 0xff;
+  result[7] = (newSize >>> 24) & 0xff;
+  return result;
+}
+
+/** Dispatches to the right format-specific stripper — the one entry point commitImageBytes actually needs. */
+export function stripImageMetadata(bytes: Uint8Array, format: 'png' | 'jpeg' | 'webp'): Uint8Array {
+  if (format === 'jpeg') return stripJpegMetadata(bytes);
+  if (format === 'png') return stripPngMetadata(bytes);
+  return stripWebpMetadata(bytes);
+}

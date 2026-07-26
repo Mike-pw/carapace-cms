@@ -66,10 +66,10 @@ import { describeComponents } from '../../lib/components.ts';
  *   in the tool call, for when a pasted chat image's bytes are already
  *   available via a code-execution/file-reading tool — real and working,
  *   confirmed 2026-07-22, just capped much smaller since this data rides
- *   inside the tool call itself). Neither strips EXIF/GPS metadata (see
- *   their own comments in content-ops-remote.ts) — a real, honestly
- *   documented gap versus the sharp-backed local path, not silently
- *   dropped.
+ *   inside the tool call itself). Both now strip EXIF/GPS metadata too
+ *   (2026-07-26, commitImageBytes's own comment in content-ops-remote.ts)
+ *   — a pure-JS, no-sharp, format-specific strip, closing what used to
+ *   be a real, honestly-documented gap versus the sharp-backed local path.
  * - deployStatus isn't wired to this Worker's env yet (needs
  *   CLOUDFLARE_API_TOKEN/ACCOUNT_ID/PAGES_PROJECT added to Env — a pure
  *   fetch call, no git involved, could be added the same way revalidate
@@ -393,7 +393,7 @@ export const toolDefs: ToolDef[] = [
   {
     name: 'add_image_url',
     description:
-      "Attach an image to an entry by URL — fetches it server-side and commits it into the entry's directory, same as a local upload. The site's existing build pipeline resizes it into responsive avif/webp/jpeg variants automatically, regardless of the source size, so this doesn't need to be pre-optimized. Note: unlike a local upload, this does NOT strip EXIF/GPS metadata from the source — avoid URLs to photos with location data you don't want permanently in git history. 10MB source size limit.",
+      "Attach an image to an entry by URL — fetches it server-side and commits it into the entry's directory, same as a local upload. The site's existing build pipeline resizes it into responsive avif/webp/jpeg variants automatically, regardless of the source size, so this doesn't need to be pre-optimized. EXIF/GPS metadata is stripped from the committed source, same as a local upload. 10MB source size limit.",
     inputSchema: {
       slug: z.string(),
       imageUrl: z.string().describe('URL to fetch the image from'),
@@ -412,7 +412,7 @@ export const toolDefs: ToolDef[] = [
   {
     name: 'add_image_data',
     description:
-      "Attach an image to an entry from base64-encoded image data (or a data: URI) — only for small images (icons, small screenshots, well under 1MB). This data has to be generated as literal output text to make the tool call, not just referenced — real testing found even a ~1MB base64 payload (from a ~750KB photo) impractically slow to produce. For anything that isn't small — including a typical phone photo — use add_image_url instead (fetch server-side from a URL, no such ceiling), or the workers/image-upload paste page to get a URL first. The 1MB hard limit exists as a backstop, not a target to aim for. Note: does NOT strip EXIF/GPS metadata.",
+      "Attach an image to an entry from base64-encoded image data (or a data: URI) — only for small images (icons, small screenshots, well under 1MB). This data has to be generated as literal output text to make the tool call, not just referenced — real testing found even a ~1MB base64 payload (from a ~750KB photo) impractically slow to produce. For anything that isn't small — including a typical phone photo — use add_image_url instead (fetch server-side from a URL, no such ceiling), or the workers/image-upload paste page to get a URL first. The 1MB hard limit exists as a backstop, not a target to aim for. EXIF/GPS metadata is stripped from the committed source, same as a local upload.",
     inputSchema: {
       slug: z.string(),
       imageData: z.string().describe('Base64-encoded image bytes, or a full data: URI'),
