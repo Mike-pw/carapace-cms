@@ -36,6 +36,14 @@ export const ALLOWED_TAGS = [
   // already owns the one real <article>/landmark per page and a content
   // author emitting a second one means nothing.
   'figure', 'figcaption', 'aside',
+  // Standard HTML, same posture as figure/figcaption/aside above — no
+  // describeComponents() entry, an author already knows what these mean.
+  // Real need confirmed live (2026-07-25 field feedback): both wanted
+  // while writing a real post, `hr` as a section break (only `<h2>` was
+  // available before this), `details`/`summary` to let long demo sections
+  // collapse by default — native, zero JS, exactly this project's own
+  // ethos for interactivity that doesn't need real client-side state.
+  'hr', 'details', 'summary',
   // Spec §10 item 14 — the first purpose-built component: a *reserved*
   // element the sanitizer specifically recognizes and tightly validates,
   // not a door opened to raw <iframe> (still explicitly rejected — see
@@ -64,7 +72,7 @@ export const ALLOWED_TAGS = [
   'section',
 ] as const;
 
-export const ALLOWED_ATTR = ['href', 'src', 'alt', 'class', 'scope', 'provider', 'id', 'title', 'direction', 'gap', 'width'] as const;
+export const ALLOWED_ATTR = ['href', 'src', 'alt', 'class', 'scope', 'provider', 'id', 'title', 'direction', 'gap', 'width', 'open'] as const;
 
 // stack's direction prop (default column when omitted — see globals.css).
 export const ALLOWED_STACK_DIRECTIONS = ['column', 'row'] as const;
@@ -165,6 +173,11 @@ const allowedAttributes: Record<string, AllowedAttribute[]> = {
   pre: ['class'],
   blockquote: ['class'],
   th: ['scope'],
+  // Boolean attribute (present = expanded) — an author writes it to
+  // default a section open, same "no toggle logic to write" posture as
+  // every other tag here; the browser's own native disclosure behavior
+  // does the rest.
+  details: ['open'],
   'video-embed': ['provider', 'id', 'title'],
   stack: ['direction', 'gap'],
   wrap: ['gap'],
@@ -251,7 +264,7 @@ const SANITIZE_OPTIONS: IOptions = {
 // sanitizer already HTML-entity-escapes before this ever runs, so it
 // can't collide with this regex).
 function normalizeSelfClosingTags(html: string): string {
-  return html.replace(/(<img\b[^>]*?)\s*\/>/g, '$1>');
+  return html.replace(/(<(?:img|hr)\b[^>]*?)\s*\/>/g, '$1>');
 }
 
 export function sanitizeHtml(dirty: string): string {
