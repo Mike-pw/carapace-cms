@@ -6,11 +6,36 @@ can point here instead of re-explaining context every time — keep it short, ke
 
 ## Just shipped (2026-07-26)
 
+Every item from the previous "near-term" list is done — this was a big batch,
+all pushed to `main` and typechecked/tested (280+ tests passing) as it went:
+
 - **`deploy_status` on the remote connector** + `publish_content`/`rollback_content`
   response-shape fix (a failed rebuild no longer reads as unconditional success).
 - **`preview()` on the remote connector now returns a real hosted URL**, not just a
   branch name — closes the single highest-leverage gap from real field feedback
   (content was being written and published completely blind).
+- **`search_entries(query)`** — grep-shaped full-text search across every entry in
+  every collection, including drafts, on both local and remote servers.
+- **Batch-publish formalized** via `publish_content`'s new `revalidateNow: false` —
+  several writes, one rebuild at the end, not N individual rebuilds.
+- **`excerpt`/`featuredImage`** landed as real base entry fields (universal across
+  collections, unlike `pillar`), rendered on the blog index (thumbnail + excerpt).
+- **`hr` and `details`/`summary`** added to the HTML allowlist.
+- **Copy-to-clipboard on code blocks** — `code-copy.js`, loads unconditionally.
+- **Rejection-diff specificity** — `assertValidHtml` now pinpoints the first actual
+  difference and names common rewrites specifically (`&nbsp;` → non-breaking space,
+  raw `>`/`<`/`&` re-escaped, a disallowed tag identified by name), not just two
+  full blobs to eyeball-diff.
+- **EXIF/GPS stripping on `add_image_url`/`add_image_data`** — pure-JS, no-sharp
+  format-specific strippers (JPEG/PNG/WEBP), closing the one place "safe by
+  construction" didn't hold on the remote connector.
+- **`card-featured` style variant** (enumerated class, same pattern as callouts).
+- **`column`-outside-`row` edge case verified** (not just assumed) and documented:
+  fails cleanly, not oddly — `flex-basis` has no effect outside a flex container.
+- **Loom added as a second video-embed provider** — also fixed a real latent bug
+  this surfaced: `embeds.ts`'s URL-building was hardcoded to YouTube regardless of
+  the validated `provider` attribute, the first thing a second provider would have
+  silently broken.
 - **Docs sidebar accordion** — sections now behave as a native exclusive group
   instead of all staying open always.
 - `setup-mcp-remote-secrets.ts` moved into `carapace-cms` core (generic across
@@ -18,34 +43,10 @@ can point here instead of re-explaining context every time — keep it short, ke
 - `create-carapace` now provisions `CLOUDFLARE_API_TOKEN`/`PREVIEW_WORKER_URL`
   correctly for new installs (previously scheduler-only / never filled in).
 
-## Near-term — small, concrete, already scoped
+## Near-term
 
-Roughly in the order Mike ranked them (2026-07-26 field-feedback handoff):
-
-1. **`search_entries(query)`** — grep-shaped full-text search across all entries,
-   including drafts. Distinct from Pagefind (published-site-only, not MCP-accessible).
-   Real, repeated need: hunting stale terminology after a rename, leftover references
-   to something removed, etc.
-2. **Formalize the batch-publish pattern.** `revalidate`'s own description already
-   implies "several writes, one rebuild at the end" as the efficient shape — either
-   expose a real `publish_content(slugs: [...])`, or make the pattern the obvious
-   documented default instead of something found by reading closely.
-3. **`excerpt`/`summary` and a featured-image field** as real base entry fields
-   (not SEO metadata — see #7 below). The blog index today shows only title + date;
-   nothing to summarize or illustrate a post with.
-4. **`hr` and `details`/`summary` primitives.** Already-named spec candidates,
-   confirmed wanted in real writing. Cheap — real HTML tags, no new architecture.
-5. **Copy-to-clipboard on code blocks.** Confirmed highest-value next component
-   for the dev-tool audience.
-6. **Rejection-diff specificity.** Both the connector and component feedback hit
-   the same gap: a sanitizer rejection shows two full HTML blobs to eyeball-diff
-   instead of naming the specific change (`&nbsp; was normalized to a space`).
-7. **EXIF/GPS stripping on `add_image_url`/`add_image_data`** (remote connector).
-   The local upload path already strips this unconditionally; the two remote tools
-   don't — a real gap against this project's own "safe by construction" pitch.
-8. **`card-featured` style variant** (enumerated class, not a new primitive) and
-   **verify the `column`-outside-`row`-stack edge case** (untested).
-9. **Video embed beyond YouTube** (Loom, self-hosted). Correctly last.
+Nothing queued right now — the previous list is fully shipped. Next candidates
+live in Mid-term below; pull one up here once it's actually being scoped/built.
 
 ## Mid-term — real design decisions, scope with Mike before building
 
