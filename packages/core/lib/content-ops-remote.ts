@@ -104,6 +104,8 @@ export interface GitHubApiConfig {
   cloudflareApiToken?: string;
   cloudflareAccountId?: string;
   cloudflarePagesProject?: string;
+  /** Optional — see preview()'s own comment for why a missing value omits `url` rather than guessing one. */
+  previewWorkerUrl?: string;
 }
 
 const API = 'https://api.github.com';
@@ -974,11 +976,27 @@ export async function submitForReview(
  * IS the push, there's no separate local-only state) — so preview just
  * confirms the branch exists and returns its name.
  */
-export async function preview(config: GitHubApiConfig, slug: string, collection = 'blog'): Promise<{ branch: string }> {
+/**
+ * The remote twin of content-ops.ts's own preview() — same "omit `url`
+ * rather than guess one" posture when previewWorkerUrl isn't configured.
+ * Real gap found live (2026-07-26 field feedback): this had never gotten
+ * the same fix the local server's preview() already had, so every remote
+ * preview() call returned only a branch name — a whole post's worth of
+ * components (cards, carousels, fractional columns, a video embed) got
+ * written and published completely blind, with no way to confirm any of
+ * it actually rendered right before it went live.
+ */
+export async function preview(
+  config: GitHubApiConfig,
+  slug: string,
+  collection = 'blog',
+): Promise<{ branch: string; url?: string }> {
   assertValidSlug(slug);
   const branch = draftBranchName(collection, slug);
   if (!(await branchExists(config, branch))) throw new PostNotFoundError(`No draft branch for "${slug}"`);
-  return { branch };
+  const workerUrl = config.previewWorkerUrl;
+  const url = workerUrl ? `${workerUrl.replace(/\/$/, '')}/draft/${collection}/${slug}` : undefined;
+  return url ? { branch, url } : { branch };
 }
 
 /**

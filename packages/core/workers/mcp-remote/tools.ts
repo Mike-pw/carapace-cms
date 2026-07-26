@@ -460,7 +460,8 @@ export const toolDefs: ToolDef[] = [
   },
   {
     name: 'preview',
-    description: "Confirm an entry's draft branch is pushed and get back its branch name.",
+    description:
+      "Get back a hosted preview URL a reviewer (or you) can open, if PREVIEW_WORKER_URL is configured — omitted otherwise (the branch still exists either way). Use this before publish_content on anything visual — a component composition, an embed, a layout — rather than trusting it renders as expected sight-unseen.",
     inputSchema: { slug: z.string(), collection: z.string().optional() },
     handler: async (config, { slug, collection }) => {
       try {

@@ -64,6 +64,8 @@ export interface Env {
   CLOUDFLARE_API_TOKEN?: string;
   CLOUDFLARE_ACCOUNT_ID?: string;
   CLOUDFLARE_PAGES_PROJECT?: string;
+  /** The deployed Preview Worker's own origin, e.g. https://carapace-preview.<subdomain>.workers.dev — see GitHubApiConfig's previewWorkerUrl comment. */
+  PREVIEW_WORKER_URL?: string;
 }
 
 function toAuthInfo(props: Props): AuthInfo {
@@ -97,6 +99,7 @@ const mcpApiHandler = {
         cloudflareApiToken: env.CLOUDFLARE_API_TOKEN,
         cloudflareAccountId: env.CLOUDFLARE_ACCOUNT_ID,
         cloudflarePagesProject: env.CLOUDFLARE_PAGES_PROJECT,
+        previewWorkerUrl: env.PREVIEW_WORKER_URL,
       };
 
       // Spec item 18 — resolved fresh from GitHub's own collaborator

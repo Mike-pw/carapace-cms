@@ -281,6 +281,35 @@ async function getAccountId(token: string): Promise<string> {
   return body.result[0].id;
 }
 
+/**
+ * The Preview Worker is always named `${projectName}-preview`
+ * (updateWorkerNames, generate-repos.ts), but its reachable URL also
+ * needs the account's own workers.dev subdomain — account-specific, not
+ * derivable from projectName alone. Same class of "shipped as a
+ * placeholder, never filled in" bug as CLOUDFLARE_ACCOUNT_ID/
+ * PAGES_PROJECT (see writeCloudflareAccountIdToWranglerToml) — found
+ * live 2026-07-26 fixing preview()'s own missing-URL bug on the real
+ * carapace-cms site, where this had to be resolved and set by hand.
+ */
+async function getWorkersDevSubdomain(token: string, accountId: string): Promise<string> {
+  const res = await cloudflareApi(token, `/accounts/${accountId}/workers/subdomain`);
+  const body = (await res.json()) as { success: boolean; result: { subdomain: string } };
+  if (!body.success || !body.result.subdomain) {
+    throw new Error('Could not resolve this account\'s workers.dev subdomain.');
+  }
+  return body.result.subdomain;
+}
+
+function writePreviewWorkerUrlToWranglerToml(mcpRemoteToml: string, projectName: string, subdomain: string): void {
+  const original = fs.readFileSync(mcpRemoteToml, 'utf8');
+  const pattern = /PREVIEW_WORKER_URL = "[^"]*"/;
+  if (!pattern.test(original)) {
+    throw new Error(`Could not find the existing PREVIEW_WORKER_URL line in ${mcpRemoteToml} — has its shape changed?`);
+  }
+  const url = `https://${projectName}-preview.${subdomain}.workers.dev`;
+  fs.writeFileSync(mcpRemoteToml, original.replace(pattern, `PREVIEW_WORKER_URL = "${url}"`));
+}
+
 const PAGES_REPO_NOT_GRANTED_ERROR_CODE = 8000012;
 
 /**
@@ -455,6 +484,8 @@ export async function provisionCloudflare(options: ProvisionCloudflareOptions): 
   const oauthToken = getWranglerOAuthToken();
   const accountId = await getAccountId(oauthToken);
   writeCloudflareAccountIdToWranglerToml(schedulerToml, mcpRemoteToml, accountId);
+  const subdomain = await getWorkersDevSubdomain(oauthToken, accountId);
+  writePreviewWorkerUrlToWranglerToml(mcpRemoteToml, projectName, subdomain);
   const pagesResult = await createPagesProject(oauthToken, accountId, projectName, owner, projectName);
   if (pagesResult.created) {
     writeProductionOriginToWranglerToml(previewToml, pagesResult.url);
