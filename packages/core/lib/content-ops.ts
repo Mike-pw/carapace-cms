@@ -13,7 +13,7 @@ import {
   PostLockedError,
 } from './content-validation.ts';
 import { IMAGE_FILENAME_PATTERN, processImageUpload } from './image-validation.ts';
-import { applySchemaDefaults } from './schema-registry.ts';
+import { applySchemaDefaults, COLLECTION_SCHEMAS } from './schema-registry.ts';
 import { resolveTokens, mergeTokenUpdate, assertValidTokenUpdate, type TokenSet, type PartialTokenSet } from './tokens.ts';
 import { resolveNav, mergeNavUpdate, assertValidNavUpdate, type NavSet, type PartialNavSet } from './nav.ts';
 
@@ -229,6 +229,72 @@ export function readPost(
     html: fs.readFileSync(entryHtmlPath(collection, slug), 'utf8'),
     metadata: JSON.parse(fs.readFileSync(entryJsonPath(collection, slug), 'utf8')) as EntryMetadata,
   };
+}
+
+function readHtmlFromRef(ref: string, collection: string, slug: string): string {
+  return git(['show', `${ref}:${collection}/${slug}/index.html`]);
+}
+
+export interface SearchResult {
+  collection: string;
+  slug: string;
+  title: string;
+  status: 'published' | 'draft';
+  /** A short excerpt around the first match, for context without a separate read_entry round-trip. */
+  snippet: string;
+}
+
+const SNIPPET_RADIUS = 60;
+
+function buildSnippet(haystack: string, query: string): string {
+  const idx = haystack.toLowerCase().indexOf(query.toLowerCase());
+  if (idx === -1) return haystack.slice(0, SNIPPET_RADIUS * 2).trim();
+  const start = Math.max(0, idx - SNIPPET_RADIUS);
+  const end = Math.min(haystack.length, idx + query.length + SNIPPET_RADIUS);
+  return `${start > 0 ? '…' : ''}${haystack.slice(start, end).trim()}${end < haystack.length ? '…' : ''}`;
+}
+
+/**
+ * Grep-shaped full-text search across every entry in every registered
+ * collection, including drafts not yet merged to main — real need found
+ * live (2026-07-26 field feedback): hunting stale terminology after a
+ * rename, or leftover references to something already removed, had no
+ * way to do this except reading entries one at a time from a list.
+ * Distinct from Pagefind (site/build.ts's search index): that indexes
+ * only the published, live site for visitors, isn't MCP-accessible, and
+ * can't see drafts — this is an authoring tool, not a visitor feature.
+ *
+ * Reads straight from git objects via readMetadataFromRef/readHtmlFromRef
+ * (same as listPosts), never a checkout, so results are correct
+ * regardless of which draft branch (if any) happens to be checked out
+ * on disk right now. Plain case-insensitive substring match against
+ * title + raw HTML, not a relevance-ranked search — "grep," not Pagefind,
+ * on purpose: the actual want was "does this string appear anywhere,"
+ * not fuzzy ranking.
+ */
+export function searchEntries(query: string, collection?: string): SearchResult[] {
+  const collections = collection ? [collection] : Object.keys(COLLECTION_SCHEMAS);
+  const q = query.toLowerCase();
+  const results: SearchResult[] = [];
+
+  for (const c of collections) {
+    const mainSlugs = listMainSlugs(c);
+    const draftOnlySlugs = listDraftBranchSlugs(c).filter((slug) => !mainSlugs.includes(slug));
+    const candidates: { slug: string; ref: string; status: 'published' | 'draft' }[] = [
+      ...mainSlugs.map((slug) => ({ slug, ref: 'main', status: 'published' as const })),
+      ...draftOnlySlugs.map((slug) => ({ slug, ref: draftBranchName(c, slug), status: 'draft' as const })),
+    ];
+
+    for (const { slug, ref, status } of candidates) {
+      const metadata = readMetadataFromRef(ref, c, slug);
+      const html = readHtmlFromRef(ref, c, slug);
+      const haystack = `${metadata.title}\n${html}`;
+      if (haystack.toLowerCase().includes(q)) {
+        results.push({ collection: c, slug, title: metadata.title, status, snippet: buildSnippet(haystack, query) });
+      }
+    }
+  }
+  return results;
 }
 
 export function createPost(

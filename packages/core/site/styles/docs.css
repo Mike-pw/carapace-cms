@@ -165,9 +165,14 @@
   line-height: 28px;
 }
 
+/* No font-weight change here on purpose — found live (2026-07-26): the
+   only other sidebar links sit at the default body weight, so flipping
+   just the active one to 600 changed its rendered width and reflowed its
+   siblings on every navigation. Color alone (accent → text) already
+   distinguishes it, and aria-current="page" itself carries the semantic
+   state for assistive tech regardless of visual weight. */
 .docs-sidebar a[aria-current='page'] {
   color: var(--color-text);
-  font-weight: 600;
 }
 
 .docs-page,

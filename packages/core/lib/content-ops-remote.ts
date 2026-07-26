@@ -12,7 +12,7 @@ import {
   PostLockedError,
 } from './content-validation.ts';
 import type { AuthorIdentity } from './content-ops.ts';
-import { applySchemaDefaults } from './schema-registry.ts';
+import { applySchemaDefaults, COLLECTION_SCHEMAS } from './schema-registry.ts';
 import { resolveTokens, mergeTokenUpdate, assertValidTokenUpdate, type TokenSet, type PartialTokenSet } from './tokens.ts';
 import { resolveNav, mergeNavUpdate, assertValidNavUpdate, type NavSet, type PartialNavSet } from './nav.ts';
 
@@ -411,6 +411,91 @@ export async function listPosts(
     }),
   );
   return posts.filter((p): p is { slug: string; metadata: EntryMetadata } => p !== null);
+}
+
+/**
+ * Lists every `draft/<collection>/*` branch's slug — the remote twin of
+ * content-ops.ts's own listDraftBranchSlugs (`git for-each-ref` there,
+ * the Branches API here). Paginates because the Branches API caps a
+ * single page at 100; acceptable N-calls-of-100 at this product's target
+ * scale, same posture as listPosts's own N+1 comment above.
+ */
+async function listDraftBranchSlugs(config: GitHubApiConfig, collection: string): Promise<string[]> {
+  const prefix = `draft/${collection}/`;
+  const slugs: string[] = [];
+  for (let page = 1; ; page++) {
+    const res = await gh(config, repoPath(config, `/branches?per_page=100&page=${page}`));
+    if (!res.ok) throw new Error(`GitHub API error listing branches: HTTP ${res.status}`);
+    const branches = (await res.json()) as { name: string }[];
+    for (const b of branches) {
+      if (b.name.startsWith(prefix)) slugs.push(b.name.slice(prefix.length));
+    }
+    if (branches.length < 100) break;
+  }
+  return slugs;
+}
+
+export interface SearchResult {
+  collection: string;
+  slug: string;
+  title: string;
+  status: 'published' | 'draft';
+  /** A short excerpt around the first match, for context without a separate read_entry round-trip. */
+  snippet: string;
+}
+
+const SNIPPET_RADIUS = 60;
+
+function buildSnippet(haystack: string, query: string): string {
+  const idx = haystack.toLowerCase().indexOf(query.toLowerCase());
+  if (idx === -1) return haystack.slice(0, SNIPPET_RADIUS * 2).trim();
+  const start = Math.max(0, idx - SNIPPET_RADIUS);
+  const end = Math.min(haystack.length, idx + query.length + SNIPPET_RADIUS);
+  return `${start > 0 ? '…' : ''}${haystack.slice(start, end).trim()}${end < haystack.length ? '…' : ''}`;
+}
+
+/**
+ * The remote twin of content-ops.ts's own searchEntries — see that
+ * function's own comment for the real need this closes (hunting stale
+ * terminology/leftover references, distinct from Pagefind's
+ * published-only, non-MCP-accessible index). Same "grep, not ranked
+ * search" posture: plain case-insensitive substring match against
+ * title + raw HTML.
+ *
+ * Includes draft-only entries (branch exists, never merged to main) via
+ * listDraftBranchSlugs, same as list_entries already does — not a new
+ * scope decision, matching what this connector's other list-shaped tools
+ * already commit to.
+ */
+export async function searchEntries(
+  config: GitHubApiConfig,
+  query: string,
+  collection?: string,
+): Promise<SearchResult[]> {
+  const collections = collection ? [collection] : Object.keys(COLLECTION_SCHEMAS);
+  const q = query.toLowerCase();
+  const results: SearchResult[] = [];
+
+  for (const c of collections) {
+    const mainPosts = await listPosts(config, c, 'main');
+    const mainSlugs = mainPosts.map((p) => p.slug);
+    const draftOnlySlugs = (await listDraftBranchSlugs(config, c)).filter((slug) => !mainSlugs.includes(slug));
+    const candidates: { slug: string; branch: string; status: 'published' | 'draft' }[] = [
+      ...mainSlugs.map((slug) => ({ slug, branch: 'main', status: 'published' as const })),
+      ...draftOnlySlugs.map((slug) => ({ slug, branch: draftBranchName(c, slug), status: 'draft' as const })),
+    ];
+
+    const matches = await Promise.all(
+      candidates.map(async ({ slug, branch, status }) => {
+        const { html, metadata } = await readPost(config, slug, c, branch);
+        const haystack = `${metadata.title}\n${html}`;
+        if (!haystack.toLowerCase().includes(q)) return null;
+        return { collection: c, slug, title: metadata.title, status, snippet: buildSnippet(haystack, query) };
+      }),
+    );
+    results.push(...matches.filter((m): m is SearchResult => m !== null));
+  }
+  return results;
 }
 
 export async function createPost(

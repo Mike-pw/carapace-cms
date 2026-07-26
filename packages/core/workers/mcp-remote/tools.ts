@@ -23,6 +23,7 @@ import {
   writeNav,
   revalidate,
   deployStatus,
+  searchEntries,
   type GitHubApiConfig,
 } from '../../lib/content-ops-remote.ts';
 import type { AuthorIdentity } from '../../lib/content-ops.ts';
@@ -479,6 +480,19 @@ export const toolDefs: ToolDef[] = [
       try {
         await revalidate(config.deployHookUrl);
         return ok({ revalidated: true });
+      } catch (e) {
+        return toolError(e);
+      }
+    },
+  },
+  {
+    name: 'search_entries',
+    description:
+      "Grep-shaped full-text search across every entry in every collection, including draft-only entries (a branch exists, never merged to main) — matches the query against title + raw HTML, case-insensitive substring, not a relevance-ranked search. Distinct from the site's own Pagefind search: that only sees the published live site, not drafts, and isn't a tool a model can call. Real use: hunting stale terminology after a rename, or leftover references to something already removed, across every entry at once instead of reading them one at a time.",
+    inputSchema: { query: z.string(), collection: z.string().optional() },
+    handler: async (config, { query, collection }) => {
+      try {
+        return ok(await searchEntries(config, query, collection));
       } catch (e) {
         return toolError(e);
       }
