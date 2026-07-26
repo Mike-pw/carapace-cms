@@ -63,6 +63,15 @@ describe('sanitizeHtml — video-embed (spec item 14)', () => {
     assert.equal(sanitizeHtml('<video-embed provider="vimeo" id="dQw4w9WgXcQ" title="x"></video-embed>'), '');
   });
 
+  it('keeps a fully-valid Loom video-embed, with its own id format', () => {
+    const html = '<video-embed provider="loom" id="a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6" title="A screencast"></video-embed>';
+    assert.equal(sanitizeHtml(html), html);
+  });
+
+  it("rejects a YouTube-shaped id on provider=loom — each provider has its own id format, not one shared pattern", () => {
+    assert.equal(sanitizeHtml('<video-embed provider="loom" id="dQw4w9WgXcQ" title="x"></video-embed>'), '');
+  });
+
   it('strips the whole element when title is missing or blank', () => {
     assert.equal(sanitizeHtml('<video-embed provider="youtube" id="dQw4w9WgXcQ"></video-embed>'), '');
     assert.equal(sanitizeHtml('<video-embed provider="youtube" id="dQw4w9WgXcQ" title="   "></video-embed>'), '');

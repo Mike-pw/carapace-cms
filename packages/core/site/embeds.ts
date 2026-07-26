@@ -1,5 +1,5 @@
 import { JSDOM } from 'jsdom';
-import { ALLOWED_VIDEO_PROVIDERS, VIDEO_ID_PATTERN } from '../lib/sanitize.ts';
+import { isValidVideoId } from '../lib/sanitize.ts';
 
 /**
  * Spec §10 item 14 — the first purpose-built component. `<video-embed
@@ -9,11 +9,17 @@ import { ALLOWED_VIDEO_PROVIDERS, VIDEO_ID_PATTERN } from '../lib/sanitize.ts';
  * downstream" shape as site/images.ts's `<img>` -> `<picture>` — an
  * author never writes a real `<iframe>` themselves.
  *
- * youtube-nocookie.com (not youtube.com) deliberately — YouTube's own
- * privacy-enhanced embed domain, which doesn't set any cookies until
- * the visitor actually presses play. Matches this project's existing
- * privacy-conscious defaults elsewhere (Cloudflare Web Analytics'
- * cookie-free posture, site/config.ts's own note on that).
+ * Per-provider embed URL + iframe attributes (`allow`, in particular —
+ * YouTube's autoplay/clipboard-write/etc. permissions list means nothing
+ * to Loom's own player) — a real, deliberate branch per provider, not one
+ * generic template, since two providers already need two different
+ * origins and two different `allow` lists. youtube-nocookie.com (not
+ * youtube.com) deliberately — YouTube's own privacy-enhanced embed
+ * domain, which doesn't set any cookies until the visitor actually
+ * presses play, matching this project's existing privacy-conscious
+ * defaults elsewhere (Cloudflare Web Analytics' cookie-free posture,
+ * site/config.ts's own note on that). Loom's own embed domain has no
+ * privacy-enhanced equivalent to opt into.
  *
  * Attributes are re-validated here, not just trusted from the sanitizer
  * — this function's own contract has to hold regardless of caller, and
@@ -22,6 +28,17 @@ import { ALLOWED_VIDEO_PROVIDERS, VIDEO_ID_PATTERN } from '../lib/sanitize.ts';
  * function doesn't assume that) is left as its original element rather
  * than guessed at.
  */
+const EMBED_CONFIG: Record<string, { src: (id: string) => string; allow: string }> = {
+  youtube: {
+    src: (id) => `https://www.youtube-nocookie.com/embed/${id}`,
+    allow: 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share',
+  },
+  loom: {
+    src: (id) => `https://www.loom.com/embed/${id}`,
+    allow: 'autoplay; fullscreen',
+  },
+};
+
 export function processVideoEmbeds(html: string): string {
   if (!html.includes('<video-embed')) return html;
 
@@ -32,19 +49,15 @@ export function processVideoEmbeds(html: string): string {
     const provider = el.getAttribute('provider') ?? '';
     const id = el.getAttribute('id') ?? '';
     const title = el.getAttribute('title') ?? '';
-    if (!(ALLOWED_VIDEO_PROVIDERS as readonly string[]).includes(provider) || !VIDEO_ID_PATTERN.test(id) || !title.trim()) {
-      continue;
-    }
+    const config = EMBED_CONFIG[provider];
+    if (!config || !isValidVideoId(provider, id) || !title.trim()) continue;
 
     const iframe = document.createElement('iframe');
-    iframe.setAttribute('src', `https://www.youtube-nocookie.com/embed/${id}`);
+    iframe.setAttribute('src', config.src(id));
     iframe.setAttribute('title', title);
     iframe.setAttribute('loading', 'lazy');
     iframe.setAttribute('allowfullscreen', '');
-    iframe.setAttribute(
-      'allow',
-      'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share',
-    );
+    iframe.setAttribute('allow', config.allow);
     iframe.className = 'video-embed';
     el.replaceWith(iframe);
   }

@@ -33,4 +33,22 @@ describe('processVideoEmbeds', () => {
     assert.match(result, /embed\/aaaaaaaaaaa/);
     assert.match(result, /embed\/bbbbbbbbbbb/);
   });
+
+  it('replaces a valid Loom video-embed with its own provider-specific iframe', () => {
+    const id = 'a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6';
+    const html = `<video-embed provider="loom" id="${id}" title="A screencast"></video-embed>`;
+    const result = processVideoEmbeds(html);
+    assert.match(result, new RegExp(`<iframe[^>]*src="https://www\\.loom\\.com/embed/${id}"`));
+    assert.match(result, /title="A screencast"/);
+    assert.match(result, /class="video-embed"/);
+  });
+
+  it('rejects a YouTube-shaped id on a Loom embed, and vice versa — id format is per-provider, not one shared pattern', () => {
+    const youtubeShapedIdOnLoom = '<video-embed provider="loom" id="dQw4w9WgXcQ" title="x"></video-embed>';
+    assert.equal(processVideoEmbeds(youtubeShapedIdOnLoom), youtubeShapedIdOnLoom);
+
+    const loomShapedIdOnYoutube =
+      '<video-embed provider="youtube" id="a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6" title="x"></video-embed>';
+    assert.equal(processVideoEmbeds(loomShapedIdOnYoutube), loomShapedIdOnYoutube);
+  });
 });

@@ -1,6 +1,6 @@
 import {
   ALLOWED_VIDEO_PROVIDERS,
-  VIDEO_ID_PATTERN,
+  VIDEO_ID_PATTERNS,
   ALLOWED_STACK_DIRECTIONS,
   ALLOWED_GAP_SIZES,
   ALLOWED_COLUMN_WIDTHS,
@@ -47,7 +47,11 @@ export function describeComponents(): Record<string, ComponentDescription> {
         'An embedded video. Write this inert tag directly in post HTML — it is transformed into a real, safe <iframe> at build time (site/embeds.ts). Writing a raw <iframe> yourself is rejected.',
       attributes: [
         { name: 'provider', required: true, description: `One of: ${ALLOWED_VIDEO_PROVIDERS.join(', ')}` },
-        { name: 'id', required: true, description: `The video ID, matching ${VIDEO_ID_PATTERN.source}` },
+        {
+          name: 'id',
+          required: true,
+          description: `The video ID — format depends on provider: youtube matches ${VIDEO_ID_PATTERNS.youtube.source}, loom matches ${VIDEO_ID_PATTERNS.loom.source}.`,
+        },
         { name: 'title', required: true, description: "A real, non-empty title — becomes the embedded iframe's accessible name." },
       ],
       example: '<video-embed provider="youtube" id="dQw4w9WgXcQ" title="Never Gonna Give You Up"></video-embed>',

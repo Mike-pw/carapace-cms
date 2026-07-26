@@ -104,20 +104,38 @@ export const ALLOWED_COLUMN_WIDTHS = [
 // custom properties, not new tokens of their own.
 export const ALLOWED_SECTION_WIDTHS = ['standard', 'wide', 'full-bleed'] as const;
 
-// Deliberately just one provider for v1 — "a few basics will go a long
-// way" (spec §9's product-strategy framing), not an attempt to cover
-// every video host up front. A real, reviewed code change (plus the
-// matching case in site/embeds.ts's URL-building) is what it takes to
-// add another, same growth model as every other enumerated vocabulary
-// here.
-export const ALLOWED_VIDEO_PROVIDERS = ['youtube'] as const;
+// Started as just one provider for v1 — "a few basics will go a long way"
+// (spec §9's product-strategy framing), not an attempt to cover every
+// video host up front. Loom added 2026-07-26 (real request, confirmed
+// wanted for real screencasts) as proof the growth model actually works:
+// a real, reviewed code change here plus the matching entry in
+// VIDEO_ID_PATTERNS and site/embeds.ts's per-provider URL-building — not
+// a config toggle, on purpose. Self-hosted video is a distinct, larger
+// feature (a real `<video>` tag playing an uploaded file, not a
+// third-party iframe by ID) — deliberately not attempted as part of this
+// same growth step.
+export const ALLOWED_VIDEO_PROVIDERS = ['youtube', 'loom'] as const;
 
-// YouTube's own video ID format: exactly 11 characters from this set.
-// Strict, not "close enough" — this value ends up interpolated directly
-// into a build-time-generated iframe src URL (site/embeds.ts), so it's
+// Each provider's own real ID format — never one pattern loosely covering
+// both, since that would accept a YouTube-shaped id for a Loom embed (or
+// vice versa) and only fail later, opaquely, wherever the URL actually
+// gets built. Every value here ends up interpolated directly into a
+// build-time-generated iframe src URL (site/embeds.ts), so each is
 // validated with the same rigor as anything else that becomes part of a
 // URL a browser will actually request.
-export const VIDEO_ID_PATTERN = /^[A-Za-z0-9_-]{11}$/;
+export const VIDEO_ID_PATTERNS: Record<(typeof ALLOWED_VIDEO_PROVIDERS)[number], RegExp> = {
+  // YouTube's own video ID format: exactly 11 characters from this set.
+  youtube: /^[A-Za-z0-9_-]{11}$/,
+  // Loom's own video ID format: a 32-character lowercase hex string (a
+  // UUID with the dashes removed) — confirmed against real Loom share
+  // URLs, not guessed.
+  loom: /^[a-f0-9]{32}$/,
+};
+
+export function isValidVideoId(provider: string, id: string): boolean {
+  const pattern = VIDEO_ID_PATTERNS[provider as keyof typeof VIDEO_ID_PATTERNS];
+  return pattern !== undefined && pattern.test(id);
+}
 
 // The first purpose-built growth step named in the spec (§5.2): `class` is
 // allowed, but only on code/pre, and only from an enumerated set of known
@@ -215,11 +233,7 @@ const ALLOWED_SCOPE_VALUES = ['col', 'row'];
  * rather than clearing just the bad attribute the way th/scope does.
  */
 function isValidVideoEmbed(attribs: Record<string, string>): boolean {
-  return (
-    (ALLOWED_VIDEO_PROVIDERS as readonly string[]).includes(attribs.provider) &&
-    VIDEO_ID_PATTERN.test(attribs.id ?? '') &&
-    Boolean(attribs.title?.trim())
-  );
+  return isValidVideoId(attribs.provider, attribs.id ?? '') && Boolean(attribs.title?.trim());
 }
 
 /** Removes `name` from attribs when present but not one of `allowed` — leaves attribs untouched (same reference) otherwise. Shared by every enumerated-value transformTags entry below. */
