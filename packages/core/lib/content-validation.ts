@@ -34,11 +34,70 @@ export function assertValidSlug(slug: string): void {
   }
 }
 
+const DIFF_CONTEXT_CHARS = 40;
+
+// &nbsp; decodes to U+00A0 (non-breaking space), not a plain ASCII space
+// (0x20) — an explicit escape here, not a literal character in source, so
+// this can't silently get mangled by an editor/copy-paste normalizing it
+// back to a plain space.
+const NON_BREAKING_SPACE = String.fromCharCode(0xa0);
+
+/**
+ * Names a handful of specific, common sanitizer transformations right at
+ * the point they happen — real friction found live (2026-07-25/26 field
+ * feedback): two full HTML blobs to eyeball-diff worked, but a caller had
+ * to guess what actually changed (an `&nbsp;` normalized to a space, a raw
+ * `>` re-escaped). Not exhaustive by design — a tag/attribute removal
+ * falls through to the generic message below, which still names the tag
+ * involved; this only special-cases the handful of silent character-level
+ * rewrites that gave literally no clue otherwise.
+ */
+function describeKnownDiffPattern(submitted: string, sanitized: string, at: number): string | null {
+  const sub = submitted.slice(at);
+  const san = sanitized.slice(at);
+  if (sub.startsWith('&nbsp;') && san.startsWith(NON_BREAKING_SPACE)) {
+    return '&nbsp; was normalized to a non-breaking space character';
+  }
+  if (sub.startsWith('>') && san.startsWith('&gt;')) return 'a raw > was escaped to &gt;';
+  if (sub.startsWith('<') && san.startsWith('&lt;')) return 'a raw < was escaped to &lt;';
+  if (sub.startsWith('&') && san.startsWith('&amp;') && !/^&(#\d+|[a-z]+);/i.test(sub)) {
+    return 'a raw & was escaped to &amp;';
+  }
+  const tagMatch = sub.match(/^<\/?([a-zA-Z][a-zA-Z0-9-]*)/);
+  if (tagMatch) return `the <${tagMatch[1]}> tag or one of its attributes was disallowed`;
+  return null;
+}
+
+/** First index where the two strings diverge — the point sanitization actually changed something. */
+function firstDiffIndex(a: string, b: string): number {
+  const minLen = Math.min(a.length, b.length);
+  let i = 0;
+  while (i < minLen && a[i] === b[i]) i++;
+  return i;
+}
+
+function explainHtmlDiff(submitted: string, sanitized: string): string {
+  const at = firstDiffIndex(submitted, sanitized);
+  const known = describeKnownDiffPattern(submitted, sanitized, at);
+  const start = Math.max(0, at - DIFF_CONTEXT_CHARS);
+  const subContext = submitted.slice(start, at + DIFF_CONTEXT_CHARS);
+  const sanContext = sanitized.slice(start, at + DIFF_CONTEXT_CHARS);
+
+  return [
+    known ? `Specifically: ${known}.` : null,
+    `First difference at character ${at}:`,
+    `  submitted:     ...${subContext}...`,
+    `  would become:  ...${sanContext}...`,
+  ]
+    .filter((line): line is string => line !== null)
+    .join('\n');
+}
+
 export function assertValidHtml(html: string): void {
   const sanitized = sanitizeHtml(html);
   if (sanitized !== html) {
     throw new ContentValidationError(
-      `Content contains disallowed HTML and was rejected.\n--- submitted ---\n${html}\n--- would become ---\n${sanitized}`,
+      `Content contains disallowed HTML and was rejected.\n${explainHtmlDiff(html, sanitized)}\n--- full submitted ---\n${html}\n--- full would become ---\n${sanitized}`,
     );
   }
 
@@ -126,4 +185,3 @@ export function sniffImageFormat(bytes: Uint8Array): 'png' | 'jpeg' | 'webp' | u
   }
   return undefined;
 }
-
