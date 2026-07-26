@@ -338,11 +338,11 @@ export const toolDefs: ToolDef[] = [
   {
     name: 'publish_content',
     description:
-      "Publish an entry's draft — makes it live. Always goes through a real GitHub PR + merge under the hood (opens one if submit_for_review hasn't already), but this one call still does the whole thing and results in live content, same as before.",
-    inputSchema: { slug: z.string(), collection: z.string().optional() },
-    handler: async (config, { slug, collection }) => {
+      "Publish an entry's draft — makes it live. Always goes through a real GitHub PR + merge under the hood (opens one if submit_for_review hasn't already), but this one call still does the whole thing and results in live content, same as before. Batch-publishing several entries? Pass revalidateNow: false on every call but the last (or call revalidate standalone once afterward) — one rebuild for N publishes, not N individual rebuilds.",
+    inputSchema: { slug: z.string(), collection: z.string().optional(), revalidateNow: z.boolean().optional() },
+    handler: async (config, { slug, collection, revalidateNow }) => {
       try {
-        const result = await publish(config, slug, collection ?? 'blog');
+        const result = await publish(config, slug, collection ?? 'blog', revalidateNow ?? true);
         // `merged: true` only ever means the PR landed on main — it does
         // NOT mean the change is visible on the live site. `live` is the
         // one field that actually answers that, and a failed revalidate
@@ -352,15 +352,20 @@ export const toolDefs: ToolDef[] = [
         // revalidateError }` shape read as unconditional success even
         // when the site never rebuilt — this is the same underlying bug
         // `deploy_status` (below) closes the loop on from the other side.
+        // `revalidateSkipped` (a deliberate revalidateNow: false) gets a
+        // neutral `note`, not the same alarmed `warning` a real failure
+        // does — same `live: false` either way, different meaning.
         return ok({
           merged: slug,
           live: result.revalidated,
           prUrl: result.prUrl,
-          ...(result.revalidated
-            ? {}
-            : {
-                warning: `Merged to main, but the site has NOT rebuilt yet: ${result.revalidateError}. Call revalidate to retry, or deploy_status to check current build state.`,
-              }),
+          ...(result.revalidateSkipped
+            ? { note: 'Revalidate skipped as requested — call revalidate once after your batch of publishes.' }
+            : result.revalidated
+              ? {}
+              : {
+                  warning: `Merged to main, but the site has NOT rebuilt yet: ${result.revalidateError}. Call revalidate to retry, or deploy_status to check current build state.`,
+                }),
         });
       } catch (e) {
         return toolError(e);

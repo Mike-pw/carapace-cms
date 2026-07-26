@@ -308,12 +308,12 @@ export const toolDefs: ToolDef[] = [
   {
     name: 'publish_content',
     description:
-      "Publish an entry's draft — makes it live. Mode (direct git merge, or open+merge a real GitHub PR) is set by the PUBLISH_MODE env var, not per-call; either way this one call results in live content.",
-    inputSchema: { slug: z.string(), collection: z.string().optional() },
-    handler: async ({ slug, collection }) => {
+      "Publish an entry's draft — makes it live. Mode (direct git merge, or open+merge a real GitHub PR) is set by the PUBLISH_MODE env var, not per-call; either way this one call results in live content. Batch-publishing several entries? Pass revalidateNow: false on every call but the last (or call revalidate standalone once afterward) — one rebuild for N publishes, not N rebuilds.",
+    inputSchema: { slug: z.string(), collection: z.string().optional(), revalidateNow: z.boolean().optional() },
+    handler: async ({ slug, collection, revalidateNow }) => {
       try {
         const mode: PublishMode = process.env.PUBLISH_MODE === 'pr' ? 'pr' : 'direct';
-        const result = await withLock(() => contentOps.publish(slug, mode, collection ?? 'blog'));
+        const result = await withLock(() => contentOps.publish(slug, mode, collection ?? 'blog', revalidateNow ?? true));
         return ok({ published: slug, mode, ...result });
       } catch (e) {
         return toolError(e);

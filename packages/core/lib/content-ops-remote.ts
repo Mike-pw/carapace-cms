@@ -1013,7 +1013,8 @@ export async function publish(
   config: GitHubApiConfig,
   slug: string,
   collection = 'blog',
-): Promise<{ revalidated: boolean; revalidateError?: string; prUrl: string }> {
+  revalidateNow = true,
+): Promise<{ revalidated: boolean; revalidateSkipped?: boolean; revalidateError?: string; prUrl: string }> {
   assertValidSlug(slug);
   const branch = draftBranchName(collection, slug);
   if (!(await branchExists(config, branch))) throw new PostNotFoundError(`No draft branch for "${slug}" to publish`);
@@ -1027,6 +1028,12 @@ export async function publish(
     // real but secondary, same "don't make the whole call look failed"
     // stance as a failed revalidate below.
     console.warn(`publish("${slug}"): merged successfully but failed to delete branch ${branch}: HTTP ${deleteRes.status}`);
+  }
+
+  // See content-ops.ts's own publish() comment — same batch-publish
+  // pattern, same reason.
+  if (!revalidateNow) {
+    return { revalidated: false, revalidateSkipped: true, prUrl: htmlUrl };
   }
 
   try {

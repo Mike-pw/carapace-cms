@@ -768,7 +768,8 @@ export async function publish(
   slug: string,
   mode: PublishMode = 'direct',
   collection = 'blog',
-): Promise<{ revalidated: boolean; revalidateError?: string; prUrl?: string }> {
+  revalidateNow = true,
+): Promise<{ revalidated: boolean; revalidateSkipped?: boolean; revalidateError?: string; prUrl?: string }> {
   assertValidSlug(slug);
   const branch = draftBranchName(collection, slug);
   if (!branchExists(branch)) {
@@ -790,6 +791,20 @@ export async function publish(
     git(['branch', '-d', branch]);
     if (pushedToRemote) git(['push', 'origin', '--delete', branch]);
   });
+
+  // Formalizes the batch-publish pattern revalidate's own tool description
+  // already implied but never made concrete: several publish() calls with
+  // revalidateNow: false, then one real revalidate() (or a final
+  // publish() left at its true default) — one rebuild for N publishes,
+  // not N rebuilds. Real friction found live (2026-07-26 field feedback):
+  // publishing 20+ entries with no working alternative triggered the
+  // equivalent of 20+ individual rebuilds. `revalidateSkipped` (not just
+  // `revalidated: false`) distinguishes "deliberately deferred" from "the
+  // Cloudflare hook actually failed" — same failure signal, different
+  // meaning, so a caller reading the response can tell them apart.
+  if (!revalidateNow) {
+    return { revalidated: false, revalidateSkipped: true };
+  }
 
   try {
     await revalidate();
