@@ -28,6 +28,34 @@
     font-size: 0.9rem;
   }
 
+  .blog-index-item {
+    display: flex;
+    gap: 1rem;
+    align-items: flex-start;
+  }
+
+  /* Purely decorative — the title link right next to it already goes to
+     the same place, so this stays out of the tab order and screen-reader
+     announcements entirely (tabindex="-1"/aria-hidden on the anchor,
+     alt="" on the image itself) rather than announcing the same
+     destination twice. */
+  .blog-index-thumbnail {
+    flex: 0 0 auto;
+    display: block;
+
+    img {
+      width: 6rem;
+      height: 4rem;
+      object-fit: cover;
+      border-radius: 0.3rem;
+    }
+  }
+
+  .blog-index-excerpt {
+    margin: 0.25rem 0 0;
+    opacity: 0.8;
+  }
+
   .faq-item {
     margin-bottom: 1.5rem;
   }

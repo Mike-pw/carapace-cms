@@ -100,7 +100,7 @@ export function describeCollections(): Record<string, CollectionDescription> {
   for (const [name, schema] of Object.entries(COLLECTION_SCHEMAS)) {
     entries[name] = {
       kind: 'entries',
-      baseFields: ['title', 'date'],
+      baseFields: ['title', 'date', 'excerpt', 'featuredImage'],
       extraFields: schema.fields.map((field) => ({
         name: field.name,
         ...(field.default ? { default: field.default() } : {}),

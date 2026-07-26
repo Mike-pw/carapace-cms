@@ -176,17 +176,19 @@ export const toolDefs: ToolDef[] = [
       draft: z.boolean().optional(),
       tags: z.array(z.string()).optional(),
       collection: z.string().optional(),
+      excerpt: z.string().optional().describe('Short-form summary distinct from the full body — shown on index/listing pages.'),
+      featuredImage: z.string().optional().describe('Filename of an image already attached to this entry via add_image_url/add_image_data — the representative thumbnail for index pages and OG image generation.'),
       pillar: z.string().optional().describe('Blog only — which content cluster this entry belongs to (spec §10 item 11). No default; a real editorial decision, not guessed.'),
       order: z.number().optional().describe('Docs only — sidebar/next-previous position within its section.'),
       section: z.string().optional().describe('Docs only — sidebar grouping.'),
     },
-    handler: async (config, { slug, html, title, date, draft, tags, collection, pillar, order, section }, extra) => {
+    handler: async (config, { slug, html, title, date, draft, tags, collection, excerpt, featuredImage, pillar, order, section }, extra) => {
       try {
         await createPost(
           config,
           slug,
           html,
-          { title, date, draft, tags, pillar, order, section },
+          { title, date, draft, tags, excerpt, featuredImage, pillar, order, section },
           authorFrom(extra),
           collection ?? 'blog',
         );
@@ -208,16 +210,18 @@ export const toolDefs: ToolDef[] = [
       draft: z.boolean().optional(),
       tags: z.array(z.string()).optional(),
       collection: z.string().optional(),
+      excerpt: z.string().optional().describe('Short-form summary distinct from the full body — shown on index/listing pages.'),
+      featuredImage: z.string().optional().describe('Filename of an image already attached to this entry via add_image_url/add_image_data — the representative thumbnail for index pages and OG image generation.'),
       pillar: z.string().optional().describe('Blog only — which content cluster this entry belongs to (spec §10 item 11).'),
       order: z.number().optional().describe('Docs only — sidebar/next-previous position within its section.'),
       section: z.string().optional().describe('Docs only — sidebar grouping.'),
     },
-    handler: async (config, { slug, html, title, date, draft, tags, collection, pillar, order, section }, extra) => {
+    handler: async (config, { slug, html, title, date, draft, tags, collection, excerpt, featuredImage, pillar, order, section }, extra) => {
       try {
         await editPost(
           config,
           slug,
-          { html, metadata: { title, date, draft, tags, pillar, order, section } },
+          { html, metadata: { title, date, draft, tags, excerpt, featuredImage, pillar, order, section } },
           authorFrom(extra),
           collection ?? 'blog',
         );

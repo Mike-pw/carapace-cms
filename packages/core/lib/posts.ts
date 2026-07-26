@@ -11,6 +11,15 @@ export interface EntryMetadata extends BaseEntryMetadata {
   draft?: boolean;
   archived?: boolean;
   tags?: string[];
+  // Universal across every collection, unlike the schema-registry fields
+  // below — real gap found live (2026-07-26 field feedback): the blog
+  // index showed only title + date because there was nothing else to
+  // show. `excerpt` is a short-form summary distinct from the full body;
+  // `featuredImage` is a filename already committed into this entry's own
+  // directory (same convention add_image_url/add_image_data already use),
+  // resolved relative to it at render time — not a second image pipeline.
+  excerpt?: string;
+  featuredImage?: string;
   // Schema-registry fields (lib/schema-registry.ts, spec §10 item 11) —
   // flat here regardless of which collection actually uses which field,
   // same existing pattern as draft/archived/tags above. pillar/source are

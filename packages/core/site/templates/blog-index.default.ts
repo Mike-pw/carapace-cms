@@ -18,10 +18,19 @@ export interface RenderedBlogIndex {
  */
 export function renderBlogIndex(posts: Post[], canonicalUrl: string): RenderedBlogIndex {
   const items = posts
-    .map(
-      (post) =>
-        `<li><a href="/blog/${post.slug}/">${escapeHtml(post.title)}</a> <time datetime="${escapeHtml(post.date)}">${escapeHtml(post.date)}</time></li>`,
-    )
+    .map((post) => {
+      const thumbnail = post.featuredImage
+        ? `<a href="/blog/${post.slug}/" class="blog-index-thumbnail" tabindex="-1" aria-hidden="true"><img src="/blog/${post.slug}/${escapeHtml(post.featuredImage)}" alt="" loading="lazy"></a>`
+        : '';
+      const excerpt = post.excerpt ? `<p class="blog-index-excerpt">${escapeHtml(post.excerpt)}</p>` : '';
+      return `<li class="blog-index-item">
+${thumbnail}
+<div>
+<a href="/blog/${post.slug}/">${escapeHtml(post.title)}</a> <time datetime="${escapeHtml(post.date)}">${escapeHtml(post.date)}</time>
+${excerpt}
+</div>
+</li>`;
+    })
     .join('\n');
 
   const body = `<main class="home" id="main-content">

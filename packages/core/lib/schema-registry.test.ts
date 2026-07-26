@@ -62,10 +62,10 @@ describe('applySchemaDefaults', () => {
 });
 
 describe('describeCollections', () => {
-  it('describes blog and docs as entry-style collections with title/date base fields', () => {
+  it('describes blog and docs as entry-style collections with the universal base fields', () => {
     const collections = describeCollections();
     assert.equal(collections.blog.kind, 'entries');
-    assert.deepEqual(collections.blog.baseFields, ['title', 'date']);
+    assert.deepEqual(collections.blog.baseFields, ['title', 'date', 'excerpt', 'featuredImage']);
     assert.equal(collections.docs.kind, 'entries');
   });
 
