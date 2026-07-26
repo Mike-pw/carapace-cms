@@ -162,15 +162,24 @@ function updateWorkerNames(appRepoDir: string, projectName: string): void {
  * project this points at is always named exactly `projectName` — see
  * provision-cloudflare.ts's createPagesProject, which requests that name
  * — so this is knowable and safe to set here at generation time.
+ *
+ * Patches mcp-remote's wrangler.toml too, same placeholder shape — found
+ * live 2026-07-26 right after adding deploy_status to mcp-remote: it
+ * needs the exact same CLOUDFLARE_ACCOUNT_ID/PAGES_PROJECT pair the
+ * scheduler already resolves, so this just applies the identical fix to
+ * both files instead of leaving mcp-remote's as a second, easily-missed
+ * placeholder.
  */
 function updatePagesProjectVar(appRepoDir: string, projectName: string): void {
-  const filePath = path.join(appRepoDir, 'workers', 'scheduler', 'wrangler.toml');
-  const original = fs.readFileSync(filePath, 'utf8');
   const pattern = /CLOUDFLARE_PAGES_PROJECT = "[^"]*"/;
-  if (!pattern.test(original)) {
-    throw new Error(`workers/scheduler/wrangler.toml: no CLOUDFLARE_PAGES_PROJECT line found — has the template file's shape changed?`);
+  for (const relPath of ['workers/scheduler/wrangler.toml', 'workers/mcp-remote/wrangler.toml']) {
+    const filePath = path.join(appRepoDir, relPath);
+    const original = fs.readFileSync(filePath, 'utf8');
+    if (!pattern.test(original)) {
+      throw new Error(`${relPath}: no CLOUDFLARE_PAGES_PROJECT line found — has the template file's shape changed?`);
+    }
+    fs.writeFileSync(filePath, original.replace(pattern, `CLOUDFLARE_PAGES_PROJECT = "${projectName}"`));
   }
-  fs.writeFileSync(filePath, original.replace(pattern, `CLOUDFLARE_PAGES_PROJECT = "${projectName}"`));
 }
 
 /**

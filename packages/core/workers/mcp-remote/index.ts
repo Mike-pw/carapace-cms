@@ -60,6 +60,10 @@ export interface Env {
   MCP_TOOL_ALLOWLIST?: string;
   /** Passed through to publish()/revalidate() — see GitHubApiConfig's own comment for the real bug this closes. */
   CLOUDFLARE_DEPLOY_HOOK_URL?: string;
+  /** Passed through to deploy_status — see GitHubApiConfig's own comment on these three fields. */
+  CLOUDFLARE_API_TOKEN?: string;
+  CLOUDFLARE_ACCOUNT_ID?: string;
+  CLOUDFLARE_PAGES_PROJECT?: string;
 }
 
 function toAuthInfo(props: Props): AuthInfo {
@@ -90,6 +94,9 @@ const mcpApiHandler = {
         repo: env.CONTENT_REPO_NAME,
         token,
         deployHookUrl: env.CLOUDFLARE_DEPLOY_HOOK_URL,
+        cloudflareApiToken: env.CLOUDFLARE_API_TOKEN,
+        cloudflareAccountId: env.CLOUDFLARE_ACCOUNT_ID,
+        cloudflarePagesProject: env.CLOUDFLARE_PAGES_PROJECT,
       };
 
       // Spec item 18 — resolved fresh from GitHub's own collaborator

@@ -16,6 +16,7 @@ const commands = {
   'pull-content': '../dist/scripts/pull-content.js',
   fonts: '../dist/scripts/fetch-google-fonts.js',
   content: '../dist/scripts/content-cli.js',
+  'setup-secrets': '../dist/scripts/setup-mcp-remote-secrets.js',
 };
 
 const target = commands[command];
@@ -31,8 +32,8 @@ if (command === 'build') {
   const { startServer } = await import(target);
   startServer();
 } else {
-  // 'dev', 'mcp', 'pull-content', 'fonts', and 'content' all run their
-  // side effects unconditionally at module top level (no
+  // 'dev', 'mcp', 'pull-content', 'fonts', 'content', and 'setup-secrets'
+  // all run their side effects unconditionally at module top level (no
   // `import.meta.url === entrypoint` guard) — a plain dynamic import is
   // enough to start them.
   await import(target);

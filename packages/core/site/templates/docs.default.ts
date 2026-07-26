@@ -25,31 +25,35 @@ export interface RenderedDocsPage {
  *
  * Each section is a <details>, not a plain <div> — real, native nesting
  * (expand/collapse, disclosure triangle, keyboard-operable) for free, no
- * JS. Sections start expanded (`open`): a reader landing on any docs page
- * should see the whole nav laid out, not have to go discover that
- * sections are collapsed first.
+ * JS. All sections share one `name` attribute, which real, current
+ * browsers (Chrome 120+/Safari 17.4+/Firefox 122+) treat as an exclusive
+ * accordion group — opening one auto-closes the others, still zero JS
+ * (found live, 2026-07-26: an unnamed group left every section open
+ * always, which got noisy fast with more than a couple sections). Only
+ * the section containing currentSlug starts open, so a reader always
+ * lands with their own location visible without extra clicks; if nothing
+ * matches (e.g. a page not in this nav at all), the first section opens
+ * instead of leaving the whole sidebar collapsed.
  */
 export function renderSidebar(nav: DocsNavSection[], currentSlug: string): string {
   const navItem = (item: DocsNavItem) =>
     `<li><a href="/docs/${item.slug}/"${item.slug === currentSlug ? ' aria-current="page"' : ''}>${escapeHtml(item.title)}</a></li>`;
 
-  const sections = nav
-    .map(
-      (section) => `<details class="docs-sidebar-section" open>
-<summary>${escapeHtml(section.section)}</summary>
-<ul>
-${section.items.map(navItem).join('\n')}
-</ul>
-</details>`,
-    )
-    .join('\n');
+  const containsCurrent = (items: DocsNavItem[]) => items.some((item) => item.slug === currentSlug);
+  const groups = [...nav.map((section) => section.items), REFERENCE_PAGES];
+  const openIndex = groups.findIndex(containsCurrent);
+  const fallbackIndex = openIndex === -1 ? 0 : openIndex;
 
-  const referenceSection = `<details class="docs-sidebar-section" open>
-<summary>Reference</summary>
+  const detailsBlock = (title: string, items: DocsNavItem[], index: number) =>
+    `<details class="docs-sidebar-section" name="docs-sidebar"${index === fallbackIndex ? ' open' : ''}>
+<summary>${escapeHtml(title)}</summary>
 <ul>
-${REFERENCE_PAGES.map(navItem).join('\n')}
+${items.map(navItem).join('\n')}
 </ul>
 </details>`;
+
+  const sections = nav.map((section, i) => detailsBlock(section.section, section.items, i)).join('\n');
+  const referenceSection = detailsBlock('Reference', REFERENCE_PAGES, nav.length);
 
   return `<nav class="docs-sidebar" aria-label="Docs navigation">
 ${sections}

@@ -211,14 +211,21 @@ function writeProductionOriginToWranglerToml(previewToml: string, origin: string
  * token being correct. The real value is already resolved once per run
  * (getAccountId, called just below for Pages project creation), so this
  * just writes that same id into the file instead of leaving it as-is.
+ *
+ * Also patches mcp-remote's wrangler.toml — deploy_status needs the same
+ * account id deploy-check.ts does (see generate-repos.ts's
+ * updatePagesProjectVar for the matching CLOUDFLARE_PAGES_PROJECT fix,
+ * same reasoning).
  */
-function writeCloudflareAccountIdToWranglerToml(schedulerToml: string, accountId: string): void {
-  const original = fs.readFileSync(schedulerToml, 'utf8');
+function writeCloudflareAccountIdToWranglerToml(schedulerToml: string, mcpRemoteToml: string, accountId: string): void {
   const pattern = /CLOUDFLARE_ACCOUNT_ID = "[^"]*"/;
-  if (!pattern.test(original)) {
-    throw new Error(`Could not find the existing CLOUDFLARE_ACCOUNT_ID line in ${schedulerToml} — has its shape changed?`);
+  for (const filePath of [schedulerToml, mcpRemoteToml]) {
+    const original = fs.readFileSync(filePath, 'utf8');
+    if (!pattern.test(original)) {
+      throw new Error(`Could not find the existing CLOUDFLARE_ACCOUNT_ID line in ${filePath} — has its shape changed?`);
+    }
+    fs.writeFileSync(filePath, original.replace(pattern, `CLOUDFLARE_ACCOUNT_ID = "${accountId}"`));
   }
-  fs.writeFileSync(schedulerToml, original.replace(pattern, `CLOUDFLARE_ACCOUNT_ID = "${accountId}"`));
 }
 
 function pushSecret(cwd: string, name: string, value: string, wranglerConfig: string): void {
@@ -427,8 +434,16 @@ export async function provisionCloudflare(options: ProvisionCloudflareOptions): 
   onProgress('Pushing GitHub App secrets to preview, scheduler, and mcp-remote...');
   pushGitHubAppSecrets(repoDir, githubApp, [previewToml, schedulerToml, mcpRemoteToml]);
 
-  onProgress('Pushing scheduler-specific secrets...');
+  // CLOUDFLARE_API_TOKEN is the same Pages:Read token in both places, not
+  // two separate ones — deploy_status (mcp-remote) and deploy-check.ts
+  // (scheduler) both just read the latest deployment's state, so there's
+  // no reason for an adopter to create or manage a second token. Real
+  // friction found live (2026-07-26): mcp-remote had been left out of
+  // this push entirely, so deploy_status errored "not configured" even
+  // though the adopter had already gone through this exact prompt once.
+  onProgress('Pushing scheduler + mcp-remote secrets...');
   pushSecret(repoDir, 'CLOUDFLARE_API_TOKEN', cloudflareApiToken, schedulerToml);
+  pushSecret(repoDir, 'CLOUDFLARE_API_TOKEN', cloudflareApiToken, mcpRemoteToml);
   if (cloudflareDeployHookUrl) {
     pushSecret(repoDir, 'CLOUDFLARE_DEPLOY_HOOK_URL', cloudflareDeployHookUrl, schedulerToml);
   }
@@ -439,7 +454,7 @@ export async function provisionCloudflare(options: ProvisionCloudflareOptions): 
   onProgress(`Creating Pages project "${projectName}"...`);
   const oauthToken = getWranglerOAuthToken();
   const accountId = await getAccountId(oauthToken);
-  writeCloudflareAccountIdToWranglerToml(schedulerToml, accountId);
+  writeCloudflareAccountIdToWranglerToml(schedulerToml, mcpRemoteToml, accountId);
   const pagesResult = await createPagesProject(oauthToken, accountId, projectName, owner, projectName);
   if (pagesResult.created) {
     writeProductionOriginToWranglerToml(previewToml, pagesResult.url);

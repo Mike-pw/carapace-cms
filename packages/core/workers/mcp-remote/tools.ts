@@ -22,6 +22,7 @@ import {
   readNav,
   writeNav,
   revalidate,
+  deployStatus,
   type GitHubApiConfig,
 } from '../../lib/content-ops-remote.ts';
 import type { AuthorIdentity } from '../../lib/content-ops.ts';
@@ -341,7 +342,25 @@ export const toolDefs: ToolDef[] = [
     handler: async (config, { slug, collection }) => {
       try {
         const result = await publish(config, slug, collection ?? 'blog');
-        return ok({ published: slug, ...result });
+        // `merged: true` only ever means the PR landed on main — it does
+        // NOT mean the change is visible on the live site. `live` is the
+        // one field that actually answers that, and a failed revalidate
+        // surfaces as a `warning`, not silently inside a still-`true`
+        // top-level flag. Real friction found live (2026-07-25 field
+        // feedback): the old `{ published: true, revalidated: false,
+        // revalidateError }` shape read as unconditional success even
+        // when the site never rebuilt — this is the same underlying bug
+        // `deploy_status` (below) closes the loop on from the other side.
+        return ok({
+          merged: slug,
+          live: result.revalidated,
+          prUrl: result.prUrl,
+          ...(result.revalidated
+            ? {}
+            : {
+                warning: `Merged to main, but the site has NOT rebuilt yet: ${result.revalidateError}. Call revalidate to retry, or deploy_status to check current build state.`,
+              }),
+        });
       } catch (e) {
         return toolError(e);
       }
@@ -421,7 +440,19 @@ export const toolDefs: ToolDef[] = [
     handler: async (config, { slug, collection }, extra) => {
       try {
         const result = await rollbackContent(config, slug, authorFrom(extra), collection ?? 'blog');
-        return ok({ rolledBack: slug, ...result });
+        // Same shape fix as publish_content, same reason — see that
+        // handler's comment.
+        return ok({
+          rolledBack: slug,
+          rolledBackTo: result.rolledBackTo,
+          live: result.revalidated,
+          prUrl: result.prUrl,
+          ...(result.revalidated
+            ? {}
+            : {
+                warning: `Merged to main, but the site has NOT rebuilt yet: ${result.revalidateError}. Call revalidate to retry, or deploy_status to check current build state.`,
+              }),
+        });
       } catch (e) {
         return toolError(e);
       }
@@ -447,6 +478,18 @@ export const toolDefs: ToolDef[] = [
       try {
         await revalidate(config.deployHookUrl);
         return ok({ revalidated: true });
+      } catch (e) {
+        return toolError(e);
+      }
+    },
+  },
+  {
+    name: 'deploy_status',
+    description:
+      "Read the most recent Cloudflare Pages deployment's real state — closes the loop publish_content/revalidate leave open, since a deploy hook accepting a POST doesn't prove the build actually succeeded. Real friction found live (2026-07-25 field feedback): without this, confirming a publish actually went live meant leaving the MCP conversation entirely to fetch the site directly.",
+    handler: async (config) => {
+      try {
+        return ok(await deployStatus(config));
       } catch (e) {
         return toolError(e);
       }

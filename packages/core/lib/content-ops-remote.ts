@@ -93,6 +93,17 @@ export interface GitHubApiConfig {
    * and site/edit-link.ts's own `process` guards, just missed here.
    */
   deployHookUrl?: string;
+  /**
+   * All three optional, all required together for deployStatus() —
+   * mirrors content-ops.ts's own deployStatus() env-var trio
+   * (CLOUDFLARE_API_TOKEN/ACCOUNT_ID/PAGES_PROJECT), just threaded through
+   * config instead of read from `process.env`, since Workers have no
+   * process global (see this interface's own deployHookUrl comment for
+   * the exact bug class this avoids repeating).
+   */
+  cloudflareApiToken?: string;
+  cloudflareAccountId?: string;
+  cloudflarePagesProject?: string;
 }
 
 const API = 'https://api.github.com';
@@ -799,6 +810,54 @@ export async function revalidate(hookUrl: string | undefined): Promise<void> {
   if (!hookUrl) throw new Error('CLOUDFLARE_DEPLOY_HOOK_URL is not configured');
   const res = await fetch(hookUrl, { method: 'POST' });
   if (!res.ok) throw new Error(`Deploy hook responded with ${res.status} ${res.statusText}`);
+}
+
+export interface DeployStatus {
+  status: string; // Cloudflare's own stage status: success/failure/canceled/building/deploying/queued/idle
+  url: string;
+  createdOn: string;
+  modifiedOn: string;
+}
+
+/**
+ * The Worker-safe twin of content-ops.ts's deployStatus() — same
+ * Cloudflare API call, same response shape, just reading its three
+ * required values from `config` instead of `process.env` (Workers have
+ * no `process`; see GitHubApiConfig's own comment on these fields).
+ */
+export async function deployStatus(config: GitHubApiConfig): Promise<DeployStatus> {
+  const { cloudflareApiToken: token, cloudflareAccountId: accountId, cloudflarePagesProject: project } = config;
+  if (!token || !accountId || !project) {
+    throw new Error(
+      'CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID, and CLOUDFLARE_PAGES_PROJECT are all required for deploy_status',
+    );
+  }
+
+  const res = await fetch(
+    `https://api.cloudflare.com/client/v4/accounts/${accountId}/pages/projects/${project}/deployments?per_page=1`,
+    { headers: { Authorization: `Bearer ${token}` } },
+  );
+  if (!res.ok) {
+    throw new Error(`Cloudflare API error: HTTP ${res.status} ${await res.text()}`);
+  }
+
+  const body = (await res.json()) as {
+    result: Array<{
+      url: string;
+      created_on: string;
+      modified_on: string;
+      latest_stage?: { status: string };
+    }>;
+  };
+  const deployment = body.result[0];
+  if (!deployment) throw new Error(`No deployments found for Pages project "${project}"`);
+
+  return {
+    status: deployment.latest_stage?.status ?? 'unknown',
+    url: deployment.url,
+    createdOn: deployment.created_on,
+    modifiedOn: deployment.modified_on,
+  };
 }
 
 /**
