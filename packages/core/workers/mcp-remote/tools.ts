@@ -21,6 +21,7 @@ import {
   writeTokens,
   readNav,
   writeNav,
+  revalidate,
   type GitHubApiConfig,
 } from '../../lib/content-ops-remote.ts';
 import type { AuthorIdentity } from '../../lib/content-ops.ts';
@@ -67,9 +68,15 @@ import { describeComponents } from '../../lib/components.ts';
  *   their own comments in content-ops-remote.ts) — a real, honestly
  *   documented gap versus the sharp-backed local path, not silently
  *   dropped.
- * - content-ops-remote.ts doesn't yet have deployStatus/revalidate wired
- *   to this Worker's env (those two are pure fetch calls, no git
- *   involved, and could be added).
+ * - deployStatus isn't wired to this Worker's env yet (needs
+ *   CLOUDFLARE_API_TOKEN/ACCOUNT_ID/PAGES_PROJECT added to Env — a pure
+ *   fetch call, no git involved, could be added the same way revalidate
+ *   was 2026-07-25). revalidate itself is wired — found live that a
+ *   remote publish_content succeeding at the git level doesn't mean much
+ *   if CLOUDFLARE_DEPLOY_HOOK_URL was never set on the Worker: the site
+ *   just silently never rebuilds, with no error surfaced anywhere. Real
+ *   content landed on main this way, invisible on the live site until
+ *   someone (or the missing revalidate tool) triggered a rebuild by hand.
  * - diff/log aren't available — they need git history in a form beyond
  *   what rollback_content/restore_entry below already read.
  * - listPosts here doesn't return editorial status yet — the local
@@ -427,6 +434,19 @@ export const toolDefs: ToolDef[] = [
     handler: async (config, { slug, collection }) => {
       try {
         return ok(await preview(config, slug, collection ?? 'blog'));
+      } catch (e) {
+        return toolError(e);
+      }
+    },
+  },
+  {
+    name: 'revalidate',
+    description:
+      "Trigger a Cloudflare Pages rebuild via its deploy hook. publish_content already calls this automatically — only needed standalone for batch-publishing (several entries, one rebuild at the end) or recovering from a publish whose automatic revalidate failed.",
+    handler: async (config) => {
+      try {
+        await revalidate(config.deployHookUrl);
+        return ok({ revalidated: true });
       } catch (e) {
         return toolError(e);
       }
