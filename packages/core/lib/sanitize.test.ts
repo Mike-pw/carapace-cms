@@ -100,7 +100,12 @@ describe('sanitizeHtml — layout primitives (stack/wrap/card/carousel/column/se
     assert.equal(sanitizeHtml('<carousel gap="huge"><p>a</p></carousel>'), '<carousel><p>a</p></carousel>');
   });
 
-  it('keeps card with no attributes and arbitrary allowed children, stripping any attribute written on it', () => {
+  it('keeps card with arbitrary allowed children, stripping any non-class attribute written on it', () => {
+    assert.equal(sanitizeHtml('<card title="whatever"><p>a</p></card>'), '<card><p>a</p></card>');
+  });
+
+  it("keeps card's class only when it's the one allowed variant", () => {
+    assert.equal(sanitizeHtml('<card class="card-featured"><p>a</p></card>'), '<card class="card-featured"><p>a</p></card>');
     assert.equal(sanitizeHtml('<card class="whatever"><p>a</p></card>'), '<card><p>a</p></card>');
   });
 
@@ -206,6 +211,13 @@ describe('sanitizeHtml — class allowlist, per tag', () => {
 
   it('strips class entirely on tags with no class vocabulary at all', () => {
     assert.equal(sanitizeHtml('<p class="language-ts">x</p>'), '<p>x</p>');
+  });
+
+  it('keeps an allowed card class', () => {
+    assert.equal(
+      sanitizeHtml('<card class="card-featured">x</card>'),
+      '<card class="card-featured">x</card>',
+    );
   });
 });
 

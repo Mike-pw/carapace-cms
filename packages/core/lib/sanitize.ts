@@ -166,6 +166,14 @@ export const ALLOWED_CALLOUT_CLASSES = [
 // entirely (lib/components.ts's own module comment).
 export const ALLOWED_BUTTON_CLASSES = ['button-primary', 'button-secondary'] as const;
 
+// Fourth example of the same pattern: a single enumerated style variant on
+// card, not a generic class escape hatch — real need found live (real
+// writing wanted a way to call out one "featured/highlighted" option among
+// several, with no vocabulary for it). One value today; a real second
+// variant is a deliberate, reviewed addition here, same growth model as
+// every other enumerated set in this file.
+export const ALLOWED_CARD_CLASSES = ['card-featured'] as const;
+
 const allowedAttributes: Record<string, AllowedAttribute[]> = {
   a: ['href', 'class'],
   img: ['src', 'alt'],
@@ -184,7 +192,10 @@ const allowedAttributes: Record<string, AllowedAttribute[]> = {
   carousel: ['gap'],
   column: ['width'],
   section: ['width'],
-  // card carries no attributes at all — it's a surface, nothing to configure.
+  // card's only attribute — an enumerated style variant (allowedClasses
+  // below), same shape as blockquote's callouts. No structural attributes:
+  // it's a surface, nothing to configure about its layout.
+  card: ['class'],
 };
 
 const allowedClasses: Record<string, string[]> = {
@@ -192,6 +203,7 @@ const allowedClasses: Record<string, string[]> = {
   pre: [...ALLOWED_CODE_LANGUAGE_CLASSES],
   blockquote: [...ALLOWED_CALLOUT_CLASSES],
   a: [...ALLOWED_BUTTON_CLASSES],
+  card: [...ALLOWED_CARD_CLASSES],
 };
 
 const ALLOWED_SCOPE_VALUES = ['col', 'row'];

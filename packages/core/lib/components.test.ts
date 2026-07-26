@@ -19,9 +19,13 @@ describe('describeComponents', () => {
     }
   });
 
-  it('card takes no attributes; every other layout primitive documents at least one', () => {
+  it("card takes only its one optional enumerated 'class' variant; no structural attributes like every other layout primitive has", () => {
     const { card, stack, wrap, carousel, column, section } = describeComponents();
-    assert.deepEqual(card.attributes, []);
+    assert.deepEqual(
+      card.attributes.map((a) => a.name),
+      ['class'],
+    );
+    assert.equal(card.attributes[0].required, false);
     for (const c of [stack, wrap, carousel, column, section]) {
       assert.ok(c.attributes.length > 0);
     }

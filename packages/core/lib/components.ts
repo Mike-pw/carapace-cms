@@ -5,6 +5,7 @@ import {
   ALLOWED_GAP_SIZES,
   ALLOWED_COLUMN_WIDTHS,
   ALLOWED_SECTION_WIDTHS,
+  ALLOWED_CARD_CLASSES,
 } from './sanitize.ts';
 
 /**
@@ -70,9 +71,9 @@ export function describeComponents(): Record<string, ComponentDescription> {
     },
     card: {
       tag: 'card',
-      description: 'A padded, bordered surface for a self-contained chunk of content — put a stack inside for its own internal layout. Carries no attributes; its look is Designer-controlled, not per-instance.',
-      attributes: [],
-      example: '<card><stack><p>A short pitch.</p><a href="/docs/">Learn more</a></stack></card>',
+      description: 'A padded, bordered surface for a self-contained chunk of content — put a stack inside for its own internal layout. No structural attributes; its layout is Designer-controlled, not per-instance. class is the one exception — a single enumerated style variant, not a general styling escape hatch.',
+      attributes: [{ name: 'class', required: false, description: `One of: ${ALLOWED_CARD_CLASSES.join(', ')}. Optional — a highlighted/recommended option among several, e.g. calling out one pricing tier.` }],
+      example: '<card class="card-featured"><stack><p>A short pitch.</p><a href="/docs/">Learn more</a></stack></card>',
     },
     carousel: {
       tag: 'carousel',
@@ -84,7 +85,7 @@ export function describeComponents(): Record<string, ComponentDescription> {
     column: {
       tag: 'column',
       description:
-        'A fractional-width child of a stack (direction="row") or wrap — for deliberate splits like a half/half or 33/33/33 layout, not natural reflow (use wrap alone for that).',
+        'A fractional-width child of a stack (direction="row") or wrap — for deliberate splits like a half/half or 33/33/33 layout, not natural reflow (use wrap alone for that). Only meaningful inside one of those two flex containers: width is set via flex-basis, a flex-item-only property, so a column outside either one fails cleanly (renders as an ordinary full-width block, nothing broken or corrupted) but silently loses its intended fraction — checked directly, not assumed.',
       attributes: [{ name: 'width', required: true, description: `One of: ${ALLOWED_COLUMN_WIDTHS.join(', ')}.` }],
       example: '<stack direction="row"><column width="two-thirds"><p>Main text.</p></column><column width="third"><p>Side note.</p></column></stack>',
     },

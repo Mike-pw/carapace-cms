@@ -242,6 +242,17 @@ card {
   border-radius: 0.5rem;
 }
 
+/* card's one enumerated style variant — calling out a single option among
+   several (e.g. a recommended pricing tier), not a general styling
+   escape hatch (lib/sanitize.ts's ALLOWED_CARD_CLASSES is deliberately a
+   single value today). Accent border + a faint accent-tinted background,
+   same --color-accent every other emphasis in this system already uses. */
+card.card-featured {
+  border-color: var(--color-accent);
+  border-width: 2px;
+  background: color-mix(in srgb, var(--color-accent) 6%, transparent);
+}
+
 /* Native touch scrolling, no JS — overflow-x + scroll-snap is the entire
    mechanism. -webkit-overflow-scrolling: touch is Safari-only (harmless
    elsewhere) and keeps momentum scrolling smooth on iOS specifically. */
