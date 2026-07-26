@@ -50,12 +50,14 @@ const PACKAGE_DEFAULT_STYLES_DIR = path.join(path.dirname(fileURLToPath(import.m
 // own comment for why public/ needs file-granularity, not
 // resolveOverridableDir's whole-directory swap.
 const PACKAGE_DEFAULT_SEARCH_JS = path.join(path.dirname(fileURLToPath(import.meta.url)), 'public', 'search.js');
+const PACKAGE_DEFAULT_CODE_COPY_JS = path.join(path.dirname(fileURLToPath(import.meta.url)), 'public', 'code-copy.js');
 
 const ROOT = process.cwd();
 const DIST = path.join(ROOT, 'dist');
 const STYLES_DIR = resolveOverridableDir('site/styles', PACKAGE_DEFAULT_STYLES_DIR);
 const PUBLIC_DIR = path.join(ROOT, 'public');
 const SEARCH_JS_PATH = resolveOverridableFile('public/search.js', PACKAGE_DEFAULT_SEARCH_JS);
+const CODE_COPY_JS_PATH = resolveOverridableFile('public/code-copy.js', PACKAGE_DEFAULT_CODE_COPY_JS);
 
 const { renderHome } = await resolveOverridableModule<{ renderHome: typeof RenderHome }>(
   'site/templates/home.ts',
@@ -147,6 +149,7 @@ export async function build(): Promise<void> {
   // package default when they don't, same override precedence as
   // site/templates/site/styles.
   fs.copyFileSync(SEARCH_JS_PATH, path.join(DIST, 'search.js'));
+  fs.copyFileSync(CODE_COPY_JS_PATH, path.join(DIST, 'code-copy.js'));
   writeTokensCss(DIST);
 
   const pageHashes: PathScriptHashes[] = [];

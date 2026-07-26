@@ -376,3 +376,35 @@ details {
 summary {
   cursor: pointer;
 }
+
+/* code-copy.js decorates every <pre> with a button at load time — pure
+   CSS positioning here, no visibility/interaction logic (that's the
+   script's job). Global for the same reason hr/details are: a code block
+   has no per-page-type variation. */
+pre.has-copy-button {
+  position: relative;
+  /* Enough clearance that the button (top-right) never sits over the
+     first line of code, regardless of the browser's own default <pre>
+     padding (unstyled otherwise — a separate gap, not this fix's scope). */
+  padding-top: 2.25rem;
+}
+
+.code-copy-button {
+  position: absolute;
+  top: 0.5rem;
+  right: 0.5rem;
+  padding: 0.25rem 0.6rem;
+  font-family: var(--font-sans);
+  font-size: 0.8rem;
+  color: var(--color-text);
+  background: var(--color-bg);
+  border: 1px solid color-mix(in srgb, var(--color-text) 25%, transparent);
+  border-radius: 0.25rem;
+  cursor: pointer;
+  opacity: 0.7;
+}
+
+.code-copy-button:hover,
+.code-copy-button:focus-visible {
+  opacity: 1;
+}

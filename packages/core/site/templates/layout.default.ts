@@ -96,6 +96,10 @@ ${opts.ogImageUrl ? `<meta name="twitter:image" content="${escapeHtml(opts.ogIma
 <ul class="site-search-results" data-site-search-results hidden></ul>
 </div>`;
   const searchScript = assetBase ? '' : '<script type="module" src="/search.js"></script>';
+  // Unlike search.js, this has no Pagefind-index/CORS dependency — pure
+  // DOM decoration of whatever <pre> elements are already on the page —
+  // so it loads unconditionally, including on the Preview Worker.
+  const codeCopyScript = `<script type="module" src="${assetBase}/code-copy.js"></script>`;
 
   return `<!doctype html>
 <html lang="en">
@@ -125,6 +129,7 @@ ${ctaMarkup}
 </header>
 ${body}
 ${searchScript}
+${codeCopyScript}
 </body>
 </html>
 `;
