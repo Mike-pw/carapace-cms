@@ -1,6 +1,7 @@
 /**
- * The --color-*, --callout-*, --content-width, and --gap-sm/md/lg custom
- * properties used to be hand-written here directly. As of spec §10 item 12
+ * The --color-*, --callout-*, --content-width, --wide-content-width, and
+ * --gap-sm/md/lg custom properties used to be hand-written here directly.
+ * As of spec §10 item 12
  * (the `tokens` collection, Style tier), they're generated at build time
  * instead —
  * site/build.ts::writeTokensCss reads tokens/tokens.json from the content
@@ -18,15 +19,10 @@
 :root {
   --font-sans: 'IBM Plex Sans', system-ui, sans-serif;
   --font-heading: 'Space Grotesk', system-ui, sans-serif;
-  /* docs.css's 3-column max-width (280px nav rail + 2.5rem gap +
-     content-width + 2.5rem gap + 280px TOC rail) — hoisted here, not a
-     docs.css-local value, once header.css needed the same "wide
-     container" width too (the header should span as wide as the docs
-     layout does, not stay pinned to the narrower single-column
-     content-width). A fixed value, not itself a Style-tier token: it's
-     structural (derived from the rail widths docs.css hardcodes), not
-     something a Designer edits directly the way content-width is. */
-  --wide-content-width: 1320px;
+  /* --wide-content-width used to be hardcoded here; it's a real
+     Designer-tunable length token now (lib/tokens.ts), generated into
+     dist/ the same way --content-width already was — see that file's
+     :root-block-generation comment just above this one. */
 }
 
 html {
@@ -66,6 +62,10 @@ h4,
 h5,
 h6 {
   font-family: var(--font-heading);
+  /* One shade apart from body copy on the same scale (color-heading vs.
+     color-text), not a separate palette — real spec from Mike
+     (2026-07-26). */
+  color: var(--color-heading);
 }
 
 /* Every element browsers render bold by default, restyled to this site's

@@ -15,18 +15,28 @@ export interface RenderedBlogIndex {
  * `.home`/home.css rather than a new stylesheet — it's the same "simple
  * content page" container/list styling either page needs, not something
  * specific to being the site root.
+ *
+ * Generalized 2026-07-26 to render the index for any "post"-shaped
+ * collection (schema-registry.ts), not just literally `blog` — urlPrefix
+ * and displayName are what build.ts's per-collection loop now supplies
+ * instead of a hardcoded '/blog/'/'Blog'.
  */
-export function renderBlogIndex(posts: Post[], canonicalUrl: string): RenderedBlogIndex {
+export function renderBlogIndex(
+  posts: Post[],
+  canonicalUrl: string,
+  urlPrefix: string,
+  displayName: string,
+): RenderedBlogIndex {
   const items = posts
     .map((post) => {
       const thumbnail = post.featuredImage
-        ? `<a href="/blog/${post.slug}/" class="blog-index-thumbnail" tabindex="-1" aria-hidden="true"><img src="/blog/${post.slug}/${escapeHtml(post.featuredImage)}" alt="" loading="lazy"></a>`
+        ? `<a href="/${urlPrefix}/${post.slug}/" class="blog-index-thumbnail" tabindex="-1" aria-hidden="true"><img src="/${urlPrefix}/${post.slug}/${escapeHtml(post.featuredImage)}" alt="" loading="lazy"></a>`
         : '';
       const excerpt = post.excerpt ? `<p class="blog-index-excerpt">${escapeHtml(post.excerpt)}</p>` : '';
       return `<li class="blog-index-item">
 ${thumbnail}
 <div>
-<a href="/blog/${post.slug}/">${escapeHtml(post.title)}</a> <time datetime="${escapeHtml(post.date)}">${escapeHtml(post.date)}</time>
+<a href="/${urlPrefix}/${post.slug}/">${escapeHtml(post.title)}</a> <time datetime="${escapeHtml(post.date)}">${escapeHtml(post.date)}</time>
 ${excerpt}
 </div>
 </li>`;
@@ -34,7 +44,7 @@ ${excerpt}
     .join('\n');
 
   const body = `<main class="home" id="main-content">
-<h1>Blog</h1>
+<h1>${escapeHtml(displayName)}</h1>
 <ul>
 ${items}
 </ul>
@@ -44,7 +54,7 @@ ${items}
   const jsonLdScripts = jsonLdContents.map((json) => `<script type="application/ld+json">${json}</script>`);
 
   const html = layout({
-    title: 'Blog',
+    title: displayName,
     body,
     extraStyles: ['/home.css'],
     canonicalUrl,

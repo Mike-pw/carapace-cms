@@ -17,6 +17,8 @@ export function renderPost(
     canonicalUrl: string;
     ogImageUrl: string;
     markdownUrl: string;
+    /** Which post-shaped collection this renders for (schema-registry.ts) — e.g. "blog", "comparisons". Drives related-post and pillar-cluster link targets. */
+    urlPrefix: string;
     /** Caller-computed (site/build.ts calls lib/posts.ts::getRelatedPosts) — this keeps renderPost a genuinely pure function with no filesystem access of its own, which is what makes it safely callable from workers/preview/index.ts too. Omit/empty for a single-draft preview context, where "related posts" isn't a meaningful concept anyway. */
     related?: Post[];
     /** Draft previews only. */
@@ -34,7 +36,7 @@ export function renderPost(
 ${related
   .map(
     (r) =>
-      `<li><a href="/blog/${r.slug}/">${escapeHtml(r.title)}</a> <time datetime="${escapeHtml(r.date)}">${escapeHtml(r.date)}</time></li>`,
+      `<li><a href="/${opts.urlPrefix}/${r.slug}/">${escapeHtml(r.title)}</a> <time datetime="${escapeHtml(r.date)}">${escapeHtml(r.date)}</time></li>`,
   )
   .join('\n')}
 </ul>
@@ -45,7 +47,7 @@ ${related
   // invisible metadata field — otherwise the pillar page built from it
   // (site/build.ts) has no inbound link from anywhere on the site.
   const pillarHtml = post.pillar
-    ? `<p class="post-pillar">Pillar: <a href="/blog/pillar/${escapeHtml(post.pillar)}/">${escapeHtml(post.pillar)}</a></p>`
+    ? `<p class="post-pillar">Pillar: <a href="/${opts.urlPrefix}/pillar/${escapeHtml(post.pillar)}/">${escapeHtml(post.pillar)}</a></p>`
     : '';
 
   const breadcrumbItems: BreadcrumbItem[] = [

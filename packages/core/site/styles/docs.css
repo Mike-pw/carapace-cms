@@ -1,16 +1,19 @@
 /* Was @scope (.docs-layout, .docs-index) — see header.css's own comment
    for why this moved to plain CSS nesting instead. .docs-layout wraps the
    sidebar + the actual page (.docs-page or .docs-reference) + the TOC
-   sidebar as siblings, so all three still need the shared rule below even
+   sidebar as siblings, so all three still need the shared rules below even
    though they're nested inside .docs-layout, not top-level themselves.
-   .docs-index (the plain listing page) has no rails and shares only that
-   one rule. The generic element selectors (h1, a, img, table, etc.) are
-   nested under both roots deliberately, so they stay scoped to docs pages
-   instead of leaking into every page's styling the way an unprefixed
-   `h1 { ... }` would. */
+   .docs-index (the plain listing page) has no rails and shares those same
+   rules — but NOT max-width, fixed separately below: found live
+   (2026-07-26), .docs-index had been sharing .docs-layout's wide 3-rail
+   width even though it's a plain link list with no rails at all, same
+   shape as blog-index/pillar/home — those all use --content-width, the
+   normal reading column, and .docs-index should too. The generic element
+   selectors (h1, a, img, table, etc.) are nested under both roots
+   deliberately, so they stay scoped to docs pages instead of leaking into
+   every page's styling the way an unprefixed `h1 { ... }` would. */
 .docs-layout,
 .docs-index {
-  max-width: var(--wide-content-width);
   margin: 0 auto;
   padding: 2rem 1rem;
 
@@ -72,6 +75,12 @@
   }
 }
 
+/* A plain link list, no rails — same width as every other non-docs-layout
+   page (blog-index, pillar, home), not .docs-layout's wider 3-rail cap. */
+.docs-index {
+  max-width: var(--content-width);
+}
+
 /* Three FIXED tracks: nav rail | content | TOC rail — content is a bare
    var(--content-width), not minmax(0, ...). A shrinking middle track
    sounds nice in theory but breaks the actual goal (home/blog/docs all
@@ -101,8 +110,11 @@
    max-width/centering every non-docs page already uses, rather than
    cramming a narrower, misaligned 3-column attempt into the remaining
    space. Media conditions can't reference custom properties, so this is
-   globals.css's --wide-content-width spelled out as a literal — keep it
-   matched if that value ever changes. */
+   the wide-content-width token's own default (lib/tokens.ts) spelled out
+   as a literal — a real, accepted gotcha now that it's Designer-tunable
+   (2026-07-26): changing it via edit_tokens does NOT move this
+   breakpoint, which needs its own matching manual edit here until/unless
+   this becomes build-time-generated too. */
 @media (max-width: 1320px) {
   .docs-layout {
     display: block;

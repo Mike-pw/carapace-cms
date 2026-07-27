@@ -116,7 +116,7 @@ export function createPreviewHandler(deps: PreviewHandlerDeps) {
         const rendered =
           collection === 'docs'
             ? deps.renderDocsPage(post, renderOpts)
-            : deps.renderPost(post, { ...renderOpts, ogImageUrl: '', markdownUrl: '', related: [] });
+            : deps.renderPost(post, { ...renderOpts, ogImageUrl: '', markdownUrl: '', related: [], urlPrefix: collection });
 
         return new Response(rendered.html, {
           headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' },

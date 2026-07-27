@@ -9,15 +9,30 @@ const { SITE_URL, SITE_NAME, SITE_DESCRIPTION, AI_CRAWLER_USER_AGENTS } = await 
 
 const REFERENCE_PAGE_SLUGS = ['tools', 'style-guide', 'config', 'changelog'];
 
-export function generateSitemap(posts: Post[], docs: Post[] = []): string {
+/**
+ * One registered "post"-shaped collection's worth of entries
+ * (schema-registry.ts) — generalized 2026-07-26 so a new collection
+ * (e.g. `comparisons`) gets a sitemap/llms.txt/RSS entry automatically,
+ * the same way blog always has, rather than needing its own hardcoded
+ * case in every one of these functions.
+ */
+export interface PostGroup {
+  urlPrefix: string;
+  displayName: string;
+  posts: Post[];
+}
+
+export function generateSitemap(postGroups: PostGroup[], docs: Post[] = []): string {
   const urls = [
     `  <url><loc>${SITE_URL}/</loc></url>`,
     `  <url><loc>${SITE_URL}/about/</loc></url>`,
-    `  <url><loc>${SITE_URL}/blog/</loc></url>`,
+    ...postGroups.flatMap((group) => [
+      `  <url><loc>${SITE_URL}/${group.urlPrefix}/</loc></url>`,
+      ...group.posts.map(
+        (p) => `  <url><loc>${SITE_URL}/${group.urlPrefix}/${p.slug}/</loc><lastmod>${escapeHtml(p.date)}</lastmod></url>`,
+      ),
+    ]),
     `  <url><loc>${SITE_URL}/docs/</loc></url>`,
-    ...posts.map(
-      (p) => `  <url><loc>${SITE_URL}/blog/${p.slug}/</loc><lastmod>${escapeHtml(p.date)}</lastmod></url>`,
-    ),
     ...docs.map(
       (d) => `  <url><loc>${SITE_URL}/docs/${d.slug}/</loc><lastmod>${escapeHtml(d.date)}</lastmod></url>`,
     ),
@@ -37,10 +52,14 @@ export function generateRobotsTxt(): string {
   return `User-agent: *\nAllow: /\n\n${aiBlocks}\n\nSitemap: ${SITE_URL}/sitemap.xml\n`;
 }
 
-export function generateLlmsTxt(posts: Post[], docs: Post[] = []): string {
-  const lines = posts
-    .map((p) => `- [${p.title}](${SITE_URL}/blog/${p.slug}/index.md) — ${p.date}`)
-    .join('\n');
+export function generateLlmsTxt(postGroups: PostGroup[], docs: Post[] = []): string {
+  const postSections = postGroups
+    .filter((group) => group.posts.length > 0)
+    .map(
+      (group) =>
+        `\n\n## ${group.displayName}\n\n${group.posts.map((p) => `- [${p.title}](${SITE_URL}/${group.urlPrefix}/${p.slug}/index.md) — ${p.date}`).join('\n')}`,
+    )
+    .join('');
 
   // Docs entries have no markdown sibling (unlike posts) — link the
   // rendered page directly rather than a nonexistent .md file.
@@ -49,16 +68,20 @@ export function generateLlmsTxt(posts: Post[], docs: Post[] = []): string {
       ? `\n\n## Docs\n\n${docs.map((d) => `- [${d.title}](${SITE_URL}/docs/${d.slug}/) — ${d.date}`).join('\n')}`
       : '';
 
-  return `# ${SITE_NAME}\n\n> ${SITE_DESCRIPTION}\n\nMarkdown versions of every post are linked below — fetch those directly rather than parsing the rendered HTML.\n\n## Posts\n\n${lines}${docsSection}\n`;
+  return `# ${SITE_NAME}\n\n> ${SITE_DESCRIPTION}\n\nMarkdown versions of every post are linked below — fetch those directly rather than parsing the rendered HTML.${postSections}${docsSection}\n`;
 }
 
-export function generateRssFeed(posts: Post[]): string {
-  const items = posts
+export function generateRssFeed(postGroups: PostGroup[]): string {
+  const allPosts = postGroups
+    .flatMap((group) => group.posts.map((post) => ({ urlPrefix: group.urlPrefix, post })))
+    .sort((a, b) => (a.post.date < b.post.date ? 1 : -1));
+
+  const items = allPosts
     .map(
-      (p) => `  <item>
+      ({ urlPrefix, post: p }) => `  <item>
     <title>${escapeHtml(p.title)}</title>
-    <link>${SITE_URL}/blog/${p.slug}/</link>
-    <guid>${SITE_URL}/blog/${p.slug}/</guid>
+    <link>${SITE_URL}/${urlPrefix}/${p.slug}/</link>
+    <guid>${SITE_URL}/${urlPrefix}/${p.slug}/</guid>
     <pubDate>${new Date(p.date).toUTCString()}</pubDate>
   </item>`,
     )

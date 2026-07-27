@@ -3,6 +3,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as pagefind from 'pagefind';
 import { getAllPosts, getRelatedPosts } from '../lib/posts.ts';
+import { COLLECTION_SCHEMAS, postShapedCollectionNames } from '../lib/schema-registry.ts';
+import type { PostGroup } from './seo.ts';
 import type { renderHome as RenderHome } from './templates/home.default.ts';
 import type { renderBlogIndex as RenderBlogIndex } from './templates/blog-index.default.ts';
 import type { renderPillarPage as RenderPillarPage } from './templates/pillar.default.ts';
@@ -154,11 +156,22 @@ export async function build(): Promise<void> {
 
   const pageHashes: PathScriptHashes[] = [];
   const usedCacheKeys = new Set<string>();
-  const posts = getAllPosts();
+  // Every registered "post"-shaped collection (schema-registry.ts) — blog
+  // and comparisons today, any future one automatically once registered
+  // there, no changes needed here. `posts` (singular, blog specifically)
+  // stays a real binding below since getRelatedPosts/getPostsByPillar
+  // still default to it and most of the rest of this file (og-image,
+  // markdown sibling, pillar pages) is post-shape-generic already.
+  const postGroups: PostGroup[] = postShapedCollectionNames().map((name) => ({
+    urlPrefix: name,
+    displayName: COLLECTION_SCHEMAS[name].displayName,
+    posts: getAllPosts(name),
+  }));
+  const posts = postGroups.find((g) => g.urlPrefix === 'blog')?.posts ?? [];
   const docs = getAllPosts('docs');
 
   const brokenLinks = checkInternalLinks([
-    { prefix: 'blog', posts },
+    ...postGroups.map((group) => ({ prefix: group.urlPrefix, posts: group.posts })),
     { prefix: 'docs', posts: docs },
   ]);
   if (brokenLinks.length > 0) {
@@ -189,59 +202,67 @@ export async function build(): Promise<void> {
     pageHashes.push({ path: '/', hashes: home.jsonLdContents.map(scriptHash) });
   }
 
-  const blogIndex = renderBlogIndex(posts, `${SITE_URL}/blog/`);
-  write('blog/index.html', blogIndex.html);
-  if (blogIndex.jsonLdContents.length > 0) {
-    pageHashes.push({ path: '/blog/', hashes: blogIndex.jsonLdContents.map(scriptHash) });
-  }
+  for (const group of postGroups) {
+    const { urlPrefix, displayName, posts: groupPosts } = group;
 
-  for (const post of posts) {
-    const distDir = path.join(DIST, 'blog', post.slug);
-    const distUrlPrefix = `/blog/${post.slug}`;
-    const canonicalUrl = `${SITE_URL}${distUrlPrefix}/`;
-
-    const processed = await processPostImages(post.html, {
-      collection: 'blog',
-      slug: post.slug,
-      distDir,
-      distUrlPrefix,
-    });
-    processed.html = processVideoEmbeds(processed.html);
-    for (const key of processed.usedCacheKeys) usedCacheKeys.add(key);
-
-    const ogImage = await generateOgImage(post.title);
-    write(`blog/${post.slug}/og.png`, ogImage);
-
-    const markdown = htmlToMarkdown(post.html, (src) => resolveLocalImageSrc(distDir, src));
-    write(`blog/${post.slug}/index.md`, markdown);
-
-    const rendered = renderPost(
-      { ...post, html: processed.html },
-      {
-        canonicalUrl,
-        ogImageUrl: `${canonicalUrl}og.png`,
-        markdownUrl: `${canonicalUrl}index.md`,
-        related: getRelatedPosts(post.slug),
-      },
-    );
-    write(`blog/${post.slug}/index.html`, rendered.html);
-
-    if (rendered.jsonLdContents.length > 0) {
-      pageHashes.push({ path: `${distUrlPrefix}/`, hashes: rendered.jsonLdContents.map(scriptHash) });
+    const index = renderBlogIndex(groupPosts, `${SITE_URL}/${urlPrefix}/`, urlPrefix, displayName);
+    write(`${urlPrefix}/index.html`, index.html);
+    if (index.jsonLdContents.length > 0) {
+      pageHashes.push({ path: `/${urlPrefix}/`, hashes: index.jsonLdContents.map(scriptHash) });
     }
-  }
 
-  // Pillar cluster pages (spec §10 item 11, done-criterion: "a pillar page
-  // lists its cluster via query"). Filters the already-loaded `posts`
-  // array directly rather than calling getPostsByPillar/getAllPillars
-  // (both correct, but each re-reads and re-sanitizes the whole
-  // collection from disk — real cost this build already paid once above).
-  const pillars = [...new Set(posts.map((p) => p.pillar).filter((p): p is string => !!p))].sort();
-  for (const pillar of pillars) {
-    const pillarPosts = posts.filter((p) => p.pillar === pillar);
-    const distUrlPrefix = `/blog/pillar/${pillar}`;
-    const canonicalUrl = `${SITE_URL}${distUrlPrefix}/`;
-    write(`blog/pillar/${pillar}/index.html`, renderPillarPage(pillar, pillarPosts, canonicalUrl).html);
+    for (const post of groupPosts) {
+      const distDir = path.join(DIST, urlPrefix, post.slug);
+      const distUrlPrefix = `/${urlPrefix}/${post.slug}`;
+      const canonicalUrl = `${SITE_URL}${distUrlPrefix}/`;
+
+      const processed = await processPostImages(post.html, {
+        collection: urlPrefix,
+        slug: post.slug,
+        distDir,
+        distUrlPrefix,
+      });
+      processed.html = processVideoEmbeds(processed.html);
+      for (const key of processed.usedCacheKeys) usedCacheKeys.add(key);
+
+      const ogImage = await generateOgImage(post.title);
+      write(`${urlPrefix}/${post.slug}/og.png`, ogImage);
+
+      const markdown = htmlToMarkdown(post.html, (src) => resolveLocalImageSrc(distDir, src));
+      write(`${urlPrefix}/${post.slug}/index.md`, markdown);
+
+      const rendered = renderPost(
+        { ...post, html: processed.html },
+        {
+          canonicalUrl,
+          ogImageUrl: `${canonicalUrl}og.png`,
+          markdownUrl: `${canonicalUrl}index.md`,
+          related: getRelatedPosts(post.slug, 3, urlPrefix),
+          urlPrefix,
+        },
+      );
+      write(`${urlPrefix}/${post.slug}/index.html`, rendered.html);
+
+      if (rendered.jsonLdContents.length > 0) {
+        pageHashes.push({ path: `${distUrlPrefix}/`, hashes: rendered.jsonLdContents.map(scriptHash) });
+      }
+    }
+
+    // Pillar cluster pages (spec §10 item 11, done-criterion: "a pillar page
+    // lists its cluster via query"). Filters the already-loaded posts array
+    // directly rather than calling getPostsByPillar/getAllPillars (both
+    // correct, but each re-reads and re-sanitizes the whole collection from
+    // disk — real cost this build already paid once above).
+    const pillars = [...new Set(groupPosts.map((p) => p.pillar).filter((p): p is string => !!p))].sort();
+    for (const pillar of pillars) {
+      const pillarPosts = groupPosts.filter((p) => p.pillar === pillar);
+      const distUrlPrefix = `/${urlPrefix}/pillar/${pillar}`;
+      const canonicalUrl = `${SITE_URL}${distUrlPrefix}/`;
+      write(
+        `${urlPrefix}/pillar/${pillar}/index.html`,
+        renderPillarPage(pillar, pillarPosts, canonicalUrl, urlPrefix, displayName).html,
+      );
+    }
   }
 
   // Human-authored docs entries — same collection-generic content-ops
@@ -313,10 +334,10 @@ export async function build(): Promise<void> {
 
   write('404.html', renderNotFound());
 
-  write('sitemap.xml', generateSitemap(posts, docs));
+  write('sitemap.xml', generateSitemap(postGroups, docs));
   write('robots.txt', generateRobotsTxt());
-  write('llms.txt', generateLlmsTxt(posts, docs));
-  write('rss.xml', generateRssFeed(posts));
+  write('llms.txt', generateLlmsTxt(postGroups, docs));
+  write('rss.xml', generateRssFeed(postGroups));
   const cssFiles = fs.readdirSync(STYLES_DIR).filter((f) => f.endsWith('.css'));
   write('_headers', buildHeadersFile([scriptHash(SPECULATION_RULES_CONTENT)], pageHashes, cssFiles));
 
@@ -344,7 +365,8 @@ export async function build(): Promise<void> {
   // genuinely unused for the configured window, not just unwritten-to.
   await pruneImageCache(usedCacheKeys);
 
-  console.log(`Built ${posts.length} post(s) and ${docs.length} docs page(s) to dist/`);
+  const postGroupSummary = postGroups.map((g) => `${g.posts.length} ${g.urlPrefix}`).join(', ');
+  console.log(`Built ${postGroupSummary} and ${docs.length} docs page(s) to dist/`);
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {

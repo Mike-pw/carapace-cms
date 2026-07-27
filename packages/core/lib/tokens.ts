@@ -33,13 +33,14 @@ import { ContentValidationError } from './content-validation.ts';
 export type ColorTokenName =
   | 'color-bg'
   | 'color-text'
+  | 'color-heading'
   | 'color-accent'
   | 'callout-info'
   | 'callout-warning'
   | 'callout-danger'
   | 'callout-success';
 
-export type LengthTokenName = 'content-width' | 'gap-sm' | 'gap-md' | 'gap-lg';
+export type LengthTokenName = 'content-width' | 'wide-content-width' | 'gap-sm' | 'gap-md' | 'gap-lg';
 
 export interface TokenSet {
   colors: Record<ColorTokenName, { light: string; dark: string }>;
@@ -56,6 +57,12 @@ export const DEFAULT_TOKENS: TokenSet = {
   colors: {
     'color-bg': { light: '#ffffff', dark: '#111214' },
     'color-text': { light: '#1a1a1a', dark: '#eaeaea' },
+    // One shade apart from color-text on the same scale, not a separate
+    // palette — real spec from Mike (2026-07-26): headings sit one step
+    // darker (light mode) / one step brighter (dark mode) than body copy,
+    // "900" vs. color-text's "800". True black/white are the natural "900"
+    // endpoint of that scale.
+    'color-heading': { light: '#000000', dark: '#ffffff' },
     // #3355ff (the light-mode value) is only 3.47:1 against the dark
     // background — fails WCAG AA's 4.5:1 minimum for normal text.
     // #7c9aff is the same color already vetted for --callout-info's own
@@ -69,6 +76,15 @@ export const DEFAULT_TOKENS: TokenSet = {
   },
   lengths: {
     'content-width': '42.5rem',
+    // The docs 3-rail layout's own max-width (280px nav rail + 2.5rem gap +
+    // content-width + 2.5rem gap + 280px TOC rail) and the site header's
+    // width cap — made a real Designer-tunable token 2026-07-26 (previously
+    // hardcoded in globals.css); real, accepted gotcha: docs.css's own
+    // responsive breakpoint media query has to match this value as a
+    // literal (CSS media conditions can't reference custom properties), so
+    // changing this via edit_tokens needs a matching manual edit there too
+    // — see that file's own comment.
+    'wide-content-width': '1320px',
     // Backs the gap="sm"/"md"/"lg" prop on the stack/cluster/scroller
     // layout primitives (lib/sanitize.ts) — an author picks a size from
     // that fixed enumerated menu, a Designer tunes what each size

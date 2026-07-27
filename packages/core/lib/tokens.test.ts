@@ -139,4 +139,38 @@ describe('tokensToCss', () => {
     assert.match(css, /--color-accent: #ff0000;/);
     assert.match(css, /--color-accent: #ff8888;/);
   });
+
+  it('generates color-heading and wide-content-width, distinct from color-text/content-width', () => {
+    const css = tokensToCss(DEFAULT_TOKENS);
+    assert.match(css, /--color-heading: #000000;/);
+    assert.match(css, /--color-text: #1a1a1a;/);
+    assert.match(css, /--wide-content-width: 1320px;/);
+  });
+});
+
+describe('color-heading / wide-content-width tokens (2026-07-26)', () => {
+  it('are real, editable tokens — accepted by assertValidTokenUpdate, present in the name registries', () => {
+    assert.doesNotThrow(() =>
+      assertValidTokenUpdate({
+        colors: { 'color-heading': { light: '#111111', dark: '#f5f5f5' } },
+        lengths: { 'wide-content-width': '1200px' },
+      }),
+    );
+  });
+
+  it('color-heading is one shade apart from color-text on the same scale, not identical', () => {
+    assert.notEqual(DEFAULT_TOKENS.colors['color-heading'].light, DEFAULT_TOKENS.colors['color-text'].light);
+    assert.notEqual(DEFAULT_TOKENS.colors['color-heading'].dark, DEFAULT_TOKENS.colors['color-text'].dark);
+  });
+
+  it('resolveTokens overlays an override for either new token independently of the rest', () => {
+    const resolved = resolveTokens({
+      colors: { 'color-heading': { light: '#222222' } },
+      lengths: { 'wide-content-width': '1100px' },
+    });
+    assert.equal(resolved.colors['color-heading'].light, '#222222');
+    assert.equal(resolved.colors['color-heading'].dark, DEFAULT_TOKENS.colors['color-heading'].dark);
+    assert.equal(resolved.lengths['wide-content-width'], '1100px');
+    assert.equal(resolved.lengths['content-width'], DEFAULT_TOKENS.lengths['content-width']);
+  });
 });

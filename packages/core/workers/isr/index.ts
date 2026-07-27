@@ -178,7 +178,7 @@ export function createIsrHandler(deps: IsrHandlerDeps) {
         const rendered =
           collection === 'docs'
             ? deps.renderDocsPage(post, renderOpts)
-            : deps.renderPost(post, { ...renderOpts, ogImageUrl: '', markdownUrl: '', related: [] });
+            : deps.renderPost(post, { ...renderOpts, ogImageUrl: '', markdownUrl: '', related: [], urlPrefix: collection });
 
         const ttl = Number(env.ISR_CACHE_TTL_SECONDS ?? 3600);
         const response = new Response(rendered.html, {

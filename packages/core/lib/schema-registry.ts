@@ -30,10 +30,27 @@ export interface FieldSchema {
 
 export interface CollectionSchema {
   fields: FieldSchema[];
+  /**
+   * "post" (blog-shaped: flat list, own index page, optional pillar
+   * clustering, no sidebar/TOC) or "docs" (sidebar nav, right-hand TOC,
+   * versioning, prev/next). Real, deliberate two-shape split rather than
+   * a full per-collection layout-toggle system: everything Mike actually
+   * asked for so far (a `comparisons` collection at 2026-07-26) is
+   * "prose in the existing component vocabulary, just a different URL
+   * prefix" — genuinely post-shaped, not something needing its own
+   * sidebar/TOC combination. Toggling those independently per collection
+   * is real future work (ROADMAP.md), not attempted here until a real
+   * collection actually needs a shape neither of these two covers.
+   */
+  shape: 'post' | 'docs';
+  /** Plural, capitalized — index page heading/title and pillar-cluster page headings. */
+  displayName: string;
 }
 
 export const COLLECTION_SCHEMAS: Record<string, CollectionSchema> = {
   blog: {
+    shape: 'post',
+    displayName: 'Blog',
     fields: [
       // No default — pillar is an editorial decision (which cluster this
       // post belongs to), not something to guess at.
@@ -42,6 +59,8 @@ export const COLLECTION_SCHEMAS: Record<string, CollectionSchema> = {
     ],
   },
   docs: {
+    shape: 'docs',
+    displayName: 'Docs',
     fields: [
       { name: 'docs_version', default: () => packageJson.version },
       // order/section drive sidebar nav and next/previous — no default,
@@ -51,7 +70,19 @@ export const COLLECTION_SCHEMAS: Record<string, CollectionSchema> = {
       { name: 'section' },
     ],
   },
+  comparisons: {
+    shape: 'post',
+    displayName: 'Comparisons',
+    fields: [{ name: 'pillar' }, { name: 'source', default: () => 'ai-drafted' }],
+  },
 };
+
+/** Every registered "post"-shaped collection's name — what build.ts's generalized rendering loop iterates over. */
+export function postShapedCollectionNames(): string[] {
+  return Object.entries(COLLECTION_SCHEMAS)
+    .filter(([, schema]) => schema.shape === 'post')
+    .map(([name]) => name);
+}
 
 /**
  * Fills in server-side defaults for any schema field not already present

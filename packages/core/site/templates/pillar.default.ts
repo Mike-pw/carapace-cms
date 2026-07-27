@@ -11,16 +11,22 @@ import { layout } from './layout.default.ts';
  * and the docs index aren't: a pure list of links to pages that are
  * already individually indexed has nothing unique to search.
  */
-export function renderPillarPage(pillar: string, posts: Post[], canonicalUrl: string): { html: string } {
+export function renderPillarPage(
+  pillar: string,
+  posts: Post[],
+  canonicalUrl: string,
+  urlPrefix: string,
+  displayName: string,
+): { html: string } {
   const items = posts
     .map(
       (post) =>
-        `<li><a href="/blog/${post.slug}/">${escapeHtml(post.title)}</a> <time datetime="${escapeHtml(post.date)}">${escapeHtml(post.date)}</time></li>`,
+        `<li><a href="/${urlPrefix}/${post.slug}/">${escapeHtml(post.title)}</a> <time datetime="${escapeHtml(post.date)}">${escapeHtml(post.date)}</time></li>`,
     )
     .join('\n');
 
   const body = `<main class="home" id="main-content">
-<p><a href="/">&larr; All posts</a></p>
+<p><a href="/${urlPrefix}/">&larr; All ${escapeHtml(displayName.toLowerCase())}</a></p>
 <h1>${escapeHtml(pillar)}</h1>
 <ul>
 ${items}
