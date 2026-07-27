@@ -111,13 +111,20 @@ export function buildStyleGuideReference(): string {
 export interface ConfigVar {
   name: string;
   description: string;
-  defaultValue: string;
 }
 
 /**
  * .env.example is already one comment block per variable, kept current by
  * hand as the real source of truth for what's configurable — parsed here
  * rather than hand-duplicated into a second reference document.
+ *
+ * No Default column (removed 2026-07-27): most variables here have no
+ * literal value written in .env.example at all — their real default lives
+ * in application code and is only described in prose — so a column derived
+ * solely from the file's own on-disk value showed "(unset)" for nearly
+ * every row, conveying nothing. The prose description is the actual
+ * source of truth for defaults; duplicating it into a second column just
+ * ate space this page needed for the description itself.
  */
 export function parseEnvExample(filePath = path.join(process.cwd(), '.env.example')): ConfigVar[] {
   const content = fs.readFileSync(filePath, 'utf8');
@@ -130,12 +137,11 @@ export function parseEnvExample(filePath = path.join(process.cwd(), '.env.exampl
     if (!varLine) continue;
     const eq = varLine.indexOf('=');
     const name = varLine.slice(0, eq);
-    const defaultValue = varLine.slice(eq + 1);
     const description = lines
       .filter((l) => l.startsWith('#'))
       .map((l) => l.replace(/^#\s?/, ''))
       .join(' ');
-    vars.push({ name, description, defaultValue });
+    vars.push({ name, description });
   }
 
   return vars;
@@ -143,14 +149,11 @@ export function parseEnvExample(filePath = path.join(process.cwd(), '.env.exampl
 
 export function buildConfigReference(): string {
   const rows = parseEnvExample()
-    .map(
-      (v) =>
-        `<tr><td><code>${escapeHtml(v.name)}</code></td><td>${escapeHtml(v.description)}</td><td><code>${escapeHtml(v.defaultValue || '(unset)')}</code></td></tr>`,
-    )
+    .map((v) => `<tr><td><code>${escapeHtml(v.name)}</code></td><td>${escapeHtml(v.description)}</td></tr>`)
     .join('\n');
 
   return `<table>
-<thead><tr><th scope="col">Variable</th><th scope="col">Description</th><th scope="col">Default</th></tr></thead>
+<thead><tr><th scope="col">Variable</th><th scope="col">Description</th></tr></thead>
 <tbody>
 ${rows}
 </tbody>
@@ -170,8 +173,34 @@ export interface ChangelogEntry {
  * data, not HTML — buildChangelog() (below) renders it for the site page;
  * mcp-server/resources.ts reuses this same function directly for the live
  * MCP resource, so both consumers read one source, never two.
+ *
+ * Deepens a shallow checkout first — real bug found live (2026-07-27):
+ * Cloudflare Pages' build checkout fetches only the single deployed
+ * commit (confirmed directly against a real build log: "Cloning
+ * repository..." followed immediately by "HEAD is now at <sha>", no
+ * intermediate history at all), so `git log -n limit` on an
+ * unmodified checkout returns exactly one entry regardless of `limit` —
+ * not a parsing/formatting bug, a genuine lack of local history to read.
+ * `.git/shallow`'s presence is git's own marker for exactly this state;
+ * `git fetch --deepen` pulls in enough additional history to satisfy a
+ * real request, using whatever `origin` the checkout already has
+ * configured (present even in a shallow clone).
  */
+function ensureEnoughHistory(limit: number): void {
+  const gitDir = execFileSync('git', ['rev-parse', '--git-dir'], { encoding: 'utf8', cwd: process.cwd() }).trim();
+  if (!fs.existsSync(path.join(process.cwd(), gitDir, 'shallow'))) return; // already a full clone, nothing to do
+  try {
+    execFileSync('git', ['fetch', '--deepen', String(limit)], { cwd: process.cwd(), stdio: 'ignore' });
+  } catch {
+    // Best-effort: a fetch failure (no network, no remote, read-only
+    // checkout) just means this stays at whatever history is already
+    // locally available — same graceful-degradation posture as every
+    // other optional enhancement in this build, not a hard failure.
+  }
+}
+
 export function getChangelogEntries(limit = 200): ChangelogEntry[] {
+  ensureEnoughHistory(limit);
   const output = execFileSync(
     'git',
     ['log', '--pretty=format:%h|%ad|%s', '--date=short', '-n', String(limit)],
@@ -201,15 +230,15 @@ ${items}
 }
 
 export function renderToolReferencePage(canonicalUrl: string, nav: DocsNavSection[]): ReferencePage {
-  return wrapReferencePage('MCP Tool Reference', buildToolReference(), canonicalUrl, nav, 'reference/tools');
+  return wrapReferencePage('MCP Tool List', buildToolReference(), canonicalUrl, nav, 'reference/tools');
 }
 
 export function renderStyleGuideReferencePage(canonicalUrl: string, nav: DocsNavSection[]): ReferencePage {
-  return wrapReferencePage('Style Guide Reference', buildStyleGuideReference(), canonicalUrl, nav, 'reference/style-guide');
+  return wrapReferencePage('Style Guide', buildStyleGuideReference(), canonicalUrl, nav, 'reference/style-guide');
 }
 
 export function renderConfigReferencePage(canonicalUrl: string, nav: DocsNavSection[]): ReferencePage {
-  return wrapReferencePage('Configuration Reference', buildConfigReference(), canonicalUrl, nav, 'reference/config');
+  return wrapReferencePage('Configuration', buildConfigReference(), canonicalUrl, nav, 'reference/config');
 }
 
 export function renderChangelogPage(canonicalUrl: string, nav: DocsNavSection[]): ReferencePage {

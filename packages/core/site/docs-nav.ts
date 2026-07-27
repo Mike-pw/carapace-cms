@@ -29,9 +29,9 @@ export const UNSECTIONED_LABEL = 'General';
  * copying it again).
  */
 export const REFERENCE_PAGES: DocsNavItem[] = [
-  { slug: 'reference/tools', title: 'MCP Tool Reference' },
-  { slug: 'reference/style-guide', title: 'Style Guide Reference' },
-  { slug: 'reference/config', title: 'Configuration Reference' },
+  { slug: 'reference/tools', title: 'MCP Tool List' },
+  { slug: 'reference/style-guide', title: 'Style Guide' },
+  { slug: 'reference/config', title: 'Configuration' },
   { slug: 'reference/changelog', title: 'Changelog' },
 ];
 

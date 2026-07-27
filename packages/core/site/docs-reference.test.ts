@@ -3,12 +3,14 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
+import { execFileSync } from 'node:child_process';
 import { toolDefs } from '../mcp-server/tools.ts';
 import {
   buildToolReference,
   buildStyleGuideReference,
   buildConfigReference,
   buildChangelog,
+  getChangelogEntries,
   parseEnvExample,
 } from './docs-reference.ts';
 
@@ -53,9 +55,8 @@ BAZ=default-value
     assert.equal(vars.length, 2);
     assert.equal(vars[0].name, 'FOO_BAR');
     assert.equal(vars[0].description, 'First line of description. Second line.');
-    assert.equal(vars[0].defaultValue, '');
     assert.equal(vars[1].name, 'BAZ');
-    assert.equal(vars[1].defaultValue, 'default-value');
+    assert.equal(vars[1].description, 'One-liner.');
 
     fs.rmSync(dir, { recursive: true, force: true });
   });
@@ -85,5 +86,41 @@ describe('buildChangelog', () => {
     const items = html.match(/<li>/g) ?? [];
     assert.ok(items.length > 0);
     assert.ok(items.length <= 5);
+  });
+});
+
+describe('getChangelogEntries — deepens a shallow checkout first (2026-07-27)', () => {
+  it('a shallow --depth=1 clone only sees 1 entry before deepening, more than 1 after', () => {
+    const repoRoot = execFileSync('git', ['rev-parse', '--show-toplevel'], { encoding: 'utf8' }).trim();
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'carapace-shallow-test-'));
+    try {
+      // --no-local forces git to actually respect --depth — a plain local
+      // filesystem clone otherwise silently ignores it and hardlinks the
+      // full history in some git versions/configs, which would make this
+      // fixture not actually reproduce the shallow-checkout scenario being
+      // tested here.
+      execFileSync('git', ['clone', '--no-local', '--depth', '1', repoRoot, dir], { stdio: 'ignore' });
+      assert.ok(fs.existsSync(path.join(dir, '.git', 'shallow')), 'test setup: expected a real shallow clone');
+
+      const cwdBefore = process.cwd();
+      process.chdir(dir);
+      try {
+        const shallowLog = execFileSync('git', ['log', '--oneline', '-n', '5'], { encoding: 'utf8' }).trim().split('\n');
+        assert.equal(shallowLog.length, 1, 'test setup: a fresh --depth=1 clone should only see 1 commit');
+
+        const entries = getChangelogEntries(5);
+        assert.ok(entries.length > 1, 'expected ensureEnoughHistory to deepen the shallow clone past 1 entry');
+      } finally {
+        process.chdir(cwdBefore);
+      }
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('a normal (non-shallow) checkout is left alone — no .git/shallow marker created', () => {
+    assert.ok(!fs.existsSync(path.join(process.cwd(), '.git', 'shallow')), 'this checkout should already be a full clone');
+    getChangelogEntries(5);
+    assert.ok(!fs.existsSync(path.join(process.cwd(), '.git', 'shallow')), 'should still not be shallow after calling getChangelogEntries');
   });
 });
