@@ -12,7 +12,7 @@ import { describeComponents } from '../../lib/components.ts';
  * bundles into this Worker exactly as cleanly as the describe_components
  * tool handler that already calls it. Deliberately just this one resource,
  * not full parity with every local resource (style-guide/tools/config/
- * changelog) — those weren't the gap Mike named, and config/changelog
+ * changelog) — those weren't the named gap, and config/changelog
  * read local files via site/docs-reference.ts in ways that don't apply to
  * a Worker the same way; scope this to the actual named gap, not
  * speculative completeness.

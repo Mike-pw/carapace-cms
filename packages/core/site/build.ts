@@ -34,7 +34,7 @@ import { SPECULATION_RULES_CONTENT } from './speculation-rules.ts';
 import { loadAdopterConfig, resolveOverridableModule, resolveOverridableDir, resolveOverridableFile } from './resolve-override.ts';
 import { configureSiteInfo } from './site-info.ts';
 import { configureNav } from './nav-info.ts';
-import { readNav } from '../lib/content-ops.ts';
+import { readNav, readCollections } from '../lib/content-ops.ts';
 
 const { SITE_URL, SITE_NAME, SITE_DESCRIPTION } = await loadAdopterConfig();
 // layout.default.ts and structured-data.ts read site name/description/url
@@ -162,11 +162,25 @@ export async function build(): Promise<void> {
   // stays a real binding below since getRelatedPosts/getPostsByPillar
   // still default to it and most of the rest of this file (og-image,
   // markdown sibling, pillar pages) is post-shape-generic already.
-  const postGroups: PostGroup[] = postShapedCollectionNames().map((name) => ({
-    urlPrefix: name,
-    displayName: COLLECTION_SCHEMAS[name].displayName,
-    posts: getAllPosts(name),
-  }));
+  //
+  // Merged with user-registered dynamic collections (lib/collections.ts,
+  // 2026-07-27) — the answer to "can an adopter add a new page type at a
+  // new path without a developer": a Writer/Designer calls edit_collections
+  // once, and it gets a real route here with zero code changes, same
+  // generic create_entry/edit_entry tools blog/comparisons already use.
+  const dynamicCollections = readCollections().collections;
+  const postGroups: PostGroup[] = [
+    ...postShapedCollectionNames().map((name) => ({
+      urlPrefix: name,
+      displayName: COLLECTION_SCHEMAS[name].displayName,
+      posts: getAllPosts(name),
+    })),
+    ...dynamicCollections.map((dc) => ({
+      urlPrefix: dc.name,
+      displayName: dc.displayName,
+      posts: getAllPosts(dc.name),
+    })),
+  ];
   const posts = postGroups.find((g) => g.urlPrefix === 'blog')?.posts ?? [];
   const docs = getAllPosts('docs');
 

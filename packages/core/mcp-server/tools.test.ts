@@ -3,9 +3,9 @@ import assert from 'node:assert/strict';
 import { toolDefs, deprecatedAliasDefs } from './tools.ts';
 
 describe('deprecatedAliasDefs', () => {
-  it('generates exactly the five pre-rename local names (this server has no restore_post to alias — that tool is remote-only)', () => {
+  it('generates exactly the six pre-rename local names (this server has no restore_post to alias — that tool is remote-only)', () => {
     const names = deprecatedAliasDefs.map((d) => d.name).sort();
-    assert.deepEqual(names, ['create_post', 'delete_post', 'edit_post', 'list_posts', 'read_post']);
+    assert.deepEqual(names, ['create_branch', 'create_post', 'delete_post', 'edit_post', 'list_posts', 'read_post']);
   });
 
   it('each alias delegates to the exact same handler as its renamed target', () => {
@@ -16,6 +16,7 @@ describe('deprecatedAliasDefs', () => {
       create_post: 'create_entry',
       edit_post: 'edit_entry',
       delete_post: 'delete_entry',
+      create_branch: 'create_draft',
     };
     for (const alias of deprecatedAliasDefs) {
       const target = byName[renameMap[alias.name]];

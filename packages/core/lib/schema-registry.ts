@@ -5,6 +5,7 @@ import packageJson from '../package.json' with { type: 'json' };
 import type { EntryMetadata } from './posts.ts';
 import { COLOR_TOKEN_NAMES, LENGTH_TOKEN_NAMES } from './tokens.ts';
 import { DEFAULT_NAV } from './nav.ts';
+import { DEFAULT_COLLECTIONS, type DynamicCollection } from './collections.ts';
 
 /**
  * Per-collection metadata schema — extra allowed fields beyond the base
@@ -34,7 +35,7 @@ export interface CollectionSchema {
    * "post" (blog-shaped: flat list, own index page, optional pillar
    * clustering, no sidebar/TOC) or "docs" (sidebar nav, right-hand TOC,
    * versioning, prev/next). Real, deliberate two-shape split rather than
-   * a full per-collection layout-toggle system: everything Mike actually
+   * a full per-collection layout-toggle system: everything actually
    * asked for so far (a `comparisons` collection at 2026-07-26) is
    * "prose in the existing component vocabulary, just a different URL
    * prefix" — genuinely post-shaped, not something needing its own
@@ -113,6 +114,8 @@ export interface CollectionDescription {
   lengthTokens?: string[];
   /** nav singleton only — the default shape (items/cta), a worked example before calling edit_nav. read_nav is what returns the live, currently-stored value. */
   navShape?: { items: { label: string; href: string }[]; cta: { label: string; href: string } };
+  /** collections singleton only — a worked example before calling edit_collections. read_collections returns the live, currently-registered list. */
+  collectionsShape?: { collections: { name: string; displayName: string }[] };
 }
 
 /**
@@ -125,8 +128,15 @@ export interface CollectionDescription {
  * actually accept. Field defaults are called here (not just noted as
  * "has one") so a caller sees the real value a create-time default would
  * produce, e.g. docs_version's real current package version.
+ *
+ * `dynamicCollections` (lib/collections.ts, 2026-07-27) is passed in, not
+ * read here — this file stays pure/sync (no git, no filesystem, no HTTP),
+ * so each caller (mcp-server/tools.ts, workers/mcp-remote/tools.ts) reads
+ * its own live collections.json first and supplies the result, same
+ * reasoning DEFAULT_NAV above is a code default rather than the live
+ * stored value (read_nav/read_collections are what return that).
  */
-export function describeCollections(): Record<string, CollectionDescription> {
+export function describeCollections(dynamicCollections: DynamicCollection[] = []): Record<string, CollectionDescription> {
   const entries: Record<string, CollectionDescription> = {};
   for (const [name, schema] of Object.entries(COLLECTION_SCHEMAS)) {
     entries[name] = {
@@ -138,7 +148,11 @@ export function describeCollections(): Record<string, CollectionDescription> {
       })),
     };
   }
+  for (const dc of dynamicCollections) {
+    entries[dc.name] = { kind: 'entries', baseFields: ['title', 'date', 'excerpt', 'featuredImage'], extraFields: [] };
+  }
   entries.tokens = { kind: 'singleton', colorTokens: COLOR_TOKEN_NAMES, lengthTokens: LENGTH_TOKEN_NAMES };
   entries.nav = { kind: 'singleton', navShape: DEFAULT_NAV };
+  entries.collections = { kind: 'singleton', collectionsShape: DEFAULT_COLLECTIONS };
   return entries;
 }

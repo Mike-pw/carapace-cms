@@ -167,44 +167,41 @@ export interface ChangelogEntry {
 }
 
 /**
- * git log, not a hand-maintained CHANGELOG.md — this repo doesn't use
- * conventional commits and won't adopt them retroactively, so this is a
- * flat reverse-chronological list, not a categorized changelog. Structured
- * data, not HTML — buildChangelog() (below) renders it for the site page;
- * mcp-server/resources.ts reuses this same function directly for the live
- * MCP resource, so both consumers read one source, never two.
+ * Reads carapace-cms's OWN real commit history — real correction,
+ * 2026-07-27: this used to run `git log` against `process.cwd()`, which
+ * at an adopter's build time is *their* site repo, not this package's.
+ * That's a genuinely different, much sparser history (confirmed live:
+ * an adopter's own repo might have a handful of dependency-bump/config
+ * commits total), and confirmed wrong directly against the real intent —
+ * always "what changed in the engine this site runs on," not "what
+ * changed in this one site's own repo."
  *
- * Deepens a shallow checkout first — real bug found live (2026-07-27):
- * Cloudflare Pages' build checkout fetches only the single deployed
- * commit (confirmed directly against a real build log: "Cloning
- * repository..." followed immediately by "HEAD is now at <sha>", no
- * intermediate history at all), so `git log -n limit` on an
- * unmodified checkout returns exactly one entry regardless of `limit` —
- * not a parsing/formatting bug, a genuine lack of local history to read.
- * `.git/shallow`'s presence is git's own marker for exactly this state;
- * `git fetch --deepen` pulls in enough additional history to satisfy a
- * real request, using whatever `origin` the checkout already has
- * configured (present even in a shallow clone).
+ * scripts/generate-changelog.ts bakes this package's own git log (scoped
+ * to `packages/core` specifically, not the whole monorepo) into
+ * dist/CHANGELOG.json at build/publish time — so every published version
+ * carries its own history up to that point, with zero git access needed
+ * at an adopter's build (an installed npm package has no .git directory
+ * at all). Falls back to a live `git log` only when that bundled file
+ * doesn't exist yet — local core-repo dev/testing, before a build has
+ * run — never at a real adopter's build, where the bundled file is
+ * always present.
  */
-function ensureEnoughHistory(limit: number): void {
-  const gitDir = execFileSync('git', ['rev-parse', '--git-dir'], { encoding: 'utf8', cwd: process.cwd() }).trim();
-  if (!fs.existsSync(path.join(process.cwd(), gitDir, 'shallow'))) return; // already a full clone, nothing to do
-  try {
-    execFileSync('git', ['fetch', '--deepen', String(limit)], { cwd: process.cwd(), stdio: 'ignore' });
-  } catch {
-    // Best-effort: a fetch failure (no network, no remote, read-only
-    // checkout) just means this stays at whatever history is already
-    // locally available — same graceful-degradation posture as every
-    // other optional enhancement in this build, not a hard failure.
-  }
-}
+const BUNDLED_CHANGELOG_PATH = path.join(import.meta.dirname, '..', 'CHANGELOG.json');
 
 export function getChangelogEntries(limit = 200): ChangelogEntry[] {
-  ensureEnoughHistory(limit);
+  if (fs.existsSync(BUNDLED_CHANGELOG_PATH)) {
+    const entries = JSON.parse(fs.readFileSync(BUNDLED_CHANGELOG_PATH, 'utf8')) as ChangelogEntry[];
+    return entries.slice(0, limit);
+  }
+
+  // Local core-repo dev/testing fallback only — see this function's own
+  // comment. Scoped to `packages/core`'s own path (`-- .` run from this
+  // package's directory), not the whole monorepo, matching exactly what
+  // generate-changelog.ts bakes in for real.
   const output = execFileSync(
     'git',
-    ['log', '--pretty=format:%h|%ad|%s', '--date=short', '-n', String(limit)],
-    { encoding: 'utf8', cwd: process.cwd() },
+    ['log', '--pretty=format:%h|%ad|%s', '--date=short', '-n', String(limit), '--', '.'],
+    { encoding: 'utf8', cwd: path.join(import.meta.dirname, '..') },
   );
 
   return output

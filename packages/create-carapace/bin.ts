@@ -186,8 +186,8 @@ async function promptMasked(question: string): Promise<string> {
  * as of a real redesign 2026-07-23. Earlier versions asked for a classic
  * PAT, then an OAuth Device Flow grant — both technically worked, but
  * both meant asking a developer audience to authorize a brand-new,
- * single-developer-authored app ("Carapace Installer by Mike Noel," not
- * an established name) for broad `public_repo` scope: read/write on
+ * single-developer-authored app (a brand-new "Carapace Installer" app,
+ * not an established name) for broad `public_repo` scope: read/write on
  * every public repo the account can touch, plus organization visibility.
  * That's a real, valid thing for a security-conscious developer to be
  * suspicious of — it's structurally the same consent-screen shape a

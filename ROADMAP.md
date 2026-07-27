@@ -48,7 +48,7 @@ all pushed to `main` and typechecked/tested (280+ tests passing) as it went:
 Nothing queued right now — the previous list is fully shipped. Next candidates
 live in Mid-term below; pull one up here once it's actually being scoped/built.
 
-## Mid-term — real design decisions, scope with Mike before building
+## Mid-term — real design decisions, scope with the site owner before building
 
 - **`pillar` → `category` rename.** Marketing has settled on the term. Real
   complication: every published post has a literal `"pillar"` key in its

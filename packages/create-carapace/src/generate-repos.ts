@@ -9,8 +9,8 @@ import { execFileSync } from 'node:child_process';
  * Real problem with both: that endpoint needs `public_repo` scope, which
  * grants read/write on *every* public repo the account can touch, plus
  * organization-level visibility — asked for by a brand-new, single-
- * developer-authored app ("Carapace Installer by Mike Noel", not a
- * trusted household name), to a CLI audience of developers who are
+ * developer-authored app (a "Carapace Installer" app, not a trusted
+ * household name), to a CLI audience of developers who are
  * correctly trained to be suspicious of exactly that kind of consent
  * screen. The credential was only ever needed for one moment (creating
  * two repos) and never for anything ongoing — MCP's actual scoped write

@@ -40,7 +40,13 @@ export type ColorTokenName =
   | 'callout-danger'
   | 'callout-success';
 
-export type LengthTokenName = 'content-width' | 'wide-content-width' | 'gap-sm' | 'gap-md' | 'gap-lg';
+export type LengthTokenName =
+  | 'content-width'
+  | 'wide-content-width'
+  | 'gap-sm'
+  | 'gap-md'
+  | 'gap-lg'
+  | 'heading-line-height-offset';
 
 export interface TokenSet {
   colors: Record<ColorTokenName, { light: string; dark: string }>;
@@ -58,7 +64,7 @@ export const DEFAULT_TOKENS: TokenSet = {
     'color-bg': { light: '#ffffff', dark: '#111214' },
     'color-text': { light: '#1a1a1a', dark: '#eaeaea' },
     // One shade apart from color-text on the same scale, not a separate
-    // palette — real spec from Mike (2026-07-26): headings sit one step
+    // palette — a real 2026-07-26 spec decision: headings sit one step
     // darker (light mode) / one step brighter (dark mode) than body copy,
     // "900" vs. color-text's "800". True black/white are the natural "900"
     // endpoint of that scale.
@@ -93,6 +99,15 @@ export const DEFAULT_TOKENS: TokenSet = {
     'gap-sm': '0.5rem',
     'gap-md': '1.5rem',
     'gap-lg': '3rem',
+    // The "+constant" in headings' line-height: font-size + this value,
+    // always — not a ratio/multiplier, so the visual gap between lines
+    // stays the same regardless of heading level (a real 2026-07-26 spec
+    // decision). The token is just this plain offset; the actual
+    // relative formula (calc(1em + this)) lives in globals.css as real
+    // CSS, not stored here — a token's own value can't contain calc()/
+    // var()/any computed expression (same security boundary as the HTML
+    // allowlist: a token value must be an inert, validated literal).
+    'heading-line-height-offset': '8px',
   },
 };
 

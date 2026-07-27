@@ -3,7 +3,6 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
-import { execFileSync } from 'node:child_process';
 import { toolDefs } from '../mcp-server/tools.ts';
 import {
   buildToolReference,
@@ -89,38 +88,51 @@ describe('buildChangelog', () => {
   });
 });
 
-describe('getChangelogEntries — deepens a shallow checkout first (2026-07-27)', () => {
-  it('a shallow --depth=1 clone only sees 1 entry before deepening, more than 1 after', () => {
-    const repoRoot = execFileSync('git', ['rev-parse', '--show-toplevel'], { encoding: 'utf8' }).trim();
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'carapace-shallow-test-'));
+describe('getChangelogEntries — reads carapace-cms\'s own history, not whatever repo happens to be checked out (2026-07-27 correction)', () => {
+  it('prefers a bundled dist/CHANGELOG.json over live git log when one exists', () => {
+    const bundledPath = path.join(import.meta.dirname, '..', 'CHANGELOG.json');
+    const hadExisting = fs.existsSync(bundledPath);
+    const backup = hadExisting ? fs.readFileSync(bundledPath, 'utf8') : null;
+
+    fs.writeFileSync(bundledPath, JSON.stringify([{ hash: 'fake123', date: '2099-01-01', subject: 'A fabricated bundled entry' }]));
     try {
-      // --no-local forces git to actually respect --depth — a plain local
-      // filesystem clone otherwise silently ignores it and hardlinks the
-      // full history in some git versions/configs, which would make this
-      // fixture not actually reproduce the shallow-checkout scenario being
-      // tested here.
-      execFileSync('git', ['clone', '--no-local', '--depth', '1', repoRoot, dir], { stdio: 'ignore' });
-      assert.ok(fs.existsSync(path.join(dir, '.git', 'shallow')), 'test setup: expected a real shallow clone');
-
-      const cwdBefore = process.cwd();
-      process.chdir(dir);
-      try {
-        const shallowLog = execFileSync('git', ['log', '--oneline', '-n', '5'], { encoding: 'utf8' }).trim().split('\n');
-        assert.equal(shallowLog.length, 1, 'test setup: a fresh --depth=1 clone should only see 1 commit');
-
-        const entries = getChangelogEntries(5);
-        assert.ok(entries.length > 1, 'expected ensureEnoughHistory to deepen the shallow clone past 1 entry');
-      } finally {
-        process.chdir(cwdBefore);
-      }
+      const entries = getChangelogEntries(5);
+      assert.equal(entries.length, 1);
+      assert.equal(entries[0].hash, 'fake123');
+      assert.equal(entries[0].subject, 'A fabricated bundled entry');
     } finally {
-      fs.rmSync(dir, { recursive: true, force: true });
+      if (backup !== null) fs.writeFileSync(bundledPath, backup);
+      else fs.rmSync(bundledPath, { force: true });
     }
   });
 
-  it('a normal (non-shallow) checkout is left alone — no .git/shallow marker created', () => {
-    assert.ok(!fs.existsSync(path.join(process.cwd(), '.git', 'shallow')), 'this checkout should already be a full clone');
-    getChangelogEntries(5);
-    assert.ok(!fs.existsSync(path.join(process.cwd(), '.git', 'shallow')), 'should still not be shallow after calling getChangelogEntries');
+  it('respects the limit against a bundled file larger than requested', () => {
+    const bundledPath = path.join(import.meta.dirname, '..', 'CHANGELOG.json');
+    const hadExisting = fs.existsSync(bundledPath);
+    const backup = hadExisting ? fs.readFileSync(bundledPath, 'utf8') : null;
+
+    const fabricated = Array.from({ length: 10 }, (_, i) => ({ hash: `h${i}`, date: '2099-01-01', subject: `Entry ${i}` }));
+    fs.writeFileSync(bundledPath, JSON.stringify(fabricated));
+    try {
+      assert.equal(getChangelogEntries(3).length, 3);
+    } finally {
+      if (backup !== null) fs.writeFileSync(bundledPath, backup);
+      else fs.rmSync(bundledPath, { force: true });
+    }
+  });
+
+  it('falls back to real (core-scoped) git log when no bundled file exists yet — local dev/test only', () => {
+    const bundledPath = path.join(import.meta.dirname, '..', 'CHANGELOG.json');
+    const hadExisting = fs.existsSync(bundledPath);
+    const backup = hadExisting ? fs.readFileSync(bundledPath, 'utf8') : null;
+    if (hadExisting) fs.rmSync(bundledPath);
+
+    try {
+      const entries = getChangelogEntries(5);
+      assert.ok(entries.length > 0);
+      assert.ok(entries.length <= 5);
+    } finally {
+      if (backup !== null) fs.writeFileSync(bundledPath, backup);
+    }
   });
 });

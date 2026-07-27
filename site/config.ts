@@ -76,8 +76,8 @@ export const OG_IMAGE_COLORS = {
 // build time or runtime, a one-time/on-demand script since font files are
 // stable committed assets, not regenerated every build). Space Grotesk is
 // the marketing plan's heading font; IBM Plex Sans for body copy (not
-// Inter — deliberately distinct from Mike's own personal-work branding,
-// and pairs well with Space Grotesk's technical/geometric character).
+// Inter — deliberately distinct from other personal-work branding already
+// in use, and pairs well with Space Grotesk's technical/geometric character).
 // `role` is documentation, not automation — it labels intent (which
 // --font-* custom property in globals.css this family is meant for) in
 // both this file and the generated fonts.css, but globals.css's own

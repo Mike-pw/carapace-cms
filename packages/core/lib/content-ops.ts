@@ -16,6 +16,13 @@ import { IMAGE_FILENAME_PATTERN, processImageUpload } from './image-validation.t
 import { applySchemaDefaults, COLLECTION_SCHEMAS } from './schema-registry.ts';
 import { resolveTokens, mergeTokenUpdate, assertValidTokenUpdate, type TokenSet, type PartialTokenSet } from './tokens.ts';
 import { resolveNav, mergeNavUpdate, assertValidNavUpdate, type NavSet, type PartialNavSet } from './nav.ts';
+import {
+  resolveCollections,
+  mergeCollectionsUpdate,
+  assertValidCollectionsUpdate,
+  type CollectionsSet,
+  type PartialCollectionsSet,
+} from './collections.ts';
 
 // Re-exported so existing importers (lib/content-ops.test.ts,
 // scripts/content-cli.ts) don't need to change where they import these
@@ -423,6 +430,46 @@ export function writeNav(update: PartialNavSet, author?: AuthorIdentity): void {
 
   git(['add', 'nav/nav.json']);
   commit('edit nav', author);
+  pushIfOnMain();
+}
+
+function collectionsPath(): string {
+  return path.join(collectionDir('collections'), 'collections.json');
+}
+
+function readStoredCollections(): PartialCollectionsSet | null {
+  if (!fs.existsSync(collectionsPath())) return null;
+  return JSON.parse(fs.readFileSync(collectionsPath(), 'utf8')) as PartialCollectionsSet;
+}
+
+/** Every name already spoken for — a dynamic collection can't reuse a static schema-registry collection or another singleton's own pseudo-slug. */
+function reservedCollectionNames(): string[] {
+  return [...Object.keys(COLLECTION_SCHEMAS), 'tokens', 'nav', 'collections'];
+}
+
+/**
+ * User-registrable collections as data (spec item — "can an adopter add a
+ * new page type at a new path without a developer," 2026-07-27) — same
+ * fixed pseudo-slug/singleton treatment as tokens/nav above:
+ * `collection: 'collections', slug: 'collections'`, created on first edit,
+ * always conceptually exists via DEFAULT_COLLECTIONS. See lib/collections.ts's
+ * own module docstring for why every dynamic collection is always
+ * "post"-shaped, and site/build.ts for where this actually becomes routes.
+ */
+export function readCollections(): CollectionsSet {
+  return resolveCollections(readStoredCollections());
+}
+
+export function writeCollections(update: PartialCollectionsSet, author?: AuthorIdentity): void {
+  assertSlugEditable('collections', 'collections');
+  assertValidCollectionsUpdate(update, reservedCollectionNames());
+  const merged = mergeCollectionsUpdate(readStoredCollections(), update);
+
+  fs.mkdirSync(collectionDir('collections'), { recursive: true });
+  fs.writeFileSync(collectionsPath(), JSON.stringify(merged, null, 2) + '\n');
+
+  git(['add', 'collections/collections.json']);
+  commit('edit collections', author);
   pushIfOnMain();
 }
 

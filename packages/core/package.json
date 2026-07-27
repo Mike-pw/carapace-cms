@@ -18,7 +18,7 @@
     "tsconfig.base.json"
   ],
   "scripts": {
-    "build": "rm -rf dist && tsc -p tsconfig.json --declaration --outDir dist --noEmit false --rewriteRelativeImportExtensions && tsc -p workers/mcp-remote/tsconfig.json --declaration --outDir dist --rootDir . --noEmit false --rewriteRelativeImportExtensions && cp -r site/styles dist/site/styles && cp -r site/public dist/site/public && find dist -name '*.tsbuildinfo' -delete && find dist -name '*.test.*' -delete && find dist -name '*.realtest.*' -delete",
+    "build": "rm -rf dist && tsc -p tsconfig.json --declaration --outDir dist --noEmit false --rewriteRelativeImportExtensions && tsc -p workers/mcp-remote/tsconfig.json --declaration --outDir dist --rootDir . --noEmit false --rewriteRelativeImportExtensions && cp -r site/styles dist/site/styles && cp -r site/public dist/site/public && node --experimental-strip-types scripts/generate-changelog.ts && find dist -name '*.tsbuildinfo' -delete && find dist -name '*.test.*' -delete && find dist -name '*.realtest.*' -delete",
     "prepublishOnly": "npm run build"
   },
   "exports": {

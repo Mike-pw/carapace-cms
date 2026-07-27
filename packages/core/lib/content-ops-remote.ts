@@ -16,6 +16,13 @@ import type { AuthorIdentity } from './content-ops.ts';
 import { applySchemaDefaults, COLLECTION_SCHEMAS } from './schema-registry.ts';
 import { resolveTokens, mergeTokenUpdate, assertValidTokenUpdate, type TokenSet, type PartialTokenSet } from './tokens.ts';
 import { resolveNav, mergeNavUpdate, assertValidNavUpdate, type NavSet, type PartialNavSet } from './nav.ts';
+import {
+  resolveCollections,
+  mergeCollectionsUpdate,
+  assertValidCollectionsUpdate,
+  type CollectionsSet,
+  type PartialCollectionsSet,
+} from './collections.ts';
 
 /**
  * Duplicated, not imported, from content-ops.ts: that module imports
@@ -703,6 +710,50 @@ export async function writeNav(
   );
 }
 
+const COLLECTIONS_PATH = 'collections/collections.json';
+
+/** Every name already spoken for — the remote twin of content-ops.ts's own reservedCollectionNames. */
+function reservedCollectionNames(): string[] {
+  return [...Object.keys(COLLECTION_SCHEMAS), 'tokens', 'nav', 'collections'];
+}
+
+/**
+ * User-registrable collections as data — the GitHub-API twin of
+ * content-ops.ts's own readCollections/writeCollections, same fixed
+ * pseudo-slug design (`collection: 'collections', slug: 'collections'`)
+ * reusing createDraftBranch/publish/submitForReview/abandonDraft entirely
+ * unmodified. See lib/collections.ts's own module docstring for the
+ * fuller design rationale.
+ */
+export async function readCollections(config: GitHubApiConfig, branch = 'main'): Promise<CollectionsSet> {
+  const file = await getFile(config, COLLECTIONS_PATH, branch);
+  return resolveCollections(file ? (JSON.parse(file.content) as PartialCollectionsSet) : null);
+}
+
+export async function writeCollections(
+  config: GitHubApiConfig,
+  update: PartialCollectionsSet,
+  author?: AuthorIdentity,
+  branch?: string,
+): Promise<void> {
+  branch ??= await resolveWriteBranch(config, 'collections', 'collections');
+  await assertSlugEditable(config, 'collections', 'collections', branch);
+  assertValidCollectionsUpdate(update, reservedCollectionNames());
+
+  await putFileWithRetry(
+    config,
+    COLLECTIONS_PATH,
+    branch,
+    'edit collections',
+    (current) => {
+      const stored = current ? (JSON.parse(current.content) as PartialCollectionsSet) : null;
+      const merged = mergeCollectionsUpdate(stored, update);
+      return JSON.stringify(merged, null, 2) + '\n';
+    },
+    author,
+  );
+}
+
 /**
  * The Worker-compatible twin of lib/content-ops-remote-images.ts::addImage
  * — that one needs `sharp` (native addon, can't run in a Worker) to
@@ -1109,7 +1160,7 @@ export async function preview(
  * already keeps every deleted version permanently recoverable, this just
  * surfaces that as a real callable action instead of a fact you'd need to
  * already know to go dig `git log` for (spec §10 item 9's own note; the
- * concrete trigger was Mike hitting a competitor's hard-delete-only
+ * concrete trigger was hitting a competitor's hard-delete-only
  * behavior).
  *
  * Scoped to `main` only, not "wherever the delete happened" — deletePost

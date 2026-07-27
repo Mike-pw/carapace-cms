@@ -50,10 +50,10 @@ export const toolDefs: ToolDef[] = [
   {
     name: 'describe_collections',
     description:
-      "List every collection this server has (blog, docs, tokens, nav) and its shape — extra metadata fields (with real current defaults) for entry-style collections, the known token names for tokens, an example items/cta shape for nav. Discover what a collection accepts before calling create_entry/edit_entry/edit_tokens/edit_nav against it.",
+      "List every collection this server has (blog, docs, any user-registered ones, tokens, nav, collections) and its shape — extra metadata fields (with real current defaults) for entry-style collections, the known token names for tokens, an example items/cta shape for nav, an example shape for collections. Discover what a collection accepts before calling create_entry/edit_entry/edit_tokens/edit_nav/edit_collections against it.",
     handler: async () => {
       try {
-        return ok(describeCollections());
+        return ok(describeCollections(contentOps.readCollections().collections));
       } catch (e) {
         return toolError(e);
       }
@@ -195,7 +195,7 @@ export const toolDefs: ToolDef[] = [
     description:
       'Change design tokens (the site palette + a few lengths) — no CSS file editing needed, generates site/styles/globals.css\'s custom properties at build time. ' +
       'Only known token names are accepted (see read_tokens for the current set); each color needs a "light" and/or "dark" value. ' +
-      'Like any other collection, create_branch/publish_content/submit_for_review/discard_draft all work here too — pass slug: "tokens", collection: "tokens".',
+      'Like any other collection, create_draft/publish_content/submit_for_review/discard_draft all work here too — pass slug: "tokens", collection: "tokens".',
     inputSchema: {
       colors: z
         .record(z.string(), z.object({ light: z.string().optional(), dark: z.string().optional() }))
@@ -229,7 +229,7 @@ export const toolDefs: ToolDef[] = [
     description:
       'Change the site\'s top nav — no template editing needed. Pass "items" (the ordered list of plain text links) and/or "cta" (the one button) to replace that part wholesale; whichever you omit keeps its current stored value. ' +
       'Each item needs a "label" and a site-relative "href" (starting with "/") or an https:// URL. ' +
-      'Like any other collection, create_branch/publish_content/submit_for_review/discard_draft all work here too — pass slug: "nav", collection: "nav".',
+      'Like any other collection, create_draft/publish_content/submit_for_review/discard_draft all work here too — pass slug: "nav", collection: "nav".',
     inputSchema: {
       items: z
         .array(z.object({ label: z.string(), href: z.string() }))
@@ -241,6 +241,39 @@ export const toolDefs: ToolDef[] = [
       try {
         await withLock(() => contentOps.writeNav({ items, cta }, authorFrom(extra)));
         return ok({ edited: 'nav', nav: contentOps.readNav() });
+      } catch (e) {
+        return toolError(e);
+      }
+    },
+  },
+  {
+    name: 'read_collections',
+    description:
+      "List every user-registered collection beyond the built-in blog/docs — each entry's own \"name\" (its URL prefix, e.g. /resources/) and \"displayName\" (index page heading). Add a new one with edit_collections; it gets a real route (index page, entries, sitemap/RSS/llms.txt entries) at the next build with zero code changes, reusing create_entry/edit_entry exactly like blog/comparisons already do.",
+    handler: async () => {
+      try {
+        return ok(contentOps.readCollections());
+      } catch (e) {
+        return toolError(e);
+      }
+    },
+  },
+  {
+    name: 'edit_collections',
+    description:
+      'Add, rename, or remove a user-registered collection — a whole new page type at a new path (e.g. "resources", "events"), no developer needed. Replaces the full list wholesale (same posture as edit_nav\'s "items"): pass every collection you want to keep, not just the one you\'re changing. ' +
+      'Each needs a "name" (lowercase-kebab-case — becomes the real URL prefix, e.g. "resources" -> /resources/) and a "displayName" (the index page heading, e.g. "Resources"). ' +
+      'Every registered collection is always "post"-shaped: prose + the existing component vocabulary (stack/wrap/card/carousel/column/section/video-embed), its own flat index page — no sidebar/TOC like docs has, and no extra metadata fields beyond title/date/excerpt/featuredImage/tags. A collection needing those is real, separate, Engineer-reviewed work (schema-registry.ts), not something this tool can do. ' +
+      'A name can\'t collide with an existing collection (blog, docs, comparisons, or another registered one) or a reserved singleton name (tokens, nav, collections). Removing a name from this list stops it from being routed/built, but does not delete any entries already committed under it — nothing is ever destroyed.',
+    inputSchema: {
+      collections: z
+        .array(z.object({ name: z.string(), displayName: z.string() }))
+        .describe('The complete desired list, e.g. [{ "name": "resources", "displayName": "Resources" }]'),
+    },
+    handler: async ({ collections }, extra) => {
+      try {
+        await withLock(() => contentOps.writeCollections({ collections }, authorFrom(extra)));
+        return ok({ edited: 'collections', collections: contentOps.readCollections() });
       } catch (e) {
         return toolError(e);
       }
@@ -271,7 +304,7 @@ export const toolDefs: ToolDef[] = [
     },
   },
   {
-    name: 'create_branch',
+    name: 'create_draft',
     description:
       'Start (or resume) the draft branch for an entry. Fails if another draft is already checked out for this slug — see spec §5.4 "Per-entry draft locking".',
     inputSchema: { slug: z.string(), collection: z.string().optional() },
@@ -430,6 +463,11 @@ const DEPRECATED_ALIASES: Record<string, string> = {
   create_post: 'create_entry',
   edit_post: 'edit_entry',
   delete_post: 'delete_entry',
+  // create_branch renamed 2026-07-27 — real inconsistency caught live:
+  // discard_draft was already content-editor-friendly, but the tool that
+  // starts the very same draft was still named after the git mechanism
+  // underneath it, not the content concept it actually represents.
+  create_branch: 'create_draft',
 };
 export const deprecatedAliasDefs: ToolDef[] = Object.entries(DEPRECATED_ALIASES).flatMap(([oldName, newName]) => {
   const target = toolDefs.find((t) => t.name === newName);
@@ -441,7 +479,7 @@ export const deprecatedAliasDefs: ToolDef[] = Object.entries(DEPRECATED_ALIASES)
  * `allowedNames`, when given, registers only that subset — real defense in
  * depth for a caller that shouldn't have the full write surface (e.g. the
  * docs-refresh CI agent gets read_entry/list_entries/create_entry/edit_entry/
- * create_branch/publish only; it structurally cannot call delete_entry or
+ * create_draft/publish only; it structurally cannot call delete_entry or
  * rollback because they're never registered on its server instance at all,
  * not just discouraged by a prompt).
  */

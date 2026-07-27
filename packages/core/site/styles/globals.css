@@ -63,9 +63,18 @@ h5,
 h6 {
   font-family: var(--font-heading);
   /* One shade apart from body copy on the same scale (color-heading vs.
-     color-text), not a separate palette — real spec from Mike
-     (2026-07-26). */
+     color-text), not a separate palette — a deliberate 2026-07-26 spec
+     decision. */
   color: var(--color-heading);
+  /* Always heading-line-height-offset more than whatever font-size is
+     active (1em resolves to the element's own computed font-size) —
+     covers every heading level's own size automatically, real not a
+     ratio/multiplier. The formula itself is real CSS, not a token: the
+     token vocabulary disallows calc()/any computed expression as a
+     token's own *value* on purpose (same security boundary as the HTML
+     allowlist), but the offset itself is a plain, registered length
+     token (lib/tokens.ts) — Designer-tunable via edit_tokens. */
+  line-height: calc(1em + var(--heading-line-height-offset));
 }
 
 /* Every element browsers render bold by default, restyled to this site's
