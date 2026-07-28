@@ -139,6 +139,46 @@ all pushed to `main` and typechecked/tested (280+ tests passing) as it went:
   available. Needs a `search_images(query)`/`list_images()` tool either way — a
   stored description is useless without a way to query across hundreds of them.
 
+- **Tool-surface consolidation candidates**, surfaced from real hands-on use
+  this session (not theorized in the abstract) comparing notes against
+  Strapi's own MCP tool count (~180 on a ~10-type CMS — the spec's own
+  cited reference point, confirmed by the site owner actually trying it).
+  Carapace holds up well already (~16-22 tools covering unlimited
+  collections, not hundreds), but a few concrete merges surfaced:
+  - **`create_draft` may already be redundant on the common path.** Calling
+    `edit_entry` directly on an already-published entry with no preceding
+    `create_draft` "just worked" more than once this session — implying a
+    branch auto-creates on write when needed. If that's reliable (not
+    something that got lucky), the explicit step could drop from the
+    common flow entirely, only needed when deliberately naming/holding a
+    draft ahead of writing to it. **Confirm the real behavior before
+    deciding** — check `content-ops.ts`/`content-ops-remote.ts`'s
+    `editPost`/`assertSlugEditable` for whether a branch really does
+    auto-create, or whether this was direct-to-main edits the whole time.
+  - **`read_tokens`/`edit_tokens` and `read_nav`/`edit_nav` (now also
+    `read_site`/`edit_site`, `read_permissions`/`edit_permissions`,
+    `read_taxonomies`/`edit_taxonomies`) are the same shape six times over**
+    — every one a singleton read/write pair. A generic
+    `read_singleton(name)`/`edit_singleton(name, ...)` pair, parameterized
+    the same way `create_entry`/`edit_entry` already are by collection,
+    would cover all of them without adding a new dedicated pair per
+    singleton (this pattern already repeated three more times since the
+    idea was first floated, in the same session it was floated in).
+  - **`add_image_url`/`add_image_data` could merge into one `add_image`**
+    accepting either a URL or base64 data as alternate parameters — both
+    already share the same underlying `commitImageBytes`-style helper, so
+    this is closer to a parameter-shape change than new logic.
+  - **`publish_content`/`submit_for_review` could arguably be one tool**
+    with a `mode` parameter, mirroring the project's own already-
+    established `PUBLISH_MODE` config-switch philosophy (one mechanism,
+    config-selected behavior, not two code paths) applied at the
+    tool-surface level too.
+  - **Lower-conviction, not pushing hard:** `rollback_content`/
+    `restore_entry` are conceptually similar ("undo" in two different
+    senses) but genuinely distinct enough operations that merging might
+    cost clarity rather than gain leanness — a "maybe," not a real
+    recommendation.
+
 ## Long-term — V2 territory, real architecture change, not scoped yet
 
 The atomic-design framing (2026-07-26 handoff) reframes most of this as one
