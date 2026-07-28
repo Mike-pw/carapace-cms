@@ -104,6 +104,88 @@ all pushed to `main` and typechecked/tested (280+ tests passing) as it went:
 
 ## Near-term
 
+- **Full token vocabulary — durations/easings/opacity/radii/shadows, plus
+  the earlier-identified font-size/line-height/font-weight/letter-spacing
+  gap.** The end goal (2026-07-27, the site owner's own framing): the MCP
+  agent should be able to fully control style within allowed options —
+  today's site looks minimal/basic specifically because most of the
+  standard vocabulary doesn't exist as tokens yet, not because the
+  mechanism can't support it. `lib/tokens.ts` currently only has `colors`
+  and `lengths`; the `kind` union in its own doc comment is explicitly the
+  seam a transitions/animation category would extend. Reference point:
+  Chakra UI's and Tailwind's own token taxonomies (the site owner's own
+  citation) — cross-validated earlier against Plasmic's too, same
+  synthesis both times. Concrete categories to add, each following the
+  exact existing mechanism (enumerated `TokenName` union +
+  `DEFAULT_TOKENS` entry + a validation pattern + `tokensToCss` emission +
+  MCP `read_tokens`/`edit_tokens` schema update — see `color`/`length`'s
+  own four-touchpoint pattern as the template for every one of these):
+  - **`durations`** — `duration-fast`/`duration-normal`/`duration-slow`
+    (suggested defaults: 150ms/300ms/600ms). Theme-agnostic (no light/dark
+    split — time isn't a color).
+  - **`easings`** — `ease-standard`/`ease-emphasized` (cubic-bezier
+    curves, e.g. Material's `cubic-bezier(0.4,0,0.2,1)` /
+    `cubic-bezier(0.2,0,0,1)`). Theme-agnostic.
+  - **`opacities`** — `opacity-subtle`/`opacity-muted`/`opacity-disabled`
+    (e.g. 0.08/0.6/0.4). Theme-agnostic.
+  - **`radii`** — `radius-sm`/`radius-md`/`radius-lg`/`radius-full` (e.g.
+    0.25rem/0.5rem/1rem/9999px). Theme-agnostic, reuses the existing
+    length-value shape/validation.
+  - **`shadows`** — `shadow-sm`/`shadow-md`/`shadow-lg`. **Needs a
+    light/dark pair like colors do**, not a flat value — a shadow tuned
+    for a white background reads wrong (often invisible) on a dark one;
+    real elevation-shadow examples exist in any Chakra/Tailwind/Material
+    reference. Needs its own validation pattern (box-shadow's real syntax
+    is more complex than a single length or color) — keep it a real but
+    deliberately narrower grammar (offset/offset/blur/spread lengths +
+    one trailing color, optionally comma-separated for multi-layer, `inset`
+    allowed) rather than accepting arbitrary CSS, same "enumerated/
+    validated, never arbitrary" posture as every other token.
+  - **`fontSizes`**, **`lineHeights`**, **`fontWeights`**,
+    **`letterSpacing`** — the gap already named in
+    [[carapace_token_vocabulary_roadmap]] (font size/line height flagged
+    2026-07-25), now folded into the same pass since it's the same kind of
+    work. `heading-line-height-offset` (an existing length token) is a
+    narrower, already-shipped special case of general line-height — worth
+    checking whether it gets subsumed by a real `lineHeights` scale or
+    stays its own thing once that scale exists.
+  - **Deliberately still out of scope** (per the earlier Plasmic/Tailwind/
+    Chakra synthesis, explicitly named low-priority): breakpoints,
+    container queries, blur/perspective/zoom/drop-shadow, tab-size,
+    z-index, asset tokens, aspect-ratio. Don't add these without a real,
+    separate reason — the synthesis already filtered them out on purpose.
+  - **Real CSS consumers needed too**, not just token values — a token
+    nobody's CSS references is inert (see `lib/tokens.ts`'s own doc
+    comment on this). At minimum: wire `shadow`/`radius` onto the `card`
+    layout primitive, `duration`/`easing` onto button/link hover-state
+    transitions already in `globals.css`/`post.css`, so the first
+    `edit_tokens` call against these has something visible to change.
+
+- **The full JS-primitives list, token-mapped** — [[carapace_js_primitives_roadmap]]
+  already has the ranked list (Reveal → Counter → Countdown →
+  copy-to-clipboard → Toggle → Select-group → Tabs → Lightbox → Image
+  compare → Marquee, plus Accordion-strict and "Remember" as their own
+  axis) and the trust model (reserved tag/attribute, one shared
+  Carapace-authored JS file interprets it, content author never writes
+  script — same shape `video-embed` already proved). Nothing built yet.
+  Build order should start with **Reveal** (IntersectionObserver,
+  fire-once, `prefers-reduced-motion`-aware) specifically because it's the
+  one that most directly exercises the new `durations`/`easings`/
+  `opacities` tokens above end-to-end — a real fade/slide-on-scroll driven
+  by real Designer-tunable values, not just token plumbing with nothing
+  visible using it. Concrete shape for Reveal specifically: a
+  `reveal="fade|slide-up|slide-down|slide-left|slide-right"` attribute on
+  the existing stack/card/wrap/column/section tags (not a new wrapper
+  element), a `reveal.js` following `code-copy.js`'s exact existing
+  delivery pattern (`site/public/`, copied into `dist/` by `build.ts`,
+  `<script type="module">` in `layout.default.ts`, no new CSP allowance
+  needed since it's same-origin), and CSS driven entirely by the new
+  motion tokens (`transition: opacity var(--duration-slow)
+  var(--ease-emphasized), transform var(--duration-slow)
+  var(--ease-emphasized)`). Every subsequent primitive in the ranked list
+  reuses this same delivery shape — decide the pattern once, here, not
+  per-primitive.
+
 - **Taxonomy write-time validation.** `create_entry`/`edit_entry` currently
   accept any `taxonomyValues` shape unvalidated — the `taxonomies` registry
   is discoverability-only (`describe_taxonomies`), not yet a real gate. Add
