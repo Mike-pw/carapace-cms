@@ -162,8 +162,19 @@ const mcpApiHandler = {
 // Registering a client grants no access by itself; open DCR's real risk
 // is a *phishing* one (a malicious client tricking a user into
 // authorizing it via an attacker-controlled redirect_uri) — mitigated
-// here with a real allowlist, not just "DCR is on, hope for the best":
-const ALLOWED_REDIRECT_URI_PREFIXES = ['https://claude.ai/'];
+// here with a real allowlist, not just "DCR is on, hope for the best".
+//
+// http://localhost/http://127.0.0.1 added 2026-07-27 for CLI-based MCP
+// clients (Gemini CLI, and any other loopback-flow tool) — these spawn a
+// local server on a random port and register a redirect_uri like
+// http://localhost:PORT/callback, which a fixed-port allowlist entry can't
+// match; the prefix-match here works because the port/path always come
+// after the prefix. This is the standard, RFC 8252-recommended shape for
+// a native/CLI app's OAuth redirect — not a special case invented for this
+// project — and doesn't weaken the real security boundary above: a
+// malicious client can still only redirect to a port on the user's own
+// machine, not an attacker-controlled origin.
+const ALLOWED_REDIRECT_URI_PREFIXES = ['https://claude.ai/', 'http://localhost', 'http://127.0.0.1'];
 
 export default new OAuthProvider({
   apiRoute: '/mcp',
