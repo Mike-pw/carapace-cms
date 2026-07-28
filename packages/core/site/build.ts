@@ -7,7 +7,7 @@ import { COLLECTION_SCHEMAS, postShapedCollectionNames } from '../lib/schema-reg
 import type { PostGroup } from './seo.ts';
 import type { renderHome as RenderHome } from './templates/home.default.ts';
 import type { renderBlogIndex as RenderBlogIndex } from './templates/blog-index.default.ts';
-import type { renderPillarPage as RenderPillarPage } from './templates/pillar.default.ts';
+import type { renderCategoryPage as RenderCategoryPage } from './templates/category.default.ts';
 import type { renderAbout as RenderAbout } from './templates/about.default.ts';
 import type { renderPost as RenderPost } from './templates/post.default.ts';
 import type { renderNotFound as RenderNotFound } from './templates/notfound.default.ts';
@@ -34,15 +34,27 @@ import { SPECULATION_RULES_CONTENT } from './speculation-rules.ts';
 import { loadAdopterConfig, resolveOverridableModule, resolveOverridableDir, resolveOverridableFile } from './resolve-override.ts';
 import { configureSiteInfo } from './site-info.ts';
 import { configureNav } from './nav-info.ts';
-import { readNav, readCollections } from '../lib/content-ops.ts';
+import { readNav, readCollections, readSite } from '../lib/content-ops.ts';
 
 const { SITE_URL, SITE_NAME, SITE_DESCRIPTION } = await loadAdopterConfig();
+// The site singleton (lib/site.ts) overrides these env-var-sourced
+// defaults field by field when set — the real fix for a live incident
+// where SITE_NAME/SITE_URL sat silently wrong in Cloudflare dashboard env
+// vars with no git history of the change (see lib/site.ts's own
+// docstring). Read once, reused by both configureSiteInfo calls below.
+const site = readSite();
 // layout.default.ts and structured-data.ts read site name/description/url
 // from here rather than resolving config.ts themselves — they're also
 // bundled directly into workers/preview (via post.default.ts/docs.default.ts),
 // where fs-based config resolution is structurally impossible. See
 // site-info.ts's own comment for the full reasoning.
-configureSiteInfo({ name: SITE_NAME, description: SITE_DESCRIPTION, url: SITE_URL });
+configureSiteInfo({
+  name: site.siteName ?? SITE_NAME,
+  description: site.description ?? SITE_DESCRIPTION,
+  url: site.siteUrl ?? SITE_URL,
+  sameAs: site.sameAs,
+  ogImage: site.ogImage,
+});
 
 // This package's own default site/styles/ dir, for when the consumer has
 // no site/styles/ override at all (carapace-cms.com's own dogfooded state
@@ -69,9 +81,9 @@ const { renderBlogIndex } = await resolveOverridableModule<{ renderBlogIndex: ty
   'site/templates/blog-index.ts',
   () => import('./templates/blog-index.default.ts'),
 );
-const { renderPillarPage } = await resolveOverridableModule<{ renderPillarPage: typeof RenderPillarPage }>(
-  'site/templates/pillar.ts',
-  () => import('./templates/pillar.default.ts'),
+const { renderCategoryPage } = await resolveOverridableModule<{ renderCategoryPage: typeof RenderCategoryPage }>(
+  'site/templates/category.ts',
+  () => import('./templates/category.default.ts'),
 );
 const { renderAbout } = await resolveOverridableModule<{ renderAbout: typeof RenderAbout }>(
   'site/templates/about.ts',
@@ -158,10 +170,10 @@ export async function build(): Promise<void> {
   const usedCacheKeys = new Set<string>();
   // Every registered "post"-shaped collection (schema-registry.ts) — blog
   // and comparisons today, any future one automatically once registered
-  // there, no changes needed here. `posts` (singular, blog specifically)
-  // stays a real binding below since getRelatedPosts/getPostsByPillar
-  // still default to it and most of the rest of this file (og-image,
-  // markdown sibling, pillar pages) is post-shape-generic already.
+  // there, no changes needed here. getRelatedPosts/getPostsByCategory
+  // still default to 'blog' internally, and most of the rest of this file
+  // (og-image, markdown sibling, category pages) is post-shape-generic
+  // already, so nothing here needs its own separate 'blog'-only binding.
   //
   // Merged with user-registered dynamic collections (lib/collections.ts,
   // 2026-07-27) — the answer to "can an adopter add a new page type at a
@@ -181,7 +193,6 @@ export async function build(): Promise<void> {
       posts: getAllPosts(dc.name),
     })),
   ];
-  const posts = postGroups.find((g) => g.urlPrefix === 'blog')?.posts ?? [];
   const docs = getAllPosts('docs');
 
   const brokenLinks = checkInternalLinks([
@@ -203,9 +214,11 @@ export async function build(): Promise<void> {
   const docsFlat = flattenDocsNav(docsNav);
   const docsVersions = getAllDocsVersions(docs);
   configureSiteInfo({
-    name: SITE_NAME,
-    description: SITE_DESCRIPTION,
-    url: SITE_URL,
+    name: site.siteName ?? SITE_NAME,
+    description: site.description ?? SITE_DESCRIPTION,
+    url: site.siteUrl ?? SITE_URL,
+    sameAs: site.sameAs,
+    ogImage: site.ogImage,
     docsLandingPath: docsFlat[0] ? `/docs/${docsFlat[0].slug}/` : undefined,
   });
   configureNav(readNav());
@@ -239,8 +252,13 @@ export async function build(): Promise<void> {
       processed.html = processVideoEmbeds(processed.html);
       for (const key of processed.usedCacheKeys) usedCacheKeys.add(key);
 
+      // seoMetadata.ogImage (a real uploaded image) beats the generated
+      // title card when set — but the card is still generated either way
+      // as og.png, since nothing else uses that path and generating it
+      // unconditionally is simpler than threading a skip flag through.
       const ogImage = await generateOgImage(post.title);
       write(`${urlPrefix}/${post.slug}/og.png`, ogImage);
+      const ogImageUrl = post.seoMetadata?.ogImage ? `${canonicalUrl}${post.seoMetadata.ogImage}` : `${canonicalUrl}og.png`;
 
       const markdown = htmlToMarkdown(post.html, (src) => resolveLocalImageSrc(distDir, src));
       write(`${urlPrefix}/${post.slug}/index.md`, markdown);
@@ -248,8 +266,8 @@ export async function build(): Promise<void> {
       const rendered = renderPost(
         { ...post, html: processed.html },
         {
-          canonicalUrl,
-          ogImageUrl: `${canonicalUrl}og.png`,
+          canonicalUrl: post.seoMetadata?.canonical ?? canonicalUrl,
+          ogImageUrl,
           markdownUrl: `${canonicalUrl}index.md`,
           related: getRelatedPosts(post.slug, 3, urlPrefix),
           urlPrefix,
@@ -262,19 +280,20 @@ export async function build(): Promise<void> {
       }
     }
 
-    // Pillar cluster pages (spec §10 item 11, done-criterion: "a pillar page
-    // lists its cluster via query"). Filters the already-loaded posts array
-    // directly rather than calling getPostsByPillar/getAllPillars (both
-    // correct, but each re-reads and re-sanitizes the whole collection from
-    // disk — real cost this build already paid once above).
-    const pillars = [...new Set(groupPosts.map((p) => p.pillar).filter((p): p is string => !!p))].sort();
-    for (const pillar of pillars) {
-      const pillarPosts = groupPosts.filter((p) => p.pillar === pillar);
-      const distUrlPrefix = `/${urlPrefix}/pillar/${pillar}`;
+    // Category cluster pages (spec §10 item 11, renamed from "pillar"
+    // 2026-07-26/27, done-criterion: "a category page lists its cluster
+    // via query"). Filters the already-loaded posts array directly rather
+    // than calling getPostsByCategory/getAllCategories (both correct, but
+    // each re-reads and re-sanitizes the whole collection from disk —
+    // real cost this build already paid once above).
+    const categories = [...new Set(groupPosts.map((p) => p.category).filter((c): c is string => !!c))].sort();
+    for (const category of categories) {
+      const categoryPosts = groupPosts.filter((p) => p.category === category);
+      const distUrlPrefix = `/${urlPrefix}/category/${category}`;
       const canonicalUrl = `${SITE_URL}${distUrlPrefix}/`;
       write(
-        `${urlPrefix}/pillar/${pillar}/index.html`,
-        renderPillarPage(pillar, pillarPosts, canonicalUrl, urlPrefix, displayName).html,
+        `${urlPrefix}/category/${category}/index.html`,
+        renderCategoryPage(category, categoryPosts, canonicalUrl, urlPrefix, displayName).html,
       );
     }
   }
@@ -302,7 +321,15 @@ export async function build(): Promise<void> {
     const { prev, next } = getPrevNext(docsFlat, doc.slug);
     const rendered = renderDocsPage(
       { ...doc, html: htmlWithHeadingIds },
-      { canonicalUrl, nav: docsNav, prev, next, toc, allVersions: docsVersions },
+      {
+        canonicalUrl: doc.seoMetadata?.canonical ?? canonicalUrl,
+        ogImageUrl: doc.seoMetadata?.ogImage ? `${canonicalUrl}${doc.seoMetadata.ogImage}` : undefined,
+        nav: docsNav,
+        prev,
+        next,
+        toc,
+        allVersions: docsVersions,
+      },
     );
     write(`docs/${doc.slug}/index.html`, rendered.html);
 
@@ -348,10 +375,16 @@ export async function build(): Promise<void> {
 
   write('404.html', renderNotFound());
 
-  write('sitemap.xml', generateSitemap(postGroups, docs));
-  write('robots.txt', generateRobotsTxt());
-  write('llms.txt', generateLlmsTxt(postGroups, docs));
-  write('rss.xml', generateRssFeed(postGroups));
+  const seoOverrides = {
+    siteUrl: site.siteUrl,
+    siteName: site.siteName,
+    siteDescription: site.description,
+    aiCrawlerAllowlist: site.aiCrawlerAllowlist,
+  };
+  write('sitemap.xml', generateSitemap(postGroups, docs, seoOverrides));
+  write('robots.txt', generateRobotsTxt(seoOverrides));
+  write('llms.txt', generateLlmsTxt(postGroups, docs, seoOverrides));
+  write('rss.xml', generateRssFeed(postGroups, seoOverrides));
   const cssFiles = fs.readdirSync(STYLES_DIR).filter((f) => f.endsWith('.css'));
   write('_headers', buildHeadersFile([scriptHash(SPECULATION_RULES_CONTENT)], pageHashes, cssFiles));
 

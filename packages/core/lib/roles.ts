@@ -22,6 +22,15 @@
  * index.ts's own use of this for the "zero tools" consequence.
  */
 
+/**
+ * Only the fallback path since lib/permissions.ts generalized role
+ * resolution (2026-07-26) — an explicit permissions/permissions.json
+ * assignment for a GitHub username wins first; this derivation only
+ * applies to a username with no explicit assignment. Kept exactly as-is
+ * (still just writer/designer, not editor/dev) so nobody's default access
+ * changes just from that generalization landing — editor/dev are reachable
+ * only via an explicit assignment.
+ */
 export type Role = 'writer' | 'designer';
 
 export function roleFromGitHubPermission(permission: string): Role | null {

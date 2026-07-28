@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import type { EntryMetadata } from './posts.ts';
+import { getAllTaxonomyValues } from './posts.ts';
 import { contentRepoDir, collectionDir, entryDir, entryHtmlPath, entryJsonPath } from './content-paths.ts';
 import {
   assertValidSlug,
@@ -16,6 +17,22 @@ import { IMAGE_FILENAME_PATTERN, processImageUpload } from './image-validation.t
 import { applySchemaDefaults, COLLECTION_SCHEMAS } from './schema-registry.ts';
 import { resolveTokens, mergeTokenUpdate, assertValidTokenUpdate, type TokenSet, type PartialTokenSet } from './tokens.ts';
 import { resolveNav, mergeNavUpdate, assertValidNavUpdate, type NavSet, type PartialNavSet } from './nav.ts';
+import { resolveSite, mergeSiteUpdate, assertValidSiteUpdate, type SiteConfig, type PartialSiteConfig } from './site.ts';
+import {
+  resolvePermissions,
+  mergePermissionsUpdate,
+  assertValidPermissionsUpdate,
+  type PermissionsConfig,
+  type PartialPermissionsConfig,
+} from './permissions.ts';
+import {
+  resolveTaxonomies,
+  mergeTaxonomiesUpdate,
+  assertValidTaxonomiesUpdate,
+  type TaxonomiesSet,
+  type PartialTaxonomiesSet,
+  type Taxonomy,
+} from './taxonomies.ts';
 import {
   resolveCollections,
   mergeCollectionsUpdate,
@@ -442,9 +459,136 @@ function readStoredCollections(): PartialCollectionsSet | null {
   return JSON.parse(fs.readFileSync(collectionsPath(), 'utf8')) as PartialCollectionsSet;
 }
 
+function sitePath(): string {
+  return path.join(collectionDir('site'), 'site.json');
+}
+
+function readStoredSite(): PartialSiteConfig | null {
+  if (!fs.existsSync(sitePath())) return null;
+  return JSON.parse(fs.readFileSync(sitePath(), 'utf8')) as PartialSiteConfig;
+}
+
+/**
+ * Global site identity as data (see lib/site.ts's module docstring for the
+ * full motivating incident) — same fixed pseudo-slug/singleton treatment
+ * as tokens/nav above: `collection: 'site', slug: 'site'`, created on
+ * first edit, always conceptually exists via DEFAULT_SITE_CONFIG (empty —
+ * every field optional, real fallback happens at the site/build.ts call
+ * site against the env-sourced AdopterConfig).
+ */
+export function readSite(): SiteConfig {
+  return resolveSite(readStoredSite());
+}
+
+export function writeSite(update: PartialSiteConfig, author?: AuthorIdentity): void {
+  assertSlugEditable('site', 'site');
+  assertValidSiteUpdate(update);
+  const merged = mergeSiteUpdate(readStoredSite(), update);
+
+  fs.mkdirSync(collectionDir('site'), { recursive: true });
+  fs.writeFileSync(sitePath(), JSON.stringify(merged, null, 2) + '\n');
+
+  git(['add', 'site/site.json']);
+  commit('edit site', author);
+  pushIfOnMain();
+}
+
+function permissionsPath(): string {
+  return path.join(collectionDir('permissions'), 'permissions.json');
+}
+
+function readStoredPermissions(): PartialPermissionsConfig | null {
+  if (!fs.existsSync(permissionsPath())) return null;
+  return JSON.parse(fs.readFileSync(permissionsPath(), 'utf8')) as PartialPermissionsConfig;
+}
+
+/**
+ * Configurable role-based access control as data (see lib/permissions.ts's
+ * own module docstring for the full design) — same fixed pseudo-slug
+ * singleton treatment as tokens/nav/site above: `collection: 'permissions',
+ * slug: 'permissions'`, created on first edit, always conceptually exists
+ * via DEFAULT_PERMISSIONS (empty — every deployment starts on the built-in
+ * writer/editor/designer/dev tool lists and GitHub-permission
+ * auto-derivation until an adopter overrides something here).
+ */
+export function readPermissions(): PermissionsConfig {
+  return resolvePermissions(readStoredPermissions());
+}
+
+export function writePermissions(update: PartialPermissionsConfig, author?: AuthorIdentity): void {
+  assertSlugEditable('permissions', 'permissions');
+  assertValidPermissionsUpdate(update);
+  const merged = mergePermissionsUpdate(readStoredPermissions(), update);
+
+  fs.mkdirSync(collectionDir('permissions'), { recursive: true });
+  fs.writeFileSync(permissionsPath(), JSON.stringify(merged, null, 2) + '\n');
+
+  git(['add', 'permissions/permissions.json']);
+  commit('edit permissions', author);
+  pushIfOnMain();
+}
+
+function taxonomiesPath(): string {
+  return path.join(collectionDir('taxonomies'), 'taxonomies.json');
+}
+
+function readStoredTaxonomies(): PartialTaxonomiesSet | null {
+  if (!fs.existsSync(taxonomiesPath())) return null;
+  return JSON.parse(fs.readFileSync(taxonomiesPath(), 'utf8')) as PartialTaxonomiesSet;
+}
+
+/** The two existing hardcoded relation mechanisms a taxonomy name would otherwise silently shadow — see lib/taxonomies.ts's own module docstring for why they aren't migrated into this registry. */
+function reservedTaxonomyNames(): string[] {
+  return ['tags', 'category'];
+}
+
+/**
+ * User-registrable taxonomies as data (see lib/taxonomies.ts's own module
+ * docstring for the full design) — same fixed pseudo-slug/singleton
+ * treatment as collections above: `collection: 'taxonomies', slug:
+ * 'taxonomies'`, created on first edit, always conceptually exists via
+ * DEFAULT_TAXONOMIES (empty).
+ */
+export function readTaxonomies(): TaxonomiesSet {
+  return resolveTaxonomies(readStoredTaxonomies());
+}
+
+export function writeTaxonomies(update: PartialTaxonomiesSet, author?: AuthorIdentity): void {
+  assertSlugEditable('taxonomies', 'taxonomies');
+  assertValidTaxonomiesUpdate(update, reservedTaxonomyNames());
+  const merged = mergeTaxonomiesUpdate(readStoredTaxonomies(), update);
+
+  fs.mkdirSync(collectionDir('taxonomies'), { recursive: true });
+  fs.writeFileSync(taxonomiesPath(), JSON.stringify(merged, null, 2) + '\n');
+
+  git(['add', 'taxonomies/taxonomies.json']);
+  commit('edit taxonomies', author);
+  pushIfOnMain();
+}
+
+/**
+ * The real discoverability surface for taxonomies (ROADMAP.md's own
+ * "needs a matching describe_taxonomies introspection tool" — distinct
+ * from readTaxonomies, which only returns the static registry). Adds
+ * every distinct value currently in use per taxonomy, computed live
+ * across its applicable collections — so a calling model can reuse an
+ * existing value ("Guide") instead of accidentally minting a near-
+ * duplicate ("guide", "guides") the unvalidated taxonomyValues pass-
+ * through would otherwise silently allow.
+ */
+export function describeTaxonomies(): { taxonomies: (Taxonomy & { valuesInUse: string[] })[] } {
+  const { taxonomies } = readTaxonomies();
+  return {
+    taxonomies: taxonomies.map((t) => ({
+      ...t,
+      valuesInUse: [...new Set(t.collections.flatMap((c) => getAllTaxonomyValues(t.name, c)))].sort(),
+    })),
+  };
+}
+
 /** Every name already spoken for — a dynamic collection can't reuse a static schema-registry collection or another singleton's own pseudo-slug. */
 function reservedCollectionNames(): string[] {
-  return [...Object.keys(COLLECTION_SCHEMAS), 'tokens', 'nav', 'collections'];
+  return [...Object.keys(COLLECTION_SCHEMAS), 'tokens', 'nav', 'collections', 'site', 'permissions', 'taxonomies'];
 }
 
 /**

@@ -11,12 +11,15 @@ import type { BreadcrumbItem } from './breadcrumb.ts';
  */
 export type JsonLd = Record<string, unknown>;
 
-export function articleJsonLd(post: Post, url: string): JsonLd {
+export function articleJsonLd(post: Post, url: string, imageUrl?: string): JsonLd {
   const { name } = getSiteInfo();
+  const description = post.seoMetadata?.description ?? post.excerpt;
   return {
     '@context': 'https://schema.org',
     '@type': 'Article',
     headline: post.title,
+    ...(description ? { description } : {}),
+    ...(imageUrl ? { image: imageUrl } : {}),
     datePublished: post.date,
     dateModified: post.date,
     url,
@@ -68,12 +71,13 @@ export function faqJsonLd(items: { question: string; answer: string }[]): JsonLd
 }
 
 export function organizationJsonLd(): JsonLd {
-  const { name, description, url } = getSiteInfo();
+  const { name, description, url, sameAs } = getSiteInfo();
   return {
     '@context': 'https://schema.org',
     '@type': 'Organization',
     name,
     description,
     url,
+    ...(sameAs && sameAs.length > 0 ? { sameAs } : {}),
   };
 }

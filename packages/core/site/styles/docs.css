@@ -7,7 +7,7 @@
    rules — but NOT max-width, fixed separately below: found live
    (2026-07-26), .docs-index had been sharing .docs-layout's wide 3-rail
    width even though it's a plain link list with no rails at all, same
-   shape as blog-index/pillar/home — those all use --content-width, the
+   shape as blog-index/category/home — those all use --content-width, the
    normal reading column, and .docs-index should too. The generic element
    selectors (h1, a, img, table, etc.) are nested under both roots
    deliberately, so they stay scoped to docs pages instead of leaking into
@@ -76,7 +76,7 @@
 }
 
 /* A plain link list, no rails — same width as every other non-docs-layout
-   page (blog-index, pillar, home), not .docs-layout's wider 3-rail cap. */
+   page (blog-index, category, home), not .docs-layout's wider 3-rail cap. */
 .docs-index {
   max-width: var(--content-width);
 }

@@ -17,7 +17,7 @@ export function renderPost(
     canonicalUrl: string;
     ogImageUrl: string;
     markdownUrl: string;
-    /** Which post-shaped collection this renders for (schema-registry.ts) — e.g. "blog", "comparisons". Drives related-post and pillar-cluster link targets. */
+    /** Which post-shaped collection this renders for (schema-registry.ts) — e.g. "blog", "comparisons". Drives related-post and category-cluster link targets. */
     urlPrefix: string;
     /** Caller-computed (site/build.ts calls lib/posts.ts::getRelatedPosts) — this keeps renderPost a genuinely pure function with no filesystem access of its own, which is what makes it safely callable from workers/preview/index.ts too. Omit/empty for a single-draft preview context, where "related posts" isn't a meaningful concept anyway. */
     related?: Post[];
@@ -43,11 +43,12 @@ ${related
 </nav>`
       : '';
 
-  // Surfaces the pillar as a real link (spec §10 item 11) rather than an
-  // invisible metadata field — otherwise the pillar page built from it
-  // (site/build.ts) has no inbound link from anywhere on the site.
-  const pillarHtml = post.pillar
-    ? `<p class="post-pillar">Pillar: <a href="/${opts.urlPrefix}/pillar/${escapeHtml(post.pillar)}/">${escapeHtml(post.pillar)}</a></p>`
+  // Surfaces the category as a real link (spec §10 item 11, renamed from
+  // "pillar" 2026-07-26) rather than an invisible metadata field —
+  // otherwise the category page built from it (site/build.ts) has no
+  // inbound link from anywhere on the site.
+  const categoryHtml = post.category
+    ? `<p class="post-category">Category: <a href="/${opts.urlPrefix}/category/${escapeHtml(post.category)}/">${escapeHtml(post.category)}</a></p>`
     : '';
 
   const breadcrumbItems: BreadcrumbItem[] = [
@@ -63,7 +64,7 @@ ${related
 ${breadcrumbHtml}
 <h1>${escapeHtml(post.title)}</h1>
 <time datetime="${escapeHtml(post.date)}">${escapeHtml(post.date)}</time>
-${pillarHtml}
+${categoryHtml}
 ${post.html}
 ${relatedHtml}
 </article>`;
@@ -73,7 +74,7 @@ ${relatedHtml}
   // drift from each other (a re-serialization anywhere would change the
   // hash and silently break the script under CSP).
   const jsonLdContents = [
-    articleJsonLd(post, opts.canonicalUrl),
+    articleJsonLd(post, opts.canonicalUrl, opts.ogImageUrl),
     breadcrumbJsonLd(breadcrumbItems, opts.canonicalUrl),
   ].map((obj) => JSON.stringify(obj));
   const jsonLdScripts = jsonLdContents.map((json) => `<script type="application/ld+json">${json}</script>`);
@@ -82,6 +83,7 @@ ${relatedHtml}
     title: post.title,
     body,
     extraStyles: ['/post.css'],
+    description: post.seoMetadata?.description ?? post.excerpt,
     canonicalUrl: opts.canonicalUrl,
     ogImageUrl: opts.ogImageUrl,
     markdownUrl: opts.markdownUrl,

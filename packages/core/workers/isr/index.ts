@@ -10,7 +10,7 @@ import type { renderDocsPage as RenderDocsPage } from '../../site/templates/docs
  * serving sibling of the Preview Worker rather than a rewrite of it.
  * Deliberately scoped to just the two entry-page route shapes
  * (/blog/<slug>/, /docs/<slug>/) for this first pass — NOT the full page
- * set site/build.ts generates (home, listings, pillar pages, reference
+ * set site/build.ts generates (home, listings, category pages, reference
  * pages, RSS/sitemap/robots). Those stay served from Pages exactly as
  * today; proving the cache+invalidation mechanism on the pages that
  * actually need per-publish freshness is the goal here, not full parity

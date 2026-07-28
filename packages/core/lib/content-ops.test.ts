@@ -71,7 +71,7 @@ describe('createPost / readPost', () => {
     createPost('with-defaults', '<p>x</p>', { title: 'T', date: '2026-01-01' });
     const post = readPost('with-defaults');
     assert.equal(post.metadata.source, 'ai-drafted');
-    assert.equal(post.metadata.pillar, undefined);
+    assert.equal(post.metadata.category, undefined);
   });
 
   it('does not let a schema default overwrite an explicitly supplied field, through the real write path', () => {

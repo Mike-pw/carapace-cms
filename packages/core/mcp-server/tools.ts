@@ -50,7 +50,7 @@ export const toolDefs: ToolDef[] = [
   {
     name: 'describe_collections',
     description:
-      "List every collection this server has (blog, docs, any user-registered ones, tokens, nav, collections) and its shape — extra metadata fields (with real current defaults) for entry-style collections, the known token names for tokens, an example items/cta shape for nav, an example shape for collections. Discover what a collection accepts before calling create_entry/edit_entry/edit_tokens/edit_nav/edit_collections against it.",
+      "List every collection this server has (blog, docs, any user-registered ones, tokens, nav, collections, site, permissions, taxonomies) and its shape — extra metadata fields (with real current defaults) for entry-style collections, the known token names for tokens, an example items/cta shape for nav, an example shape for collections/site/permissions/taxonomies. Discover what a collection accepts before calling create_entry/edit_entry/edit_tokens/edit_nav/edit_collections/edit_site/edit_permissions/edit_taxonomies against it. Call describe_taxonomies (not this tool) for live values currently in use per taxonomy.",
     handler: async () => {
       try {
         return ok(describeCollections(contentOps.readCollections().collections));
@@ -109,17 +109,27 @@ export const toolDefs: ToolDef[] = [
       collection: z.string().optional(),
       excerpt: z.string().optional().describe('Short-form summary distinct from the full body — shown on index/listing pages.'),
       featuredImage: z.string().optional().describe('Filename of an image already attached to this entry via add_image_url/add_image_data — the representative thumbnail for index pages and OG image generation.'),
-      pillar: z.string().optional().describe('Blog only — which content cluster this entry belongs to (spec §10 item 11). No default; a real editorial decision, not guessed.'),
+      seoMetadata: z.object({
+        description: z.string().optional().describe('Meta description / JSON-LD description override. Falls back to excerpt, then the sitewide default.'),
+        ogImage: z.string().optional().describe('Filename of an image already attached via add_image_url/add_image_data, used as the OG/social preview image instead of the generated title card.'),
+        canonical: z.string().optional().describe('Canonical URL override, for entries republished or mirrored elsewhere. Defaults to this entry\'s own URL.'),
+      }).optional().describe('Per-entry SEO overrides. Omit any field to fall back to the computed default.'),
+      category: z.string().optional().describe('Blog only — which content cluster this entry belongs to (spec §10 item 11). No default; a real editorial decision, not guessed.'),
+      pillar: z.string().optional().describe('Deprecated alias for "category" (renamed 2026-07-26) — use that instead. Still accepted for sessions with a tool schema cached from before the rename.'),
+      taxonomyValues: z
+        .record(z.string(), z.union([z.string(), z.array(z.string())]))
+        .optional()
+        .describe('Values for any registered taxonomy (describe_taxonomies lists what exists and which values are already in use) — e.g. { "content-type": "guide" }. A taxonomy registered as "multi" cardinality takes a string array; "single" takes one string.'),
       order: z.number().optional().describe('Docs only — sidebar/next-previous position within its section.'),
       section: z.string().optional().describe('Docs only — sidebar grouping.'),
     },
-    handler: async ({ slug, html, title, date, draft, tags, collection, excerpt, featuredImage, pillar, order, section }, extra) => {
+    handler: async ({ slug, html, title, date, draft, tags, collection, excerpt, featuredImage, seoMetadata, category, pillar, taxonomyValues, order, section }, extra) => {
       try {
         await withLock(() =>
           contentOps.createPost(
             slug,
             html,
-            { title, date, draft, tags, excerpt, featuredImage, pillar, order, section },
+            { title, date, draft, tags, excerpt, featuredImage, seoMetadata, category: category ?? pillar, taxonomyValues, order, section },
             authorFrom(extra),
             collection ?? 'blog',
           ),
@@ -144,16 +154,26 @@ export const toolDefs: ToolDef[] = [
       collection: z.string().optional(),
       excerpt: z.string().optional().describe('Short-form summary distinct from the full body — shown on index/listing pages.'),
       featuredImage: z.string().optional().describe('Filename of an image already attached to this entry via add_image_url/add_image_data — the representative thumbnail for index pages and OG image generation.'),
-      pillar: z.string().optional().describe('Blog only — which content cluster this entry belongs to (spec §10 item 11).'),
+      seoMetadata: z.object({
+        description: z.string().optional().describe('Meta description / JSON-LD description override. Falls back to excerpt, then the sitewide default.'),
+        ogImage: z.string().optional().describe('Filename of an image already attached via add_image_url/add_image_data, used as the OG/social preview image instead of the generated title card.'),
+        canonical: z.string().optional().describe('Canonical URL override, for entries republished or mirrored elsewhere. Defaults to this entry\'s own URL.'),
+      }).optional().describe('Per-entry SEO overrides. Omit any field to fall back to the computed default.'),
+      category: z.string().optional().describe('Blog only — which content cluster this entry belongs to (spec §10 item 11).'),
+      pillar: z.string().optional().describe('Deprecated alias for "category" (renamed 2026-07-26) — use that instead. Still accepted for sessions with a tool schema cached from before the rename.'),
+      taxonomyValues: z
+        .record(z.string(), z.union([z.string(), z.array(z.string())]))
+        .optional()
+        .describe('Values for any registered taxonomy (describe_taxonomies lists what exists and which values are already in use) — e.g. { "content-type": "guide" }. A taxonomy registered as "multi" cardinality takes a string array; "single" takes one string.'),
       order: z.number().optional().describe('Docs only — sidebar/next-previous position within its section.'),
       section: z.string().optional().describe('Docs only — sidebar grouping.'),
     },
-    handler: async ({ slug, html, title, date, draft, tags, collection, excerpt, featuredImage, pillar, order, section }, extra) => {
+    handler: async ({ slug, html, title, date, draft, tags, collection, excerpt, featuredImage, seoMetadata, category, pillar, taxonomyValues, order, section }, extra) => {
       try {
         await withLock(() =>
           contentOps.editPost(
             slug,
-            { html, metadata: { title, date, draft, tags, excerpt, featuredImage, pillar, order, section } },
+            { html, metadata: { title, date, draft, tags, excerpt, featuredImage, seoMetadata, category: category ?? pillar, taxonomyValues, order, section } },
             authorFrom(extra),
             collection ?? 'blog',
           ),
@@ -259,12 +279,84 @@ export const toolDefs: ToolDef[] = [
     },
   },
   {
+    name: 'read_site',
+    description:
+      "Read the site's global identity — siteName/siteUrl/description, social profile URLs (\"sameAs\", used in structured data), a sitewide default OG image, and the AI-crawler allowlist. Any field not explicitly set here still falls back to this deployment's own env-var configuration — read_site only shows what's been overridden through content.",
+    handler: async () => {
+      try {
+        return ok(contentOps.readSite());
+      } catch (e) {
+        return toolError(e);
+      }
+    },
+  },
+  {
+    name: 'edit_site',
+    description:
+      "Change the site's global identity. Pass only the fields you want to set; whichever you omit keeps its current stored value (or the env-var default, if never overridden). " +
+      'Like any other collection, create_draft/publish_content/submit_for_review/discard_draft all work here too — pass slug: "site", collection: "site".',
+    inputSchema: {
+      siteName: z.string().optional(),
+      siteUrl: z.string().optional().describe('https:// URL, no trailing slash.'),
+      description: z.string().optional().describe('Sitewide default meta description — the fallback when an entry has no seoMetadata.description or excerpt of its own.'),
+      sameAs: z.array(z.string()).optional().describe('Social profile URLs (https://), e.g. ["https://github.com/...", "https://twitter.com/..."] — surfaced in Organization structured data.'),
+      ogImage: z.string().optional().describe('Absolute https:// URL of an already-hosted image — the sitewide OG image fallback. Unlike entry-level seoMetadata.ogImage, there\'s no per-entry directory a singleton\'s image can attach to via add_image_url/add_image_data.'),
+      aiCrawlerAllowlist: z.array(z.string()).optional().describe('User-agent substrings allowed past the AI-crawler block in robots.txt.'),
+    },
+    handler: async ({ siteName, siteUrl, description, sameAs, ogImage, aiCrawlerAllowlist }, extra) => {
+      try {
+        await withLock(() => contentOps.writeSite({ siteName, siteUrl, description, sameAs, ogImage, aiCrawlerAllowlist }, authorFrom(extra)));
+        return ok({ edited: 'site', site: contentOps.readSite() });
+      } catch (e) {
+        return toolError(e);
+      }
+    },
+  },
+  {
+    name: 'read_permissions',
+    description:
+      "Read who can do what on the remote MCP server (this local server stays full-access regardless — permissions only govern workers/mcp-remote). Two parts: \"roles\" (permission-set name -> the tool names it grants — writer/editor/designer/dev are the built-in defaults, listed here only where explicitly overridden) and \"assignments\" (GitHub username -> role name). A username with no explicit assignment falls back to GitHub's own collaborator permission level (admin/maintain -> designer, write -> writer).",
+    handler: async () => {
+      try {
+        return ok(contentOps.readPermissions());
+      } catch (e) {
+        return toolError(e);
+      }
+    },
+  },
+  {
+    name: 'edit_permissions',
+    description:
+      "Change who can do what on the remote MCP server. Grants access — use with real care, this is the one tool that controls every other tool's reach there. " +
+      '"roles" merges by name over the built-in writer/editor/designer/dev tool lists: defining "writer" replaces the built-in writer list; defining a new name (e.g. "marketing") adds a wholly new permission set. Pass the complete tool-name list for any role you set, not a delta. ' +
+      '"assignments" merges by username: pass only the usernames you want to add or change, existing ones not mentioned keep their current assignment. Call describe_collections first to see every real tool name that exists. ' +
+      'Like any other collection, create_draft/publish_content/submit_for_review/discard_draft all work here too — pass slug: "permissions", collection: "permissions".',
+    inputSchema: {
+      roles: z
+        .record(z.string(), z.array(z.string()))
+        .optional()
+        .describe('e.g. { "editor": ["create_entry", "edit_entry", "publish_content", ...] }'),
+      assignments: z
+        .record(z.string(), z.string())
+        .optional()
+        .describe('e.g. { "octocat": "editor" } — GitHub username -> role name (built-in or one defined in "roles").'),
+    },
+    handler: async ({ roles, assignments }, extra) => {
+      try {
+        await withLock(() => contentOps.writePermissions({ roles, assignments }, authorFrom(extra)));
+        return ok({ edited: 'permissions', permissions: contentOps.readPermissions() });
+      } catch (e) {
+        return toolError(e);
+      }
+    },
+  },
+  {
     name: 'edit_collections',
     description:
       'Add, rename, or remove a user-registered collection — a whole new page type at a new path (e.g. "resources", "events"), no developer needed. Replaces the full list wholesale (same posture as edit_nav\'s "items"): pass every collection you want to keep, not just the one you\'re changing. ' +
       'Each needs a "name" (lowercase-kebab-case — becomes the real URL prefix, e.g. "resources" -> /resources/) and a "displayName" (the index page heading, e.g. "Resources"). ' +
-      'Every registered collection is always "post"-shaped: prose + the existing component vocabulary (stack/wrap/card/carousel/column/section/video-embed), its own flat index page — no sidebar/TOC like docs has, and no extra metadata fields beyond title/date/excerpt/featuredImage/tags. A collection needing those is real, separate, Engineer-reviewed work (schema-registry.ts), not something this tool can do. ' +
-      'A name can\'t collide with an existing collection (blog, docs, comparisons, or another registered one) or a reserved singleton name (tokens, nav, collections). Removing a name from this list stops it from being routed/built, but does not delete any entries already committed under it — nothing is ever destroyed.',
+      'Every registered collection is always "post"-shaped: prose + the existing component vocabulary (stack/wrap/card/carousel/column/section/video-embed), its own flat index page — no sidebar/TOC like docs has, and no extra metadata fields beyond title/date/excerpt/featuredImage/seoMetadata/taxonomyValues/tags. A collection needing those is real, separate, Engineer-reviewed work (schema-registry.ts), not something this tool can do. ' +
+      'A name can\'t collide with an existing collection (blog, docs, comparisons, or another registered one) or a reserved singleton name (tokens, nav, collections, site, permissions, taxonomies). Removing a name from this list stops it from being routed/built, but does not delete any entries already committed under it — nothing is ever destroyed.',
     inputSchema: {
       collections: z
         .array(z.object({ name: z.string(), displayName: z.string() }))
@@ -274,6 +366,59 @@ export const toolDefs: ToolDef[] = [
       try {
         await withLock(() => contentOps.writeCollections({ collections }, authorFrom(extra)));
         return ok({ edited: 'collections', collections: contentOps.readCollections() });
+      } catch (e) {
+        return toolError(e);
+      }
+    },
+  },
+  {
+    name: 'read_taxonomies',
+    description:
+      'List every registered taxonomy — name, which collection(s) it applies to, cardinality (single/multi value), and fixed vocabulary if one exists (omitted means free-form, like tags). This is the static registry only; call describe_taxonomies instead for real values currently in use.',
+    handler: async () => {
+      try {
+        return ok(contentOps.readTaxonomies());
+      } catch (e) {
+        return toolError(e);
+      }
+    },
+  },
+  {
+    name: 'edit_taxonomies',
+    description:
+      'Register, redefine, or remove a taxonomy — a whole new classification (e.g. "content-type": guide/reference/comparison) an entry can carry, beyond the built-in category and tags. Replaces the full list wholesale (same posture as edit_collections): pass every taxonomy you want to keep, not just the one you\'re changing. ' +
+      'Each needs a "name" (lowercase-kebab-case, also the key used in create_entry/edit_entry\'s taxonomyValues), "displayName", "collections" (which collection name(s) it applies to), and "cardinality" ("single" or "multi"). "vocabulary" is optional — a fixed array of allowed values; omit it for free-form values. ' +
+      'Not enforced at write time yet (create_entry/edit_entry accept any taxonomyValues shape) — this registry is the documentation/discoverability layer (describe_taxonomies), not a hard gate. ' +
+      'A name can\'t collide with "tags" or "category", the two existing built-in mechanisms this doesn\'t replace.',
+    inputSchema: {
+      taxonomies: z
+        .array(
+          z.object({
+            name: z.string(),
+            displayName: z.string(),
+            collections: z.array(z.string()).describe('e.g. ["blog", "comparisons"]'),
+            cardinality: z.enum(['single', 'multi']),
+            vocabulary: z.array(z.string()).optional().describe('Fixed allowed values. Omit for free-form.'),
+          }),
+        )
+        .describe('The complete desired list, e.g. [{ "name": "content-type", "displayName": "Content Type", "collections": ["blog"], "cardinality": "single", "vocabulary": ["guide", "reference", "comparison"] }]'),
+    },
+    handler: async ({ taxonomies }, extra) => {
+      try {
+        await withLock(() => contentOps.writeTaxonomies({ taxonomies }, authorFrom(extra)));
+        return ok({ edited: 'taxonomies', taxonomies: contentOps.readTaxonomies() });
+      } catch (e) {
+        return toolError(e);
+      }
+    },
+  },
+  {
+    name: 'describe_taxonomies',
+    description:
+      'List every registered taxonomy plus every distinct value currently in use for it, computed live across its applicable collections. Call this before writing taxonomyValues on an entry, so you reuse an existing value instead of accidentally minting a near-duplicate (e.g. "Guide" vs "guide").',
+    handler: async () => {
+      try {
+        return ok(contentOps.describeTaxonomies());
       } catch (e) {
         return toolError(e);
       }

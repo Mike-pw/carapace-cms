@@ -52,7 +52,7 @@ function metadataFromFlags(flags: Record<string, string>): Partial<EntryMetadata
   if (flags.draft !== undefined) metadata.draft = flags.draft === 'true';
   if (flags.archived !== undefined) metadata.archived = flags.archived === 'true';
   if (flags.tags !== undefined) metadata.tags = flags.tags.split(',');
-  if (flags.pillar !== undefined) metadata.pillar = flags.pillar;
+  if (flags.category !== undefined) metadata.category = flags.category;
   if (flags.source !== undefined) metadata.source = flags.source;
   if (flags.docsVersion !== undefined) metadata.docs_version = flags.docsVersion;
   if (flags.order !== undefined) metadata.order = Number(flags.order);

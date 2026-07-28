@@ -120,6 +120,8 @@ export function renderDocsPage(
   doc: Post,
   opts: {
     canonicalUrl: string;
+    /** Absolute URL — set only when doc.seoMetadata.ogImage names a real uploaded image; docs pages have no generated title-card fallback the way posts do. */
+    ogImageUrl?: string;
     noindex?: boolean;
     assetBaseUrl?: string;
     /** Full sidebar structure — caller-computed (site/build.ts), same "keep the template a pure function" reasoning as site/templates/post.ts's `related`. Omitted (e.g. draft previews) means no sidebar, not a broken one. */
@@ -173,7 +175,7 @@ ${tocHtml}
 </div>`;
 
   const jsonLdContents = [
-    articleJsonLd(doc, opts.canonicalUrl),
+    articleJsonLd(doc, opts.canonicalUrl, opts.ogImageUrl),
     breadcrumbJsonLd(breadcrumbItems, opts.canonicalUrl),
   ].map((obj) => JSON.stringify(obj));
   const jsonLdScripts = jsonLdContents.map((json) => `<script type="application/ld+json">${json}</script>`);
@@ -182,7 +184,9 @@ ${tocHtml}
     title: doc.title,
     body,
     extraStyles: ['/docs.css'],
+    description: doc.seoMetadata?.description ?? doc.excerpt,
     canonicalUrl: opts.canonicalUrl,
+    ogImageUrl: opts.ogImageUrl,
     noindex: opts.noindex,
     assetBaseUrl: opts.assetBaseUrl,
     jsonLdScripts,

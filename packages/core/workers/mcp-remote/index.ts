@@ -6,7 +6,7 @@ import githubHandler from './github-handler.ts';
 import { registerTools, toolNamesForRole } from './tools.ts';
 import { registerResources } from './resources.ts';
 import { getInstallationToken } from '../../lib/github-app-auth.ts';
-import { getCollaboratorPermission, type GitHubApiConfig } from '../../lib/content-ops-remote.ts';
+import { getCollaboratorPermission, readPermissions, type GitHubApiConfig } from '../../lib/content-ops-remote.ts';
 import { roleFromGitHubPermission } from '../../lib/roles.ts';
 
 /**
@@ -111,9 +111,20 @@ const mcpApiHandler = {
       // independently, purely to reject a non-collaborator early with a
       // clear message — this is the check that actually governs what
       // tools get registered for the call in front of us right now.
-      const permission = await getCollaboratorPermission(config, props.login);
-      const role = permission ? roleFromGitHubPermission(permission) : null;
-      const roleAllowedNames = toolNamesForRole(role);
+      //
+      // An explicit permissions/permissions.json assignment (lib/
+      // permissions.ts, generalized 2026-07-26) wins when one exists for
+      // this GitHub username; otherwise the same GitHub-collaborator-
+      // permission auto-derivation as before (admin/maintain -> designer,
+      // write -> writer) is the fallback — additive, not a migration, so
+      // an adopter who never touches read_permissions/edit_permissions
+      // keeps today's behavior exactly.
+      const [permission, permissions] = await Promise.all([
+        getCollaboratorPermission(config, props.login),
+        readPermissions(config),
+      ]);
+      const roleName = permissions.assignments[props.login] ?? (permission ? roleFromGitHubPermission(permission) : null);
+      const roleAllowedNames = toolNamesForRole(roleName, permissions.roles);
       const staticAllowedNames = env.MCP_TOOL_ALLOWLIST?.split(',');
       const allowedNames = staticAllowedNames
         ? roleAllowedNames.filter((name) => staticAllowedNames.includes(name))

@@ -4,7 +4,66 @@ Forward-looking only. For the "why" behind the architecture, see `carapace-spec.
 For what already happened, see `carapace-dev-blog.md`. This doc exists so a handoff
 can point here instead of re-explaining context every time — keep it short, keep it current.
 
-## Just shipped (2026-07-26)
+## Just shipped (2026-07-27)
+
+The entire previous mid-term list, all four items, plus one that wasn't on
+the list at all — a real design conversation mid-session surfaced it as
+higher-leverage than the remaining two. All typechecked/tested (330+ tests
+passing) and lint-clean as it went; carapace-cms bumped to 1.5.0:
+
+- **`entry.seoMetadata`** — `description`/`ogImage`/`canonical` overrides,
+  landed for real against confirmed gaps in `structured-data.ts` (no
+  description/image in Article JSON-LD) and the post/docs templates (every
+  page silently fell back to sitewide defaults or the generated title card,
+  with no override mechanism at all).
+- **A `site` singleton** (`nav`/`tokens` pattern) — `siteName`/`siteUrl`/
+  `description`/`sameAs`/`ogImage`/`aiCrawlerAllowlist`, git-tracked and
+  MCP-editable, overriding the env-var-sourced defaults field by field. The
+  real fix for the incident that motivated it: `SITE_NAME`/`SITE_URL` sat
+  silently wrong in a Cloudflare dashboard env var for a real stretch, with
+  no git history of the change and no way to fix it without dashboard
+  access.
+- **Extensible permission sets** (`lib/permissions.ts`), replacing the
+  fixed writer/designer split — not originally scoped, added mid-session
+  once "should Writer be draft-only and Editor control publish?" turned
+  into "should this be configurable at all?" Two pieces: a `roles` registry
+  (permission-set name → tool list, `writer`/`editor`/`designer`/`dev`
+  built in, freely redefinable or extensible via `edit_permissions`) and an
+  `assignments` map (GitHub username → role name). An unassigned username
+  still falls back to the original GitHub-collaborator-permission
+  derivation exactly as before — additive, not a migration; nobody's
+  default access changed. New default: **Writer can no longer publish**
+  (create/edit/draft only) — Editor is the new tier that adds
+  publish/rollback, a real behavior change from before this shipped, worth
+  knowing about if any existing collaborator was relying on write-level
+  access to publish directly.
+- **`pillar` → `category` rename**, full scope including public URLs
+  (`/blog/pillar/<x>/` → `/blog/category/<x>/`, no redirect — a deliberate
+  call given how early-stage the site's indexing still is). Every
+  MCP-facing spot kept a backward-compat `pillar` alias (same pattern as
+  `create_post` → `create_entry`); every post published before the rename
+  gets its legacy `"pillar"` key in `index.json` read as `category`
+  automatically, at read time, never rewritten in place.
+- **Taxonomies as a registrable primitive** (`lib/taxonomies.ts`) — a
+  `taxonomies` singleton (name, applicable collection(s),
+  single/multi-value cardinality, fixed-enum-or-free-form vocabulary),
+  generic `getEntriesByTaxonomy`/`getTaxonomyValuesForEntry`/
+  `getAllTaxonomyValues` replacing the one-off category-query trio's
+  pattern, and a `describe_taxonomies` introspection tool that also
+  reports live values-in-use per taxonomy (not just the static registry) —
+  real discoverability, not just documentation. `category`/`tags`
+  deliberately NOT migrated into this registry (would've been a silent
+  data-shape migration for every existing entry); they stay their own
+  hardcoded mechanisms. Write-time validation against the registry
+  (right collection, right cardinality, right vocabulary) is a known,
+  named gap — see Near-term.
+- **README.md rewrite** — was describing the pre-package-split
+  architecture (local `content/` pull as if this were a single app repo,
+  no `workers/mcp-remote` at all, old tool names). Now explains the
+  packages/core-is-the-npm-package structure, the OAuth remote connector,
+  and the singleton/role-tier model above.
+
+## Previously shipped (2026-07-26)
 
 Every item from the previous "near-term" list is done — this was a big batch,
 all pushed to `main` and typechecked/tested (280+ tests passing) as it went:
@@ -45,38 +104,23 @@ all pushed to `main` and typechecked/tested (280+ tests passing) as it went:
 
 ## Near-term
 
-Nothing queued right now — the previous list is fully shipped. Next candidates
-live in Mid-term below; pull one up here once it's actually being scoped/built.
+- **Taxonomy write-time validation.** `create_entry`/`edit_entry` currently
+  accept any `taxonomyValues` shape unvalidated — the `taxonomies` registry
+  is discoverability-only (`describe_taxonomies`), not yet a real gate. Add
+  the check (right collection, right cardinality, value in vocabulary if
+  fixed-enum) once the registry itself has proven out with real use.
+- **Editor-tier real-world tuning.** `writer`/`editor`/`designer`/`dev` tool
+  splits (`workers/mcp-remote/tools.ts::builtinPermissionSets`) are a
+  reasoned first cut, not field-validated — revisit which tools land in
+  which built-in tier once a real multi-person team actually uses
+  `edit_permissions` assignments.
+- **Deploy the `permissions`/`site`/`taxonomies` singletons for real** on
+  the live remote connector (`workers/mcp-remote`) — implemented and
+  tested against the local server/content-ops directly, but not yet
+  exercised against a real deployed Worker + real content repo end to end.
 
 ## Mid-term — real design decisions, scope with the site owner before building
 
-- **`pillar` → `category` rename.** Marketing has settled on the term. Real
-  complication: every published post has a literal `"pillar"` key in its
-  `index.json` — needs the same backward-compat-alias pattern already proven for
-  `create_post` → `create_entry` (accept both keys, write only the new one), not
-  a silent one-shot data migration.
-- **`entry.seoMetadata` — land it for real.** Named and reserved already; never
-  built. At minimum: `description`, `ogImage` reference, `canonical` override,
-  read by the existing `structured-data.ts`/`og-image.ts`/`headers.ts` generation.
-  Confirmed real gap against live `describe_collections` output, not assumed.
-- **A `site` singleton for global config** (`nav`/`tokens` pattern). Concrete,
-  already-happened motivating case: `SITE_NAME`/`SITE_URL` are Cloudflare dashboard
-  env vars today, and both sat silently wrong for a real stretch this session —
-  neither fixable without dashboard access, no git history of the change. Belongs
-  in it: `siteName`/`siteUrl`/`description`, social profile URLs (for `sameAs`),
-  default OG image, default meta description fallback, maybe the AI-crawler
-  allowlist. Explicitly not for genuinely code-level values (build config, CSP,
-  fonts) — same content-vs-code boundary as everything else in this system.
-- **Taxonomies as a registrable primitive.** Today `pillar`/`category` is a single
-  hardcoded field on one collection, and `tags` is free-form/unvalidated — the only
-  two relation mechanisms that exist. Generalize the `schema-registry.ts` pattern
-  one level up: a `taxonomies` registry (name, applicable collection(s),
-  single/multi-value, fixed-enum vs. free-form), with generic
-  `getEntriesByTaxonomy`/`getTaxonomyValuesForEntry` replacing one-off
-  `getPostsByPillar`-style functions. Needs a matching `describe_taxonomies`
-  introspection tool, same discoverability treatment as `describe_collections`.
-  Cross-collection relations (a comparison page linking a specific migration guide)
-  are a distinct, harder problem — scope separately, don't bundle into the first pass.
 - **Nested/hierarchical output paths.** Every entry is flat today
   (`/docs/<slug>/`); `section` drives sidebar grouping but not the URL. Real open
   question before building: does nesting become part of `slug` itself

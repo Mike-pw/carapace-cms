@@ -6,6 +6,8 @@ import type { EntryMetadata } from './posts.ts';
 import { COLOR_TOKEN_NAMES, LENGTH_TOKEN_NAMES } from './tokens.ts';
 import { DEFAULT_NAV } from './nav.ts';
 import { DEFAULT_COLLECTIONS, type DynamicCollection } from './collections.ts';
+import { DEFAULT_SITE_CONFIG } from './site.ts';
+import { DEFAULT_TAXONOMIES } from './taxonomies.ts';
 
 /**
  * Per-collection metadata schema — extra allowed fields beyond the base
@@ -32,7 +34,7 @@ export interface FieldSchema {
 export interface CollectionSchema {
   fields: FieldSchema[];
   /**
-   * "post" (blog-shaped: flat list, own index page, optional pillar
+   * "post" (blog-shaped: flat list, own index page, optional category
    * clustering, no sidebar/TOC) or "docs" (sidebar nav, right-hand TOC,
    * versioning, prev/next). Real, deliberate two-shape split rather than
    * a full per-collection layout-toggle system: everything actually
@@ -44,7 +46,7 @@ export interface CollectionSchema {
    * collection actually needs a shape neither of these two covers.
    */
   shape: 'post' | 'docs';
-  /** Plural, capitalized — index page heading/title and pillar-cluster page headings. */
+  /** Plural, capitalized — index page heading/title and category-cluster page headings. */
   displayName: string;
 }
 
@@ -53,9 +55,11 @@ export const COLLECTION_SCHEMAS: Record<string, CollectionSchema> = {
     shape: 'post',
     displayName: 'Blog',
     fields: [
-      // No default — pillar is an editorial decision (which cluster this
-      // post belongs to), not something to guess at.
-      { name: 'pillar' },
+      // No default — category is an editorial decision (which cluster this
+      // post belongs to), not something to guess at. Renamed from "pillar"
+      // 2026-07-26; lib/posts.ts::readPost still reads the legacy key off
+      // disk as a fallback for posts published before the rename.
+      { name: 'category' },
       { name: 'source', default: () => 'ai-drafted' },
     ],
   },
@@ -74,7 +78,7 @@ export const COLLECTION_SCHEMAS: Record<string, CollectionSchema> = {
   comparisons: {
     shape: 'post',
     displayName: 'Comparisons',
-    fields: [{ name: 'pillar' }, { name: 'source', default: () => 'ai-drafted' }],
+    fields: [{ name: 'category' }, { name: 'source', default: () => 'ai-drafted' }],
   },
 };
 
@@ -116,6 +120,13 @@ export interface CollectionDescription {
   navShape?: { items: { label: string; href: string }[]; cta: { label: string; href: string } };
   /** collections singleton only — a worked example before calling edit_collections. read_collections returns the live, currently-registered list. */
   collectionsShape?: { collections: { name: string; displayName: string }[] };
+  /** site singleton only — every field optional and empty by default (no universal default makes sense for site identity); read_site returns the live, currently-stored value, still falling back to env-sourced config for anything never overridden. */
+  /** ogImage here is an absolute URL, unlike entry-level seoMetadata.ogImage's bare filename — no per-entry directory exists for this singleton's own upload. */
+  siteShape?: { siteName?: string; siteUrl?: string; description?: string; sameAs?: string[]; ogImage?: string; aiCrawlerAllowlist?: string[] };
+  /** permissions singleton only (remote MCP server) — the built-in role names (writer/editor/designer/dev); their real tool lists are computed from the live tool registry (workers/mcp-remote/tools.ts::builtinPermissionSets), not knowable from this pure module, so read_permissions is the source of truth for what each currently grants. */
+  permissionsShape?: { builtinRoles: string[] };
+  /** taxonomies singleton only — empty by default (no built-in taxonomies; category/tags stay their own hardcoded mechanisms). describe_taxonomies (a separate tool, not this one) is the real discoverability surface — it also shows live values-in-use per registered taxonomy, which this static shape can't. */
+  taxonomiesShape?: { taxonomies: unknown[] };
 }
 
 /**
@@ -141,7 +152,7 @@ export function describeCollections(dynamicCollections: DynamicCollection[] = []
   for (const [name, schema] of Object.entries(COLLECTION_SCHEMAS)) {
     entries[name] = {
       kind: 'entries',
-      baseFields: ['title', 'date', 'excerpt', 'featuredImage'],
+      baseFields: ['title', 'date', 'excerpt', 'featuredImage', 'seoMetadata', 'taxonomyValues'],
       extraFields: schema.fields.map((field) => ({
         name: field.name,
         ...(field.default ? { default: field.default() } : {}),
@@ -149,10 +160,13 @@ export function describeCollections(dynamicCollections: DynamicCollection[] = []
     };
   }
   for (const dc of dynamicCollections) {
-    entries[dc.name] = { kind: 'entries', baseFields: ['title', 'date', 'excerpt', 'featuredImage'], extraFields: [] };
+    entries[dc.name] = { kind: 'entries', baseFields: ['title', 'date', 'excerpt', 'featuredImage', 'seoMetadata', 'taxonomyValues'], extraFields: [] };
   }
   entries.tokens = { kind: 'singleton', colorTokens: COLOR_TOKEN_NAMES, lengthTokens: LENGTH_TOKEN_NAMES };
   entries.nav = { kind: 'singleton', navShape: DEFAULT_NAV };
   entries.collections = { kind: 'singleton', collectionsShape: DEFAULT_COLLECTIONS };
+  entries.site = { kind: 'singleton', siteShape: DEFAULT_SITE_CONFIG };
+  entries.permissions = { kind: 'singleton', permissionsShape: { builtinRoles: ['writer', 'editor', 'designer', 'dev'] } };
+  entries.taxonomies = { kind: 'singleton', taxonomiesShape: DEFAULT_TAXONOMIES };
   return entries;
 }

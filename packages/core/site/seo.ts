@@ -22,23 +22,42 @@ export interface PostGroup {
   posts: Post[];
 }
 
-export function generateSitemap(postGroups: PostGroup[], docs: Post[] = []): string {
+/**
+ * Every field optional, defaulting to this module's own env-sourced
+ * constants above — lets site/build.ts thread the site singleton's
+ * (lib/site.ts) resolved overrides through without every caller (and
+ * every existing test) needing to pass anything. Site name/description
+ * were already independently overridable per-page via layout.default.ts's
+ * `description` param and entry.seoMetadata; this is the same override
+ * reaching the sitemap/robots/llms/RSS surface these functions build,
+ * which otherwise silently kept using the raw env-var value even after
+ * the site singleton overrode it everywhere else.
+ */
+export interface SeoOverrides {
+  siteUrl?: string;
+  siteName?: string;
+  siteDescription?: string;
+  aiCrawlerAllowlist?: string[];
+}
+
+export function generateSitemap(postGroups: PostGroup[], docs: Post[] = [], overrides: SeoOverrides = {}): string {
+  const siteUrl = overrides.siteUrl ?? SITE_URL;
   const urls = [
-    `  <url><loc>${SITE_URL}/</loc></url>`,
-    `  <url><loc>${SITE_URL}/about/</loc></url>`,
+    `  <url><loc>${siteUrl}/</loc></url>`,
+    `  <url><loc>${siteUrl}/about/</loc></url>`,
     ...postGroups.flatMap((group) => [
-      `  <url><loc>${SITE_URL}/${group.urlPrefix}/</loc></url>`,
+      `  <url><loc>${siteUrl}/${group.urlPrefix}/</loc></url>`,
       ...group.posts.map(
-        (p) => `  <url><loc>${SITE_URL}/${group.urlPrefix}/${p.slug}/</loc><lastmod>${escapeHtml(p.date)}</lastmod></url>`,
+        (p) => `  <url><loc>${siteUrl}/${group.urlPrefix}/${p.slug}/</loc><lastmod>${escapeHtml(p.date)}</lastmod></url>`,
       ),
     ]),
-    `  <url><loc>${SITE_URL}/docs/</loc></url>`,
+    `  <url><loc>${siteUrl}/docs/</loc></url>`,
     ...docs.map(
-      (d) => `  <url><loc>${SITE_URL}/docs/${d.slug}/</loc><lastmod>${escapeHtml(d.date)}</lastmod></url>`,
+      (d) => `  <url><loc>${siteUrl}/docs/${d.slug}/</loc><lastmod>${escapeHtml(d.date)}</lastmod></url>`,
     ),
     // Reference pages are generated from code, not docs-collection content,
     // so they exist regardless of whether any docs entry does.
-    ...REFERENCE_PAGE_SLUGS.map((slug) => `  <url><loc>${SITE_URL}/docs/reference/${slug}/</loc></url>`),
+    ...REFERENCE_PAGE_SLUGS.map((slug) => `  <url><loc>${siteUrl}/docs/reference/${slug}/</loc></url>`),
   ].join('\n');
   return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls}\n</urlset>\n`;
 }
@@ -47,17 +66,22 @@ export function generateSitemap(postGroups: PostGroup[], docs: Post[] = []): str
 // first-class consumers (llms.txt, MCP resources), so the deliberate choice
 // here is welcoming crawlers, not the adversarial "block AI scrapers"
 // stance some publishers take.
-export function generateRobotsTxt(): string {
-  const aiBlocks = AI_CRAWLER_USER_AGENTS.map((ua) => `User-agent: ${ua}\nAllow: /`).join('\n\n');
-  return `User-agent: *\nAllow: /\n\n${aiBlocks}\n\nSitemap: ${SITE_URL}/sitemap.xml\n`;
+export function generateRobotsTxt(overrides: SeoOverrides = {}): string {
+  const siteUrl = overrides.siteUrl ?? SITE_URL;
+  const allowlist = overrides.aiCrawlerAllowlist ?? AI_CRAWLER_USER_AGENTS;
+  const aiBlocks = allowlist.map((ua) => `User-agent: ${ua}\nAllow: /`).join('\n\n');
+  return `User-agent: *\nAllow: /\n\n${aiBlocks}\n\nSitemap: ${siteUrl}/sitemap.xml\n`;
 }
 
-export function generateLlmsTxt(postGroups: PostGroup[], docs: Post[] = []): string {
+export function generateLlmsTxt(postGroups: PostGroup[], docs: Post[] = [], overrides: SeoOverrides = {}): string {
+  const siteUrl = overrides.siteUrl ?? SITE_URL;
+  const siteName = overrides.siteName ?? SITE_NAME;
+  const siteDescription = overrides.siteDescription ?? SITE_DESCRIPTION;
   const postSections = postGroups
     .filter((group) => group.posts.length > 0)
     .map(
       (group) =>
-        `\n\n## ${group.displayName}\n\n${group.posts.map((p) => `- [${p.title}](${SITE_URL}/${group.urlPrefix}/${p.slug}/index.md) — ${p.date}`).join('\n')}`,
+        `\n\n## ${group.displayName}\n\n${group.posts.map((p) => `- [${p.title}](${siteUrl}/${group.urlPrefix}/${p.slug}/index.md) — ${p.date}`).join('\n')}`,
     )
     .join('');
 
@@ -65,13 +89,16 @@ export function generateLlmsTxt(postGroups: PostGroup[], docs: Post[] = []): str
   // rendered page directly rather than a nonexistent .md file.
   const docsSection =
     docs.length > 0
-      ? `\n\n## Docs\n\n${docs.map((d) => `- [${d.title}](${SITE_URL}/docs/${d.slug}/) — ${d.date}`).join('\n')}`
+      ? `\n\n## Docs\n\n${docs.map((d) => `- [${d.title}](${siteUrl}/docs/${d.slug}/) — ${d.date}`).join('\n')}`
       : '';
 
-  return `# ${SITE_NAME}\n\n> ${SITE_DESCRIPTION}\n\nMarkdown versions of every post are linked below — fetch those directly rather than parsing the rendered HTML.${postSections}${docsSection}\n`;
+  return `# ${siteName}\n\n> ${siteDescription}\n\nMarkdown versions of every post are linked below — fetch those directly rather than parsing the rendered HTML.${postSections}${docsSection}\n`;
 }
 
-export function generateRssFeed(postGroups: PostGroup[]): string {
+export function generateRssFeed(postGroups: PostGroup[], overrides: SeoOverrides = {}): string {
+  const siteUrl = overrides.siteUrl ?? SITE_URL;
+  const siteName = overrides.siteName ?? SITE_NAME;
+  const siteDescription = overrides.siteDescription ?? SITE_DESCRIPTION;
   const allPosts = postGroups
     .flatMap((group) => group.posts.map((post) => ({ urlPrefix: group.urlPrefix, post })))
     .sort((a, b) => (a.post.date < b.post.date ? 1 : -1));
@@ -80,8 +107,8 @@ export function generateRssFeed(postGroups: PostGroup[]): string {
     .map(
       ({ urlPrefix, post: p }) => `  <item>
     <title>${escapeHtml(p.title)}</title>
-    <link>${SITE_URL}/${urlPrefix}/${p.slug}/</link>
-    <guid>${SITE_URL}/${urlPrefix}/${p.slug}/</guid>
+    <link>${siteUrl}/${urlPrefix}/${p.slug}/</link>
+    <guid>${siteUrl}/${urlPrefix}/${p.slug}/</guid>
     <pubDate>${new Date(p.date).toUTCString()}</pubDate>
   </item>`,
     )
@@ -89,9 +116,9 @@ export function generateRssFeed(postGroups: PostGroup[]): string {
   return `<?xml version="1.0" encoding="UTF-8"?>
 <rss version="2.0">
 <channel>
-  <title>${escapeHtml(SITE_NAME)}</title>
-  <link>${SITE_URL}</link>
-  <description>${escapeHtml(SITE_DESCRIPTION)}</description>
+  <title>${escapeHtml(siteName)}</title>
+  <link>${siteUrl}</link>
+  <description>${escapeHtml(siteDescription)}</description>
 ${items}
 </channel>
 </rss>

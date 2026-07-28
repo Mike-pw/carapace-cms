@@ -16,6 +16,14 @@ import type { AuthorIdentity } from './content-ops.ts';
 import { applySchemaDefaults, COLLECTION_SCHEMAS } from './schema-registry.ts';
 import { resolveTokens, mergeTokenUpdate, assertValidTokenUpdate, type TokenSet, type PartialTokenSet } from './tokens.ts';
 import { resolveNav, mergeNavUpdate, assertValidNavUpdate, type NavSet, type PartialNavSet } from './nav.ts';
+import { resolveSite, mergeSiteUpdate, assertValidSiteUpdate, type SiteConfig, type PartialSiteConfig } from './site.ts';
+import {
+  resolvePermissions,
+  mergePermissionsUpdate,
+  assertValidPermissionsUpdate,
+  type PermissionsConfig,
+  type PartialPermissionsConfig,
+} from './permissions.ts';
 import {
   resolveCollections,
   mergeCollectionsUpdate,
@@ -23,6 +31,14 @@ import {
   type CollectionsSet,
   type PartialCollectionsSet,
 } from './collections.ts';
+import {
+  resolveTaxonomies,
+  mergeTaxonomiesUpdate,
+  assertValidTaxonomiesUpdate,
+  type TaxonomiesSet,
+  type PartialTaxonomiesSet,
+  type Taxonomy,
+} from './taxonomies.ts';
 
 /**
  * Duplicated, not imported, from content-ops.ts: that module imports
@@ -710,11 +726,156 @@ export async function writeNav(
   );
 }
 
+const SITE_PATH = 'site/site.json';
+
+/**
+ * Global site identity as data — the GitHub-API twin of content-ops.ts's
+ * own readSite/writeSite, same fixed pseudo-slug design (`collection:
+ * 'site', slug: 'site'`). See lib/site.ts's own module docstring for the
+ * fuller design rationale (every field optional, real env-var fallback at
+ * the site/build.ts call site).
+ */
+export async function readSite(config: GitHubApiConfig, branch = 'main'): Promise<SiteConfig> {
+  const file = await getFile(config, SITE_PATH, branch);
+  return resolveSite(file ? (JSON.parse(file.content) as PartialSiteConfig) : null);
+}
+
+export async function writeSite(
+  config: GitHubApiConfig,
+  update: PartialSiteConfig,
+  author?: AuthorIdentity,
+  branch?: string,
+): Promise<void> {
+  branch ??= await resolveWriteBranch(config, 'site', 'site');
+  await assertSlugEditable(config, 'site', 'site', branch);
+  assertValidSiteUpdate(update);
+
+  await putFileWithRetry(
+    config,
+    SITE_PATH,
+    branch,
+    'edit site',
+    (current) => {
+      const stored = current ? (JSON.parse(current.content) as PartialSiteConfig) : null;
+      const merged = mergeSiteUpdate(stored, update);
+      return JSON.stringify(merged, null, 2) + '\n';
+    },
+    author,
+  );
+}
+
+const PERMISSIONS_PATH = 'permissions/permissions.json';
+
+/**
+ * Configurable role-based access control as data — the GitHub-API twin of
+ * content-ops.ts's own readPermissions/writePermissions, same fixed
+ * pseudo-slug design (`collection: 'permissions', slug: 'permissions'`).
+ * See lib/permissions.ts's own module docstring for the fuller design
+ * rationale.
+ */
+export async function readPermissions(config: GitHubApiConfig, branch = 'main'): Promise<PermissionsConfig> {
+  const file = await getFile(config, PERMISSIONS_PATH, branch);
+  return resolvePermissions(file ? (JSON.parse(file.content) as PartialPermissionsConfig) : null);
+}
+
+export async function writePermissions(
+  config: GitHubApiConfig,
+  update: PartialPermissionsConfig,
+  author?: AuthorIdentity,
+  branch?: string,
+): Promise<void> {
+  branch ??= await resolveWriteBranch(config, 'permissions', 'permissions');
+  await assertSlugEditable(config, 'permissions', 'permissions', branch);
+  assertValidPermissionsUpdate(update);
+
+  await putFileWithRetry(
+    config,
+    PERMISSIONS_PATH,
+    branch,
+    'edit permissions',
+    (current) => {
+      const stored = current ? (JSON.parse(current.content) as PartialPermissionsConfig) : null;
+      const merged = mergePermissionsUpdate(stored, update);
+      return JSON.stringify(merged, null, 2) + '\n';
+    },
+    author,
+  );
+}
+
+const TAXONOMIES_PATH = 'taxonomies/taxonomies.json';
+
+/** The two existing hardcoded relation mechanisms a taxonomy name would otherwise silently shadow — the remote twin of content-ops.ts's own reservedTaxonomyNames. */
+function reservedTaxonomyNames(): string[] {
+  return ['tags', 'category'];
+}
+
+/**
+ * User-registrable taxonomies as data — the GitHub-API twin of
+ * content-ops.ts's own readTaxonomies/writeTaxonomies, same fixed
+ * pseudo-slug design (`collection: 'taxonomies', slug: 'taxonomies'`).
+ * See lib/taxonomies.ts's own module docstring for the fuller design
+ * rationale.
+ */
+export async function readTaxonomies(config: GitHubApiConfig, branch = 'main'): Promise<TaxonomiesSet> {
+  const file = await getFile(config, TAXONOMIES_PATH, branch);
+  return resolveTaxonomies(file ? (JSON.parse(file.content) as PartialTaxonomiesSet) : null);
+}
+
+export async function writeTaxonomies(
+  config: GitHubApiConfig,
+  update: PartialTaxonomiesSet,
+  author?: AuthorIdentity,
+  branch?: string,
+): Promise<void> {
+  branch ??= await resolveWriteBranch(config, 'taxonomies', 'taxonomies');
+  await assertSlugEditable(config, 'taxonomies', 'taxonomies', branch);
+  assertValidTaxonomiesUpdate(update, reservedTaxonomyNames());
+
+  await putFileWithRetry(
+    config,
+    TAXONOMIES_PATH,
+    branch,
+    'edit taxonomies',
+    (current) => {
+      const stored = current ? (JSON.parse(current.content) as PartialTaxonomiesSet) : null;
+      const merged = mergeTaxonomiesUpdate(stored, update);
+      return JSON.stringify(merged, null, 2) + '\n';
+    },
+    author,
+  );
+}
+
+/**
+ * The real discoverability surface for taxonomies — the GitHub-API twin
+ * of content-ops.ts's own describeTaxonomies. Reuses listPosts (already
+ * fetches every entry's metadata per collection) rather than a second
+ * fetch mechanism — same cost profile searchEntries already accepts for
+ * a full-collection scan.
+ */
+export async function describeTaxonomies(config: GitHubApiConfig): Promise<{ taxonomies: (Taxonomy & { valuesInUse: string[] })[] }> {
+  const { taxonomies } = await readTaxonomies(config);
+  const described = await Promise.all(
+    taxonomies.map(async (t) => {
+      const perCollection = await Promise.all(t.collections.map((c) => listPosts(config, c)));
+      const values = new Set<string>();
+      for (const posts of perCollection) {
+        for (const { metadata } of posts) {
+          const v = metadata.taxonomyValues?.[t.name];
+          if (v === undefined) continue;
+          for (const one of Array.isArray(v) ? v : [v]) values.add(one);
+        }
+      }
+      return { ...t, valuesInUse: [...values].sort() };
+    }),
+  );
+  return { taxonomies: described };
+}
+
 const COLLECTIONS_PATH = 'collections/collections.json';
 
 /** Every name already spoken for — the remote twin of content-ops.ts's own reservedCollectionNames. */
 function reservedCollectionNames(): string[] {
-  return [...Object.keys(COLLECTION_SCHEMAS), 'tokens', 'nav', 'collections'];
+  return [...Object.keys(COLLECTION_SCHEMAS), 'tokens', 'nav', 'collections', 'site', 'permissions', 'taxonomies'];
 }
 
 /**

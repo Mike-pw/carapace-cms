@@ -20,15 +20,40 @@ export interface EntryMetadata extends BaseEntryMetadata {
   // resolved relative to it at render time — not a second image pipeline.
   excerpt?: string;
   featuredImage?: string;
+  // Reserved since the spec's naming pass, built for real 2026-07-26 against
+  // confirmed gaps in structured-data.ts (no description/image) and the
+  // post/docs templates (no per-entry canonical or OG-image override — every
+  // page silently fell back to sitewide defaults or the generated title card).
+  // Unvalidated pass-through, same trust-the-caller precedent as
+  // featuredImage above: `ogImage` is a filename already attached via
+  // add_image_url/add_image_data, not a second image pipeline.
+  seoMetadata?: {
+    description?: string;
+    ogImage?: string;
+    canonical?: string;
+  };
   // Schema-registry fields (lib/schema-registry.ts, spec §10 item 11) —
   // flat here regardless of which collection actually uses which field,
-  // same existing pattern as draft/archived/tags above. pillar/source are
-  // blog-scoped; docs_version/order/section are docs-scoped.
-  pillar?: string;
+  // same existing pattern as draft/archived/tags above. category/source are
+  // blog-scoped; docs_version/order/section are docs-scoped. Renamed from
+  // "pillar" 2026-07-26 (marketing settled on the term) — readPost below
+  // still reads a legacy "pillar" key off disk as a fallback, since every
+  // post published before the rename has that literal key in its
+  // index.json; nothing is ever written under the old key again.
+  category?: string;
   source?: string;
   docs_version?: string;
   order?: number;
   section?: string;
+  // User-registrable taxonomies (lib/taxonomies.ts, ROADMAP.md mid-term
+  // item, 2026-07-27) — a flat map keyed by taxonomy name, value shape
+  // (single string vs string[]) driven by that taxonomy's own registered
+  // cardinality. Unvalidated pass-through against the real registry at
+  // write time, same "trust the caller" precedent as tags/seoMetadata —
+  // see lib/taxonomies.ts's own module docstring for the fuller reasoning.
+  // Deliberately separate from category/tags, not a replacement for
+  // either — those stay their own hardcoded mechanisms.
+  taxonomyValues?: Record<string, string | string[]>;
 }
 
 export interface Post extends EntryMetadata {
@@ -46,9 +71,12 @@ function isProductionEnv(): boolean {
 
 function readPost(slug: string, collection: string): Post {
   const rawHtml = fs.readFileSync(entryHtmlPath(collection, slug), 'utf8');
-  const metadata = JSON.parse(
-    fs.readFileSync(entryJsonPath(collection, slug), 'utf8'),
-  ) as EntryMetadata;
+  const raw = JSON.parse(fs.readFileSync(entryJsonPath(collection, slug), 'utf8')) as EntryMetadata & { pillar?: string };
+  // pillar -> category read-time fallback (2026-07-26) — see EntryMetadata's
+  // own comment above. Never re-written under the old key: createPost/
+  // editPost (content-ops.ts/content-ops-remote.ts) only ever write "category".
+  const { pillar, ...metadata } = raw;
+  if (metadata.category === undefined && pillar !== undefined) metadata.category = pillar;
   return { slug, ...metadata, html: sanitizeHtml(rawHtml) };
 }
 
@@ -77,25 +105,52 @@ export function getPostBySlug(slug: string, collection = 'blog'): Post | null {
   return post;
 }
 
-// Pillar queries (spec §10 item 11) — "cluster linking as a query, never
-// human memory": which posts share a pillar, and what pillar a given post
-// belongs to, are both derived live from metadata rather than tracked
-// by hand anywhere. Blog-scoped in practice (pillar is a blog-only
-// schema-registry field) but not hardcoded to 'blog' — same
-// collection-generic pattern every other query in this file already
-// follows.
-export function getPostsByPillar(pillar: string, collection = 'blog'): Post[] {
-  return getAllPosts(collection).filter((post) => post.pillar === pillar);
+// Category queries (spec §10 item 11, renamed from "pillar" 2026-07-26) —
+// "cluster linking as a query, never human memory": which posts share a
+// category, and what category a given post belongs to, are both derived
+// live from metadata rather than tracked by hand anywhere. Blog-scoped in
+// practice (category is a blog-only schema-registry field) but not
+// hardcoded to 'blog' — same collection-generic pattern every other query
+// in this file already follows.
+export function getPostsByCategory(category: string, collection = 'blog'): Post[] {
+  return getAllPosts(collection).filter((post) => post.category === category);
 }
 
-export function getPillarOfPost(slug: string, collection = 'blog'): string | undefined {
-  return getPostBySlug(slug, collection)?.pillar;
+export function getCategoryOfPost(slug: string, collection = 'blog'): string | undefined {
+  return getPostBySlug(slug, collection)?.category;
 }
 
-/** Every distinct pillar value currently in use, sorted — the input to a pillar index page (site/build.ts). */
-export function getAllPillars(collection = 'blog'): string[] {
-  const pillars = new Set(getAllPosts(collection).map((post) => post.pillar).filter((p): p is string => !!p));
-  return [...pillars].sort();
+/** Every distinct category value currently in use, sorted — the input to a category index page (site/build.ts). */
+export function getAllCategories(collection = 'blog'): string[] {
+  const categories = new Set(getAllPosts(collection).map((post) => post.category).filter((c): c is string => !!c));
+  return [...categories].sort();
+}
+
+// Generic taxonomy queries (lib/taxonomies.ts, 2026-07-27) — the
+// registrable generalization of the category-query trio above. These read
+// straight off `taxonomyValues`, work for any taxonomy name regardless of
+// whether it's registered (an unregistered name just returns nothing, the
+// same "unenforced, registry is documentation not a gate" posture
+// taxonomies.ts's own module docstring describes), and handle both
+// cardinalities (a single string, or an array) transparently.
+function taxonomyValuesAsArray(post: Post, taxonomyName: string): string[] {
+  const value = post.taxonomyValues?.[taxonomyName];
+  if (value === undefined) return [];
+  return Array.isArray(value) ? value : [value];
+}
+
+export function getEntriesByTaxonomy(taxonomyName: string, value: string, collection = 'blog'): Post[] {
+  return getAllPosts(collection).filter((post) => taxonomyValuesAsArray(post, taxonomyName).includes(value));
+}
+
+export function getTaxonomyValuesForEntry(slug: string, taxonomyName: string, collection = 'blog'): string | string[] | undefined {
+  return getPostBySlug(slug, collection)?.taxonomyValues?.[taxonomyName];
+}
+
+/** Every distinct value currently in use for a given taxonomy, sorted — the same discoverability role getAllCategories plays for category, generalized. Feeds describe_taxonomies. */
+export function getAllTaxonomyValues(taxonomyName: string, collection = 'blog'): string[] {
+  const values = new Set(getAllPosts(collection).flatMap((post) => taxonomyValuesAsArray(post, taxonomyName)));
+  return [...values].sort();
 }
 
 // Ranked by number of shared tags (most overlap first), tie-broken by most

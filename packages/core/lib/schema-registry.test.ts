@@ -15,14 +15,14 @@ describe('applySchemaDefaults', () => {
     assert.equal(result.source, 'human');
   });
 
-  it('leaves pillar unset when not supplied — no default for an editorial decision', () => {
+  it('leaves category unset when not supplied — no default for an editorial decision', () => {
     const result = applySchemaDefaults('blog', { title: 'T', date: '2026-01-01' });
-    assert.equal(result.pillar, undefined);
+    assert.equal(result.category, undefined);
   });
 
-  it('preserves an author-supplied pillar', () => {
-    const result = applySchemaDefaults('blog', { title: 'T', date: '2026-01-01', pillar: 'architecture' });
-    assert.equal(result.pillar, 'architecture');
+  it('preserves an author-supplied category', () => {
+    const result = applySchemaDefaults('blog', { title: 'T', date: '2026-01-01', category: 'architecture' });
+    assert.equal(result.category, 'architecture');
   });
 
   it('applies docs_version from the real installed package version on docs', () => {
@@ -65,7 +65,7 @@ describe('describeCollections', () => {
   it('describes blog and docs as entry-style collections with the universal base fields', () => {
     const collections = describeCollections();
     assert.equal(collections.blog.kind, 'entries');
-    assert.deepEqual(collections.blog.baseFields, ['title', 'date', 'excerpt', 'featuredImage']);
+    assert.deepEqual(collections.blog.baseFields, ['title', 'date', 'excerpt', 'featuredImage', 'seoMetadata', 'taxonomyValues']);
     assert.equal(collections.docs.kind, 'entries');
   });
 
@@ -73,8 +73,8 @@ describe('describeCollections', () => {
     const collections = describeCollections();
     const source = collections.blog.extraFields?.find((f) => f.name === 'source');
     assert.equal(source?.default, 'ai-drafted');
-    const pillar = collections.blog.extraFields?.find((f) => f.name === 'pillar');
-    assert.equal(pillar?.default, undefined);
+    const category = collections.blog.extraFields?.find((f) => f.name === 'category');
+    assert.equal(category?.default, undefined);
     const docsVersion = collections.docs.extraFields?.find((f) => f.name === 'docs_version');
     assert.equal(docsVersion?.default, packageJson.version);
   });
