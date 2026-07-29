@@ -711,25 +711,40 @@ left from the "what do most marketing sites actually need" pass:
   cited reference point, confirmed by the site owner actually trying it).
   Carapace holds up well already (~16-22 tools covering unlimited
   collections, not hundreds), but a few concrete merges surfaced:
-  - **`create_draft` may already be redundant on the common path.** Calling
-    `edit_entry` directly on an already-published entry with no preceding
-    `create_draft` "just worked" more than once this session — implying a
-    branch auto-creates on write when needed. If that's reliable (not
-    something that got lucky), the explicit step could drop from the
-    common flow entirely, only needed when deliberately naming/holding a
-    draft ahead of writing to it. **Confirm the real behavior before
-    deciding** — check `content-ops.ts`/`content-ops-remote.ts`'s
-    `editPost`/`assertSlugEditable` for whether a branch really does
-    auto-create, or whether this was direct-to-main edits the whole time.
-  - **`read_tokens`/`edit_tokens` and `read_nav`/`edit_nav` (now also
-    `read_site`/`edit_site`, `read_permissions`/`edit_permissions`,
-    `read_taxonomies`/`edit_taxonomies`) are the same shape six times over**
-    — every one a singleton read/write pair. A generic
-    `read_singleton(name)`/`edit_singleton(name, ...)` pair, parameterized
-    the same way `create_entry`/`edit_entry` already are by collection,
-    would cover all of them without adding a new dedicated pair per
-    singleton (this pattern already repeated three more times since the
-    idea was first floated, in the same session it was floated in).
+  - **`create_draft` is NOT redundant — confirmed by reading the code
+    (2026-07-29), not by re-testing live.** `content-ops-remote.ts::
+    resolveWriteBranch` (called by `editPost` whenever no branch is
+    explicitly passed) checks for an existing `draft/<collection>/<slug>`
+    branch and falls back straight to `'main'` if none exists — it never
+    creates one. `content-ops.ts::editPost`/`assertSlugEditable` (local
+    git CLI) behave the same way: they write to whatever's currently
+    checked out, main included, and never branch on your behalf. So the
+    "just worked" feeling from the previous session was `edit_entry`
+    writing directly to main the whole time — an immediate publish, not a
+    silent draft. Dropping `create_draft` from the common flow would
+    silently turn every edit into a direct-to-main change; it stays as
+    the one thing standing between a write and going live. Not a
+    consolidation candidate.
+  - **`read_tokens`/`edit_tokens`, `read_nav`/`edit_nav`, `read_site`/
+    `edit_site`, `read_permissions`/`edit_permissions`, `read_taxonomies`/
+    `edit_taxonomies` — scoped 2026-07-29, decision: don't build a generic
+    `read_singleton`/`edit_singleton`.** Read the actual schemas
+    (`mcp-server/tools.ts:216-390`) before deciding: each pair carries a
+    fully distinct, richly-typed Zod schema (nested `{ light, dark }`
+    color objects, typed nav-item arrays, per-field descriptions) — a
+    generic `edit_singleton(name, data)` would collapse `data` to
+    `z.record(z.string(), z.any())`, losing exactly the per-field
+    validation/errors that Long-term item 4 (the *bigger* unified-tool-
+    surface idea) explicitly names as **"real strengths in field
+    feedback; a generic tool that degrades to 'invalid input' would be a
+    regression."** Also a scale mismatch: the fixed-tool-count rule
+    (spec §2) exists to stop tool count growing *per content type* —
+    already solved generically by entry CRUD. Singletons are a small,
+    closed set (5 today, rarely growing), so 10 named tools → 2 generic
+    ones saves less than it looks like, at a real discoverability cost.
+    Site owner's call: keep the 5 named pairs as-is; revisit only inside
+    Long-term item 4, which already has a plan for preserving typed
+    errors. Not a standalone consolidation candidate.
   - **`add_image_url`/`add_image_data` could merge into one `add_image`**
     accepting either a URL or base64 data as alternate parameters — both
     already share the same underlying `commitImageBytes`-style helper, so
