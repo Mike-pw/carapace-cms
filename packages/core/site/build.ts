@@ -78,6 +78,7 @@ const PACKAGE_DEFAULT_SCROLLSPY_JS = path.join(path.dirname(fileURLToPath(import
 const PACKAGE_DEFAULT_MARQUEE_JS = path.join(path.dirname(fileURLToPath(import.meta.url)), 'public', 'marquee.js');
 const PACKAGE_DEFAULT_IMAGE_COMPARE_JS = path.join(path.dirname(fileURLToPath(import.meta.url)), 'public', 'image-compare.js');
 const PACKAGE_DEFAULT_CONTACT_FORM_JS = path.join(path.dirname(fileURLToPath(import.meta.url)), 'public', 'contact-form.js');
+const PACKAGE_DEFAULT_FILTER_JS = path.join(path.dirname(fileURLToPath(import.meta.url)), 'public', 'filter.js');
 
 const ROOT = process.cwd();
 const DIST = path.join(ROOT, 'dist');
@@ -95,6 +96,7 @@ const SCROLLSPY_JS_PATH = resolveOverridableFile('public/scrollspy.js', PACKAGE_
 const MARQUEE_JS_PATH = resolveOverridableFile('public/marquee.js', PACKAGE_DEFAULT_MARQUEE_JS);
 const IMAGE_COMPARE_JS_PATH = resolveOverridableFile('public/image-compare.js', PACKAGE_DEFAULT_IMAGE_COMPARE_JS);
 const CONTACT_FORM_JS_PATH = resolveOverridableFile('public/contact-form.js', PACKAGE_DEFAULT_CONTACT_FORM_JS);
+const FILTER_JS_PATH = resolveOverridableFile('public/filter.js', PACKAGE_DEFAULT_FILTER_JS);
 
 const { renderHome } = await resolveOverridableModule<{ renderHome: typeof RenderHome }>(
   'site/templates/home.ts',
@@ -197,6 +199,7 @@ export async function build(): Promise<void> {
   fs.copyFileSync(MARQUEE_JS_PATH, path.join(DIST, 'marquee.js'));
   fs.copyFileSync(IMAGE_COMPARE_JS_PATH, path.join(DIST, 'image-compare.js'));
   fs.copyFileSync(CONTACT_FORM_JS_PATH, path.join(DIST, 'contact-form.js'));
+  fs.copyFileSync(FILTER_JS_PATH, path.join(DIST, 'filter.js'));
   writeTokensCss(DIST);
 
   const pageHashes: PathScriptHashes[] = [];

@@ -606,3 +606,49 @@ describe('sanitizeHtml — icon', () => {
     assert.equal(sanitizeHtml('<icon name="heart" class="foo"></icon>'), '<icon name="heart"></icon>');
   });
 });
+
+describe('sanitizeHtml — filter/search (filter/category/filter-value/filter-search)', () => {
+  it('keeps a valid filter-marked wrap with categorized cards unchanged', () => {
+    const html = '<wrap filter><card category="design">A</card><card category="engineering">B</card></wrap>';
+    assert.equal(sanitizeHtml(html), html);
+  });
+
+  it('keeps filter on stack too', () => {
+    const html = '<stack filter><card category="design">A</card></stack>';
+    assert.equal(sanitizeHtml(html), html);
+  });
+
+  it('strips an invalid category value but keeps the card', () => {
+    assert.equal(sanitizeHtml('<card category="Not Valid!">A</card>'), '<card>A</card>');
+  });
+
+  it('keeps a valid filter-search pointing at a real target', () => {
+    const html = '<filter-search target="#products">Search products</filter-search>';
+    assert.equal(sanitizeHtml(html), html);
+  });
+
+  it('drops filter-search entirely when target is missing', () => {
+    assert.equal(sanitizeHtml('<filter-search>Search</filter-search>'), '');
+  });
+
+  it('drops filter-search entirely when target is malformed', () => {
+    assert.equal(sanitizeHtml('<filter-search target="not-a-ref">Search</filter-search>'), '');
+  });
+
+  it('keeps select-option filter-value alongside target', () => {
+    const html = '<select-group><select-option target="#products" filter-value="design">Design</select-option></select-group>';
+    assert.equal(sanitizeHtml(html), html);
+  });
+
+  it('strips an invalid filter-value but keeps the option', () => {
+    assert.equal(
+      sanitizeHtml('<select-group><select-option target="#products" filter-value="Not Valid!">Design</select-option></select-group>'),
+      '<select-group><select-option target="#products">Design</select-option></select-group>',
+    );
+  });
+
+  it('allows a select-option with target and no filter-value — the reset/show-all pill', () => {
+    const html = '<select-group><select-option target="#products">All</select-option></select-group>';
+    assert.equal(sanitizeHtml(html), html);
+  });
+});

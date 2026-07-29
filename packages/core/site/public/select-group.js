@@ -19,6 +19,17 @@
 // choice (if one exists in localStorage) wins; otherwise, whichever
 // option's target isn't `hidden` (if any option has a target); otherwise
 // whichever option carries `open`; otherwise the first option.
+//
+// filter-value (2026-07-29, filter/search) branches this per-option: when
+// an option's target is itself a filter-marked stack/wrap (site/
+// public/filter.js), selecting it sets that container's category filter
+// instead of hiding/showing the target element wholesale — a select-group
+// of category pills over one always-visible list, not N separate panels.
+// filter-value absent (target still a filter container) is the "show
+// all"/reset pill. Falls through to the plain hide/show-target behavior
+// for every non-filter target, so Tabs/segmented-control usage elsewhere
+// is unaffected.
+import { applyFilters } from './filter.js';
 
 function selectOption(group, options, chosen, rememberKey) {
   for (const option of options) {
@@ -28,7 +39,14 @@ function selectOption(group, options, chosen, rememberKey) {
     const targetRef = option.getAttribute('target');
     if (targetRef) {
       const target = document.querySelector(targetRef);
-      if (target) target.hidden = !active;
+      if (target && target.hasAttribute('filter')) {
+        if (active) {
+          target.dataset.filterCategory = option.getAttribute('filter-value') || '';
+          applyFilters(target);
+        }
+      } else if (target) {
+        target.hidden = !active;
+      }
     }
   }
   if (rememberKey) {

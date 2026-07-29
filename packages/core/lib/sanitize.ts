@@ -162,6 +162,21 @@ export const ALLOWED_TAGS = [
   // against a live set instead of a literal list. See lib/icons.ts for
   // the library choice and discoverability story (search_icons tool).
   'icon',
+  // Filter/search over a card list (ROADMAP.md Near-term, scoped and
+  // built 2026-07-29) — confirmed shape: both free-text match and an
+  // optional category attribute, one mechanism. Deliberately not a new
+  // container tag: wrap/stack gained a `filter` boolean attribute
+  // (below) that marks them as a live-filterable list, and card gained
+  // `category` (below) for the category half. `filter-search` is the
+  // one genuinely new tag this needed — a real live-search box — but it
+  // is NOT a raw `<input>` in sanitized content (still permanently
+  // rejected, same line contact-form/form-field already carved its own
+  // narrow exception into): filter.js creates a real `<input
+  // type="search">` *inside* this custom element at runtime, same "the
+  // reserved tag IS the trust boundary, script fills in the real
+  // interactive element" shape as toggle/counter (pure runtime JS, no
+  // build-time transform, no Preview Worker gap).
+  'filter-search',
 ] as const;
 
 export const ALLOWED_ATTR = [
@@ -185,7 +200,29 @@ export const ALLOWED_ATTR = [
   // rather than decorative (paired with visible text) — freeform text
   // like video-embed's title, not an enumeration.
   'size', 'label',
+  // Filter/search (2026-07-29): `filter` (boolean, on wrap/stack) marks a
+  // container as a live-filterable list. `category` (on card) is the
+  // item's own filterable tag — real content, an author-chosen slug, not
+  // an enumeration (same "validated as data" posture as target/remember,
+  // via CATEGORY_PATTERN below), since the set of categories is
+  // per-site/per-list, not fixed project-wide. `filter-value` (on
+  // select-option) pairs an existing select-group/select-option pill with
+  // a category to filter to; a select-option with target but no
+  // filter-value is the "show all" reset pill. filter-search's own
+  // attributes (target) are already covered above.
+  'filter', 'category', 'filter-value',
 ] as const;
+
+// category/filter-value's own grammar — same short, lowercase,
+// hyphenated-slug shape as ELEMENT_ID_PATTERN/REMEMBER_KEY_PATTERN, kept
+// as its own named pattern (not reused directly) since it means something
+// different (an author-chosen category label, not an id or a storage key)
+// even though the actual grammar happens to match.
+export const CATEGORY_PATTERN = /^[a-z][a-z0-9-]{0,63}$/;
+
+export function isValidCategory(value: string): boolean {
+  return CATEGORY_PATTERN.test(value);
+}
 
 // icon's size — sm/md/lg, an enumerated preset like gap/counter-speed,
 // never a raw pixel value an author picks.
@@ -384,6 +421,13 @@ function isValidIcon(attribs: Record<string, string>): boolean {
   return isValidIconName(attribs.name ?? '');
 }
 
+// filter-search is meaningless without a real target to filter — same
+// "no valid partial form" shape as video-embed/icon, so a missing or
+// malformed target drops the whole element via exclusiveFilter below.
+function isValidFilterSearch(attribs: Record<string, string>): boolean {
+  return isValidTargetRef(attribs.target ?? '');
+}
+
 // All four attributes are required for image-compare to mean anything —
 // same "no valid partial form" shape as video-embed, so an invalid one
 // drops the whole element via exclusiveFilter below rather than clearing
@@ -495,16 +539,22 @@ const allowedAttributes: Record<string, AllowedAttribute[]> = {
   // native boolean-hidden starting state, both author-declared directly
   // rather than computed. Generic enough to add to every container here,
   // not just the ones actually used as a target in a given post.
-  stack: ['direction', 'gap', 'reveal', 'id', 'hidden'],
-  wrap: ['gap', 'reveal', 'id', 'hidden'],
+  // filter (2026-07-29) — marks a stack/wrap as a live-filterable list
+  // (filter.js scans its direct children); not on card/column/carousel/
+  // section since nothing filters an already-item-shaped or already-
+  // single-purpose container, only the two general list layouts.
+  stack: ['direction', 'gap', 'reveal', 'id', 'hidden', 'filter'],
+  wrap: ['gap', 'reveal', 'id', 'hidden', 'filter'],
   carousel: ['gap'],
   column: ['width', 'reveal', 'id', 'hidden'],
   section: ['width', 'reveal', 'id', 'hidden'],
   // card's only structural attribute is reveal — class is its enumerated
-  // style variant (allowedClasses below), same shape as blockquote's
-  // callouts; otherwise it's a surface, nothing to configure about its
-  // layout.
-  card: ['class', 'reveal', 'id', 'hidden'],
+  // style variant (allowedClasses below), otherwise it's a surface,
+  // nothing to configure about its layout. category (2026-07-29) is the
+  // one exception: real content (which filter bucket this card belongs
+  // to), not a style choice, meaningful only as a direct child of a
+  // filter-marked stack/wrap.
+  card: ['class', 'reveal', 'id', 'hidden', 'category'],
   counter: ['target', 'from', 'speed', 'format', 'loop', 'autoplay'],
   // target/remember are id-references/keys — real content-adjacent
   // identity, not a style choice, so they're validated as data
@@ -545,13 +595,24 @@ const allowedAttributes: Record<string, AllowedAttribute[]> = {
   // itself, since nothing needed to target a select-group at the time —
   // a toggle's next/previous now does exactly that.
   'select-group': ['remember', 'autoplay', 'interval', 'id'],
-  'select-option': ['target', 'open'],
+  // filter-value (2026-07-29) — meaningful only when this option's target
+  // is a filter-marked stack/wrap: selects that category instead of the
+  // plain show/hide-target behavior. Absent (but target present, pointing
+  // at a filter container) means "show all" — the reset pill. Inert (no
+  // effect) when target isn't a filter container, same "unused, not an
+  // error" posture as interval without autoplay.
+  'select-option': ['target', 'open', 'filter-value'],
   'marquee-strip': ['speed', 'direction', 'pause-on-hover'],
   'image-compare': ['before-src', 'before-alt', 'after-src', 'after-alt'],
   // contact-form itself carries no attributes of its own — same posture
   // as figure/figcaption/aside, nothing to configure beyond its children.
   'form-field': ['type', 'name', 'required', 'options', 'value'],
   icon: ['name', 'size', 'label'],
+  // filter-search carries no content of its own beyond its child text
+  // (its label/placeholder-source) — target is its one real attribute,
+  // required (see isValidFilterSearch below): meaningless without
+  // pointing at the list it filters.
+  'filter-search': ['target'],
 };
 
 const allowedClasses: Record<string, string[]> = {
@@ -599,7 +660,8 @@ const SANITIZE_OPTIONS: IOptions = {
     (frame.tag === 'counter' && !isValidCounter(frame.attribs)) ||
     (frame.tag === 'image-compare' && !isValidImageCompare(frame.attribs)) ||
     (frame.tag === 'form-field' && !isValidFormField(frame.attribs)) ||
-    (frame.tag === 'icon' && !isValidIcon(frame.attribs)),
+    (frame.tag === 'icon' && !isValidIcon(frame.attribs)) ||
+    (frame.tag === 'filter-search' && !isValidFilterSearch(frame.attribs)),
   // Only http(s); relative/schemeless URLs (no "scheme:" prefix at all)
   // aren't scheme-restricted in the first place, so they pass through
   // without needing a separate allowance. Blocks javascript:, data:,
@@ -669,7 +731,11 @@ const SANITIZE_OPTIONS: IOptions = {
     }),
     card: (tagName, attribs) => ({
       tagName,
-      attribs: stripInvalidPattern(stripInvalidValue(attribs, 'reveal', ALLOWED_REVEAL_VALUES), 'id', ELEMENT_ID_PATTERN),
+      attribs: stripInvalidPattern(
+        stripInvalidPattern(stripInvalidValue(attribs, 'reveal', ALLOWED_REVEAL_VALUES), 'id', ELEMENT_ID_PATTERN),
+        'category',
+        CATEGORY_PATTERN,
+      ),
     }),
     counter: (tagName, attribs) => ({
       tagName,
@@ -687,7 +753,10 @@ const SANITIZE_OPTIONS: IOptions = {
         ELEMENT_ID_PATTERN,
       ),
     }),
-    'select-option': (tagName, attribs) => ({ tagName, attribs: stripInvalidPattern(attribs, 'target', TARGET_REF_PATTERN) }),
+    'select-option': (tagName, attribs) => ({
+      tagName,
+      attribs: stripInvalidPattern(stripInvalidPattern(attribs, 'target', TARGET_REF_PATTERN), 'filter-value', CATEGORY_PATTERN),
+    }),
     'marquee-strip': (tagName, attribs) => ({
       tagName,
       attribs: stripInvalidValue(stripInvalidValue(attribs, 'speed', ALLOWED_MARQUEE_SPEEDS), 'direction', ALLOWED_MARQUEE_DIRECTIONS),

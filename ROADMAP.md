@@ -4,6 +4,56 @@ Forward-looking only. For the "why" behind the architecture, see `carapace-spec.
 For what already happened, see `carapace-dev-blog.md`. This doc exists so a handoff
 can point here instead of re-explaining context every time — keep it short, keep it current.
 
+## Just shipped (2026-07-29, fourth item)
+
+**Filter/search over a card list** — confirmed shape (both text match and
+an optional category attribute, not one or the other) built exactly as
+scoped. Typechecked/tested (590 tests, 12 new)/lint-clean; a real full
+site build plus a real Chrome DevTools interaction test (not just a
+screenshot) verified category pills, text search, and their combination
+all correctly show/hide real cards — caught and fixed two real bugs along
+the way (below) that a static screenshot alone would have missed.
+carapace-cms bumped to 1.15.0:
+
+- **`filter` (boolean, on stack/wrap)** marks a list as live-filterable —
+  not a new container tag, reusing the existing layout primitives.
+  **`category` (on card)** is the item's own filter tag — freeform but
+  pattern-validated (`CATEGORY_PATTERN`), same "real content, not an
+  enumeration" posture as `target`/`remember`. A card with no `category`
+  always shows regardless of the active category filter (opted out of
+  category filtering entirely, not "matches nothing") — real behavior
+  found broken during browser verification (see below), now covered by
+  a passing interaction test.
+- **`filter-value` (on select-option)** repurposes select-group's
+  existing one-of-many pill mechanism for category filtering: when an
+  option's `target` is a filter-marked container, selecting it sets that
+  container's category filter instead of the plain show/hide-target
+  behavior `select-group.js` already had — a select-group of category
+  pills over one always-visible list, not N separate panels. An option
+  with `target` but no `filter-value` is the "show all" reset pill.
+- **`filter-search` — the one genuinely new tag this needed** (a live
+  text-search box), and even that isn't a raw `<input>` in sanitized
+  content — still permanently rejected everywhere else. `site/public/
+  filter.js` creates a real `<input type="search">` *inside* the custom
+  element at runtime, same "reserved tag is the trust boundary, script
+  fills in the real element" shape toggle/counter already use, not
+  contact-form's build-time-transform shape — so unlike video-embed/
+  image-compare/contact-form, it carries no Preview Worker gap.
+- **Two real bugs found and fixed during real-browser verification, not
+  just unit tests**: (1) the "uncategorized cards always show" behavior
+  documented in `describeComponents()` wasn't actually implemented —
+  `applyFilters` treated a missing `category` attribute as "matches
+  nothing" instead of "opted out," hiding cards it should have kept
+  visible; fixed and confirmed live. (2) **`filter.js` never reached the
+  built site at all on the first real build** — a 404, not a silent
+  no-op — because `site/build.ts` copies each `site/public/*.js` file to
+  `dist/` via an explicit, individually-named `fs.copyFileSync` call per
+  script (the override-precedence mechanism, spec item 18a), not a
+  blanket directory copy; a new script needs its own entry in that list
+  or it's simply never shipped. Real, previously-undocumented gap this
+  surfaced: **no test coverage asserts every `site/public/*.js` file has
+  a matching copy line** — flagged in Near-term below, not fixed here.
+
 ## Just shipped (2026-07-29, third item)
 
 **Icon primitive** — the site owner's own explicit v1 ask, scoped with three
@@ -520,15 +570,12 @@ all pushed to `main` and typechecked/tested (280+ tests passing) as it went:
 
 **Handoff note, end of 2026-07-29 session — read this first.** All three
 scoping decisions below were confirmed with the site owner this same
-session (icon primitive shipped above; filter/search and countdown still
-queued to build). Editor-tier tuning remains genuinely blocked, not a
+session; icon primitive and filter/search both shipped, countdown still
+queued to build. Editor-tier tuning remains genuinely blocked, not a
 decision item.
 
 1. **Icon primitive — shipped, see "Just shipped" above.**
-2. **Filter/search over a card list** — confirmed 2026-07-29: **both**
-   text match and an optional category attribute, not one or the other —
-   covers FAQ search and portfolio/category filtering with one mechanism.
-   Not yet built.
+2. **Filter/search over a card list — shipped, see "Just shipped" above.**
 3. **Countdown-to-a-real-date** — confirmed 2026-07-29: **yes, rebuild
    it**, reversing the 2026-07-27 deletion — as an ISO-8601 real-date
    target mode on the existing `counter` primitive (not a new tag), per
@@ -536,6 +583,18 @@ decision item.
 4. **Editor-tier tuning** — genuinely blocked on real multi-person usage
    existing, not on a decision. Nothing to do here until that usage shows
    up.
+
+**A real, previously-undocumented gap surfaced building filter/search,
+worth fixing before it bites the next new `site/public/*.js` script**: no
+test asserts that every file in `site/public/` has a matching
+`fs.copyFileSync` line in `site/build.ts` (the override-precedence
+mechanism, spec item 18a, copies each script by explicit name — not a
+directory copy). filter.js shipped with a real 404 on the first build
+attempt this session because of exactly this — caught only by a real
+browser network-tab check, not by the unit test suite (589 tests all
+green with the bug still present). A small test enumerating `fs.readdir('
+site/public')` against the set of names `site/build.ts` actually copies
+would catch this class of mistake mechanically next time.
 
 Also two pre-existing repo-hygiene items surfaced but not resolved this
 session, worth a look next time: a local `.gemini/settings.json` sits
@@ -563,12 +622,8 @@ Marquee/Image-compare 2026-07-28, contact-form/carousel-advance
 left from the "what do most marketing sites actually need" pass:
 
 - **Icon primitive — shipped 2026-07-29, see "Just shipped" above.**
-- **Filter/search over a card list — a real new primitive, scope
-  confirmed 2026-07-29, not yet built.** Nothing shipped decomposes into
-  this: portfolio/case-study grids, FAQ search, filtering a blog/docs
-  index by typed text or category. Confirmed shape: **both** free-text
-  match and an optional taxonomy-like category attribute per item, not
-  one or the other — one mechanism covering both use cases.
+- **Filter/search over a card list — shipped 2026-07-29, see "Just
+  shipped" above.**
 - **Countdown-to-a-real-date — confirmed reversal, not yet built.** A
   wall-clock countdown-to-a-real-date version was built and then
   *deliberately deleted* in the 2026-07-27 session in favor of the

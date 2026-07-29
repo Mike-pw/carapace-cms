@@ -47,6 +47,13 @@ const HIDDEN_ATTR = {
   description: 'Boolean attribute (presence = true). Starts this element hidden (real HTML hidden, not a style choice) — the usual state for a toggle/select-option target that should start collapsed/closed.',
 };
 
+/** Shared by stack/wrap — marks the container as a live-filterable list for filter-search/select-option's filter-value (see the filter-search entry below). */
+const FILTER_ATTR = {
+  name: 'filter',
+  required: false,
+  description: 'Boolean attribute (presence = true). Marks this list as filterable — pair with a filter-search element (target pointing here) for live text search, and/or a select-group of select-option pills (target pointing here, filter-value set to a category) for category filtering. Each direct child can carry its own category attribute (see card) to participate in category filtering; children without one are always shown regardless of the category filter.',
+};
+
 /**
  * The component registry (spec §10 item 14): "one artifact, three
  * consumers" (§9) — Engineer produces the contract via code review
@@ -140,6 +147,24 @@ const HIDDEN_ATTR = {
  * this entry's own description points there rather than trying to
  * enumerate example names, the same way describe_taxonomies exists
  * instead of hardcoding taxonomy values here.
+ *
+ * filter/search over a card list (ROADMAP.md Near-term, scoped and built
+ * 2026-07-29, confirmed shape: both text match and an optional category
+ * attribute) is the one primitive in this whole registry that genuinely
+ * doesn't decompose into anything already shipped — but most of it still
+ * rides existing primitives rather than becoming a wholesale new
+ * component: `filter` (a boolean attribute on stack/wrap) marks a list as
+ * filterable, `category` (on card) is the item-level filter tag, and
+ * `filter-value` (on select-option) repurposes select-group's own
+ * one-of-many pill mechanism for category filtering, when its target is a
+ * filter container. `filter-search` is the one real new tag this needed —
+ * a live text-search box — and even that isn't a raw `<input>` in
+ * sanitized content (still permanently rejected everywhere else):
+ * site/public/filter.js creates a real `<input type="search">` inside it
+ * at runtime, same "reserved tag is the trust boundary, script fills in
+ * the real element" shape toggle/counter already use, not a build-time
+ * transform — so unlike video-embed/image-compare/contact-form, it
+ * carries no Preview Worker gap.
  */
 export interface ComponentDescription {
   tag: string;
@@ -175,6 +200,7 @@ export function describeComponents(): Record<string, ComponentDescription> {
         REVEAL_ATTR,
         ID_ATTR,
         HIDDEN_ATTR,
+        FILTER_ATTR,
       ],
       example: '<stack direction="row" gap="lg" reveal="fade"><p>One</p><p>Two</p></stack>',
     },
@@ -182,7 +208,7 @@ export function describeComponents(): Record<string, ComponentDescription> {
       tag: 'wrap',
       description:
         'A row of children that wraps naturally as space runs out — no fixed column count. Good for tag lists, filter pills, or a grid of cards that should reflow on its own rather than breaking at a fixed viewport width.',
-      attributes: [{ name: 'gap', required: false, description: `One of: ${ALLOWED_GAP_SIZES.join(', ')}. Defaults to md.` }, REVEAL_ATTR, ID_ATTR, HIDDEN_ATTR],
+      attributes: [{ name: 'gap', required: false, description: `One of: ${ALLOWED_GAP_SIZES.join(', ')}. Defaults to md.` }, REVEAL_ATTR, ID_ATTR, HIDDEN_ATTR, FILTER_ATTR],
       example: '<wrap gap="sm"><card>One</card><card>Two</card><card>Three</card></wrap>',
     },
     card: {
@@ -193,6 +219,11 @@ export function describeComponents(): Record<string, ComponentDescription> {
         REVEAL_ATTR,
         ID_ATTR,
         HIDDEN_ATTR,
+        {
+          name: 'category',
+          required: false,
+          description: 'A short, lowercase, hyphenated tag (e.g. "design") — meaningful only as a direct child of a filter-marked stack/wrap (see the filter attribute there): a select-group category pill with filter-value set to this value shows this card and hides cards with a different category. Omit on a card that should always show regardless of the active category filter.',
+        },
       ],
       example: '<card class="card-featured" reveal="slide-up"><stack><p>A short pitch.</p><a href="/docs/">Learn more</a></stack></card>',
     },
@@ -268,6 +299,11 @@ export function describeComponents(): Record<string, ComponentDescription> {
       attributes: [
         TARGET_LINK_ATTR,
         { name: 'open', required: false, description: 'Boolean attribute (presence = true). Marks this the initially-selected option — only meaningful when no option in the group has a target; with targets, whichever target starts visible (not hidden) is the initial selection instead.' },
+        {
+          name: 'filter-value',
+          required: false,
+          description: 'A short, lowercase, hyphenated category value (e.g. "design") — only meaningful when target points at a filter-marked stack/wrap: selecting this option filters that list to cards with a matching category attribute, instead of the plain show/hide-target behavior. Omit (target still set) for the "show all" reset pill.',
+        },
       ],
       example: '<select-group><select-option open>All</select-option><select-option>Active</select-option><select-option>Archived</select-option></select-group>',
     },
@@ -326,6 +362,14 @@ export function describeComponents(): Record<string, ComponentDescription> {
         { name: 'label', required: false, description: 'Non-empty text — gives the icon a real accessible name (role="img" aria-label) for a standalone/meaningful icon. Omit when the icon is purely decorative next to its own visible text label (the common case) — it renders aria-hidden instead.' },
       ],
       example: '<toggle share><icon name="share-2"></icon> Share</toggle>',
+    },
+    'filter-search': {
+      tag: 'filter-search',
+      description:
+        'A live text-search box over a filter-marked list — text content becomes its placeholder/accessible label. Write this inert, empty-of-real-input tag directly in post HTML; site/public/filter.js creates a real <input type="search"> inside it at runtime (never a raw <input> in sanitized content). Combine with a select-group of category pills (filter-value) pointed at the same target for text + category filtering together.',
+      attributes: [{ name: 'target', required: true, description: 'An id-reference (e.g. "#products") to a stack/wrap carrying a matching id and the filter attribute.' }],
+      example:
+        '<filter-search target="#products">Search products</filter-search>\n<select-group><select-option target="#products" open>All</select-option><select-option target="#products" filter-value="hardware">Hardware</select-option><select-option target="#products" filter-value="software">Software</select-option></select-group>\n<wrap id="products" filter gap="md"><card category="hardware">Widget</card><card category="software">App</card></wrap>',
     },
   };
 }

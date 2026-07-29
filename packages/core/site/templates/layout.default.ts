@@ -126,6 +126,12 @@ ${opts.ogImageUrl ? `<meta name="twitter:image" content="${escapeHtml(opts.ogIma
   const counterScript = `<script type="module" src="${assetBase}/counter.js"></script>`;
   const toggleScript = `<script type="module" src="${assetBase}/toggle.js"></script>`;
   const selectGroupScript = `<script type="module" src="${assetBase}/select-group.js"></script>`;
+  // Same unconditional-load reasoning as every other JS-behavior
+  // primitive here — queries for filter-search, no-ops if none present.
+  // select-group.js imports applyFilters from here directly (a real ES
+  // module import, not a second copy of the logic), so this executes
+  // once regardless of which script tag the browser loads first.
+  const filterScript = `<script type="module" src="${assetBase}/filter.js"></script>`;
   // Dogfoods the toggle primitive (2026-07-27) rather than duplicating
   // its own scroll-to-top click handler — real site chrome (like
   // search/header), not MCP-authored content, but toggle.js doesn't care
@@ -182,6 +188,7 @@ ${revealScript}
 ${counterScript}
 ${toggleScript}
 ${selectGroupScript}
+${filterScript}
 ${backToTopScript}
 ${scrollspyScript}
 ${marqueeScript}

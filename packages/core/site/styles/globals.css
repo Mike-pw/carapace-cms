@@ -495,6 +495,35 @@ select-group {
   flex-wrap: wrap;
 }
 
+/* Filter/search (2026-07-29) — filter.js injects a real <input
+   type="search"> inside this custom element at runtime; the same input
+   styling contact-form-field already uses (site/styles/globals.css's own
+   convention: reuse the shared tokens, don't invent new ones). Unscoped
+   tag selector like counter/toggle/select-group above — filter-search can
+   appear on docs pages (.docs-page), not just .post. */
+filter-search {
+  display: inline-block;
+  margin-bottom: var(--gap-md);
+}
+
+filter-search input {
+  font: inherit;
+  color: var(--color-text);
+  background: var(--color-bg);
+  border: var(--border-width-sm) solid color-mix(in srgb, var(--color-text) 25%, transparent);
+  border-radius: var(--radius-sm);
+  padding: 0.5rem 0.75rem;
+  min-width: 16rem;
+  max-width: 100%;
+  transition: border-color var(--duration-fast) var(--ease-standard);
+}
+
+filter-search input:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 1px;
+  border-color: var(--color-accent);
+}
+
 /* Back-to-top — a <toggle scroll> in layout.default.ts (dogfoods the
    toggle primitive rather than a bespoke button/script), styled here
    purely by its .back-to-top class regardless of tag name. Fixed

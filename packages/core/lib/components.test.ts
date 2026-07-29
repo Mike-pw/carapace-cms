@@ -8,8 +8,8 @@ describe('describeComponents', () => {
     assert.deepEqual(
       Object.keys(components).sort(),
       [
-        'card', 'carousel', 'column', 'contact-form', 'counter', 'form-field', 'icon', 'image-compare', 'marquee-strip', 'section',
-        'select-group', 'select-option', 'stack', 'toggle', 'video-embed', 'wrap',
+        'card', 'carousel', 'column', 'contact-form', 'counter', 'filter-search', 'form-field', 'icon', 'image-compare', 'marquee-strip',
+        'section', 'select-group', 'select-option', 'stack', 'toggle', 'video-embed', 'wrap',
       ],
     );
   });
@@ -22,11 +22,11 @@ describe('describeComponents', () => {
     }
   });
 
-  it("card takes only its one optional enumerated 'class' variant plus reveal/id/hidden; no other structural attributes like every other layout primitive has", () => {
+  it("card takes only its one optional enumerated 'class' variant plus reveal/id/hidden/category; no other structural attributes like every other layout primitive has", () => {
     const { card, stack, wrap, carousel, column, section } = describeComponents();
     assert.deepEqual(
       card.attributes.map((a) => a.name),
-      ['class', 'reveal', 'id', 'hidden'],
+      ['class', 'reveal', 'id', 'hidden', 'category'],
     );
     assert.equal(card.attributes[0].required, false);
     for (const c of [stack, wrap, carousel, column, section]) {
@@ -51,7 +51,7 @@ describe('describeComponents', () => {
     }
   });
 
-  it('select-group takes remember/id/autoplay/interval, all optional; select-option takes target/open, both optional', () => {
+  it('select-group takes remember/id/autoplay/interval, all optional; select-option takes target/open/filter-value, all optional', () => {
     const { 'select-group': selectGroup, 'select-option': selectOption } = describeComponents();
     assert.deepEqual(
       selectGroup.attributes.map((a) => a.name),
@@ -60,7 +60,7 @@ describe('describeComponents', () => {
     for (const a of selectGroup.attributes) assert.equal(a.required, false);
     assert.deepEqual(
       selectOption.attributes.map((a) => a.name),
-      ['target', 'open'],
+      ['target', 'open', 'filter-value'],
     );
     for (const a of selectOption.attributes) assert.equal(a.required, false);
   });
@@ -96,5 +96,30 @@ describe('describeComponents', () => {
       ['before-src', 'before-alt', 'after-src', 'after-alt'],
     );
     for (const a of imageCompare.attributes) assert.equal(a.required, true);
+  });
+
+  it('filter-search: target is its only attribute, and required', () => {
+    const { 'filter-search': filterSearch } = describeComponents();
+    assert.deepEqual(
+      filterSearch.attributes.map((a) => a.name),
+      ['target'],
+    );
+    assert.equal(filterSearch.attributes[0].required, true);
+  });
+
+  it('stack/wrap gain an optional filter attribute; carousel/column/section do not', () => {
+    const { stack, wrap, carousel, column, section } = describeComponents();
+    for (const c of [stack, wrap]) {
+      assert.equal(c.attributes.find((a) => a.name === 'filter')?.required, false);
+    }
+    for (const c of [carousel, column, section]) {
+      assert.equal(c.attributes.find((a) => a.name === 'filter'), undefined);
+    }
+  });
+
+  it('card category and select-option filter-value are both optional', () => {
+    const { card, 'select-option': selectOption } = describeComponents();
+    assert.equal(card.attributes.find((a) => a.name === 'category')?.required, false);
+    assert.equal(selectOption.attributes.find((a) => a.name === 'filter-value')?.required, false);
   });
 });
