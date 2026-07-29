@@ -251,14 +251,19 @@ export function describeComponents(): Record<string, ComponentDescription> {
     counter: {
       tag: 'counter',
       description:
-        'An animated number that counts from one value to another — text content becomes its label. Counts up or down depending on from vs. target; by default it starts once the element scrolls into view (autoplay skips that and starts immediately on page load). A general "animate a variable over time" primitive, not just for impressive stats — a countdown timer (from a high number to 0), a loading indicator, a repeating loop (loop) are all the same mechanism.',
+        'An animated number that counts from one value to another, OR (with until instead of target/from) a live countdown to a real date — text content becomes its label either way. In the number mode: counts up or down depending on from vs. target; by default it starts once the element scrolls into view (autoplay skips that and starts immediately on page load). A general "animate a variable over time" primitive, not just for impressive stats — a loading indicator, a repeating loop (loop) are the same mechanism. In the date mode (until set): target/from/loop/format are ignored, and the element instead ticks down real d/h/m/s to that date every second, indefinitely, using the same scroll-into-view/autoplay start rule.',
       attributes: [
-        { name: 'target', required: true, description: 'A non-negative whole number — the value the count ends at.' },
-        { name: 'from', required: false, description: 'A non-negative whole number — the value the count starts at. Defaults to 0. Set higher than target to count down instead of up.' },
-        { name: 'speed', required: false, description: `One of: ${ALLOWED_COUNTER_SPEEDS.join(', ')}. Defaults to normal.` },
-        { name: 'format', required: false, description: `One of: ${ALLOWED_COUNTER_FORMATS.join(', ')} (1200 / 1,200 / 1.2K). Defaults to plain.` },
-        { name: 'loop', required: false, description: 'Boolean attribute (presence = true). Repeats the count indefinitely instead of stopping at target.' },
-        { name: 'autoplay', required: false, description: 'Boolean attribute (presence = true). Starts immediately on page load instead of waiting for the element to scroll into view.' },
+        { name: 'target', required: false, description: 'A non-negative whole number — the value the count ends at. Required unless until is set.' },
+        { name: 'from', required: false, description: 'A non-negative whole number — the value the count starts at. Defaults to 0. Set higher than target to count down instead of up. Ignored when until is set.' },
+        { name: 'speed', required: false, description: `One of: ${ALLOWED_COUNTER_SPEEDS.join(', ')}. Defaults to normal. Ignored when until is set.` },
+        { name: 'format', required: false, description: `One of: ${ALLOWED_COUNTER_FORMATS.join(', ')} (1200 / 1,200 / 1.2K). Defaults to plain. Ignored when until is set.` },
+        { name: 'loop', required: false, description: 'Boolean attribute (presence = true). Repeats the count indefinitely instead of stopping at target. Ignored when until is set — a real date is not cyclic.' },
+        { name: 'autoplay', required: false, description: 'Boolean attribute (presence = true). Starts immediately on page load instead of waiting for the element to scroll into view. Applies in both modes.' },
+        {
+          name: 'until',
+          required: false,
+          description: 'An ISO-8601 date ("2027-01-01") or datetime, optionally with a timezone offset or Z ("2027-01-01T09:00:00-05:00"). When set, this becomes a live countdown to that real date instead of animating between two numbers — target/from/speed/format/loop are all ignored. Use this for a real launch/sale countdown; use target/from for everything else (stats, loaders, repeating loops).',
+        },
       ],
       example: '<counter target="1200" format="comma" speed="slow">Happy Users</counter>',
     },

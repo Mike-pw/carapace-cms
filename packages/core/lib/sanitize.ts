@@ -211,6 +211,9 @@ export const ALLOWED_ATTR = [
   // filter-value is the "show all" reset pill. filter-search's own
   // attributes (target) are already covered above.
   'filter', 'category', 'filter-value',
+  // counter's real-date countdown mode (2026-07-29) — see
+  // COUNTER_UNTIL_PATTERN/isValidCounterUntil below.
+  'until',
 ] as const;
 
 // category/filter-value's own grammar — same short, lowercase,
@@ -362,7 +365,36 @@ export const ALLOWED_COUNTER_FORMATS = ['plain', 'comma', 'abbreviated'] as cons
 // down) is derived from comparing the two, not a separate attribute.
 export const COUNTER_TARGET_PATTERN = /^\d{1,15}$/;
 
+// counter's until — a real-date countdown mode (ROADMAP.md Near-term, a
+// confirmed reversal of the 2026-07-27 decision to drop a dedicated
+// countdown-to-a-real-date primitive in favor of counter's general form;
+// the site owner's own explicit 2026-07-29 call was to extend counter
+// with this rather than reintroduce a separate narrow tag — same "ride an
+// existing primitive" rule, applied to the reversal itself). Real content
+// (the date itself), not a style choice, so it's validated as data like
+// target/from — date-only (midnight UTC) or a full datetime, optionally
+// with a timezone offset or Z. When present, until takes over from
+// target/from/loop/format entirely (counter.js ticks down to a real wall-
+// clock date instead of animating between two numbers) — those become
+// simply inert rather than an error, same "unused, not wrong" posture as
+// select-group's own interval without autoplay.
+// Milliseconds (`.\d{3}`) are genuinely part of ISO-8601, not an edge
+// case skipped for simplicity — JavaScript's own `Date.toISOString()`
+// always emits them, a real, likely source of `until` values (an author
+// or a model computing "N days from now" programmatically), so rejecting
+// them would reject the most natural way to produce a valid value here.
+export const COUNTER_UNTIL_PATTERN = /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}(:\d{2}(\.\d{3})?)?(Z|[+-]\d{2}:\d{2})?)?$/;
+
+export function isValidCounterUntil(value: string): boolean {
+  return COUNTER_UNTIL_PATTERN.test(value) && !Number.isNaN(Date.parse(value));
+}
+
+// A valid counter is either the classic animate-between-two-numbers form
+// (target required, from optional) or the until form (a real date) —
+// never neither. Checked as an OR, not layered validation, since the two
+// modes are genuine alternatives, not a base form plus an extension.
 export function isValidCounter(attribs: Record<string, string>): boolean {
+  if (attribs.until !== undefined) return isValidCounterUntil(attribs.until);
   return COUNTER_TARGET_PATTERN.test(attribs.target ?? '') && (attribs.from === undefined || COUNTER_TARGET_PATTERN.test(attribs.from));
 }
 
@@ -555,7 +587,7 @@ const allowedAttributes: Record<string, AllowedAttribute[]> = {
   // to), not a style choice, meaningful only as a direct child of a
   // filter-marked stack/wrap.
   card: ['class', 'reveal', 'id', 'hidden', 'category'],
-  counter: ['target', 'from', 'speed', 'format', 'loop', 'autoplay'],
+  counter: ['target', 'from', 'speed', 'format', 'loop', 'autoplay', 'until'],
   // target/remember are id-references/keys — real content-adjacent
   // identity, not a style choice, so they're validated as data
   // (isValidTargetRef/isValidRememberKey) rather than an enumeration.

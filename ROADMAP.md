@@ -4,6 +4,43 @@ Forward-looking only. For the "why" behind the architecture, see `carapace-spec.
 For what already happened, see `carapace-dev-blog.md`. This doc exists so a handoff
 can point here instead of re-explaining context every time — keep it short, keep it current.
 
+## Just shipped (2026-07-29, fifth item)
+
+**Countdown-to-a-real-date, as an extension to `counter`** — a confirmed
+reversal of the 2026-07-27 decision to drop this in favor of counter's
+general form; the site owner's explicit 2026-07-29 call was to rebuild it
+riding the existing primitive (a second mode on `counter`) rather than
+reintroduce a separate narrow tag. Typechecked/tested (598 tests, 8
+new)/lint-clean; verified with a real, live countdown in a real browser
+(not just a screenshot) — watched a 45-second countdown tick down in real
+time across several seconds and correctly clamp at zero rather than going
+negative, plus a 100-day-out countdown rendering its days segment
+correctly. carapace-cms bumped to 1.16.0:
+
+- **`until` (an ISO-8601 date or datetime, optionally with milliseconds
+  and a timezone offset/Z)** — a new optional attribute on `counter`.
+  When present it switches the element from "animate between two numbers
+  once" to "tick down real d/h/m/s to that date every second,
+  indefinitely" — `target`/`from`/`speed`/`format`/`loop` are all simply
+  ignored in this mode (same "unused, not an error" posture as
+  select-group's own `interval` without `autoplay`), and the existing
+  scroll-into-view/`autoplay` start rule applies unchanged either way.
+  Deliberately does **not** fail open on `prefers-reduced-motion` the way
+  the count-up mode does — a once-a-second digit update is a plain
+  digital clock, not the kind of animation that preference targets.
+- **A real gap found and fixed before it shipped**: the first
+  `COUNTER_UNTIL_PATTERN` draft didn't accept milliseconds
+  (`.000`) — but `Date.toISOString()`, the most natural way to *compute*
+  an `until` value, always emits them. Caught while building a real test
+  fixture with a computed near-future timestamp, not by inspection; fixed
+  and covered by a dedicated test before it reached a real author.
+- **A real ReferenceError bug caught in code review before shipping**:
+  `runCountdown`'s first `tick()` call referenced `timer` (for
+  `clearInterval`) before `const timer = setInterval(...)` had run — fine
+  whenever the target date is still in the future on load, but a genuine
+  crash for an `until` date already in the past. Fixed by declaring `let
+  timer` before the first call.
+
 ## Just shipped (2026-07-29, fourth item)
 
 **Filter/search over a card list** — confirmed shape (both text match and
@@ -569,17 +606,14 @@ all pushed to `main` and typechecked/tested (280+ tests passing) as it went:
 ## Near-term
 
 **Handoff note, end of 2026-07-29 session — read this first.** All three
-scoping decisions below were confirmed with the site owner this same
-session; icon primitive and filter/search both shipped, countdown still
-queued to build. Editor-tier tuning remains genuinely blocked, not a
-decision item.
+scoping decisions confirmed with the site owner this same session are now
+shipped (icon primitive, filter/search, countdown-via-counter). Only
+editor-tier tuning remains, and it's genuinely blocked, not a decision
+item.
 
 1. **Icon primitive — shipped, see "Just shipped" above.**
 2. **Filter/search over a card list — shipped, see "Just shipped" above.**
-3. **Countdown-to-a-real-date** — confirmed 2026-07-29: **yes, rebuild
-   it**, reversing the 2026-07-27 deletion — as an ISO-8601 real-date
-   target mode on the existing `counter` primitive (not a new tag), per
-   the site owner's own explicit call. Not yet built.
+3. **Countdown-to-a-real-date — shipped, see "Just shipped" above.**
 4. **Editor-tier tuning** — genuinely blocked on real multi-person usage
    existing, not on a decision. Nothing to do here until that usage shows
    up.
@@ -624,17 +658,11 @@ left from the "what do most marketing sites actually need" pass:
 - **Icon primitive — shipped 2026-07-29, see "Just shipped" above.**
 - **Filter/search over a card list — shipped 2026-07-29, see "Just
   shipped" above.**
-- **Countdown-to-a-real-date — confirmed reversal, not yet built.** A
-  wall-clock countdown-to-a-real-date version was built and then
-  *deliberately deleted* in the 2026-07-27 session in favor of the
-  general `counter` form (see that session's own entry above). The
-  2026-07-29 "top 80% of marketing sites" framing raised a real argument
-  the other way (launch/sale countdowns are genuinely common), and the
-  site owner confirmed the same day: rebuild it as an ISO-8601 real-date
-  target mode on `counter` itself (not a new tag) — extends the existing
-  general primitive rather than reintroducing a narrow one, keeping the
-  2026-07-27 "ride an existing primitive" reasoning intact while covering
-  the real-date case explicitly.
+- **Countdown-to-a-real-date — shipped 2026-07-29, see "Just shipped"
+  above.** A real reversal of the 2026-07-27 deletion, rebuilt as an
+  ISO-8601 `until` mode on `counter` itself rather than a new tag — kept
+  the "ride an existing primitive" reasoning intact while covering the
+  real-date case explicitly.
 - **Editor-tier real-world tuning — blocked, not skipped.** `writer`/
   `editor`/`designer`/`dev` tool splits
   (`workers/mcp-remote/tools.ts::builtinPermissionSets`) are a reasoned

@@ -122,4 +122,13 @@ describe('describeComponents', () => {
     assert.equal(card.attributes.find((a) => a.name === 'category')?.required, false);
     assert.equal(selectOption.attributes.find((a) => a.name === 'filter-value')?.required, false);
   });
+
+  it('counter gains an optional until attribute (real-date countdown mode) alongside target/from/speed/format/loop/autoplay', () => {
+    const { counter } = describeComponents();
+    assert.deepEqual(
+      counter.attributes.map((a) => a.name),
+      ['target', 'from', 'speed', 'format', 'loop', 'autoplay', 'until'],
+    );
+    for (const a of counter.attributes) assert.equal(a.required, false);
+  });
 });

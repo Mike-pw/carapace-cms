@@ -207,6 +207,42 @@ describe('sanitizeHtml — counter (general animated-number ticker)', () => {
     const html = '<counter target="10" loop autoplay>x</counter>';
     assert.equal(sanitizeHtml(html), html);
   });
+
+  it('keeps a valid counter using until (date-only) instead of target', () => {
+    const html = '<counter until="2027-01-01">Launch</counter>';
+    assert.equal(sanitizeHtml(html), html);
+  });
+
+  it('keeps a valid counter using until with a full datetime and timezone offset', () => {
+    const html = '<counter until="2027-01-01T09:00:00-05:00">Launch</counter>';
+    assert.equal(sanitizeHtml(html), html);
+  });
+
+  it('keeps a valid counter using until with a full datetime and Z', () => {
+    const html = '<counter until="2027-01-01T09:00:00Z">Launch</counter>';
+    assert.equal(sanitizeHtml(html), html);
+  });
+
+  it('keeps a valid counter using until with milliseconds — the real Date.toISOString() shape', () => {
+    const html = '<counter until="2027-01-01T09:00:00.000Z">Launch</counter>';
+    assert.equal(sanitizeHtml(html), html);
+  });
+
+  it('until alone is valid — target is not required when until is present', () => {
+    const html = '<counter until="2027-01-01">Launch</counter>';
+    assert.equal(sanitizeHtml(html), html);
+  });
+
+  it('drops the whole element when until is present but not a real date', () => {
+    for (const html of ['<counter until="not-a-date">x</counter>', '<counter until="2027-13-40">x</counter>', '<counter until="27-01-01">x</counter>']) {
+      assert.equal(sanitizeHtml(html), '');
+    }
+  });
+
+  it('until takes priority — target/from/loop/format stay allowed alongside it, not stripped', () => {
+    const html = '<counter until="2027-01-01" target="100" from="0" loop format="comma">Launch</counter>';
+    assert.equal(sanitizeHtml(html), html);
+  });
 });
 
 describe('sanitizeHtml — id/hidden (toggle/select-option target containers)', () => {
