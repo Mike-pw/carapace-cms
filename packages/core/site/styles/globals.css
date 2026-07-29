@@ -883,3 +883,42 @@ iframe.video-embed {
 .contact-form-status.is-error {
   color: var(--callout-danger);
 }
+
+/* Reading progress bar (ROADMAP.md Near-term, scoped 2026-07-29) —
+   site/templates/layout.default.ts only emits the markup on long-form
+   templates (post/docs), opted in via LayoutOptions.readingProgress.
+   Base rule is the sane no-JS-needed default (a fully-collapsed, inert
+   bar) for any browser without scroll-driven-animation support; the real
+   behavior only exists inside the @supports gate, same "degrade
+   harmlessly, upgrade for real support" shape as reveal.js's own
+   reduced-motion CSS default. */
+.reading-progress {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 3px;
+  background: var(--color-accent);
+  transform: scaleX(0);
+  transform-origin: left;
+  z-index: 100;
+}
+
+@supports (animation-timeline: scroll()) {
+  .reading-progress {
+    animation: reading-progress-scroll linear;
+    animation-timeline: scroll(root);
+  }
+}
+
+@keyframes reading-progress-scroll {
+  to {
+    transform: scaleX(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reading-progress {
+    display: none;
+  }
+}

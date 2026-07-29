@@ -90,6 +90,7 @@ ${relatedHtml}
     noindex: opts.noindex,
     assetBaseUrl: opts.assetBaseUrl,
     jsonLdScripts,
+    readingProgress: true,
   });
 
   return { html, jsonLdContents };

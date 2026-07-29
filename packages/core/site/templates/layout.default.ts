@@ -27,6 +27,20 @@ export interface LayoutOptions {
    * current assets rather than duplicating a copy that could drift.
    */
   assetBaseUrl?: string;
+  /**
+   * ROADMAP.md Near-term, scoped 2026-07-29 — a thin bar tracking scroll
+   * position, common on long-form blog/docs pages specifically (not
+   * every page: nothing to "read progress" through on the home page or
+   * an index listing). Pure CSS (`animation-timeline: scroll(root)`,
+   * site/styles/globals.css), no script, following this project's own
+   * "native over JS" instinct (native `<details>` for accordions, CSS
+   * `interpolate-size` for the docs sidebar) — genuinely no JS fallback
+   * needed, since the CSS itself degrades harmlessly (the bar simply
+   * never appears) on a browser without scroll-driven-animation support,
+   * same "@supports-gated, sane default either way" shape as reveal.js's
+   * own reduced-motion CSS default.
+   */
+  readingProgress?: boolean;
 }
 
 export function layout(opts: LayoutOptions): string {
@@ -131,6 +145,7 @@ ${opts.ogImageUrl ? `<meta name="twitter:image" content="${escapeHtml(opts.ogIma
   // present.
   const marqueeScript = `<script type="module" src="${assetBase}/marquee.js"></script>`;
   const imageCompareScript = `<script type="module" src="${assetBase}/image-compare.js"></script>`;
+  const readingProgressMarkup = opts.readingProgress ? '<div class="reading-progress" aria-hidden="true"></div>' : '';
 
   return `<!doctype html>
 <html lang="en">
@@ -149,6 +164,7 @@ ${jsonLdScripts.join('\n')}
 <script type="speculationrules">${SPECULATION_RULES_CONTENT}</script>
 </head>
 <body>
+${readingProgressMarkup}
 <a class="skip-link" href="#main-content">Skip to content</a>
 <header class="site-header">
 <a href="/" class="site-logo">${escapeHtml(siteInfo.name)}</a>
