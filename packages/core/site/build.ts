@@ -25,6 +25,7 @@ import { processPostImages } from './images.ts';
 import { processVideoEmbeds } from './embeds.ts';
 import { processImageCompare } from './image-compare.ts';
 import { processContactForm } from './contact-form.ts';
+import { processIcons } from './icons.ts';
 import { pullImageCache, pushImageCache, pruneImageCache } from './image-cache-remote.ts';
 import { generateSitemap, generateRobotsTxt, generateLlmsTxt, generateRssFeed } from './seo.ts';
 import { htmlToMarkdown } from './markdown.ts';
@@ -281,7 +282,7 @@ export async function build(): Promise<void> {
         distDir,
         distUrlPrefix,
       });
-      processed.html = processContactForm(processVideoEmbeds(processed.html), site.web3formsAccessKey, site.turnstileSiteKey);
+      processed.html = processIcons(processContactForm(processVideoEmbeds(processed.html), site.web3formsAccessKey, site.turnstileSiteKey));
       for (const key of processed.usedCacheKeys) usedCacheKeys.add(key);
 
       // seoMetadata.ogImage (a real uploaded image) beats the generated
@@ -345,7 +346,7 @@ export async function build(): Promise<void> {
       distDir,
       distUrlPrefix,
     });
-    processed.html = processContactForm(processVideoEmbeds(processed.html), site.web3formsAccessKey, site.turnstileSiteKey);
+    processed.html = processIcons(processContactForm(processVideoEmbeds(processed.html), site.web3formsAccessKey, site.turnstileSiteKey));
     for (const key of processed.usedCacheKeys) usedCacheKeys.add(key);
 
     const { html: htmlWithHeadingIds, toc } = addHeadingIdsAndBuildToc(processed.html);

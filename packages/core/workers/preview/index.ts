@@ -1,5 +1,6 @@
 import { getDraftPost, getDraftImage, DraftNotFoundError, type DraftFetchConfig } from './content.ts';
 import { getInstallationToken } from '../../lib/github-app-auth.ts';
+import { processIcons } from '../../site/icons.ts';
 import type { renderPost as RenderPost } from '../../site/templates/post.default.ts';
 import type { renderDocsPage as RenderDocsPage } from '../../site/templates/docs.default.ts';
 
@@ -43,6 +44,14 @@ import type { renderDocsPage as RenderDocsPage } from '../../site/templates/docs
  * nothing where the form will be, not something that looks live but
  * silently fails) — until the real build runs. Not new scope; the same
  * already-accepted gap this file's own video-embed note describes.
+ *
+ * The icon primitive (ROADMAP.md, 2026-07-29) is the one exception to
+ * this whole gap class, not another instance of it: site/icons.ts's own
+ * transform is deliberately regex-based (not jsdom) precisely because its
+ * real work, lib/icons.ts::renderIconSvg, is dependency-free JSON lookup
+ * + string templating — no Node-only library involved. `processIcons` is
+ * called directly below, so a previewed draft renders real icons, not an
+ * inert placeholder.
  *
  * Reads content via the GitHub App's own installation token (minted
  * fresh per request via lib/github-app-auth.ts), not a separate static
@@ -117,7 +126,8 @@ export function createPreviewHandler(deps: PreviewHandlerDeps) {
           });
         }
 
-        const post = await getDraftPost(config, branch, collection, slug);
+        const draft = await getDraftPost(config, branch, collection, slug);
+        const post = { ...draft, html: processIcons(draft.html) };
         const canonicalUrl = `${url.origin}${url.pathname}`;
         const renderOpts = { canonicalUrl, noindex: true, assetBaseUrl: env.PRODUCTION_ORIGIN };
 

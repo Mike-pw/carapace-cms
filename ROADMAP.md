@@ -4,6 +4,54 @@ Forward-looking only. For the "why" behind the architecture, see `carapace-spec.
 For what already happened, see `carapace-dev-blog.md`. This doc exists so a handoff
 can point here instead of re-explaining context every time — keep it short, keep it current.
 
+## Just shipped (2026-07-29, third item)
+
+**Icon primitive** — the site owner's own explicit v1 ask, scoped with three
+real decisions (library, whole-set-vs-subset, enumerated-vs-freeform name)
+before building, per that session's own request. Typechecked/tested (578
+tests, 31 new)/lint-clean; a real full site build (real pulled content) plus
+a real Chrome DevTools screenshot of the rendered output verified icons
+render correctly (theme-inherited `currentColor`, all three sizes visibly
+distinct, standalone `label` producing a real accessible name, an invalid
+name dropped cleanly by the sanitizer before it ever reached the build).
+carapace-cms bumped to 1.14.0:
+
+- **Library: Lucide (`lucide-static`)** — the site owner's pick over
+  Heroicons, per §2's dependency policy (~1750 icons, MIT, dedicated
+  maintaining org). **Whole set ships, tree-shaken per use** — bundled as
+  `lucide-static`'s own `icon-nodes.json` structural data (not raw SVG
+  files), so a build only ever emits the SVG for names actually referenced
+  in content; no curated subset to maintain.
+- **`name` is freeform, not a hardcoded enum** — a real, deliberate
+  departure from every other enumerated vocabulary in this project (a
+  ~1750-name literal union is impractical to hand-maintain), but still
+  validated against the real bundled name set at both write time
+  (`lib/sanitize.ts`) and render time (`site/icons.ts`) — same "reject
+  anything not real" posture, checked against a live set instead of a
+  literal list (`lib/icons.ts::isValidIconName`).
+- **Real discoverability answer, not just scope**: real live feedback
+  mid-session — "will 1500 icons be easy for an MCP agent to figure out?"
+  — landed as a new **`search_icons(query)`** tool on both MCP servers,
+  over `lucide-static`'s own upstream keyword tags per icon (real,
+  maintained-upstream metadata — e.g. "cart" also finds `shopping-cart`
+  via its own tags — not invented here). `describe_components`'s own icon
+  entry points here instead of trying to enumerate example names.
+- **No Preview Worker gap** — a genuine difference from video-embed/
+  image-compare/contact-form, all three of which need jsdom (Node-only)
+  and render as an inert placeholder in preview. Icon's real work
+  (`renderIconSvg`) is dependency-free JSON lookup + string templating, so
+  `site/icons.ts`'s transform is deliberately regex-based instead (content
+  is already sanitize-html-serialized by the time it runs, a fully known,
+  fixed shape) — the exact same code now runs in the Preview Worker too
+  (`workers/preview/index.ts`), closing this gap class for this one
+  primitive rather than adding to it.
+- **Decorative-by-default, real accessible name on request**: no `label`
+  → `aria-hidden="true" focusable="false"` (the common case, an icon
+  paired with its own visible text); `label` present → `role="img"
+  aria-label="..."` for a standalone/meaningful icon. `size` (sm/md/lg,
+  16/24/32px) is an enumerated preset, same style/timing-choice shape as
+  gap/counter-speed, not a raw pixel value.
+
 ## Just shipped (2026-07-29, second item)
 
 **Scroll/reading progress bar** — the one remaining Near-term item that
@@ -470,18 +518,21 @@ all pushed to `main` and typechecked/tested (280+ tests passing) as it went:
 
 ## Near-term
 
-**Handoff note, end of 2026-07-29 session — read this first.** Everything
-below needs a real site-owner decision before it gets built; none of it
-was skipped by oversight. In priority order as of this session's end:
+**Handoff note, end of 2026-07-29 session — read this first.** All three
+scoping decisions below were confirmed with the site owner this same
+session (icon primitive shipped above; filter/search and countdown still
+queued to build). Editor-tier tuning remains genuinely blocked, not a
+decision item.
 
-1. **Icon primitive** — the site owner's own explicit v1 ask (2026-07-29).
-   Scoping questions below are real and unresolved: which library, whole
-   set vs. subset, enumerated-vs-freeform `name`. Ask before building.
-2. **Filter/search over a card list** — shape undecided (text match vs.
-   a taxonomy-like category attribute). Ask before building.
-3. **Countdown-to-a-real-date** — a *reversal* of a considered 2026-07-27
-   deletion, not a default add. Confirm the tradeoff has actually changed
-   before rebuilding.
+1. **Icon primitive — shipped, see "Just shipped" above.**
+2. **Filter/search over a card list** — confirmed 2026-07-29: **both**
+   text match and an optional category attribute, not one or the other —
+   covers FAQ search and portfolio/category filtering with one mechanism.
+   Not yet built.
+3. **Countdown-to-a-real-date** — confirmed 2026-07-29: **yes, rebuild
+   it**, reversing the 2026-07-27 deletion — as an ISO-8601 real-date
+   target mode on the existing `counter` primitive (not a new tag), per
+   the site owner's own explicit call. Not yet built.
 4. **Editor-tier tuning** — genuinely blocked on real multi-person usage
    existing, not on a decision. Nothing to do here until that usage shows
    up.
@@ -511,39 +562,24 @@ Marquee/Image-compare 2026-07-28, contact-form/carousel-advance
 2026-07-29 — see [[carapace_js_primitives_roadmap]]) continues with what's
 left from the "what do most marketing sites actually need" pass:
 
-- **An icon primitive — real new primitive, scoped but not yet built,
-  flagged by the site owner 2026-07-29 as wanted in v1 before this
-  roadmap is considered done.** Same decompose-first check already
-  applied to everything else here: an icon isn't new state/behavior, so
-  it's closer to `video-embed`'s shape than to toggle/select-group — a
-  reserved tag (`<icon name="arrow-right">`) the sanitizer allows,
-  expanded at build time into real inline SVG from a curated, bundled
-  icon set. Needs real scoping before building: which icon library
-  (Lucide/Heroicons are the credible-maintainer picks per the dependency
-  policy — §2), whether the whole set ships or only a referenced subset
-  (bundle-size question), and the exact enumerated-vs-freeform question
-  for `name` (a fixed allowlist keeps the "enumerated vocabulary, not
-  raw markup" posture every other primitive here already has, but an
-  icon library is hundreds of names — worth checking whether that's
-  still the right shape at that scale). Also explicitly wanted:
-  MCP-authored content should be able to reach for it wherever it's
-  appropriate, same as every other primitive — not staff-only site chrome.
-- **Filter/search over a card list — a real new primitive.** Nothing
-  shipped decomposes into this: portfolio/case-study grids, FAQ search,
-  filtering a blog/docs index by typed text or category. The one genuine
-  gap identified in the 2026-07-29 brainstorm pass. Needs real design
-  work before building (what it filters — text match against visible
-  content? a tag/category attribute on each item, like taxonomies?) —
-  scope with the site owner first, don't assume the shape.
-- **Countdown-to-a-real-date — revisit a past call, don't just build it.**
-  A wall-clock countdown-to-a-real-date version was built and then
+- **Icon primitive — shipped 2026-07-29, see "Just shipped" above.**
+- **Filter/search over a card list — a real new primitive, scope
+  confirmed 2026-07-29, not yet built.** Nothing shipped decomposes into
+  this: portfolio/case-study grids, FAQ search, filtering a blog/docs
+  index by typed text or category. Confirmed shape: **both** free-text
+  match and an optional taxonomy-like category attribute per item, not
+  one or the other — one mechanism covering both use cases.
+- **Countdown-to-a-real-date — confirmed reversal, not yet built.** A
+  wall-clock countdown-to-a-real-date version was built and then
   *deliberately deleted* in the 2026-07-27 session in favor of the
   general `counter` form (see that session's own entry above). The
-  2026-07-29 "top 80% of marketing sites" framing raises a real
-  argument the other way (launch/sale countdowns are genuinely common) —
-  but this is a real reversal of a considered decision, not a default
-  addition. Confirm with the site owner that the tradeoff has actually
-  changed before rebuilding it, and record the reasoning either way.
+  2026-07-29 "top 80% of marketing sites" framing raised a real argument
+  the other way (launch/sale countdowns are genuinely common), and the
+  site owner confirmed the same day: rebuild it as an ISO-8601 real-date
+  target mode on `counter` itself (not a new tag) — extends the existing
+  general primitive rather than reintroducing a narrow one, keeping the
+  2026-07-27 "ride an existing primitive" reasoning intact while covering
+  the real-date case explicitly.
 - **Editor-tier real-world tuning — blocked, not skipped.** `writer`/
   `editor`/`designer`/`dev` tool splits
   (`workers/mcp-remote/tools.ts::builtinPermissionSets`) are a reasoned

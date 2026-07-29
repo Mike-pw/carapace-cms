@@ -13,6 +13,7 @@ import {
   ALLOWED_MARQUEE_DIRECTIONS,
   ALLOWED_FORM_FIELD_TYPES,
   ALLOWED_SELECT_GROUP_INTERVALS,
+  ALLOWED_ICON_SIZES,
 } from './sanitize.ts';
 
 /** Shared by toggle/select-option — the same target/remember grammar, described once. */
@@ -124,6 +125,21 @@ const HIDDEN_ATTR = {
  * Web3Forms, a vetted external service — the one exception to "content
  * never targets a raw <input>", handled the same way video-embed is the
  * one exception to "content never gets a raw <iframe>".
+ *
+ * icon (ROADMAP.md Near-term, scoped and built 2026-07-29) is the last
+ * item off this backlog — video-embed's exact shape: an inert tag
+ * expanded into a real inline <svg> at build time (site/icons.ts).
+ * `name` is real content, not an enumerated attribute like every other
+ * closed vocabulary in this registry — a ~1750-icon library (Lucide, the
+ * site owner's own pick) makes a literal allowlist here impractical, so
+ * it's validated as data instead (lib/icons.ts::isValidIconName), same
+ * "reject anything not real" posture, just checked against a live set.
+ * The real discoverability question this raised (site owner, 2026-07-29:
+ * "will 1500 icons be easy for an MCP agent to figure out?") is answered
+ * by the `search_icons` tool (both MCP servers), not by this registry —
+ * this entry's own description points there rather than trying to
+ * enumerate example names, the same way describe_taxonomies exists
+ * instead of hardcoding taxonomy values here.
  */
 export interface ComponentDescription {
   tag: string;
@@ -299,6 +315,17 @@ export function describeComponents(): Record<string, ComponentDescription> {
         { name: 'value', required: false, description: 'A fixed, author-set value the visitor never sees — required when type="hidden" (e.g. tagging which page a submission came from, a fixed subject line; dropped at build time without one), ignored otherwise.' },
       ],
       example: '<form-field type="email" name="email" required>Your email</form-field>',
+    },
+    icon: {
+      tag: 'icon',
+      description:
+        'An inline icon from the Lucide set (~1750 icons). Write this inert, empty tag directly in post HTML — it is transformed into a real inline <svg> at build time (site/icons.ts). Call the search_icons tool with a keyword first to find a real name (e.g. search_icons("cart") or search_icons("arrow")) rather than guessing — name is validated against the real bundled set, and an unrecognized name drops the whole element. Decorative by default (paired with visible text, e.g. inside a toggle or a card); set label when the icon carries meaning on its own (e.g. a standalone icon-only link) so it gets a real accessible name.',
+      attributes: [
+        { name: 'name', required: true, description: 'A real Lucide icon name, e.g. "arrow-right" or "shopping-cart" — found via the search_icons tool, not guessed or hardcoded.' },
+        { name: 'size', required: false, description: `One of: ${ALLOWED_ICON_SIZES.join(', ')}. Defaults to md.` },
+        { name: 'label', required: false, description: 'Non-empty text — gives the icon a real accessible name (role="img" aria-label) for a standalone/meaningful icon. Omit when the icon is purely decorative next to its own visible text label (the common case) — it renders aria-hidden instead.' },
+      ],
+      example: '<toggle share><icon name="share-2"></icon> Share</toggle>',
     },
   };
 }

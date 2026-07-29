@@ -1,5 +1,6 @@
 import sanitizeHtmlLib from 'sanitize-html';
 import type { IOptions, AllowedAttribute } from 'sanitize-html';
+import { isValidIconName, ALLOWED_ICON_SIZES } from './icons.ts';
 
 // @types/sanitize-html@2.16.1's own IOptions is missing `allowedEmptyAttributes`
 // (real option, present in the actual library — sanitizeHtml.defaults.allowedEmptyAttributes
@@ -150,6 +151,17 @@ export const ALLOWED_TAGS = [
   // (type/name/required/options/value below) rather than raw markup.
   'contact-form',
   'form-field',
+  // Icon primitive (ROADMAP.md Near-term, scoped and built 2026-07-29) —
+  // video-embed's exact shape: an inert, reserved tag the sanitizer
+  // allows, expanded into a real inline <svg> at build time
+  // (site/icons.ts). `name` is freeform (not a hardcoded enum — a
+  // ~1750-icon library makes that impractical) but validated against the
+  // real bundled Lucide set (lib/icons.ts::isValidIconName) at both write
+  // time (here) and render time — same "reject anything not real"
+  // posture as every enumerated vocabulary in this file, just checked
+  // against a live set instead of a literal list. See lib/icons.ts for
+  // the library choice and discoverability story (search_icons tool).
+  'icon',
 ] as const;
 
 export const ALLOWED_ATTR = [
@@ -166,7 +178,18 @@ export const ALLOWED_ATTR = [
   // own optional autoplay timing preset, same shape as counter's speed —
   // see ALLOWED_SELECT_GROUP_INTERVALS below.
   'next', 'previous', 'interval',
+  // icon's own attributes: `name` is real content (which icon — validated
+  // as data, not an enumeration, see lib/icons.ts), `size` is a
+  // style/timing-shaped preset (see ALLOWED_ICON_SIZES below), `label`
+  // gives the icon a real accessible name when it's meaningful on its own
+  // rather than decorative (paired with visible text) — freeform text
+  // like video-embed's title, not an enumeration.
+  'size', 'label',
 ] as const;
+
+// icon's size — sm/md/lg, an enumerated preset like gap/counter-speed,
+// never a raw pixel value an author picks.
+export { ALLOWED_ICON_SIZES } from './icons.ts';
 
 // select-group's own optional autoplay interval — a style/timing choice
 // (same "enumerated preset, not a raw value" rule as counter's speed and
@@ -354,6 +377,13 @@ function hasSafeUrlScheme(url: string): boolean {
   return scheme === 'http' || scheme === 'https';
 }
 
+// icon is meaningless without a real name — same "no valid partial form"
+// shape as video-embed, so an unrecognized name drops the whole element
+// via exclusiveFilter below rather than rendering a broken/empty svg.
+function isValidIcon(attribs: Record<string, string>): boolean {
+  return isValidIconName(attribs.name ?? '');
+}
+
 // All four attributes are required for image-compare to mean anything —
 // same "no valid partial form" shape as video-embed, so an invalid one
 // drops the whole element via exclusiveFilter below rather than clearing
@@ -521,6 +551,7 @@ const allowedAttributes: Record<string, AllowedAttribute[]> = {
   // contact-form itself carries no attributes of its own — same posture
   // as figure/figcaption/aside, nothing to configure beyond its children.
   'form-field': ['type', 'name', 'required', 'options', 'value'],
+  icon: ['name', 'size', 'label'],
 };
 
 const allowedClasses: Record<string, string[]> = {
@@ -567,7 +598,8 @@ const SANITIZE_OPTIONS: IOptions = {
     (frame.tag === 'video-embed' && !isValidVideoEmbed(frame.attribs)) ||
     (frame.tag === 'counter' && !isValidCounter(frame.attribs)) ||
     (frame.tag === 'image-compare' && !isValidImageCompare(frame.attribs)) ||
-    (frame.tag === 'form-field' && !isValidFormField(frame.attribs)),
+    (frame.tag === 'form-field' && !isValidFormField(frame.attribs)) ||
+    (frame.tag === 'icon' && !isValidIcon(frame.attribs)),
   // Only http(s); relative/schemeless URLs (no "scheme:" prefix at all)
   // aren't scheme-restricted in the first place, so they pass through
   // without needing a separate allowance. Blocks javascript:, data:,
@@ -660,6 +692,7 @@ const SANITIZE_OPTIONS: IOptions = {
       tagName,
       attribs: stripInvalidValue(stripInvalidValue(attribs, 'speed', ALLOWED_MARQUEE_SPEEDS), 'direction', ALLOWED_MARQUEE_DIRECTIONS),
     }),
+    icon: (tagName, attribs) => ({ tagName, attribs: stripInvalidValue(attribs, 'size', ALLOWED_ICON_SIZES) }),
   },
 };
 

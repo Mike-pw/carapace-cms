@@ -578,3 +578,31 @@ describe('findImagesWithoutAlt', () => {
     );
   });
 });
+
+describe('sanitizeHtml — icon', () => {
+  it('keeps a valid icon with a real Lucide name unchanged', () => {
+    const html = '<icon name="arrow-right"></icon>';
+    assert.equal(sanitizeHtml(html), html);
+  });
+
+  it('keeps size and label when present', () => {
+    const html = '<icon name="heart" size="lg" label="Like this post"></icon>';
+    assert.equal(sanitizeHtml(html), html);
+  });
+
+  it('drops the whole element when name is not a real Lucide icon', () => {
+    assert.equal(sanitizeHtml('<icon name="not-a-real-icon"></icon>'), '');
+  });
+
+  it('drops the whole element when name is missing', () => {
+    assert.equal(sanitizeHtml('<icon size="lg"></icon>'), '');
+  });
+
+  it('strips an invalid size value but keeps the element', () => {
+    assert.equal(sanitizeHtml('<icon name="heart" size="huge"></icon>'), '<icon name="heart"></icon>');
+  });
+
+  it('rejects a raw class attribute — icon has no class vocabulary', () => {
+    assert.equal(sanitizeHtml('<icon name="heart" class="foo"></icon>'), '<icon name="heart"></icon>');
+  });
+});

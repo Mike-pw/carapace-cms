@@ -54,6 +54,9 @@ importers:
       jsdom:
         specifier: ^29.1.1
         version: 29.1.1
+      lucide-static:
+        specifier: ^1.27.0
+        version: 1.27.0
       pagefind:
         specifier: ^1.5.2
         version: 1.5.2
@@ -1446,6 +1449,9 @@ packages:
   lru-cache@11.5.2:
     resolution: {integrity: sha512-4pfM1Ff0x50o0tQwb5ucw/RzNyD0/YJME6IVcStalZuMWxdt3sR3huStTtxz4PUmvZfRguvDejasvQ2kifR11g==}
     engines: {node: 20 || >=22}
+
+  lucide-static@1.27.0:
+    resolution: {integrity: sha512-ev1Wufm+RsKpQ6CfmS0PgYF+NTB1aaltfE+jUgBYGB8PV5b5qqHpzsTLPsMWFRFdpVMv66eIK8/Xf9d8cl3HhA==}
 
   math-intrinsics@1.1.0:
     resolution: {integrity: sha512-/IXtbwEk5HTPyEwyKX6hGkYXxM9nbj64B+ilVJnC/R6B0pH5G4V3b0pVbL7DBj4tkhBAppbQUlf6F6Xl9LHu1g==}
@@ -3070,6 +3076,8 @@ snapshots:
   lodash.merge@4.6.2: {}
 
   lru-cache@11.5.2: {}
+
+  lucide-static@1.27.0: {}
 
   math-intrinsics@1.1.0: {}
 

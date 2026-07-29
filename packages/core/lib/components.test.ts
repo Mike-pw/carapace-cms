@@ -8,7 +8,7 @@ describe('describeComponents', () => {
     assert.deepEqual(
       Object.keys(components).sort(),
       [
-        'card', 'carousel', 'column', 'contact-form', 'counter', 'form-field', 'image-compare', 'marquee-strip', 'section',
+        'card', 'carousel', 'column', 'contact-form', 'counter', 'form-field', 'icon', 'image-compare', 'marquee-strip', 'section',
         'select-group', 'select-option', 'stack', 'toggle', 'video-embed', 'wrap',
       ],
     );

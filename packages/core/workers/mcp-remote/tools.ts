@@ -39,6 +39,7 @@ import type { AuthorIdentity } from '../../lib/content-ops.ts';
 import { lintWritingStyle } from '../../lib/style-lint.ts';
 import { describeCollections } from '../../lib/schema-registry.ts';
 import { describeComponents } from '../../lib/components.ts';
+import { searchIcons } from '../../lib/icons.ts';
 import type { PermissionSets } from '../../lib/permissions.ts';
 
 /**
@@ -146,6 +147,19 @@ export const toolDefs: ToolDef[] = [
     handler: async () => {
       try {
         return ok(describeComponents());
+      } catch (e) {
+        return toolError(e);
+      }
+    },
+  },
+  {
+    name: 'search_icons',
+    description:
+      "Find a real icon name to use with the icon component (see describe_components) — matches the query against ~1750 Lucide icon names and their upstream keyword tags (e.g. \"cart\" also finds shopping-cart via its own tags), case-insensitive substring, not relevance-ranked. Name matches sort before tag-only matches. Use this instead of guessing an icon name — an unrecognized name gets the whole <icon> element dropped at write time.",
+    inputSchema: { query: z.string(), limit: z.number().int().positive().max(50).optional() },
+    handler: async (_config, { query, limit }) => {
+      try {
+        return ok(searchIcons(query, limit ?? 20));
       } catch (e) {
         return toolError(e);
       }
