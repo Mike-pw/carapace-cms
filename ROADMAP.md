@@ -4,7 +4,271 @@ Forward-looking only. For the "why" behind the architecture, see `carapace-spec.
 For what already happened, see `carapace-dev-blog.md`. This doc exists so a handoff
 can point here instead of re-explaining context every time — keep it short, keep it current.
 
-## Just shipped (2026-07-27)
+## Just shipped (2026-07-28, fourth item)
+
+**Marquee and Image compare** — the last two items on the ranked
+JS-primitives backlog, the only two that never decomposed into
+toggle/select-group/counter/reveal. Typechecked/tested (521 tests, 16
+new)/lint-clean; real package build + a real end-to-end smoke test
+against the compiled dist (not just source TS) verified against real
+sharp-generated image fixtures — image-compare's build-time expansion
+genuinely produces real AVIF/WebP/`<picture>` variants on disk, not just
+plausible-looking HTML. carapace-cms bumped to 1.11.0:
+
+- **`marquee-strip`** — a horizontally auto-scrolling strip (logo walls,
+  testimonial tickers). Real continuous motion, so unlike every other
+  primitive here it ships a mandatory, always-present pause button
+  (`site/public/marquee.js`) rather than an opt-in attribute — WCAG 2.2.2
+  isn't something to leave to an author's discretion. `speed`/`direction`
+  are enumerated style/timing presets (same split as counter's own
+  speed/format); `pause-on-hover` is an additional trigger on top of the
+  button, not a replacement for it. Seamless looping via a cloned,
+  aria-hidden content group and a `-50%` transform, duration computed from
+  real content width so "fast"/"slow" read consistently regardless of how
+  much content a given strip holds. Reduced-motion starts paused (the
+  button can still start it), never hides the control.
+- **`image-compare`** — a draggable before/after slider. The one
+  JS-behavior primitive built as a build-time transform (`site/
+  image-compare.ts`, video-embed's own shape) rather than pure runtime JS
+  (counter/toggle's shape): its two images needed the real responsive-
+  `<picture>` treatment `site/images.ts` already gives ordinary content
+  images, so `before-src`/`after-src` expand into real `<img>` tags
+  *before* `processPostImages()` runs, flowing through the exact same
+  pipeline as a hand-written `<img>` — AVIF/WebP srcsets, intrinsic
+  width/height, lazy-loading. `site/public/image-compare.js` only adds
+  the drag/keyboard divider on top of that already-optimized markup
+  (pointer-drag anywhere in the frame, arrow-key/Home/End on the real
+  `role="slider"` handle). All four attributes (`before-src`/`before-alt`/
+  `after-src`/`after-alt`) are required — no valid partial form, same
+  "drop the whole element" shape as video-embed's own required-title rule.
+  `before-src`/`after-src` needed their own scheme check in `lib/
+  sanitize.ts` (`hasSafeUrlScheme`) — sanitize-html's own
+  `allowedSchemesAppliedToAttributes` only ever inspects attributes
+  literally named `href`/`src`, so a non-`src`-named URL attribute doesn't
+  get that protection for free.
+- **Preview Worker gap, same shape as video-embed's pre-existing one, not
+  new scope**: `image-compare` needs `site/image-compare.ts`'s jsdom-based
+  transform, which is Node-only — same incompatibility `workers/preview/
+  index.ts`'s own comment already documents for video-embed. A previewed
+  draft renders the raw, inert `<image-compare>` element rather than the
+  real slider (invisible, not broken) until the real build runs. Not
+  fixed here — an existing, already-accepted class of gap, not something
+  this addition made worse.
+
+## Previously shipped (2026-07-28, third item)
+
+**The `permissions`/`site`/`taxonomies` singletons, verified for real
+against the live remote connector's own code path** — the last item in
+this Near-term batch. Not a code change: a real script (`getInstallationToken`
++ `readSite`/`writeSite`/`readPermissions`/`writePermissions`/
+`readTaxonomies`/`writeTaxonomies`, the exact functions
+`workers/mcp-remote/tools.ts` calls) run against the live `carapace-content`
+repo via the real GitHub App. Reads hit real `main` (safe, no state
+change — confirmed `site`/`permissions`/`taxonomies` are all still at
+defaults there, nothing configured yet). Writes round-tripped on a
+disposable draft branch created and deleted by the script itself — `main`
+never touched. All six functions verified working end to end. Found and
+fixed a real, unrelated credential drift along the way: `carapace-cms`'s
+own `.env.local` had a stale/wrong `GITHUB_APP_ID` (and matching
+client secret/private key/installation ID) — a different, no-longer-valid
+App than the one actually deployed and used by `carapace`'s own
+`.env.local`. Corrected to match.
+
+## Previously shipped (2026-07-28, second item)
+
+Taxonomy write-time validation — the next item down Near-term after
+`borderWidths`. Typechecked (505 tests, 20 new)/lint-clean; carapace-cms
+bumped to 1.10.0:
+
+- **`assertValidTaxonomyValues`** (`lib/taxonomies.ts`) enforces
+  `create_entry`/`edit_entry`'s `taxonomyValues` against the real
+  registry — right taxonomy name (registered at all), right collection
+  (the taxonomy actually applies to this entry's collection), right
+  cardinality (a string for `single`, a non-empty array for `multi`),
+  right vocabulary (every value present when the taxonomy has a fixed
+  one) — reporting every invalid value at once, not just the first. Pure
+  function, registry passed in as a parameter (same shape as
+  `assertValidTaxonomiesUpdate`'s own `reservedNames` param) so both
+  `content-ops.ts` (local) and `content-ops-remote.ts` (remote) fetch it
+  their own way. Wired into both `createPost`/`editPost` implementations,
+  right alongside the existing `assertValidMetadata` call.
+
+## Previously shipped (2026-07-28, first item)
+
+`borderWidths` — the one token-vocabulary gap named in the previous
+batch's Near-term list. Small, same pattern as every other token
+category. Typechecked (485 tests)/lint-clean; carapace-cms bumped to
+1.9.1:
+
+- **`border-width-sm`/`border-width-md`/`border-width-lg`** (`1px`/`2px`/
+  `4px`) added to `lib/tokens.ts`, `schema-registry.ts`, and both MCP
+  servers' `edit_tokens`/`read_tokens` schemas. Wired immediately: `card`'s
+  `border` now reads `--border-width-sm`, `card-featured`'s `border-width`
+  reads `--border-width-md` — same visible values as before, now real
+  Designer-tunable tokens.
+
+## Previously shipped (2026-07-27, fifth batch)
+
+Real live feedback right after the fourth batch shipped: the back-to-top
+button had been built as bespoke site chrome (its own click handler),
+which missed the actual point of this whole session — the *primitives*
+should be capable enough that a connected model editing content later
+could fulfill "add a scroll-to-top button" as ordinary content, not
+something requiring an engineer to hand-build template chrome per
+request. Typechecked (485 tests)/lint-clean; carapace-cms bumped to 1.9.0:
+
+- **`toggle` gained a `scroll` action** — a fifth mutually-exclusive click
+  action alongside copy/share/print: smooth-scrolls `target` into view,
+  or the page top when `target` is omitted. `<toggle scroll>Back to
+  top</toggle>` is now real, valid post content — no template change
+  needed for a future "add a scroll-to-top/jump-to-section control" request.
+- **The back-to-top button itself refactored to dogfood this** — real
+  proof it composes outside content too: `layout.default.ts` now emits
+  `<toggle scroll id="back-to-top" ...>` instead of a bespoke `<button>`,
+  and `back-to-top.js` shrank to just the visibility-toggling (observing
+  `.site-header`) — `toggle.js` now owns the click-to-scroll behavior,
+  the same script every `<toggle>` on the page already loads. A real CSS
+  fix fell out of this: the generic `toggle` selector's padding would
+  have inflated `.back-to-top`'s fixed circular size (no sitewide
+  `box-sizing: border-box` reset) — fixed with an explicit `padding: 0`
+  override plus flexbox centering.
+
+## Previously shipped (2026-07-27, fourth batch)
+
+The back-to-top button and docs scrollspy named in the previous batch's
+Near-term list — both small, both real site chrome (not MCP-authorable
+content), both built on `in-view.js` directly. Typechecked (484 tests,
+unchanged — no sanitizer surface added)/lint-clean; carapace-cms bumped
+to 1.8.0:
+
+- **Back-to-top** — a real `<button>` in `layout.default.ts`, starts
+  hidden, revealed once `.site-header` scrolls out of view (`inView()`
+  observing the header itself, no extra sentinel markup). Smooth-scrolls
+  to top on click, instant if `prefers-reduced-motion`. **Refactored the
+  next batch (see above) to dogfood toggle's own new `scroll` action.**
+- **Docs scrollspy** — highlights the `.docs-toc` entry matching whichever
+  heading is nearest the top of the viewport (`aria-current="location"`
+  alongside the visual highlight). No-ops on any non-docs page.
+- **A real bug fixed along the way**: `in-view.js`'s `prefers-reduced-motion`
+  short-circuit (fires once, never creates the real observer) was correct
+  for Reveal/Counter's one-time animations but broke back-to-top's
+  *ongoing* show/hide for reduced-motion visitors (permanently hidden
+  after one call). Fixed by moving reduced-motion handling out of the
+  shared primitive entirely — `in-view.js` now only fails open on
+  no-`IntersectionObserver`-support; Reveal's own reduced-motion handling
+  moved to CSS (`globals.css`'s `@media (prefers-reduced-motion: reduce)`),
+  Counter already had its own independent check.
+
+## Previously shipped (2026-07-27, third batch)
+
+A real live scope correction on the JS-primitives backlog: instead of
+building Counter/Countdown/Toggle/Select-group/Tabs/Lightbox as six-plus
+narrow named widgets, built **four general, composable primitives**
+instead, on the site owner's own explicit framing — "a handful of
+flexible general use tools... MCP agents can just run with it and maybe
+come up with use cases I hadn't even imagined." Typechecked/tested (484
+tests passing)/lint-clean throughout, plus a real package build + site
+build + sanitizer smoke test exercising every new tag together, not just
+unit-tested in isolation; carapace-cms bumped to 1.7.0:
+
+- **`in-view.js` extracted as its own standalone file** — `inView()`
+  (previously living inside `reveal.js`) is now its own module; `reveal.js`
+  and `counter.js` both import it. Real live feedback: nesting a general
+  visibility-detection primitive inside one specific effect's file made
+  Reveal read as the mechanism's owner rather than a consumer of it.
+- **`counter` generalized well past "impressive stat display"** —
+  `from`/`target` (either direction), `loop`, `autoplay`, `speed`/`format`
+  as before. A wall-clock "counts down to a real date" version (ISO-8601
+  `target`, ticking `setInterval`, d/h/m/s display) was fully built, then
+  deliberately deleted once live feedback clarified the general "animate
+  a variable over time" mechanism (loading indicators, decorative loops,
+  not just stats) mattered more than a narrower date-countdown component.
+- **`toggle`** — a general boolean-state primitive: alone, flips its own
+  pressed state (real accessible custom element — role/tabindex/
+  click+keyboard, still no real `<button>` in content); with `target` (an
+  id-reference to any stack/wrap/card/column/section carrying a matching
+  `id`), also shows/hides that element — a "read more" expand, a
+  lightbox, a dismissible banner, a nav drawer are all this, not four
+  more tags. `copy`/`share`/`print` redirect the same click to a common
+  utility instead (clipboard copy generalized beyond code blocks, the
+  real Web Share API, `window.print()`). A DOM-to-image "download as a
+  picture" idea was raised and deliberately **not** built — doing it
+  correctly needs a real library (html2canvas-class scope), which would
+  be this project's first third-party `site/public/` dependency; flagged
+  as a real, separate decision rather than shipping something fragile.
+- **`select-group`/`select-option`** — the one-of-many counterpart to
+  toggle's boolean. Each option can carry `target` the same way toggle
+  does, so selecting one shows its panel and hides its siblings' — Tabs,
+  a segmented control, filter pills are this same mechanism now, not
+  separate components. `role="radiogroup"`/`"radio"`; full native
+  roving-tabindex arrow-key nav is a named, un-built simplification.
+- **`id`/`hidden` added to stack/wrap/card/column/section** — the shared
+  mechanism making any of them a valid toggle/select-option `target`.
+  Surfaced a real `@types/sanitize-html@2.16.1` gap (`allowedEmptyAttributes`
+  missing from the installed type package entirely, even though the real
+  library supports it) — worked around with a local type-augmentation,
+  not a wholesale cast.
+- **`remember`** — one localStorage modifier both toggle and select-group
+  accept, replacing the originally-separate "Remember" backlog item.
+  Accordion-strict needed nothing new — `<details name="...">` (already
+  used in the docs sidebar) already provides "one open at a time."
+
+## Previously shipped (2026-07-27, second batch)
+
+The top two Near-term items — full token vocabulary and Reveal — plus two
+things that surfaced mid-session and got folded in rather than deferred: a
+`singleton` → `single` naming-convention rename across the codebase/CMS/docs
+(simpler for anyone reading tool output), and a docs-sidebar spacing/
+animation fix the site owner flagged live. Typechecked/tested (462 tests
+passing, 50 new)/lint-clean throughout; carapace-cms bumped to 1.6.0:
+
+- **Full token vocabulary** — `durations`/`easings`/`opacities`/`radii`/
+  `shadows`/`fontSizes`/`lineHeights`/`fontWeights`/`letterSpacing` added to
+  `lib/tokens.ts`, each following colors/lengths' exact four-touchpoint
+  pattern. `shadows` gets a light/dark pair like colors (elevation shadows
+  read wrong on the opposite scheme) with its own narrower `box-shadow`
+  grammar; everything else is theme-agnostic. `assertValidTokenUpdate`/
+  `resolveTokens`/`mergeTokenUpdate`/`tokensToCss` generalized into shared
+  flat-category/light-dark-category tables rather than hand-duplicated nine
+  times over. Real CSS consumers wired immediately: `card`'s
+  `border-radius`/`box-shadow` now read `--radius-md`/`--shadow-sm`
+  (`--shadow-md` for `card-featured`), and `a`/`.button*` hover-state
+  changes now transition on `--duration-fast`/`--ease-standard` instead of
+  snapping. Both MCP servers' `read_tokens`/`edit_tokens` schemas updated;
+  `describe_collections`'s `tokens` single now reports every new category's
+  name registry too.
+- **Reveal** — the first JS-behavior primitive off the ranked backlog. A
+  `reveal="fade|slide-up|slide-down|slide-left|slide-right"` attribute on
+  stack/wrap/card/column/section (not carousel — its scroll-snap already
+  owns scroll-entrance), validated the same way `direction`/`gap`/`width`
+  already are. `site/public/reveal.js` follows `code-copy.js`'s exact
+  delivery pattern, built on a small generic `inView(el, opts)` helper
+  (not reveal-specific) that toggles a plain `.in-view` boolean class via
+  `IntersectionObserver` — a future primitive needing "did this scroll into
+  view" reuses the same shape rather than each hand-rolling an observer.
+  CSS keys off `[reveal]:not(.in-view)`, transitions on
+  `--duration-slow`/`--ease-emphasized` (deliberately not hover's
+  fast/standard pair). Fails open twice: reduced-motion/no-observer-support
+  add `.in-view` immediately in JS, and the CSS itself defaults to the
+  final visible state, so JS-disabled pages render normally too.
+- **Docs sidebar: animated collapse/expand + tightened spacing** — real
+  live feedback mid-session (sections read "too spread out," and native
+  `<details>` toggling was an instant snap with no way to animate it
+  without JS). Fixed both without adding a script: `::details-content` +
+  `interpolate-size: allow-keywords` (a real, if newer, CSS mechanism) lets
+  height itself animate on `--duration-normal`/`--ease-standard`, degrading
+  to the original instant native toggle on unsupported browsers. Section
+  spacing tightened from a hardcoded `2rem` to `1.25rem` (deliberately not
+  `gap-md` — that token is shared with the layout primitives, and retuning
+  it for those shouldn't silently retune sidebar spacing too).
+- **`singleton` → `single` naming rename**, codebase and CMS-facing text
+  (tool descriptions, `describe_collections`'s `kind` value, README,
+  `carapace-spec.md`'s live prose) — simpler wording for anything a model
+  or a person actually reads. Historical dated spec entries (item 12a/13's
+  own 2026-07-24/22 narrative) deliberately left as originally written,
+  not retroactively rewritten.
+
+## Previously shipped (2026-07-27, first batch)
 
 The entire previous mid-term list, all four items, plus one that wasn't on
 the list at all — a real design conversation mid-session surfaced it as
@@ -104,102 +368,108 @@ all pushed to `main` and typechecked/tested (280+ tests passing) as it went:
 
 ## Near-term
 
-- **Full token vocabulary — durations/easings/opacity/radii/shadows, plus
-  the earlier-identified font-size/line-height/font-weight/letter-spacing
-  gap.** The end goal (2026-07-27, the site owner's own framing): the MCP
-  agent should be able to fully control style within allowed options —
-  today's site looks minimal/basic specifically because most of the
-  standard vocabulary doesn't exist as tokens yet, not because the
-  mechanism can't support it. `lib/tokens.ts` currently only has `colors`
-  and `lengths`; the `kind` union in its own doc comment is explicitly the
-  seam a transitions/animation category would extend. Reference point:
-  Chakra UI's and Tailwind's own token taxonomies (the site owner's own
-  citation) — cross-validated earlier against Plasmic's too, same
-  synthesis both times. Concrete categories to add, each following the
-  exact existing mechanism (enumerated `TokenName` union +
-  `DEFAULT_TOKENS` entry + a validation pattern + `tokensToCss` emission +
-  MCP `read_tokens`/`edit_tokens` schema update — see `color`/`length`'s
-  own four-touchpoint pattern as the template for every one of these):
-  - **`durations`** — `duration-fast`/`duration-normal`/`duration-slow`
-    (suggested defaults: 150ms/300ms/600ms). Theme-agnostic (no light/dark
-    split — time isn't a color).
-  - **`easings`** — `ease-standard`/`ease-emphasized` (cubic-bezier
-    curves, e.g. Material's `cubic-bezier(0.4,0,0.2,1)` /
-    `cubic-bezier(0.2,0,0,1)`). Theme-agnostic.
-  - **`opacities`** — `opacity-subtle`/`opacity-muted`/`opacity-disabled`
-    (e.g. 0.08/0.6/0.4). Theme-agnostic.
-  - **`radii`** — `radius-sm`/`radius-md`/`radius-lg`/`radius-full` (e.g.
-    0.25rem/0.5rem/1rem/9999px). Theme-agnostic, reuses the existing
-    length-value shape/validation.
-  - **`shadows`** — `shadow-sm`/`shadow-md`/`shadow-lg`. **Needs a
-    light/dark pair like colors do**, not a flat value — a shadow tuned
-    for a white background reads wrong (often invisible) on a dark one;
-    real elevation-shadow examples exist in any Chakra/Tailwind/Material
-    reference. Needs its own validation pattern (box-shadow's real syntax
-    is more complex than a single length or color) — keep it a real but
-    deliberately narrower grammar (offset/offset/blur/spread lengths +
-    one trailing color, optionally comma-separated for multi-layer, `inset`
-    allowed) rather than accepting arbitrary CSS, same "enumerated/
-    validated, never arbitrary" posture as every other token.
-  - **`fontSizes`**, **`lineHeights`**, **`fontWeights`**,
-    **`letterSpacing`** — the gap already named in
-    [[carapace_token_vocabulary_roadmap]] (font size/line height flagged
-    2026-07-25), now folded into the same pass since it's the same kind of
-    work. `heading-line-height-offset` (an existing length token) is a
-    narrower, already-shipped special case of general line-height — worth
-    checking whether it gets subsumed by a real `lineHeights` scale or
-    stays its own thing once that scale exists.
-  - **Deliberately still out of scope** (per the earlier Plasmic/Tailwind/
-    Chakra synthesis, explicitly named low-priority): breakpoints,
-    container queries, blur/perspective/zoom/drop-shadow, tab-size,
-    z-index, asset tokens, aspect-ratio. Don't add these without a real,
-    separate reason — the synthesis already filtered them out on purpose.
-  - **Real CSS consumers needed too**, not just token values — a token
-    nobody's CSS references is inert (see `lib/tokens.ts`'s own doc
-    comment on this). At minimum: wire `shadow`/`radius` onto the `card`
-    layout primitive, `duration`/`easing` onto button/link hover-state
-    transitions already in `globals.css`/`post.css`, so the first
-    `edit_tokens` call against these has something visible to change.
+**Standing design rule, restated here because it's the actual instruction
+for everything below, not just prose (site owner, 2026-07-29) — see
+carapace-spec.md §2's "decompose before you build" addition:** before
+adding a new tag/attribute for any requested UI pattern, check whether it
+composes from what's already shipped, possibly plus one small extension to
+an existing primitive's own attribute set — the same discipline that
+turned "build a carousel-advance component" into "extend toggle with two
+more actions" below, not a new tag. Build genuinely new primitives, not
+one-off named widgets, when something really doesn't decompose — and keep
+each primitive general enough to cover use cases nobody asked for yet
+(the whole reason toggle/select-group/counter/reveal already cover far
+more than they were individually scoped for).
 
-- **The full JS-primitives list, token-mapped** — [[carapace_js_primitives_roadmap]]
-  already has the ranked list (Reveal → Counter → Countdown →
-  copy-to-clipboard → Toggle → Select-group → Tabs → Lightbox → Image
-  compare → Marquee, plus Accordion-strict and "Remember" as their own
-  axis) and the trust model (reserved tag/attribute, one shared
-  Carapace-authored JS file interprets it, content author never writes
-  script — same shape `video-embed` already proved). Nothing built yet.
-  Build order should start with **Reveal** (IntersectionObserver,
-  fire-once, `prefers-reduced-motion`-aware) specifically because it's the
-  one that most directly exercises the new `durations`/`easings`/
-  `opacities` tokens above end-to-end — a real fade/slide-on-scroll driven
-  by real Designer-tunable values, not just token plumbing with nothing
-  visible using it. Concrete shape for Reveal specifically: a
-  `reveal="fade|slide-up|slide-down|slide-left|slide-right"` attribute on
-  the existing stack/card/wrap/column/section tags (not a new wrapper
-  element), a `reveal.js` following `code-copy.js`'s exact existing
-  delivery pattern (`site/public/`, copied into `dist/` by `build.ts`,
-  `<script type="module">` in `layout.default.ts`, no new CSP allowance
-  needed since it's same-origin), and CSS driven entirely by the new
-  motion tokens (`transition: opacity var(--duration-slow)
-  var(--ease-emphasized), transform var(--duration-slow)
-  var(--ease-emphasized)`). Every subsequent primitive in the ranked list
-  reuses this same delivery shape — decide the pattern once, here, not
-  per-primitive.
+The JS-primitives backlog (Reveal/Counter/Toggle/Select-group 2026-07-27,
+Marquee/Image-compare 2026-07-28 — see [[carapace_js_primitives_roadmap]])
+reopens with one more batch, scoped 2026-07-29 from a "what do most
+marketing sites actually need" pass, deliberately trimmed to real,
+common patterns (a QR-code generator was floated and cut as too niche):
 
-- **Taxonomy write-time validation.** `create_entry`/`edit_entry` currently
-  accept any `taxonomyValues` shape unvalidated — the `taxonomies` registry
-  is discoverability-only (`describe_taxonomies`), not yet a real gate. Add
-  the check (right collection, right cardinality, value in vocabulary if
-  fixed-enum) once the registry itself has proven out with real use.
-- **Editor-tier real-world tuning.** `writer`/`editor`/`designer`/`dev` tool
-  splits (`workers/mcp-remote/tools.ts::builtinPermissionSets`) are a
-  reasoned first cut, not field-validated — revisit which tools land in
-  which built-in tier once a real multi-person team actually uses
-  `edit_permissions` assignments.
-- **Deploy the `permissions`/`site`/`taxonomies` singletons for real** on
-  the live remote connector (`workers/mcp-remote`) — implemented and
-  tested against the local server/content-ops directly, but not yet
-  exercised against a real deployed Worker + real content repo end to end.
+- **`contact-form` — a real new primitive (correctly doesn't decompose,
+  same category as video-embed/image-compare), scoped 2026-07-29, not yet
+  built.** Forms sat outside the spec entirely until now — `<form>`/
+  `<input>` are on the sanitizer's explicit rejected list, for a reason
+  that still holds (no backend, no API layer, nothing to submit *to*).
+  The fix isn't loosening that — it's a curated component, video-embed's
+  exact shape: an inert enumerated tag the sanitizer allows, transformed/
+  wired by a package-authored script that POSTs to a vetted *external*
+  service, so the static-output rule stays intact. Decided with the site
+  owner:
+  - **Backend: Web3Forms, zero-config default.** Free tier, pure
+    client-side POST, no Carapace-side infrastructure. A real
+    provider-agnostic adapter is explicitly deferred — spec §2's own
+    "defer seam depth until a second implementation exists to design
+    against" rule, not designed speculatively ahead of a real second
+    provider.
+  - **Access key lives on the `site` singleton** (git-tracked,
+    Designer-tier editable), not authored inline per-post — same
+    treatment `siteName`/`siteUrl` already get. Web3Forms access keys are
+    designed to be public/client-side (their anti-abuse runs server-side
+    on their end), so baking it into static output is the intended usage,
+    not a secret-handling problem.
+  - **Fields: a small enumerated `form-field` vocabulary** — `type="text
+    | email | textarea | select | hidden"`, `name`, `required` (not
+    meaningful on `hidden`), `options` (select only), `value` (hidden
+    only, author-set — e.g. tagging which page/campaign a submission came
+    from, a fixed subject line, a pre-set "interest" field). Assembled
+    inside a `contact-form` tag. More surface than a fixed name/email/
+    message shape, but still a closed vocabulary, not raw `<input>`.
+  - **Spam: an unconditional honeypot field**, baked into the component
+    with no author-facing attribute (zero dependency, invisible to real
+    users, standard bot-filter pattern) as the default. Cloudflare
+    Turnstile is a real upgrade path later — fits the project's
+    Cloudflare-first defaults — but isn't needed to ship v1; don't build
+    it speculatively ahead of a real reason.
+  - **Not yet decided, needs a pass before building:** exact submit-time
+    UX (inline success/error message vs. redirect — Web3Forms supports
+    both), and whether `contact-form` allows more than one per page.
+
+- **Carousel next/prev advance — confirmed NOT a new primitive, a small
+  extension to two existing ones.** The "one-of-N-panels-visible" half is
+  already `select-group`/`select-option` in full — dots-style indicators
+  work today, zero new code. What's missing is *sequential* advance: add
+  `next`/`previous` as two more mutually-exclusive `toggle` actions
+  (alongside copy/share/print/scroll), which — when `toggle`'s `target`
+  points at a `select-group` — advance its selection by one instead of
+  toggling boolean state. Same target-linking grammar, same click-trigger
+  mechanism, no new sanitizer tag. Optionally: `autoplay`/`interval` on
+  `select-group` itself (same shape as `counter`'s own `autoplay`/`speed`)
+  for auto-advancing slideshows. Real, common pattern (hero slideshows,
+  testimonial sliders) — worth doing first, since it's the cheapest.
+- **Filter/search over a card list — a real new primitive.** Nothing
+  shipped decomposes into this: portfolio/case-study grids, FAQ search,
+  filtering a blog/docs index by typed text or category. The one genuine
+  gap identified in the 2026-07-29 brainstorm pass. Needs real design
+  work before building (what it filters — text match against visible
+  content? a tag/category attribute on each item, like taxonomies?) —
+  scope with the site owner first, don't assume the shape.
+- **Countdown-to-a-real-date — revisit a past call, don't just build it.**
+  A wall-clock countdown-to-a-real-date version was built and then
+  *deliberately deleted* in the 2026-07-27 session in favor of the
+  general `counter` form (see that session's own entry above). The
+  2026-07-29 "top 80% of marketing sites" framing raises a real
+  argument the other way (launch/sale countdowns are genuinely common) —
+  but this is a real reversal of a considered decision, not a default
+  addition. Confirm with the site owner that the tradeoff has actually
+  changed before rebuilding it, and record the reasoning either way.
+- **Scroll/reading progress bar.** A thin bar tracking scroll position,
+  common on long-form blog/docs pages. Prefer a CSS-first approach first
+  (`animation-timeline: scroll()`, a real modern CSS mechanism) over a
+  new JS primitive if browser support is good enough for this project's
+  own bar — matches the project's existing "native over JS" instinct
+  (native `<details>` for accordions, CSS `interpolate-size` for the docs
+  sidebar). Fall back to a small script only if the CSS mechanism doesn't
+  hold up.
+- **Editor-tier real-world tuning — blocked, not skipped.** `writer`/
+  `editor`/`designer`/`dev` tool splits
+  (`workers/mcp-remote/tools.ts::builtinPermissionSets`) are a reasoned
+  first cut, not field-validated. This genuinely needs a real multi-person
+  team actually using `edit_permissions` assignments to surface which
+  tools belong in which tier — there's no way to manufacture that signal
+  synthetically, so this stays flagged rather than forced. Revisit once
+  that real usage exists; not blocking anything else in this list.
 
 ## Mid-term — real design decisions, scope with the site owner before building
 
@@ -261,7 +531,17 @@ all pushed to `main` and typechecked/tested (280+ tests passing) as it went:
     cost clarity rather than gain leanness — a "maybe," not a real
     recommendation.
 
-## Long-term — V2 territory, real architecture change, not scoped yet
+## Long-term — bigger architecture work, not yet scoped
+
+**No separate V2/major-version gate for this section** (site owner, 2026-07-28)
+— Carapace has exactly one real adopter today (the site owner himself), so
+there's no external breaking-change cost to worry about the way there
+would be with real third-party users on the npm package. These items are
+just further down the priority-ordered list than Near-term/Mid-term, not
+held behind a version boundary. Work through the whole roadmap
+(Near-term → Mid-term → this section, in order) before starting on the
+marketing site — that's the explicit plan, not "ship V1 now, revisit
+this section later as V2."
 
 The atomic-design framing (2026-07-26 handoff) reframes most of this as one
 direction rather than a list: **atoms** (HTML allowlist, enumerated class

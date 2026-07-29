@@ -1,6 +1,18 @@
 import sanitizeHtmlLib from 'sanitize-html';
 import type { IOptions, AllowedAttribute } from 'sanitize-html';
 
+// @types/sanitize-html@2.16.1's own IOptions is missing `allowedEmptyAttributes`
+// (real option, present in the actual library — sanitizeHtml.defaults.allowedEmptyAttributes
+// exists at runtime and was verified directly against the installed package's own
+// source, not guessed) — a genuine gap in the type package, not this project's own
+// typo. Module augmentation instead of casting SANITIZE_OPTIONS wholesale, so
+// every other option here keeps its real type checking.
+declare module 'sanitize-html' {
+  interface IOptions {
+    allowedEmptyAttributes?: string[];
+  }
+}
+
 /**
  * sanitize-html instead of DOMPurify+jsdom (as of 2026-07-20) — the same
  * allowlist, same behavior, but this one runs in a Cloudflare Worker.
@@ -70,9 +82,79 @@ export const ALLOWED_TAGS = [
   'carousel',
   'column',
   'section',
+  // First JS-behavior primitive off spec item 14's ranked backlog —
+  // reserved tag interpreted by site/public/counter.js, same "content
+  // author never writes script" trust shape as video-embed, but like the
+  // layout primitives above, no build-time transform: the tag itself,
+  // populated by a small onload script, IS the real output. A general
+  // animated-number ticker (counts either direction between `from` and
+  // `target`, optional `loop`/`autoplay`) rather than a narrower
+  // single-purpose "impressive stat" or "countdown to a date" component —
+  // real 2026-07-27 feedback that the general form (reusable timing
+  // mechanism, not just a stats display) is more broadly useful than a
+  // separate wall-clock countdown-to-a-real-date primitive, which was
+  // built, then deliberately dropped as too narrow a use case. Content
+  // vs. style split follows the roadmap's own settled rule (a number
+  // that's *content* — from/target — stays raw and validated; a number
+  // that's a *style/timing choice* — speed — becomes an enumerated
+  // preset, not a free value).
+  'counter',
+  // The general state primitives (2026-07-27) — deliberately two, not the
+  // originally-ranked backlog's six-plus named widgets (Tabs, Lightbox,
+  // Accordion-strict, Remember as its own thing). toggle is a boolean
+  // variable; select-group/select-option is a one-of-many variable. Both
+  // support an optional `target` (an id-reference to any other card/
+  // stack/wrap/column/section carrying a matching `id`) so their state
+  // can show/hide *any* element, not just themselves — Tabs, a Lightbox,
+  // filter pills, a mobile nav drawer, a "read more" expand are all
+  // compositions of these two plus plain HTML, not bespoke tags apiece.
+  // Accordion-strict's "only one open at a time" is already free via
+  // `<details name="...">` (see docs sidebar); Remember is a `remember`
+  // modifier attribute both of these accept, not a third primitive.
+  // Deliberate product bet, stated directly by the site owner
+  // (2026-07-27): a handful of flexible, composable primitives so a
+  // connected model can reach for use cases nobody designed for up front,
+  // rather than growing the registry one narrow named widget at a time.
+  'toggle',
+  'select-group',
+  'select-option',
+  // The last two Near-term JS-primitive candidates (2026-07-28) — the two
+  // that genuinely don't decompose into toggle/select-group/counter/reveal.
+  // marquee-strip is real continuous motion, so unlike every primitive
+  // above it ships a mandatory pause control (marquee.js always injects
+  // one) rather than an opt-in attribute — WCAG 2.2.2 (Pause, Stop, Hide)
+  // isn't optional the way a visual variant is, so it's not left to an
+  // author to remember. image-compare is the other real gap: unlike every
+  // JS-behavior primitive so far, its two images need the same real,
+  // responsive <picture> treatment site/images.ts already gives ordinary
+  // content images — so unlike counter/toggle (pure runtime JS, no
+  // build-time transform), it follows video-embed's shape instead:
+  // site/image-compare.ts expands it into two real <img> tags at build
+  // time (which then flow through the ordinary image pipeline exactly
+  // like a hand-written <img>), and image-compare.js only adds the
+  // drag/keyboard divider on top of that already-optimized markup.
+  'marquee-strip',
+  'image-compare',
 ] as const;
 
-export const ALLOWED_ATTR = ['href', 'src', 'alt', 'class', 'scope', 'provider', 'id', 'title', 'direction', 'gap', 'width', 'open'] as const;
+export const ALLOWED_ATTR = [
+  'href', 'src', 'alt', 'class', 'scope', 'provider', 'id', 'title',
+  'direction', 'gap', 'width', 'open', 'reveal', 'target', 'from', 'speed',
+  'format', 'loop', 'autoplay', 'hidden', 'remember', 'copy', 'share', 'print', 'scroll',
+  'pause-on-hover', 'before-src', 'before-alt', 'after-src', 'after-alt',
+] as const;
+
+// marquee-strip's speed prop — a style/timing choice like counter's own
+// speed, so it's an enumerated preset rather than a raw px/sec value an
+// author picks. marquee.js keeps its own px/sec scale (continuous motion
+// reads on a different feel than counter's fixed-duration count-up), not
+// a shared constant with counter's SPEED_MS.
+export const ALLOWED_MARQUEE_SPEEDS = ['slow', 'normal', 'fast'] as const;
+
+// marquee-strip's direction — which way content visually travels. Two
+// values only (not up/down): every real use case named for this primitive
+// (logo strips, testimonial tickers) is a horizontal row.
+export const ALLOWED_MARQUEE_DIRECTIONS = ['left', 'right'] as const;
 
 // stack's direction prop (default column when omitted — see globals.css).
 export const ALLOWED_STACK_DIRECTIONS = ['column', 'row'] as const;
@@ -104,6 +186,20 @@ export const ALLOWED_COLUMN_WIDTHS = [
 // custom properties, not new tokens of their own.
 export const ALLOWED_SECTION_WIDTHS = ['standard', 'wide', 'full-bleed'] as const;
 
+// reveal — a fade/slide-on-scroll attribute shared by every layout
+// primitive that's a real block-level container (stack/card/wrap/column/
+// section; not carousel, whose own scroll-snap behavior already competes
+// for the same "content enters as you scroll" attention). Not a new tag
+// (spec item 14's own component-registry philosophy: growth is a new
+// attribute on an existing primitive when one fits, not a wrapper
+// element for its own sake) — reveal.js (site/public/) is the one
+// script that interprets it, same "reserved attribute, package-authored
+// script" trust shape as video-embed's build-time transform. Values name
+// the direction content moves *from* as it becomes visible, not a CSS
+// property — an author picks a direction, a Designer tunes what it
+// resolves to (duration/easing/opacity tokens) via edit_tokens.
+export const ALLOWED_REVEAL_VALUES = ['fade', 'slide-up', 'slide-down', 'slide-left', 'slide-right'] as const;
+
 // Started as just one provider for v1 — "a few basics will go a long way"
 // (spec §9's product-strategy framing), not an attempt to cover every
 // video host up front. Loom added 2026-07-26 (real request, confirmed
@@ -132,9 +228,97 @@ export const VIDEO_ID_PATTERNS: Record<(typeof ALLOWED_VIDEO_PROVIDERS)[number],
   loom: /^[a-f0-9]{32}$/,
 };
 
+// counter's speed prop — a style/timing choice, so it's an enumerated
+// preset (like gap's sm/md/lg), never a raw millisecond value an author
+// picks. Deliberately NOT backed by the duration-fast/normal/slow tokens
+// (lib/tokens.ts): those are sized for micro-interactions (150/300/600ms
+// hover transitions), an order of magnitude too fast to read as a
+// satisfying multi-second count-up — counter.js's own SPEED_MS keeps its
+// own, much longer, fixed scale rather than reusing a token grammar built
+// for a different job.
+export const ALLOWED_COUNTER_SPEEDS = ['slow', 'normal', 'fast'] as const;
+
+// counter's format prop — plain/comma/abbreviated (1200 / 1,200 / 1.2K),
+// each backed by a real Intl.NumberFormat option in counter.js, not a
+// hand-rolled string formatter.
+export const ALLOWED_COUNTER_FORMATS = ['plain', 'comma', 'abbreviated'] as const;
+
+// counter's target/from — real content (the numbers themselves), not a
+// style choice, so they're validated as data rather than picked from an
+// enumeration. Plain non-negative integer, capped at 15 digits (an
+// absurdly large but still-finite bound — no realistic count needs more,
+// and it keeps the value trivially safe to parseInt without overflow
+// surprises). `from` is optional (defaults to "0" in counter.js) — when
+// present it's validated with the same rigor as target, since it's
+// exactly as much "real content" as target is; direction (counts up or
+// down) is derived from comparing the two, not a separate attribute.
+export const COUNTER_TARGET_PATTERN = /^\d{1,15}$/;
+
+export function isValidCounter(attribs: Record<string, string>): boolean {
+  return COUNTER_TARGET_PATTERN.test(attribs.target ?? '') && (attribs.from === undefined || COUNTER_TARGET_PATTERN.test(attribs.from));
+}
+
+// The id an element (card/stack/wrap/column/section) makes itself
+// referenceable by, for toggle/select-option's own `target` to point at —
+// a plain, lowercase, kebab-case slug (same shape as a collection/
+// taxonomy slug elsewhere in this project), safe to use directly as a
+// CSS id selector and a DOM id with no escaping concerns.
+export const ELEMENT_ID_PATTERN = /^[a-z][a-z0-9-]{0,63}$/;
+
+export function isValidElementId(id: string): boolean {
+  return ELEMENT_ID_PATTERN.test(id);
+}
+
+// toggle/select-option's own `target` — an id-reference, not an id
+// itself: the exact same slug grammar with a leading `#`, matching
+// standard CSS/URL-fragment id-reference syntax (`href="#section"`
+// already works this way elsewhere in HTML, this is the same convention).
+export const TARGET_REF_PATTERN = /^#[a-z][a-z0-9-]{0,63}$/;
+
+export function isValidTargetRef(target: string): boolean {
+  return TARGET_REF_PATTERN.test(target);
+}
+
+// remember's key — same slug grammar again (no leading #, it's a plain
+// localStorage key, not a DOM reference) — one consistent "safe short
+// identifier" pattern reused three ways (element id, target reference,
+// remember key) rather than three different ad hoc grammars.
+export const REMEMBER_KEY_PATTERN = /^[a-z][a-z0-9-]{0,63}$/;
+
+export function isValidRememberKey(key: string): boolean {
+  return REMEMBER_KEY_PATTERN.test(key);
+}
+
 export function isValidVideoId(provider: string, id: string): boolean {
   const pattern = VIDEO_ID_PATTERNS[provider as keyof typeof VIDEO_ID_PATTERNS];
   return pattern !== undefined && pattern.test(id);
+}
+
+// image-compare's before-src/after-src aren't named "src", so they don't
+// get sanitize-html's own allowedSchemesAppliedToAttributes treatment
+// (that option only ever inspects attributes literally named href/src,
+// regardless of tag) — same http(s)-or-schemeless rule as every other
+// URL-bearing attribute in this file, enforced by hand instead.
+function hasSafeUrlScheme(url: string): boolean {
+  const schemeMatch = /^([a-zA-Z][a-zA-Z0-9+.-]*):/.exec(url);
+  if (!schemeMatch) return true;
+  const scheme = schemeMatch[1].toLowerCase();
+  return scheme === 'http' || scheme === 'https';
+}
+
+// All four attributes are required for image-compare to mean anything —
+// same "no valid partial form" shape as video-embed, so an invalid one
+// drops the whole element via exclusiveFilter below rather than clearing
+// just the bad attribute.
+function isValidImageCompare(attribs: Record<string, string>): boolean {
+  return (
+    Boolean(attribs['before-src']) &&
+    Boolean(attribs['before-alt']?.trim()) &&
+    Boolean(attribs['after-src']) &&
+    Boolean(attribs['after-alt']?.trim()) &&
+    hasSafeUrlScheme(attribs['before-src']) &&
+    hasSafeUrlScheme(attribs['after-src'])
+  );
 }
 
 // The first purpose-built growth step named in the spec (§5.2): `class` is
@@ -178,10 +362,13 @@ export const ALLOWED_CALLOUT_CLASSES = [
 
 // Third example of the same pattern: link-mode only, on <a> — no bare
 // "button" (content always picks a real variant, never an unstyled shape)
-// and no real <button> tag at all. An interactive control needs
-// client-side state/JS to do anything, which static MCP-authored content
-// has no way to attach — same reasoning that ruled out form controls
-// entirely (lib/components.ts's own module comment).
+// and no real <button> tag at all, permanently — same reasoning that
+// keeps raw <form>/<input>/<select>/<textarea> off the allowlist forever
+// too (lib/sanitize.ts's own ALLOWED_TAGS comment: growth is enumerated
+// components, never a widened raw tag). That doesn't rule out real form
+// *functionality* — see contact-form/form-field (spec/ROADMAP, scoped
+// 2026-07-29, not yet built): a curated, reserved-tag component, video-
+// embed's exact shape, not a loosening of this line.
 export const ALLOWED_BUTTON_CLASSES = ['button-primary', 'button-secondary'] as const;
 
 // Fourth example of the same pattern: a single enumerated style variant on
@@ -205,15 +392,47 @@ const allowedAttributes: Record<string, AllowedAttribute[]> = {
   // does the rest.
   details: ['open'],
   'video-embed': ['provider', 'id', 'title'],
-  stack: ['direction', 'gap'],
-  wrap: ['gap'],
+  // id/hidden (2026-07-27) make any of these five a valid toggle/
+  // select-option `target` — a plain, referenceable identity plus a real
+  // native boolean-hidden starting state, both author-declared directly
+  // rather than computed. Generic enough to add to every container here,
+  // not just the ones actually used as a target in a given post.
+  stack: ['direction', 'gap', 'reveal', 'id', 'hidden'],
+  wrap: ['gap', 'reveal', 'id', 'hidden'],
   carousel: ['gap'],
-  column: ['width'],
-  section: ['width'],
-  // card's only attribute — an enumerated style variant (allowedClasses
-  // below), same shape as blockquote's callouts. No structural attributes:
-  // it's a surface, nothing to configure about its layout.
-  card: ['class'],
+  column: ['width', 'reveal', 'id', 'hidden'],
+  section: ['width', 'reveal', 'id', 'hidden'],
+  // card's only structural attribute is reveal — class is its enumerated
+  // style variant (allowedClasses below), same shape as blockquote's
+  // callouts; otherwise it's a surface, nothing to configure about its
+  // layout.
+  card: ['class', 'reveal', 'id', 'hidden'],
+  counter: ['target', 'from', 'speed', 'format', 'loop', 'autoplay'],
+  // target/remember are id-references/keys — real content-adjacent
+  // identity, not a style choice, so they're validated as data
+  // (isValidTargetRef/isValidRememberKey) rather than an enumeration.
+  // open (2026-07-27, reused from details' own convention) — presence
+  // means "start active" for the no-target case (a toggle with nothing
+  // to link, e.g. a like button); when a target IS set, the target's own
+  // `hidden` attribute is the single source of truth for initial
+  // visibility instead, so open is deliberately meaningless/unused in
+  // that combination rather than needing to be kept in sync with it.
+  // copy/share/print/scroll (2026-07-27) — common site utilities that
+  // reuse toggle's own click-trigger mechanism instead of becoming their
+  // own tags: at most one present switches the click from state-flip/
+  // target-visibility to that action instead (toggle.js enforces the
+  // "at most one" part; the sanitizer just allows all four, same as any
+  // other boolean attribute here). copy copies target's (or the toggle's
+  // own) text; share uses the real Web Share API where available; print
+  // calls window.print(); scroll smooth-scrolls target into view, or the
+  // page top when no target is set — e.g. `<toggle scroll>Back to
+  // top</toggle>` composes a scroll-to-top control as ordinary content,
+  // the same primitive a "scroll to this section" link uses with a target.
+  toggle: ['target', 'remember', 'open', 'copy', 'share', 'print', 'scroll'],
+  'select-group': ['remember'],
+  'select-option': ['target', 'open'],
+  'marquee-strip': ['speed', 'direction', 'pause-on-hover'],
+  'image-compare': ['before-src', 'before-alt', 'after-src', 'after-alt'],
 };
 
 const allowedClasses: Record<string, string[]> = {
@@ -244,11 +463,22 @@ function stripInvalidValue(attribs: Record<string, string>, name: string, allowe
   return attribs;
 }
 
+/** Same idea as stripInvalidValue, but for a regex-validated value (id/target/remember) rather than a fixed enumeration — the element itself still renders fine without one, so this strips just the bad attribute rather than dropping the whole element the way counter's exclusiveFilter check does for target. */
+function stripInvalidPattern(attribs: Record<string, string>, name: string, pattern: RegExp): Record<string, string> {
+  if (attribs[name] !== undefined && !pattern.test(attribs[name])) {
+    return Object.fromEntries(Object.entries(attribs).filter(([key]) => key !== name));
+  }
+  return attribs;
+}
+
 const SANITIZE_OPTIONS: IOptions = {
   allowedTags: [...ALLOWED_TAGS],
   allowedAttributes,
   allowedClasses,
-  exclusiveFilter: (frame) => frame.tag === 'video-embed' && !isValidVideoEmbed(frame.attribs),
+  exclusiveFilter: (frame) =>
+    (frame.tag === 'video-embed' && !isValidVideoEmbed(frame.attribs)) ||
+    (frame.tag === 'counter' && !isValidCounter(frame.attribs)) ||
+    (frame.tag === 'image-compare' && !isValidImageCompare(frame.attribs)),
   // Only http(s); relative/schemeless URLs (no "scheme:" prefix at all)
   // aren't scheme-restricted in the first place, so they pass through
   // without needing a separate allowance. Blocks javascript:, data:,
@@ -258,6 +488,18 @@ const SANITIZE_OPTIONS: IOptions = {
   allowedSchemes: ['http', 'https'],
   allowedSchemesAppliedToAttributes: ['href', 'src'],
   allowProtocolRelative: false,
+  // sanitize-html's own default `nonBooleanAttributes` list (a real,
+  // library-internal detail — verified by reading its source, not
+  // guessed) includes `hidden`, meaning a bare `<card hidden>` gets
+  // silently dropped unless the attribute is also listed here as
+  // allowed-to-be-empty. `open`/`loop`/`autoplay` don't have this
+  // problem (not in that default list), so this is `hidden`-specific,
+  // not a pattern the other boolean attributes here need too. `alt`
+  // carried over explicitly — it's the library's own default value for
+  // this option, and this option entry replaces (not merges with) that
+  // default, so dropping it here would silently break empty `alt=""`
+  // passing through for findImagesWithoutAlt to detect.
+  allowedEmptyAttributes: ['alt', 'hidden'],
   // Every enumerated-value attribute below (scope, direction, gap, width)
   // is validated by hand via transformTags rather than allowedAttributes'
   // built-in `{ name, values }` form — a real bug in that feature
@@ -269,12 +511,59 @@ const SANITIZE_OPTIONS: IOptions = {
     th: (tagName, attribs) => ({ tagName, attribs: stripInvalidValue(attribs, 'scope', ALLOWED_SCOPE_VALUES) }),
     stack: (tagName, attribs) => ({
       tagName,
-      attribs: stripInvalidValue(stripInvalidValue(attribs, 'direction', ALLOWED_STACK_DIRECTIONS), 'gap', ALLOWED_GAP_SIZES),
+      attribs: stripInvalidPattern(
+        stripInvalidValue(
+          stripInvalidValue(stripInvalidValue(attribs, 'direction', ALLOWED_STACK_DIRECTIONS), 'gap', ALLOWED_GAP_SIZES),
+          'reveal',
+          ALLOWED_REVEAL_VALUES,
+        ),
+        'id',
+        ELEMENT_ID_PATTERN,
+      ),
     }),
-    wrap: (tagName, attribs) => ({ tagName, attribs: stripInvalidValue(attribs, 'gap', ALLOWED_GAP_SIZES) }),
+    wrap: (tagName, attribs) => ({
+      tagName,
+      attribs: stripInvalidPattern(
+        stripInvalidValue(stripInvalidValue(attribs, 'gap', ALLOWED_GAP_SIZES), 'reveal', ALLOWED_REVEAL_VALUES),
+        'id',
+        ELEMENT_ID_PATTERN,
+      ),
+    }),
     carousel: (tagName, attribs) => ({ tagName, attribs: stripInvalidValue(attribs, 'gap', ALLOWED_GAP_SIZES) }),
-    column: (tagName, attribs) => ({ tagName, attribs: stripInvalidValue(attribs, 'width', ALLOWED_COLUMN_WIDTHS) }),
-    section: (tagName, attribs) => ({ tagName, attribs: stripInvalidValue(attribs, 'width', ALLOWED_SECTION_WIDTHS) }),
+    column: (tagName, attribs) => ({
+      tagName,
+      attribs: stripInvalidPattern(
+        stripInvalidValue(stripInvalidValue(attribs, 'width', ALLOWED_COLUMN_WIDTHS), 'reveal', ALLOWED_REVEAL_VALUES),
+        'id',
+        ELEMENT_ID_PATTERN,
+      ),
+    }),
+    section: (tagName, attribs) => ({
+      tagName,
+      attribs: stripInvalidPattern(
+        stripInvalidValue(stripInvalidValue(attribs, 'width', ALLOWED_SECTION_WIDTHS), 'reveal', ALLOWED_REVEAL_VALUES),
+        'id',
+        ELEMENT_ID_PATTERN,
+      ),
+    }),
+    card: (tagName, attribs) => ({
+      tagName,
+      attribs: stripInvalidPattern(stripInvalidValue(attribs, 'reveal', ALLOWED_REVEAL_VALUES), 'id', ELEMENT_ID_PATTERN),
+    }),
+    counter: (tagName, attribs) => ({
+      tagName,
+      attribs: stripInvalidValue(stripInvalidValue(attribs, 'speed', ALLOWED_COUNTER_SPEEDS), 'format', ALLOWED_COUNTER_FORMATS),
+    }),
+    toggle: (tagName, attribs) => ({
+      tagName,
+      attribs: stripInvalidPattern(stripInvalidPattern(attribs, 'target', TARGET_REF_PATTERN), 'remember', REMEMBER_KEY_PATTERN),
+    }),
+    'select-group': (tagName, attribs) => ({ tagName, attribs: stripInvalidPattern(attribs, 'remember', REMEMBER_KEY_PATTERN) }),
+    'select-option': (tagName, attribs) => ({ tagName, attribs: stripInvalidPattern(attribs, 'target', TARGET_REF_PATTERN) }),
+    'marquee-strip': (tagName, attribs) => ({
+      tagName,
+      attribs: stripInvalidValue(stripInvalidValue(attribs, 'speed', ALLOWED_MARQUEE_SPEEDS), 'direction', ALLOWED_MARQUEE_DIRECTIONS),
+    }),
   },
 };
 

@@ -148,9 +148,37 @@
 /* Each section is a <details> now (site/templates/docs.ts) — real,
    native expand/collapse with a disclosure triangle, no JS. `summary`'s
    default marker/cursor are enough on their own; this just matches the
-   heading styling the old non-collapsible version had. */
+   heading styling the old non-collapsible version had. Tightened from
+   2rem (real 2026-07-27 feedback: too spread out with several sections
+   stacked) — still deliberately its own hardcoded value, not gap-md,
+   since that token is shared with the layout primitives (stack/wrap/
+   carousel) and retuning it for those shouldn't silently also retune
+   sidebar section spacing. */
 .docs-sidebar-section {
-  margin-bottom: 2rem;
+  margin-bottom: 1.25rem;
+}
+
+/* Animated expand/collapse, still zero JS — the `::details-content`
+   pseudo-element + `interpolate-size` (2026-07-27) lets height itself be
+   an animatable property, no JS toggle-event listener needed to fake it
+   via max-height/grid-tricks. Real motion tokens (lib/tokens.ts), the
+   first non-Reveal consumer of duration/easing. Purely progressive
+   enhancement: a browser without support just keeps the native instant
+   toggle this already had, nothing breaks. */
+.docs-sidebar-section {
+  interpolate-size: allow-keywords;
+}
+
+.docs-sidebar-section::details-content {
+  overflow: clip;
+  height: 0;
+  transition:
+    height var(--duration-normal) var(--ease-standard),
+    content-visibility var(--duration-normal) var(--ease-standard) allow-discrete;
+}
+
+.docs-sidebar-section[open]::details-content {
+  height: auto;
 }
 
 .docs-sidebar-section summary {

@@ -18,7 +18,7 @@ import { ContentValidationError } from './content-validation.ts';
  * dynamic collection that turns out to need docs-style sidebar/TOC or its
  * own extra metadata fields is real, future, Engineer-reviewed work
  * (adding it to COLLECTION_SCHEMAS directly), not something this
- * singleton tries to anticipate.
+ * single tries to anticipate.
  */
 
 export interface DynamicCollection {

@@ -79,9 +79,9 @@ describe('describeCollections', () => {
     assert.equal(docsVersion?.default, packageJson.version);
   });
 
-  it('describes tokens as a singleton with the real color/length token registry, not an entries list', () => {
+  it('describes tokens as a single with the real color/length token registry, not an entries list', () => {
     const collections = describeCollections();
-    assert.equal(collections.tokens.kind, 'singleton');
+    assert.equal(collections.tokens.kind, 'single');
     assert.deepEqual(collections.tokens.colorTokens, COLOR_TOKEN_NAMES);
     assert.deepEqual(collections.tokens.lengthTokens, LENGTH_TOKEN_NAMES);
     assert.equal(collections.tokens.baseFields, undefined);

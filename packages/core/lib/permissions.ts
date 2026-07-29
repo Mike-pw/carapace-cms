@@ -9,7 +9,7 @@ import { ContentValidationError } from './content-validation.ts';
  * (full trust), rename them, or invent their own, the same "content, not
  * code" treatment nav/tokens/site already got.
  *
- * Two independent concerns, one singleton:
+ * Two independent concerns, one single:
  *   - `roles`: permission-set name -> the list of tool names it grants.
  *     Merged OVER the built-in defaults (workers/mcp-remote/tools.ts's own
  *     builtinPermissionSets) by name — defining "writer" here replaces the

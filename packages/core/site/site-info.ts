@@ -13,7 +13,7 @@ export interface SiteInfo {
    * doesn't try to fake one.
    */
   docsLandingPath?: string;
-  /** Social profile URLs — schema.org Organization's `sameAs`. Sourced from the site singleton (lib/site.ts), not env vars — no code-level default makes sense here. */
+  /** Social profile URLs — schema.org Organization's `sameAs`. Sourced from the site single (lib/site.ts), not env vars — no code-level default makes sense here. */
   sameAs?: string[];
   /** Sitewide default OG image, absolute URL — the fallback when a page has no more specific ogImageUrl of its own. */
   ogImage?: string;

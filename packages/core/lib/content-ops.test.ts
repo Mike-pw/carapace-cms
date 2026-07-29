@@ -25,6 +25,7 @@ import {
   deployStatus,
   readTokens,
   writeTokens,
+  writeTaxonomies,
   ContentValidationError,
   PostNotFoundError,
   PostExistsError,
@@ -144,6 +145,78 @@ describe('createPost / readPost', () => {
 
   it('readPost throws PostNotFoundError for a missing slug', () => {
     assert.throws(() => readPost('nope'), PostNotFoundError);
+  });
+});
+
+describe('createPost / editPost — taxonomy write-time validation', () => {
+  beforeEach(() => {
+    originalCwd = process.cwd();
+    repo = setupTempContentRepo();
+    process.chdir(repo.dir);
+    writeTaxonomies({
+      taxonomies: [
+        { name: 'content-type', displayName: 'Content Type', collections: ['blog'], cardinality: 'single', vocabulary: ['guide', 'news'] },
+        { name: 'related-tools', displayName: 'Related Tools', collections: ['blog'], cardinality: 'multi' },
+      ],
+    });
+  });
+  afterEach(() => {
+    process.chdir(originalCwd);
+    teardownTempContentRepo(repo);
+  });
+
+  it('accepts a real single-cardinality, fixed-vocabulary value through the real write path', () => {
+    createPost('has-content-type', '<p>x</p>', { title: 'T', date: '2026-01-01', taxonomyValues: { 'content-type': 'guide' } });
+    assert.deepEqual(readPost('has-content-type').metadata.taxonomyValues, { 'content-type': 'guide' });
+  });
+
+  it('accepts a real multi-cardinality, free-form value through the real write path', () => {
+    createPost('has-related', '<p>x</p>', { title: 'T', date: '2026-01-01', taxonomyValues: { 'related-tools': ['git', 'npm'] } });
+    assert.deepEqual(readPost('has-related').metadata.taxonomyValues, { 'related-tools': ['git', 'npm'] });
+  });
+
+  it('rejects an unregistered taxonomy name on create', () => {
+    assert.throws(
+      () => createPost('bad-taxonomy', '<p>x</p>', { title: 'T', date: '2026-01-01', taxonomyValues: { 'made-up': 'x' } }),
+      ContentValidationError,
+    );
+  });
+
+  it('rejects a taxonomy not applicable to the target collection', () => {
+    writeTaxonomies({ taxonomies: [{ name: 'docs-only', displayName: 'Docs Only', collections: ['docs'], cardinality: 'single' }] });
+    assert.throws(
+      () => createPost('wrong-collection', '<p>x</p>', { title: 'T', date: '2026-01-01', taxonomyValues: { 'docs-only': 'x' } }, undefined, 'blog'),
+      ContentValidationError,
+    );
+  });
+
+  it('rejects a cardinality mismatch — array for single, string for multi', () => {
+    assert.throws(
+      () => createPost('single-as-array', '<p>x</p>', { title: 'T', date: '2026-01-01', taxonomyValues: { 'content-type': ['guide'] as unknown as string } }),
+      ContentValidationError,
+    );
+    assert.throws(
+      () => createPost('multi-as-string', '<p>x</p>', { title: 'T', date: '2026-01-01', taxonomyValues: { 'related-tools': 'git' as unknown as string[] } }),
+      ContentValidationError,
+    );
+  });
+
+  it('rejects a value outside a fixed vocabulary', () => {
+    assert.throws(
+      () => createPost('bad-vocab', '<p>x</p>', { title: 'T', date: '2026-01-01', taxonomyValues: { 'content-type': 'opinion' } }),
+      ContentValidationError,
+    );
+  });
+
+  it('validates on edit too, through the real write path', () => {
+    createPost('editable', '<p>x</p>', { title: 'T', date: '2026-01-01' });
+    editPost('editable', { metadata: { taxonomyValues: { 'content-type': 'news' } } });
+    assert.deepEqual(readPost('editable').metadata.taxonomyValues, { 'content-type': 'news' });
+
+    assert.throws(
+      () => editPost('editable', { metadata: { taxonomyValues: { 'content-type': 'not-a-real-value' } } }),
+      ContentValidationError,
+    );
   });
 });
 

@@ -109,6 +109,20 @@ a:focus-visible {
   outline-offset: 2px;
 }
 
+/* Every hover-state color/opacity change below transitions instead of
+   snapping — the first real CSS consumer of the duration/easing tokens
+   (lib/tokens.ts, 2026-07-27) outside Reveal, so edit_tokens has
+   something visible to retune immediately. ease-standard (not
+   ease-emphasized) since a hover state is a small, continuous UI
+   response, not the deliberate emphasis Reveal's scroll-triggered
+   entrance calls for. */
+a,
+.button,
+.button-primary,
+.button-secondary {
+  transition: color var(--duration-fast) var(--ease-standard), background var(--duration-fast) var(--ease-standard), opacity var(--duration-fast) var(--ease-standard), border-color var(--duration-fast) var(--ease-standard);
+}
+
 /* Button atom — a real <button> or an <a> styled as one. Content-authored
    HTML only ever gets the two variant classes (lib/sanitize.ts's
    allowedClasses for <a> — link-mode only, no bare .button and no real
@@ -244,22 +258,35 @@ wrap {
   flex-wrap: wrap;
 }
 
+/* radius-md/shadow-sm (2026-07-27) replace what used to be card's own
+   hardcoded 0.5rem/no-shadow — the first real CSS consumer of either
+   token, so edit_tokens has something visible to change immediately. A
+   card is the one layout primitive that reads as a physical "surface,"
+   which is exactly what shadow-sm's subtle elevation is for.
+   border-width-sm (2026-07-28) closes the one token-vocabulary gap left
+   after that pass — card's border was still a hardcoded 1px. */
 card {
   display: block;
   padding: 1.25rem;
-  border: 1px solid color-mix(in srgb, var(--color-text) 15%, transparent);
-  border-radius: 0.5rem;
+  border: var(--border-width-sm) solid color-mix(in srgb, var(--color-text) 15%, transparent);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-sm);
 }
 
 /* card's one enumerated style variant — calling out a single option among
    several (e.g. a recommended pricing tier), not a general styling
    escape hatch (lib/sanitize.ts's ALLOWED_CARD_CLASSES is deliberately a
    single value today). Accent border + a faint accent-tinted background,
-   same --color-accent every other emphasis in this system already uses. */
+   same --color-accent every other emphasis in this system already uses.
+   shadow-md (one step up from the plain card's shadow-sm) reinforces
+   "featured" as physically raised, not just accent-bordered.
+   border-width-md (2026-07-28) replaces the hardcoded 2px that used to
+   sit here — the same visible value, now a real token. */
 card.card-featured {
   border-color: var(--color-accent);
-  border-width: 2px;
+  border-width: var(--border-width-md);
   background: color-mix(in srgb, var(--color-accent) 6%, transparent);
+  box-shadow: var(--shadow-md);
 }
 
 /* Native touch scrolling, no JS — overflow-x + scroll-snap is the entire
@@ -347,6 +374,178 @@ section[width='full-bleed'] {
   margin-right: calc(50% - 50vw);
 }
 
+/* reveal — fade/slide-on-scroll (lib/sanitize.ts, site/public/reveal.js).
+   [reveal] alone is the pre-animation state (hidden/offset); reveal.js
+   adds .in-view via in-view.js's generic inView() primitive once the
+   element actually scrolls into place, at which point the transition
+   below animates it to its resting state. duration-slow/ease-emphasized
+   (not the hover-transition's fast/standard pair) — a scroll entrance is
+   a deliberate, one-time emphasis, not a small continuous UI response.
+   No JS at all means .in-view never gets added, so these elements stay
+   in their *final* CSS state below (opacity: 1, no transform) rather
+   than permanently hidden — same "safe to fail open" posture as
+   in-view.js's own no-IntersectionObserver fallback. */
+[reveal] {
+  opacity: 1;
+  transform: none;
+  transition: opacity var(--duration-slow) var(--ease-emphasized), transform var(--duration-slow) var(--ease-emphasized);
+}
+
+[reveal]:not(.in-view) {
+  opacity: 0;
+}
+
+[reveal='fade']:not(.in-view) {
+  transform: none;
+}
+
+[reveal='slide-up']:not(.in-view) {
+  transform: translateY(1.5rem);
+}
+
+[reveal='slide-down']:not(.in-view) {
+  transform: translateY(-1.5rem);
+}
+
+[reveal='slide-left']:not(.in-view) {
+  transform: translateX(1.5rem);
+}
+
+[reveal='slide-right']:not(.in-view) {
+  transform: translateX(-1.5rem);
+}
+
+/* in-view.js (2026-07-27) deliberately stopped short-circuiting on
+   prefers-reduced-motion itself (only no-IntersectionObserver-support
+   still fails open there) — visibility detection isn't animation, and a
+   non-animation consumer (back-to-top's own show/hide) needs the real
+   observer to keep running regardless of this preference. Reveal is
+   the one current consumer that *is* animation, so it takes back its
+   own reduced-motion handling here instead, at the CSS layer: skip the
+   transition and always render the final, fully-visible state, whether
+   or not `.in-view` has been added yet. */
+@media (prefers-reduced-motion: reduce) {
+  [reveal] {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+}
+
+/* counter (site/public/counter.js) — the first real consumer of the
+   font-size/font-weight/line-height token scale (lib/tokens.ts), which
+   until now had no CSS referencing it at all. Structural layout only
+   here; counter.js builds the two child spans, no author-facing markup
+   to style beyond what these two classes cover. */
+counter {
+  display: inline-block;
+  text-align: center;
+}
+
+.counter-number {
+  display: block;
+  font-family: var(--font-heading);
+  font-size: var(--font-size-3xl);
+  font-weight: var(--font-weight-bold);
+  line-height: var(--line-height-tight);
+  color: var(--color-heading);
+}
+
+.counter-label {
+  display: block;
+  font-size: var(--font-size-sm);
+  opacity: var(--opacity-muted);
+}
+
+/* toggle/select-option (site/public/toggle.js, select-group.js) — neither
+   is a real <button>, so they need real interactive styling from
+   scratch, not just a role/tabindex. Deliberately close to
+   .button-secondary's own box shape (border, radius, padding) rather
+   than inventing a second interactive-control look — an .is-active
+   toggle/select-option should read as "this one is the pressed/selected
+   button," not a wholly different control. */
+toggle,
+select-option {
+  display: inline-block;
+  padding: 0.45rem 0.9rem;
+  border: 1px solid color-mix(in srgb, var(--color-text) 25%, transparent);
+  border-radius: var(--radius-sm);
+  font-family: var(--font-sans);
+  font-size: 0.95rem;
+  cursor: pointer;
+  transition: background var(--duration-fast) var(--ease-standard), border-color var(--duration-fast) var(--ease-standard), color var(--duration-fast) var(--ease-standard);
+}
+
+toggle:focus-visible,
+select-option:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+toggle.is-active,
+select-option.is-active {
+  background: var(--color-accent);
+  border-color: var(--color-accent);
+  color: var(--color-bg);
+}
+
+select-group {
+  display: inline-flex;
+  gap: var(--gap-sm);
+  flex-wrap: wrap;
+}
+
+/* Back-to-top — a <toggle scroll> in layout.default.ts (dogfoods the
+   toggle primitive rather than a bespoke button/script), styled here
+   purely by its .back-to-top class regardless of tag name. Fixed
+   bottom-right, starts hidden via the real `hidden` attribute;
+   back-to-top.js toggles visibility based on whether .site-header is
+   still in view; toggle.js itself handles the click-to-scroll. */
+.back-to-top {
+  position: fixed;
+  right: 1.5rem;
+  bottom: 1.5rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  /* Overrides the generic toggle rule's 0.45rem/0.9rem padding — this is
+     a fixed circular button (width/height, not content-driven sizing),
+     and there's no sitewide box-sizing: border-box reset, so any padding
+     here would inflate past the intended 2.75rem. */
+  padding: 0;
+  border-radius: var(--radius-full);
+  border: 1px solid color-mix(in srgb, var(--color-text) 25%, transparent);
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-size: 1.2rem;
+  line-height: 1;
+  cursor: pointer;
+  box-shadow: var(--shadow-md);
+  transition: opacity var(--duration-fast) var(--ease-standard), background var(--duration-fast) var(--ease-standard);
+}
+
+.back-to-top:hover {
+  background: var(--color-accent);
+  color: var(--color-bg);
+  border-color: var(--color-accent);
+}
+
+.back-to-top:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+/* scrollspy (site/public/scrollspy.js) — highlights whichever .docs-toc
+   entry corresponds to the heading currently near the top of the
+   viewport. aria-current="location" carries the same meaning for
+   assistive tech, not just a visual-only class. */
+.docs-toc a.is-active {
+  color: var(--color-accent);
+  font-weight: 600;
+}
+
 .skip-link {
   position: absolute;
   left: -9999px;
@@ -427,4 +626,166 @@ pre.has-copy-button {
 .code-copy-button:hover,
 .code-copy-button:focus-visible {
   opacity: 1;
+}
+
+/* marquee-strip (site/public/marquee.js) — continuous auto-scroll with a
+   mandatory pause control (WCAG 2.2.2). Structure at runtime: el >
+   .marquee-pause + .marquee-track > two .marquee-group siblings (the
+   real content plus an aria-hidden clone), translated by exactly one
+   group's own width (-50% of the track, since the track is two equal
+   groups) to loop seamlessly with no visible seam. */
+marquee-strip {
+  position: relative;
+  display: block;
+  overflow: hidden;
+}
+
+.marquee-track {
+  display: flex;
+  width: max-content;
+  animation: marquee-scroll var(--marquee-duration, 20s) linear infinite;
+}
+
+marquee-strip[data-direction='right'] .marquee-track {
+  animation-direction: reverse;
+}
+
+marquee-strip.is-paused .marquee-track {
+  animation-play-state: paused;
+}
+
+.marquee-group {
+  display: flex;
+  align-items: center;
+  gap: var(--gap-md);
+  flex-shrink: 0;
+  padding-right: var(--gap-md);
+}
+
+@keyframes marquee-scroll {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .marquee-track {
+    animation: none;
+  }
+}
+
+.marquee-pause {
+  position: absolute;
+  top: 0.4rem;
+  right: 0.4rem;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  padding: 0;
+  border: 1px solid color-mix(in srgb, var(--color-text) 25%, transparent);
+  border-radius: var(--radius-full);
+  background: var(--color-bg);
+  color: var(--color-text);
+  opacity: var(--opacity-muted);
+  cursor: pointer;
+}
+
+.marquee-pause:hover,
+.marquee-pause:focus-visible {
+  opacity: 1;
+}
+
+.marquee-pause:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+/* marquee-pause's icon is drawn in CSS (no inner markup for image-compare.js's
+   aria-label-driven pause/play text to fight with) — two bars by default
+   (pause), a single triangle once .is-paused (play), both built from the
+   same pseudo-element so there's nothing to keep in sync in JS beyond the
+   one class toggle already driving aria-pressed. */
+.marquee-pause::before {
+  content: '';
+  display: block;
+  width: 0.6rem;
+  height: 0.6rem;
+  background:
+    linear-gradient(currentcolor, currentcolor) 0 0 / 0.15rem 100% no-repeat,
+    linear-gradient(currentcolor, currentcolor) 100% 0 / 0.15rem 100% no-repeat;
+}
+
+marquee-strip.is-paused .marquee-pause::before {
+  width: 0;
+  height: 0;
+  background: none;
+  border-style: solid;
+  border-width: 0.35rem 0 0.35rem 0.55rem;
+  border-color: transparent transparent transparent currentcolor;
+}
+
+/* image-compare (site/image-compare.ts build-time transform,
+   site/public/image-compare.js runtime drag/keyboard behavior). Structure:
+   el[data-image-compare] > .image-compare-after (base layer, full) +
+   .image-compare-before (top layer, clipped via inset() to
+   --image-compare-pos) + .image-compare-handle (visual divider, also the
+   real role="slider"). Both media wraps stack via grid so they occupy the
+   exact same box without an explicit height. */
+.image-compare {
+  position: relative;
+  display: grid;
+  overflow: hidden;
+  border-radius: var(--radius-sm);
+  touch-action: none;
+  cursor: ew-resize;
+  --image-compare-pos: 50%;
+}
+
+.image-compare-media {
+  grid-area: 1 / 1;
+}
+
+.image-compare-media img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.image-compare-before {
+  clip-path: inset(0 calc(100% - var(--image-compare-pos)) 0 0);
+}
+
+.image-compare-handle {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: var(--image-compare-pos);
+  width: 2px;
+  transform: translateX(-50%);
+  background: var(--color-bg);
+  box-shadow: var(--shadow-sm);
+}
+
+.image-compare-handle::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 2rem;
+  height: 2rem;
+  transform: translate(-50%, -50%);
+  border-radius: var(--radius-full);
+  background: var(--color-bg);
+  box-shadow: var(--shadow-md);
+}
+
+.image-compare-handle:focus-visible::after {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
 }

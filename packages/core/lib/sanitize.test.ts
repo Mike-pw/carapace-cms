@@ -146,6 +146,223 @@ describe('sanitizeHtml — layout primitives (stack/wrap/card/carousel/column/se
   });
 });
 
+describe('sanitizeHtml — reveal attribute (fade/slide-on-scroll)', () => {
+  it('keeps every valid reveal value on stack/wrap/card/column/section', () => {
+    for (const value of ['fade', 'slide-up', 'slide-down', 'slide-left', 'slide-right']) {
+      assert.equal(sanitizeHtml(`<stack reveal="${value}"><p>a</p></stack>`), `<stack reveal="${value}"><p>a</p></stack>`);
+      assert.equal(sanitizeHtml(`<wrap reveal="${value}"><p>a</p></wrap>`), `<wrap reveal="${value}"><p>a</p></wrap>`);
+      assert.equal(sanitizeHtml(`<card reveal="${value}"><p>a</p></card>`), `<card reveal="${value}"><p>a</p></card>`);
+      assert.equal(
+        sanitizeHtml(`<column width="half" reveal="${value}"><p>a</p></column>`),
+        `<column width="half" reveal="${value}"><p>a</p></column>`,
+      );
+      assert.equal(
+        sanitizeHtml(`<section width="standard" reveal="${value}"><p>a</p></section>`),
+        `<section width="standard" reveal="${value}"><p>a</p></section>`,
+      );
+    }
+  });
+
+  it('strips an invalid reveal value, keeping the element and its children', () => {
+    assert.equal(sanitizeHtml('<stack reveal="spin"><p>a</p></stack>'), '<stack><p>a</p></stack>');
+  });
+
+  it('rejects reveal on carousel — not one of the primitives it was wired onto', () => {
+    assert.equal(sanitizeHtml('<carousel reveal="fade"><p>a</p></carousel>'), '<carousel><p>a</p></carousel>');
+  });
+
+  it('combines with stack\'s other attributes without interference', () => {
+    const html = '<stack direction="row" gap="lg" reveal="slide-up"><p>a</p></stack>';
+    assert.equal(sanitizeHtml(html), html);
+  });
+});
+
+describe('sanitizeHtml — counter (general animated-number ticker)', () => {
+  it('keeps a valid counter with just a target', () => {
+    const html = '<counter target="1200">Happy Users</counter>';
+    assert.equal(sanitizeHtml(html), html);
+  });
+
+  it('keeps a valid counter with from/speed/format/loop/autoplay all set', () => {
+    const html = '<counter from="10" target="0" speed="fast" format="comma" loop autoplay>Loading</counter>';
+    assert.equal(sanitizeHtml(html), html);
+  });
+
+  it('drops the whole element when target is missing or not a plain non-negative integer', () => {
+    for (const html of ['<counter>No target</counter>', '<counter target="-5">x</counter>', '<counter target="12.5">x</counter>', '<counter target="abc">x</counter>']) {
+      assert.equal(sanitizeHtml(html), '');
+    }
+  });
+
+  it('drops the whole element when from is present but invalid, even though target is valid', () => {
+    assert.equal(sanitizeHtml('<counter from="abc" target="100">x</counter>'), '');
+  });
+
+  it('strips only an invalid speed or format value, keeping the element', () => {
+    assert.equal(sanitizeHtml('<counter target="10" speed="turbo">x</counter>'), '<counter target="10">x</counter>');
+    assert.equal(sanitizeHtml('<counter target="10" format="scientific">x</counter>'), '<counter target="10">x</counter>');
+  });
+
+  it('keeps loop/autoplay as bare boolean attributes', () => {
+    const html = '<counter target="10" loop autoplay>x</counter>';
+    assert.equal(sanitizeHtml(html), html);
+  });
+});
+
+describe('sanitizeHtml — id/hidden (toggle/select-option target containers)', () => {
+  it('keeps a valid lowercase-kebab id on stack/wrap/card/column/section', () => {
+    assert.equal(sanitizeHtml('<card id="pricing-panel"><p>a</p></card>'), '<card id="pricing-panel"><p>a</p></card>');
+    assert.equal(sanitizeHtml('<stack id="x"><p>a</p></stack>'), '<stack id="x"><p>a</p></stack>');
+    assert.equal(sanitizeHtml('<wrap id="x"><p>a</p></wrap>'), '<wrap id="x"><p>a</p></wrap>');
+    assert.equal(
+      sanitizeHtml('<column width="half" id="x"><p>a</p></column>'),
+      '<column width="half" id="x"><p>a</p></column>',
+    );
+    assert.equal(
+      sanitizeHtml('<section width="standard" id="x"><p>a</p></section>'),
+      '<section width="standard" id="x"><p>a</p></section>',
+    );
+  });
+
+  it('strips an invalid id (uppercase, leading digit, spaces), keeping the element', () => {
+    for (const id of ['Pricing', '1x', 'has space', '']) {
+      assert.equal(sanitizeHtml(`<card id="${id}"><p>a</p></card>`), '<card><p>a</p></card>');
+    }
+  });
+
+  it('rejects id on carousel — not one of the primitives it was wired onto', () => {
+    assert.equal(sanitizeHtml('<carousel id="x"><p>a</p></carousel>'), '<carousel><p>a</p></carousel>');
+  });
+
+  it('keeps hidden on card — serialized as hidden="" (sanitize-html\'s own empty-attribute form), functionally identical to bare hidden', () => {
+    assert.equal(sanitizeHtml('<card hidden><p>a</p></card>'), '<card hidden=""><p>a</p></card>');
+  });
+});
+
+describe('sanitizeHtml — toggle (general boolean state)', () => {
+  it('keeps a bare toggle with no attributes', () => {
+    const html = '<toggle>Like</toggle>';
+    assert.equal(sanitizeHtml(html), html);
+  });
+
+  it('keeps a toggle with a valid target/remember/open', () => {
+    const html = '<toggle target="#panel-1" remember="panel-1-open" open>Read more</toggle>';
+    assert.equal(sanitizeHtml(html), html);
+  });
+
+  it('keeps copy/share/print/scroll as bare boolean attributes', () => {
+    assert.equal(sanitizeHtml('<toggle copy>Copy</toggle>'), '<toggle copy>Copy</toggle>');
+    assert.equal(sanitizeHtml('<toggle share>Share</toggle>'), '<toggle share>Share</toggle>');
+    assert.equal(sanitizeHtml('<toggle print>Print</toggle>'), '<toggle print>Print</toggle>');
+    assert.equal(sanitizeHtml('<toggle scroll>Back to top</toggle>'), '<toggle scroll>Back to top</toggle>');
+  });
+
+  it('keeps scroll combined with a valid target', () => {
+    const html = '<toggle target="#section-2" scroll>Jump to section 2</toggle>';
+    assert.equal(sanitizeHtml(html), html);
+  });
+
+  it('strips an invalid target (missing #, uppercase, spaces), keeping the element', () => {
+    for (const target of ['panel-1', '#Panel', '#has space']) {
+      assert.equal(sanitizeHtml(`<toggle target="${target}">x</toggle>`), '<toggle>x</toggle>');
+    }
+  });
+
+  it('strips an invalid remember key, keeping the element', () => {
+    assert.equal(sanitizeHtml('<toggle remember="Not Valid!">x</toggle>'), '<toggle>x</toggle>');
+  });
+});
+
+describe('sanitizeHtml — select-group / select-option (one-of-many state)', () => {
+  it('keeps a select-group of select-options with target/open/remember', () => {
+    const html =
+      '<select-group remember="pricing"><select-option target="#monthly" open>Monthly</select-option><select-option target="#yearly">Yearly</select-option></select-group>';
+    assert.equal(sanitizeHtml(html), html);
+  });
+
+  it('keeps a select-group with no target on its options (e.g. plain filter pills)', () => {
+    const html = '<select-group><select-option open>All</select-option><select-option>Active</select-option></select-group>';
+    assert.equal(sanitizeHtml(html), html);
+  });
+
+  it('strips an invalid target on select-option, keeping the element', () => {
+    assert.equal(
+      sanitizeHtml('<select-group><select-option target="bad ref">x</select-option></select-group>'),
+      '<select-group><select-option>x</select-option></select-group>',
+    );
+  });
+
+  it('strips an invalid remember key on select-group, keeping the element', () => {
+    assert.equal(
+      sanitizeHtml('<select-group remember="Not Valid!"><select-option>x</select-option></select-group>'),
+      '<select-group><select-option>x</select-option></select-group>',
+    );
+  });
+});
+
+describe('sanitizeHtml — marquee-strip (continuous auto-scroll)', () => {
+  it('keeps a bare marquee-strip with children', () => {
+    const html = '<marquee-strip><img src="a.png" alt="a"><img src="b.png" alt="b"></marquee-strip>';
+    assert.equal(sanitizeHtml(html), html);
+  });
+
+  it('keeps every valid speed/direction combination', () => {
+    for (const speed of ['slow', 'normal', 'fast']) {
+      for (const direction of ['left', 'right']) {
+        const html = `<marquee-strip speed="${speed}" direction="${direction}"><p>a</p></marquee-strip>`;
+        assert.equal(sanitizeHtml(html), html);
+      }
+    }
+  });
+
+  it('keeps pause-on-hover as a bare boolean attribute', () => {
+    const html = '<marquee-strip pause-on-hover><p>a</p></marquee-strip>';
+    assert.equal(sanitizeHtml(html), html);
+  });
+
+  it('strips only an invalid speed or direction value, keeping the element', () => {
+    assert.equal(sanitizeHtml('<marquee-strip speed="turbo"><p>a</p></marquee-strip>'), '<marquee-strip><p>a</p></marquee-strip>');
+    assert.equal(sanitizeHtml('<marquee-strip direction="up"><p>a</p></marquee-strip>'), '<marquee-strip><p>a</p></marquee-strip>');
+  });
+});
+
+describe('sanitizeHtml — image-compare (before/after slider)', () => {
+  it('keeps a fully-valid image-compare unchanged', () => {
+    const html = '<image-compare before-src="a.jpg" before-alt="Before" after-src="b.jpg" after-alt="After"></image-compare>';
+    assert.equal(sanitizeHtml(html), html);
+  });
+
+  it('drops the whole element when any of the four required attributes is missing', () => {
+    for (const html of [
+      '<image-compare before-alt="Before" after-src="b.jpg" after-alt="After"></image-compare>',
+      '<image-compare before-src="a.jpg" after-src="b.jpg" after-alt="After"></image-compare>',
+      '<image-compare before-src="a.jpg" before-alt="Before" after-alt="After"></image-compare>',
+      '<image-compare before-src="a.jpg" before-alt="Before" after-src="b.jpg"></image-compare>',
+    ]) {
+      assert.equal(sanitizeHtml(html), '');
+    }
+  });
+
+  it('drops the whole element when alt text is blank', () => {
+    assert.equal(
+      sanitizeHtml('<image-compare before-src="a.jpg" before-alt="   " after-src="b.jpg" after-alt="After"></image-compare>'),
+      '',
+    );
+  });
+
+  it('accepts a relative or https before-src/after-src', () => {
+    const html = '<image-compare before-src="/a.jpg" before-alt="Before" after-src="https://example.com/b.jpg" after-alt="After"></image-compare>';
+    assert.equal(sanitizeHtml(html), html);
+  });
+
+  it('drops the whole element when before-src or after-src uses a disallowed scheme', () => {
+    assert.equal(
+      sanitizeHtml('<image-compare before-src="javascript:alert(1)" before-alt="Before" after-src="b.jpg" after-alt="After"></image-compare>'),
+      '',
+    );
+  });
+});
+
 describe('sanitizeHtml — disallowed content is stripped', () => {
   it('strips <script> entirely, including its content', () => {
     assert.equal(sanitizeHtml('<p>ok</p><script>alert(1)</script>'), '<p>ok</p>');

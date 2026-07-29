@@ -23,6 +23,7 @@ import { buildDocsNav, flattenDocsNav, getPrevNext, getAllDocsVersions } from '.
 import { addHeadingIdsAndBuildToc } from './toc.ts';
 import { processPostImages } from './images.ts';
 import { processVideoEmbeds } from './embeds.ts';
+import { processImageCompare } from './image-compare.ts';
 import { pullImageCache, pushImageCache, pruneImageCache } from './image-cache-remote.ts';
 import { generateSitemap, generateRobotsTxt, generateLlmsTxt, generateRssFeed } from './seo.ts';
 import { htmlToMarkdown } from './markdown.ts';
@@ -37,7 +38,7 @@ import { configureNav } from './nav-info.ts';
 import { readNav, readCollections, readSite } from '../lib/content-ops.ts';
 
 const { SITE_URL, SITE_NAME, SITE_DESCRIPTION } = await loadAdopterConfig();
-// The site singleton (lib/site.ts) overrides these env-var-sourced
+// The site single (lib/site.ts) overrides these env-var-sourced
 // defaults field by field when set — the real fix for a live incident
 // where SITE_NAME/SITE_URL sat silently wrong in Cloudflare dashboard env
 // vars with no git history of the change (see lib/site.ts's own
@@ -65,6 +66,15 @@ const PACKAGE_DEFAULT_STYLES_DIR = path.join(path.dirname(fileURLToPath(import.m
 // resolveOverridableDir's whole-directory swap.
 const PACKAGE_DEFAULT_SEARCH_JS = path.join(path.dirname(fileURLToPath(import.meta.url)), 'public', 'search.js');
 const PACKAGE_DEFAULT_CODE_COPY_JS = path.join(path.dirname(fileURLToPath(import.meta.url)), 'public', 'code-copy.js');
+const PACKAGE_DEFAULT_IN_VIEW_JS = path.join(path.dirname(fileURLToPath(import.meta.url)), 'public', 'in-view.js');
+const PACKAGE_DEFAULT_REVEAL_JS = path.join(path.dirname(fileURLToPath(import.meta.url)), 'public', 'reveal.js');
+const PACKAGE_DEFAULT_COUNTER_JS = path.join(path.dirname(fileURLToPath(import.meta.url)), 'public', 'counter.js');
+const PACKAGE_DEFAULT_TOGGLE_JS = path.join(path.dirname(fileURLToPath(import.meta.url)), 'public', 'toggle.js');
+const PACKAGE_DEFAULT_SELECT_GROUP_JS = path.join(path.dirname(fileURLToPath(import.meta.url)), 'public', 'select-group.js');
+const PACKAGE_DEFAULT_BACK_TO_TOP_JS = path.join(path.dirname(fileURLToPath(import.meta.url)), 'public', 'back-to-top.js');
+const PACKAGE_DEFAULT_SCROLLSPY_JS = path.join(path.dirname(fileURLToPath(import.meta.url)), 'public', 'scrollspy.js');
+const PACKAGE_DEFAULT_MARQUEE_JS = path.join(path.dirname(fileURLToPath(import.meta.url)), 'public', 'marquee.js');
+const PACKAGE_DEFAULT_IMAGE_COMPARE_JS = path.join(path.dirname(fileURLToPath(import.meta.url)), 'public', 'image-compare.js');
 
 const ROOT = process.cwd();
 const DIST = path.join(ROOT, 'dist');
@@ -72,6 +82,15 @@ const STYLES_DIR = resolveOverridableDir('site/styles', PACKAGE_DEFAULT_STYLES_D
 const PUBLIC_DIR = path.join(ROOT, 'public');
 const SEARCH_JS_PATH = resolveOverridableFile('public/search.js', PACKAGE_DEFAULT_SEARCH_JS);
 const CODE_COPY_JS_PATH = resolveOverridableFile('public/code-copy.js', PACKAGE_DEFAULT_CODE_COPY_JS);
+const IN_VIEW_JS_PATH = resolveOverridableFile('public/in-view.js', PACKAGE_DEFAULT_IN_VIEW_JS);
+const REVEAL_JS_PATH = resolveOverridableFile('public/reveal.js', PACKAGE_DEFAULT_REVEAL_JS);
+const COUNTER_JS_PATH = resolveOverridableFile('public/counter.js', PACKAGE_DEFAULT_COUNTER_JS);
+const TOGGLE_JS_PATH = resolveOverridableFile('public/toggle.js', PACKAGE_DEFAULT_TOGGLE_JS);
+const SELECT_GROUP_JS_PATH = resolveOverridableFile('public/select-group.js', PACKAGE_DEFAULT_SELECT_GROUP_JS);
+const BACK_TO_TOP_JS_PATH = resolveOverridableFile('public/back-to-top.js', PACKAGE_DEFAULT_BACK_TO_TOP_JS);
+const SCROLLSPY_JS_PATH = resolveOverridableFile('public/scrollspy.js', PACKAGE_DEFAULT_SCROLLSPY_JS);
+const MARQUEE_JS_PATH = resolveOverridableFile('public/marquee.js', PACKAGE_DEFAULT_MARQUEE_JS);
+const IMAGE_COMPARE_JS_PATH = resolveOverridableFile('public/image-compare.js', PACKAGE_DEFAULT_IMAGE_COMPARE_JS);
 
 const { renderHome } = await resolveOverridableModule<{ renderHome: typeof RenderHome }>(
   'site/templates/home.ts',
@@ -164,6 +183,15 @@ export async function build(): Promise<void> {
   // site/templates/site/styles.
   fs.copyFileSync(SEARCH_JS_PATH, path.join(DIST, 'search.js'));
   fs.copyFileSync(CODE_COPY_JS_PATH, path.join(DIST, 'code-copy.js'));
+  fs.copyFileSync(IN_VIEW_JS_PATH, path.join(DIST, 'in-view.js'));
+  fs.copyFileSync(REVEAL_JS_PATH, path.join(DIST, 'reveal.js'));
+  fs.copyFileSync(COUNTER_JS_PATH, path.join(DIST, 'counter.js'));
+  fs.copyFileSync(TOGGLE_JS_PATH, path.join(DIST, 'toggle.js'));
+  fs.copyFileSync(SELECT_GROUP_JS_PATH, path.join(DIST, 'select-group.js'));
+  fs.copyFileSync(BACK_TO_TOP_JS_PATH, path.join(DIST, 'back-to-top.js'));
+  fs.copyFileSync(SCROLLSPY_JS_PATH, path.join(DIST, 'scrollspy.js'));
+  fs.copyFileSync(MARQUEE_JS_PATH, path.join(DIST, 'marquee.js'));
+  fs.copyFileSync(IMAGE_COMPARE_JS_PATH, path.join(DIST, 'image-compare.js'));
   writeTokensCss(DIST);
 
   const pageHashes: PathScriptHashes[] = [];
@@ -243,7 +271,7 @@ export async function build(): Promise<void> {
       const distUrlPrefix = `/${urlPrefix}/${post.slug}`;
       const canonicalUrl = `${SITE_URL}${distUrlPrefix}/`;
 
-      const processed = await processPostImages(post.html, {
+      const processed = await processPostImages(processImageCompare(post.html), {
         collection: urlPrefix,
         slug: post.slug,
         distDir,
@@ -307,7 +335,7 @@ export async function build(): Promise<void> {
     const distUrlPrefix = `/docs/${doc.slug}`;
     const canonicalUrl = `${SITE_URL}${distUrlPrefix}/`;
 
-    const processed = await processPostImages(doc.html, {
+    const processed = await processPostImages(processImageCompare(doc.html), {
       collection: 'docs',
       slug: doc.slug,
       distDir,

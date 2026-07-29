@@ -3,11 +3,14 @@ import assert from 'node:assert/strict';
 import { describeComponents } from './components.ts';
 
 describe('describeComponents', () => {
-  it('lists video-embed plus every layout primitive', () => {
+  it('lists video-embed, every layout primitive, and every JS-behavior primitive', () => {
     const components = describeComponents();
     assert.deepEqual(
       Object.keys(components).sort(),
-      ['card', 'carousel', 'column', 'section', 'stack', 'video-embed', 'wrap'],
+      [
+        'card', 'carousel', 'column', 'counter', 'image-compare', 'marquee-strip', 'section',
+        'select-group', 'select-option', 'stack', 'toggle', 'video-embed', 'wrap',
+      ],
     );
   });
 
@@ -19,16 +22,46 @@ describe('describeComponents', () => {
     }
   });
 
-  it("card takes only its one optional enumerated 'class' variant; no structural attributes like every other layout primitive has", () => {
+  it("card takes only its one optional enumerated 'class' variant plus reveal/id/hidden; no other structural attributes like every other layout primitive has", () => {
     const { card, stack, wrap, carousel, column, section } = describeComponents();
     assert.deepEqual(
       card.attributes.map((a) => a.name),
-      ['class'],
+      ['class', 'reveal', 'id', 'hidden'],
     );
     assert.equal(card.attributes[0].required, false);
     for (const c of [stack, wrap, carousel, column, section]) {
       assert.ok(c.attributes.length > 0);
     }
+  });
+
+  it('id/hidden are optional wherever they appear, and absent from carousel (same as reveal)', () => {
+    const { stack, wrap, card, column, section, carousel } = describeComponents();
+    for (const c of [stack, wrap, card, column, section]) {
+      assert.equal(c.attributes.find((a) => a.name === 'id')?.required, false);
+      assert.equal(c.attributes.find((a) => a.name === 'hidden')?.required, false);
+    }
+    assert.equal(carousel.attributes.find((a) => a.name === 'id'), undefined);
+    assert.equal(carousel.attributes.find((a) => a.name === 'hidden'), undefined);
+  });
+
+  it('toggle: target/remember/open/copy/share/print/scroll are all optional', () => {
+    const { toggle } = describeComponents();
+    for (const name of ['target', 'remember', 'open', 'copy', 'share', 'print', 'scroll']) {
+      assert.equal(toggle.attributes.find((a) => a.name === name)?.required, false);
+    }
+  });
+
+  it('select-group takes only remember; select-option takes target/open, both optional', () => {
+    const { 'select-group': selectGroup, 'select-option': selectOption } = describeComponents();
+    assert.deepEqual(
+      selectGroup.attributes.map((a) => a.name),
+      ['remember'],
+    );
+    assert.deepEqual(
+      selectOption.attributes.map((a) => a.name),
+      ['target', 'open'],
+    );
+    for (const a of selectOption.attributes) assert.equal(a.required, false);
   });
 
   it('column and section require their width attribute; stack/wrap/carousel gap is optional', () => {
@@ -38,5 +71,29 @@ describe('describeComponents', () => {
     for (const c of [stack, wrap, carousel]) {
       assert.equal(c.attributes.find((a) => a.name === 'gap')?.required, false);
     }
+  });
+
+  it('reveal is optional wherever it appears, and absent from carousel', () => {
+    const { stack, wrap, card, column, section, carousel } = describeComponents();
+    for (const c of [stack, wrap, card, column, section]) {
+      assert.equal(c.attributes.find((a) => a.name === 'reveal')?.required, false);
+    }
+    assert.equal(carousel.attributes.find((a) => a.name === 'reveal'), undefined);
+  });
+
+  it('marquee-strip: speed/direction/pause-on-hover are all optional', () => {
+    const { 'marquee-strip': marqueeStrip } = describeComponents();
+    for (const name of ['speed', 'direction', 'pause-on-hover']) {
+      assert.equal(marqueeStrip.attributes.find((a) => a.name === name)?.required, false);
+    }
+  });
+
+  it('image-compare: all four attributes are required, no others', () => {
+    const { 'image-compare': imageCompare } = describeComponents();
+    assert.deepEqual(
+      imageCompare.attributes.map((a) => a.name),
+      ['before-src', 'before-alt', 'after-src', 'after-alt'],
+    );
+    for (const a of imageCompare.attributes) assert.equal(a.required, true);
   });
 });

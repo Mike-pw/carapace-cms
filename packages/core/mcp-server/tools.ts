@@ -201,7 +201,7 @@ export const toolDefs: ToolDef[] = [
   {
     name: 'read_tokens',
     description:
-      'Read the site\'s current design tokens (colors, lengths) — the effective values, already merged over the built-in defaults for anything not explicitly overridden.',
+      "Read the site's current design tokens (colors, lengths, durations, easings, opacities, radii, shadows, font sizes, line heights, font weights, letter spacing) — the effective values, already merged over the built-in defaults for anything not explicitly overridden.",
     handler: async () => {
       try {
         return ok(contentOps.readTokens());
@@ -213,8 +213,8 @@ export const toolDefs: ToolDef[] = [
   {
     name: 'edit_tokens',
     description:
-      'Change design tokens (the site palette + a few lengths) — no CSS file editing needed, generates site/styles/globals.css\'s custom properties at build time. ' +
-      'Only known token names are accepted (see read_tokens for the current set); each color needs a "light" and/or "dark" value. ' +
+      'Change design tokens (palette, spacing, motion, typography) — no CSS file editing needed, generates site/styles/globals.css\'s custom properties at build time. ' +
+      'Only known token names are accepted (see read_tokens for the current set); each color/shadow needs a "light" and/or "dark" value, every other category is a plain value (theme-agnostic). ' +
       'Like any other collection, create_draft/publish_content/submit_for_review/discard_draft all work here too — pass slug: "tokens", collection: "tokens".',
     inputSchema: {
       colors: z
@@ -222,10 +222,28 @@ export const toolDefs: ToolDef[] = [
         .optional()
         .describe('e.g. { "color-accent": { "light": "#3355ff", "dark": "#7c9aff" } }'),
       lengths: z.record(z.string(), z.string()).optional().describe('e.g. { "content-width": "42.5rem" }'),
+      durations: z.record(z.string(), z.string()).optional().describe('e.g. { "duration-fast": "150ms" }'),
+      easings: z.record(z.string(), z.string()).optional().describe('e.g. { "ease-standard": "cubic-bezier(0.4, 0, 0.2, 1)" }'),
+      opacities: z.record(z.string(), z.string()).optional().describe('e.g. { "opacity-muted": "0.6" }'),
+      radii: z.record(z.string(), z.string()).optional().describe('e.g. { "radius-md": "0.5rem" }'),
+      borderWidths: z.record(z.string(), z.string()).optional().describe('e.g. { "border-width-md": "2px" }'),
+      shadows: z
+        .record(z.string(), z.object({ light: z.string().optional(), dark: z.string().optional() }))
+        .optional()
+        .describe('e.g. { "shadow-md": { "light": "0 4px 6px rgba(0, 0, 0, 0.1)", "dark": "0 4px 6px rgba(0, 0, 0, 0.5)" } }'),
+      fontSizes: z.record(z.string(), z.string()).optional().describe('e.g. { "font-size-lg": "1.25rem" }'),
+      lineHeights: z.record(z.string(), z.string()).optional().describe('e.g. { "line-height-normal": "1.5" }'),
+      fontWeights: z.record(z.string(), z.string()).optional().describe('e.g. { "font-weight-bold": "700" }'),
+      letterSpacing: z.record(z.string(), z.string()).optional().describe('e.g. { "letter-spacing-wide": "0.03em" }'),
     },
-    handler: async ({ colors, lengths }, extra) => {
+    handler: async ({ colors, lengths, durations, easings, opacities, radii, borderWidths, shadows, fontSizes, lineHeights, fontWeights, letterSpacing }, extra) => {
       try {
-        await withLock(() => contentOps.writeTokens({ colors, lengths }, authorFrom(extra)));
+        await withLock(() =>
+          contentOps.writeTokens(
+            { colors, lengths, durations, easings, opacities, radii, borderWidths, shadows, fontSizes, lineHeights, fontWeights, letterSpacing },
+            authorFrom(extra),
+          ),
+        );
         return ok({ edited: 'tokens', tokens: contentOps.readTokens() });
       } catch (e) {
         return toolError(e);
@@ -300,7 +318,7 @@ export const toolDefs: ToolDef[] = [
       siteUrl: z.string().optional().describe('https:// URL, no trailing slash.'),
       description: z.string().optional().describe('Sitewide default meta description — the fallback when an entry has no seoMetadata.description or excerpt of its own.'),
       sameAs: z.array(z.string()).optional().describe('Social profile URLs (https://), e.g. ["https://github.com/...", "https://twitter.com/..."] — surfaced in Organization structured data.'),
-      ogImage: z.string().optional().describe('Absolute https:// URL of an already-hosted image — the sitewide OG image fallback. Unlike entry-level seoMetadata.ogImage, there\'s no per-entry directory a singleton\'s image can attach to via add_image_url/add_image_data.'),
+      ogImage: z.string().optional().describe('Absolute https:// URL of an already-hosted image — the sitewide OG image fallback. Unlike entry-level seoMetadata.ogImage, there\'s no per-entry directory a single\'s image can attach to via add_image_url/add_image_data.'),
       aiCrawlerAllowlist: z.array(z.string()).optional().describe('User-agent substrings allowed past the AI-crawler block in robots.txt.'),
     },
     handler: async ({ siteName, siteUrl, description, sameAs, ogImage, aiCrawlerAllowlist }, extra) => {
@@ -356,7 +374,7 @@ export const toolDefs: ToolDef[] = [
       'Add, rename, or remove a user-registered collection — a whole new page type at a new path (e.g. "resources", "events"), no developer needed. Replaces the full list wholesale (same posture as edit_nav\'s "items"): pass every collection you want to keep, not just the one you\'re changing. ' +
       'Each needs a "name" (lowercase-kebab-case — becomes the real URL prefix, e.g. "resources" -> /resources/) and a "displayName" (the index page heading, e.g. "Resources"). ' +
       'Every registered collection is always "post"-shaped: prose + the existing component vocabulary (stack/wrap/card/carousel/column/section/video-embed), its own flat index page — no sidebar/TOC like docs has, and no extra metadata fields beyond title/date/excerpt/featuredImage/seoMetadata/taxonomyValues/tags. A collection needing those is real, separate, Engineer-reviewed work (schema-registry.ts), not something this tool can do. ' +
-      'A name can\'t collide with an existing collection (blog, docs, comparisons, or another registered one) or a reserved singleton name (tokens, nav, collections, site, permissions, taxonomies). Removing a name from this list stops it from being routed/built, but does not delete any entries already committed under it — nothing is ever destroyed.',
+      'A name can\'t collide with an existing collection (blog, docs, comparisons, or another registered one) or a reserved single name (tokens, nav, collections, site, permissions, taxonomies). Removing a name from this list stops it from being routed/built, but does not delete any entries already committed under it — nothing is ever destroyed.',
     inputSchema: {
       collections: z
         .array(z.object({ name: z.string(), displayName: z.string() }))

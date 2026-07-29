@@ -26,7 +26,7 @@ export interface SiteConfig {
   sameAs?: string[];
   /**
    * Absolute URL (not a bare filename) — unlike entry.seoMetadata.ogImage,
-   * there's no per-entry directory a singleton's image could attach to via
+   * there's no per-entry directory a single's image could attach to via
    * add_image_url/add_image_data, so this points at an already-hosted
    * image directly. The sitewide fallback for pages with no more specific
    * ogImageUrl of their own.

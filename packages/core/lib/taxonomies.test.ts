@@ -1,7 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { ContentValidationError } from './content-validation.ts';
-import { DEFAULT_TAXONOMIES, assertValidTaxonomiesUpdate, resolveTaxonomies, mergeTaxonomiesUpdate } from './taxonomies.ts';
+import { DEFAULT_TAXONOMIES, assertValidTaxonomiesUpdate, assertValidTaxonomyValues, resolveTaxonomies, mergeTaxonomiesUpdate } from './taxonomies.ts';
 
 const RESERVED = ['tags', 'category'];
 const VALID = { name: 'content-type', displayName: 'Content Type', collections: ['blog'], cardinality: 'single' as const };
@@ -83,6 +83,69 @@ describe('assertValidTaxonomiesUpdate', () => {
   it('rejects a non-object update', () => {
     assert.throws(() => assertValidTaxonomiesUpdate('nope', RESERVED), ContentValidationError);
     assert.throws(() => assertValidTaxonomiesUpdate(null, RESERVED), ContentValidationError);
+  });
+});
+
+describe('assertValidTaxonomyValues', () => {
+  const CONTENT_TYPE = { name: 'content-type', displayName: 'Content Type', collections: ['blog'], cardinality: 'single' as const, vocabulary: ['guide', 'news'] };
+  const RELATED_TOOLS = { name: 'related-tools', displayName: 'Related Tools', collections: ['blog', 'docs'], cardinality: 'multi' as const };
+  const TAXONOMIES = [CONTENT_TYPE, RELATED_TOOLS];
+
+  it('accepts undefined taxonomyValues — nothing to validate', () => {
+    assert.doesNotThrow(() => assertValidTaxonomyValues(undefined, 'blog', TAXONOMIES));
+  });
+
+  it('accepts a valid single-cardinality, fixed-vocabulary value', () => {
+    assert.doesNotThrow(() => assertValidTaxonomyValues({ 'content-type': 'guide' }, 'blog', TAXONOMIES));
+  });
+
+  it('accepts a valid multi-cardinality, free-form value', () => {
+    assert.doesNotThrow(() => assertValidTaxonomyValues({ 'related-tools': ['git', 'npm'] }, 'blog', TAXONOMIES));
+  });
+
+  it('rejects an unregistered taxonomy name', () => {
+    assert.throws(() => assertValidTaxonomyValues({ 'made-up': 'x' }, 'blog', TAXONOMIES), ContentValidationError);
+  });
+
+  it('rejects a taxonomy not applicable to the given collection', () => {
+    assert.throws(() => assertValidTaxonomyValues({ 'content-type': 'guide' }, 'docs', TAXONOMIES), ContentValidationError);
+  });
+
+  it('accepts a taxonomy applicable to multiple collections, checked against each', () => {
+    assert.doesNotThrow(() => assertValidTaxonomyValues({ 'related-tools': ['git'] }, 'docs', TAXONOMIES));
+  });
+
+  it('rejects a single-cardinality taxonomy given an array', () => {
+    assert.throws(() => assertValidTaxonomyValues({ 'content-type': ['guide'] as unknown as string }, 'blog', TAXONOMIES), ContentValidationError);
+  });
+
+  it('rejects a multi-cardinality taxonomy given a plain string', () => {
+    assert.throws(() => assertValidTaxonomyValues({ 'related-tools': 'git' as unknown as string[] }, 'blog', TAXONOMIES), ContentValidationError);
+  });
+
+  it('rejects an empty string for single cardinality', () => {
+    assert.throws(() => assertValidTaxonomyValues({ 'content-type': '' }, 'blog', TAXONOMIES), ContentValidationError);
+  });
+
+  it('rejects an empty array or an array containing an empty string for multi cardinality', () => {
+    assert.throws(() => assertValidTaxonomyValues({ 'related-tools': [] }, 'blog', TAXONOMIES), ContentValidationError);
+    assert.throws(() => assertValidTaxonomyValues({ 'related-tools': ['git', ''] }, 'blog', TAXONOMIES), ContentValidationError);
+  });
+
+  it('rejects a value outside a fixed vocabulary', () => {
+    assert.throws(() => assertValidTaxonomyValues({ 'content-type': 'opinion' }, 'blog', TAXONOMIES), ContentValidationError);
+  });
+
+  it('accepts any value when no vocabulary is registered (free-form)', () => {
+    assert.doesNotThrow(() => assertValidTaxonomyValues({ 'related-tools': ['anything-goes'] }, 'blog', TAXONOMIES));
+  });
+
+  it('reports every invalid value in a multi-cardinality vocabulary mismatch, not just the first', () => {
+    const strict = [{ name: 'level', displayName: 'Level', collections: ['blog'], cardinality: 'multi' as const, vocabulary: ['beginner', 'advanced'] }];
+    assert.throws(
+      () => assertValidTaxonomyValues({ level: ['beginner', 'expert', 'intermediate'] }, 'blog', strict),
+      /expert.*intermediate|intermediate.*expert/,
+    );
   });
 });
 

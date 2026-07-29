@@ -29,6 +29,7 @@ import {
   resolveTaxonomies,
   mergeTaxonomiesUpdate,
   assertValidTaxonomiesUpdate,
+  assertValidTaxonomyValues,
   type TaxonomiesSet,
   type PartialTaxonomiesSet,
   type Taxonomy,
@@ -332,6 +333,7 @@ export function createPost(
   if (postExists(collection, slug)) throw new PostExistsError(`Post "${slug}" already exists`);
   assertValidHtml(html);
   assertValidMetadata(metadata);
+  assertValidTaxonomyValues(metadata.taxonomyValues, collection, readTaxonomies().taxonomies);
   const withDefaults = applySchemaDefaults(collection, metadata);
 
   fs.mkdirSync(entryDir(collection, slug), { recursive: true });
@@ -363,6 +365,7 @@ export function editPost(
 
   if (updates.html !== undefined) assertValidHtml(html);
   assertValidMetadata(metadata);
+  assertValidTaxonomyValues(metadata.taxonomyValues, collection, readTaxonomies().taxonomies);
 
   fs.writeFileSync(entryHtmlPath(collection, slug), html);
   fs.writeFileSync(entryJsonPath(collection, slug), JSON.stringify(metadata, null, 2) + '\n');
@@ -427,7 +430,7 @@ function readStoredNav(): PartialNavSet | null {
 
 /**
  * Site nav as data (spec §10 — component data, Style tier) — same fixed
- * pseudo-slug/singleton treatment as tokens above: `collection: 'nav',
+ * pseudo-slug/single treatment as tokens above: `collection: 'nav',
  * slug: 'nav'`, created on first edit, always conceptually exists via
  * DEFAULT_NAV. See lib/nav.ts's own module docstring for why items/cta
  * replace wholesale rather than merging element-by-element the way
@@ -470,7 +473,7 @@ function readStoredSite(): PartialSiteConfig | null {
 
 /**
  * Global site identity as data (see lib/site.ts's module docstring for the
- * full motivating incident) — same fixed pseudo-slug/singleton treatment
+ * full motivating incident) — same fixed pseudo-slug/single treatment
  * as tokens/nav above: `collection: 'site', slug: 'site'`, created on
  * first edit, always conceptually exists via DEFAULT_SITE_CONFIG (empty —
  * every field optional, real fallback happens at the site/build.ts call
@@ -505,7 +508,7 @@ function readStoredPermissions(): PartialPermissionsConfig | null {
 /**
  * Configurable role-based access control as data (see lib/permissions.ts's
  * own module docstring for the full design) — same fixed pseudo-slug
- * singleton treatment as tokens/nav/site above: `collection: 'permissions',
+ * single treatment as tokens/nav/site above: `collection: 'permissions',
  * slug: 'permissions'`, created on first edit, always conceptually exists
  * via DEFAULT_PERMISSIONS (empty — every deployment starts on the built-in
  * writer/editor/designer/dev tool lists and GitHub-permission
@@ -544,7 +547,7 @@ function reservedTaxonomyNames(): string[] {
 
 /**
  * User-registrable taxonomies as data (see lib/taxonomies.ts's own module
- * docstring for the full design) — same fixed pseudo-slug/singleton
+ * docstring for the full design) — same fixed pseudo-slug/single
  * treatment as collections above: `collection: 'taxonomies', slug:
  * 'taxonomies'`, created on first edit, always conceptually exists via
  * DEFAULT_TAXONOMIES (empty).
@@ -586,7 +589,7 @@ export function describeTaxonomies(): { taxonomies: (Taxonomy & { valuesInUse: s
   };
 }
 
-/** Every name already spoken for — a dynamic collection can't reuse a static schema-registry collection or another singleton's own pseudo-slug. */
+/** Every name already spoken for — a dynamic collection can't reuse a static schema-registry collection or another single's own pseudo-slug. */
 function reservedCollectionNames(): string[] {
   return [...Object.keys(COLLECTION_SCHEMAS), 'tokens', 'nav', 'collections', 'site', 'permissions', 'taxonomies'];
 }
@@ -594,7 +597,7 @@ function reservedCollectionNames(): string[] {
 /**
  * User-registrable collections as data (spec item — "can an adopter add a
  * new page type at a new path without a developer," 2026-07-27) — same
- * fixed pseudo-slug/singleton treatment as tokens/nav above:
+ * fixed pseudo-slug/single treatment as tokens/nav above:
  * `collection: 'collections', slug: 'collections'`, created on first edit,
  * always conceptually exists via DEFAULT_COLLECTIONS. See lib/collections.ts's
  * own module docstring for why every dynamic collection is always

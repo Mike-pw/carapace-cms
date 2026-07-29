@@ -35,6 +35,7 @@ import {
   resolveTaxonomies,
   mergeTaxonomiesUpdate,
   assertValidTaxonomiesUpdate,
+  assertValidTaxonomyValues,
   type TaxonomiesSet,
   type PartialTaxonomiesSet,
   type Taxonomy,
@@ -534,6 +535,7 @@ export async function createPost(
   assertValidSlug(slug);
   assertValidHtml(html);
   assertValidMetadata(metadata);
+  assertValidTaxonomyValues(metadata.taxonomyValues, collection, (await readTaxonomies(config)).taxonomies);
   const withDefaults = applySchemaDefaults(collection, metadata);
   branch ??= await resolveWriteBranch(config, collection, slug);
 
@@ -576,6 +578,9 @@ export async function editPost(
   const jsonPath = entryJsonPath(collection, slug);
 
   if (updates.html !== undefined) assertValidHtml(updates.html);
+  // Fetched once here, outside putFileWithRetry's own (synchronous)
+  // merge callback below — can't await inside that closure.
+  const { taxonomies } = await readTaxonomies(config);
 
   if (updates.html !== undefined) {
     await putFileWithRetry(
@@ -607,6 +612,7 @@ export async function editPost(
       );
       const merged = { ...currentMetadata, ...provided };
       assertValidMetadata(merged);
+      assertValidTaxonomyValues(merged.taxonomyValues, collection, taxonomies);
       return JSON.stringify(merged, null, 2) + '\n';
     },
     author,

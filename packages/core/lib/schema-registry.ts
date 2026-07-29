@@ -3,7 +3,20 @@ import packageJson from '../package.json' with { type: 'json' };
 // stays safe even though lib/posts.ts itself has a real fs dependency
 // (unlike the earlier draftBranchName bug, which was a *value* import).
 import type { EntryMetadata } from './posts.ts';
-import { COLOR_TOKEN_NAMES, LENGTH_TOKEN_NAMES } from './tokens.ts';
+import {
+  COLOR_TOKEN_NAMES,
+  LENGTH_TOKEN_NAMES,
+  DURATION_TOKEN_NAMES,
+  EASING_TOKEN_NAMES,
+  OPACITY_TOKEN_NAMES,
+  RADIUS_TOKEN_NAMES,
+  BORDER_WIDTH_TOKEN_NAMES,
+  SHADOW_TOKEN_NAMES,
+  FONT_SIZE_TOKEN_NAMES,
+  LINE_HEIGHT_TOKEN_NAMES,
+  FONT_WEIGHT_TOKEN_NAMES,
+  LETTER_SPACING_TOKEN_NAMES,
+} from './tokens.ts';
 import { DEFAULT_NAV } from './nav.ts';
 import { DEFAULT_COLLECTIONS, type DynamicCollection } from './collections.ts';
 import { DEFAULT_SITE_CONFIG } from './site.ts';
@@ -110,22 +123,32 @@ export function applySchemaDefaults(collection: string, metadata: EntryMetadata)
 }
 
 export interface CollectionDescription {
-  /** "entries" = a list of many independent posts (blog/docs); "singleton" = exactly one fixed record (tokens, nav — see each one's own module docstring for why it's modeled this way). */
-  kind: 'entries' | 'singleton';
+  /** "entries" = a list of many independent posts (blog/docs); "single" = exactly one fixed record (tokens, nav — see each one's own module docstring for why it's modeled this way). */
+  kind: 'entries' | 'single';
   baseFields?: string[];
   extraFields?: { name: string; default?: string }[];
   colorTokens?: string[];
   lengthTokens?: string[];
-  /** nav singleton only — the default shape (items/cta), a worked example before calling edit_nav. read_nav is what returns the live, currently-stored value. */
+  durationTokens?: string[];
+  easingTokens?: string[];
+  opacityTokens?: string[];
+  radiusTokens?: string[];
+  borderWidthTokens?: string[];
+  shadowTokens?: string[];
+  fontSizeTokens?: string[];
+  lineHeightTokens?: string[];
+  fontWeightTokens?: string[];
+  letterSpacingTokens?: string[];
+  /** nav single only — the default shape (items/cta), a worked example before calling edit_nav. read_nav is what returns the live, currently-stored value. */
   navShape?: { items: { label: string; href: string }[]; cta: { label: string; href: string } };
-  /** collections singleton only — a worked example before calling edit_collections. read_collections returns the live, currently-registered list. */
+  /** collections single only — a worked example before calling edit_collections. read_collections returns the live, currently-registered list. */
   collectionsShape?: { collections: { name: string; displayName: string }[] };
-  /** site singleton only — every field optional and empty by default (no universal default makes sense for site identity); read_site returns the live, currently-stored value, still falling back to env-sourced config for anything never overridden. */
-  /** ogImage here is an absolute URL, unlike entry-level seoMetadata.ogImage's bare filename — no per-entry directory exists for this singleton's own upload. */
+  /** site single only — every field optional and empty by default (no universal default makes sense for site identity); read_site returns the live, currently-stored value, still falling back to env-sourced config for anything never overridden. */
+  /** ogImage here is an absolute URL, unlike entry-level seoMetadata.ogImage's bare filename — no per-entry directory exists for this single's own upload. */
   siteShape?: { siteName?: string; siteUrl?: string; description?: string; sameAs?: string[]; ogImage?: string; aiCrawlerAllowlist?: string[] };
-  /** permissions singleton only (remote MCP server) — the built-in role names (writer/editor/designer/dev); their real tool lists are computed from the live tool registry (workers/mcp-remote/tools.ts::builtinPermissionSets), not knowable from this pure module, so read_permissions is the source of truth for what each currently grants. */
+  /** permissions single only (remote MCP server) — the built-in role names (writer/editor/designer/dev); their real tool lists are computed from the live tool registry (workers/mcp-remote/tools.ts::builtinPermissionSets), not knowable from this pure module, so read_permissions is the source of truth for what each currently grants. */
   permissionsShape?: { builtinRoles: string[] };
-  /** taxonomies singleton only — empty by default (no built-in taxonomies; category/tags stay their own hardcoded mechanisms). describe_taxonomies (a separate tool, not this one) is the real discoverability surface — it also shows live values-in-use per registered taxonomy, which this static shape can't. */
+  /** taxonomies single only — empty by default (no built-in taxonomies; category/tags stay their own hardcoded mechanisms). describe_taxonomies (a separate tool, not this one) is the real discoverability surface — it also shows live values-in-use per registered taxonomy, which this static shape can't. */
   taxonomiesShape?: { taxonomies: unknown[] };
 }
 
@@ -134,7 +157,7 @@ export interface CollectionDescription {
  * — every collection this server actually has, described from the same
  * single source of truth that already governs its behavior
  * (COLLECTION_SCHEMAS for post-shaped collections, lib/tokens.ts's own
- * registry for the tokens singleton), never a second, separately
+ * registry for the tokens single), never a second, separately
  * maintained list that could drift from what create_entry/edit_tokens
  * actually accept. Field defaults are called here (not just noted as
  * "has one") so a caller sees the real value a create-time default would
@@ -162,11 +185,25 @@ export function describeCollections(dynamicCollections: DynamicCollection[] = []
   for (const dc of dynamicCollections) {
     entries[dc.name] = { kind: 'entries', baseFields: ['title', 'date', 'excerpt', 'featuredImage', 'seoMetadata', 'taxonomyValues'], extraFields: [] };
   }
-  entries.tokens = { kind: 'singleton', colorTokens: COLOR_TOKEN_NAMES, lengthTokens: LENGTH_TOKEN_NAMES };
-  entries.nav = { kind: 'singleton', navShape: DEFAULT_NAV };
-  entries.collections = { kind: 'singleton', collectionsShape: DEFAULT_COLLECTIONS };
-  entries.site = { kind: 'singleton', siteShape: DEFAULT_SITE_CONFIG };
-  entries.permissions = { kind: 'singleton', permissionsShape: { builtinRoles: ['writer', 'editor', 'designer', 'dev'] } };
-  entries.taxonomies = { kind: 'singleton', taxonomiesShape: DEFAULT_TAXONOMIES };
+  entries.tokens = {
+    kind: 'single',
+    colorTokens: COLOR_TOKEN_NAMES,
+    lengthTokens: LENGTH_TOKEN_NAMES,
+    durationTokens: DURATION_TOKEN_NAMES,
+    easingTokens: EASING_TOKEN_NAMES,
+    opacityTokens: OPACITY_TOKEN_NAMES,
+    radiusTokens: RADIUS_TOKEN_NAMES,
+    borderWidthTokens: BORDER_WIDTH_TOKEN_NAMES,
+    shadowTokens: SHADOW_TOKEN_NAMES,
+    fontSizeTokens: FONT_SIZE_TOKEN_NAMES,
+    lineHeightTokens: LINE_HEIGHT_TOKEN_NAMES,
+    fontWeightTokens: FONT_WEIGHT_TOKEN_NAMES,
+    letterSpacingTokens: LETTER_SPACING_TOKEN_NAMES,
+  };
+  entries.nav = { kind: 'single', navShape: DEFAULT_NAV };
+  entries.collections = { kind: 'single', collectionsShape: DEFAULT_COLLECTIONS };
+  entries.site = { kind: 'single', siteShape: DEFAULT_SITE_CONFIG };
+  entries.permissions = { kind: 'single', permissionsShape: { builtinRoles: ['writer', 'editor', 'designer', 'dev'] } };
+  entries.taxonomies = { kind: 'single', taxonomiesShape: DEFAULT_TAXONOMIES };
   return entries;
 }

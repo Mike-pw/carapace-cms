@@ -45,14 +45,14 @@ deployment) and is not committed here. `scripts/pull-content.mjs` clones or
 pulls it into `content/` before `dev`/`build` (see `CONTENT_REPO`/
 `CONTENT_REPO_TOKEN` below).
 
-Content is organized into **collections** and **singletons**, each its own
+Content is organized into **collections** and **singles**, each its own
 top-level directory in the content repo:
 
 - **`blog`**, **`docs`** — the two built-in entry-style collections.
   Adopters can register their own (e.g. `comparisons`) via the
   `edit_collections` MCP tool, no code change needed — see `describe_collections`.
 - **`tokens`**, **`nav`**, **`site`**, **`collections`**, **`permissions`**,
-  **`taxonomies`** — singletons (exactly one record, not a list of entries).
+  **`taxonomies`** — singles (exactly one record, not a list of entries).
   `tokens` holds design tokens; `nav` the top nav; `site` global identity
   (name/URL/description/social links/OG defaults — falls back to env vars
   below for anything not overridden); `collections` the dynamic-collection
@@ -95,7 +95,7 @@ branches, publish, rollback — all allowlist-validated, all git-committed):
     Real OAuth Dynamic Client Registration (RFC 7591), so a client like
     Claude's workspace connector self-registers rather than needing a
     manually pre-provisioned client. Role-gated by default (writer/editor/
-    designer/dev — configurable via the `permissions` singleton above); a
+    designer/dev — configurable via the `permissions` single above); a
     non-collaborator gets zero tools.
 
 Call `describe_collections`/`describe_components`/`describe_taxonomies`
@@ -143,7 +143,7 @@ worth understanding, not every one.
 |---|---|---|
 | `CONTENT_REPO` | `pull-content.mjs`, MCP server | Git URL or local path to the content repo. Defaults to `../carapace-content` (local sibling checkout) — fine for local dev, **required** (a real URL) for the Cloudflare Pages build, which can't see a local path. Also set as a Cloudflare Pages project environment variable for the deployed build. |
 | `CONTENT_REPO_TOKEN` | `pull-content.mjs` | Fine-grained GitHub PAT, **Contents: Read-only**, scoped to just the content repo. Embedded into an `https://` `CONTENT_REPO` URL for authenticated cloning — needed because the content repo is private and the Cloudflare Pages build container has no other credentials. Also set as a Cloudflare Pages project environment variable. |
-| `SITE_URL` / `SITE_NAME` / `SITE_DESCRIPTION` | `site/build.ts`, `site/seo.ts` | Bootstrap/fallback values — real absolute origin, name, and description. Sitemap entries, canonical tags, and OG tags all require an absolute URL — unavoidable on any host. The `site` content singleton (above) overrides any of these per-field once set, without needing a redeploy; these env vars are what a fresh install has before that singleton is ever touched. Defaults to `http://localhost:3000`/"Carapace"/a generic description for local dev. |
+| `SITE_URL` / `SITE_NAME` / `SITE_DESCRIPTION` | `site/build.ts`, `site/seo.ts` | Bootstrap/fallback values — real absolute origin, name, and description. Sitemap entries, canonical tags, and OG tags all require an absolute URL — unavoidable on any host. The `site` content single (above) overrides any of these per-field once set, without needing a redeploy; these env vars are what a fresh install has before that single is ever touched. Defaults to `http://localhost:3000`/"Carapace"/a generic description for local dev. |
 | `NODE_ENV` | `lib/posts.ts` | Gates draft/archived/future-dated filtering — must be exactly `production` (a Cloudflare Pages project environment variable; Pages does not set this automatically) or draft/scheduled content serves live with no filtering. |
 | `MCP_PUSH_TOKEN` | Local MCP server (`publish_content`/`preview`) | Optional. If set, pushes authenticate as this token instead of ambient git credentials, so the MCP server can push independently of whoever's running it. |
 | `PUBLISH_MODE` | Local MCP server (`publish_content`) | `direct` (default) pushes straight to main. `pr` pushes the draft branch and opens a real GitHub PR instead — needs `MCP_PUSH_TOKEN` scoped with **Pull requests: Write** in addition to Contents: Write. |
@@ -164,7 +164,7 @@ in Clerk, NextAuth, BetterAuth, or anything else means replacing that one
 function's body — nothing else in the server needs to change. See spec §5.6.
 
 **Remote** (`workers/mcp-remote`) uses real GitHub OAuth sign-in, then
-resolves a role fresh on every request: an explicit `permissions` singleton
+resolves a role fresh on every request: an explicit `permissions` single
 assignment (GitHub username → role name) wins if one exists; otherwise
 GitHub's own collaborator permission on the content repo decides
 (`admin`/`maintain` → designer, `write` → writer, anything less → zero
@@ -204,9 +204,9 @@ before that injection, rewriting local `<img>` tags into responsive
 Generated at build time, all in `site/`, no runtime cost:
 
 - `sitemap.xml`, `robots.txt` (with explicit `Allow` directives for GPTBot/ClaudeBot/PerplexityBot/Google-Extended/CCBot — deliberately welcoming, not blocking), and `llms.txt` (`site/seo.ts`)
-- An OG share image per post, rendered via `sharp` compositing an SVG (`site/og-image.ts`) — no headless browser, no new dependency; an entry's own `seoMetadata.ogImage` or the `site` singleton's sitewide `ogImage` override this when set
+- An OG share image per post, rendered via `sharp` compositing an SVG (`site/og-image.ts`) — no headless browser, no new dependency; an entry's own `seoMetadata.ogImage` or the `site` single's sitewide `ogImage` override this when set
 - A markdown sibling per post (`blog/slug/index.md`, `site/markdown.ts`), linked via `<link rel="alternate" type="text/markdown">` and indexed in `llms.txt`
-- Canonical tags, Open Graph/Twitter Card tags, and JSON-LD structured data (Article + BreadcrumbList per entry, Organization on the homepage — with `sameAs` from the `site` singleton's social links when set — FAQPage for any page with a real Q&A section via `faqJsonLd()` — see the About page for the reference example — `site/structured-data.ts`)
+- Canonical tags, Open Graph/Twitter Card tags, and JSON-LD structured data (Article + BreadcrumbList per entry, Organization on the homepage — with `sameAs` from the `site` single's social links when set — FAQPage for any page with a real Q&A section via `faqJsonLd()` — see the About page for the reference example — `site/structured-data.ts`)
 
 JSON-LD needs an inline `<script>` tag, which the site's Content-Security-Policy doesn't allow by default (`default-src 'none'`, no third-party or unreviewed script ever). `site/headers.ts` resolves this by hashing each page's exact JSON-LD content at build time and writing a per-path `script-src` allowance into the generated `dist/_headers` — still fully static, no `unsafe-inline` anywhere. Cloudflare Pages reads `_headers` automatically; no dashboard config needed.
 
@@ -238,7 +238,7 @@ full reasoning.
 
 Plain CSS only. `site/styles/globals.css` holds base styles and CSS custom
 properties on `:root` for theming (the design-token pipeline, `tokens`
-singleton above, splices generated values into this file at build time);
+single above, splices generated values into this file at build time);
 the `@scope` at-rule scopes template-level styles (see `site/styles/post.css`).
 Per-page stylesheets are just additional `<link>` tags in
 `site/templates/layout.default.ts`.
@@ -249,7 +249,7 @@ Per-page stylesheets are just additional `<link>` tags in
 `node:test` — no new dependency. Covers `content-ops.ts`/
 `content-ops-remote.ts` (the git- and GitHub-API-backed create/edit/delete,
 draft-locking, and publish logic), `posts.ts` (the read layer), every
-singleton module (`tokens.ts`/`nav.ts`/`site.ts`/`collections.ts`/
+single module (`tokens.ts`/`nav.ts`/`site.ts`/`collections.ts`/
 `permissions.ts`/`taxonomies.ts`), `sanitize.ts` (the HTML allowlist — the
 actual security boundary), and `lock.ts` (the concurrency queue). Fixtures
 use real temp git repos rather than mocking filesystem/git calls, since

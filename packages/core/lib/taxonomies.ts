@@ -19,13 +19,17 @@ import { ContentValidationError } from './content-validation.ts';
  * built-in taxonomy entries once the registry itself has proven out.
  *
  * Values live on the entry itself as `EntryMetadata.taxonomyValues`
- * (lib/posts.ts) — a flat `Record<taxonomy name, string | string[]>`,
- * unvalidated pass-through against the real registry at write time (same
- * "trust the caller" precedent as tags/featuredImage/seoMetadata.ogImage)
- * — full registry-driven write-time enforcement (right collection, right
- * cardinality, right vocabulary) is real future work, not attempted here;
- * describe_taxonomies is what makes the registry's rules visible to a
- * calling model so it can self-enforce them instead.
+ * (lib/posts.ts) — a flat `Record<taxonomy name, string | string[]>`.
+ * `assertValidTaxonomyValues` below (2026-07-28) is real write-time
+ * enforcement against the live registry (right collection, right
+ * cardinality, right vocabulary if fixed-enum) — was pass-through-only
+ * for a while (same "trust the caller" precedent as tags/featuredImage/
+ * seoMetadata.ogImage), closed once the registry itself had proven out
+ * with real use, as this module's own earlier note said it should be.
+ * `describe_taxonomies` remains the discoverability half — what makes
+ * the registry's rules visible to a calling model in the first place, so
+ * it can write a valid `taxonomyValues` instead of guessing and hitting
+ * this validation.
  *
  * Pure, transport-agnostic (no git, no filesystem, no HTTP) — same
  * requirement as collections.ts/nav.ts/tokens.ts: importable unmodified
@@ -112,6 +116,54 @@ export function assertValidTaxonomiesUpdate(update: unknown, reservedNames: read
       if (seen.has(item.name)) throw new ContentValidationError(`Duplicate taxonomy name "${item.name}"`);
       seen.add(item.name);
     });
+  }
+}
+
+/**
+ * Write-time enforcement of `EntryMetadata.taxonomyValues` against the
+ * real registry — see this module's own docstring for the full "why now."
+ * Pure — takes the live `taxonomies` array as a parameter rather than
+ * reading it itself, same reasoning `assertValidTaxonomiesUpdate`'s own
+ * `reservedNames` parameter follows: content-ops.ts (local fs) and
+ * content-ops-remote.ts (GitHub API) each fetch the registry their own
+ * way, this function only judges the result. A `taxonomyValues` key with
+ * no matching registered taxonomy, a taxonomy not applicable to the given
+ * collection, a cardinality mismatch (a string where an array was
+ * expected, or vice versa), or a value outside a fixed vocabulary all
+ * throw — no field here is silently ignored or coerced.
+ */
+export function assertValidTaxonomyValues(
+  taxonomyValues: Record<string, string | string[]> | undefined,
+  collection: string,
+  taxonomies: readonly Taxonomy[],
+): void {
+  if (!taxonomyValues) return;
+  for (const [name, value] of Object.entries(taxonomyValues)) {
+    const taxonomy = taxonomies.find((t) => t.name === name);
+    if (!taxonomy) {
+      throw new ContentValidationError(`Unknown taxonomy "${name}" — not registered (see describe_taxonomies)`);
+    }
+    if (!taxonomy.collections.includes(collection)) {
+      throw new ContentValidationError(
+        `Taxonomy "${name}" does not apply to collection "${collection}" — applies to: ${taxonomy.collections.join(', ')}`,
+      );
+    }
+    if (taxonomy.cardinality === 'single') {
+      if (typeof value !== 'string' || value.trim().length === 0) {
+        throw new ContentValidationError(`Taxonomy "${name}" is single-value — expected a non-empty string, not ${JSON.stringify(value)}`);
+      }
+    } else if (!Array.isArray(value) || value.length === 0 || value.some((v) => typeof v !== 'string' || v.trim().length === 0)) {
+      throw new ContentValidationError(`Taxonomy "${name}" is multi-value — expected a non-empty array of non-empty strings, not ${JSON.stringify(value)}`);
+    }
+    if (taxonomy.vocabulary) {
+      const values = Array.isArray(value) ? value : [value];
+      const invalid = values.filter((v) => !taxonomy.vocabulary!.includes(v));
+      if (invalid.length > 0) {
+        throw new ContentValidationError(
+          `Taxonomy "${name}" value(s) ${invalid.map((v) => `"${v}"`).join(', ')} not in its fixed vocabulary: ${taxonomy.vocabulary.join(', ')}`,
+        );
+      }
+    }
   }
 }
 

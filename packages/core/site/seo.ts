@@ -24,14 +24,14 @@ export interface PostGroup {
 
 /**
  * Every field optional, defaulting to this module's own env-sourced
- * constants above — lets site/build.ts thread the site singleton's
+ * constants above — lets site/build.ts thread the site single's
  * (lib/site.ts) resolved overrides through without every caller (and
  * every existing test) needing to pass anything. Site name/description
  * were already independently overridable per-page via layout.default.ts's
  * `description` param and entry.seoMetadata; this is the same override
  * reaching the sitemap/robots/llms/RSS surface these functions build,
  * which otherwise silently kept using the raw env-var value even after
- * the site singleton overrode it everywhere else.
+ * the site single overrode it everywhere else.
  */
 export interface SeoOverrides {
   siteUrl?: string;
