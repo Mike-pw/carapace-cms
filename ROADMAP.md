@@ -606,10 +606,18 @@ all pushed to `main` and typechecked/tested (280+ tests passing) as it went:
 ## Near-term
 
 **Handoff note, end of 2026-07-29 session — read this first.** All three
-scoping decisions confirmed with the site owner this same session are now
-shipped (icon primitive, filter/search, countdown-via-counter). Only
-editor-tier tuning remains, and it's genuinely blocked, not a decision
-item.
+scoping decisions confirmed with the site owner this same session are
+shipped, **published to npm as carapace-cms@1.16.0 (live, confirmed via
+`npm view carapace-cms version`), and the `carapace` site repo's own
+`package.json`/lockfile bumped to `^1.16.0` and committed** (`Bump
+carapace-cms to 1.16.0`, same pattern as every prior bump commit) — a
+real `carapace.js build` was run against the actual published package
+(not a local `file:` link) to confirm it works end to end post-publish,
+not just pre-publish. Near-term is now fully closed except editor-tier
+tuning, which is genuinely blocked, not a decision item — there is
+nothing scoped and waiting on this list anymore. The next session should
+start from **Mid-term** (below) or **Long-term**, not re-derive context
+here.
 
 1. **Icon primitive — shipped, see "Just shipped" above.**
 2. **Filter/search over a card list — shipped, see "Just shipped" above.**
