@@ -4,6 +4,21 @@ Forward-looking only. For the "why" behind the architecture, see `carapace-spec.
 For what already happened, see `carapace-dev-blog.md`. This doc exists so a handoff
 can point here instead of re-explaining context every time — keep it short, keep it current.
 
+## Just shipped (2026-07-29, sixth item)
+
+**The `site/public/*.js` copy-coverage test gap, closed** — the one
+concrete, non-design-decision item flagged at the end of the previous
+session (filter.js's real 404 wasn't caught by 589 green tests). A new
+`packages/core/site/build.test.ts` reads `build.ts`'s own source, extracts
+every `fs.copyFileSync(..., path.join(DIST, 'name.js'))` target via
+regex, and asserts it's a superset of `fs.readdirSync('site/public')` —
+so a new script with no copy line now fails `npm test`, not just a real
+browser network-tab check. Verified the test actually catches the
+regression class (temporarily removed `filter.js`'s own copy line,
+confirmed a real failure, restored it) before trusting it. Typechecked/
+tested (599 tests, 1 new)/lint-clean; carapace-cms bumped to 1.16.1 (no
+runtime behavior change, test-only).
+
 ## Just shipped (2026-07-29, fifth item)
 
 **Countdown-to-a-real-date, as an extension to `counter`** — a confirmed
@@ -626,17 +641,7 @@ here.
    existing, not on a decision. Nothing to do here until that usage shows
    up.
 
-**A real, previously-undocumented gap surfaced building filter/search,
-worth fixing before it bites the next new `site/public/*.js` script**: no
-test asserts that every file in `site/public/` has a matching
-`fs.copyFileSync` line in `site/build.ts` (the override-precedence
-mechanism, spec item 18a, copies each script by explicit name — not a
-directory copy). filter.js shipped with a real 404 on the first build
-attempt this session because of exactly this — caught only by a real
-browser network-tab check, not by the unit test suite (589 tests all
-green with the bug still present). A small test enumerating `fs.readdir('
-site/public')` against the set of names `site/build.ts` actually copies
-would catch this class of mistake mechanically next time.
+**The `site/public/*.js` copy-coverage gap — fixed, see "Just shipped" above.**
 
 Also two pre-existing repo-hygiene items surfaced but not resolved this
 session, worth a look next time: a local `.gemini/settings.json` sits
