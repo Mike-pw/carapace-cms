@@ -81,6 +81,24 @@ async function runShare(el) {
   }
 }
 
+/**
+ * next/previous (2026-07-29) — the "sequential advance" half of a
+ * carousel: target must be a select-group (its own select-option
+ * children are the slides). Finds the currently-active option, moves one
+ * step in `direction` (wrapping at either end so "next" past the last
+ * slide returns to the first), and dispatches a real click on it —
+ * reusing select-group.js's own click handler entirely rather than
+ * duplicating its selection logic here.
+ */
+function runAdvance(target, direction) {
+  if (!target || target.tagName !== 'SELECT-GROUP') return;
+  const options = [...target.children].filter((el) => el.tagName === 'SELECT-OPTION');
+  if (options.length === 0) return;
+  const activeIndex = options.findIndex((o) => o.classList.contains('is-active'));
+  const nextIndex = (((activeIndex === -1 ? 0 : activeIndex) + direction) % options.length + options.length) % options.length;
+  options[nextIndex].click();
+}
+
 function setUpToggle(el) {
   const targetRef = el.getAttribute('target');
   const target = targetRef ? document.querySelector(targetRef) : null;
@@ -93,7 +111,11 @@ function setUpToggle(el) {
         ? 'print'
         : el.hasAttribute('scroll')
           ? 'scroll'
-          : null;
+          : el.hasAttribute('next')
+            ? 'next'
+            : el.hasAttribute('previous')
+              ? 'previous'
+              : null;
 
   el.setAttribute('role', 'button');
   el.tabIndex = 0;
@@ -109,6 +131,8 @@ function setUpToggle(el) {
     if (action === 'share') return void runShare(el);
     if (action === 'print') return void window.print();
     if (action === 'scroll') return void runScroll(target);
+    if (action === 'next') return void runAdvance(target, 1);
+    if (action === 'previous') return void runAdvance(target, -1);
 
     const next = !el.classList.contains('is-active');
     setToggleState(el, target, next);

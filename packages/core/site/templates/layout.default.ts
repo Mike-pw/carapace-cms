@@ -100,6 +100,37 @@ ${opts.ogImageUrl ? `<meta name="twitter:image" content="${escapeHtml(opts.ogIma
   // DOM decoration of whatever <pre> elements are already on the page —
   // so it loads unconditionally, including on the Preview Worker.
   const codeCopyScript = `<script type="module" src="${assetBase}/code-copy.js"></script>`;
+  // Same unconditional-load reasoning as code-copy.js: no Pagefind/CORS
+  // dependency, just IntersectionObserver against whatever [reveal]
+  // elements are already on the page.
+  const revealScript = `<script type="module" src="${assetBase}/reveal.js"></script>`;
+  // Same unconditional-load reasoning as reveal.js/code-copy.js — queries
+  // the page once for its own reserved tag and does nothing if none
+  // present. Real module imports resolve their own dependencies
+  // (counter.js/reveal.js -> in-view.js) automatically, no separate
+  // wiring needed here.
+  const counterScript = `<script type="module" src="${assetBase}/counter.js"></script>`;
+  const toggleScript = `<script type="module" src="${assetBase}/toggle.js"></script>`;
+  const selectGroupScript = `<script type="module" src="${assetBase}/select-group.js"></script>`;
+  // Dogfoods the toggle primitive (2026-07-27) rather than duplicating
+  // its own scroll-to-top click handler — real site chrome (like
+  // search/header), not MCP-authored content, but toggle.js doesn't care
+  // where a <toggle> tag came from, and reusing it here is the real proof
+  // it composes cleanly outside content too. Starts hidden; back-to-top.js
+  // only handles revealing it once the header scrolls out of view
+  // (in-view.js's inView(), observing .site-header itself — no extra
+  // sentinel markup needed) — the click-to-scroll behavior is toggle.js's.
+  const backToTopMarkup = '<toggle scroll id="back-to-top" class="back-to-top" aria-label="Back to top" hidden>↑</toggle>';
+  const backToTopScript = `<script type="module" src="${assetBase}/back-to-top.js"></script>`;
+  // No-ops on any page without a .docs-toc (every page except docs) —
+  // same "load unconditionally, do nothing if nothing to do" posture as
+  // code-copy.js.
+  const scrollspyScript = `<script type="module" src="${assetBase}/scrollspy.js"></script>`;
+  // Same unconditional-load reasoning as every other JS-behavior primitive
+  // here — queries for its own reserved tag/attribute and no-ops if none
+  // present.
+  const marqueeScript = `<script type="module" src="${assetBase}/marquee.js"></script>`;
+  const imageCompareScript = `<script type="module" src="${assetBase}/image-compare.js"></script>`;
 
   return `<!doctype html>
 <html lang="en">
@@ -128,8 +159,17 @@ ${searchMarkup}
 ${ctaMarkup}
 </header>
 ${body}
+${backToTopMarkup}
 ${searchScript}
 ${codeCopyScript}
+${revealScript}
+${counterScript}
+${toggleScript}
+${selectGroupScript}
+${backToTopScript}
+${scrollspyScript}
+${marqueeScript}
+${imageCompareScript}
 </body>
 </html>
 `;

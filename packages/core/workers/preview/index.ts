@@ -36,6 +36,14 @@ import type { renderDocsPage as RenderDocsPage } from '../../site/templates/docs
  * regex-based transform (no jsdom) is the same shape of fix a
  * Worker-compatible image path would eventually need too.
  *
+ * Same class of gap again for contact-form (ROADMAP.md, 2026-07-29):
+ * site/contact-form.ts::processContactForm also needs jsdom. A previewed
+ * draft renders a raw, un-transformed `<contact-form>` element — inert
+ * and invisible, not a broken or non-functional form (a reviewer sees
+ * nothing where the form will be, not something that looks live but
+ * silently fails) — until the real build runs. Not new scope; the same
+ * already-accepted gap this file's own video-embed note describes.
+ *
  * Reads content via the GitHub App's own installation token (minted
  * fresh per request via lib/github-app-auth.ts), not a separate static
  * GITHUB_TOKEN PAT — spec item 19, 2026-07-23, same simplification as

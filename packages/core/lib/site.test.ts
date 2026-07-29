@@ -17,6 +17,8 @@ describe('assertValidSiteUpdate', () => {
         sameAs: ['https://github.com/example'],
         ogImage: 'https://carapace-cms.com/og.png',
         aiCrawlerAllowlist: ['GPTBot'],
+        web3formsAccessKey: 'abc123-a-real-looking-key',
+        turnstileSiteKey: '0x4AAAAAAA-a-real-looking-site-key',
       }),
     );
   });
@@ -56,6 +58,21 @@ describe('assertValidSiteUpdate', () => {
   it('rejects a non-array aiCrawlerAllowlist, or a non-string entry within it', () => {
     assert.throws(() => assertValidSiteUpdate({ aiCrawlerAllowlist: 'GPTBot' }), ContentValidationError);
     assert.throws(() => assertValidSiteUpdate({ aiCrawlerAllowlist: [123] }), ContentValidationError);
+  });
+
+  it('rejects an empty web3formsAccessKey', () => {
+    assert.throws(() => assertValidSiteUpdate({ web3formsAccessKey: '' }), ContentValidationError);
+    assert.throws(() => assertValidSiteUpdate({ web3formsAccessKey: '   ' }), ContentValidationError);
+  });
+
+  it('rejects a non-string web3formsAccessKey', () => {
+    assert.throws(() => assertValidSiteUpdate({ web3formsAccessKey: 123 }), ContentValidationError);
+  });
+
+  it('rejects an empty or non-string turnstileSiteKey', () => {
+    assert.throws(() => assertValidSiteUpdate({ turnstileSiteKey: '' }), ContentValidationError);
+    assert.throws(() => assertValidSiteUpdate({ turnstileSiteKey: '   ' }), ContentValidationError);
+    assert.throws(() => assertValidSiteUpdate({ turnstileSiteKey: 123 }), ContentValidationError);
   });
 
   it('rejects a non-object update', () => {

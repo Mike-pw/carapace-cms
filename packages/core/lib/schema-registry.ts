@@ -145,7 +145,16 @@ export interface CollectionDescription {
   collectionsShape?: { collections: { name: string; displayName: string }[] };
   /** site single only — every field optional and empty by default (no universal default makes sense for site identity); read_site returns the live, currently-stored value, still falling back to env-sourced config for anything never overridden. */
   /** ogImage here is an absolute URL, unlike entry-level seoMetadata.ogImage's bare filename — no per-entry directory exists for this single's own upload. */
-  siteShape?: { siteName?: string; siteUrl?: string; description?: string; sameAs?: string[]; ogImage?: string; aiCrawlerAllowlist?: string[] };
+  siteShape?: {
+    siteName?: string;
+    siteUrl?: string;
+    description?: string;
+    sameAs?: string[];
+    ogImage?: string;
+    aiCrawlerAllowlist?: string[];
+    web3formsAccessKey?: string;
+    turnstileSiteKey?: string;
+  };
   /** permissions single only (remote MCP server) — the built-in role names (writer/editor/designer/dev); their real tool lists are computed from the live tool registry (workers/mcp-remote/tools.ts::builtinPermissionSets), not knowable from this pure module, so read_permissions is the source of truth for what each currently grants. */
   permissionsShape?: { builtinRoles: string[] };
   /** taxonomies single only — empty by default (no built-in taxonomies; category/tags stay their own hardcoded mechanisms). describe_taxonomies (a separate tool, not this one) is the real discoverability surface — it also shows live values-in-use per registered taxonomy, which this static shape can't. */

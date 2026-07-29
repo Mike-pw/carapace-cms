@@ -8,7 +8,7 @@ describe('describeComponents', () => {
     assert.deepEqual(
       Object.keys(components).sort(),
       [
-        'card', 'carousel', 'column', 'counter', 'image-compare', 'marquee-strip', 'section',
+        'card', 'carousel', 'column', 'contact-form', 'counter', 'form-field', 'image-compare', 'marquee-strip', 'section',
         'select-group', 'select-option', 'stack', 'toggle', 'video-embed', 'wrap',
       ],
     );
@@ -44,19 +44,20 @@ describe('describeComponents', () => {
     assert.equal(carousel.attributes.find((a) => a.name === 'hidden'), undefined);
   });
 
-  it('toggle: target/remember/open/copy/share/print/scroll are all optional', () => {
+  it('toggle: target/remember/open/copy/share/print/scroll/next/previous are all optional', () => {
     const { toggle } = describeComponents();
-    for (const name of ['target', 'remember', 'open', 'copy', 'share', 'print', 'scroll']) {
+    for (const name of ['target', 'remember', 'open', 'copy', 'share', 'print', 'scroll', 'next', 'previous']) {
       assert.equal(toggle.attributes.find((a) => a.name === name)?.required, false);
     }
   });
 
-  it('select-group takes only remember; select-option takes target/open, both optional', () => {
+  it('select-group takes remember/id/autoplay/interval, all optional; select-option takes target/open, both optional', () => {
     const { 'select-group': selectGroup, 'select-option': selectOption } = describeComponents();
     assert.deepEqual(
       selectGroup.attributes.map((a) => a.name),
-      ['remember'],
+      ['remember', 'id', 'autoplay', 'interval'],
     );
+    for (const a of selectGroup.attributes) assert.equal(a.required, false);
     assert.deepEqual(
       selectOption.attributes.map((a) => a.name),
       ['target', 'open'],

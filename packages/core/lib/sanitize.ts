@@ -135,6 +135,21 @@ export const ALLOWED_TAGS = [
   // drag/keyboard divider on top of that already-optimized markup.
   'marquee-strip',
   'image-compare',
+  // A real new primitive (ROADMAP.md Near-term, scoped 2026-07-29) — the
+  // one case in this batch that genuinely doesn't decompose into
+  // toggle/select-group/counter/reveal, same category as video-embed/
+  // image-compare. `<form>`/`<input>`/`<select>`/`<textarea>` stay
+  // permanently rejected (no backend, no API layer, nothing to submit
+  // to) — this doesn't loosen that. Instead it's video-embed's exact
+  // shape: an inert enumerated tag the sanitizer allows, expanded into a
+  // real `<form>` with real, standard form controls at build time
+  // (site/contact-form.ts), POSTing to Web3Forms — a vetted *external*
+  // service, so the static-output rule stays intact and there's still no
+  // Carapace-side API layer. `contact-form` is the container; each
+  // `form-field` child describes one field from a closed vocabulary
+  // (type/name/required/options/value below) rather than raw markup.
+  'contact-form',
+  'form-field',
 ] as const;
 
 export const ALLOWED_ATTR = [
@@ -142,7 +157,40 @@ export const ALLOWED_ATTR = [
   'direction', 'gap', 'width', 'open', 'reveal', 'target', 'from', 'speed',
   'format', 'loop', 'autoplay', 'hidden', 'remember', 'copy', 'share', 'print', 'scroll',
   'pause-on-hover', 'before-src', 'before-alt', 'after-src', 'after-alt',
+  'type', 'name', 'required', 'options', 'value',
+  // Carousel next/prev advance (ROADMAP.md Near-term, scoped 2026-07-29)
+  // — confirmed NOT a new primitive: two more mutually-exclusive toggle
+  // click actions (joining copy/share/print/scroll) that, when toggle's
+  // existing `target` points at a select-group, advance its selection by
+  // one instead of toggling boolean state. `interval` is select-group's
+  // own optional autoplay timing preset, same shape as counter's speed —
+  // see ALLOWED_SELECT_GROUP_INTERVALS below.
+  'next', 'previous', 'interval',
 ] as const;
+
+// select-group's own optional autoplay interval — a style/timing choice
+// (same "enumerated preset, not a raw value" rule as counter's speed and
+// marquee-strip's speed), not meaningful without the `autoplay` attribute
+// (already allowed, shared with counter) also being present.
+export const ALLOWED_SELECT_GROUP_INTERVALS = ['slow', 'normal', 'fast'] as const;
+
+// form-field's type vocabulary — the whole reason contact-form doesn't
+// need raw <input>/<select>/<textarea>: a closed set covering the real
+// shapes a contact form needs (a plain line, an email address, a longer
+// message, a closed choice, an author-set value the visitor never sees),
+// not an open door to arbitrary input types (color/range/date/etc. have
+// no real use case named for this component yet — a deliberate, reviewed
+// addition here if one shows up, same growth model as every other
+// enumerated set in this file).
+export const ALLOWED_FORM_FIELD_TYPES = ['text', 'email', 'textarea', 'select', 'hidden'] as const;
+
+// form-field's name — becomes the real <input>/<select>/<textarea> name
+// attribute Web3Forms reads server-side, so it needs to be a safe,
+// predictable identifier, not arbitrary text. Lowercase-start, same
+// "safe short identifier" posture as ELEMENT_ID_PATTERN, but underscores
+// too (Web3Forms' own convention for multi-word field names, e.g.
+// "from_name" — the name that actually gets sent, not a cosmetic choice).
+export const FORM_FIELD_NAME_PATTERN = /^[a-z][a-z0-9_-]{0,63}$/;
 
 // marquee-strip's speed prop — a style/timing choice like counter's own
 // speed, so it's an enumerated preset rather than a raw px/sec value an
@@ -321,6 +369,26 @@ function isValidImageCompare(attribs: Record<string, string>): boolean {
   );
 }
 
+// A form-field is meaningful only with a real type and a real name — same
+// "no valid partial form" shape as video-embed/image-compare, so an
+// invalid one drops the whole field via exclusiveFilter below rather than
+// rendering a half-broken input. select additionally needs at least one
+// real option (a <select> with none is meaningless); hidden additionally
+// needs a real value (it has no visible label to give it meaning
+// otherwise — see site/contact-form.ts, which is the only place `value`
+// is actually read).
+function isValidFormField(attribs: Record<string, string>): boolean {
+  const type = attribs.type;
+  if (!(ALLOWED_FORM_FIELD_TYPES as readonly string[]).includes(type)) return false;
+  if (!attribs.name || !FORM_FIELD_NAME_PATTERN.test(attribs.name)) return false;
+  if (type === 'select') {
+    const options = (attribs.options ?? '').split(',').map((o) => o.trim()).filter(Boolean);
+    if (options.length === 0) return false;
+  }
+  if (type === 'hidden' && !attribs.value?.trim()) return false;
+  return true;
+}
+
 // The first purpose-built growth step named in the spec (§5.2): `class` is
 // allowed, but only on code/pre, and only from an enumerated set of known
 // values — never a free-form class attribute. A free-form class would let a
@@ -428,11 +496,31 @@ const allowedAttributes: Record<string, AllowedAttribute[]> = {
   // page top when no target is set — e.g. `<toggle scroll>Back to
   // top</toggle>` composes a scroll-to-top control as ordinary content,
   // the same primitive a "scroll to this section" link uses with a target.
-  toggle: ['target', 'remember', 'open', 'copy', 'share', 'print', 'scroll'],
-  'select-group': ['remember'],
+  // next/previous (2026-07-29, ROADMAP.md Near-term) — join
+  // copy/share/print/scroll as click actions that reuse this same
+  // mechanism rather than becoming their own tags. When target points at
+  // a select-group, next/previous advance its selection by one instead
+  // of toggling boolean state (toggle.js's own runAdvance) — the
+  // "sequential advance" half of a carousel, on top of select-group's
+  // pre-existing "one-of-N-panels-visible" half.
+  toggle: ['target', 'remember', 'open', 'copy', 'share', 'print', 'scroll', 'next', 'previous'],
+  // autoplay (shared with counter)/interval (2026-07-29) — an optional
+  // auto-advancing slideshow, same enumerated-preset shape as counter's
+  // own autoplay/speed. Meaningless without autoplay present; interval
+  // alone with no autoplay is simply inert, same posture as `open` being
+  // unused when a toggle has a target. id (2026-07-29) — a real,
+  // previously-missing gap the carousel-advance feature surfaced: the
+  // 2026-07-27 batch added id to stack/wrap/card/column/section (making
+  // each a valid toggle/select-option target) but not to select-group
+  // itself, since nothing needed to target a select-group at the time —
+  // a toggle's next/previous now does exactly that.
+  'select-group': ['remember', 'autoplay', 'interval', 'id'],
   'select-option': ['target', 'open'],
   'marquee-strip': ['speed', 'direction', 'pause-on-hover'],
   'image-compare': ['before-src', 'before-alt', 'after-src', 'after-alt'],
+  // contact-form itself carries no attributes of its own — same posture
+  // as figure/figcaption/aside, nothing to configure beyond its children.
+  'form-field': ['type', 'name', 'required', 'options', 'value'],
 };
 
 const allowedClasses: Record<string, string[]> = {
@@ -478,7 +566,8 @@ const SANITIZE_OPTIONS: IOptions = {
   exclusiveFilter: (frame) =>
     (frame.tag === 'video-embed' && !isValidVideoEmbed(frame.attribs)) ||
     (frame.tag === 'counter' && !isValidCounter(frame.attribs)) ||
-    (frame.tag === 'image-compare' && !isValidImageCompare(frame.attribs)),
+    (frame.tag === 'image-compare' && !isValidImageCompare(frame.attribs)) ||
+    (frame.tag === 'form-field' && !isValidFormField(frame.attribs)),
   // Only http(s); relative/schemeless URLs (no "scheme:" prefix at all)
   // aren't scheme-restricted in the first place, so they pass through
   // without needing a separate allowance. Blocks javascript:, data:,
@@ -558,7 +647,14 @@ const SANITIZE_OPTIONS: IOptions = {
       tagName,
       attribs: stripInvalidPattern(stripInvalidPattern(attribs, 'target', TARGET_REF_PATTERN), 'remember', REMEMBER_KEY_PATTERN),
     }),
-    'select-group': (tagName, attribs) => ({ tagName, attribs: stripInvalidPattern(attribs, 'remember', REMEMBER_KEY_PATTERN) }),
+    'select-group': (tagName, attribs) => ({
+      tagName,
+      attribs: stripInvalidPattern(
+        stripInvalidPattern(stripInvalidValue(attribs, 'interval', ALLOWED_SELECT_GROUP_INTERVALS), 'remember', REMEMBER_KEY_PATTERN),
+        'id',
+        ELEMENT_ID_PATTERN,
+      ),
+    }),
     'select-option': (tagName, attribs) => ({ tagName, attribs: stripInvalidPattern(attribs, 'target', TARGET_REF_PATTERN) }),
     'marquee-strip': (tagName, attribs) => ({
       tagName,

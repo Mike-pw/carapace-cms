@@ -34,6 +34,33 @@ export interface SiteConfig {
   ogImage?: string;
   /** User-agent substrings allowed past the AI-crawler block in robots.txt. Overrides the code-level default in site/config.ts when set — see that file for why this stayed code-level until now. */
   aiCrawlerAllowlist?: string[];
+  /**
+   * contact-form's backend (ROADMAP.md Near-term, scoped 2026-07-29) — a
+   * Web3Forms access key, sitewide rather than authored per-post, same
+   * treatment siteName/siteUrl already get. Web3Forms access keys are
+   * designed to be public/client-side (their anti-abuse runs server-side
+   * on their end), so baking this into static output at build time (see
+   * site/contact-form.ts) is the intended usage, not a secret-handling
+   * problem — no different from siteUrl living in the same file.
+   * Designer-tier editable (read_site/edit_site's existing tier), not a
+   * new permission concern.
+   */
+  web3formsAccessKey?: string;
+  /**
+   * Optional, opt-in Cloudflare Turnstile protection for every
+   * contact-form on the site, on top of the always-on honeypot — the
+   * public site key (safe to embed client-side; the *secret* key that
+   * actually verifies a solve is configured directly in the Web3Forms
+   * dashboard, never stored here or anywhere in this repo). Deliberately
+   * not the default: Turnstile is only a Web3Forms Pro-tier feature
+   * (requires a paid Web3Forms plan), so building it in unconditionally
+   * would force every adopter onto a paid plan just to get a contact
+   * form working — an explicit site-owner opt-in, 2026-07-29, after
+   * confirming Web3Forms itself (not Carapace) verifies the token
+   * server-side, so this stays fully static — no Worker in the visitor
+   * path, no change to the "no per-request compute" rule.
+   */
+  turnstileSiteKey?: string;
 }
 
 /** No universal default makes sense for site identity the way DEFAULT_NAV's placeholder links do — every field genuinely has no value until an adopter (or their env vars) provides one. */
@@ -59,11 +86,12 @@ export function assertValidSiteUpdate(update: unknown): asserts update is Partia
   if (typeof update !== 'object' || update === null || Array.isArray(update)) {
     throw new ContentValidationError('Site update must be an object');
   }
-  const { siteName, siteUrl, description, sameAs, ogImage, aiCrawlerAllowlist, ...rest } = update as Record<string, unknown>;
+  const { siteName, siteUrl, description, sameAs, ogImage, aiCrawlerAllowlist, web3formsAccessKey, turnstileSiteKey, ...rest } =
+    update as Record<string, unknown>;
   const unknown = Object.keys(rest);
   if (unknown.length > 0) {
     throw new ContentValidationError(
-      `Unknown site field(s): ${unknown.join(', ')} — only siteName/siteUrl/description/sameAs/ogImage/aiCrawlerAllowlist exist`,
+      `Unknown site field(s): ${unknown.join(', ')} — only siteName/siteUrl/description/sameAs/ogImage/aiCrawlerAllowlist/web3formsAccessKey/turnstileSiteKey exist`,
     );
   }
   if (siteName !== undefined && (typeof siteName !== 'string' || siteName.trim().length === 0)) {
@@ -82,6 +110,12 @@ export function assertValidSiteUpdate(update: unknown): asserts update is Partia
     if (!Array.isArray(aiCrawlerAllowlist) || aiCrawlerAllowlist.some((v) => typeof v !== 'string')) {
       throw new ContentValidationError('aiCrawlerAllowlist must be an array of strings');
     }
+  }
+  if (web3formsAccessKey !== undefined && (typeof web3formsAccessKey !== 'string' || web3formsAccessKey.trim().length === 0)) {
+    throw new ContentValidationError('web3formsAccessKey must be a non-empty string');
+  }
+  if (turnstileSiteKey !== undefined && (typeof turnstileSiteKey !== 'string' || turnstileSiteKey.trim().length === 0)) {
+    throw new ContentValidationError('turnstileSiteKey must be a non-empty string');
   }
 }
 

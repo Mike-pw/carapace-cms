@@ -299,7 +299,7 @@ export const toolDefs: ToolDef[] = [
   {
     name: 'read_site',
     description:
-      "Read the site's global identity — siteName/siteUrl/description, social profile URLs (\"sameAs\", used in structured data), a sitewide default OG image, and the AI-crawler allowlist. Any field not explicitly set here still falls back to this deployment's own env-var configuration — read_site only shows what's been overridden through content.",
+      "Read the site's global identity — siteName/siteUrl/description, social profile URLs (\"sameAs\", used in structured data), a sitewide default OG image, the AI-crawler allowlist, and the contact-form Web3Forms access key. Any field not explicitly set here still falls back to this deployment's own env-var configuration — read_site only shows what's been overridden through content.",
     handler: async () => {
       try {
         return ok(contentOps.readSite());
@@ -320,10 +320,14 @@ export const toolDefs: ToolDef[] = [
       sameAs: z.array(z.string()).optional().describe('Social profile URLs (https://), e.g. ["https://github.com/...", "https://twitter.com/..."] — surfaced in Organization structured data.'),
       ogImage: z.string().optional().describe('Absolute https:// URL of an already-hosted image — the sitewide OG image fallback. Unlike entry-level seoMetadata.ogImage, there\'s no per-entry directory a single\'s image can attach to via add_image_url/add_image_data.'),
       aiCrawlerAllowlist: z.array(z.string()).optional().describe('User-agent substrings allowed past the AI-crawler block in robots.txt.'),
+      web3formsAccessKey: z.string().optional().describe('Web3Forms access key backing every contact-form on the site — get one free at web3forms.com. Designed to be public/baked into static output, not a secret to keep out of content.'),
+      turnstileSiteKey: z.string().optional().describe('Optional Cloudflare Turnstile public site key — adds real bot-verification to every contact-form on top of the always-on honeypot. Requires a paid Web3Forms plan (Turnstile is a Web3Forms Pro feature) with turnstile chosen as the captcha provider there; the secret key is configured in the Web3Forms dashboard, never here. Omit to stay on the free honeypot-only default.'),
     },
-    handler: async ({ siteName, siteUrl, description, sameAs, ogImage, aiCrawlerAllowlist }, extra) => {
+    handler: async ({ siteName, siteUrl, description, sameAs, ogImage, aiCrawlerAllowlist, web3formsAccessKey, turnstileSiteKey }, extra) => {
       try {
-        await withLock(() => contentOps.writeSite({ siteName, siteUrl, description, sameAs, ogImage, aiCrawlerAllowlist }, authorFrom(extra)));
+        await withLock(() =>
+          contentOps.writeSite({ siteName, siteUrl, description, sameAs, ogImage, aiCrawlerAllowlist, web3formsAccessKey, turnstileSiteKey }, authorFrom(extra)),
+        );
         return ok({ edited: 'site', site: contentOps.readSite() });
       } catch (e) {
         return toolError(e);

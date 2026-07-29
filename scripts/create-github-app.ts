@@ -85,9 +85,10 @@ const PORT = Number(process.env.PORT) || 4000;
 // own comment) — correct for any adopter automatically, not just Carapace's
 // own setup. Deliberately overridable, not replaced, by GITHUB_APP_TARGET_REPO
 // (not GITHUB_SPIKE_REPO — that one's still live in .env.local from the
-// original disposable-repo validation run and is still read by
-// scripts/spike-github-api.ts and the *.realtest.ts files; reusing it here
-// would have silently pointed a "real" run at the spike repo again).
+// original disposable-repo validation run (scripts/spike-github-api.ts,
+// since deleted — its findings are recorded in carapace-spec.md §12) and
+// is still read by the *.realtest.ts files; reusing it here would have
+// silently pointed a "real" run at the spike repo again).
 const TARGET_REPO = process.env.GITHUB_APP_TARGET_REPO ?? targetRepoFromWranglerToml();
 const APP_REPO = originOwnerRepo();
 const STATE = crypto.randomBytes(16).toString('hex');

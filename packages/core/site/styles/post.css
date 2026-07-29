@@ -9,18 +9,6 @@
     font-size: 2rem;
   }
 
-  /* site/embeds.ts generates this at build time from a <video-embed>
-     element — a raw <iframe> has no intrinsic responsive sizing on its
-     own, aspect-ratio is the modern, no-wrapper-div way to keep it at
-     16:9 across any container width. */
-  iframe.video-embed {
-    display: block;
-    width: 100%;
-    aspect-ratio: 16 / 9;
-    border: 0;
-    border-radius: 0.25rem;
-  }
-
   /* Excludes button-classed links for the same specificity reason as
      header.css's identical exclusion — a content author's
      <a class="button-primary"> needs its own color to win over this

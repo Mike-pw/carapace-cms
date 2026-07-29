@@ -59,6 +59,51 @@ function findInitialOption(options, rememberKey) {
   return options.find((o) => o.hasAttribute('open')) ?? options[0];
 }
 
+// Optional autoplay (2026-07-29, carousel next/prev advance batch) — a
+// self-advancing slideshow, opt-in via the autoplay attribute (interval
+// picks the timing preset). WCAG 2.2.2-conscious without a dedicated
+// pause button (unlike marquee-strip's *continuous* motion, this is
+// discrete, infrequent state change): pauses on hover/focus like any
+// carousel visitors already expect, respects prefers-reduced-motion by
+// never starting at all, and stops permanently — not just pausing — the
+// moment a visitor genuinely interacts with an option (real pointer/
+// keyboard input, not a synthetic .click() from toggle.js's own
+// next/previous or from this same timer), so autoplay never fights a
+// visitor who has taken control.
+const AUTOPLAY_INTERVAL_MS = { slow: 6000, normal: 4000, fast: 2000 };
+
+function setUpAutoplay(group, options) {
+  if (!group.hasAttribute('autoplay') || options.length < 2) return;
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+  const intervalMs = AUTOPLAY_INTERVAL_MS[group.getAttribute('interval')] ?? AUTOPLAY_INTERVAL_MS.normal;
+  let timer = null;
+
+  function tick() {
+    const activeIndex = options.findIndex((o) => o.classList.contains('is-active'));
+    const nextIndex = ((activeIndex === -1 ? 0 : activeIndex) + 1) % options.length;
+    options[nextIndex].click();
+  }
+  function start() {
+    if (!timer) timer = setInterval(tick, intervalMs);
+  }
+  function stop() {
+    clearInterval(timer);
+    timer = null;
+  }
+
+  start();
+  group.addEventListener('mouseenter', stop);
+  group.addEventListener('mouseleave', start);
+  group.addEventListener('focusin', stop);
+  group.addEventListener('focusout', start);
+  // pointerdown/keydown (not click) — real physical input, unlike the
+  // synthetic .click() this same tick() (and toggle.js's next/previous)
+  // dispatch, so autoplay's own advance never immediately stops itself.
+  group.addEventListener('pointerdown', stop, { once: true });
+  group.addEventListener('keydown', stop, { once: true });
+}
+
 function setUpSelectGroup(group) {
   const options = [...group.children].filter((el) => el.tagName === 'SELECT-OPTION');
   if (options.length === 0) return;
@@ -80,6 +125,7 @@ function setUpSelectGroup(group) {
   }
 
   selectOption(group, options, findInitialOption(options, rememberKey), null);
+  setUpAutoplay(group, options);
 }
 
 document.querySelectorAll('select-group').forEach(setUpSelectGroup);

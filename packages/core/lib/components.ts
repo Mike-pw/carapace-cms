@@ -11,6 +11,8 @@ import {
   ALLOWED_COUNTER_FORMATS,
   ALLOWED_MARQUEE_SPEEDS,
   ALLOWED_MARQUEE_DIRECTIONS,
+  ALLOWED_FORM_FIELD_TYPES,
+  ALLOWED_SELECT_GROUP_INTERVALS,
 } from './sanitize.ts';
 
 /** Shared by toggle/select-option — the same target/remember grammar, described once. */
@@ -113,6 +115,15 @@ const HIDDEN_ATTR = {
  * site/image-compare.ts's own comment for why that's a build-time
  * transform (video-embed's shape) rather than pure runtime JS (counter/
  * toggle's shape).
+ *
+ * contact-form (ROADMAP.md Near-term, scoped 2026-07-29) is a real new
+ * primitive too — forms sat outside the spec entirely until now, since
+ * `<form>`/`<input>` stay permanently rejected (no backend, no API
+ * layer). contact-form/form-field expand into a real, standard form at
+ * build time (video-embed's shape, site/contact-form.ts) that POSTs to
+ * Web3Forms, a vetted external service — the one exception to "content
+ * never targets a raw <input>", handled the same way video-embed is the
+ * one exception to "content never gets a raw <iframe>".
  */
 export interface ComponentDescription {
   tag: string;
@@ -207,7 +218,7 @@ export function describeComponents(): Record<string, ComponentDescription> {
     toggle: {
       tag: 'toggle',
       description:
-        'A general boolean state control — text content becomes its label. On its own, clicking flips its own pressed/active state (e.g. a like button). With target, clicking also shows/hides that linked element (e.g. a "read more" expand, a lightbox, a dismissible banner) — this is how Tabs/Lightbox/drawers get built here, not as their own components. copy/share/print/scroll switch the click to that action instead (copies target\'s or its own text, opens the native share sheet, calls print, or smooth-scrolls to target or the page top) — at most one of copy/share/print/scroll on a given toggle.',
+        'A general boolean state control — text content becomes its label. On its own, clicking flips its own pressed/active state (e.g. a like button). With target, clicking also shows/hides that linked element (e.g. a "read more" expand, a lightbox, a dismissible banner) — this is how Tabs/Lightbox/drawers get built here, not as their own components. copy/share/print/scroll/next/previous switch the click to that action instead — at most one of copy/share/print/scroll/next/previous on a given toggle. next/previous are how a carousel gets sequential prev/next buttons: point target at a select-group and clicking advances its selection by one instead of toggling boolean state.',
       attributes: [
         TARGET_LINK_ATTR,
         REMEMBER_ATTR,
@@ -216,14 +227,22 @@ export function describeComponents(): Record<string, ComponentDescription> {
         { name: 'share', required: false, description: "Boolean attribute (presence = true). Clicking opens the visitor's native share sheet (page URL/title, plus this toggle's own text) where supported, otherwise copies the page URL." },
         { name: 'print', required: false, description: 'Boolean attribute (presence = true). Clicking opens the browser\'s print dialog for the current page.' },
         { name: 'scroll', required: false, description: 'Boolean attribute (presence = true). Clicking smooth-scrolls target into view, or to the page top when target is omitted — a real, composable "back to top" or "jump to section" control, e.g. <toggle scroll>Back to top</toggle>.' },
+        { name: 'next', required: false, description: 'Boolean attribute (presence = true). Clicking advances target (must be a select-group) to the next option, wrapping around at the end — a carousel/slideshow "next" button.' },
+        { name: 'previous', required: false, description: 'Boolean attribute (presence = true). Clicking moves target (must be a select-group) to the previous option, wrapping around at the start — a carousel/slideshow "previous" button.' },
       ],
-      example: '<toggle target="#pricing-detail">See what\'s included</toggle>',
+      example:
+        '<select-group id="hero-slides" remember="hero-slide"><select-option open>Slide 1</select-option><select-option>Slide 2</select-option></select-group><toggle target="#hero-slides" previous>Prev</toggle><toggle target="#hero-slides" next>Next</toggle>',
     },
     'select-group': {
       tag: 'select-group',
       description:
-        'A one-of-many state control — a group of select-option children, exactly one active at a time (clicking one deactivates the others). With target on its options, this becomes Tabs, a segmented control, or filter pills, depending only on how the targets are arranged/styled — not a different component per use case.',
-      attributes: [REMEMBER_ATTR],
+        'A one-of-many state control — a group of select-option children, exactly one active at a time (clicking one deactivates the others). With target on its options, this becomes Tabs, a segmented control, or filter pills, depending only on how the targets are arranged/styled — not a different component per use case. Give it an id and a toggle elsewhere can target it with next/previous for a carousel\'s prev/next buttons, or set autoplay for a self-advancing slideshow.',
+      attributes: [
+        REMEMBER_ATTR,
+        ID_ATTR,
+        { name: 'autoplay', required: false, description: 'Boolean attribute (presence = true). Advances to the next option automatically on a timer. Pauses on hover/focus, and stops permanently once a visitor interacts with an option directly — never fights a visitor who has taken control. Respects prefers-reduced-motion (does not autoplay at all).' },
+        { name: 'interval', required: false, description: `One of: ${ALLOWED_SELECT_GROUP_INTERVALS.join(', ')}. Defaults to normal. Only meaningful with autoplay present.` },
+      ],
       example:
         '<select-group remember="pricing-period"><select-option target="#monthly" open>Monthly</select-option><select-option target="#yearly">Yearly</select-option></select-group><card id="monthly">$10/mo</card><card id="yearly" hidden>$8/mo, billed yearly</card>',
     },
@@ -259,6 +278,27 @@ export function describeComponents(): Record<string, ComponentDescription> {
       ],
       example:
         '<image-compare before-src="room-before.jpg" before-alt="Living room before renovation" after-src="room-after.jpg" after-alt="Living room after renovation"></image-compare>',
+    },
+    'contact-form': {
+      tag: 'contact-form',
+      description:
+        'A real, working contact form — wrap form-field children in this. Submits to Web3Forms (a vetted external service; the site singleton\'s web3formsAccessKey must be set via edit_site first, or the form is dropped at build time). The baseline form works via a real POST even before its enhancement script has run (Web3Forms\' own thank-you page); that script then upgrades it to an inline success/error message with no page navigation. A honeypot spam field is always added automatically — no attribute for it. An optional site-wide Turnstile challenge (site singleton\'s turnstileSiteKey, requires a paid Web3Forms plan) adds real bot-verification on top. More than one contact-form per page is fine.',
+      attributes: [],
+      example:
+        '<contact-form><form-field type="text" name="name" required>Your name</form-field><form-field type="email" name="email" required>Your email</form-field><form-field type="select" name="topic" options="Sales, Support, General">Topic</form-field><form-field type="textarea" name="message" required>Message</form-field><form-field type="hidden" name="source" value="pricing-page"></form-field></contact-form>',
+    },
+    'form-field': {
+      tag: 'form-field',
+      description:
+        'One field within a contact-form — must be a direct child of one. Text content becomes its visible label (ignored for type="hidden", which has no visible label).',
+      attributes: [
+        { name: 'type', required: true, description: `One of: ${ALLOWED_FORM_FIELD_TYPES.join(', ')}.` },
+        { name: 'name', required: true, description: 'A short, lowercase identifier (letters/digits/underscore/hyphen, starting with a letter) — the field name Web3Forms receives, e.g. "email" or "from_name".' },
+        { name: 'required', required: false, description: 'Boolean attribute (presence = true). Not meaningful on type="hidden".' },
+        { name: 'options', required: false, description: 'Comma-separated list of choices, e.g. "Sales, Support, General" — required when type="select" (dropped at build time without one), ignored otherwise.' },
+        { name: 'value', required: false, description: 'A fixed, author-set value the visitor never sees — required when type="hidden" (e.g. tagging which page a submission came from, a fixed subject line; dropped at build time without one), ignored otherwise.' },
+      ],
+      example: '<form-field type="email" name="email" required>Your email</form-field>',
     },
   };
 }

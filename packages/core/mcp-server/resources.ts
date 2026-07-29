@@ -62,7 +62,7 @@ export function registerResources(server: McpServer): void {
                 'raw iframe (see the carapace://components resource / describe_components tool for the sanctioned video-embed alternative)',
                 'inline style attribute',
                 'any on* event handler',
-                'form',
+                'form, input, select, textarea (see the carapace://components resource / describe_components tool for the sanctioned contact-form/form-field alternative)',
                 'data-* attributes',
                 'class on any tag other than code/pre/blockquote/a, or any class value not in that tag\'s allowed list',
               ],

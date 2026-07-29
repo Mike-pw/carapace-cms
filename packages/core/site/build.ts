@@ -24,6 +24,7 @@ import { addHeadingIdsAndBuildToc } from './toc.ts';
 import { processPostImages } from './images.ts';
 import { processVideoEmbeds } from './embeds.ts';
 import { processImageCompare } from './image-compare.ts';
+import { processContactForm } from './contact-form.ts';
 import { pullImageCache, pushImageCache, pruneImageCache } from './image-cache-remote.ts';
 import { generateSitemap, generateRobotsTxt, generateLlmsTxt, generateRssFeed } from './seo.ts';
 import { htmlToMarkdown } from './markdown.ts';
@@ -75,6 +76,7 @@ const PACKAGE_DEFAULT_BACK_TO_TOP_JS = path.join(path.dirname(fileURLToPath(impo
 const PACKAGE_DEFAULT_SCROLLSPY_JS = path.join(path.dirname(fileURLToPath(import.meta.url)), 'public', 'scrollspy.js');
 const PACKAGE_DEFAULT_MARQUEE_JS = path.join(path.dirname(fileURLToPath(import.meta.url)), 'public', 'marquee.js');
 const PACKAGE_DEFAULT_IMAGE_COMPARE_JS = path.join(path.dirname(fileURLToPath(import.meta.url)), 'public', 'image-compare.js');
+const PACKAGE_DEFAULT_CONTACT_FORM_JS = path.join(path.dirname(fileURLToPath(import.meta.url)), 'public', 'contact-form.js');
 
 const ROOT = process.cwd();
 const DIST = path.join(ROOT, 'dist');
@@ -91,6 +93,7 @@ const BACK_TO_TOP_JS_PATH = resolveOverridableFile('public/back-to-top.js', PACK
 const SCROLLSPY_JS_PATH = resolveOverridableFile('public/scrollspy.js', PACKAGE_DEFAULT_SCROLLSPY_JS);
 const MARQUEE_JS_PATH = resolveOverridableFile('public/marquee.js', PACKAGE_DEFAULT_MARQUEE_JS);
 const IMAGE_COMPARE_JS_PATH = resolveOverridableFile('public/image-compare.js', PACKAGE_DEFAULT_IMAGE_COMPARE_JS);
+const CONTACT_FORM_JS_PATH = resolveOverridableFile('public/contact-form.js', PACKAGE_DEFAULT_CONTACT_FORM_JS);
 
 const { renderHome } = await resolveOverridableModule<{ renderHome: typeof RenderHome }>(
   'site/templates/home.ts',
@@ -192,6 +195,7 @@ export async function build(): Promise<void> {
   fs.copyFileSync(SCROLLSPY_JS_PATH, path.join(DIST, 'scrollspy.js'));
   fs.copyFileSync(MARQUEE_JS_PATH, path.join(DIST, 'marquee.js'));
   fs.copyFileSync(IMAGE_COMPARE_JS_PATH, path.join(DIST, 'image-compare.js'));
+  fs.copyFileSync(CONTACT_FORM_JS_PATH, path.join(DIST, 'contact-form.js'));
   writeTokensCss(DIST);
 
   const pageHashes: PathScriptHashes[] = [];
@@ -277,7 +281,7 @@ export async function build(): Promise<void> {
         distDir,
         distUrlPrefix,
       });
-      processed.html = processVideoEmbeds(processed.html);
+      processed.html = processContactForm(processVideoEmbeds(processed.html), site.web3formsAccessKey, site.turnstileSiteKey);
       for (const key of processed.usedCacheKeys) usedCacheKeys.add(key);
 
       // seoMetadata.ogImage (a real uploaded image) beats the generated
@@ -341,7 +345,7 @@ export async function build(): Promise<void> {
       distDir,
       distUrlPrefix,
     });
-    processed.html = processVideoEmbeds(processed.html);
+    processed.html = processContactForm(processVideoEmbeds(processed.html), site.web3formsAccessKey, site.turnstileSiteKey);
     for (const key of processed.usedCacheKeys) usedCacheKeys.add(key);
 
     const { html: htmlWithHeadingIds, toc } = addHeadingIdsAndBuildToc(processed.html);

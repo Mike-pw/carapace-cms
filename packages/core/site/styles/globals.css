@@ -730,6 +730,24 @@ marquee-strip.is-paused .marquee-pause::before {
   border-color: transparent transparent transparent currentcolor;
 }
 
+/* site/embeds.ts generates this at build time from a <video-embed>
+   element — a raw <iframe> has no intrinsic responsive sizing on its own,
+   aspect-ratio is the modern, no-wrapper-div way to keep it at 16:9
+   across any container width. Global, unscoped tag selector (moved out
+   of post.css's own .post-scoped block, 2026-07-29) — same reasoning as
+   image-compare/marquee-strip/counter/toggle below: video-embed is wired
+   into both the blog and docs render paths (site/build.ts), so scoping
+   its CSS to .post alone left it unstyled on docs pages (<article
+   class="docs-page">, not .post) — a real, found gap, not a hypothetical
+   one. */
+iframe.video-embed {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border: 0;
+  border-radius: 0.25rem;
+}
+
 /* image-compare (site/image-compare.ts build-time transform,
    site/public/image-compare.js runtime drag/keyboard behavior). Structure:
    el[data-image-compare] > .image-compare-after (base layer, full) +
@@ -788,4 +806,80 @@ marquee-strip.is-paused .marquee-pause::before {
 .image-compare-handle:focus-visible::after {
   outline: 2px solid var(--color-accent);
   outline-offset: 2px;
+}
+
+/* contact-form (site/contact-form.ts build-time transform into a real
+   <form>, site/public/contact-form.js's inline-submit enhancement on
+   top). Plain, minimal control styling — this is the first real form
+   control in the project, so there's no prior input/select/textarea
+   convention to match; it deliberately reuses the same tokens
+   card/toggle/button already use rather than inventing new ones. */
+.contact-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-md);
+  max-width: 32rem;
+}
+
+.contact-form-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-sm);
+}
+
+.contact-form-field label {
+  font-weight: 600;
+}
+
+.contact-form-field input,
+.contact-form-field textarea,
+.contact-form-field select {
+  font: inherit;
+  color: var(--color-text);
+  background: var(--color-bg);
+  border: var(--border-width-sm) solid color-mix(in srgb, var(--color-text) 25%, transparent);
+  border-radius: var(--radius-sm);
+  padding: 0.5rem 0.75rem;
+  transition: border-color var(--duration-fast) var(--ease-standard);
+}
+
+.contact-form-field textarea {
+  min-height: 8rem;
+  resize: vertical;
+}
+
+.contact-form-field input:focus-visible,
+.contact-form-field textarea:focus-visible,
+.contact-form-field select:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 1px;
+  border-color: var(--color-accent);
+}
+
+/* True honeypot hiding — display: none, not the visually-hidden/sr-only
+   pattern, so it's invisible to assistive tech too (no accessibility
+   trap where a screen reader user perceives and fills in a field sighted
+   visitors never see). tabindex/aria-hidden (set in site/contact-form.ts)
+   are belt-and-braces on top of this; display: none alone already
+   removes it from both the visual and accessibility tree. */
+.contact-form-honeypot {
+  display: none;
+}
+
+.contact-form-submit {
+  align-self: flex-start;
+}
+
+.contact-form-status {
+  font-weight: 600;
+}
+
+/* Reuses the callout palette (post.css) rather than inventing new
+   success/error tokens — same semantic colors, different component. */
+.contact-form-status.is-success {
+  color: var(--callout-success);
+}
+
+.contact-form-status.is-error {
+  color: var(--callout-danger);
 }

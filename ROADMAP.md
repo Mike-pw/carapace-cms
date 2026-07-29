@@ -4,7 +4,81 @@ Forward-looking only. For the "why" behind the architecture, see `carapace-spec.
 For what already happened, see `carapace-dev-blog.md`. This doc exists so a handoff
 can point here instead of re-explaining context every time — keep it short, keep it current.
 
-## Just shipped (2026-07-28, fourth item)
+## Just shipped (2026-07-29)
+
+**contact-form and carousel next/prev advance** — the top two Near-term
+items, built in the order the site owner asked for (contact-form first,
+despite the roadmap's own "cheapest first" note, since it was flagged as
+higher-priority). Typechecked/tested (547 tests, 40+ new)/lint-clean; a
+real full site build (real pulled content, real Web3Forms/Turnstile
+wiring) plus a synthetic smoke test against the compiled `dist/` (not
+just source TS) verified sanitizer → build-time transform → runtime
+script end to end; carapace-cms bumped to 1.12.0:
+
+- **`contact-form`/`form-field`** — a real new primitive, video-embed's
+  exact shape: an inert enumerated tag pair the sanitizer allows
+  (`lib/sanitize.ts`), expanded at build time (`site/contact-form.ts`,
+  jsdom-based, same Preview Worker gap class as video-embed/image-compare)
+  into a real, standard `<form>`/`<input>`/`<textarea>`/`<select>` that
+  POSTs to Web3Forms — `<form>`/`<input>`/`<select>`/`<textarea>` stay
+  permanently rejected everywhere else. Both open UX calls decided:
+  **inline AJAX success/error** (`site/public/contact-form.js` enhances
+  an already-functional native-POST form — works before the script has
+  even loaded, same progressive-enhancement posture as the docs sidebar's
+  CSS-first collapse), and **multiple `contact-form`s per page allowed**
+  (no artificial cap). `form-field`'s text content is its label (matching
+  toggle/counter's own "content is the label" convention), except
+  `type="hidden"`, which has none. An unconditional honeypot (a hidden
+  checkbox, Web3Forms' own documented convention) ships on every form,
+  `display: none` (not merely visually-hidden) so it's a pure bot trap,
+  not an accessibility hazard.
+- **Optional Cloudflare Turnstile**, added mid-session after the site
+  owner asked what would meaningfully raise the spam bar beyond the
+  honeypot. Real finding that changed the plan: Turnstile is a **Web3Forms
+  Pro-tier feature** (not free-tier) — building it in unconditionally
+  would force every adopter onto a paid Web3Forms plan, or would require
+  Carapace to verify the token itself via a Worker in the visitor path
+  (reopening the "no per-request compute in the visitor path" non-goal).
+  Confirmed instead that Web3Forms verifies the token server-side on its
+  own, so a purely optional, site-owner-opted-in `turnstileSiteKey` (site
+  singleton, same public-key posture as the Web3Forms access key) stays
+  fully static — the Turnstile script itself loads conditionally, only on
+  a page whose body actually renders the widget, not sitewide like every
+  other primitive's own script.
+- **`site` singleton gains `web3formsAccessKey`/`turnstileSiteKey`**
+  (`lib/site.ts`, `read_site`/`edit_site` on both MCP servers) — same
+  Designer-tier treatment as `siteName`/`siteUrl`.
+- **Carousel next/prev advance** — confirmed not a new primitive, exactly
+  as scoped: `toggle` gained two more mutually-exclusive click actions,
+  `next`/`previous` (joining copy/share/print/scroll), which advance a
+  targeted `select-group`'s selection by one (wrapping at either end)
+  instead of toggling boolean state — reuses `select-group`'s own click
+  handler via a real synthetic `.click()`, no duplicated selection logic.
+  `select-group` also gained optional `autoplay`/`interval` (an
+  enumerated timing preset, same shape as `counter`'s own `speed`) for a
+  self-advancing slideshow — pauses on hover/focus, and a genuine
+  pointer/keyboard interaction (not `toggle`'s own synthetic click) stops
+  it permanently, WCAG-conscious without needing marquee-strip's
+  mandatory pause-button treatment (this is discrete, infrequent state
+  change, not continuous motion). Surfaced a real, previously-missing
+  gap along the way: `select-group` had no `id` attribute at all (the
+  2026-07-27 batch added `id` to stack/wrap/card/column/section but not
+  select-group, since nothing needed to target one yet) — added.
+- **A real, found-and-fixed CSS scoping bug**, unrelated to either
+  feature but caught while placing `contact-form`'s own styles:
+  `video-embed`'s CSS lived inside `post.css`'s `.post`-scoped block,
+  silently unstyled on docs pages (`<article class="docs-page">`, not
+  `.post`) ever since docs pages started rendering `video-embed` too.
+  Moved to `globals.css` as an unscoped tag selector, matching
+  image-compare/marquee-strip/counter/toggle's own existing convention.
+- **`scripts/spike-github-api.ts` deleted** — a real, unrelated finding
+  while getting a clean `npm run typecheck` run: fully superseded by
+  `lib/content-ops-remote.ts`, already documented in the spec/dev-blog as
+  historical record, and its own pre-existing type errors were the thing
+  actually blocking the chained typecheck script from reaching the
+  packages/core checks that mattered. Nothing imports it.
+
+## Previously shipped (2026-07-28, fourth item)
 
 **Marquee and Image compare** — the last two items on the ranked
 JS-primitives backlog, the only two that never decomposed into
@@ -375,69 +449,34 @@ adding a new tag/attribute for any requested UI pattern, check whether it
 composes from what's already shipped, possibly plus one small extension to
 an existing primitive's own attribute set — the same discipline that
 turned "build a carousel-advance component" into "extend toggle with two
-more actions" below, not a new tag. Build genuinely new primitives, not
+more actions" (shipped above), not a new tag. Build genuinely new primitives, not
 one-off named widgets, when something really doesn't decompose — and keep
 each primitive general enough to cover use cases nobody asked for yet
 (the whole reason toggle/select-group/counter/reveal already cover far
 more than they were individually scoped for).
 
 The JS-primitives backlog (Reveal/Counter/Toggle/Select-group 2026-07-27,
-Marquee/Image-compare 2026-07-28 — see [[carapace_js_primitives_roadmap]])
-reopens with one more batch, scoped 2026-07-29 from a "what do most
-marketing sites actually need" pass, deliberately trimmed to real,
-common patterns (a QR-code generator was floated and cut as too niche):
+Marquee/Image-compare 2026-07-28, contact-form/carousel-advance
+2026-07-29 — see [[carapace_js_primitives_roadmap]]) continues with what's
+left from the "what do most marketing sites actually need" pass:
 
-- **`contact-form` — a real new primitive (correctly doesn't decompose,
-  same category as video-embed/image-compare), scoped 2026-07-29, not yet
-  built.** Forms sat outside the spec entirely until now — `<form>`/
-  `<input>` are on the sanitizer's explicit rejected list, for a reason
-  that still holds (no backend, no API layer, nothing to submit *to*).
-  The fix isn't loosening that — it's a curated component, video-embed's
-  exact shape: an inert enumerated tag the sanitizer allows, transformed/
-  wired by a package-authored script that POSTs to a vetted *external*
-  service, so the static-output rule stays intact. Decided with the site
-  owner:
-  - **Backend: Web3Forms, zero-config default.** Free tier, pure
-    client-side POST, no Carapace-side infrastructure. A real
-    provider-agnostic adapter is explicitly deferred — spec §2's own
-    "defer seam depth until a second implementation exists to design
-    against" rule, not designed speculatively ahead of a real second
-    provider.
-  - **Access key lives on the `site` singleton** (git-tracked,
-    Designer-tier editable), not authored inline per-post — same
-    treatment `siteName`/`siteUrl` already get. Web3Forms access keys are
-    designed to be public/client-side (their anti-abuse runs server-side
-    on their end), so baking it into static output is the intended usage,
-    not a secret-handling problem.
-  - **Fields: a small enumerated `form-field` vocabulary** — `type="text
-    | email | textarea | select | hidden"`, `name`, `required` (not
-    meaningful on `hidden`), `options` (select only), `value` (hidden
-    only, author-set — e.g. tagging which page/campaign a submission came
-    from, a fixed subject line, a pre-set "interest" field). Assembled
-    inside a `contact-form` tag. More surface than a fixed name/email/
-    message shape, but still a closed vocabulary, not raw `<input>`.
-  - **Spam: an unconditional honeypot field**, baked into the component
-    with no author-facing attribute (zero dependency, invisible to real
-    users, standard bot-filter pattern) as the default. Cloudflare
-    Turnstile is a real upgrade path later — fits the project's
-    Cloudflare-first defaults — but isn't needed to ship v1; don't build
-    it speculatively ahead of a real reason.
-  - **Not yet decided, needs a pass before building:** exact submit-time
-    UX (inline success/error message vs. redirect — Web3Forms supports
-    both), and whether `contact-form` allows more than one per page.
-
-- **Carousel next/prev advance — confirmed NOT a new primitive, a small
-  extension to two existing ones.** The "one-of-N-panels-visible" half is
-  already `select-group`/`select-option` in full — dots-style indicators
-  work today, zero new code. What's missing is *sequential* advance: add
-  `next`/`previous` as two more mutually-exclusive `toggle` actions
-  (alongside copy/share/print/scroll), which — when `toggle`'s `target`
-  points at a `select-group` — advance its selection by one instead of
-  toggling boolean state. Same target-linking grammar, same click-trigger
-  mechanism, no new sanitizer tag. Optionally: `autoplay`/`interval` on
-  `select-group` itself (same shape as `counter`'s own `autoplay`/`speed`)
-  for auto-advancing slideshows. Real, common pattern (hero slideshows,
-  testimonial sliders) — worth doing first, since it's the cheapest.
+- **An icon primitive — real new primitive, scoped but not yet built,
+  flagged by the site owner 2026-07-29 as wanted in v1 before this
+  roadmap is considered done.** Same decompose-first check already
+  applied to everything else here: an icon isn't new state/behavior, so
+  it's closer to `video-embed`'s shape than to toggle/select-group — a
+  reserved tag (`<icon name="arrow-right">`) the sanitizer allows,
+  expanded at build time into real inline SVG from a curated, bundled
+  icon set. Needs real scoping before building: which icon library
+  (Lucide/Heroicons are the credible-maintainer picks per the dependency
+  policy — §2), whether the whole set ships or only a referenced subset
+  (bundle-size question), and the exact enumerated-vs-freeform question
+  for `name` (a fixed allowlist keeps the "enumerated vocabulary, not
+  raw markup" posture every other primitive here already has, but an
+  icon library is hundreds of names — worth checking whether that's
+  still the right shape at that scale). Also explicitly wanted:
+  MCP-authored content should be able to reach for it wherever it's
+  appropriate, same as every other primitive — not staff-only site chrome.
 - **Filter/search over a card list — a real new primitive.** Nothing
   shipped decomposes into this: portfolio/case-study grids, FAQ search,
   filtering a blog/docs index by typed text or category. The one genuine

@@ -271,6 +271,13 @@ describe('sanitizeHtml — toggle (general boolean state)', () => {
   it('strips an invalid remember key, keeping the element', () => {
     assert.equal(sanitizeHtml('<toggle remember="Not Valid!">x</toggle>'), '<toggle>x</toggle>');
   });
+
+  it('keeps next/previous as bare boolean attributes, alone or combined with a valid target', () => {
+    assert.equal(sanitizeHtml('<toggle next>Next</toggle>'), '<toggle next>Next</toggle>');
+    assert.equal(sanitizeHtml('<toggle previous>Previous</toggle>'), '<toggle previous>Previous</toggle>');
+    const html = '<toggle target="#slides" next>Next</toggle>';
+    assert.equal(sanitizeHtml(html), html);
+  });
 });
 
 describe('sanitizeHtml — select-group / select-option (one-of-many state)', () => {
@@ -296,6 +303,25 @@ describe('sanitizeHtml — select-group / select-option (one-of-many state)', ()
     assert.equal(
       sanitizeHtml('<select-group remember="Not Valid!"><select-option>x</select-option></select-group>'),
       '<select-group><select-option>x</select-option></select-group>',
+    );
+  });
+
+  it('keeps a select-group id, autoplay, and a valid interval — the carousel-advance target shape', () => {
+    const html = '<select-group id="hero-slides" autoplay interval="fast"><select-option open>One</select-option><select-option>Two</select-option></select-group>';
+    assert.equal(sanitizeHtml(html), html);
+  });
+
+  it('strips an invalid select-group id, keeping the element', () => {
+    assert.equal(
+      sanitizeHtml('<select-group id="Not Valid!"><select-option>x</select-option></select-group>'),
+      '<select-group><select-option>x</select-option></select-group>',
+    );
+  });
+
+  it('strips an invalid interval value on select-group, keeping the element', () => {
+    assert.equal(
+      sanitizeHtml('<select-group autoplay interval="lightning"><select-option>x</select-option></select-group>'),
+      '<select-group autoplay><select-option>x</select-option></select-group>',
     );
   });
 });
@@ -360,6 +386,47 @@ describe('sanitizeHtml — image-compare (before/after slider)', () => {
       sanitizeHtml('<image-compare before-src="javascript:alert(1)" before-alt="Before" after-src="b.jpg" after-alt="After"></image-compare>'),
       '',
     );
+  });
+});
+
+describe('sanitizeHtml — contact-form / form-field', () => {
+  it('keeps a valid contact-form with text/email/textarea/select/hidden fields unchanged', () => {
+    const html =
+      '<contact-form>' +
+      '<form-field type="text" name="name" required>Your name</form-field>' +
+      '<form-field type="email" name="email" required>Your email</form-field>' +
+      '<form-field type="textarea" name="message">Message</form-field>' +
+      '<form-field type="select" name="topic" options="Sales, Support">Topic</form-field>' +
+      '<form-field type="hidden" name="source" value="landing-page"></form-field>' +
+      '</contact-form>';
+    assert.equal(sanitizeHtml(html), html);
+  });
+
+  it('drops a form-field with a type outside the enumerated vocabulary', () => {
+    assert.equal(sanitizeHtml('<contact-form><form-field type="color" name="favorite"></form-field></contact-form>'), '<contact-form></contact-form>');
+  });
+
+  it('drops a form-field with a missing or invalid name', () => {
+    for (const html of [
+      '<contact-form><form-field type="text"></form-field></contact-form>',
+      '<contact-form><form-field type="text" name="Has Spaces"></form-field></contact-form>',
+      '<contact-form><form-field type="text" name="1starts-with-digit"></form-field></contact-form>',
+    ]) {
+      assert.equal(sanitizeHtml(html), '<contact-form></contact-form>');
+    }
+  });
+
+  it('drops a select field with no options', () => {
+    assert.equal(sanitizeHtml('<contact-form><form-field type="select" name="topic"></form-field></contact-form>'), '<contact-form></contact-form>');
+  });
+
+  it('drops a hidden field with no value', () => {
+    assert.equal(sanitizeHtml('<contact-form><form-field type="hidden" name="source"></form-field></contact-form>'), '<contact-form></contact-form>');
+  });
+
+  it('strips real <form>/<input>/<select>/<textarea> even inside a contact-form — the reserved tags are the only door', () => {
+    const html = '<contact-form><form><input type="text" name="x"></form></contact-form>';
+    assert.equal(sanitizeHtml(html), '<contact-form></contact-form>');
   });
 });
 

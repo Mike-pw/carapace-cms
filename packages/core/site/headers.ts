@@ -42,8 +42,16 @@ function cspDirectives(scriptHashes: string[] = []): string {
   // this allowance just needs to be present ahead of time, not opted into
   // per adopter. Set CLOUDFLARE_WEB_ANALYTICS=false to drop it.
   const webAnalyticsScriptSrc = CLOUDFLARE_WEB_ANALYTICS ? ' https://static.cloudflareinsights.com' : '';
+  // Cloudflare Turnstile (opt-in via the site singleton's turnstileSiteKey
+  // — see lib/site.ts) is the one genuinely third-party, conditionally-
+  // loaded script this site ever ships (layout.default.ts only emits its
+  // <script src> when a page's own body actually renders a widget). Left
+  // unconditional here anyway, same reasoning as video-embed's frame-src
+  // below: an allowance that's never exercised on a page without the
+  // widget costs nothing, and per-path CSP would need threading a real
+  // flag through buildHeadersFile for no real benefit.
   directives.push(
-    `script-src 'self' 'wasm-unsafe-eval'${webAnalyticsScriptSrc}${scriptHashes.length > 0 ? ' ' + scriptHashes.join(' ') : ''}`,
+    `script-src 'self' 'wasm-unsafe-eval'${webAnalyticsScriptSrc} https://challenges.cloudflare.com${scriptHashes.length > 0 ? ' ' + scriptHashes.join(' ') : ''}`,
   );
   // Another real gap the first fix didn't cover, again found by actually
   // testing the deployed site, not by reasoning about CSP in the abstract:
@@ -60,7 +68,17 @@ function cspDirectives(scriptHashes: string[] = []): string {
   // (the manual-snippet reporting path), so it's included here rather
   // than assumed unnecessary from the zone-proxied case alone.
   const webAnalyticsConnectSrc = CLOUDFLARE_WEB_ANALYTICS ? ' https://cloudflareinsights.com' : '';
-  directives.push(`connect-src 'self'${webAnalyticsConnectSrc}`);
+  // contact-form.js's AJAX enhancement (site/public/contact-form.js)
+  // fetch()es Web3Forms directly — connect-src, same as Pagefind's own
+  // fetches above, isn't covered by script-src's 'self' at all. Not
+  // env-gated (same reasoning as video-embed's frame-src below): a
+  // contact-form is core allowlist functionality once shipped, not a
+  // per-deployment opt-in — this allowance costs nothing on a site that
+  // never uses one.
+  // Turnstile's own script does its own verification-token exchange via
+  // fetch, same "connect-src isn't covered by script-src's 'self'"
+  // reasoning as Web3Forms/Pagefind above.
+  directives.push(`connect-src 'self'${webAnalyticsConnectSrc} https://api.web3forms.com https://challenges.cloudflare.com`);
   // Spec §10 item 14's video-embed component (site/embeds.ts) generates a
   // real <iframe> pointed at one of its allowed providers' embed domains —
   // frame-src has no 'self'-style implicit allowance the way img-src
@@ -70,8 +88,19 @@ function cspDirectives(scriptHashes: string[] = []): string {
   // opt-in integration a deployment turns on separately. One origin per
   // provider in ALLOWED_VIDEO_PROVIDERS — Loom added 2026-07-26 alongside
   // YouTube's own privacy-enhanced domain.
-  directives.push("frame-src https://www.youtube-nocookie.com https://www.loom.com");
-  directives.push("base-uri 'none'", "form-action 'none'", "frame-ancestors 'none'", "object-src 'none'");
+  // challenges.cloudflare.com (added alongside the two video providers) is
+  // where an opted-in Turnstile widget (site/contact-form.ts) renders its
+  // own real iframe.
+  directives.push("frame-src https://www.youtube-nocookie.com https://www.loom.com https://challenges.cloudflare.com");
+  // ROADMAP.md Near-term's contact-form (site/contact-form.ts) generates a
+  // real <form action="https://api.web3forms.com/submit">, which has to
+  // keep working even before contact-form.js has loaded or run (it only
+  // enhances the baseline native submit — see that file's own comment) —
+  // form-action 'none' would silently block that native path even though
+  // contact-form.js's own fetch() (connect-src, above) succeeds. Same
+  // "core allowlist functionality once shipped" non-env-gated posture as
+  // frame-src.
+  directives.push("base-uri 'none'", "form-action https://api.web3forms.com", "frame-ancestors 'none'", "object-src 'none'");
   return directives.join('; ');
 }
 
