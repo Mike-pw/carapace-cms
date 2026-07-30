@@ -238,6 +238,7 @@ export async function build(): Promise<void> {
       urlPrefix: dc.name,
       displayName: dc.displayName,
       posts: getAllPosts(dc.name),
+      flat: dc.shape === 'page',
     })),
   ];
   const docs = getAllPosts('docs');

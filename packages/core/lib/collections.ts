@@ -10,20 +10,25 @@ import { ContentValidationError } from './content-validation.ts';
  * Worker-hosted remote one.
  *
  * Deliberately narrower than the static schema-registry.ts collections
- * (blog, docs): every dynamic collection registered here is always
+ * (blog, docs): every dynamic collection registered here is either
  * "post"-shaped (prose + the existing component vocabulary, its own flat
- * URL prefix, no sidebar/TOC) — the exact shape confirmed as the real
- * need (comparisons, and whatever gets registered after it), not the full
- * generality of schema-registry's per-collection extra-field system. A
- * dynamic collection that turns out to need docs-style sidebar/TOC or its
- * own extra metadata fields is real, future, Engineer-reviewed work
- * (adding it to COLLECTION_SCHEMAS directly), not something this
- * single tries to anticipate.
+ * index page, category clustering, RSS inclusion — the default, and the
+ * exact shape confirmed as the real need for comparisons) or "page"-shaped
+ * (same prose/component vocabulary, but no index page, no category
+ * clustering, excluded from RSS — the same `flat` treatment
+ * schema-registry.ts's static `pages` collection gets, exposed here as a
+ * per-collection choice instead of a hardcoded one, 2026-07-30). A dynamic
+ * collection that turns out to need docs-style sidebar/TOC or its own
+ * extra metadata fields is real, future, Engineer-reviewed work (adding it
+ * to COLLECTION_SCHEMAS directly), not something this single tries to
+ * anticipate.
  */
 
 export interface DynamicCollection {
   name: string;
   displayName: string;
+  /** Defaults to 'post' when omitted — every collection registered before this field existed keeps its exact current behavior. */
+  shape?: 'post' | 'page';
 }
 
 export interface CollectionsSet {
@@ -44,10 +49,10 @@ function assertValidDynamicCollection(item: unknown, context: string, reservedNa
   if (typeof item !== 'object' || item === null || Array.isArray(item)) {
     throw new ContentValidationError(`${context} must be an object with "name" and "displayName"`);
   }
-  const { name, displayName, ...rest } = item as Record<string, unknown>;
+  const { name, displayName, shape, ...rest } = item as Record<string, unknown>;
   const unknown = Object.keys(rest);
   if (unknown.length > 0) {
-    throw new ContentValidationError(`${context} has unknown field(s): ${unknown.join(', ')} — only "name" and "displayName" exist`);
+    throw new ContentValidationError(`${context} has unknown field(s): ${unknown.join(', ')} — only "name", "displayName", and "shape" exist`);
   }
   if (typeof name !== 'string' || !NAME_PATTERN.test(name)) {
     throw new ContentValidationError(`${context}.name must be lowercase kebab-case (e.g. "resources") — this becomes a real URL segment`);
@@ -57,6 +62,9 @@ function assertValidDynamicCollection(item: unknown, context: string, reservedNa
   }
   if (typeof displayName !== 'string' || displayName.trim().length === 0) {
     throw new ContentValidationError(`${context}.displayName must be a non-empty string`);
+  }
+  if (shape !== undefined && shape !== 'post' && shape !== 'page') {
+    throw new ContentValidationError(`${context}.shape must be "post" or "page" (omit for the default, "post")`);
   }
 }
 

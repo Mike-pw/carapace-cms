@@ -415,13 +415,13 @@ export const toolDefs: ToolDef[] = [
     name: 'edit_collections',
     description:
       'Add, rename, or remove a user-registered collection — a whole new page type at a new path (e.g. "resources", "events"), no developer needed. Replaces the full list wholesale (same posture as edit_nav\'s "items"): pass every collection you want to keep, not just the one you\'re changing. ' +
-      'Each needs a "name" (lowercase-kebab-case — becomes the real URL prefix, e.g. "resources" -> /resources/) and a "displayName" (the index page heading, e.g. "Resources"). ' +
-      'Every registered collection is always "post"-shaped: prose + the existing component vocabulary (stack/wrap/card/carousel/column/section/video-embed), its own flat index page — no sidebar/TOC like docs has, and no extra metadata fields beyond title/date/excerpt/featuredImage/seoMetadata/taxonomyValues/tags. A collection needing those is real, separate, Engineer-reviewed work (schema-registry.ts), not something this tool can do. ' +
+      'Each needs a "name" (lowercase-kebab-case — becomes the real URL prefix, e.g. "resources" -> /resources/), a "displayName" (the index page heading, e.g. "Resources"), and an optional "shape". ' +
+      '"shape": "post" (the default, omit to get it) is prose + the existing component vocabulary, its own flat index page, and category clustering — the right choice for a chronological or listable content type. "shape": "page" is the same component vocabulary but with no index page and no category clustering (e.g. a handful of standalone marketing pages like "Pricing"/"About"/"Careers" that shouldn\'t list each other or show up in the RSS feed). Neither shape supports docs-style sidebar/TOC or extra metadata fields beyond title/date/excerpt/featuredImage/seoMetadata/taxonomyValues/tags — a collection needing those is real, separate, Engineer-reviewed work (schema-registry.ts), not something this tool can do. ' +
       'A name can\'t collide with an existing collection (blog, docs, comparisons, or another registered one) or a reserved single name (tokens, nav, collections, site, permissions, taxonomies). Removing a name from this list stops it from being routed/built, but does not delete any entries already committed under it — nothing is ever destroyed.',
     inputSchema: {
       collections: z
-        .array(z.object({ name: z.string(), displayName: z.string() }))
-        .describe('The complete desired list, e.g. [{ "name": "resources", "displayName": "Resources" }]'),
+        .array(z.object({ name: z.string(), displayName: z.string(), shape: z.enum(['post', 'page']).optional() }))
+        .describe('The complete desired list, e.g. [{ "name": "resources", "displayName": "Resources" }, { "name": "pricing", "displayName": "Pricing", "shape": "page" }]'),
     },
     handler: async (config, { collections }, extra) => {
       try {

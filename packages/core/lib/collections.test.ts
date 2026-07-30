@@ -85,6 +85,29 @@ describe('assertValidCollectionsUpdate', () => {
     assert.throws(() => assertValidCollectionsUpdate('nope', RESERVED), ContentValidationError);
     assert.throws(() => assertValidCollectionsUpdate(null, RESERVED), ContentValidationError);
   });
+
+  it('accepts an entry with shape "page"', () => {
+    assert.doesNotThrow(() =>
+      assertValidCollectionsUpdate({ collections: [{ name: 'pricing', displayName: 'Pricing', shape: 'page' }] }, RESERVED),
+    );
+  });
+
+  it('accepts an entry with shape "post"', () => {
+    assert.doesNotThrow(() =>
+      assertValidCollectionsUpdate({ collections: [{ name: 'resources', displayName: 'Resources', shape: 'post' }] }, RESERVED),
+    );
+  });
+
+  it('accepts an entry with shape omitted (defaults to post downstream)', () => {
+    assert.doesNotThrow(() => assertValidCollectionsUpdate({ collections: [{ name: 'resources', displayName: 'Resources' }] }, RESERVED));
+  });
+
+  it('rejects an invalid shape value', () => {
+    assert.throws(
+      () => assertValidCollectionsUpdate({ collections: [{ name: 'resources', displayName: 'Resources', shape: 'docs' }] }, RESERVED),
+      ContentValidationError,
+    );
+  });
 });
 
 describe('resolveCollections', () => {
