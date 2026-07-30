@@ -4,7 +4,62 @@ Forward-looking only. For the "why" behind the architecture, see `carapace-spec.
 For what already happened, see `carapace-dev-blog.md`. This doc exists so a handoff
 can point here instead of re-explaining context every time — keep it short, keep it current.
 
-## Just shipped (2026-07-30, ninth item)
+## Just shipped (2026-07-29, tenth item)
+
+**A `pages` collection — scoped-down v1** (Long-term item, see that entry
+below for the full before/after). Deliberately the cheapest possible slice:
+no organisms-as-data, no template-selection, a flat collection riding
+100% existing infrastructure — `carapace-spec.md`'s "every feature rides an
+existing primitive" and "fixed tool count" rules held exactly as intended,
+nothing here required a new MCP tool or a new subsystem.
+
+`lib/schema-registry.ts`: `CollectionSchema.shape` gained a third member,
+`'page'` (alongside `'post'`/`'docs'`); a static `pages: { shape: 'page',
+displayName: 'Pages', fields: [] }` entry in `COLLECTION_SCHEMAS`; the old
+`post`-only filter generalized into `collectionNamesOfShape(shape)`
+(`postShapedCollectionNames()` kept as a thin wrapper — `site/build.ts`'s
+existing import didn't need to change). Deliberately **not**
+`edit_collections`-registrable — every user-registered dynamic collection
+is still hardcoded post-shaped by design (`lib/collections.ts`'s own
+docstring); a real `pages` entry today still needs a developer to add the
+one `COLLECTION_SCHEMAS` line. Making it dynamically definable is real
+follow-up work, intentionally not bundled in here.
+
+`site/build.ts`/`site/seo.ts`: page-shaped collections render through the
+exact same per-post pipeline post-shaped ones already use (images,
+markdown sibling, OG image, JSON-LD) — the only new mechanism is a `flat`
+flag on `PostGroup` that suppresses the group's index page and category
+clustering (pages have no `category` field to cluster by anyway) and
+excludes the group from the RSS feed, since a static marketing page
+showing up in someone's feed reader would be actively wrong. Sitemap and
+llms.txt stay shape-agnostic — each page entry gets its own sitemap URL
+and llms.txt section exactly like a blog/comparisons entry would.
+
+MCP tool surface needed zero changes to reach `pages` — verified, not just
+assumed: every tool's `collection` param is already `z.string().optional()`
+with no hardcoded enum, and `content-ops.ts`/`content-ops-remote.ts`'s
+create/edit/list/delete all take `collection` generically. A new
+integration test (`lib/content-ops.test.ts`) round-trips a real `pages`
+entry through `createPost`/`readPost`/`listPosts` against a real temp git
+repo, not just schema-registry unit tests, to prove the write path itself
+needed no changes.
+
+Typechecked/tested (657 tests, 8 new)/lint not yet re-run this pass.
+**No real content created** — deliberately left content authoring for the
+site owner's own upcoming MCP-agent dogfood session (the first real
+marketing test), rather than seeding `carapace-content` with a synthetic
+page. A local `carapace dev`/`carapace build` smoke test was attempted but
+blocked before reaching any of this code: `pullImageCache()` fails with a
+401 against R2 (`packages/core/site/image-cache-remote.ts`) — an expired/
+invalid credential in this environment's `.env.local`, unrelated to this
+change and not touched. Worth a fresh look before the next real build.
+
+carapace-cms's `package.json` bumped to 1.19.0 — published to npm this
+same session, alongside 1.18.0 (nested output paths + nav
+dropdown/grouping), both confirmed live via `npm view carapace-cms
+versions`. See the Near-term handoff note below.
+
+## Previously shipped (2026-07-30, ninth item)
 
 **Nav dropdown/grouping** — the second and last Mid-term item from the
 2026-07-29 scoping session, built exactly as confirmed: `NavItem`
@@ -806,23 +861,23 @@ all pushed to `main` and typechecked/tested (280+ tests passing) as it went:
 
 ## Near-term
 
-**Handoff note, 2026-07-30 session (both items) — read this first.** Both
-Mid-term items scoped 2026-07-29 are now built: nested/hierarchical output
-paths (see "Previously shipped, eighth item" above) and nav
-dropdown/grouping (see "Just shipped, ninth item" above, including the
-real-browser keyboard/focus verification). **Mid-term is now empty** —
-nothing scoped and waiting to build. Next session should either pull a new
-item from Long-term, or open a new scoping conversation with the site
-owner.
+**Handoff note, 2026-07-29 session (three items now) — read this first.**
+Both Mid-term items scoped 2026-07-29 are built: nested/hierarchical
+output paths ("Previously shipped, eighth item" above) and nav
+dropdown/grouping ("Previously shipped, ninth item" above, including the
+real-browser keyboard/focus verification). **Mid-term is now empty.** On
+top of those, a scoped-down v1 of the Long-term `pages` collection item
+also shipped this session ("Just shipped, tenth item" above) — picked up
+directly since Mid-term had nothing left queued; next session should pull
+another item from Long-term or open a new scoping conversation with the
+site owner.
 
-**Publish state: code shipped, NOT yet published to npm.** Deliberately
-stopped short of `npm version`/`npm publish` and the site repo's lockfile
-bump both this session and last — those are real, externally-visible
-actions that weren't confirmed as wanted, distinct from writing/testing/
-verifying the code itself. carapace-cms's `package.json` still reads
-1.17.0 even though the working tree has two real, tested, build-verified
-features beyond what's published. First thing next session: decide
-whether to publish both together as one release or separately.
+**Publish state: published.** The site owner ran `npm publish` from
+`packages/core` directly (2026-07-30) — 1.18.0 (nested output paths + nav
+dropdown/grouping) and 1.19.0 (the `pages` collection v1) are both live on
+the npm registry now, confirmed via `npm view carapace-cms versions`. The
+site repo's own `package.json`/lockfile have been bumped to `^1.19.0` and
+`npm install`ed to match, typecheck confirmed clean there too.
 
 Near-term itself is still fully closed except editor-tier tuning
 (genuinely blocked on real multi-person usage, not a decision — see below).
@@ -999,6 +1054,18 @@ vocabularies) and **molecules** (the component registry) are done and mature.
   template-selection, this closes nearly every "wrote the copy, can't publish it
   myself" gap raised across every handoff so far — probably the single
   highest-leverage piece of architecture on this entire roadmap.
+  **Data layer shipped as a scoped-down v1 (2026-07-29):** `pages` is a
+  static `COLLECTION_SCHEMAS` entry (`lib/schema-registry.ts`, shape
+  `'page'`) — flat entries, no organisms-as-data, no template-selection,
+  riding the exact same create/edit/read/list MCP tools and per-post
+  build.ts pipeline as blog/comparisons. Deliberately NOT registrable via
+  `edit_collections` (that's still hardcoded post-shaped by design,
+  `lib/collections.ts`) — a real `pages` entry today still needs a
+  developer to add one line to `COLLECTION_SCHEMAS`. `PostGroup.flat`
+  (`site/seo.ts`) suppresses the group index page, category clustering,
+  and RSS inclusion for page-shaped groups. The organisms/template-selection
+  work above is still the real remaining gap — this only closes the
+  "can create/edit/publish a flat page through MCP" slice of it.
 - **Custom post types, WordPress-style.** Adopters define their own top-level
   sections (`/resources/`, `/events/`) instead of being limited to `blog`/`docs`.
   The generalized version of the `pages` collection — one level of nesting

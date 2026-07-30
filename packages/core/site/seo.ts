@@ -21,6 +21,16 @@ export interface PostGroup {
   urlPrefix: string;
   displayName: string;
   posts: Post[];
+  /**
+   * "page"-shaped collections (schema-registry.ts) — no group index page,
+   * no category clustering, and not chronological content, so excluded
+   * from the sitemap's group-index URL and from the RSS feed (a static
+   * marketing page like Pricing showing up in someone's feed reader would
+   * be actively wrong, unlike a blog/docs entry). Still gets its own
+   * sitemap URL per entry and its own llms.txt section — those parts are
+   * shape-agnostic.
+   */
+  flat?: boolean;
 }
 
 /**
@@ -47,7 +57,7 @@ export function generateSitemap(postGroups: PostGroup[], docs: Post[] = [], over
     `  <url><loc>${siteUrl}/</loc></url>`,
     `  <url><loc>${siteUrl}/about/</loc></url>`,
     ...postGroups.flatMap((group) => [
-      `  <url><loc>${siteUrl}/${group.urlPrefix}/</loc></url>`,
+      ...(group.flat ? [] : [`  <url><loc>${siteUrl}/${group.urlPrefix}/</loc></url>`]),
       ...group.posts.map(
         (p) => `  <url><loc>${siteUrl}/${group.urlPrefix}/${outputPath(p)}/</loc><lastmod>${escapeHtml(p.date)}</lastmod></url>`,
       ),
@@ -101,6 +111,7 @@ export function generateRssFeed(postGroups: PostGroup[], overrides: SeoOverrides
   const siteName = overrides.siteName ?? SITE_NAME;
   const siteDescription = overrides.siteDescription ?? SITE_DESCRIPTION;
   const allPosts = postGroups
+    .filter((group) => !group.flat)
     .flatMap((group) => group.posts.map((post) => ({ urlPrefix: group.urlPrefix, post })))
     .sort((a, b) => (a.post.date < b.post.date ? 1 : -1));
 

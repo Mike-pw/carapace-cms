@@ -17,7 +17,7 @@ import {
   FONT_WEIGHT_TOKEN_NAMES,
   LETTER_SPACING_TOKEN_NAMES,
 } from './tokens.ts';
-import { DEFAULT_NAV } from './nav.ts';
+import { DEFAULT_NAV, type NavSet } from './nav.ts';
 import { DEFAULT_COLLECTIONS, type DynamicCollection } from './collections.ts';
 import { DEFAULT_SITE_CONFIG } from './site.ts';
 import { DEFAULT_TAXONOMIES } from './taxonomies.ts';
@@ -57,8 +57,15 @@ export interface CollectionSchema {
    * sidebar/TOC combination. Toggling those independently per collection
    * is real future work (ROADMAP.md), not attempted here until a real
    * collection actually needs a shape neither of these two covers.
+   *
+   * "page" (ROADMAP.md Long-term item 3, 2026-07-29): flat, standalone
+   * entries with no index page and no category clustering — the cheapest
+   * possible v1 for marketing/about-style pages. Rides the exact same
+   * entries infrastructure as post/docs (lib/posts.ts, create/edit/delete
+   * tools); the only thing that changes per-shape is which of build.ts's
+   * rendering passes a collection participates in.
    */
-  shape: 'post' | 'docs';
+  shape: 'post' | 'docs' | 'page';
   /** Plural, capitalized — index page heading/title and category-cluster page headings. */
   displayName: string;
 }
@@ -93,13 +100,23 @@ export const COLLECTION_SCHEMAS: Record<string, CollectionSchema> = {
     displayName: 'Comparisons',
     fields: [{ name: 'category' }, { name: 'source', default: () => 'ai-drafted' }],
   },
+  pages: {
+    shape: 'page',
+    displayName: 'Pages',
+    fields: [],
+  },
 };
+
+/** Every registered collection name of a given shape — what build.ts's generalized rendering loops iterate over. */
+export function collectionNamesOfShape(shape: CollectionSchema['shape']): string[] {
+  return Object.entries(COLLECTION_SCHEMAS)
+    .filter(([, schema]) => schema.shape === shape)
+    .map(([name]) => name);
+}
 
 /** Every registered "post"-shaped collection's name — what build.ts's generalized rendering loop iterates over. */
 export function postShapedCollectionNames(): string[] {
-  return Object.entries(COLLECTION_SCHEMAS)
-    .filter(([, schema]) => schema.shape === 'post')
-    .map(([name]) => name);
+  return collectionNamesOfShape('post');
 }
 
 /**
@@ -140,7 +157,7 @@ export interface CollectionDescription {
   fontWeightTokens?: string[];
   letterSpacingTokens?: string[];
   /** nav single only — the default shape (items/cta), a worked example before calling edit_nav. read_nav is what returns the live, currently-stored value. */
-  navShape?: { items: { label: string; href: string }[]; cta: { label: string; href: string } };
+  navShape?: NavSet;
   /** collections single only — a worked example before calling edit_collections. read_collections returns the live, currently-registered list. */
   collectionsShape?: { collections: { name: string; displayName: string }[] };
   /** site single only — every field optional and empty by default (no universal default makes sense for site identity); read_site returns the live, currently-stored value, still falling back to env-sourced config for anything never overridden. */

@@ -239,6 +239,29 @@ describe('createPost — docs collection schema defaults', () => {
   });
 });
 
+describe('createPost — pages collection (ROADMAP.md Long-term item 3, flat v1)', () => {
+  beforeEach(() => {
+    originalCwd = process.cwd();
+    repo = setupTempContentRepo(['blog', 'pages']);
+    process.chdir(repo.dir);
+  });
+  afterEach(() => {
+    process.chdir(originalCwd);
+    teardownTempContentRepo(repo);
+  });
+
+  it('round-trips a page entry through the same generic create/read/list path as blog — no dedicated pages code needed', async () => {
+    createPost('pricing', '<p>Plans</p>', { title: 'Pricing', date: '2026-07-29' }, undefined, 'pages');
+    const post = readPost('pricing', 'pages');
+    assert.equal(post.html, '<p>Plans</p>');
+    assert.equal(post.metadata.title, 'Pricing');
+
+    const listed = await listPosts('pages');
+    assert.equal(listed.length, 1);
+    assert.equal(listed[0].slug, 'pricing');
+  });
+});
+
 describe('editPost', () => {
   beforeEach(() => {
     originalCwd = process.cwd();

@@ -3,7 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as pagefind from 'pagefind';
 import { getAllPosts, getRelatedPosts, outputPath } from '../lib/posts.ts';
-import { COLLECTION_SCHEMAS, postShapedCollectionNames } from '../lib/schema-registry.ts';
+import { COLLECTION_SCHEMAS, postShapedCollectionNames, collectionNamesOfShape } from '../lib/schema-registry.ts';
 import type { PostGroup } from './seo.ts';
 import type { renderHome as RenderHome } from './templates/home.default.ts';
 import type { renderBlogIndex as RenderBlogIndex } from './templates/blog-index.default.ts';
@@ -223,6 +223,17 @@ export async function build(): Promise<void> {
       displayName: COLLECTION_SCHEMAS[name].displayName,
       posts: getAllPosts(name),
     })),
+    // "page"-shaped collections (ROADMAP.md Long-term item 3, 2026-07-29) —
+    // flat marketing/about-style entries riding this exact same per-post
+    // pipeline (images, markdown sibling, OG image, JSON-LD). `flat: true`
+    // is what suppresses the group index page and category clustering
+    // below, and excludes these from the RSS feed (seo.ts).
+    ...collectionNamesOfShape('page').map((name) => ({
+      urlPrefix: name,
+      displayName: COLLECTION_SCHEMAS[name].displayName,
+      posts: getAllPosts(name),
+      flat: true,
+    })),
     ...dynamicCollections.map((dc) => ({
       urlPrefix: dc.name,
       displayName: dc.displayName,
@@ -266,12 +277,14 @@ export async function build(): Promise<void> {
   }
 
   for (const group of postGroups) {
-    const { urlPrefix, displayName, posts: groupPosts } = group;
+    const { urlPrefix, displayName, posts: groupPosts, flat } = group;
 
-    const index = renderBlogIndex(groupPosts, `${SITE_URL}/${urlPrefix}/`, urlPrefix, displayName);
-    write(`${urlPrefix}/index.html`, index.html);
-    if (index.jsonLdContents.length > 0) {
-      pageHashes.push({ path: `/${urlPrefix}/`, hashes: index.jsonLdContents.map(scriptHash) });
+    if (!flat) {
+      const index = renderBlogIndex(groupPosts, `${SITE_URL}/${urlPrefix}/`, urlPrefix, displayName);
+      write(`${urlPrefix}/index.html`, index.html);
+      if (index.jsonLdContents.length > 0) {
+        pageHashes.push({ path: `/${urlPrefix}/`, hashes: index.jsonLdContents.map(scriptHash) });
+      }
     }
 
     for (const post of groupPosts) {
@@ -322,16 +335,19 @@ export async function build(): Promise<void> {
     // via query"). Filters the already-loaded posts array directly rather
     // than calling getPostsByCategory/getAllCategories (both correct, but
     // each re-reads and re-sanitizes the whole collection from disk —
-    // real cost this build already paid once above).
-    const categories = [...new Set(groupPosts.map((p) => p.category).filter((c): c is string => !!c))].sort();
-    for (const category of categories) {
-      const categoryPosts = groupPosts.filter((p) => p.category === category);
-      const distUrlPrefix = `/${urlPrefix}/category/${category}`;
-      const canonicalUrl = `${SITE_URL}${distUrlPrefix}/`;
-      write(
-        `${urlPrefix}/category/${category}/index.html`,
-        renderCategoryPage(category, categoryPosts, canonicalUrl, urlPrefix, displayName).html,
-      );
+    // real cost this build already paid once above). Skipped for flat
+    // (page-shaped) groups — no category field, nothing to cluster.
+    if (!flat) {
+      const categories = [...new Set(groupPosts.map((p) => p.category).filter((c): c is string => !!c))].sort();
+      for (const category of categories) {
+        const categoryPosts = groupPosts.filter((p) => p.category === category);
+        const distUrlPrefix = `/${urlPrefix}/category/${category}`;
+        const canonicalUrl = `${SITE_URL}${distUrlPrefix}/`;
+        write(
+          `${urlPrefix}/category/${category}/index.html`,
+          renderCategoryPage(category, categoryPosts, canonicalUrl, urlPrefix, displayName).html,
+        );
+      }
     }
   }
 

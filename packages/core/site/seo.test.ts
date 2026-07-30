@@ -24,6 +24,13 @@ const comparisonsGroup: PostGroup = {
   posts: [post('carapace-vs-wordpress', 'Carapace vs. WordPress', '2026-03-01')],
 };
 
+const pagesGroup: PostGroup = {
+  urlPrefix: 'pages',
+  displayName: 'Pages',
+  posts: [post('pricing', 'Pricing', '2026-05-01')],
+  flat: true,
+};
+
 const docs = [post('getting-started', 'Getting Started', '2026-01-15')];
 
 describe('generateSitemap — generalized across post-shaped collections (2026-07-26)', () => {
@@ -56,6 +63,12 @@ describe('generateSitemap — generalized across post-shaped collections (2026-0
     assert.match(xml, /<loc>[^<]*\/about\/<\/loc>/);
     assert.match(xml, /<loc>[^<]*\/docs\/<\/loc>/);
     assert.match(xml, /<loc>[^<]*\/docs\/reference\/tools\/<\/loc>/);
+  });
+
+  it('includes a flat (page-shaped) group\'s entries but not a group-index url for it', () => {
+    const xml = generateSitemap([pagesGroup]);
+    assert.match(xml, /<loc>[^<]*\/pages\/pricing\/<\/loc>/);
+    assert.doesNotMatch(xml, /<loc>[^<]*\/pages\/<\/loc>/);
   });
 });
 
@@ -102,5 +115,11 @@ describe('generateRssFeed — merges every group into one chronological feed (20
     const middleIdx = xml.indexOf('newer-post'); // 2026-02-01
     const olderIdx = xml.indexOf('older-post'); // 2026-01-01
     assert.ok(newerIdx < middleIdx && middleIdx < olderIdx, 'expected most-recent-first ordering across groups');
+  });
+
+  it('excludes a flat (page-shaped) group entirely — not chronological content', () => {
+    const xml = generateRssFeed([blogGroup, pagesGroup]);
+    assert.match(xml, /<link>[^<]*\/blog\/newer-post\/<\/link>/);
+    assert.doesNotMatch(xml, /pricing/);
   });
 });

@@ -1,7 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import packageJson from '../package.json' with { type: 'json' };
-import { applySchemaDefaults, describeCollections } from './schema-registry.ts';
+import { applySchemaDefaults, describeCollections, collectionNamesOfShape, postShapedCollectionNames } from './schema-registry.ts';
 import { COLOR_TOKEN_NAMES, LENGTH_TOKEN_NAMES } from './tokens.ts';
 
 describe('applySchemaDefaults', () => {
@@ -85,5 +85,31 @@ describe('describeCollections', () => {
     assert.deepEqual(collections.tokens.colorTokens, COLOR_TOKEN_NAMES);
     assert.deepEqual(collections.tokens.lengthTokens, LENGTH_TOKEN_NAMES);
     assert.equal(collections.tokens.baseFields, undefined);
+  });
+
+  it('describes pages as an entry-style collection with no extra fields', () => {
+    const collections = describeCollections();
+    assert.equal(collections.pages.kind, 'entries');
+    assert.deepEqual(collections.pages.extraFields, []);
+  });
+});
+
+describe('collectionNamesOfShape', () => {
+  it('returns exactly blog and comparisons for "post"', () => {
+    assert.deepEqual(collectionNamesOfShape('post'), ['blog', 'comparisons']);
+  });
+
+  it('returns exactly docs for "docs"', () => {
+    assert.deepEqual(collectionNamesOfShape('docs'), ['docs']);
+  });
+
+  it('returns exactly pages for "page"', () => {
+    assert.deepEqual(collectionNamesOfShape('page'), ['pages']);
+  });
+});
+
+describe('postShapedCollectionNames', () => {
+  it('stays equivalent to collectionNamesOfShape("post")', () => {
+    assert.deepEqual(postShapedCollectionNames(), collectionNamesOfShape('post'));
   });
 });
