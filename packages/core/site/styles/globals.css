@@ -32,6 +32,17 @@ html {
      (scrollbar present), and the centered header (margin: 0 auto) visibly
      shifts by that amount when navigating between them. */
   scrollbar-gutter: stable;
+  /* Outer safety net (found 2026-07-30, mobile): no single element —
+     known today or authored tomorrow — should ever be able to widen the
+     whole page past the viewport. carousel/marquee-strip already contain
+     their own overflow internally (their own overflow-x: auto below);
+     `pre`/`stack[direction='row']` just got the same treatment for the
+     two real offenders found live. This is the backstop for anything
+     neither of those covers: worst case, an unanticipated wide element
+     clips at the viewport edge instead of breaking the whole page's
+     width — never great, but never "the entire site scrolls sideways"
+     either, which is what happened here before either fix existed. */
+  overflow-x: hidden;
 }
 
 html,
@@ -250,8 +261,22 @@ stack {
   flex-direction: column;
 }
 
+/* Found live 2026-07-30: a row stack with more/wider children than a
+   narrow viewport has room for pushed the whole page wider on mobile —
+   a plain flex row has no wrap and no width limit of its own.
+   Reflow-first, scroll-as-last-resort (site owner, 2026-07-30):
+   `flex-wrap: wrap` lets children drop to a new line when they don't
+   fit — the normal, no-JS-needed fix, and a no-op (no visible change)
+   whenever everything already fits on one line, exactly like
+   `overflow-x: auto` below already is. `overflow-x: auto` stays too, as
+   the genuine last resort: a single child still wider than the
+   viewport even alone on its own line (nothing to wrap it against)
+   gets the same self-contained-scroll treatment carousel already has,
+   rather than breaking the page. */
 stack[direction='row'] {
   flex-direction: row;
+  flex-wrap: wrap;
+  overflow-x: auto;
 }
 
 wrap {
@@ -347,6 +372,27 @@ column[width='two-fifths'] {
 
 column[width='three-fifths'] {
   flex-basis: 60%;
+}
+
+/* Real production bug (found 2026-07-30): toggle.js/select-group.js set
+   a target's `hidden` property correctly, but the browser's own default
+   `[hidden] { display: none }` rule lives in the UA stylesheet — the
+   lowest-precedence origin in the cascade. ANY author rule that sets
+   `display` on the same element (stack/wrap/carousel above, card/column
+   below — every valid toggle/select-option target except `section`,
+   which never sets `display` at all) wins over it regardless of
+   selector specificity, since author styles always beat UA styles for
+   the same property. Net effect: `el.hidden` was true, `getComputedStyle
+   (el).display` was still `block`/`flex` — every toggle/tab/reveal-panel
+   on the live site rendered its "hidden" content anyway. Fixed the only
+   correct way: an explicit `[hidden]` rule in this (author) stylesheet,
+   which now wins the same cascade battle in the other direction. */
+stack[hidden],
+wrap[hidden],
+carousel[hidden],
+card[hidden],
+column[hidden] {
+  display: none;
 }
 
 /* section — a width preset, not a layout container in its own right (no
@@ -623,6 +669,18 @@ details {
 
 summary {
   cursor: pointer;
+}
+
+/* Found live 2026-07-30: a long unwrapped code line pushed the entire
+   page wider than the viewport on mobile — <pre> preserves whitespace
+   and never wraps by default, and nothing constrained its width. Same
+   "self-contained horizontal scroll" treatment carousel already has
+   (overflow-x: auto), applied to bare `pre` (not `.has-copy-button`,
+   which code-copy.js only adds at runtime — this has to hold before
+   that script ever runs, and even if it's blocked). */
+pre {
+  overflow-x: auto;
+  max-width: 100%;
 }
 
 /* code-copy.js decorates every <pre> with a button at load time — pure

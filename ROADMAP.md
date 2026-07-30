@@ -4,6 +4,80 @@ Forward-looking only. For the "why" behind the architecture, see `carapace-spec.
 For what already happened, see `carapace-dev-blog.md`. This doc exists so a handoff
 can point here instead of re-explaining context every time — keep it short, keep it current.
 
+## Just shipped (2026-07-30, fourteenth item — real production incident)
+
+**Every interactive state primitive was silently non-functional on the
+live site, and mobile layout broke past the viewport — both pure CSS
+bugs, found via real content built during the first marketing test.**
+
+**Bug 1 — toggle/select-group's `hidden` target never actually hid
+anything.** Reported as "clicking does nothing." Root-caused with a real
+browser (chrome-devtools MCP), not by re-reading the JS: `toggle.js`/
+`select-group.js` were setting `target.hidden` correctly the entire
+time — `el.hidden` was `true`, `aria-pressed`/`is-active`/`checked`
+state all updated correctly on click. The browser's own
+`[hidden] { display: none }` rule lives in the lowest-precedence origin
+(the UA stylesheet); `stack`/`wrap`/`carousel`/`card`/`column` all set
+`display` unconditionally in `globals.css` (`section` doesn't, and was
+unaffected) — any author rule setting the same property always beats a
+UA rule, regardless of specificity. Net effect: the DOM property was
+correct, `getComputedStyle().display` was still `block`/`flex`. Fixed
+with the standard, correct pattern: an explicit `[hidden]` override rule
+in the author stylesheet, so it wins the same cascade battle back.
+Verified in real isolation (a bare repro file, no CSP involved) before
+and after — confirmed broken, then confirmed fixed.
+
+**Bug 2 — mobile layout could overflow past the viewport.** A row
+`stack` (3 cards not fitting 375px) and `pre` code blocks (unwrapped
+long lines) both pushed `<body>`'s own scroll width past the viewport —
+confirmed live via `document.body.scrollWidth` vs `clientWidth` at a
+real mobile viewport size, not guessed at. `carousel`/`marquee-strip`
+already contained their own overflow correctly (proven existing
+pattern); the fix extends that same treatment: `pre` gets
+`overflow-x: auto` (code can't reflow, so scroll is the only real
+option). `stack[direction='row']` gets **reflow first, scroll as
+last resort** (site owner's explicit priority) — `flex-wrap: wrap`
+lets cards drop to a new line when they don't fit (a no-op when they
+already do), `overflow-x: auto` stays only as the genuine fallback for
+a single child still too wide even alone on its own line. Plus an outer
+`html { overflow-x: hidden }` safety net so an unanticipated future
+wide element clips at the edge instead of ever breaking the whole
+page's width again. Verified live: `body.scrollWidth` went from 460 (vs
+288 viewport) to exactly 288, and the row stack's children confirmed
+landing on three different `top` positions (real reflow, not scroll).
+
+**Real gotcha hit during verification, not just the fix itself:**
+`packages/core`'s own `dist/site/styles` is a *copy*, made by
+`packages/core`'s own `npm run build` (`cp -r site/styles
+dist/site/styles`) — editing `packages/core/site/styles/globals.css`
+and rebuilding only the *site* does nothing until `packages/core`
+itself is rebuilt first. Cost real time mid-session; worth remembering
+for the next CSS-only fix too.
+
+**Deliberately not fixed this pass, flagged as a real open question
+instead of a quick patch:** the site owner separately raised that
+`hidden` content (tab panels, reveal panels) should stay
+discoverable to screen readers/crawlers, not just visually collapse.
+Real distinction worth keeping straight: **tabs hiding their inactive
+panel is the standard, correct ARIA tabs pattern** (matches the W3C
+ARIA Authoring Practices tabs pattern, and how essentially every
+real-world tabs implementation works) — not a bug. **A "read more"/
+reveal panel hiding real content behind a click is a genuine, different
+SEO concern** (Google's own guidance is explicit about this). The
+likely right fix for *that* specific case is native `<details>`/
+`<summary>` semantics (already proven in this codebase for the docs
+sidebar accordion) instead of `toggle`'s `hidden`-based mechanism —
+content stays in the DOM/crawlable/screen-reader-discoverable even
+collapsed. Real, separate follow-up work (touches `toggle.js`'s
+semantics, not just CSS), not bundled into this fix.
+
+No test suite coverage added — this project has no CSS/visual-
+regression test infrastructure; verified the same way every other
+interactive-behavior bug in this project has been, a real browser
+(chrome-devtools MCP), both broken and fixed states confirmed directly,
+not inferred from source reading. 674 existing tests still pass
+(CSS-only change, no TS touched).
+
 ## Just shipped (2026-07-30, thirteenth item)
 
 **SEO/structured-data additions — partial, per the Long-term bullet's own
