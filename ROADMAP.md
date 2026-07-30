@@ -4,6 +4,47 @@ Forward-looking only. For the "why" behind the architecture, see `carapace-spec.
 For what already happened, see `carapace-dev-blog.md`. This doc exists so a handoff
 can point here instead of re-explaining context every time — keep it short, keep it current.
 
+## Just shipped (2026-07-30, sixteenth item)
+
+**Two items from the primitives wishlist closed — one for free, one a
+real new primitive, both from the same marketing-test handoff.**
+
+- **Icon and filter-search — false alarms, zero code needed.** The
+  handoff listed icon as "the highest-value gap by a real margin" and
+  flagged filter-search as possibly missing. Both were already fully
+  built and live (2026-07-29) — icon rides the real ~1750-icon Lucide
+  set with a `search_icons` MCP tool for discovery, not a small curated
+  list as the wishlist assumed. Verified live, not just by reading code:
+  `describeComponents()` lists both; `site/icons.ts::processIcons`
+  actually expands `<icon name="check">` into a real inline `<svg
+  stroke="currentColor">` (inherits text color, exactly as asked).
+- **A real `<grid>` primitive — scoped with the site owner before
+  building, per Mid-term's own process.** CSS Grid genuinely doesn't
+  decompose into stack/wrap (confirmed, not assumed): a flex row can
+  wrap organically but can't give equal-width columns that
+  *redistribute count* by available space with zero breakpoints
+  authored — `columns="auto-fit"` is the actual reason this exists.
+  Scoped down deliberately, not the rest of CSS Grid's surface (no
+  named `grid-template-areas`, no explicit row/column placement, no
+  alignment overrides) — those would mean exposing raw track syntax,
+  breaking the enumerated-vocabulary rule every other primitive here
+  follows, for value this doesn't clearly need yet. Shipped:
+  `columns="2"|"3"|"4"|"auto-fit"`, the existing `gap`/`reveal`/`id`/
+  `hidden`/`filter` set every general container already has, and a new
+  `span="2"|"3"|"4"` attribute on `card`/`column` (not a new tag — the
+  same "generalize an existing primitive" move `column`'s own `width`
+  already made for flex rows) for a child that should occupy more than
+  one track. `grid[hidden]` proactively got this session's earlier
+  `[hidden]`-cascade fix applied from the start, not discovered as a bug
+  later. Verified with a real browser against the real compiled CSS, not
+  just unit tests: fixed columns render as equal tracks and wrap onto
+  new rows correctly, `auto-fit` genuinely redistributed from 4 columns
+  to 2 when the viewport narrowed (no configuration involved), `span="2"`
+  correctly widened one card, and a `hidden` grid correctly rendered
+  nothing.
+
+Typechecked/tested (692 tests, 22 new).
+
 ## Just shipped (2026-07-30, fifteenth item)
 
 Four more items from the same consolidated marketing-test handoff as the

@@ -146,6 +146,41 @@ describe('sanitizeHtml — layout primitives (stack/wrap/card/carousel/column/se
   });
 });
 
+describe('sanitizeHtml — grid + span', () => {
+  it('keeps every valid grid columns value', () => {
+    for (const columns of ['2', '3', '4', 'auto-fit']) {
+      const html = `<grid columns="${columns}"><card>a</card></grid>`;
+      assert.equal(sanitizeHtml(html), html);
+    }
+  });
+
+  it('strips an invalid grid columns value, keeping the element', () => {
+    assert.equal(sanitizeHtml('<grid columns="5"><card>a</card></grid>'), '<grid><card>a</card></grid>');
+  });
+
+  it('keeps grid gap/reveal/id/hidden/filter, same as stack/wrap', () => {
+    const html = '<grid columns="3" gap="lg" reveal="fade" id="x" hidden="" filter><card>a</card></grid>';
+    assert.equal(sanitizeHtml(html), html);
+  });
+
+  it('keeps every valid span value on card and column', () => {
+    for (const span of ['2', '3', '4']) {
+      assert.equal(sanitizeHtml(`<card span="${span}">a</card>`), `<card span="${span}">a</card>`);
+      assert.equal(sanitizeHtml(`<column span="${span}">a</column>`), `<column span="${span}">a</column>`);
+    }
+  });
+
+  it('strips an invalid span value, keeping the element', () => {
+    assert.equal(sanitizeHtml('<card span="5">a</card>'), '<card>a</card>');
+    assert.equal(sanitizeHtml('<column span="1">a</column>'), '<column>a</column>');
+  });
+
+  it('allows a real grid of cards, some spanning multiple columns', () => {
+    const html = '<grid columns="auto-fit" gap="md"><card>One</card><card span="2">Wide</card><card>Three</card></grid>';
+    assert.equal(sanitizeHtml(html), html);
+  });
+});
+
 describe('sanitizeHtml — reveal attribute (fade/slide-on-scroll)', () => {
   it('keeps every valid reveal value on stack/wrap/card/column/section', () => {
     for (const value of ['fade', 'slide-up', 'slide-down', 'slide-left', 'slide-right']) {

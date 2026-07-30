@@ -130,7 +130,7 @@ export const toolDefs: ToolDef[] = [
   },
   {
     name: 'create_entry',
-    description: 'Create a new entry (allowlist-validated), commit it to the content repo. Call describe_components first for the full HTML vocabulary — layout primitives (stack/wrap/card/carousel/column/section), video-embed, and button classes — beyond plain text.',
+    description: 'Create a new entry (allowlist-validated), commit it to the content repo. Call describe_components first for the full HTML vocabulary — layout primitives (stack/wrap/card/carousel/column/section/grid), video-embed, and button classes — beyond plain text.',
     inputSchema: {
       slug: z.string(),
       html: z.string(),
@@ -176,7 +176,7 @@ export const toolDefs: ToolDef[] = [
   },
   {
     name: 'edit_entry',
-    description: 'Update content/metadata of an existing entry (allowlist-validated), commit the change. Call describe_components first for the full HTML vocabulary — layout primitives (stack/wrap/card/carousel/column/section), video-embed, and button classes — beyond plain text.',
+    description: 'Update content/metadata of an existing entry (allowlist-validated), commit the change. Call describe_components first for the full HTML vocabulary — layout primitives (stack/wrap/card/carousel/column/section/grid), video-embed, and button classes — beyond plain text.',
     inputSchema: {
       slug: z.string(),
       html: z.string().optional(),

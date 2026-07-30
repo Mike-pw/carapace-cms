@@ -338,9 +338,69 @@ carousel > * {
   gap: var(--gap-lg);
 }
 
-/* column — only meaningful as a direct child of stack[direction="row"] or
-   wrap, both flex containers; flex-basis + grow:0 gives it a real,
-   deliberate width instead of participating in natural flex sizing. */
+/* grid (2026-07-30) — a real CSS Grid container, distinct from stack/
+   wrap's flex-based reflow. columns is required (see lib/components.ts);
+   omitted, this still renders cleanly as an ordinary single-implicit-
+   column block, same "fails clean, not corrupted" contract column's own
+   width already has outside a flex row. overflow-x: auto is the same
+   defensive last-resort this session's mobile-overflow fix already gave
+   stack[direction='row'] — fixed 2/3/4 tracks are plain 1fr with no
+   floor, so an unshrinkable child could in principle still overflow;
+   auto-fit's own minmax(min(200px, 100%), 1fr) already self-limits and
+   never needs it, but the safety net costs nothing when unused. */
+grid {
+  display: grid;
+  overflow-x: auto;
+}
+
+grid[columns='2'] {
+  grid-template-columns: repeat(2, 1fr);
+}
+
+grid[columns='3'] {
+  grid-template-columns: repeat(3, 1fr);
+}
+
+grid[columns='4'] {
+  grid-template-columns: repeat(4, 1fr);
+}
+
+/* The real reason grid exists rather than just stack/wrap: equal-width
+   columns whose *count* redistributes by available space, no
+   breakpoints authored or needed. min(200px, 100%) is what keeps a
+   single remaining column from ever exceeding the viewport on its own
+   (the same overflow the outer overflow-x: auto above is only a
+   backstop for). */
+grid[columns='auto-fit'] {
+  grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr));
+}
+
+/* span — a grid child occupying more than one track (card/column, see
+   lib/components.ts's own SPAN_ATTR) — meaningless (and CSS-harmlessly
+   ignored) on anything that isn't currently a grid child, same
+   "fails clean outside its one real context" contract column's width
+   already has for flex rows. */
+card[span='2'],
+column[span='2'] {
+  grid-column: span 2;
+}
+
+card[span='3'],
+column[span='3'] {
+  grid-column: span 3;
+}
+
+card[span='4'],
+column[span='4'] {
+  grid-column: span 4;
+}
+
+/* column — only meaningful as a direct child of stack[direction="row"],
+   wrap, or grid; flex-basis + grow:0 gives it a real, deliberate width
+   instead of participating in natural flex sizing when the parent is
+   flex. Plain display:block (not display:contents) is what's actually
+   needed for grid-column: span above to apply when the parent is grid
+   instead — a block-level element is a perfectly normal grid item. */
 column {
   display: block;
   flex: 0 1 auto;
@@ -391,7 +451,8 @@ stack[hidden],
 wrap[hidden],
 carousel[hidden],
 card[hidden],
-column[hidden] {
+column[hidden],
+grid[hidden] {
   display: none;
 }
 

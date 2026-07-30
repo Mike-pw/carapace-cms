@@ -14,6 +14,8 @@ import {
   ALLOWED_FORM_FIELD_TYPES,
   ALLOWED_SELECT_GROUP_INTERVALS,
   ALLOWED_ICON_SIZES,
+  ALLOWED_GRID_COLUMNS,
+  ALLOWED_SPAN_VALUES,
 } from './sanitize.ts';
 
 /** Shared by toggle/select-option — the same target/remember grammar, described once. */
@@ -26,6 +28,13 @@ const REMEMBER_ATTR = {
   name: 'remember',
   required: false,
   description: 'A short key (e.g. "sidebar-collapsed") — persists this element\'s state in the visitor\'s browser (localStorage) across page loads/visits, overriding the author-declared default once a visitor has made a real choice. Omit for state that should reset on every page load.',
+};
+
+/** Shared by card/column — how many grid tracks this child spans, meaningful only as a direct child of <grid>. */
+const SPAN_ATTR = {
+  name: 'span',
+  required: false,
+  description: `One of: ${ALLOWED_SPAN_VALUES.join(', ')}. Meaningful only as a direct child of grid — how many of its columns this child occupies (e.g. one wide featured card in an otherwise even-width row). Ignored (and harmless) anywhere else, same "fails cleanly, not silently corrupted" contract as column's own width attribute outside a row stack.`,
 };
 
 /** Shared across stack/wrap/card/column/section's own attribute lists below — see reveal.js's own module comment for the mechanism. */
@@ -222,8 +231,9 @@ export function describeComponents(): Record<string, ComponentDescription> {
         {
           name: 'category',
           required: false,
-          description: 'A short, lowercase, hyphenated tag (e.g. "design") — meaningful only as a direct child of a filter-marked stack/wrap (see the filter attribute there): a select-group category pill with filter-value set to this value shows this card and hides cards with a different category. Omit on a card that should always show regardless of the active category filter.',
+          description: 'A short, lowercase, hyphenated tag (e.g. "design") — meaningful only as a direct child of a filter-marked stack/wrap/grid (see the filter attribute there): a select-group category pill with filter-value set to this value shows this card and hides cards with a different category. Omit on a card that should always show regardless of the active category filter.',
         },
+        SPAN_ATTR,
       ],
       example: '<card class="card-featured" reveal="slide-up"><stack><p>A short pitch.</p><a href="/docs/">Learn more</a></stack></card>',
     },
@@ -234,11 +244,25 @@ export function describeComponents(): Record<string, ComponentDescription> {
       attributes: [{ name: 'gap', required: false, description: `One of: ${ALLOWED_GAP_SIZES.join(', ')}. Defaults to md.` }],
       example: '<carousel gap="md"><img src="one.jpg" alt="First"><img src="two.jpg" alt="Second"></carousel>',
     },
+    grid: {
+      tag: 'grid',
+      description:
+        'A real CSS Grid container — equal-width columns that stay aligned in both directions, unlike wrap\'s organic reflow. columns="auto-fit" is the one genuinely different capability from stack/wrap: it redistributes how many columns fit by available space with no breakpoints needed at all — the right default for a feature grid, pricing row, or logo wall that should just work at any width. Prefer wrap for a simple reflowing list; reach for grid when items need to stay strictly aligned into rows and columns, or when a child needs to span more than one column (see span, on card/column).',
+      attributes: [
+        { name: 'columns', required: true, description: `One of: ${ALLOWED_GRID_COLUMNS.join(', ')}. A fixed count, or auto-fit for a responsive column count with no breakpoints.` },
+        { name: 'gap', required: false, description: `One of: ${ALLOWED_GAP_SIZES.join(', ')}. Defaults to md.` },
+        REVEAL_ATTR,
+        ID_ATTR,
+        HIDDEN_ATTR,
+        FILTER_ATTR,
+      ],
+      example: '<grid columns="auto-fit" gap="md"><card>One</card><card>Two</card><card span="2">Wide, spans two columns</card><card>Four</card></grid>',
+    },
     column: {
       tag: 'column',
       description:
-        'A fractional-width child of a stack (direction="row") or wrap — for deliberate splits like a half/half or 33/33/33 layout, not natural reflow (use wrap alone for that). Only meaningful inside one of those two flex containers: width is set via flex-basis, a flex-item-only property, so a column outside either one fails cleanly (renders as an ordinary full-width block, nothing broken or corrupted) but silently loses its intended fraction — checked directly, not assumed.',
-      attributes: [{ name: 'width', required: true, description: `One of: ${ALLOWED_COLUMN_WIDTHS.join(', ')}.` }, REVEAL_ATTR, ID_ATTR, HIDDEN_ATTR],
+        'A fractional-width child of a stack (direction="row") or wrap — for deliberate splits like a half/half or 33/33/33 layout, not natural reflow (use wrap alone for that). Only meaningful inside one of those two flex containers: width is set via flex-basis, a flex-item-only property, so a column outside either one fails cleanly (renders as an ordinary full-width block, nothing broken or corrupted) but silently loses its intended fraction — checked directly, not assumed. Also doubles as a grid child (see span) when nested inside <grid> instead.',
+      attributes: [{ name: 'width', required: true, description: `One of: ${ALLOWED_COLUMN_WIDTHS.join(', ')}.` }, REVEAL_ATTR, ID_ATTR, HIDDEN_ATTR, SPAN_ATTR],
       example: '<stack direction="row"><column width="two-thirds"><p>Main text.</p></column><column width="third"><p>Side note.</p></column></stack>',
     },
     section: {

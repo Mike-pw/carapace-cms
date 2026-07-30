@@ -83,6 +83,22 @@ export const ALLOWED_TAGS = [
   'carousel',
   'column',
   'section',
+  // A real new primitive (2026-07-30, scoped with the site owner) — CSS
+  // Grid genuinely doesn't decompose into stack/wrap: a flex row can
+  // wrap organically but can't give equal-width columns that
+  // *redistribute count* by available space with no breakpoints
+  // (`columns="auto-fit"`, the actual reason this exists — a marketing
+  // feature grid/pricing row/logo wall that just works at any width).
+  // Deliberately NOT the rest of CSS Grid's surface (named
+  // grid-template-areas, explicit row/column placement, alignment
+  // overrides) — those would mean either exposing raw track syntax
+  // (breaks the enumerated-vocabulary rule every other primitive here
+  // follows) or a much bigger validation surface for real-world value
+  // this doesn't clearly need yet. `span` (below, on card/column) is
+  // the one addition grid's children get — matches `column`'s own
+  // existing "how wide is this child" role in a flex row, generalized
+  // to "how many grid tracks does this child span."
+  'grid',
   // First JS-behavior primitive off spec item 14's ranked backlog —
   // reserved tag interpreted by site/public/counter.js, same "content
   // author never writes script" trust shape as video-embed, but like the
@@ -214,6 +230,13 @@ export const ALLOWED_ATTR = [
   // counter's real-date countdown mode (2026-07-29) — see
   // COUNTER_UNTIL_PATTERN/isValidCounterUntil below.
   'until',
+  // grid (2026-07-30): `columns` is grid's own track-count/auto-fit
+  // choice (ALLOWED_GRID_COLUMNS below); `span` (on card/column, not
+  // grid itself) is how many tracks that child occupies
+  // (ALLOWED_SPAN_VALUES below) — same "enumerated preset attribute on
+  // an existing primitive" shape as every other style/layout choice in
+  // this file, not raw grid-template/grid-column syntax.
+  'columns', 'span',
 ] as const;
 
 // category/filter-value's own grammar — same short, lowercase,
@@ -296,6 +319,19 @@ export const ALLOWED_COLUMN_WIDTHS = [
 // edge). Backed by the existing --content-width/--wide-content-width
 // custom properties, not new tokens of their own.
 export const ALLOWED_SECTION_WIDTHS = ['standard', 'wide', 'full-bleed'] as const;
+
+// grid's columns prop — a fixed track count, or 'auto-fit' (CSS Grid's
+// real value-add over stack/wrap: equal-width columns that redistribute
+// count by available space, no breakpoints needed). Same "clean
+// enumerated set, not raw track syntax" reasoning as ALLOWED_COLUMN_WIDTHS
+// above — grid-template-columns itself never reaches content directly.
+export const ALLOWED_GRID_COLUMNS = ['2', '3', '4', 'auto-fit'] as const;
+
+// span — how many grid tracks a card/column spans as a grid child,
+// capped at the largest fixed column count grid itself offers (4);
+// meaningless (and CSS-ignored) inside 'auto-fit', same as it would be
+// meaningless past whatever fixed column count is actually in play.
+export const ALLOWED_SPAN_VALUES = ['2', '3', '4'] as const;
 
 // reveal — a fade/slide-on-scroll attribute shared by every layout
 // primitive that's a real block-level container (stack/card/wrap/column/
@@ -578,15 +614,23 @@ const allowedAttributes: Record<string, AllowedAttribute[]> = {
   stack: ['direction', 'gap', 'reveal', 'id', 'hidden', 'filter'],
   wrap: ['gap', 'reveal', 'id', 'hidden', 'filter'],
   carousel: ['gap'],
-  column: ['width', 'reveal', 'id', 'hidden'],
+  column: ['width', 'reveal', 'id', 'hidden', 'span'],
   section: ['width', 'reveal', 'id', 'hidden'],
-  // card's only structural attribute is reveal — class is its enumerated
+  // grid (2026-07-30) — columns is its own track-count/auto-fit choice;
+  // otherwise the same id/hidden/reveal/filter set every general
+  // container gets, same reasoning as stack/wrap above (filter marks it
+  // as a live-filterable list too — a filter-search/select-group pill
+  // list works exactly the same way over a grid of cards as over a
+  // wrap of them).
+  grid: ['columns', 'gap', 'reveal', 'id', 'hidden', 'filter'],
+  // card's only structural attributes are reveal and span (2026-07-30,
+  // span meaningful only as a grid child) — class is its enumerated
   // style variant (allowedClasses below), otherwise it's a surface,
   // nothing to configure about its layout. category (2026-07-29) is the
   // one exception: real content (which filter bucket this card belongs
   // to), not a style choice, meaningful only as a direct child of a
-  // filter-marked stack/wrap.
-  card: ['class', 'reveal', 'id', 'hidden', 'category'],
+  // filter-marked stack/wrap/grid.
+  card: ['class', 'reveal', 'id', 'hidden', 'category', 'span'],
   counter: ['target', 'from', 'speed', 'format', 'loop', 'autoplay', 'until'],
   // target/remember are id-references/keys — real content-adjacent
   // identity, not a style choice, so they're validated as data
@@ -745,10 +789,22 @@ const SANITIZE_OPTIONS: IOptions = {
       ),
     }),
     carousel: (tagName, attribs) => ({ tagName, attribs: stripInvalidValue(attribs, 'gap', ALLOWED_GAP_SIZES) }),
+    grid: (tagName, attribs) => ({
+      tagName,
+      attribs: stripInvalidPattern(
+        stripInvalidValue(stripInvalidValue(attribs, 'columns', ALLOWED_GRID_COLUMNS), 'gap', ALLOWED_GAP_SIZES),
+        'id',
+        ELEMENT_ID_PATTERN,
+      ),
+    }),
     column: (tagName, attribs) => ({
       tagName,
       attribs: stripInvalidPattern(
-        stripInvalidValue(stripInvalidValue(attribs, 'width', ALLOWED_COLUMN_WIDTHS), 'reveal', ALLOWED_REVEAL_VALUES),
+        stripInvalidValue(
+          stripInvalidValue(stripInvalidValue(attribs, 'width', ALLOWED_COLUMN_WIDTHS), 'reveal', ALLOWED_REVEAL_VALUES),
+          'span',
+          ALLOWED_SPAN_VALUES,
+        ),
         'id',
         ELEMENT_ID_PATTERN,
       ),
@@ -764,7 +820,11 @@ const SANITIZE_OPTIONS: IOptions = {
     card: (tagName, attribs) => ({
       tagName,
       attribs: stripInvalidPattern(
-        stripInvalidPattern(stripInvalidValue(attribs, 'reveal', ALLOWED_REVEAL_VALUES), 'id', ELEMENT_ID_PATTERN),
+        stripInvalidValue(
+          stripInvalidPattern(stripInvalidValue(attribs, 'reveal', ALLOWED_REVEAL_VALUES), 'id', ELEMENT_ID_PATTERN),
+          'span',
+          ALLOWED_SPAN_VALUES,
+        ),
         'category',
         CATEGORY_PATTERN,
       ),

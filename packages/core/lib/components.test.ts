@@ -8,7 +8,7 @@ describe('describeComponents', () => {
     assert.deepEqual(
       Object.keys(components).sort(),
       [
-        'card', 'carousel', 'column', 'contact-form', 'counter', 'filter-search', 'form-field', 'icon', 'image-compare', 'marquee-strip',
+        'card', 'carousel', 'column', 'contact-form', 'counter', 'filter-search', 'form-field', 'grid', 'icon', 'image-compare', 'marquee-strip',
         'section', 'select-group', 'select-option', 'stack', 'toggle', 'video-embed', 'wrap',
       ],
     );
@@ -22,11 +22,11 @@ describe('describeComponents', () => {
     }
   });
 
-  it("card takes only its one optional enumerated 'class' variant plus reveal/id/hidden/category; no other structural attributes like every other layout primitive has", () => {
+  it("card takes only its one optional enumerated 'class' variant plus reveal/id/hidden/category/span; no other structural attributes like every other layout primitive has", () => {
     const { card, stack, wrap, carousel, column, section } = describeComponents();
     assert.deepEqual(
       card.attributes.map((a) => a.name),
-      ['class', 'reveal', 'id', 'hidden', 'category'],
+      ['class', 'reveal', 'id', 'hidden', 'category', 'span'],
     );
     assert.equal(card.attributes[0].required, false);
     for (const c of [stack, wrap, carousel, column, section]) {
@@ -35,8 +35,8 @@ describe('describeComponents', () => {
   });
 
   it('id/hidden are optional wherever they appear, and absent from carousel (same as reveal)', () => {
-    const { stack, wrap, card, column, section, carousel } = describeComponents();
-    for (const c of [stack, wrap, card, column, section]) {
+    const { stack, wrap, card, column, section, carousel, grid } = describeComponents();
+    for (const c of [stack, wrap, card, column, section, grid]) {
       assert.equal(c.attributes.find((a) => a.name === 'id')?.required, false);
       assert.equal(c.attributes.find((a) => a.name === 'hidden')?.required, false);
     }
@@ -74,9 +74,23 @@ describe('describeComponents', () => {
     }
   });
 
+  it('grid requires columns, and takes the same gap/reveal/id/hidden/filter set as stack/wrap', () => {
+    const { grid } = describeComponents();
+    assert.equal(grid.attributes.find((a) => a.name === 'columns')?.required, true);
+    for (const name of ['gap', 'reveal', 'id', 'hidden', 'filter']) {
+      assert.equal(grid.attributes.find((a) => a.name === name)?.required, false);
+    }
+  });
+
+  it('span is optional on both card and column', () => {
+    const { card, column } = describeComponents();
+    assert.equal(card.attributes.find((a) => a.name === 'span')?.required, false);
+    assert.equal(column.attributes.find((a) => a.name === 'span')?.required, false);
+  });
+
   it('reveal is optional wherever it appears, and absent from carousel', () => {
-    const { stack, wrap, card, column, section, carousel } = describeComponents();
-    for (const c of [stack, wrap, card, column, section]) {
+    const { stack, wrap, card, column, section, carousel, grid } = describeComponents();
+    for (const c of [stack, wrap, card, column, section, grid]) {
       assert.equal(c.attributes.find((a) => a.name === 'reveal')?.required, false);
     }
     assert.equal(carousel.attributes.find((a) => a.name === 'reveal'), undefined);
@@ -107,9 +121,9 @@ describe('describeComponents', () => {
     assert.equal(filterSearch.attributes[0].required, true);
   });
 
-  it('stack/wrap gain an optional filter attribute; carousel/column/section do not', () => {
-    const { stack, wrap, carousel, column, section } = describeComponents();
-    for (const c of [stack, wrap]) {
+  it('stack/wrap/grid gain an optional filter attribute; carousel/column/section do not', () => {
+    const { stack, wrap, carousel, column, section, grid } = describeComponents();
+    for (const c of [stack, wrap, grid]) {
       assert.equal(c.attributes.find((a) => a.name === 'filter')?.required, false);
     }
     for (const c of [carousel, column, section]) {
