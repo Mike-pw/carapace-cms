@@ -706,24 +706,22 @@ all pushed to `main` and typechecked/tested (280+ tests passing) as it went:
 
 ## Near-term
 
-**Handoff note, end of 2026-07-29 session (second pass, image-descriptions
-batch) — read this first, supersedes the earlier same-day note below.**
-Session shipped two more batches after the original three-item Near-term
-close: the `site/public/*.js` copy-coverage test (1.16.1) and
-auto-generated image descriptions/alt text (1.17.0, see "Just shipped,
-seventh item" above). Also resolved two Mid-term tool-surface questions
-without shipping code (`create_draft` confirmed NOT redundant;
-`read_singleton`/`edit_singleton` scoped and declined — both recorded
-inline in the Mid-term consolidation bullet below, don't re-litigate).
+**Handoff note, end of 2026-07-29 session — read this first.** Session
+shipped two batches after the original three-item Near-term close: the
+`site/public/*.js` copy-coverage test (1.16.1) and auto-generated image
+descriptions/alt text (1.17.0, see "Just shipped, seventh item" above).
+Also resolved two Mid-term tool-surface questions without shipping code
+(`create_draft` confirmed NOT redundant; `read_singleton`/`edit_singleton`
+scoped and declined — both recorded inline in the Mid-term consolidation
+bullet below, don't re-litigate).
 
-**Publish state, check before assuming anything is live:** 1.16.1 was
-published for real (`npm view carapace-cms version` confirmed it, `carapace`
-site repo bumped to `^1.16.1` and committed). **1.17.0 is committed to
-`main` in carapace-cms but the site owner said he'd run `npm publish`
-himself this session — confirm with `npm view carapace-cms version` before
-touching the `carapace` site repo's dependency.** If it's still `1.16.1` on
-npm when you read this, either wait for him to publish or ask; don't bump
-the site repo's `package.json` to `^1.17.0` against an unpublished version.
+**Publish state: fully closed, nothing pending.** carapace-cms@1.17.0 is
+published for real (`npm view carapace-cms version` confirmed it), and the
+`carapace` site repo's `package.json`/lockfile bumped to `^1.17.0` and
+committed (`Bump carapace-cms to 1.17.0`), with a real `carapace.js build`
+run against the actual published package (not a local link) confirming it
+works end to end post-publish. Nothing to check or chase here — start
+straight into the next work below.
 
 **Two Mid-term items are scoped and confirmed, ready to build, not yet
 started — this is the actual next work, more concrete than "start from
