@@ -1,4 +1,5 @@
 import type { Post } from '../../lib/posts.ts';
+import { outputPath } from '../../lib/posts.ts';
 import { escapeHtml } from '../html.ts';
 import { layout } from './layout.default.ts';
 import { getSiteInfo } from '../site-info.ts';
@@ -37,7 +38,7 @@ export interface RenderedDocsPage {
  */
 export function renderSidebar(nav: DocsNavSection[], currentSlug: string): string {
   const navItem = (item: DocsNavItem) =>
-    `<li><a href="/docs/${item.slug}/"${item.slug === currentSlug ? ' aria-current="page"' : ''}>${escapeHtml(item.title)}</a></li>`;
+    `<li><a href="/docs/${item.path}/"${item.slug === currentSlug ? ' aria-current="page"' : ''}>${escapeHtml(item.title)}</a></li>`;
 
   const containsCurrent = (items: DocsNavItem[]) => items.some((item) => item.slug === currentSlug);
   const groups = [...nav.map((section) => section.items), REFERENCE_PAGES];
@@ -111,8 +112,8 @@ function renderVersionSwitcher(currentVersion?: string, allVersions?: string[]):
 function renderPrevNext(prev?: DocsNavItem, next?: DocsNavItem): string {
   if (!prev && !next) return '';
   return `<nav class="docs-prev-next" aria-label="Docs pagination">
-${prev ? `<a href="/docs/${prev.slug}/" rel="prev">&larr; ${escapeHtml(prev.title)}</a>` : '<span></span>'}
-${next ? `<a href="/docs/${next.slug}/" rel="next">${escapeHtml(next.title)} &rarr;</a>` : ''}
+${prev ? `<a href="/docs/${prev.path}/" rel="prev">&larr; ${escapeHtml(prev.title)}</a>` : '<span></span>'}
+${next ? `<a href="/docs/${next.path}/" rel="next">${escapeHtml(next.title)} &rarr;</a>` : ''}
 </nav>`;
 }
 
@@ -198,11 +199,11 @@ ${tocHtml}
 
 export function renderDocsIndex(docs: Post[], canonicalUrl: string): RenderedDocsPage {
   const items = docs
-    .map((d) => `<li><a href="/docs/${d.slug}/">${escapeHtml(d.title)}</a></li>`)
+    .map((d) => `<li><a href="/docs/${outputPath(d)}/">${escapeHtml(d.title)}</a></li>`)
     .join('\n');
 
   const referenceItems = REFERENCE_PAGES.map(
-    (page) => `<li><a href="/docs/${page.slug}/">${escapeHtml(page.title)}</a></li>`,
+    (page) => `<li><a href="/docs/${page.path}/">${escapeHtml(page.title)}</a></li>`,
   ).join('\n');
 
   const body = `<main class="docs-index" id="main-content">

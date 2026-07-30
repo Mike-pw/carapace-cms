@@ -1,8 +1,37 @@
 import { escapeHtml } from '../html.ts';
 import { getSiteInfo } from '../site-info.ts';
 import { getNav } from '../nav-info.ts';
-import { resolveNavHref } from '../../lib/nav.ts';
+import { resolveNavHref, type NavItem } from '../../lib/nav.ts';
 import { SPECULATION_RULES_CONTENT } from '../speculation-rules.ts';
+
+/**
+ * Recursive — a leaf renders as a plain link; a group renders as a native
+ * `<details>`/`<summary>` dropdown, same "native disclosure, zero JS"
+ * mechanism the docs sidebar accordion already established
+ * (site/templates/docs.default.ts::renderSidebar), including the shared
+ * `name` attribute so only one nav dropdown is open at a time — one flat
+ * "site-nav" name at every nesting level (not a name unique per group),
+ * matching that file's own precedent of one shared name across every
+ * sibling regardless of depth, not a per-level scheme: simpler, and the
+ * only real failure mode (opening one dropdown could auto-close an
+ * unrelated already-open submenu elsewhere in the tree) is themselves
+ * `<details>`, still keyboard-operable via Tab + Enter/Space with no
+ * script needed for that part either.
+ */
+function renderNavItem(item: NavItem, docsLandingPath: string | undefined): string {
+  if ('href' in item) {
+    return `<a href="${escapeHtml(resolveNavHref(item.href, docsLandingPath))}">${escapeHtml(item.label)}</a>`;
+  }
+  const children = item.items
+    .map((child) => `<li>${renderNavItem(child, docsLandingPath)}</li>`)
+    .join('\n');
+  return `<details class="site-nav-group" name="site-nav">
+<summary>${escapeHtml(item.label)}</summary>
+<ul>
+${children}
+</ul>
+</details>`;
+}
 
 export interface LayoutOptions {
   title: string;
@@ -50,9 +79,7 @@ export function layout(opts: LayoutOptions): string {
   const description = opts.description ?? siteInfo.description;
   const assetBase = opts.assetBaseUrl ?? '';
 
-  const navLinksMarkup = nav.items
-    .map((item) => `<a href="${escapeHtml(resolveNavHref(item.href, siteInfo.docsLandingPath))}">${escapeHtml(item.label)}</a>`)
-    .join('\n');
+  const navLinksMarkup = nav.items.map((item) => renderNavItem(item, siteInfo.docsLandingPath)).join('\n');
   const ctaMarkup = `<a href="${escapeHtml(resolveNavHref(nav.cta.href, siteInfo.docsLandingPath))}" class="button-primary site-cta">${escapeHtml(nav.cta.label)}</a>`;
 
   const styleLinks = ['/fonts.css', '/globals.css', '/header.css', ...extraStyles]

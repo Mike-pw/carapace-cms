@@ -1,4 +1,5 @@
 import type { Post } from '../lib/posts.ts';
+import { outputPath } from '../lib/posts.ts';
 import { escapeHtml } from './html.ts';
 import { loadAdopterConfig } from './resolve-override.ts';
 
@@ -48,12 +49,12 @@ export function generateSitemap(postGroups: PostGroup[], docs: Post[] = [], over
     ...postGroups.flatMap((group) => [
       `  <url><loc>${siteUrl}/${group.urlPrefix}/</loc></url>`,
       ...group.posts.map(
-        (p) => `  <url><loc>${siteUrl}/${group.urlPrefix}/${p.slug}/</loc><lastmod>${escapeHtml(p.date)}</lastmod></url>`,
+        (p) => `  <url><loc>${siteUrl}/${group.urlPrefix}/${outputPath(p)}/</loc><lastmod>${escapeHtml(p.date)}</lastmod></url>`,
       ),
     ]),
     `  <url><loc>${siteUrl}/docs/</loc></url>`,
     ...docs.map(
-      (d) => `  <url><loc>${siteUrl}/docs/${d.slug}/</loc><lastmod>${escapeHtml(d.date)}</lastmod></url>`,
+      (d) => `  <url><loc>${siteUrl}/docs/${outputPath(d)}/</loc><lastmod>${escapeHtml(d.date)}</lastmod></url>`,
     ),
     // Reference pages are generated from code, not docs-collection content,
     // so they exist regardless of whether any docs entry does.
@@ -81,7 +82,7 @@ export function generateLlmsTxt(postGroups: PostGroup[], docs: Post[] = [], over
     .filter((group) => group.posts.length > 0)
     .map(
       (group) =>
-        `\n\n## ${group.displayName}\n\n${group.posts.map((p) => `- [${p.title}](${siteUrl}/${group.urlPrefix}/${p.slug}/index.md) — ${p.date}`).join('\n')}`,
+        `\n\n## ${group.displayName}\n\n${group.posts.map((p) => `- [${p.title}](${siteUrl}/${group.urlPrefix}/${outputPath(p)}/index.md) — ${p.date}`).join('\n')}`,
     )
     .join('');
 
@@ -89,7 +90,7 @@ export function generateLlmsTxt(postGroups: PostGroup[], docs: Post[] = [], over
   // rendered page directly rather than a nonexistent .md file.
   const docsSection =
     docs.length > 0
-      ? `\n\n## Docs\n\n${docs.map((d) => `- [${d.title}](${siteUrl}/docs/${d.slug}/) — ${d.date}`).join('\n')}`
+      ? `\n\n## Docs\n\n${docs.map((d) => `- [${d.title}](${siteUrl}/docs/${outputPath(d)}/) — ${d.date}`).join('\n')}`
       : '';
 
   return `# ${siteName}\n\n> ${siteDescription}\n\nMarkdown versions of every post are linked below — fetch those directly rather than parsing the rendered HTML.${postSections}${docsSection}\n`;
@@ -107,8 +108,8 @@ export function generateRssFeed(postGroups: PostGroup[], overrides: SeoOverrides
     .map(
       ({ urlPrefix, post: p }) => `  <item>
     <title>${escapeHtml(p.title)}</title>
-    <link>${siteUrl}/${urlPrefix}/${p.slug}/</link>
-    <guid>${siteUrl}/${urlPrefix}/${p.slug}/</guid>
+    <link>${siteUrl}/${urlPrefix}/${outputPath(p)}/</link>
+    <guid>${siteUrl}/${urlPrefix}/${outputPath(p)}/</guid>
     <pubDate>${new Date(p.date).toUTCString()}</pubDate>
   </item>`,
     )

@@ -1,4 +1,5 @@
 import type { Post } from '../../lib/posts.ts';
+import { outputPath } from '../../lib/posts.ts';
 import { escapeHtml } from '../html.ts';
 import { layout } from './layout.default.ts';
 
@@ -22,7 +23,7 @@ export function renderCategoryPage(
   const items = posts
     .map(
       (post) =>
-        `<li><a href="/${urlPrefix}/${post.slug}/">${escapeHtml(post.title)}</a> <time datetime="${escapeHtml(post.date)}">${escapeHtml(post.date)}</time></li>`,
+        `<li><a href="/${urlPrefix}/${outputPath(post)}/">${escapeHtml(post.title)}</a> <time datetime="${escapeHtml(post.date)}">${escapeHtml(post.date)}</time></li>`,
     )
     .join('\n');
 

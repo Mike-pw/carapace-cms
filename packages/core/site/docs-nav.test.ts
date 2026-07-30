@@ -77,14 +77,14 @@ describe('flattenDocsNav / getPrevNext', () => {
   });
 
   it('getPrevNext returns neighbors for a middle item', () => {
-    const flat = [{ slug: 'a', title: 'A' }, { slug: 'b', title: 'B' }, { slug: 'c', title: 'C' }];
+    const flat = [{ slug: 'a', path: 'a', title: 'A' }, { slug: 'b', path: 'b', title: 'B' }, { slug: 'c', path: 'c', title: 'C' }];
     const result = getPrevNext(flat, 'b');
     assert.equal(result.prev?.slug, 'a');
     assert.equal(result.next?.slug, 'c');
   });
 
   it('getPrevNext omits prev for the first item, next for the last', () => {
-    const flat = [{ slug: 'a', title: 'A' }, { slug: 'b', title: 'B' }];
+    const flat = [{ slug: 'a', path: 'a', title: 'A' }, { slug: 'b', path: 'b', title: 'B' }];
     assert.equal(getPrevNext(flat, 'a').prev, undefined);
     assert.equal(getPrevNext(flat, 'a').next?.slug, 'b');
     assert.equal(getPrevNext(flat, 'b').next, undefined);
@@ -92,7 +92,7 @@ describe('flattenDocsNav / getPrevNext', () => {
   });
 
   it('getPrevNext returns nothing for a slug not in the list', () => {
-    const flat = [{ slug: 'a', title: 'A' }];
+    const flat = [{ slug: 'a', path: 'a', title: 'A' }];
     assert.deepEqual(getPrevNext(flat, 'missing'), {});
   });
 });

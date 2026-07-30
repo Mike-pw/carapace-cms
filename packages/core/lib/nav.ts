@@ -11,18 +11,37 @@ import { ContentValidationError } from './content-validation.ts';
  * CSS custom property), nav items are a free-form ordered list — there's
  * no fixed vocabulary to allowlist against, just a shape (label + href)
  * and a basic safety check on href.
+ *
+ * `NavItem` is recursive (ROADMAP.md's "Nav dropdown/grouping", scoped
+ * 2026-07-29, built 2026-07-30) — either a leaf (`label` + `href`, the
+ * original and still-only shape most items use) or a group (`label` +
+ * `items`, a nested list of more `NavItem`s), no depth cap. One reusable
+ * shape covers a top-nav dropdown today and a labeled multi-level sidebar
+ * later (e.g. a future `resources` collection grouped by type) — not two
+ * separate concepts. Deliberately just the data shape, not a live query:
+ * a group's `items` is exactly what's stored, not "every doc in category
+ * X" computed at render time — that idea was explicitly descoped when
+ * this was scoped with the site owner. `cta` stays a `NavLeaf`
+ * specifically — the one call-to-action button can't be a dropdown.
  */
 
-export interface NavItem {
+export interface NavLeaf {
   label: string;
   href: string;
 }
 
-export interface NavSet {
-  /** The plain text links in the nav bar, left to right. */
+export interface NavGroup {
+  label: string;
   items: NavItem[];
-  /** The one filled-button call to action, rendered separately from items. */
-  cta: NavItem;
+}
+
+export type NavItem = NavLeaf | NavGroup;
+
+export interface NavSet {
+  /** The plain text links (and groups) in the nav bar, left to right. */
+  items: NavItem[];
+  /** The one filled-button call to action, rendered separately from items — always a single link, never a group. */
+  cta: NavLeaf;
 }
 
 /**
@@ -43,7 +62,7 @@ export const DEFAULT_NAV: NavSet = {
 /** A deliberately deep-but-partial shape — edit_nav only ever sends what actually changed, not the full set (same posture as tokens' PartialTokenSet). */
 export type PartialNavSet = {
   items?: NavItem[];
-  cta?: NavItem;
+  cta?: NavLeaf;
 };
 
 /**
@@ -52,20 +71,51 @@ export type PartialNavSet = {
  */
 const HREF_PATTERN = /^(\/[\w\-./~!$&'()*+,;=:@%]*|https:\/\/[\w\-./~!$&'()*+,;=:@%?#]+)$/;
 
+/**
+ * Recursive — a group's `items` are each validated the same way, leaf or
+ * group, no depth limit (the site owner's explicit call: a nav tree isn't
+ * expected to get deep enough in practice for a hardcoded cap to earn its
+ * cost, and an adversarial arbitrarily-deep input is no different a risk
+ * than any other recursive content shape this project already trusts the
+ * authenticated MCP caller with, e.g. HTML nesting itself).
+ */
 function assertValidNavItem(item: unknown, context: string): asserts item is NavItem {
   if (typeof item !== 'object' || item === null || Array.isArray(item)) {
-    throw new ContentValidationError(`${context} must be an object with "label" and "href"`);
+    throw new ContentValidationError(`${context} must be an object with "label" and either "href" (a link) or "items" (a dropdown group)`);
   }
-  const { label, href, ...rest } = item as Record<string, unknown>;
+  const { label, href, items, ...rest } = item as Record<string, unknown>;
   const unknown = Object.keys(rest);
   if (unknown.length > 0) {
-    throw new ContentValidationError(`${context} has unknown field(s): ${unknown.join(', ')} — only "label" and "href" exist`);
+    throw new ContentValidationError(
+      `${context} has unknown field(s): ${unknown.join(', ')} — only "label" and either "href" or "items" exist`,
+    );
   }
   if (typeof label !== 'string' || label.trim().length === 0) {
     throw new ContentValidationError(`${context}.label must be a non-empty string`);
   }
-  if (typeof href !== 'string' || !HREF_PATTERN.test(href)) {
-    throw new ContentValidationError(`${context}.href must be a site-relative path (starting with "/") or an https:// URL`);
+  if (href !== undefined && items !== undefined) {
+    throw new ContentValidationError(`${context} can't have both "href" and "items" — it's either a link or a group, not both`);
+  }
+  if (href === undefined && items === undefined) {
+    throw new ContentValidationError(`${context} must have either "href" (a link) or "items" (a dropdown group)`);
+  }
+  if (href !== undefined) {
+    if (typeof href !== 'string' || !HREF_PATTERN.test(href)) {
+      throw new ContentValidationError(`${context}.href must be a site-relative path (starting with "/") or an https:// URL`);
+    }
+    return;
+  }
+  if (!Array.isArray(items) || items.length === 0) {
+    throw new ContentValidationError(`${context}.items must be a non-empty array of nav items`);
+  }
+  items.forEach((child, i) => assertValidNavItem(child, `${context}.items[${i}]`));
+}
+
+/** Same shape check as assertValidNavItem, but rejects the group variant — used for `cta`, which must always be a single link. */
+function assertValidNavLeaf(item: unknown, context: string): asserts item is NavLeaf {
+  assertValidNavItem(item, context);
+  if ('items' in item) {
+    throw new ContentValidationError(`${context} must be a single link (label + href), not a group — the call to action can't be a dropdown`);
   }
 }
 
@@ -89,7 +139,7 @@ export function assertValidNavUpdate(update: unknown): asserts update is Partial
     items.forEach((item, i) => assertValidNavItem(item, `items[${i}]`));
   }
   if (cta !== undefined) {
-    assertValidNavItem(cta, 'cta');
+    assertValidNavLeaf(cta, 'cta');
   }
 }
 
@@ -129,4 +179,10 @@ export function mergeNavUpdate(stored: PartialNavSet | null, update: PartialNavS
  */
 export function resolveNavHref(href: string, docsLandingPath: string | undefined): string {
   return href === '/docs/' ? (docsLandingPath ?? '/docs/') : href;
+}
+
+/** Recursive counterpart to resolveNavHref — walks a group's `items` so the docs-landing-page substitution reaches a leaf at any depth, not just the top level. */
+export function resolveNavItemHref(item: NavItem, docsLandingPath: string | undefined): NavItem {
+  if ('href' in item) return { ...item, href: resolveNavHref(item.href, docsLandingPath) };
+  return { ...item, items: item.items.map((child) => resolveNavItemHref(child, docsLandingPath)) };
 }

@@ -1,6 +1,6 @@
 import { describe, it, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { getAllPosts, getRelatedPosts, getPostsByCategory, getCategoryOfPost, getAllCategories } from './posts.ts';
+import { getAllPosts, getRelatedPosts, getPostsByCategory, getCategoryOfPost, getAllCategories, outputPath } from './posts.ts';
 import {
   setupTempContentDir,
   teardownTempContentRepo,
@@ -283,5 +283,15 @@ describe('category queries', () => {
       pillar: 'old',
     });
     assert.equal(getCategoryOfPost('both'), 'new');
+  });
+});
+
+describe('outputPath', () => {
+  it('falls back to slug when no path is set', () => {
+    assert.equal(outputPath({ slug: 'my-post' }), 'my-post');
+  });
+
+  it('uses path when set, ignoring slug', () => {
+    assert.equal(outputPath({ slug: 'my-post', path: 'guides/my-post' }), 'guides/my-post');
   });
 });

@@ -1,4 +1,5 @@
 import type { Post } from '../../lib/posts.ts';
+import { outputPath } from '../../lib/posts.ts';
 import { escapeHtml } from '../html.ts';
 import { layout } from './layout.default.ts';
 import { getSiteInfo } from '../site-info.ts';
@@ -36,7 +37,7 @@ export function renderPost(
 ${related
   .map(
     (r) =>
-      `<li><a href="/${opts.urlPrefix}/${r.slug}/">${escapeHtml(r.title)}</a> <time datetime="${escapeHtml(r.date)}">${escapeHtml(r.date)}</time></li>`,
+      `<li><a href="/${opts.urlPrefix}/${outputPath(r)}/">${escapeHtml(r.title)}</a> <time datetime="${escapeHtml(r.date)}">${escapeHtml(r.date)}</time></li>`,
   )
   .join('\n')}
 </ul>

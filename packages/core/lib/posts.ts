@@ -65,11 +65,26 @@ export interface EntryMetadata extends BaseEntryMetadata {
   // Deliberately separate from category/tags, not a replacement for
   // either — those stay their own hardcoded mechanisms.
   taxonomyValues?: Record<string, string | string[]>;
+  // Optional, independently-settable output path (ROADMAP.md mid-term
+  // "Nested/hierarchical output paths", 2026-07-29) — controls the URL only.
+  // `slug` never doubles as URL structure: it stays the flat identifier used
+  // for git branch names, editing, and lookups (content-paths.ts storage,
+  // content-ops.ts/content-ops-remote.ts write locking) regardless of what
+  // `path` is set to. Kebab-case segments joined by `/`
+  // (content-validation.ts::assertValidPath); unset means the URL falls
+  // back to the flat `/<collection>/<slug>/` shape every entry had before
+  // this field existed.
+  path?: string;
 }
 
 export interface Post extends EntryMetadata {
   slug: string;
   html: string; // already sanitized
+}
+
+/** The URL segment(s) an entry actually renders at — `path` when set, `slug` otherwise. */
+export function outputPath(entry: Pick<EntryMetadata, 'path'> & { slug: string }): string {
+  return entry.path || entry.slug;
 }
 
 // No live server evaluates this per-request anymore — it's read once per

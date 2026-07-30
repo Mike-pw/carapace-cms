@@ -53,6 +53,7 @@
 
   .site-nav {
     display: flex;
+    align-items: center;
     gap: 1.25rem;
     /* Grows to soak up the space between the logo and the search box,
        rather than the three sitting flush together at small widths. */
@@ -60,6 +61,98 @@
 
     a {
       font-size: 0.95rem;
+    }
+  }
+
+  /* Dropdown/grouping (ROADMAP.md, 2026-07-30) — native <details>/<summary>,
+     same "zero JS" mechanism the docs sidebar accordion already established
+     (site/styles/docs.css's own .docs-sidebar-section rules): a <details>
+     is keyboard-operable (Tab to the summary, Enter/Space to toggle) with
+     no script for that part, and the shared name="site-nav" attribute
+     (site/templates/layout.default.ts) makes same-named <details> mutually
+     exclusive natively — opening one closes any other already open. */
+  .site-nav-group {
+    position: relative;
+
+    summary {
+      cursor: pointer;
+      font-size: 0.95rem;
+      list-style: none;
+
+      &::-webkit-details-marker {
+        display: none;
+      }
+
+      &::after {
+        content: '';
+        display: inline-block;
+        width: 0.4em;
+        height: 0.4em;
+        margin-left: 0.35em;
+        border-right: 1.5px solid currentColor;
+        border-bottom: 1.5px solid currentColor;
+        transform: translateY(-2px) rotate(45deg);
+      }
+    }
+
+    /* Animated expand/collapse, same `::details-content` + `interpolate-size`
+       approach as docs.css's .docs-sidebar-section — real motion tokens,
+       purely progressive enhancement (a browser without support just keeps
+       the native instant toggle, nothing breaks). */
+    interpolate-size: allow-keywords;
+
+    &::details-content {
+      overflow: clip;
+      height: 0;
+      transition:
+        height var(--duration-normal) var(--ease-standard),
+        content-visibility var(--duration-normal) var(--ease-standard) allow-discrete;
+    }
+
+    &[open]::details-content {
+      height: auto;
+    }
+
+    ul {
+      position: absolute;
+      top: calc(100% + 0.5rem);
+      left: 0;
+      min-width: 10rem;
+      margin: 0;
+      padding: 0.4rem;
+      list-style: none;
+      background: var(--color-bg);
+      border: 1px solid var(--color-text);
+      border-radius: var(--radius-md);
+      box-shadow: var(--shadow-md);
+      z-index: 10;
+    }
+
+    li a {
+      display: block;
+      padding: 0.4rem 0.6rem;
+      border-radius: var(--radius-sm);
+      font-size: 0.9rem;
+    }
+
+    li a:hover,
+    li a:focus-visible {
+      background: var(--color-accent);
+      color: var(--color-bg);
+      outline: none;
+    }
+
+    /* A nested group inside a dropdown — same disclosure mechanism, indented
+       and left un-absolutely-positioned so it expands inline within the
+       open parent rather than opening a second floating popover. */
+    .site-nav-group {
+      ul {
+        position: static;
+        margin: 0.25rem 0 0.25rem 0.75rem;
+        padding: 0;
+        border: none;
+        box-shadow: none;
+      }
     }
   }
 

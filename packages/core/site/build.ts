@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as pagefind from 'pagefind';
-import { getAllPosts, getRelatedPosts } from '../lib/posts.ts';
+import { getAllPosts, getRelatedPosts, outputPath } from '../lib/posts.ts';
 import { COLLECTION_SCHEMAS, postShapedCollectionNames } from '../lib/schema-registry.ts';
 import type { PostGroup } from './seo.ts';
 import type { renderHome as RenderHome } from './templates/home.default.ts';
@@ -19,7 +19,7 @@ import {
   renderConfigReferencePage,
   renderChangelogPage,
 } from './docs-reference.ts';
-import { buildDocsNav, flattenDocsNav, getPrevNext, getAllDocsVersions } from './docs-nav.ts';
+import { buildDocsNav, flattenDocsNav, getPrevNext, getAllDocsVersions, REFERENCE_PAGES } from './docs-nav.ts';
 import { addHeadingIdsAndBuildToc } from './toc.ts';
 import { processPostImages } from './images.ts';
 import { processVideoEmbeds } from './embeds.ts';
@@ -233,7 +233,7 @@ export async function build(): Promise<void> {
 
   const brokenLinks = checkInternalLinks([
     ...postGroups.map((group) => ({ prefix: group.urlPrefix, posts: group.posts })),
-    { prefix: 'docs', posts: docs },
+    { prefix: 'docs', posts: docs, extraPaths: REFERENCE_PAGES.map((page) => page.path) },
   ]);
   if (brokenLinks.length > 0) {
     throw new Error(`Broken internal link(s) found:\n${brokenLinks.map((l) => `  - ${l}`).join('\n')}`);
@@ -255,7 +255,7 @@ export async function build(): Promise<void> {
     url: site.siteUrl ?? SITE_URL,
     sameAs: site.sameAs,
     ogImage: site.ogImage,
-    docsLandingPath: docsFlat[0] ? `/docs/${docsFlat[0].slug}/` : undefined,
+    docsLandingPath: docsFlat[0] ? `/docs/${docsFlat[0].path}/` : undefined,
   });
   configureNav(readNav());
 
@@ -275,8 +275,9 @@ export async function build(): Promise<void> {
     }
 
     for (const post of groupPosts) {
-      const distDir = path.join(DIST, urlPrefix, post.slug);
-      const distUrlPrefix = `/${urlPrefix}/${post.slug}`;
+      const postPath = outputPath(post);
+      const distDir = path.join(DIST, urlPrefix, postPath);
+      const distUrlPrefix = `/${urlPrefix}/${postPath}`;
       const canonicalUrl = `${SITE_URL}${distUrlPrefix}/`;
 
       const processed = await processPostImages(processImageCompare(post.html), {
@@ -293,11 +294,11 @@ export async function build(): Promise<void> {
       // as og.png, since nothing else uses that path and generating it
       // unconditionally is simpler than threading a skip flag through.
       const ogImage = await generateOgImage(post.title);
-      write(`${urlPrefix}/${post.slug}/og.png`, ogImage);
+      write(`${urlPrefix}/${postPath}/og.png`, ogImage);
       const ogImageUrl = post.seoMetadata?.ogImage ? `${canonicalUrl}${post.seoMetadata.ogImage}` : `${canonicalUrl}og.png`;
 
       const markdown = htmlToMarkdown(post.html, (src) => resolveLocalImageSrc(distDir, src));
-      write(`${urlPrefix}/${post.slug}/index.md`, markdown);
+      write(`${urlPrefix}/${postPath}/index.md`, markdown);
 
       const rendered = renderPost(
         { ...post, html: processed.html },
@@ -309,7 +310,7 @@ export async function build(): Promise<void> {
           urlPrefix,
         },
       );
-      write(`${urlPrefix}/${post.slug}/index.html`, rendered.html);
+      write(`${urlPrefix}/${postPath}/index.html`, rendered.html);
 
       if (rendered.jsonLdContents.length > 0) {
         pageHashes.push({ path: `${distUrlPrefix}/`, hashes: rendered.jsonLdContents.map(scriptHash) });
@@ -339,8 +340,9 @@ export async function build(): Promise<void> {
   // OG image or markdown sibling — reference-style content isn't
   // chronological, so those don't earn their cost here).
   for (const doc of docs) {
-    const distDir = path.join(DIST, 'docs', doc.slug);
-    const distUrlPrefix = `/docs/${doc.slug}`;
+    const docPath = outputPath(doc);
+    const distDir = path.join(DIST, 'docs', docPath);
+    const distUrlPrefix = `/docs/${docPath}`;
     const canonicalUrl = `${SITE_URL}${distUrlPrefix}/`;
 
     const processed = await processPostImages(processImageCompare(doc.html), {
@@ -367,7 +369,7 @@ export async function build(): Promise<void> {
         allVersions: docsVersions,
       },
     );
-    write(`docs/${doc.slug}/index.html`, rendered.html);
+    write(`docs/${docPath}/index.html`, rendered.html);
 
     if (rendered.jsonLdContents.length > 0) {
       pageHashes.push({ path: `${distUrlPrefix}/`, hashes: rendered.jsonLdContents.map(scriptHash) });

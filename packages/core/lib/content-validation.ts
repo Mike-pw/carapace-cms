@@ -1,6 +1,10 @@
 import { sanitizeHtml, findImagesWithoutAlt } from './sanitize.ts';
 import type { BaseEntryMetadata } from './posts.ts';
 
+interface MetadataWithOptionalPath extends BaseEntryMetadata {
+  path?: string;
+}
+
 /**
  * Pure, transport-agnostic validation — no git, no filesystem, no HTTP, no
  * sharp. Shared between lib/content-ops.ts (local git CLI) and
@@ -23,6 +27,10 @@ import type { BaseEntryMetadata } from './posts.ts';
 
 export const SLUG_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 
+// Same kebab-case segment rule as SLUG_PATTERN, joined by `/` for nesting —
+// no leading/trailing/double slashes, so it always resolves to a clean URL.
+export const PATH_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*(\/[a-z0-9]+(-[a-z0-9]+)*)*$/;
+
 export class ContentValidationError extends Error {}
 export class PostNotFoundError extends Error {}
 export class PostExistsError extends Error {}
@@ -31,6 +39,14 @@ export class PostLockedError extends Error {}
 export function assertValidSlug(slug: string): void {
   if (!SLUG_PATTERN.test(slug)) {
     throw new ContentValidationError(`Invalid slug "${slug}" — must be lowercase kebab-case`);
+  }
+}
+
+export function assertValidPath(path: string): void {
+  if (!PATH_PATTERN.test(path)) {
+    throw new ContentValidationError(
+      `Invalid path "${path}" — must be lowercase kebab-case segments separated by /, e.g. "guides/getting-started"`,
+    );
   }
 }
 
@@ -112,11 +128,12 @@ export function assertValidHtml(html: string): void {
   }
 }
 
-export function assertValidMetadata(metadata: BaseEntryMetadata): void {
+export function assertValidMetadata(metadata: MetadataWithOptionalPath): void {
   if (!metadata.title) throw new ContentValidationError('metadata.title is required');
   if (!/^\d{4}-\d{2}-\d{2}/.test(metadata.date ?? '')) {
     throw new ContentValidationError('metadata.date must be ISO 8601 (e.g. 2026-07-15)');
   }
+  if (metadata.path !== undefined) assertValidPath(metadata.path);
 }
 
 // Moved here from lib/image-validation.ts (2026-07-22), which they were

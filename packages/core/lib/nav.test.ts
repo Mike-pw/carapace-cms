@@ -1,7 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { ContentValidationError } from './content-validation.ts';
-import { DEFAULT_NAV, assertValidNavUpdate, resolveNav, mergeNavUpdate, resolveNavHref } from './nav.ts';
+import { DEFAULT_NAV, assertValidNavUpdate, resolveNav, mergeNavUpdate, resolveNavHref, resolveNavItemHref } from './nav.ts';
 
 describe('assertValidNavUpdate', () => {
   it('accepts a real partial update (items only)', () => {
@@ -42,6 +42,61 @@ describe('assertValidNavUpdate', () => {
   it('rejects a non-object update', () => {
     assert.throws(() => assertValidNavUpdate('nope'), ContentValidationError);
     assert.throws(() => assertValidNavUpdate(null), ContentValidationError);
+  });
+});
+
+describe('assertValidNavUpdate — group items (dropdown/grouping, 2026-07-30)', () => {
+  it('accepts a group item (label + items) alongside plain leaves', () => {
+    assert.doesNotThrow(() =>
+      assertValidNavUpdate({
+        items: [
+          { label: 'About', href: '/about/' },
+          { label: 'Resources', items: [{ label: 'Blog', href: '/blog/' }, { label: 'Docs', href: '/docs/' }] },
+        ],
+      }),
+    );
+  });
+
+  it('accepts nested groups, no depth cap', () => {
+    assert.doesNotThrow(() =>
+      assertValidNavUpdate({
+        items: [
+          {
+            label: 'Company',
+            items: [{ label: 'Team', items: [{ label: 'Leadership', href: '/team/leadership/' }] }],
+          },
+        ],
+      }),
+    );
+  });
+
+  it('rejects an item with both href and items', () => {
+    assert.throws(
+      () => assertValidNavUpdate({ items: [{ label: 'X', href: '/x/', items: [{ label: 'Y', href: '/y/' }] }] }),
+      ContentValidationError,
+    );
+  });
+
+  it('rejects an item with neither href nor items', () => {
+    assert.throws(() => assertValidNavUpdate({ items: [{ label: 'X' }] }), ContentValidationError);
+  });
+
+  it('rejects a group with an empty items array', () => {
+    assert.throws(() => assertValidNavUpdate({ items: [{ label: 'Empty', items: [] }] }), ContentValidationError);
+  });
+
+  it('rejects an invalid leaf nested inside a group', () => {
+    assert.throws(
+      () => assertValidNavUpdate({ items: [{ label: 'Group', items: [{ label: 'Bad', href: 'javascript:alert(1)' }] }] }),
+      ContentValidationError,
+    );
+  });
+
+  it('rejects cta as a group — the call to action must stay a single link', () => {
+    assert.throws(
+      () => assertValidNavUpdate({ cta: { label: 'Explore', items: [{ label: 'Docs', href: '/docs/' }] } }),
+      ContentValidationError,
+    );
   });
 });
 
@@ -96,5 +151,30 @@ describe('resolveNavHref', () => {
 
   it('leaves a deliberately different href untouched', () => {
     assert.equal(resolveNavHref('/about/', '/docs/getting-started/'), '/about/');
+  });
+});
+
+describe('resolveNavItemHref', () => {
+  it('resolves a leaf the same way resolveNavHref does', () => {
+    const resolved = resolveNavItemHref({ label: 'Docs', href: '/docs/' }, '/docs/getting-started/');
+    assert.deepEqual(resolved, { label: 'Docs', href: '/docs/getting-started/' });
+  });
+
+  it('recurses into a group, resolving every descendant leaf', () => {
+    const item = {
+      label: 'Resources',
+      items: [
+        { label: 'Docs', href: '/docs/' },
+        { label: 'More', items: [{ label: 'Docs again', href: '/docs/' }] },
+      ],
+    };
+    const resolved = resolveNavItemHref(item, '/docs/getting-started/');
+    assert.deepEqual(resolved, {
+      label: 'Resources',
+      items: [
+        { label: 'Docs', href: '/docs/getting-started/' },
+        { label: 'More', items: [{ label: 'Docs again', href: '/docs/getting-started/' }] },
+      ],
+    });
   });
 });

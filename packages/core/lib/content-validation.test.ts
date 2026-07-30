@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   assertValidHtml,
   assertValidSlug,
+  assertValidPath,
   assertValidMetadata,
   ContentValidationError,
   stripJpegMetadata,
@@ -151,6 +152,33 @@ describe('assertValidSlug / assertValidMetadata — unaffected by the diff-messa
 
   it('requires an ISO 8601 date', () => {
     assert.throws(() => assertValidMetadata({ title: 'T', date: 'not-a-date' }), ContentValidationError);
+  });
+
+  it('accepts a flat path', () => {
+    assert.doesNotThrow(() => assertValidPath('getting-started'));
+  });
+
+  it('accepts a nested path', () => {
+    assert.doesNotThrow(() => assertValidPath('guides/getting-started'));
+  });
+
+  it('rejects a path with uppercase or invalid characters', () => {
+    assert.throws(() => assertValidPath('Not Valid'), ContentValidationError);
+  });
+
+  it('rejects a path with a leading, trailing, or doubled slash', () => {
+    assert.throws(() => assertValidPath('/guides/getting-started'), ContentValidationError);
+    assert.throws(() => assertValidPath('guides/getting-started/'), ContentValidationError);
+    assert.throws(() => assertValidPath('guides//getting-started'), ContentValidationError);
+  });
+
+  it('assertValidMetadata accepts metadata with no path', () => {
+    assert.doesNotThrow(() => assertValidMetadata({ title: 'T', date: '2026-01-01' }));
+  });
+
+  it('assertValidMetadata validates path when present', () => {
+    assert.doesNotThrow(() => assertValidMetadata({ title: 'T', date: '2026-01-01', path: 'guides/intro' }));
+    assert.throws(() => assertValidMetadata({ title: 'T', date: '2026-01-01', path: 'Not Valid' }), ContentValidationError);
   });
 });
 

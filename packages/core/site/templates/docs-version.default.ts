@@ -1,4 +1,5 @@
 import type { Post } from '../../lib/posts.ts';
+import { outputPath } from '../../lib/posts.ts';
 import { escapeHtml } from '../html.ts';
 import { layout } from './layout.default.ts';
 
@@ -15,7 +16,7 @@ import { layout } from './layout.default.ts';
  */
 export function renderDocsVersionPage(version: string, docs: Post[], canonicalUrl: string): { html: string } {
   const items = docs
-    .map((d) => `<li><a href="/docs/${d.slug}/">${escapeHtml(d.title)}</a></li>`)
+    .map((d) => `<li><a href="/docs/${outputPath(d)}/">${escapeHtml(d.title)}</a></li>`)
     .join('\n');
 
   const body = `<main class="docs-index" id="main-content">

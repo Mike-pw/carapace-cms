@@ -43,6 +43,7 @@ import { describeCollections } from '../../lib/schema-registry.ts';
 import { describeComponents } from '../../lib/components.ts';
 import { searchIcons } from '../../lib/icons.ts';
 import type { PermissionSets } from '../../lib/permissions.ts';
+import type { NavItem } from '../../lib/nav.ts';
 
 /**
  * The remote twin of mcp-server/tools.ts, backed by lib/content-ops-remote.ts
@@ -128,6 +129,23 @@ export interface ToolDef {
   inputSchema?: z.ZodRawShape;
   handler: (config: GitHubApiConfig, args: any, extra: Extra) => Promise<{ content: { type: 'text'; text: string }[]; isError?: boolean }>;
 }
+
+/**
+ * Recursive — a nav item is either a leaf ({label, href}) or a group
+ * ({label, items: [...more nav items]}), no depth cap (ROADMAP.md's "Nav
+ * dropdown/grouping", lib/nav.ts::NavItem). z.lazy() is Zod's standard
+ * pattern for a self-referential schema; the explicit z.ZodType<NavItem>
+ * annotation is required for TS to resolve the recursive type at all.
+ * Duplicated from mcp-server/tools.ts's identical definition, same
+ * existing precedent as every other schema shared between the two servers
+ * (e.g. create_entry/edit_entry) rather than a new shared-schema module.
+ */
+const navItemSchema: z.ZodType<NavItem> = z.lazy(() =>
+  z.union([
+    z.object({ label: z.string(), href: z.string() }),
+    z.object({ label: z.string(), items: z.array(navItemSchema) }),
+  ]),
+);
 
 export const toolDefs: ToolDef[] = [
   {
@@ -217,14 +235,15 @@ export const toolDefs: ToolDef[] = [
         .describe('Values for any registered taxonomy (describe_taxonomies lists what exists and which values are already in use) — e.g. { "content-type": "guide" }. A taxonomy registered as "multi" cardinality takes a string array; "single" takes one string.'),
       order: z.number().optional().describe('Docs only — sidebar/next-previous position within its section.'),
       section: z.string().optional().describe('Docs only — sidebar grouping.'),
+      path: z.string().optional().describe('Optional output URL path, independent from slug — e.g. "guides/getting-started" instead of the default flat "/<collection>/<slug>/". Kebab-case segments joined by /. slug stays the identifier for editing/lookups regardless.'),
     },
-    handler: async (config, { slug, html, title, date, draft, tags, collection, excerpt, featuredImage, seoMetadata, category, pillar, taxonomyValues, order, section }, extra) => {
+    handler: async (config, { slug, html, title, date, draft, tags, collection, excerpt, featuredImage, seoMetadata, category, pillar, taxonomyValues, order, section, path }, extra) => {
       try {
         await createPost(
           config,
           slug,
           html,
-          { title, date, draft, tags, excerpt, featuredImage, seoMetadata, category: category ?? pillar, taxonomyValues, order, section },
+          { title, date, draft, tags, excerpt, featuredImage, seoMetadata, category: category ?? pillar, taxonomyValues, order, section, path },
           authorFrom(extra),
           collection ?? 'blog',
         );
@@ -261,13 +280,14 @@ export const toolDefs: ToolDef[] = [
         .describe('Values for any registered taxonomy (describe_taxonomies lists what exists and which values are already in use) — e.g. { "content-type": "guide" }. A taxonomy registered as "multi" cardinality takes a string array; "single" takes one string.'),
       order: z.number().optional().describe('Docs only — sidebar/next-previous position within its section.'),
       section: z.string().optional().describe('Docs only — sidebar grouping.'),
+      path: z.string().optional().describe('Optional output URL path, independent from slug — e.g. "guides/getting-started" instead of the default flat "/<collection>/<slug>/". Kebab-case segments joined by /. slug stays the identifier for editing/lookups regardless.'),
     },
-    handler: async (config, { slug, html, title, date, draft, tags, collection, excerpt, featuredImage, seoMetadata, category, pillar, taxonomyValues, order, section }, extra) => {
+    handler: async (config, { slug, html, title, date, draft, tags, collection, excerpt, featuredImage, seoMetadata, category, pillar, taxonomyValues, order, section, path }, extra) => {
       try {
         await editPost(
           config,
           slug,
-          { html, metadata: { title, date, draft, tags, excerpt, featuredImage, seoMetadata, category: category ?? pillar, taxonomyValues, order, section } },
+          { html, metadata: { title, date, draft, tags, excerpt, featuredImage, seoMetadata, category: category ?? pillar, taxonomyValues, order, section, path } },
           authorFrom(extra),
           collection ?? 'blog',
         );
@@ -345,7 +365,7 @@ export const toolDefs: ToolDef[] = [
   {
     name: 'read_nav',
     description:
-      "Read the site's current top nav — the plain text links (\"items\") plus the one filled-button call to action (\"cta\") — the effective values, already merged over the built-in defaults for anything not explicitly overridden.",
+      "Read the site's current top nav — the plain text links and dropdown groups (\"items\") plus the one filled-button call to action (\"cta\") — the effective values, already merged over the built-in defaults for anything not explicitly overridden.",
     handler: async (config) => {
       try {
         return ok(await readNav(config));
@@ -357,15 +377,18 @@ export const toolDefs: ToolDef[] = [
   {
     name: 'edit_nav',
     description:
-      'Change the site\'s top nav — no template editing needed. Pass "items" (the ordered list of plain text links) and/or "cta" (the one button) to replace that part wholesale; whichever you omit keeps its current stored value. ' +
-      'Each item needs a "label" and a site-relative "href" (starting with "/") or an https:// URL. ' +
+      'Change the site\'s top nav — no template editing needed. Pass "items" (the ordered list of links and dropdown groups) and/or "cta" (the one button) to replace that part wholesale; whichever you omit keeps its current stored value. ' +
+      'Each item is either a link ("label" + a site-relative "href" starting with "/", or an https:// URL) or a dropdown group ("label" + nested "items", same shape again, no depth limit). ' +
+      '"cta" must always be a link, never a group. ' +
       'Like any other collection, create_draft/publish_content/submit_for_review/discard_draft all work here too — pass slug: "nav", collection: "nav".',
     inputSchema: {
       items: z
-        .array(z.object({ label: z.string(), href: z.string() }))
+        .array(navItemSchema)
         .optional()
-        .describe('e.g. [{ "label": "About", "href": "/about/" }, { "label": "Blog", "href": "/blog/" }]'),
-      cta: z.object({ label: z.string(), href: z.string() }).optional().describe('e.g. { "label": "Get Started", "href": "/docs/" }'),
+        .describe(
+          'e.g. [{ "label": "About", "href": "/about/" }, { "label": "Resources", "items": [{ "label": "Blog", "href": "/blog/" }, { "label": "Docs", "href": "/docs/" }] }]',
+        ),
+      cta: z.object({ label: z.string(), href: z.string() }).optional().describe('e.g. { "label": "Get Started", "href": "/docs/" } — always a single link, never a group'),
     },
     handler: async (config, { items, cta }, extra) => {
       try {

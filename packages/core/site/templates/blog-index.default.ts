@@ -1,4 +1,5 @@
 import type { Post } from '../../lib/posts.ts';
+import { outputPath } from '../../lib/posts.ts';
 import { escapeHtml } from '../html.ts';
 import { layout } from './layout.default.ts';
 import { organizationJsonLd } from '../structured-data.ts';
@@ -29,14 +30,15 @@ export function renderBlogIndex(
 ): RenderedBlogIndex {
   const items = posts
     .map((post) => {
+      const postPath = outputPath(post);
       const thumbnail = post.featuredImage
-        ? `<a href="/${urlPrefix}/${post.slug}/" class="blog-index-thumbnail" tabindex="-1" aria-hidden="true"><img src="/${urlPrefix}/${post.slug}/${escapeHtml(post.featuredImage)}" alt="" loading="lazy"></a>`
+        ? `<a href="/${urlPrefix}/${postPath}/" class="blog-index-thumbnail" tabindex="-1" aria-hidden="true"><img src="/${urlPrefix}/${postPath}/${escapeHtml(post.featuredImage)}" alt="" loading="lazy"></a>`
         : '';
       const excerpt = post.excerpt ? `<p class="blog-index-excerpt">${escapeHtml(post.excerpt)}</p>` : '';
       return `<li class="blog-index-item">
 ${thumbnail}
 <div>
-<a href="/${urlPrefix}/${post.slug}/">${escapeHtml(post.title)}</a> <time datetime="${escapeHtml(post.date)}">${escapeHtml(post.date)}</time>
+<a href="/${urlPrefix}/${postPath}/">${escapeHtml(post.title)}</a> <time datetime="${escapeHtml(post.date)}">${escapeHtml(post.date)}</time>
 ${excerpt}
 </div>
 </li>`;

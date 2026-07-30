@@ -8,8 +8,8 @@ import { generateSitemap, generateRobotsTxt, generateLlmsTxt, generateRssFeed, t
 // asserted against here, so these tests don't need to know or care what
 // it currently resolves to; only the path portion each function builds
 // is this file's own responsibility.
-function post(slug: string, title: string, date: string): Post {
-  return { slug, title, date, html: `<p>${title}</p>` };
+function post(slug: string, title: string, date: string, path?: string): Post {
+  return { slug, title, date, path, html: `<p>${title}</p>` };
 }
 
 const blogGroup: PostGroup = {
@@ -35,6 +35,19 @@ describe('generateSitemap — generalized across post-shaped collections (2026-0
     assert.match(xml, /<loc>[^<]*\/comparisons\/<\/loc>/);
     assert.match(xml, /<loc>[^<]*\/comparisons\/carapace-vs-wordpress\/<\/loc>/);
     assert.match(xml, /<loc>[^<]*\/docs\/getting-started\/<\/loc>/);
+  });
+
+  it('uses an entry\'s own `path` instead of `slug` when set (nested output paths)', () => {
+    const nestedGroup: PostGroup = {
+      urlPrefix: 'blog',
+      displayName: 'Blog',
+      posts: [post('deep-dive', 'Deep Dive', '2026-04-01', 'guides/deep-dive')],
+    };
+    const nestedDocs = [post('intro', 'Intro', '2026-01-01', 'getting-started/intro')];
+    const xml = generateSitemap([nestedGroup], nestedDocs);
+    assert.match(xml, /<loc>[^<]*\/blog\/guides\/deep-dive\/<\/loc>/);
+    assert.match(xml, /<loc>[^<]*\/docs\/getting-started\/intro\/<\/loc>/);
+    assert.doesNotMatch(xml, /\/blog\/deep-dive\//);
   });
 
   it('still includes the fixed home/about/docs-index/reference-page urls with zero groups', () => {

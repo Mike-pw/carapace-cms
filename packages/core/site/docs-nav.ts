@@ -1,4 +1,5 @@
 import type { Post } from '../lib/posts.ts';
+import { outputPath } from '../lib/posts.ts';
 
 /**
  * Docs sidebar nav + next/previous (spec §10 item 11) — grouping/ordering
@@ -10,6 +11,8 @@ import type { Post } from '../lib/posts.ts';
 
 export interface DocsNavItem {
   slug: string;
+  /** The URL segment(s) this item actually links to — `outputPath(doc)`, same as `slug` when no `path` override is set. */
+  path: string;
   title: string;
 }
 
@@ -29,10 +32,10 @@ export const UNSECTIONED_LABEL = 'General';
  * copying it again).
  */
 export const REFERENCE_PAGES: DocsNavItem[] = [
-  { slug: 'reference/tools', title: 'MCP Tool List' },
-  { slug: 'reference/style-guide', title: 'Style Guide' },
-  { slug: 'reference/config', title: 'Configuration' },
-  { slug: 'reference/changelog', title: 'Changelog' },
+  { slug: 'reference/tools', path: 'reference/tools', title: 'MCP Tool List' },
+  { slug: 'reference/style-guide', path: 'reference/style-guide', title: 'Style Guide' },
+  { slug: 'reference/config', path: 'reference/config', title: 'Configuration' },
+  { slug: 'reference/changelog', path: 'reference/changelog', title: 'Changelog' },
 ];
 
 function compareByOrderThenTitle(a: Post, b: Post): number {
@@ -70,7 +73,7 @@ export function buildDocsNav(docs: Post[]): DocsNavSection[] {
     items: bySection
       .get(section)!
       .sort(compareByOrderThenTitle)
-      .map((doc) => ({ slug: doc.slug, title: doc.title })),
+      .map((doc) => ({ slug: doc.slug, path: outputPath(doc), title: doc.title })),
   }));
 }
 

@@ -4,7 +4,107 @@ Forward-looking only. For the "why" behind the architecture, see `carapace-spec.
 For what already happened, see `carapace-dev-blog.md`. This doc exists so a handoff
 can point here instead of re-explaining context every time — keep it short, keep it current.
 
-## Just shipped (2026-07-29, seventh item)
+## Just shipped (2026-07-30, ninth item)
+
+**Nav dropdown/grouping** — the second and last Mid-term item from the
+2026-07-29 scoping session, built exactly as confirmed: `NavItem`
+(`lib/nav.ts`) is now recursive — either a leaf (`{label, href}`, the
+original and still-default shape) or a group (`{label, items:
+NavItem[]}`), no depth cap. `cta` stays a `NavLeaf` specifically — the call
+to action can never be a dropdown, enforced by a dedicated
+`assertValidNavLeaf` (calls the same recursive `assertValidNavItem`, then
+rejects the group variant). The "content-aware entries" idea (a nav item
+dynamically tracking "all docs in category X") stayed descoped, per the
+2026-07-29 note — this is a data-shape change, not a live query.
+
+Threaded through: `read_nav`/`edit_nav` on both MCP servers via a
+`z.lazy()`-based recursive Zod schema (`navItemSchema`, duplicated between
+`mcp-server/tools.ts` and `workers/mcp-remote/tools.ts` — same existing
+precedent as every other schema shared between the two servers, e.g.
+`create_entry`); `site/templates/layout.default.ts` renders a group as a
+native `<details class="site-nav-group" name="site-nav">`/`<summary>`
+dropdown — the exact same "native disclosure, zero JS, shared `name` for
+mutual exclusivity" mechanism the docs sidebar accordion already
+established (`site/templates/docs.default.ts::renderSidebar`), reusing one
+flat `name="site-nav"` across every group regardless of nesting depth
+(matches that file's own precedent, simpler than a per-level exclusivity
+scheme); `site/styles/header.css` got the dropdown's CSS, matching
+`docs.css`'s `::details-content`/`interpolate-size` animated-collapse
+convention and reusing `.site-search-results`'s absolute-positioned-popover
+token choices (`--color-bg`, `--radius-md`, `--shadow-md`) rather than
+inventing new values. `resolveNavHref` (the docs-landing-page placeholder
+substitution) gained a recursive counterpart, `resolveNavItemHref`, so it
+reaches a leaf at any depth, not just the top level.
+
+Typechecked/tested (649 tests, 15 new)/lint-clean. Real browser
+verification done per the standing workflow (not just a screenshot):
+built a real test nav with a two-level-deep group locally, loaded it in an
+actual browser (chrome-devtools MCP), and confirmed — via the accessibility
+tree, not just visually — mouse click open/close toggling, full keyboard
+operation (Tab reaches the `<summary>`, Enter opens it, Tab continues into
+the dropdown's own links, Tab exits cleanly to the next top-level item),
+correct `resolveNavItemHref` docs-landing substitution through a nested
+leaf, and correct rendering in both light and dark color schemes. Test nav
+content and the temporary local-build symlink used for verification were
+both reverted afterward — nothing left over in either repo.
+
+**Publish state: code shipped, NOT yet published to npm** — same posture
+as the nested-output-paths item, held for the same reason (a real,
+externally-visible action, not bundled into "write and verify the code").
+Both this item and nested output paths are sitting in the working tree
+together now; next step is deciding whether to publish them as one
+release or two.
+
+## Previously shipped (2026-07-30, eighth item)
+
+**Nested/hierarchical output paths** — the Mid-term/Near-term item scoped
+2026-07-29, built exactly as confirmed: a separate, optional `path` field
+(`EntryMetadata.path`, `content-validation.ts::assertValidPath` — kebab-case
+segments joined by `/`, e.g. `guides/getting-started`) that controls the
+output URL independently from `slug`. `slug` is unchanged — still the flat
+identifier for git branch names, editing, and lookups
+(`content-ops.ts`/`content-ops-remote.ts` storage stays slug-keyed); unset
+`path` falls back to the old flat `/<collection>/<slug>/` shape via the new
+`lib/posts.ts::outputPath()` helper. Threaded through: `create_entry`/
+`edit_entry` on both MCP servers; every URL-building site (`site/build.ts`'s
+dist dir/canonical URL construction, `site/seo.ts`'s sitemap/llms.txt/RSS,
+every template that links to another entry — docs sidebar/prev-next/index,
+blog-index, category, post's related-posts); `DocsNavItem` gained its own
+`path` field (`slug` stays for `aria-current`/prev-next identity matching).
+Typechecked/tested (640 tests, 13 new)/lint-clean; a real end-to-end build
+(`carapace` site repo, real content, R2 image-cache calls stubbed off since
+no credentials in this session) confirmed a nested `path` entry actually
+lands at the right dist path and is correctly linked from the sitemap, RSS,
+and blog index.
+
+One real regression caught and fixed during verification, not just
+theorized: `site/link-check.ts`'s internal-link checker used a slug-only
+regex (`[a-z0-9-]+`, no `/`) that could never match a nested href at all —
+which meant links to the docs area's auto-generated reference pages
+(`/docs/reference/style-guide/` etc., which are real nested-looking paths
+that predate this feature) were silently never validated. Widening the
+regex to support `path`'s nested segments made it start matching those
+hrefs for the first time, which then failed since reference pages aren't
+backed by real Post entries — caught by the real build's own broken-link
+check, not by unit tests (link-check.ts had none before this session; it
+does now, `site/link-check.test.ts`). Fixed with a
+`LinkCheckCollection.extraPaths` escape hatch, fed `REFERENCE_PAGES.map(p
+=> p.path)` from `site/build.ts`.
+
+**Known gap, deliberately not closed this pass:** the ISR Worker
+(`workers/isr/`) — hosted-flow production page serving — still routes and
+looks up entries by `slug` only (`ROUTE_PATTERN`, `getPublishedPost`),
+unaware of `path`. Its GitHub-API read (`getDraftPost`) fetches a single
+known file path directly; supporting `path`-based routing there needs
+either a directory listing to build a path→slug index (extra request per
+miss, cacheable) or some other reverse-lookup mechanism — a real design
+question, not threaded through speculatively. The Preview Worker
+(`workers/preview/`) is unaffected by this gap: it's intentionally
+slug-keyed always (draft branch names are `draft/<collection>/<slug>`,
+preview is about editing identity, not public URL shape), so no analogous
+change was needed or made there.
+
+## Previously shipped (2026-07-29, seventh item)
 
 **Auto-generated image descriptions + alt text at upload time** — the
 Mid-term "Image captions/descriptions" item, scoped with the site owner and
@@ -706,46 +806,23 @@ all pushed to `main` and typechecked/tested (280+ tests passing) as it went:
 
 ## Near-term
 
-**Handoff note, end of 2026-07-29 session — read this first.** Session
-shipped two batches after the original three-item Near-term close: the
-`site/public/*.js` copy-coverage test (1.16.1) and auto-generated image
-descriptions/alt text (1.17.0, see "Just shipped, seventh item" above).
-Also resolved two Mid-term tool-surface questions without shipping code
-(`create_draft` confirmed NOT redundant; `read_singleton`/`edit_singleton`
-scoped and declined — both recorded inline in the Mid-term consolidation
-bullet below, don't re-litigate).
+**Handoff note, 2026-07-30 session (both items) — read this first.** Both
+Mid-term items scoped 2026-07-29 are now built: nested/hierarchical output
+paths (see "Previously shipped, eighth item" above) and nav
+dropdown/grouping (see "Just shipped, ninth item" above, including the
+real-browser keyboard/focus verification). **Mid-term is now empty** —
+nothing scoped and waiting to build. Next session should either pull a new
+item from Long-term, or open a new scoping conversation with the site
+owner.
 
-**Publish state: fully closed, nothing pending.** carapace-cms@1.17.0 is
-published for real (`npm view carapace-cms version` confirmed it), and the
-`carapace` site repo's `package.json`/lockfile bumped to `^1.17.0` and
-committed (`Bump carapace-cms to 1.17.0`), with a real `carapace.js build`
-run against the actual published package (not a local link) confirming it
-works end to end post-publish. Nothing to check or chase here — start
-straight into the next work below.
-
-**Two Mid-term items are scoped and confirmed, ready to build, not yet
-started — this is the actual next work, more concrete than "start from
-Mid-term" was last time:**
-- **Nested/hierarchical output paths → separate `path` field**, not part of
-  `slug`. `slug` stays the flat identifier (git branch names, editing,
-  lookups); an optional `path` (independently settable) controls the URL.
-  Confirmed with the site owner 2026-07-29, not yet implemented.
-- **Nav dropdown/grouping → recursive leaf-or-group `NavItem`.** A nav item
-  is either a leaf (`{label, href}`, today's shape) or a group (`{label,
-  items: [...]}`), recursive with no depth cap — same reusable shape works
-  for a top-nav dropdown today and a labeled multi-level sidebar (e.g. a
-  future `resources` collection grouped by type) later, no separate
-  "sidebar" concept needed. CTA stays a single link, not a group. The
-  "content-aware entries" half of the original bullet (a nav item that
-  dynamically tracks "all docs in category X") was explicitly descoped —
-  site owner's ask was the flexible grouped-data-shape problem, not the
-  live-query problem; don't build that unless asked again. Confirmed
-  2026-07-29, not yet implemented — will need: `lib/nav.ts` type +
-  validation changes, `site/templates/layout.default.ts` dropdown
-  rendering (real accessible dropdown — keyboard/focus, not just CSS
-  hover — needs real browser verification per the standing workflow, not
-  just a screenshot), `read_nav`/`edit_nav` schema updates on both
-  servers.
+**Publish state: code shipped, NOT yet published to npm.** Deliberately
+stopped short of `npm version`/`npm publish` and the site repo's lockfile
+bump both this session and last — those are real, externally-visible
+actions that weren't confirmed as wanted, distinct from writing/testing/
+verifying the code itself. carapace-cms's `package.json` still reads
+1.17.0 even though the working tree has two real, tested, build-verified
+features beyond what's published. First thing next session: decide
+whether to publish both together as one release or separately.
 
 Near-term itself is still fully closed except editor-tier tuning
 (genuinely blocked on real multi-person usage, not a decision — see below).
@@ -811,23 +888,18 @@ left from the "what do most marketing sites actually need" pass:
 
 ## Mid-term — real design decisions, scope with the site owner before building
 
-- **Nested/hierarchical output paths — scoped and confirmed 2026-07-29, NOT
-  yet built.** Every entry is flat today (`/docs/<slug>/`); `section` drives
-  sidebar grouping but not the URL. Site owner's call: a separate, optional
-  `path` field, independently settable — `slug` stays the flat identifier
-  (git branch names, editing, lookups) and never doubles as URL structure.
-  See the handoff note at the top of this section for the full reasoning
-  and implementation surface before starting.
-- **Nav: dropdown/nested items — scoped and confirmed 2026-07-29, NOT yet
-  built.** Site owner's call: a recursive leaf-or-group `NavItem` (`{label,
-  href}` or `{label, items: [...]}`, no depth cap) — one reusable shape for
-  a top-nav dropdown today and a labeled multi-level sidebar (e.g. a future
-  `resources` collection) later. CTA stays a single link. The
-  "content-aware entries" half of the original framing (a nav item
-  dynamically tracking "all docs in category X," a live-query concern, not
-  a data-shape one) was explicitly descoped — not what was actually asked
-  for. See the handoff note at the top of this section for the full
-  reasoning and implementation surface before starting.
+- **Nested/hierarchical output paths — shipped 2026-07-30, see "Previously
+  shipped" (eighth item) above.** Landed exactly as scoped: a separate,
+  optional `path` field, independently settable — `slug` stays the flat
+  identifier and never doubles as URL structure. Not yet published to npm
+  (see the Near-term handoff note). One follow-up gap recorded there too:
+  the ISR Worker's production page routing is still slug-only.
+- **Nav: dropdown/nested items — shipped 2026-07-30, see "Just shipped"
+  (ninth item) above.** Landed exactly as scoped: a recursive leaf-or-group
+  `NavItem` (`{label, href}` or `{label, items: [...]}`, no depth cap), CTA
+  stays a single link, "content-aware entries" stayed descoped. Real
+  keyboard/focus browser verification done, not just a screenshot. Not yet
+  published to npm (see the Near-term handoff note).
 - **Image captions/descriptions at upload time — shipped 2026-07-29, see
   "Just shipped" (seventh item) above.** Landed with one real deviation from
   this bullet's original framing, recorded honestly: the design question of
