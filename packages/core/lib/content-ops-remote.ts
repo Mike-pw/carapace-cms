@@ -13,6 +13,14 @@ import {
   PostLockedError,
 } from './content-validation.ts';
 import type { AuthorIdentity } from './content-ops.ts';
+import { backfillAltText } from './alt-text-backfill.ts';
+// describeImage is imported directly here (no resolveOverridableModule): a
+// Worker has no filesystem to check for a consumer override at request time
+// once Wrangler bundles it — the same documented constraint as the Preview
+// Worker. The local path (content-ops.ts) does get the override seam. Both
+// describe-image.ts and alt-text-backfill.ts are pure (fetch/btoa/regex,
+// no node builtins), so they bundle cleanly into the Worker.
+import { describeImage, mimeTypeForImageFormat } from './describe-image.ts';
 import { applySchemaDefaults, COLLECTION_SCHEMAS } from './schema-registry.ts';
 import { resolveTokens, mergeTokenUpdate, assertValidTokenUpdate, type TokenSet, type PartialTokenSet } from './tokens.ts';
 import { resolveNav, mergeNavUpdate, assertValidNavUpdate, type NavSet, type PartialNavSet } from './nav.ts';
@@ -523,6 +531,72 @@ export async function searchEntries(
   return results;
 }
 
+export interface ImageSearchResult {
+  collection: string;
+  slug: string;
+  filename: string;
+  description: string;
+  altText: string;
+  status: 'published' | 'draft';
+}
+
+/**
+ * The remote twin of content-ops.ts::collectImages — every described image
+ * across every entry in every collection, drafts included, following the
+ * exact same iterate-collections/include-draft-only-branches shape as this
+ * module's searchEntries (listPosts for main metadata, readPost for
+ * draft-only slugs). Same N+1-fetch cost profile searchEntries already
+ * accepts at this product's scale.
+ */
+async function collectImages(config: GitHubApiConfig, collection?: string): Promise<ImageSearchResult[]> {
+  const collections = collection ? [collection] : Object.keys(COLLECTION_SCHEMAS);
+  const results: ImageSearchResult[] = [];
+
+  for (const c of collections) {
+    const mainPosts = await listPosts(config, c, 'main');
+    const mainSlugs = mainPosts.map((p) => p.slug);
+    const draftOnlySlugs = (await listDraftBranchSlugs(config, c)).filter((slug) => !mainSlugs.includes(slug));
+    const draftEntries = await Promise.all(
+      draftOnlySlugs.map(async (slug) => ({
+        slug,
+        metadata: (await readPost(config, slug, c, draftBranchName(c, slug))).metadata,
+      })),
+    );
+    const entries: { slug: string; metadata: EntryMetadata; status: 'published' | 'draft' }[] = [
+      ...mainPosts.map((p) => ({ slug: p.slug, metadata: p.metadata, status: 'published' as const })),
+      ...draftEntries.map((e) => ({ slug: e.slug, metadata: e.metadata, status: 'draft' as const })),
+    ];
+
+    for (const { slug, metadata, status } of entries) {
+      for (const [filename, desc] of Object.entries(metadata.images ?? {})) {
+        results.push({ collection: c, slug, filename, description: desc.description, altText: desc.altText, status });
+      }
+    }
+  }
+  return results;
+}
+
+/** Every described image across every entry — the unfiltered list_images. */
+export async function listImages(config: GitHubApiConfig, collection?: string): Promise<ImageSearchResult[]> {
+  return collectImages(config, collection);
+}
+
+/**
+ * Grep-shaped substring search over every entry's image descriptions
+ * (filename + description + altText), case-insensitive — the remote twin of
+ * content-ops.ts::searchImages, same "grep, not fuzzy ranking" posture as
+ * searchEntries.
+ */
+export async function searchImages(
+  config: GitHubApiConfig,
+  query: string,
+  collection?: string,
+): Promise<ImageSearchResult[]> {
+  const q = query.toLowerCase();
+  const all = await collectImages(config, collection);
+  return all.filter((img) => `${img.filename}\n${img.description}\n${img.altText}`.toLowerCase().includes(q));
+}
+
 export async function createPost(
   config: GitHubApiConfig,
   slug: string,
@@ -533,7 +607,12 @@ export async function createPost(
   branch?: string,
 ): Promise<void> {
   assertValidSlug(slug);
-  assertValidHtml(html);
+  // Backfill auto-alt-text before validation, same as the local createPost —
+  // a filled alt satisfies assertValidHtml's missing-alt gate. See
+  // lib/alt-text-backfill.ts; regex-based specifically so it runs in this
+  // Worker path, where jsdom can't.
+  const finalHtml = backfillAltText(html, metadata.images);
+  assertValidHtml(finalHtml);
   assertValidMetadata(metadata);
   assertValidTaxonomyValues(metadata.taxonomyValues, collection, (await readTaxonomies(config)).taxonomies);
   const withDefaults = applySchemaDefaults(collection, metadata);
@@ -546,7 +625,7 @@ export async function createPost(
   if (existing) throw new PostExistsError(`Post "${slug}" already exists`);
 
   try {
-    await putFile(config, htmlPath, html, undefined, branch, `create post: ${slug}`, author);
+    await putFile(config, htmlPath, finalHtml, undefined, branch, `create post: ${slug}`, author);
   } catch (e) {
     // A 409 here means someone else created the same slug between our
     // check above and this write — a genuine (if rare) race, not a bug.
@@ -577,12 +656,21 @@ export async function editPost(
   const htmlPath = entryHtmlPath(collection, slug);
   const jsonPath = entryJsonPath(collection, slug);
 
-  if (updates.html !== undefined) assertValidHtml(updates.html);
   // Fetched once here, outside putFileWithRetry's own (synchronous)
   // merge callback below — can't await inside that closure.
   const { taxonomies } = await readTaxonomies(config);
 
   if (updates.html !== undefined) {
+    // Backfill auto-alt-text before validation, same as the local editPost.
+    // The effective images map is the current stored one (whatever addImage/
+    // commitImageBytes wrote into index.json) merged with anything this edit
+    // provides — fetched here since the html write happens before the json
+    // read-modify-write below.
+    const currentJson = await getFile(config, jsonPath, branch);
+    const currentImages = currentJson ? (JSON.parse(currentJson.content) as EntryMetadata).images : undefined;
+    const images = { ...(currentImages ?? {}), ...(updates.metadata?.images ?? {}) };
+    const finalHtml = backfillAltText(updates.html, images);
+    assertValidHtml(finalHtml);
     await putFileWithRetry(
       config,
       htmlPath,
@@ -590,7 +678,7 @@ export async function editPost(
       `edit post: ${slug}`,
       (current) => {
         if (!current) throw new PostNotFoundError(`No post with slug "${slug}"`);
-        return updates.html!;
+        return finalHtml;
       },
       author,
     );
@@ -1008,7 +1096,60 @@ async function commitImageBytes(
     throw new Error(`PUT ${imagePath} failed: HTTP ${putRes.status} ${JSON.stringify(await ghJson(putRes))}`);
   }
 
+  // After the image commit succeeds, generate a description + alt text and
+  // merge it into index.json (if a key is configured). The Worker twin of
+  // content-ops.ts::maybeDescribeAndStore — same "never fail the upload"
+  // rule: any error here (missing key, network, bad key, rate limit,
+  // malformed response) is swallowed, the image is already committed.
+  await maybeDescribeAndStoreRemote(config, collection, slug, filename, scrubbed, sniffed, author, branch);
+
   return { filename, bytes: scrubbed.byteLength };
+}
+
+/**
+ * Best-effort description enrichment for a just-committed image, remote
+ * side. Merges into index.json via putFileWithRetry — the same retry-safe
+ * read-modify-write shape editPost uses for its own metadata merge, so a
+ * concurrent write to the same index.json can't clobber the description (or
+ * vice versa). Fully swallowed on any failure; the image upload has already
+ * succeeded by the time this runs. No local override seam here (see
+ * describe-image.ts's comment on the Worker constraint) — describeImage is
+ * imported directly.
+ */
+async function maybeDescribeAndStoreRemote(
+  config: GitHubApiConfig,
+  collection: string,
+  slug: string,
+  filename: string,
+  bytes: Uint8Array,
+  format: 'png' | 'jpeg' | 'webp',
+  author: AuthorIdentity | undefined,
+  branch: string,
+): Promise<void> {
+  try {
+    const apiKey = (await readSite(config, branch)).imageDescriptionApiKey;
+    if (!apiKey) return;
+    const result = await describeImage(bytes, mimeTypeForImageFormat(format), apiKey);
+    if (!result) return;
+    await putFileWithRetry(
+      config,
+      entryJsonPath(collection, slug),
+      branch,
+      `describe image: ${collection}/${slug}/${filename}`,
+      (current) => {
+        // No index.json means the entry vanished under us mid-upload — bail
+        // by throwing; the outer catch swallows it and the image still
+        // committed fine.
+        if (!current) throw new PostNotFoundError(`No index.json for "${slug}"`);
+        const metadata = JSON.parse(current.content) as EntryMetadata;
+        metadata.images = { ...(metadata.images ?? {}), [filename]: result };
+        return JSON.stringify(metadata, null, 2) + '\n';
+      },
+      author,
+    );
+  } catch {
+    // Never fail the upload — enrichment is a nice-to-have, not a gate.
+  }
 }
 
 export async function addImageFromUrl(

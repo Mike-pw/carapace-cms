@@ -45,6 +45,17 @@ export interface EntryMetadata extends BaseEntryMetadata {
   docs_version?: string;
   order?: number;
   section?: string;
+  // Auto-generated image descriptions + alt text, keyed by the image's
+  // filename (the bare filename it's referenced by, alongside index.html/
+  // index.json — spec §5.1). Populated at upload time by
+  // lib/describe-image.ts when site.imageDescriptionApiKey is configured
+  // (ROADMAP.md mid-term "Image captions/descriptions", 2026-07-29):
+  // `description` powers the search_images/list_images MCP tools;
+  // `altText` is auto-filled into content HTML by lib/alt-text-backfill.ts
+  // when an author leaves an <img> alt empty. Optional and unvalidated
+  // pass-through, same trust-the-caller posture as seoMetadata/featuredImage
+  // above — a human or agent can always correct a stored value later.
+  images?: Record<string, { description: string; altText: string }>;
   // User-registrable taxonomies (lib/taxonomies.ts, ROADMAP.md mid-term
   // item, 2026-07-27) — a flat map keyed by taxonomy name, value shape
   // (single string vs string[]) driven by that taxonomy's own registered

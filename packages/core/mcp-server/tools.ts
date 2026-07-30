@@ -336,11 +336,12 @@ export const toolDefs: ToolDef[] = [
       aiCrawlerAllowlist: z.array(z.string()).optional().describe('User-agent substrings allowed past the AI-crawler block in robots.txt.'),
       web3formsAccessKey: z.string().optional().describe('Web3Forms access key backing every contact-form on the site — get one free at web3forms.com. Designed to be public/baked into static output, not a secret to keep out of content.'),
       turnstileSiteKey: z.string().optional().describe('Optional Cloudflare Turnstile public site key — adds real bot-verification to every contact-form on top of the always-on honeypot. Requires a paid Web3Forms plan (Turnstile is a Web3Forms Pro feature) with turnstile chosen as the captcha provider there; the secret key is configured in the Web3Forms dashboard, never here. Omit to stay on the free honeypot-only default.'),
+      imageDescriptionApiKey: z.string().optional().describe('Optional Anthropic API key. When set, uploading an image (upload_image/add_image_url/add_image_data) auto-generates a searchable description + accessibility alt text for it (a small per-upload cost billed to this key). The description powers search_images/list_images; the alt text auto-fills any <img> you leave without alt. Unset = feature off, no calls, no cost. Unlike the Web3Forms key this is a real secret, stored in the git-tracked site config like the others.'),
     },
-    handler: async ({ siteName, siteUrl, description, sameAs, ogImage, aiCrawlerAllowlist, web3formsAccessKey, turnstileSiteKey }, extra) => {
+    handler: async ({ siteName, siteUrl, description, sameAs, ogImage, aiCrawlerAllowlist, web3formsAccessKey, turnstileSiteKey, imageDescriptionApiKey }, extra) => {
       try {
         await withLock(() =>
-          contentOps.writeSite({ siteName, siteUrl, description, sameAs, ogImage, aiCrawlerAllowlist, web3formsAccessKey, turnstileSiteKey }, authorFrom(extra)),
+          contentOps.writeSite({ siteName, siteUrl, description, sameAs, ogImage, aiCrawlerAllowlist, web3formsAccessKey, turnstileSiteKey, imageDescriptionApiKey }, authorFrom(extra)),
         );
         return ok({ edited: 'site', site: contentOps.readSite() });
       } catch (e) {
@@ -598,6 +599,32 @@ export const toolDefs: ToolDef[] = [
     handler: async ({ query, collection }) => {
       try {
         return ok(contentOps.searchEntries(query, collection));
+      } catch (e) {
+        return toolError(e);
+      }
+    },
+  },
+  {
+    name: 'search_images',
+    description:
+      "Grep-shaped substring search over every uploaded image's auto-generated description + alt text, across every entry in every collection (drafts included) — case-insensitive, not relevance-ranked, same posture as search_entries. Returns each match's collection/slug/filename/description/altText, enough to reference the image (<img src=\"<filename>\">) without a separate read. Use this to find an existing image by what's in it instead of remembering filenames. Only images uploaded while an image-description API key was configured (see edit_site) appear here.",
+    inputSchema: { query: z.string(), collection: z.string().optional() },
+    handler: async ({ query, collection }) => {
+      try {
+        return ok(contentOps.searchImages(query, collection));
+      } catch (e) {
+        return toolError(e);
+      }
+    },
+  },
+  {
+    name: 'list_images',
+    description:
+      "List every uploaded image with an auto-generated description across every entry (drafts included) — collection/slug/filename/description/altText for each, no query filter. The whole media library at once; use search_images to filter by what's in an image. Only images uploaded while an image-description API key was configured (see edit_site) appear here.",
+    inputSchema: { collection: z.string().optional() },
+    handler: async ({ collection }) => {
+      try {
+        return ok(contentOps.listImages(collection));
       } catch (e) {
         return toolError(e);
       }

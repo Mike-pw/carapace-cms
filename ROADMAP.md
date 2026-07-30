@@ -4,6 +4,92 @@ Forward-looking only. For the "why" behind the architecture, see `carapace-spec.
 For what already happened, see `carapace-dev-blog.md`. This doc exists so a handoff
 can point here instead of re-explaining context every time — keep it short, keep it current.
 
+## Just shipped (2026-07-29, seventh item)
+
+**Auto-generated image descriptions + alt text at upload time** — the
+Mid-term "Image captions/descriptions" item, scoped with the site owner and
+built exactly as confirmed. Two motivations, one mechanism: a searchable
+image library (an MCP agent picking the right image out of hundreds/
+thousands needs real text context, not a filename) and auto-generated alt
+text for accessibility/SEO/AIO instead of relying on hand-written alt. The
+same generated context drives both. Typechecked/tested (627 tests, 28
+new)/lint-clean; real package build + a real cross-repo build (the
+`carapace` site repo local-linked to this package, `carapace.js build`
+against real pulled content) confirmed the site still builds end-to-end
+with the feature present but silently off. carapace-cms bumped to 1.17.0:
+
+- **Adopter-supplied Anthropic API key, NOT a Cloudflare Workers AI
+  binding.** Deliberately the opposite posture from carapace-spec.md's
+  demo-sandbox "whose LLM bill is it" idea (CF's own free binding, no key):
+  a new `site.imageDescriptionApiKey` (site single, `read_site`/`edit_site`
+  on both servers) — the adopter brings their own key and bears their own
+  per-upload cost, same bring-your-own precedent as `web3formsAccessKey`/
+  `turnstileSiteKey`. No key = feature silently off, no calls, no cost,
+  exactly like Turnstile's existing precedent. Unlike the Web3Forms key,
+  this one is a real secret living in the git-tracked site single —
+  documented as such, not glossed over.
+- **`lib/describe-image.ts::describeImage`** — Anthropic Messages API via
+  plain `fetch` (no SDK dependency), so the identical function serves both
+  the local Node and the remote Worker MCP servers, same reason
+  content-ops-remote.ts already uses raw fetch + btoa. Vision content block
+  (base64 image + prompt), model `claude-haiku-4-5-20251001` (cheap/fast,
+  right for a per-upload background task), asks for a structured
+  `{description, altText}` and parses leniently (handles a ```json fence or
+  prose-wrapped JSON). Returns null on a non-OK response or unparseable
+  output; **never fails the upload** — every caller catches and no-ops on
+  any error (bad key, network, rate limit), the image commit always still
+  succeeds.
+- **Wired at upload time, once (not build time):** `content-ops.ts::addImage`
+  (local, right after the sharp EXIF-strip/write) and
+  `content-ops-remote.ts::commitImageBytes` (the single choke point
+  add_image_url/add_image_data funnel through, right after the Contents API
+  PUT). Result merged into the entry's `index.json` under a new
+  `images?: Record<string, {description, altText}>` on `EntryMetadata`
+  (unvalidated pass-through, same trust-the-caller posture as
+  seoMetadata) — locally committed alongside the image atomically, remotely
+  merged via the same retry-safe putFileWithRetry read-modify-write shape
+  editPost uses.
+- **Auto-alt-text backfill at write time** — `lib/alt-text-backfill.ts`,
+  regex-based (NOT jsdom) specifically so it runs in the remote Worker's
+  write path too, the same constraint that made the icon primitive
+  regex-based. `create_entry`/`edit_entry` (both servers) fill
+  `images[filename].altText` into any `<img src="filename">` that has no alt
+  or an empty one, run BEFORE `assertValidHtml` so the filled alt satisfies
+  the existing missing-alt gate. Never overwrites an author's real alt —
+  only fills what's missing/empty; escapes the injected value so the
+  backfilled HTML stays sanitizer-stable (verified against a real
+  re-sanitize in the tests). An `<img>` referencing an *undescribed* image
+  still correctly hits the missing-alt gate.
+- **`search_images(query)` / `list_images()`** on both servers — grep-shaped
+  substring search over every entry's image metadata across every
+  collection, drafts included, following searchEntries' exact iterate-all-
+  branches shape (not just `main`). Returns collection/slug/filename/
+  description/altText, enough to construct a reference without a round-trip.
+  Read-only, so they land in writer-and-up automatically via
+  builtinPermissionSets' live computation (same as search_entries) — no tier
+  list edit needed.
+- **Local override seam, one path only, honestly gap-flagged.**
+  `describeImage` is swappable via the existing `resolveOverridableModule`
+  convention under `'lib/describe-image.ts'` for the **local Node path
+  only** — confirmed `resolveOverridableModule` doesn't hardcode a
+  `site/`-relative assumption (it joins cwd + the conventional path), so a
+  `lib/`-relative path works as-is. The remote/Worker path does **not** get
+  this swap: Wrangler bundles Workers statically at deploy time, no
+  filesystem check possible at request time — the same documented
+  constraint the Preview Worker already lives with, recorded explicitly in
+  describe-image.ts's own comment rather than glossed over, same honesty
+  convention as the video-embed/image-compare Preview Worker gaps.
+- **Honest corners:** the `describeImage` signature param is `Uint8Array`,
+  not the originally-sketched `Buffer` — a deliberate widening so the same
+  function is Buffer-free for Worker compat (Buffer is a Uint8Array
+  subclass, so the local sharp path still passes fine). Remote-path *wiring*
+  (commitImageBytes describe/store, remote search_images) isn't unit-tested
+  — the remote test file has no gh-mocking infrastructure — but it mirrors
+  the local path exactly and reuses the same pure `describe-image.ts`/
+  `alt-text-backfill.ts` modules, which ARE unit-tested directly (mocked
+  fetch, no real API calls). Not hidden: flagged here as the one real
+  coverage asymmetry.
+
 ## Just shipped (2026-07-29, sixth item)
 
 **The `site/public/*.js` copy-coverage test gap, closed** — the one
@@ -696,14 +782,18 @@ left from the "what do most marketing sites actually need" pass:
   for 3-4 links, not for a "Docs" item that should expand into a real submenu, or
   a link that should track "all docs in category X" instead of a hand-typed URL
   that silently goes stale as pages move.
-- **Image captions/descriptions at upload time**, stored as real metadata (not
-  relying on `alt` written later, wherever the image gets referenced) — the same
-  "guess or re-derive" problem `describe_components` exists to avoid, applied to
-  images. Harder version, real design question: auto-generate via Workers AI's
-  vision models at upload/build time (same "no standing cost, no API key" shape
-  already scoped for the demo-sandbox idea), human/agent correction always
-  available. Needs a `search_images(query)`/`list_images()` tool either way — a
-  stored description is useless without a way to query across hundreds of them.
+- **Image captions/descriptions at upload time — shipped 2026-07-29, see
+  "Just shipped" (seventh item) above.** Landed with one real deviation from
+  this bullet's original framing, recorded honestly: the design question of
+  "Workers AI's vision models, no standing cost, no API key" was **resolved
+  the other way** in scoping with the site owner — it's an *adopter-supplied*
+  Anthropic API key (`site.imageDescriptionApiKey`), bring-your-own and
+  adopter-billed, the exact opposite posture from the demo-sandbox's
+  no-key/no-cost CF binding. `search_images`/`list_images` shipped alongside
+  on both servers as this bullet anticipated. One open gap carried forward:
+  the description-function override seam works only on the local Node path;
+  the remote/Worker path can't do a request-time filesystem check (Wrangler
+  static bundling), the same documented Preview-Worker constraint.
 
 - **Tool-surface consolidation candidates**, surfaced from real hands-on use
   this session (not theorized in the abstract) comparing notes against

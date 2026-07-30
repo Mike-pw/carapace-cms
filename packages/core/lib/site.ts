@@ -61,6 +61,26 @@ export interface SiteConfig {
    * path, no change to the "no per-request compute" rule.
    */
   turnstileSiteKey?: string;
+  /**
+   * Optional Anthropic API key that turns on auto-generated image
+   * descriptions + alt text at upload time (ROADMAP.md Mid-term "Image
+   * captions/descriptions", 2026-07-29). When set, add_image_url/
+   * add_image_data/upload_image call the Anthropic Messages API
+   * (lib/describe-image.ts, plain fetch — Node and Worker both) once per
+   * upload to generate a search-library `description` and accessibility
+   * `altText`, stored in the entry's index.json under `images[filename]`.
+   * When unset, the feature is silently off — no key, no calls, no cost —
+   * exactly the same bring-your-own-key / opt-in-by-configuring posture as
+   * web3formsAccessKey/turnstileSiteKey above (adopter supplies and pays
+   * for their own key). This is deliberately NOT the "no standing cost, no
+   * key" Cloudflare Workers AI binding idea from carapace-spec.md's demo
+   * sandbox — it's the opposite: adopter-supplied and adopter-billed.
+   * Unlike Web3Forms' public key, this is a real secret; it lives in the
+   * git-tracked site single like the others, so treat the content repo's
+   * access accordingly (the same posture every other value here already
+   * implies).
+   */
+  imageDescriptionApiKey?: string;
 }
 
 /** No universal default makes sense for site identity the way DEFAULT_NAV's placeholder links do — every field genuinely has no value until an adopter (or their env vars) provides one. */
@@ -86,12 +106,22 @@ export function assertValidSiteUpdate(update: unknown): asserts update is Partia
   if (typeof update !== 'object' || update === null || Array.isArray(update)) {
     throw new ContentValidationError('Site update must be an object');
   }
-  const { siteName, siteUrl, description, sameAs, ogImage, aiCrawlerAllowlist, web3formsAccessKey, turnstileSiteKey, ...rest } =
-    update as Record<string, unknown>;
+  const {
+    siteName,
+    siteUrl,
+    description,
+    sameAs,
+    ogImage,
+    aiCrawlerAllowlist,
+    web3formsAccessKey,
+    turnstileSiteKey,
+    imageDescriptionApiKey,
+    ...rest
+  } = update as Record<string, unknown>;
   const unknown = Object.keys(rest);
   if (unknown.length > 0) {
     throw new ContentValidationError(
-      `Unknown site field(s): ${unknown.join(', ')} — only siteName/siteUrl/description/sameAs/ogImage/aiCrawlerAllowlist/web3formsAccessKey/turnstileSiteKey exist`,
+      `Unknown site field(s): ${unknown.join(', ')} — only siteName/siteUrl/description/sameAs/ogImage/aiCrawlerAllowlist/web3formsAccessKey/turnstileSiteKey/imageDescriptionApiKey exist`,
     );
   }
   if (siteName !== undefined && (typeof siteName !== 'string' || siteName.trim().length === 0)) {
@@ -116,6 +146,12 @@ export function assertValidSiteUpdate(update: unknown): asserts update is Partia
   }
   if (turnstileSiteKey !== undefined && (typeof turnstileSiteKey !== 'string' || turnstileSiteKey.trim().length === 0)) {
     throw new ContentValidationError('turnstileSiteKey must be a non-empty string');
+  }
+  if (
+    imageDescriptionApiKey !== undefined &&
+    (typeof imageDescriptionApiKey !== 'string' || imageDescriptionApiKey.trim().length === 0)
+  ) {
+    throw new ContentValidationError('imageDescriptionApiKey must be a non-empty string');
   }
 }
 

@@ -14,6 +14,9 @@ import {
   PostLockedError,
 } from './content-validation.ts';
 import { IMAGE_FILENAME_PATTERN, processImageUpload } from './image-validation.ts';
+import { backfillAltText } from './alt-text-backfill.ts';
+import { mimeTypeForFilename } from './describe-image.ts';
+import { resolveOverridableModule } from '../site/resolve-override.ts';
 import { applySchemaDefaults, COLLECTION_SCHEMAS } from './schema-registry.ts';
 import { resolveTokens, mergeTokenUpdate, assertValidTokenUpdate, type TokenSet, type PartialTokenSet } from './tokens.ts';
 import { resolveNav, mergeNavUpdate, assertValidNavUpdate, type NavSet, type PartialNavSet } from './nav.ts';
@@ -322,6 +325,70 @@ export function searchEntries(query: string, collection?: string): SearchResult[
   return results;
 }
 
+export interface ImageSearchResult {
+  collection: string;
+  slug: string;
+  /** The image's filename — a bare name referenced as <img src="<filename>">, everything needed to construct a reference without a round-trip. */
+  filename: string;
+  description: string;
+  altText: string;
+  status: 'published' | 'draft';
+}
+
+/**
+ * Every described image across every entry in every collection, drafts
+ * included — the input both list_images and search_images work over. Same
+ * iterate-collections/iterate-entries/include-draft-only-branches shape as
+ * searchEntries above (reads metadata straight from git objects via
+ * readMetadataFromRef, never a checkout), so results are correct regardless
+ * of which branch happens to be on disk. An image only appears once it has
+ * a stored description (site.imageDescriptionApiKey must have been set when
+ * it was uploaded); an image uploaded with the feature off simply isn't in
+ * the library.
+ */
+function collectImages(collection?: string): ImageSearchResult[] {
+  const collections = collection ? [collection] : Object.keys(COLLECTION_SCHEMAS);
+  const results: ImageSearchResult[] = [];
+
+  for (const c of collections) {
+    const mainSlugs = listMainSlugs(c);
+    const draftOnlySlugs = listDraftBranchSlugs(c).filter((slug) => !mainSlugs.includes(slug));
+    const candidates: { slug: string; ref: string; status: 'published' | 'draft' }[] = [
+      ...mainSlugs.map((slug) => ({ slug, ref: 'main', status: 'published' as const })),
+      ...draftOnlySlugs.map((slug) => ({ slug, ref: draftBranchName(c, slug), status: 'draft' as const })),
+    ];
+
+    for (const { slug, ref, status } of candidates) {
+      const metadata = readMetadataFromRef(ref, c, slug);
+      for (const [filename, desc] of Object.entries(metadata.images ?? {})) {
+        results.push({ collection: c, slug, filename, description: desc.description, altText: desc.altText, status });
+      }
+    }
+  }
+  return results;
+}
+
+/** Every described image across every entry — the unfiltered list_images. */
+export function listImages(collection?: string): ImageSearchResult[] {
+  return collectImages(collection);
+}
+
+/**
+ * Grep-shaped substring search over every entry's image descriptions
+ * (filename + description + altText), case-insensitive, not relevance-
+ * ranked — the same "grep, not fuzzy" philosophy as searchEntries. Lets an
+ * MCP agent find the right image out of hundreds/thousands by what's in it,
+ * not by remembering a filename, returning enough (slug/collection/
+ * filename/description/altText) to construct a reference without a separate
+ * read.
+ */
+export function searchImages(query: string, collection?: string): ImageSearchResult[] {
+  const q = query.toLowerCase();
+  return collectImages(collection).filter((img) =>
+    `${img.filename}\n${img.description}\n${img.altText}`.toLowerCase().includes(q),
+  );
+}
+
 export function createPost(
   slug: string,
   html: string,
@@ -331,13 +398,18 @@ export function createPost(
 ): void {
   assertValidSlug(slug);
   if (postExists(collection, slug)) throw new PostExistsError(`Post "${slug}" already exists`);
-  assertValidHtml(html);
+  // Backfill auto-alt-text into any <img> missing it BEFORE validation, so a
+  // filled alt satisfies assertValidHtml's missing-alt gate (see
+  // lib/alt-text-backfill.ts). At create time metadata.images is usually
+  // empty (images attach after the entry exists), but handle it uniformly.
+  const finalHtml = backfillAltText(html, metadata.images);
+  assertValidHtml(finalHtml);
   assertValidMetadata(metadata);
   assertValidTaxonomyValues(metadata.taxonomyValues, collection, readTaxonomies().taxonomies);
   const withDefaults = applySchemaDefaults(collection, metadata);
 
   fs.mkdirSync(entryDir(collection, slug), { recursive: true });
-  fs.writeFileSync(entryHtmlPath(collection, slug), html);
+  fs.writeFileSync(entryHtmlPath(collection, slug), finalHtml);
   fs.writeFileSync(entryJsonPath(collection, slug), JSON.stringify(withDefaults, null, 2) + '\n');
 
   git(['add', `${collection}/${slug}/index.html`, `${collection}/${slug}/index.json`]);
@@ -363,11 +435,16 @@ export function editPost(
   );
   const metadata = { ...current.metadata, ...providedMetadata };
 
-  if (updates.html !== undefined) assertValidHtml(html);
+  // Backfill auto-alt-text before validation, same as createPost — the
+  // effective images map is the merged metadata's (whatever addImage stored
+  // in index.json, plus anything this edit provides). Applied to whichever
+  // HTML we're about to write.
+  const finalHtml = backfillAltText(html, metadata.images);
+  if (updates.html !== undefined) assertValidHtml(finalHtml);
   assertValidMetadata(metadata);
   assertValidTaxonomyValues(metadata.taxonomyValues, collection, readTaxonomies().taxonomies);
 
-  fs.writeFileSync(entryHtmlPath(collection, slug), html);
+  fs.writeFileSync(entryHtmlPath(collection, slug), finalHtml);
   fs.writeFileSync(entryJsonPath(collection, slug), JSON.stringify(metadata, null, 2) + '\n');
 
   git(['add', `${collection}/${slug}/index.html`, `${collection}/${slug}/index.json`]);
@@ -656,11 +733,71 @@ export async function addImage(
   fs.mkdirSync(dir, { recursive: true });
   fs.writeFileSync(target, normalized);
 
-  git(['add', `${collection}/${slug}/${filename}`]);
+  // Same trigger point EXIF-stripping already happens at (processImageUpload
+  // above): once the bytes are on disk, if an Anthropic key is configured,
+  // generate a description + alt text and persist it into index.json's
+  // `images[filename]`. Committed together with the image below when it
+  // succeeds, so metadata and image land atomically. Never fails the upload
+  // — maybeDescribeAndStore catches everything and no-ops on any error.
+  const pathsToAdd = [`${collection}/${slug}/${filename}`];
+  if (await maybeDescribeAndStore(collection, slug, filename, normalized)) {
+    pathsToAdd.push(`${collection}/${slug}/index.json`);
+  }
+
+  git(['add', ...pathsToAdd]);
   commit(`${existed ? 'update' : 'add'} image: ${collection}/${slug}/${filename}`, author);
   pushIfOnMain();
 
   return { filename, width, height, bytes: normalized.length };
+}
+
+/**
+ * Resolves describeImage through the standard consumer-override convention
+ * (site/resolve-override.ts) — a consumer project with its own
+ * `lib/describe-image.ts` at its cwd wins, else this package's default
+ * runs. resolveOverridableModule joins process.cwd() + the conventional
+ * path with no `site/`-specific assumption baked in (confirmed by reading
+ * it), so a `lib/`-relative conventional path works as-is. This override
+ * seam is Node-local only; the remote/Worker path (content-ops-remote.ts)
+ * can't do a filesystem check at request time — a documented gap, see
+ * describe-image.ts's own module comment.
+ */
+async function resolveDescribeImage(): Promise<typeof import('./describe-image.ts').describeImage> {
+  const mod = await resolveOverridableModule<typeof import('./describe-image.ts')>(
+    'lib/describe-image.ts',
+    () => import('./describe-image.ts'),
+  );
+  return mod.describeImage;
+}
+
+/**
+ * Best-effort description enrichment for a just-written image. Returns
+ * whether index.json was updated (so addImage knows to stage it). Wrapped
+ * in a single catch-all: a missing key, network error, bad key, rate limit,
+ * or malformed response all just no-op — the image upload must still
+ * succeed regardless. This is a nice-to-have enrichment, not a correctness
+ * gate.
+ */
+async function maybeDescribeAndStore(
+  collection: string,
+  slug: string,
+  filename: string,
+  bytes: Buffer,
+): Promise<boolean> {
+  try {
+    const apiKey = readSite().imageDescriptionApiKey;
+    if (!apiKey) return false;
+    const describeImage = await resolveDescribeImage();
+    const result = await describeImage(bytes, mimeTypeForFilename(filename), apiKey);
+    if (!result) return false;
+    const jsonPath = entryJsonPath(collection, slug);
+    const metadata = JSON.parse(fs.readFileSync(jsonPath, 'utf8')) as EntryMetadata;
+    metadata.images = { ...(metadata.images ?? {}), [filename]: result };
+    fs.writeFileSync(jsonPath, JSON.stringify(metadata, null, 2) + '\n');
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 export function deletePost(slug: string, author?: AuthorIdentity, collection = 'blog'): void {
