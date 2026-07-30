@@ -144,6 +144,8 @@ export interface CollectionDescription {
   kind: 'entries' | 'single';
   baseFields?: string[];
   extraFields?: { name: string; default?: string }[];
+  /** Entries-kind only, optional — a short, collection-specific caveat worth surfacing before create_entry/edit_collections, e.g. a URL-structure gotcha. Omitted when there's nothing worth flagging. */
+  note?: string;
   colorTokens?: string[];
   lengthTokens?: string[];
   durationTokens?: string[];
@@ -198,18 +200,32 @@ export interface CollectionDescription {
  */
 export function describeCollections(dynamicCollections: DynamicCollection[] = []): Record<string, CollectionDescription> {
   const entries: Record<string, CollectionDescription> = {};
+  // draft/archived (2026-07-30 field feedback): real, universal
+  // EntryMetadata fields on every collection — draft excludes an entry
+  // from production builds until ready; archived is the "soft delete"
+  // (excluded from production builds too, but the file/git history stays
+  // fully intact and recoverable — see restore_entry). Neither was
+  // showing up here before, so an agent had no way to discover either
+  // existed short of stumbling on them elsewhere.
+  const BASE_FIELDS = ['title', 'date', 'excerpt', 'featuredImage', 'seoMetadata', 'taxonomyValues', 'draft', 'archived'];
   for (const [name, schema] of Object.entries(COLLECTION_SCHEMAS)) {
     entries[name] = {
       kind: 'entries',
-      baseFields: ['title', 'date', 'excerpt', 'featuredImage', 'seoMetadata', 'taxonomyValues'],
+      baseFields: BASE_FIELDS,
       extraFields: schema.fields.map((field) => ({
         name: field.name,
         ...(field.default ? { default: field.default() } : {}),
       })),
+      ...(schema.shape === 'page'
+        ? {
+            note:
+              'Every entry here is grouped under this collection\'s own URL prefix (e.g. "/pages/<slug>/"), not the site root. For a single standalone root-level page (e.g. "/pricing/"), register your own page-shaped collection via edit_collections instead — e.g. { name: "pricing", shape: "page" } — its own name becomes the URL prefix directly.',
+          }
+        : {}),
     };
   }
   for (const dc of dynamicCollections) {
-    entries[dc.name] = { kind: 'entries', baseFields: ['title', 'date', 'excerpt', 'featuredImage', 'seoMetadata', 'taxonomyValues'], extraFields: [] };
+    entries[dc.name] = { kind: 'entries', baseFields: BASE_FIELDS, extraFields: [] };
   }
   entries.tokens = {
     kind: 'single',

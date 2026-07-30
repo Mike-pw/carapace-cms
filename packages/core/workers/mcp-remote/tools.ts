@@ -39,6 +39,7 @@ import {
 } from '../../lib/content-ops-remote.ts';
 import type { AuthorIdentity } from '../../lib/content-ops.ts';
 import { lintWritingStyle } from '../../lib/style-lint.ts';
+import { checkContactFormAccessKey } from '../../lib/content-validation.ts';
 import { describeCollections } from '../../lib/schema-registry.ts';
 import { describeComponents } from '../../lib/components.ts';
 import { searchIcons } from '../../lib/icons.ts';
@@ -247,7 +248,7 @@ export const toolDefs: ToolDef[] = [
           authorFrom(extra),
           collection ?? 'blog',
         );
-        const warnings = lintWritingStyle(html);
+        const warnings = [...lintWritingStyle(html), ...checkContactFormAccessKey(html, (await readSite(config)).web3formsAccessKey)];
         return ok(warnings.length > 0 ? { created: slug, warnings } : { created: slug });
       } catch (e) {
         return toolError(e);
@@ -291,7 +292,9 @@ export const toolDefs: ToolDef[] = [
           authorFrom(extra),
           collection ?? 'blog',
         );
-        const warnings = html ? lintWritingStyle(html) : [];
+        const warnings = html
+          ? [...lintWritingStyle(html), ...checkContactFormAccessKey(html, (await readSite(config)).web3formsAccessKey)]
+          : [];
         return ok(warnings.length > 0 ? { edited: slug, warnings } : { edited: slug });
       } catch (e) {
         return toolError(e);

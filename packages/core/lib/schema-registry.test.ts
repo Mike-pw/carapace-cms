@@ -65,7 +65,7 @@ describe('describeCollections', () => {
   it('describes blog and docs as entry-style collections with the universal base fields', () => {
     const collections = describeCollections();
     assert.equal(collections.blog.kind, 'entries');
-    assert.deepEqual(collections.blog.baseFields, ['title', 'date', 'excerpt', 'featuredImage', 'seoMetadata', 'taxonomyValues']);
+    assert.deepEqual(collections.blog.baseFields, ['title', 'date', 'excerpt', 'featuredImage', 'seoMetadata', 'taxonomyValues', 'draft', 'archived']);
     assert.equal(collections.docs.kind, 'entries');
   });
 
@@ -91,6 +91,12 @@ describe('describeCollections', () => {
     const collections = describeCollections();
     assert.equal(collections.pages.kind, 'entries');
     assert.deepEqual(collections.pages.extraFields, []);
+  });
+
+  it('flags the pages collection\'s root-level URL gotcha with a note; blog gets none', () => {
+    const collections = describeCollections();
+    assert.match(collections.pages.note ?? '', /own page-shaped collection via edit_collections/);
+    assert.equal(collections.blog.note, undefined);
   });
 });
 

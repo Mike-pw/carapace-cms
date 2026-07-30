@@ -5,6 +5,7 @@ import {
   assertValidSlug,
   assertValidPath,
   assertValidMetadata,
+  checkContactFormAccessKey,
   ContentValidationError,
   stripJpegMetadata,
   stripPngMetadata,
@@ -87,6 +88,27 @@ describe('assertValidHtml — rejection diff specificity', () => {
     assert.doesNotThrow(() => assertValidHtml('<p>hello world</p>'));
   });
 
+  it('accepts a bare boolean attribute the sanitizer re-serializes with ="" (hidden)', () => {
+    assert.doesNotThrow(() => assertValidHtml('<card hidden>x</card>'));
+  });
+
+  it('accepts hidden="" written explicitly too — either serialization works', () => {
+    assert.doesNotThrow(() => assertValidHtml('<card hidden="">x</card>'));
+  });
+
+  it('accepts a boolean attribute written with ="" that the sanitizer normalizes to bare (loop)', () => {
+    assert.doesNotThrow(() => assertValidHtml('<counter loop="" target="100">x</counter>'));
+  });
+
+  it('accepts a custom boolean attribute (unknown to the sanitizer library) written either way (scroll)', () => {
+    assert.doesNotThrow(() => assertValidHtml('<toggle scroll="">Back to top</toggle>'));
+    assert.doesNotThrow(() => assertValidHtml('<toggle scroll>Back to top</toggle>'));
+  });
+
+  it('still rejects a genuinely disallowed tag even when a boolean attribute is also present', () => {
+    assert.throws(() => assertValidHtml('<card hidden><script>alert(1)</script></card>'), ContentValidationError);
+  });
+
   it('names &nbsp; normalization specifically, not just a generic rejection', () => {
     assert.throws(() => assertValidHtml('<p>hello&nbsp;world</p>'), (err: unknown) => {
       assert.ok(err instanceof ContentValidationError);
@@ -134,6 +156,27 @@ describe('assertValidHtml — rejection diff specificity', () => {
       () => assertValidHtml('<img src="/x.png">'),
       /Image\(s\) missing alt text/,
     );
+  });
+});
+
+describe('checkContactFormAccessKey', () => {
+  it('warns when the entry has a contact-form and no access key is configured', () => {
+    const warnings = checkContactFormAccessKey('<contact-form></contact-form>', undefined);
+    assert.equal(warnings.length, 1);
+    assert.match(warnings[0], /no Web3Forms access key is configured/);
+  });
+
+  it('warns when the access key is set but blank/whitespace-only', () => {
+    const warnings = checkContactFormAccessKey('<contact-form></contact-form>', '   ');
+    assert.equal(warnings.length, 1);
+  });
+
+  it('does not warn when a real access key is configured', () => {
+    assert.deepEqual(checkContactFormAccessKey('<contact-form></contact-form>', 'real-key-123'), []);
+  });
+
+  it('does not warn when the entry has no contact-form at all', () => {
+    assert.deepEqual(checkContactFormAccessKey('<p>no form here</p>', undefined), []);
   });
 });
 

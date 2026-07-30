@@ -4,6 +4,69 @@ Forward-looking only. For the "why" behind the architecture, see `carapace-spec.
 For what already happened, see `carapace-dev-blog.md`. This doc exists so a handoff
 can point here instead of re-explaining context every time — keep it short, keep it current.
 
+## Just shipped (2026-07-30, fifteenth item)
+
+Four more items from the same consolidated marketing-test handoff as the
+fourteenth item above, all bugs, all fixed:
+
+- **Boolean-attribute serialization confusion (bugs 2+3, fixed together).**
+  Root-caused via sanitize-html's own source (not guessed): `hidden` is
+  on its default `nonBooleanAttributes` list (a real HTML5 attribute
+  that can carry a genuine value, `hidden="until-found"`), so it always
+  re-serializes as `hidden=""`; every other boolean attribute here
+  (`loop`, and the custom `scroll`/`copy`/`share`/`print`/`next`/
+  `previous`/`pause-on-hover`/`filter`/`required`) is either a real
+  HTML5 attribute not on that list or a name the library has never
+  heard of, so it canonicalizes those to bare instead. Two different,
+  both-correct library behaviors an author had to memorize per
+  attribute. Fixed at the root, not with a better error message:
+  `lib/content-validation.ts::assertValidHtml` now normalizes every
+  known boolean attribute to one canonical form on both sides *before*
+  comparing submitted vs. sanitized — either serialization is silently
+  accepted for any of them now, and the confusing diff this used to
+  produce simply never happens, for genuinely benign cases. A real
+  security-relevant diff (disallowed tag/attribute, escaped character)
+  still rejects exactly as before — nothing about allowlist membership
+  changed, only cosmetic serialization of already-allowed attributes.
+- **`contact-form` silently disappearing with no signal (bug 4).** Same
+  "warn, don't block" mechanism `lib/style-lint.ts` already established
+  for `create_entry`/`edit_entry`'s `warnings` field — new
+  `checkContactFormAccessKey(html, accessKey)` (`content-validation.ts`,
+  dependency-free, Worker-bundle-safe) flags an entry with a
+  `<contact-form>` and no `site.web3formsAccessKey` configured, wired
+  into both MCP servers.
+- **Soft-delete discoverability + page-shaped URL gotcha (bugs 5+6).**
+  `describe_collections`' `baseFields` never listed `draft`/`archived`
+  even though both are real, universal `EntryMetadata` fields any
+  collection can already use — `archived` in particular already *is*
+  the "removed from production, still recoverable via git history"
+  mechanism the site owner asked for; the gap was pure discoverability,
+  not a missing feature. Both now listed. Separately, `CollectionDescription`
+  gained an optional `note` field, populated for the static `pages`
+  collection specifically: registering your own page-shaped collection
+  via `edit_collections` (e.g. `{ name: "pricing", shape: "page" }`)
+  gets its own name as the URL prefix directly (`/pricing/`), instead of
+  every page bucketed under the shared `/pages/` prefix.
+- **Bug 7 (no way to verify runtime behavior before publishing) — no new
+  tooling built; the existing methodology already covers it.** Every
+  interactive-behavior bug found this session (the fourteenth item
+  above, and this one) was root-caused and verified with a real browser
+  (chrome-devtools MCP) — broken state confirmed, fix applied, fixed
+  state confirmed, not inferred from source reading. That's already the
+  standing, repeatable verification practice; a next session hitting a
+  primitive that "passed the allowlist" but might not work at runtime
+  should reach for the same tool, not wait for dedicated new tooling to
+  exist first.
+
+Bug 5's other half (a real hard-delete, purging git history entirely)
+deliberately stays unbuilt — the site owner's own framing: MCP should be
+able to remove an entry from production/staging freely (already true via
+`archived`), but a true hard delete needs human approval, which today
+means simply not exposing that capability via MCP at all, not building
+it gated. Nothing to add here unless that changes.
+
+Typechecked/tested (684 tests, 10 new).
+
 ## Just shipped (2026-07-30, fourteenth item — real production incident)
 
 **Every interactive state primitive was silently non-functional on the

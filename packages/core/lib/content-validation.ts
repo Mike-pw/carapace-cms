@@ -50,6 +50,36 @@ export function assertValidPath(path: string): void {
   }
 }
 
+// Every attribute lib/components.ts documents as "Boolean attribute
+// (presence = true)" — kept as an explicit, hand-maintained list here
+// (not derived from components.ts at runtime) since it's a real, if
+// small, coupling worth a human noticing if the two ever drift, not a
+// silent one.
+//
+// Real friction found live (2026-07-30 field feedback): sanitize-html's
+// own default `nonBooleanAttributes` list (see lib/sanitize.ts's own
+// comment on `allowedEmptyAttributes`) includes `hidden` — a real
+// HTML5 attribute that can carry a genuine value (`hidden="until-found"`)
+// — so it always re-serializes as `hidden=""`, never bare. Every other
+// boolean attribute here is either a real HTML5 attribute NOT on that
+// list (`loop`) or a name the library has never heard of (the rest,
+// all invented by this project), so sanitize-html canonicalizes *those*
+// to the bare form instead. Two different, both-correct library
+// behaviors an author would otherwise have to memorize per attribute —
+// normalized away here instead, so either serialization is accepted
+// for any of them; a real security-relevant diff (a disallowed
+// tag/attribute, an escaped character) still rejects exactly as before.
+const BOOLEAN_ATTRIBUTES = [
+  'hidden', 'filter', 'loop', 'autoplay', 'open', 'copy', 'share',
+  'print', 'scroll', 'next', 'previous', 'pause-on-hover', 'required',
+];
+const BOOLEAN_ATTR_EMPTY_VALUE = new RegExp(`\\s(${BOOLEAN_ATTRIBUTES.join('|')})=""`, 'g');
+
+/** `attr=""` -> bare `attr`, comparison-only — never applied to what actually gets stored. */
+function normalizeBooleanAttrs(html: string): string {
+  return html.replace(BOOLEAN_ATTR_EMPTY_VALUE, ' $1');
+}
+
 const DIFF_CONTEXT_CHARS = 40;
 
 // &nbsp; decodes to U+00A0 (non-breaking space), not a plain ASCII space
@@ -111,7 +141,7 @@ function explainHtmlDiff(submitted: string, sanitized: string): string {
 
 export function assertValidHtml(html: string): void {
   const sanitized = sanitizeHtml(html);
-  if (sanitized !== html) {
+  if (sanitized !== html && normalizeBooleanAttrs(sanitized) !== normalizeBooleanAttrs(html)) {
     throw new ContentValidationError(
       `Content contains disallowed HTML and was rejected.\n${explainHtmlDiff(html, sanitized)}\n--- full submitted ---\n${html}\n--- full would become ---\n${sanitized}`,
     );
@@ -126,6 +156,28 @@ export function assertValidHtml(html: string): void {
       `Image(s) missing alt text: ${missingAlt.join(', ')}. Every <img> needs a non-empty alt attribute.`,
     );
   }
+}
+
+/**
+ * Real friction found live (2026-07-30 field feedback): site/contact-form.ts
+ * leaves a `<contact-form>` completely untransformed (an inert, invisible
+ * custom element) when no `site.web3formsAccessKey` is configured — a
+ * deliberate, correct build-time decision (never emit a form that can't
+ * submit anywhere), but with no signal to whoever authored the entry that
+ * it's missing; they'd only discover it by checking the live page. Same
+ * "warn, don't block" posture as lib/style-lint.ts, surfaced the same
+ * way (create_entry/edit_entry's own `warnings` field). A plain string
+ * check, not real HTML parsing (unlike site/contact-form.ts's own jsdom-
+ * based transform) — this has to stay import-safe for the Worker-bundled
+ * remote MCP server, which jsdom is not.
+ */
+export function checkContactFormAccessKey(html: string, accessKey: string | undefined): string[] {
+  if (html.includes('<contact-form') && !accessKey?.trim()) {
+    return [
+      'This entry has a <contact-form>, but no Web3Forms access key is configured (site.web3formsAccessKey, via edit_site) — it will render as nothing on the live site until one is set.',
+    ];
+  }
+  return [];
 }
 
 export function assertValidMetadata(metadata: MetadataWithOptionalPath): void {
