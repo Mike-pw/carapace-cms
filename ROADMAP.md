@@ -4,6 +4,32 @@ Forward-looking only. For the "why" behind the architecture, see `carapace-spec.
 For what already happened, see `carapace-dev-blog.md`. This doc exists so a handoff
 can point here instead of re-explaining context every time — keep it short, keep it current.
 
+## Just shipped (2026-07-30, twelfth item — real production incident)
+
+**A broken/misconfigured R2 credential could crash the entire site
+build — fixed.** Found live, mid-session, during the first real
+MCP-agent marketing test: the Cloudflare Pages production build started
+failing right after R2 env vars were added to the Pages dashboard.
+`site/image-cache-remote.ts`'s `pullImageCache`/`pushImageCache`/
+`pruneImageCache` all called `listRemoteKeys()` unguarded — each
+function's own docstring already promised "no-ops silently... still
+works fine without it" for the *unconfigured* case, but that promise
+never covered *misconfigured* (present-but-invalid credentials), which
+threw uncaught and took the whole build down with it. An optional,
+opt-in build-speed cache should never be able to fail an otherwise-good
+build. Fixed by wrapping each function's `listRemoteKeys` (and
+`pruneImageCache`'s `getManifest`) call in try/catch — a failure now
+warns and no-ops for that build, exactly the same posture the code
+already had for an individual failed GET/PUT. Confirmed live, not just
+by unit test: a real local build against real content, with the exact
+same bad credentials that were crashing the Pages build, now completes
+successfully (`Built 11 blog, 0 comparisons, 0 pages and 12 docs page(s)
+to dist/`) instead of throwing. The one existing test that asserted the
+old throw-on-401 behavior was updated to assert warn-and-no-op instead;
+two new tests added (push/prune's equivalent list-failure paths, which
+had no coverage at all before). Typechecked/tested (663 tests, 3 net
+new). carapace-cms bumped to 1.20.1 (patch — bug fix, not new surface).
+
 ## Just shipped (2026-07-30, eleventh item)
 
 **`pages` shape now user-registrable via `edit_collections`**, not just the

@@ -196,8 +196,18 @@ export async function pruneImageCache(usedKeys: Set<string>): Promise<void> {
   const pruneAfterDays = Number(process.env.IMAGE_CACHE_PRUNE_AFTER_DAYS);
   if (!pruneAfterDays || pruneAfterDays <= 0) return;
 
-  const manifest = await getManifest(config);
-  const remoteKeys = await listRemoteKeys(config);
+  let manifest: CacheManifest;
+  let remoteKeys: Set<string>;
+  try {
+    manifest = await getManifest(config);
+    remoteKeys = await listRemoteKeys(config);
+  } catch (e) {
+    // Same "must not take the build down" posture as pull/pushImageCache
+    // above — pruning is opt-in cost hygiene, not correctness, and this
+    // also runs after the real build output already succeeded.
+    console.warn(`pruneImageCache: R2 read failed, skipping pruning this build: ${e instanceof Error ? e.message : e}`);
+    return;
+  }
   const today = new Date().toISOString().slice(0, 10);
   const cutoffMs = Date.now() - pruneAfterDays * 24 * 60 * 60 * 1000;
 
@@ -230,8 +240,11 @@ export async function pruneImageCache(usedKeys: Set<string>): Promise<void> {
 /**
  * Pulls whatever's in the R2 bucket that isn't already present locally —
  * run once, before any image processing starts. No-ops silently (not an
- * error) when R2 isn't configured; site/images.ts's local-only cache still
- * works fine without it, this is purely a persistence layer on top.
+ * error) when R2 isn't configured, or when configured but unreachable
+ * (bad/revoked credentials, transient R2 outage) — this is an optional
+ * build-speed persistence layer on top of site/images.ts's local-only
+ * cache, which still works fine without it; it must never be able to take
+ * the entire site build down.
  */
 export async function pullImageCache(): Promise<void> {
   const config = r2Config();
@@ -239,7 +252,13 @@ export async function pullImageCache(): Promise<void> {
 
   fs.mkdirSync(cacheDir(), { recursive: true });
   const localKeys = new Set(fs.readdirSync(cacheDir()));
-  const remoteKeys = await listRemoteKeys(config);
+  let remoteKeys: Set<string>;
+  try {
+    remoteKeys = await listRemoteKeys(config);
+  } catch (e) {
+    console.warn(`pullImageCache: R2 list failed, skipping remote pull this build: ${e instanceof Error ? e.message : e}`);
+    return;
+  }
 
   let pulled = 0;
   for (const key of remoteKeys) {
@@ -267,7 +286,17 @@ export async function pushImageCache(): Promise<void> {
   if (!fs.existsSync(cacheDir())) return;
 
   const localKeys = fs.readdirSync(cacheDir());
-  const remoteKeys = await listRemoteKeys(config);
+  let remoteKeys: Set<string>;
+  try {
+    remoteKeys = await listRemoteKeys(config);
+  } catch (e) {
+    // Same "must not take the build down" posture as pullImageCache above
+    // — this runs after the real build output is already written, so a
+    // broken R2 credential should cost a wasted cache opportunity, never
+    // fail an otherwise-successful build at the very last step.
+    console.warn(`pushImageCache: R2 list failed, skipping remote push this build: ${e instanceof Error ? e.message : e}`);
+    return;
+  }
 
   let pushed = 0;
   for (const key of localKeys) {

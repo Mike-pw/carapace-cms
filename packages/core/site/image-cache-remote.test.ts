@@ -131,7 +131,7 @@ describe('pullImageCache / pushImageCache (R2 S3-compatible API)', () => {
     assert.ok(!fs.existsSync(path.join(tmpDir, '.image-cache', 'broken-w480.avif')));
   });
 
-  it('throws with the response body when the R2 list call fails', async () => {
+  it('pullImageCache warns and no-ops (does not crash the build) when the R2 list call fails', async () => {
     process.env.CLOUDFLARE_ACCOUNT_ID = 'acc';
     process.env.CLOUDFLARE_BUCKET_NAME = 'bucket';
     process.env.CLOUDFLARE_S3_ACCESS_KEY_ID = 'AKIATEST';
@@ -142,8 +142,32 @@ describe('pullImageCache / pushImageCache (R2 S3-compatible API)', () => {
       'fetch',
       async () => new Response('<Error><Code>Unauthorized</Code></Error>', { status: 401 }),
     );
+    const warnings: unknown[] = [];
+    mock.method(console, 'warn', (msg: unknown) => warnings.push(msg));
 
-    await assert.rejects(pullImageCache(), /R2 list failed: HTTP 401/);
+    await assert.doesNotReject(pullImageCache());
+    assert.ok(warnings.some((w) => typeof w === 'string' && w.includes('R2 list failed')));
+  });
+
+  it('pushImageCache warns and no-ops (does not crash the build) when the R2 list call fails', async () => {
+    process.env.CLOUDFLARE_ACCOUNT_ID = 'acc';
+    process.env.CLOUDFLARE_BUCKET_NAME = 'bucket';
+    process.env.CLOUDFLARE_S3_ACCESS_KEY_ID = 'AKIATEST';
+    process.env.CLOUDFLARE_S3_SECRET_ACCESS_KEY = 'secret';
+
+    fs.mkdirSync(path.join(tmpDir, '.image-cache'));
+    fs.writeFileSync(path.join(tmpDir, '.image-cache', 'local-w480.avif'), 'x');
+
+    mock.method(
+      globalThis,
+      'fetch',
+      async () => new Response('<Error><Code>Unauthorized</Code></Error>', { status: 401 }),
+    );
+    const warnings: unknown[] = [];
+    mock.method(console, 'warn', (msg: unknown) => warnings.push(msg));
+
+    await assert.doesNotReject(pushImageCache());
+    assert.ok(warnings.some((w) => typeof w === 'string' && w.includes('R2 list failed')));
   });
 });
 
@@ -289,6 +313,20 @@ describe('pruneImageCache', () => {
     // No fetch calls should have happened at all — confirmed by the store
     // still existing untouched (a real call would 404 on missing headers
     // in a stricter test, but the simplest proof is: nothing changed).
+  });
+
+  it('warns and no-ops (does not crash the build) when R2 is unreachable', async () => {
+    process.env.IMAGE_CACHE_PRUNE_AFTER_DAYS = '30';
+    mock.method(
+      globalThis,
+      'fetch',
+      async () => new Response('<Error><Code>Unauthorized</Code></Error>', { status: 401 }),
+    );
+    const warnings: unknown[] = [];
+    mock.method(console, 'warn', (msg: unknown) => warnings.push(msg));
+
+    await assert.doesNotReject(pruneImageCache(new Set()));
+    assert.ok(warnings.some((w) => typeof w === 'string' && w.includes('R2 read failed')));
   });
 
   it('never deletes a key that is still in usedKeys, no matter how old its manifest entry is', async () => {
