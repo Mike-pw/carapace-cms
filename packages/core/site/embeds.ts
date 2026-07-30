@@ -39,6 +39,56 @@ const EMBED_CONFIG: Record<string, { src: (id: string) => string; allow: string 
   },
 };
 
+/** One real `<video-embed>` found in an entry's authored HTML, with everything structured-data.ts's videoObjectJsonLd needs to describe it. */
+export interface VideoEmbed {
+  provider: string;
+  id: string;
+  title: string;
+  embedUrl: string;
+  /**
+   * YouTube exposes a stable, well-known, no-API-key thumbnail URL
+   * pattern (`i.ytimg.com/vi/<id>/...`) — genuinely free data, not a
+   * build-time network call. Loom has no equivalent static pattern (only
+   * its oEmbed API, a real network dependency this doesn't take on), so
+   * this stays undefined for Loom embeds rather than guessing at a URL
+   * that might not exist.
+   */
+  thumbnailUrl?: string;
+}
+
+/**
+ * Reads `<video-embed>` elements straight from an entry's original
+ * authored HTML (before processVideoEmbeds below replaces them with real
+ * `<iframe>`s) — the source of truth for what a caller actually wrote,
+ * same validation as processVideoEmbeds so this never describes an embed
+ * that wouldn't actually render.
+ */
+export function extractVideoEmbeds(html: string): VideoEmbed[] {
+  if (!html.includes('<video-embed')) return [];
+
+  const dom = new JSDOM(`<!doctype html><body>${html}</body>`);
+  const document = dom.window.document;
+  const embeds: VideoEmbed[] = [];
+
+  for (const el of Array.from(document.querySelectorAll('video-embed'))) {
+    const provider = el.getAttribute('provider') ?? '';
+    const id = el.getAttribute('id') ?? '';
+    const title = el.getAttribute('title') ?? '';
+    const config = EMBED_CONFIG[provider];
+    if (!config || !isValidVideoId(provider, id) || !title.trim()) continue;
+
+    embeds.push({
+      provider,
+      id,
+      title,
+      embedUrl: config.src(id),
+      thumbnailUrl: provider === 'youtube' ? `https://i.ytimg.com/vi/${id}/hqdefault.jpg` : undefined,
+    });
+  }
+
+  return embeds;
+}
+
 export function processVideoEmbeds(html: string): string {
   if (!html.includes('<video-embed')) return html;
 

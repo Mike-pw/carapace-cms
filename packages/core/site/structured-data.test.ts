@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { faqJsonLd, articleJsonLd, breadcrumbJsonLd, organizationJsonLd } from './structured-data.ts';
+import { faqJsonLd, articleJsonLd, breadcrumbJsonLd, organizationJsonLd, videoObjectJsonLd } from './structured-data.ts';
 
 describe('faqJsonLd', () => {
   it('produces a valid schema.org FAQPage with one Question per item', () => {
@@ -58,5 +58,25 @@ describe('articleJsonLd / breadcrumbJsonLd / organizationJsonLd', () => {
 
   it('organizationJsonLd sets the schema.org Organization type', () => {
     assert.equal(organizationJsonLd()['@type'], 'Organization');
+  });
+});
+
+describe('videoObjectJsonLd', () => {
+  it('sets the schema.org VideoObject type and core fields, including thumbnailUrl when given', () => {
+    const jsonLd = videoObjectJsonLd(
+      { title: 'A real video', embedUrl: 'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ', thumbnailUrl: 'https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg' },
+      '2026-07-30',
+    );
+    assert.equal(jsonLd['@context'], 'https://schema.org');
+    assert.equal(jsonLd['@type'], 'VideoObject');
+    assert.equal(jsonLd.name, 'A real video');
+    assert.equal(jsonLd.embedUrl, 'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ');
+    assert.equal(jsonLd.uploadDate, '2026-07-30');
+    assert.equal(jsonLd.thumbnailUrl, 'https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg');
+  });
+
+  it('omits thumbnailUrl entirely rather than writing an empty/undefined field when not given', () => {
+    const jsonLd = videoObjectJsonLd({ title: 'A screencast', embedUrl: 'https://www.loom.com/embed/abc' }, '2026-07-30');
+    assert.equal('thumbnailUrl' in jsonLd, false);
   });
 });

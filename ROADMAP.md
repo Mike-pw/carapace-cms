@@ -4,6 +4,67 @@ Forward-looking only. For the "why" behind the architecture, see `carapace-spec.
 For what already happened, see `carapace-dev-blog.md`. This doc exists so a handoff
 can point here instead of re-explaining context every time — keep it short, keep it current.
 
+## Just shipped (2026-07-30, thirteenth item)
+
+**SEO/structured-data additions — partial, per the Long-term bullet's own
+"riding existing infra" test.** Two of the five candidates shipped; two
+were found to genuinely need new infrastructure the bullet assumed away,
+so they were deliberately not forced in; the fifth doesn't apply yet.
+
+- **VideoObject alongside video-embed** — shipped. `site/embeds.ts` gained
+  `extractVideoEmbeds(html)`, reading `<video-embed>` straight from an
+  entry's original authored HTML (before `processVideoEmbeds` replaces it
+  with a real `<iframe>`, which loses the provider/id semantics). YouTube
+  gets a real `thumbnailUrl` for free (`i.ytimg.com/vi/<id>/hqdefault.jpg`
+  — a stable, well-known, no-API-key URL pattern); Loom has no equivalent
+  static pattern, so its VideoObject omits `thumbnailUrl` rather than
+  guessing at one. `structured-data.ts::videoObjectJsonLd` builds the
+  actual schema.org object; `post.default.ts`/`docs.default.ts` both
+  gained an `extraJsonLd?: JsonLd[]` param (same "caller-computed, pure
+  template function" pattern as `related`/`nav`); `site/build.ts` wires
+  it in for both post-shaped and docs entries.
+- **Image sitemap entries (`<image:image>`)** — shipped, and turned out
+  less trivial than the bullet implied: the real served image URL isn't
+  the bare uploaded filename, it's a specific responsive variant
+  (`<stem>-<width>w.<ext>`) whose width depends on the source image's own
+  dimensions (`images.ts`'s `withoutEnlargement: true` means the actual
+  written widths aren't a fixed, guessable set). Getting this right meant
+  reusing the exact same filesystem-aware `resolveLocalImageSrc()`
+  build.ts already calls for markdown-sibling generation, not a
+  convention-based guess — `seo.ts` stays a pure, filesystem-free module
+  by design (its own docstring), so build.ts resolves every entry's real
+  image URLs into a `Map<pageUrl, string[]>` during the per-post loop
+  (right after `processPostImages` has written the variants to disk) and
+  hands the whole map to `generateSitemap` as a new optional param.
+  Verified against real production content — zero `<image:image>` tags
+  emitted, correctly: the real content repo has no local images uploaded
+  yet, so there was nothing to find, not a bug.
+- **`WebSite` + `SearchAction` on the homepage — deliberately NOT shipped,
+  found to need real new infrastructure.** The bullet assumed this was
+  "cheap given Pagefind already exists," but checked directly: Google's
+  `SearchAction` requires a real, navigable URL template
+  (`/search?q={search_term_string}`) it can send a visitor's query to
+  directly — this site's search is 100% client-side (Pagefind's in-page
+  popover, `site/public/search.js`), with no server-rendered
+  `/search/`-style results page or URL at all. Shipping `SearchAction`
+  without one would be invalid/non-functional markup, not a real
+  Sitelinks Search Box. Real follow-up work if wanted: a dedicated search
+  results page, not a JSON-LD addition.
+- **`Person`/author entity — skipped, doesn't apply yet.** The bullet's
+  own language was conditional ("if posts ever carry real author
+  attribution") — checked directly: `EntryMetadata` has no author field
+  today, so there's nothing to attach a `Person` entity to. Revisit if/
+  when real author attribution becomes a real feature.
+- **`HowTo` schema for Getting Started — not attempted this pass**, held
+  back for time rather than a real blocker; auto-deriving `HowToStep`s
+  from a specific docs page's own `<ol>` structure is mechanically
+  feasible (same shape as `faqJsonLd`'s existing pattern) but wasn't
+  scoped/built this session.
+
+Typechecked/tested (674 tests, 18 new). A real local build against real
+pulled content (this repo's own dogfooded site) confirmed the wiring
+runs clean end-to-end with zero crashes, not just passing unit tests.
+
 ## Just shipped (2026-07-30, twelfth item — real production incident)
 
 **A broken/misconfigured R2 credential could crash the entire site
@@ -1139,14 +1200,16 @@ vocabularies) and **molecules** (the component registry) are done and mature.
   collection-specific validation errors and non-git-flavored tool naming — both
   called out explicitly as real strengths in field feedback; a generic tool that
   degrades to "invalid input" would be a regression, not a simplification.
-- **SEO/structured-data additions**, riding infrastructure that already exists
-  (JSON-LD, sitemap, OG generation are real and working): `WebSite` +
-  `SearchAction` on the homepage (Google sitelinks search box eligibility, cheap
-  given Pagefind already exists), `HowTo` schema for Getting Started (already
-  shaped as numbered steps), `VideoObject` alongside `video-embed`, image sitemap
-  entries (`<image:image>`, riding the existing responsive-image pipeline),
-  `Person`/author entity with `sameAs` if posts ever carry real author attribution.
-  Not urgent — genuinely additive, no new infrastructure required.
+- **SEO/structured-data additions — partially shipped 2026-07-30, see "Just
+  shipped" (thirteenth item) above for the full breakdown.** `VideoObject`
+  alongside `video-embed` and image sitemap entries (`<image:image>`) are
+  done. `WebSite`+`SearchAction` turned out to need real new infrastructure
+  (a navigable `/search/`-style results URL — this site's search is
+  100% client-side today) this bullet had assumed away; not shipped, real
+  follow-up if wanted. `Person`/author entity still doesn't apply
+  (`EntryMetadata` has no author field). `HowTo` for Getting Started is
+  mechanically feasible (same shape as the existing `faqJsonLd`) but
+  wasn't attempted this pass — genuinely still open, not a decision.
 - **Spec-vs-shipped-reality drift detection.** A script diffing
   `describe_collections`/`describe_components`'s live output against what the
   spec's prose claims, flagging mismatches automatically instead of relying on

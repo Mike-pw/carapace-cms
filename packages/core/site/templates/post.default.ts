@@ -3,7 +3,7 @@ import { outputPath } from '../../lib/posts.ts';
 import { escapeHtml } from '../html.ts';
 import { layout } from './layout.default.ts';
 import { getSiteInfo } from '../site-info.ts';
-import { articleJsonLd, breadcrumbJsonLd } from '../structured-data.ts';
+import { articleJsonLd, breadcrumbJsonLd, type JsonLd } from '../structured-data.ts';
 import { renderBreadcrumb, type BreadcrumbItem } from '../breadcrumb.ts';
 
 export interface RenderedPost {
@@ -26,6 +26,8 @@ export function renderPost(
     noindex?: boolean;
     /** Draft previews only — see LayoutOptions.assetBaseUrl. */
     assetBaseUrl?: string;
+    /** Caller-computed (site/build.ts calls site/embeds.ts::extractVideoEmbeds + structured-data.ts::videoObjectJsonLd) — same "pure function, no filesystem" reasoning as `related`. Empty/omitted means no video-embed on this entry. */
+    extraJsonLd?: JsonLd[];
   },
 ): RenderedPost {
   const related = opts.related ?? [];
@@ -77,6 +79,7 @@ ${relatedHtml}
   const jsonLdContents = [
     articleJsonLd(post, opts.canonicalUrl, opts.ogImageUrl),
     breadcrumbJsonLd(breadcrumbItems, opts.canonicalUrl),
+    ...(opts.extraJsonLd ?? []),
   ].map((obj) => JSON.stringify(obj));
   const jsonLdScripts = jsonLdContents.map((json) => `<script type="application/ld+json">${json}</script>`);
 

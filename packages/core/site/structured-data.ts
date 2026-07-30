@@ -70,6 +70,25 @@ export function faqJsonLd(items: { question: string; answer: string }[]): JsonLd
   };
 }
 
+/**
+ * schema.org VideoObject for one `<video-embed>` found on a page
+ * (site/embeds.ts::extractVideoEmbeds) — `uploadDate` is the entry's own
+ * `date`, not the video's real upload date (not knowable without a
+ * provider API call), an approximation the same way articleJsonLd's own
+ * `dateModified` already is. `thumbnailUrl` omitted when the caller
+ * doesn't have one (Loom) rather than guessed at.
+ */
+export function videoObjectJsonLd(embed: { title: string; embedUrl: string; thumbnailUrl?: string }, uploadDate: string): JsonLd {
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'VideoObject',
+    name: embed.title,
+    embedUrl: embed.embedUrl,
+    uploadDate,
+    ...(embed.thumbnailUrl ? { thumbnailUrl: embed.thumbnailUrl } : {}),
+  };
+}
+
 export function organizationJsonLd(): JsonLd {
   const { name, description, url, sameAs } = getSiteInfo();
   return {

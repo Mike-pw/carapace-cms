@@ -22,12 +22,13 @@ import {
 import { buildDocsNav, flattenDocsNav, getPrevNext, getAllDocsVersions, REFERENCE_PAGES } from './docs-nav.ts';
 import { addHeadingIdsAndBuildToc } from './toc.ts';
 import { processPostImages } from './images.ts';
-import { processVideoEmbeds } from './embeds.ts';
+import { processVideoEmbeds, extractVideoEmbeds } from './embeds.ts';
 import { processImageCompare } from './image-compare.ts';
 import { processContactForm } from './contact-form.ts';
 import { processIcons } from './icons.ts';
 import { pullImageCache, pushImageCache, pruneImageCache } from './image-cache-remote.ts';
 import { generateSitemap, generateRobotsTxt, generateLlmsTxt, generateRssFeed } from './seo.ts';
+import { videoObjectJsonLd } from './structured-data.ts';
 import { htmlToMarkdown } from './markdown.ts';
 import { generateOgImage } from './og-image.ts';
 import { writeTokensCss } from './tokens-css.ts';
@@ -204,6 +205,19 @@ export async function build(): Promise<void> {
 
   const pageHashes: PathScriptHashes[] = [];
   const usedCacheKeys = new Set<string>();
+  // Keyed by each entry's own sitemap <loc> — built up as each entry's
+  // images are actually resolved to real on-disk variant filenames below
+  // (resolveLocalImageSrc), then handed to generateSitemap wholesale at
+  // the end. Doing the resolution here (not inside seo.ts) is what keeps
+  // seo.ts a pure, filesystem-free module — see its own module comment.
+  //
+  // Keyed against the *same* siteUrl generateSitemap itself resolves
+  // (site.siteUrl ?? SITE_URL, exactly what `seoOverrides` below passes
+  // it) — not plain SITE_URL the way every page's own canonicalUrl in
+  // this file is built, so a key mismatch can't silently drop every
+  // image tag when the site single overrides siteUrl.
+  const imagesByPageUrl = new Map<string, string[]>();
+  const sitemapSiteUrl = site.siteUrl ?? SITE_URL;
   // Every registered "post"-shaped collection (schema-registry.ts) — blog
   // and comparisons today, any future one automatically once registered
   // there, no changes needed here. getRelatedPosts/getPostsByCategory
@@ -303,6 +317,15 @@ export async function build(): Promise<void> {
       processed.html = processIcons(processContactForm(processVideoEmbeds(processed.html), site.web3formsAccessKey, site.turnstileSiteKey));
       for (const key of processed.usedCacheKeys) usedCacheKeys.add(key);
 
+      const imageFilenames = Object.keys(post.images ?? {});
+      if (imageFilenames.length > 0) {
+        const sitemapUrl = `${sitemapSiteUrl}/${urlPrefix}/${postPath}/`;
+        imagesByPageUrl.set(
+          sitemapUrl,
+          imageFilenames.map((filename) => `${sitemapUrl}${resolveLocalImageSrc(distDir, filename)}`),
+        );
+      }
+
       // seoMetadata.ogImage (a real uploaded image) beats the generated
       // title card when set — but the card is still generated either way
       // as og.png, since nothing else uses that path and generating it
@@ -314,6 +337,12 @@ export async function build(): Promise<void> {
       const markdown = htmlToMarkdown(post.html, (src) => resolveLocalImageSrc(distDir, src));
       write(`${urlPrefix}/${postPath}/index.md`, markdown);
 
+      // Read from post.html (the original authored markup), not
+      // processed.html — by this point processVideoEmbeds has already
+      // replaced <video-embed> with a real <iframe>, losing the
+      // provider/id semantics VideoObject needs.
+      const videoJsonLd = extractVideoEmbeds(post.html).map((embed) => videoObjectJsonLd(embed, post.date));
+
       const rendered = renderPost(
         { ...post, html: processed.html },
         {
@@ -322,6 +351,7 @@ export async function build(): Promise<void> {
           markdownUrl: `${canonicalUrl}index.md`,
           related: getRelatedPosts(post.slug, 3, urlPrefix),
           urlPrefix,
+          extraJsonLd: videoJsonLd,
         },
       );
       write(`${urlPrefix}/${postPath}/index.html`, rendered.html);
@@ -371,7 +401,20 @@ export async function build(): Promise<void> {
     processed.html = processIcons(processContactForm(processVideoEmbeds(processed.html), site.web3formsAccessKey, site.turnstileSiteKey));
     for (const key of processed.usedCacheKeys) usedCacheKeys.add(key);
 
+    const docImageFilenames = Object.keys(doc.images ?? {});
+    if (docImageFilenames.length > 0) {
+      const sitemapUrl = `${sitemapSiteUrl}/docs/${docPath}/`;
+      imagesByPageUrl.set(
+        sitemapUrl,
+        docImageFilenames.map((filename) => `${sitemapUrl}${resolveLocalImageSrc(distDir, filename)}`),
+      );
+    }
+
     const { html: htmlWithHeadingIds, toc } = addHeadingIdsAndBuildToc(processed.html);
+
+    // Read from doc.html (original authored markup) — see the matching
+    // comment in the post-shaped loop above for why, same reasoning.
+    const videoJsonLd = extractVideoEmbeds(doc.html).map((embed) => videoObjectJsonLd(embed, doc.date));
 
     const { prev, next } = getPrevNext(docsFlat, doc.slug);
     const rendered = renderDocsPage(
@@ -384,6 +427,7 @@ export async function build(): Promise<void> {
         next,
         toc,
         allVersions: docsVersions,
+        extraJsonLd: videoJsonLd,
       },
     );
     write(`docs/${docPath}/index.html`, rendered.html);
@@ -436,7 +480,7 @@ export async function build(): Promise<void> {
     siteDescription: site.description,
     aiCrawlerAllowlist: site.aiCrawlerAllowlist,
   };
-  write('sitemap.xml', generateSitemap(postGroups, docs, seoOverrides));
+  write('sitemap.xml', generateSitemap(postGroups, docs, seoOverrides, imagesByPageUrl));
   write('robots.txt', generateRobotsTxt(seoOverrides));
   write('llms.txt', generateLlmsTxt(postGroups, docs, seoOverrides));
   write('rss.xml', generateRssFeed(postGroups, seoOverrides));

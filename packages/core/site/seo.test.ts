@@ -70,6 +70,28 @@ describe('generateSitemap — generalized across post-shaped collections (2026-0
     assert.match(xml, /<loc>[^<]*\/pages\/pricing\/<\/loc>/);
     assert.doesNotMatch(xml, /<loc>[^<]*\/pages\/<\/loc>/);
   });
+
+  it("declares the image-sitemap xmlns and emits <image:image> entries for a page present in imagesByPageUrl", () => {
+    const group: PostGroup = {
+      urlPrefix: 'blog',
+      displayName: 'Blog',
+      posts: [post('with-images', 'With Images', '2026-01-01')],
+    };
+    const imagesByPageUrl = new Map([
+      ['https://example.com/blog/with-images/', ['https://example.com/blog/with-images/photo-1600w.jpg']],
+    ]);
+    const xml = generateSitemap([group], [], { siteUrl: 'https://example.com' }, imagesByPageUrl);
+    assert.match(xml, /xmlns:image="http:\/\/www\.google\.com\/schemas\/sitemap-image\/1\.1"/);
+    assert.match(
+      xml,
+      /<image:image><image:loc>https:\/\/example\.com\/blog\/with-images\/photo-1600w\.jpg<\/image:loc><\/image:image>/,
+    );
+  });
+
+  it('emits no <image:image> tags for a page with no entry in imagesByPageUrl', () => {
+    const xml = generateSitemap([blogGroup], [], {}, new Map());
+    assert.doesNotMatch(xml, /<image:image>/);
+  });
 });
 
 describe('generateRobotsTxt', () => {

@@ -3,7 +3,7 @@ import { outputPath } from '../../lib/posts.ts';
 import { escapeHtml } from '../html.ts';
 import { layout } from './layout.default.ts';
 import { getSiteInfo } from '../site-info.ts';
-import { articleJsonLd, breadcrumbJsonLd } from '../structured-data.ts';
+import { articleJsonLd, breadcrumbJsonLd, type JsonLd } from '../structured-data.ts';
 import { renderBreadcrumb, type BreadcrumbItem } from '../breadcrumb.ts';
 import { editUrl } from '../edit-link.ts';
 import { REFERENCE_PAGES, type DocsNavSection, type DocsNavItem } from '../docs-nav.ts';
@@ -133,6 +133,8 @@ export function renderDocsPage(
     toc?: TocEntry[];
     /** Every distinct docs_version in use across the whole docs collection (site/docs-nav.ts::getAllDocsVersions) — caller-computed for the same "pure function over passed-in data" reason as nav/prev/next. Omitted means no switcher (draft previews), same as an omitted nav. */
     allVersions?: string[];
+    /** Caller-computed (site/build.ts calls site/embeds.ts::extractVideoEmbeds + structured-data.ts::videoObjectJsonLd) — same "pure function, no filesystem" reasoning as `nav`/`prev`/`next`. Empty/omitted means no video-embed on this entry. */
+    extraJsonLd?: JsonLd[];
   },
 ): RenderedDocsPage {
   const edit = editUrl('docs', doc.slug);
@@ -178,6 +180,7 @@ ${tocHtml}
   const jsonLdContents = [
     articleJsonLd(doc, opts.canonicalUrl, opts.ogImageUrl),
     breadcrumbJsonLd(breadcrumbItems, opts.canonicalUrl),
+    ...(opts.extraJsonLd ?? []),
   ].map((obj) => JSON.stringify(obj));
   const jsonLdScripts = jsonLdContents.map((json) => `<script type="application/ld+json">${json}</script>`);
 

@@ -51,26 +51,44 @@ export interface SeoOverrides {
   aiCrawlerAllowlist?: string[];
 }
 
-export function generateSitemap(postGroups: PostGroup[], docs: Post[] = [], overrides: SeoOverrides = {}): string {
+/**
+ * Emits one <image:image> child per absolute image URL found for a page's
+ * <loc> in `imagesByPageUrl` — Google's image-sitemap extension, additive
+ * to the plain <url> entry it's attached to, not a replacement for it.
+ */
+function imageTags(pageUrl: string, imagesByPageUrl?: Map<string, string[]>): string {
+  const images = imagesByPageUrl?.get(pageUrl);
+  if (!images || images.length === 0) return '';
+  return images.map((src) => `<image:image><image:loc>${escapeHtml(src)}</image:loc></image:image>`).join('');
+}
+
+export function generateSitemap(
+  postGroups: PostGroup[],
+  docs: Post[] = [],
+  overrides: SeoOverrides = {},
+  imagesByPageUrl?: Map<string, string[]>,
+): string {
   const siteUrl = overrides.siteUrl ?? SITE_URL;
   const urls = [
     `  <url><loc>${siteUrl}/</loc></url>`,
     `  <url><loc>${siteUrl}/about/</loc></url>`,
     ...postGroups.flatMap((group) => [
       ...(group.flat ? [] : [`  <url><loc>${siteUrl}/${group.urlPrefix}/</loc></url>`]),
-      ...group.posts.map(
-        (p) => `  <url><loc>${siteUrl}/${group.urlPrefix}/${outputPath(p)}/</loc><lastmod>${escapeHtml(p.date)}</lastmod></url>`,
-      ),
+      ...group.posts.map((p) => {
+        const loc = `${siteUrl}/${group.urlPrefix}/${outputPath(p)}/`;
+        return `  <url><loc>${loc}</loc><lastmod>${escapeHtml(p.date)}</lastmod>${imageTags(loc, imagesByPageUrl)}</url>`;
+      }),
     ]),
     `  <url><loc>${siteUrl}/docs/</loc></url>`,
-    ...docs.map(
-      (d) => `  <url><loc>${siteUrl}/docs/${outputPath(d)}/</loc><lastmod>${escapeHtml(d.date)}</lastmod></url>`,
-    ),
+    ...docs.map((d) => {
+      const loc = `${siteUrl}/docs/${outputPath(d)}/`;
+      return `  <url><loc>${loc}</loc><lastmod>${escapeHtml(d.date)}</lastmod>${imageTags(loc, imagesByPageUrl)}</url>`;
+    }),
     // Reference pages are generated from code, not docs-collection content,
     // so they exist regardless of whether any docs entry does.
     ...REFERENCE_PAGE_SLUGS.map((slug) => `  <url><loc>${siteUrl}/docs/reference/${slug}/</loc></url>`),
   ].join('\n');
-  return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls}\n</urlset>\n`;
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">\n${urls}\n</urlset>\n`;
 }
 
 // Explicit Allow, not a block list — this project courts AI agents as
