@@ -26,11 +26,13 @@ import {
   readTokens,
   writeTokens,
   writeTaxonomies,
+  writeCollections,
   ContentValidationError,
   PostNotFoundError,
   PostExistsError,
   PostLockedError,
 } from './content-ops.ts';
+import { outputPath } from './posts.ts';
 import { DEFAULT_TOKENS } from './tokens.ts';
 import {
   setupTempContentRepo,
@@ -259,6 +261,31 @@ describe('createPost — pages collection (ROADMAP.md Long-term item 3, flat v1)
     const listed = await listPosts('pages');
     assert.equal(listed.length, 1);
     assert.equal(listed[0].slug, 'pricing');
+  });
+});
+
+describe('custom post types via edit_collections + nested path (ROADMAP.md Long-term "Custom post types, WordPress-style")', () => {
+  beforeEach(() => {
+    originalCwd = process.cwd();
+    repo = setupTempContentRepo(['blog', 'resources']);
+    process.chdir(repo.dir);
+  });
+  afterEach(() => {
+    process.chdir(originalCwd);
+    teardownTempContentRepo(repo);
+  });
+
+  it('a dynamically-registered collection with a nested per-entry path resolves through the exact same generic write/output-path path as a static collection — no code change needed for a new top-level section', () => {
+    writeCollections({ collections: [{ name: 'resources', displayName: 'Resources' }] });
+    createPost(
+      'guide-to-styling',
+      '<p>Guide</p>',
+      { title: 'Guide to Styling', date: '2026-07-30', path: 'guides/guide-to-styling' },
+      undefined,
+      'resources',
+    );
+    const post = readPost('guide-to-styling', 'resources');
+    assert.equal(outputPath({ slug: 'guide-to-styling', path: post.metadata.path }), 'guides/guide-to-styling');
   });
 });
 

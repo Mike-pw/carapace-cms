@@ -1115,11 +1115,24 @@ vocabularies) and **molecules** (the component registry) are done and mature.
   and RSS inclusion for page-shaped groups. The organisms/template-selection
   work above is still the real remaining gap — this only closes the
   "can create/edit/publish a flat page through MCP" slice of it.
-- **Custom post types, WordPress-style.** Adopters define their own top-level
-  sections (`/resources/`, `/events/`) instead of being limited to `blog`/`docs`.
-  The generalized version of the `pages` collection — one level of nesting
-  (`/resources/guide-to-styling`), not arbitrary-depth trees, which nothing has
-  needed yet.
+- **Custom post types, WordPress-style — turns out this is already real,
+  verified 2026-07-30, not previously noticed.** Written as if unbuilt, but
+  `edit_collections` (arbitrary name → top-level URL prefix, any shape as
+  of the eleventh "just shipped" item above) plus the existing per-entry
+  `path` field (`content-validation.ts::assertValidPath` — kebab-case
+  segments joined by `/`, genuinely **arbitrary-depth, not capped at one
+  level** the way this bullet originally assumed) already compose into
+  exactly what this item asked for: an adopter can register `resources`
+  today and get a real entry at `/resources/guide-to-styling` (or deeper),
+  with zero code changes. Confirmed with a real integration test, not just
+  by reading the code (`lib/content-ops.test.ts`, "custom post types via
+  edit_collections + nested path"), registering a dynamic collection and
+  round-tripping a nested-path entry through the real create/read path.
+  What's still actually missing, if this needs to go further: nav/sidebar
+  linking for a new section is a separate manual `edit_nav` step (not
+  auto-generated), and there's no docs-style sidebar/TOC option for
+  dynamic collections (post/page shape only) — both real, but neither is
+  what this bullet was originally about.
 - **A unified generic MCP tool surface** (`update`/`create`/`read`/`delete`/`list`
   working identically whether the target is `nav`, `about`, a blog post, or a
   custom collection), replacing today's per-shape tool pairs. Must keep today's
