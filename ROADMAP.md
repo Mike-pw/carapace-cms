@@ -1522,9 +1522,22 @@ vocabularies) and **molecules** (the component registry) are done and mature.
   (a navigable `/search/`-style results URL — this site's search is
   100% client-side today) this bullet had assumed away; not shipped, real
   follow-up if wanted. `Person`/author entity still doesn't apply
-  (`EntryMetadata` has no author field). `HowTo` for Getting Started is
-  mechanically feasible (same shape as the existing `faqJsonLd`) but
-  wasn't attempted this pass — genuinely still open, not a decision.
+  (`EntryMetadata` has no author field). **`HowTo` for Getting Started —
+  checked directly 2026-07-30, this bullet's premise was wrong.** The
+  real live `content/docs/getting-started/index.html` has no numbered
+  list at all — it's H2-sectioned prose ("What create-carapace built,"
+  "Editing content," "Publishing," etc.), not the "already shaped as
+  numbered steps" this bullet assumed. `faqJsonLd`'s own integration
+  pattern (`about.default.ts`) is a hardcoded literal array, not
+  auto-extracted from real content — copying that shape for `HowTo`
+  would mean hand-maintaining a second, parallel description of Getting
+  Started's steps that could silently drift from the real prose, the
+  exact class of problem the drift-detection bullet right below this
+  one exists to catch. Not built. Real path forward, if this still
+  matters: either rewrite Getting Started's real content as an actual
+  numbered list first (a content decision, not an engineering one), or
+  auto-extract `HowToStep`s from whatever structure the page actually
+  has (H2s-as-steps, e.g.) — genuinely undecided, not just unscoped.
 - **Spec-vs-shipped-reality drift detection.** A script diffing
   `describe_collections`/`describe_components`'s live output against what the
   spec's prose claims, flagging mismatches automatically instead of relying on
