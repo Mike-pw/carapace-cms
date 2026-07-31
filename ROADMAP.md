@@ -1274,33 +1274,45 @@ all pushed to `main` and typechecked/tested (280+ tests passing) as it went:
 
 ## Near-term
 
-**Handoff note, 2026-07-30 session (read this first) — supersedes every
-earlier handoff note in this section.** A single long session took the
-roadmap from "Mid-term just cleared" all the way through the site's
-*first real marketing test* (an MCP agent building actual content
-against the live site) and back: `pages` v1 + dynamic page-shaped
-collections, SEO/structured-data additions (`VideoObject`, image
-sitemap entries), a real production incident (every interactive
-primitive silently non-functional + mobile layout overflow — both pure
-CSS, both fixed and verified live), a consolidated bug/wishlist handoff
-from that marketing session (boolean-attribute sanitizer confusion,
-contact-form warnings, soft-delete/URL-prefix discoverability, a real
-`<grid>` primitive, and badge/avatar/table-styling/sticky/toggle-overlay/
-contact-form-access-key) — see the "Just shipped" items above,
-tenth through seventeenth, for the full detail on each. **Mid-term is
-down to just the tool-surface consolidation candidates below** (two
-concrete, low-risk merges — `add_image_url`/`add_image_data`,
-`publish_content`/`submit_for_review` — genuinely optional polish, not
-scoped/decided yet). Nothing is currently blocking; next session should
-either wait on the next round of real marketing-test feedback (the
-active signal right now) or pick a Long-term item.
+**Handoff note, 2026-07-30 session — READ THIS AND `carapace-spec.md`
+FIRST, before doing anything else.** This was one very long session —
+`pages` v1 + dynamic page-shaped collections, SEO/structured-data
+additions (`VideoObject`, image sitemap entries), the site's *first
+real marketing test* (an MCP agent building actual content against the
+live site), a real production incident found by that test (every
+interactive primitive silently non-functional + mobile layout overflow
+— both pure CSS, both fixed and verified live), a full consolidated
+bug/wishlist batch from that same test (boolean-attribute sanitizer
+confusion, contact-form warnings, soft-delete/URL-prefix discoverability,
+a real `<grid>` primitive, badge/avatar/table-styling/sticky/
+toggle-overlay/contact-form-access-key), and finally **Mid-term cleared
+entirely** (`add_image_url`/`add_image_data` → `add_image` merged;
+`publish_content`/`submit_for_review` merged on the local server only,
+deliberately left as two tools remotely — see that item's own entry for
+why the two servers genuinely differ here). See "Just shipped" above,
+tenth through eighteenth, for full detail on each — don't re-derive any
+of this from scratch, it's all recorded.
 
-**Publish state: published, current through 1.23.0.** The site owner
-ran `npm publish` from `packages/core` directly after each batch this
-session — 1.18.0 through 1.23.0 are all live on the npm registry
-(confirmed via `npm view carapace-cms versions`). The site repo's own
-`package.json`/lockfile are bumped to `^1.23.0` and `npm install`ed to
-match, typecheck confirmed clean there too.
+**Session ended mid-Long-term, with a concrete next step already
+scoped, not a fresh conversation to start.** Organisms-as-data was
+re-checked against everything shipped this session and found mostly
+already-solved by composition (`grid`/`card`/`icon`/`avatar`/`carousel`)
+— see that bullet below for the real finding. The one confirmed gap —
+a hero with a background image — was scoped with the site owner
+(a `background` attribute on `section`, build-time-expanded like
+`avatar`, forced light text + scrim regardless of color scheme) but
+**not yet implemented**. That's the next concrete step. Template
+selection and the unified generic MCP tool surface are still fully
+unscoped after that.
+
+**Publish state: `carapace-cms` code is AHEAD of what's published.**
+1.18.0 through 1.23.0 are live on npm (site owner ran `npm publish`
+after each batch this session, confirmed via `npm view carapace-cms
+versions`) and the site repo is bumped/installed to match. **1.24.0
+(the Mid-term-clearing commit) is committed and pushed to `main` but
+NOT yet published** — check `npm view carapace-cms version` before
+assuming it's live, and don't bump the site repo's dependency past
+1.23.0 until it is.
 
 Near-term itself is still fully closed except editor-tier tuning
 (genuinely blocked on real multi-person usage, not a decision — see below).
@@ -1465,10 +1477,32 @@ direction rather than a list: **atoms** (HTML allowlist, enumerated class
 vocabularies) and **molecules** (the component registry) are done and mature.
 **Organisms, templates, and pages are where the real gap is:**
 
-- **Organisms as data.** A way to define a reusable, composed *section* (hero
-  block, feature grid, testimonial row) from existing molecules, placeable by a
-  Writer/Designer rather than needing new template code per use. A genuinely new
-  primitive, not an extension of anything that exists yet.
+- **Organisms as data — re-scoped 2026-07-30, real finding, not yet
+  built.** Checked directly (not assumed) whether this bullet's original
+  premise still held after everything shipped this session (`grid`,
+  `badge`, `avatar`, `sticky`, `icon`) — it doesn't, mostly. Composed a
+  real hero/feature-grid/testimonial-row/CTA-band from existing
+  molecules alone: 3 of 4 are already genuinely solid (`grid`+`card`+
+  `icon` for a feature grid, `avatar`+`card`+`carousel` for
+  testimonials, `stack`+`section`+button classes for a CTA band) — no
+  new primitive needed, "organisms as data" as originally conceived
+  (a whole new Designer-authored composition system) isn't the right-
+  sized answer to what's actually left. **One real, confirmed capability
+  gap: a hero with a background image (text-over-image) — `section` has
+  no background-image attribute, nothing lets a Writer layer text over
+  an image today.** Scoped with the site owner: close *only* that one
+  gap (an optional `background` attribute on `section`, riding the
+  existing image-upload/responsive-pipeline convention, same "expand at
+  build time" shape as `avatar`, plus a forced-light-text + scrim
+  treatment so it works regardless of light/dark color scheme — a photo
+  background always needs light text, not whatever the page's current
+  scheme would otherwise pick) — not the reuse-friction angle (a
+  `recipes`/worked-examples addition to `describe_components`) and not
+  a new composition mechanism. **Not yet built** — session ended before
+  implementation started; this is the next concrete, already-scoped
+  step, not a fresh scoping conversation. See `carapace-spec.md` §2 (the
+  "rides an existing primitive"/"decompose before you build" rules) and
+  this file's own Near-term handoff note before starting.
 - **Template selection as content, not code.** Let an entry declare *which*
   template renders it, instead of template being fully fixed per collection.
   Smaller than it sounds — the template functions are already generic/pure; the
