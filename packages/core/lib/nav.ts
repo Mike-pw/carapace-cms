@@ -59,7 +59,7 @@ export const DEFAULT_NAV: NavSet = {
   cta: { label: 'Get Started', href: '/docs/' },
 };
 
-/** A deliberately deep-but-partial shape — edit_nav only ever sends what actually changed, not the full set (same posture as tokens' PartialTokenSet). */
+/** A deliberately deep-but-partial shape — edit_single (name: "nav") only ever sends what actually changed, not the full set (same posture as tokens' PartialTokenSet). */
 export type PartialNavSet = {
   items?: NavItem[];
   cta?: NavLeaf;

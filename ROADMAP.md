@@ -4,6 +4,53 @@ Forward-looking only. For the "why" behind the architecture, see `carapace-spec.
 For what already happened, see `carapace-dev-blog.md`. This doc exists so a handoff
 can point here instead of re-explaining context every time — keep it short, keep it current.
 
+## Just shipped (2026-07-31, twentieth item)
+
+**Unified generic MCP tool surface — the "singles" half.** Scoped with the
+site owner first (a live, actively-used tool surface — a breaking rename
+needed a real decision, not a unilateral one): entries
+(create_entry/read_entry/edit_entry/delete_entry/list_entries) were
+already generic across every collection on both servers; the real
+remaining per-shape pair was the six "singles" —
+tokens/nav/site/taxonomies/collections/permissions, each with its own
+dedicated `read_X`/`edit_X` tool (12 tools total). Collapsed the first
+five into `read_single`/`edit_single` (`name` picks which; `edit_single`
+takes one matching data field per name, so each single's own full
+per-field Zod validation is preserved unchanged, not degraded to generic
+"invalid input" — the roadmap's own stated risk). **permissions
+deliberately stays on its own dedicated `read_permissions`/
+`edit_permissions` pair, not folded in** — real security-boundary finding
+mid-implementation: `workers/mcp-remote/tools.ts`'s role tiers gate
+access by *tool name* before a handler ever runs (a Designer gets
+`STYLE_TIER_ONLY_TOOLS` but never `PERMISSIONS_TIER_ONLY_TOOLS`); folding
+permissions into the same generic tool as the other five would mean
+granting style-tier access also grants `edit_permissions`, since
+role-gating can't see arguments. Breaking rename, chosen deliberately
+over a deprecate-in-place path — but backward-compat preserved via the
+project's own established pattern (`deprecatedAliasDefs`): a new
+`deprecatedSingleAliasDefs` on both servers keeps all ten old names/
+argument-shapes alive verbatim for stale-cached clients, gated on the
+exact same permission tier as `read_single`/`edit_single` (added to
+`STYLE_TIER_ONLY_TOOLS` explicitly, so an old cached name can't become a
+back door around the tier that replaced it). `describe_collections`'s own
+description, `README.md`, the live `describe_collections` "pages" note,
+the contact-form-access-key warning text, and `describe_components`'s
+contact-form description all updated (real, user-facing strings, not
+just comments) — `ROADMAP.md`/`carapace-spec.md`/`carapace-dev-blog.md`
+deliberately left alone (historical "done already, recorded" narrative,
+per this project's own doc-review convention). Also fixed real, pre-
+existing drift in `workers/mcp-remote/wrangler.toml`'s
+`MCP_TOOL_ALLOWLIST` found along the way: it still listed
+`add_image_url`/`add_image_data` (superseded by `add_image` on
+2026-07-30) and never included nav/collections access at all despite its
+own comment claiming "excludes only delete_entry" — both fixed as part of
+this same pass since they were directly adjacent to the names being
+renamed. Full suite 742/742 (new coverage for both servers' dispatch,
+missing-data rejection, and alias wiring); typecheck clean; core package
+builds. Template selection and the entries-vs-nav "about" framing example
+from the roadmap's original wording are the only pieces of "unified
+generic MCP tool surface" left unscoped.
+
 ## Just shipped (2026-07-30, nineteenth item)
 
 **The one confirmed gap from "organisms as data" — a hero with a
@@ -1545,12 +1592,25 @@ vocabularies) and **molecules** (the component registry) are done and mature.
   auto-generated), and there's no docs-style sidebar/TOC option for
   dynamic collections (post/page shape only) — both real, but neither is
   what this bullet was originally about.
-- **A unified generic MCP tool surface** (`update`/`create`/`read`/`delete`/`list`
-  working identically whether the target is `nav`, `about`, a blog post, or a
-  custom collection), replacing today's per-shape tool pairs. Must keep today's
-  collection-specific validation errors and non-git-flavored tool naming — both
-  called out explicitly as real strengths in field feedback; a generic tool that
-  degrades to "invalid input" would be a regression, not a simplification.
+- **A unified generic MCP tool surface — the singles half shipped
+  2026-07-31, see "Just shipped" (twentieth item) above.** Entries
+  (create_entry/read_entry/edit_entry/delete_entry/list_entries) were
+  already generic across blog/docs/pages/custom collections on both
+  servers before this session — the real remaining per-shape pair was
+  the six "singles" (tokens/nav/site/taxonomies/collections/
+  permissions), collapsed into `read_single`/`edit_single` for the first
+  five, full per-field validation preserved (not degraded to generic
+  "invalid input" — confirmed, not just hoped for). permissions stays
+  deliberately split out onto its own dedicated pair — a real security-
+  boundary finding, not an oversight: role-gating on the remote server
+  filters by tool name before a handler runs, so folding permissions in
+  would mean granting style-tier access also grants edit_permissions.
+  `about` was this bullet's own original illustrative wording, never a
+  real tool — there's no about single today (About is a template, not
+  yet content — see the "Template selection as content, not code" bullet
+  above). What's left of this bullet, if anything: whether template
+  selection's own future single(s) should also route through
+  read_single/edit_single once that work happens, decided then, not now.
 - **SEO/structured-data additions — partially shipped 2026-07-30, see "Just
   shipped" (thirteenth item) above for the full breakdown.** `VideoObject`
   alongside `video-embed` and image sitemap entries (`<image:image>`) are

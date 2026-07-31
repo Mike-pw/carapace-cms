@@ -30,7 +30,16 @@ CONTENT_REPO_NAME = "carapace-content"
 # from before this rename -- real friction hit live the same day. Remove
 # both the aliases and these five allowlist entries once enough time has
 # passed that no client plausibly still has the old names cached.
-MCP_TOOL_ALLOWLIST = "describe_collections,describe_components,list_entries,read_entry,create_entry,edit_entry,create_branch,discard_draft,publish_content,submit_for_review,restore_entry,rollback_content,add_image_url,add_image_data,read_tokens,edit_tokens,read_site,edit_site,read_permissions,edit_permissions,read_taxonomies,edit_taxonomies,describe_taxonomies,preview,list_posts,read_post,create_post,edit_post,restore_post"
+# add_image_url/add_image_data -> add_image (2026-07-30, tool-surface
+# consolidation); read_tokens/edit_tokens/read_site/edit_site/
+# read_taxonomies/edit_taxonomies -> read_single/edit_single (2026-07-31,
+# "unified generic MCP tool surface") -- read_single/edit_single also
+# folds in nav/collections, previously missing from this list entirely
+# (stale drift predating this rename, not a deliberate exclusion -- this
+# comment's own "excludes only delete_entry" framing already assumed
+# those were included). permissions stays its own dedicated pair, not
+# folded in -- see tools.ts::edit_single's own comment for why.
+MCP_TOOL_ALLOWLIST = "describe_collections,describe_components,list_entries,read_entry,create_entry,edit_entry,create_branch,discard_draft,publish_content,submit_for_review,restore_entry,rollback_content,add_image,read_single,edit_single,read_permissions,edit_permissions,describe_taxonomies,preview,list_posts,read_post,create_post,edit_post,restore_post"
 
 # workers-oauth-provider's own storage for grants/tokens/pre-registered
 # clients. Created 2026-07-21 via `wrangler kv namespace create OAUTH_KV`

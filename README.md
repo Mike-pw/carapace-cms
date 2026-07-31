@@ -52,9 +52,11 @@ top-level directory in the content repo:
 
 - **`blog`**, **`docs`** — the two built-in entry-style collections.
   Adopters can register their own (e.g. `comparisons`) via the
-  `edit_collections` MCP tool, no code change needed — see `describe_collections`.
+  `edit_single` MCP tool (`name: "collections"`), no code change needed — see `describe_collections`.
 - **`tokens`**, **`nav`**, **`site`**, **`collections`**, **`permissions`**,
   **`taxonomies`** — singles (exactly one record, not a list of entries).
+  Permissions has its own dedicated `read_permissions`/`edit_permissions`
+  pair; the other five read/write through `read_single`/`edit_single`.
   `tokens` holds design tokens; `nav` the top nav; `site` global identity
   (name/URL/description/social links/OG defaults — falls back to env vars
   below for anything not overridden); `collections` the dynamic-collection

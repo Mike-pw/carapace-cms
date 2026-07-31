@@ -39,7 +39,7 @@ import type { renderDocsPage as RenderDocsPage } from '../../site/templates/docs
  * with whatever nav the adopter's thin entry file statically configures
  * (or DEFAULT_NAV if it configures none) - it does not fetch nav/nav.json
  * from the content repo the way site/build.ts does, so a live nav edit
- * (spec item 12a) via edit_nav won't be reflected here until that gap is
+ * (spec item 12a) via edit_single (name: "nav") won't be reflected here until that gap is
  * closed. Same class of gap the Preview Worker already has; worth closing
  * in both places together, not attempted in this pass.
  */

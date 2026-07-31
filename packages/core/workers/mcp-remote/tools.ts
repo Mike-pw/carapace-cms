@@ -156,7 +156,7 @@ export const toolDefs: ToolDef[] = [
   {
     name: 'describe_collections',
     description:
-      "List every collection this server has (blog, docs, any user-registered ones, tokens, nav, collections, site, permissions, taxonomies) and its shape — extra metadata fields (with real current defaults) for entry-style collections, the known token names for tokens, an example items/cta shape for nav, an example shape for collections/site/permissions/taxonomies. Discover what a collection accepts before calling create_entry/edit_entry/edit_tokens/edit_nav/edit_collections/edit_site/edit_permissions/edit_taxonomies against it. Call describe_taxonomies (not this tool) for live values currently in use per taxonomy.",
+      "List every collection this server has (blog, docs, any user-registered ones, tokens, nav, collections, site, permissions, taxonomies) and its shape — extra metadata fields (with real current defaults) for entry-style collections, the known token names for tokens, an example items/cta shape for nav, an example shape for collections/site/permissions/taxonomies. Discover what a collection accepts before calling create_entry/edit_entry/edit_single (name: \"tokens\"/\"nav\"/\"site\"/\"taxonomies\"/\"collections\")/edit_permissions against it. Call describe_taxonomies (not this tool) for live values currently in use per taxonomy.",
     handler: async (config) => {
       try {
         return ok(describeCollections((await readCollections(config)).collections));
@@ -319,146 +319,98 @@ export const toolDefs: ToolDef[] = [
     },
   },
   {
-    name: 'read_tokens',
+    // Unified generic MCP tool surface (2026-07-31, ROADMAP.md Long-term)
+    // — read_tokens/read_nav/read_collections/read_site/read_taxonomies
+    // merged into this one tool, name picking which. permissions is
+    // deliberately NOT folded in — see edit_single's own comment.
+    name: 'read_single',
     description:
-      "Read the site's current design tokens (colors, lengths, durations, easings, opacities, radii, shadows, font sizes, line heights, font weights, letter spacing) — the effective values, already merged over the built-in defaults for anything not explicitly overridden.",
-    handler: async (config) => {
+      'Read one of the site\'s config singles — "tokens" (design tokens), "nav" (top nav), "site" (global identity), "taxonomies" (the taxonomy registry), or "collections" (user-registered collections beyond blog/docs). Each returns the exact shape describe_collections documents for it (colorTokens/navShape/siteShape/taxonomiesShape/collectionsShape). permissions has its own dedicated read_permissions tool instead, not this one.',
+    inputSchema: { name: z.enum(['tokens', 'nav', 'site', 'taxonomies', 'collections']) },
+    handler: async (config, { name }) => {
       try {
-        return ok(await readTokens(config));
+        switch (name) {
+          case 'tokens':
+            return ok(await readTokens(config));
+          case 'nav':
+            return ok(await readNav(config));
+          case 'site':
+            return ok(await readSite(config));
+          case 'taxonomies':
+            return ok(await readTaxonomies(config));
+          case 'collections':
+            return ok(await readCollections(config));
+          default:
+            return toolError(new Error(`read_single: unknown name "${name}"`));
+        }
       } catch (e) {
         return toolError(e);
       }
     },
   },
   {
-    name: 'edit_tokens',
+    // permissions stays split out from read_single/edit_single: it's the
+    // one tool that controls every other tool's reach
+    // (STYLE_TIER_ONLY_TOOLS vs. PERMISSIONS_TIER_ONLY_TOOLS below are
+    // separately gated tiers — a Designer gets every other single but
+    // never permissions). Folding it in here would mean granting access
+    // to any one of tokens/nav/site/taxonomies/collections also grants
+    // edit_permissions, since role-gating filters by tool name before a
+    // handler ever runs, not by argument.
+    name: 'edit_single',
     description:
-      'Change design tokens (palette, spacing, motion, typography) — no CSS file editing needed, generates site/styles/globals.css\'s custom properties at build time. ' +
-      'Only known token names are accepted (see read_tokens for the current set); each color/shadow needs a "light" and/or "dark" value, every other category is a plain value (theme-agnostic). ' +
-      'Like any other collection, create_draft/publish_content/submit_for_review/discard_draft all work here too — pass slug: "tokens", collection: "tokens".',
+      'Change one of the site\'s config singles. Pass "name" plus the one matching data field ("tokens"/"nav"/"site"/"taxonomies"/"collections") for the fields you want to set — whichever sub-fields you omit within it keep their current stored value, same partial-update posture each of these had as its own tool. taxonomies/collections replace their full list wholesale (pass every item you want to keep, not just the one you\'re changing) — same posture they always had. Like any other collection, create_draft/publish_content/submit_for_review/discard_draft all work here too — pass slug/collection matching name, e.g. slug: "nav", collection: "nav". permissions has its own dedicated edit_permissions tool instead, not this one.',
     inputSchema: {
-      colors: z
-        .record(z.string(), z.object({ light: z.string().optional(), dark: z.string().optional() }))
+      name: z.enum(['tokens', 'nav', 'site', 'taxonomies', 'collections']),
+      tokens: z
+        .object({
+          colors: z
+            .record(z.string(), z.object({ light: z.string().optional(), dark: z.string().optional() }))
+            .optional()
+            .describe('e.g. { "color-accent": { "light": "#3355ff", "dark": "#7c9aff" } }'),
+          lengths: z.record(z.string(), z.string()).optional().describe('e.g. { "content-width": "42.5rem" }'),
+          durations: z.record(z.string(), z.string()).optional().describe('e.g. { "duration-fast": "150ms" }'),
+          easings: z.record(z.string(), z.string()).optional().describe('e.g. { "ease-standard": "cubic-bezier(0.4, 0, 0.2, 1)" }'),
+          opacities: z.record(z.string(), z.string()).optional().describe('e.g. { "opacity-muted": "0.6" }'),
+          radii: z.record(z.string(), z.string()).optional().describe('e.g. { "radius-md": "0.5rem" }'),
+          borderWidths: z.record(z.string(), z.string()).optional().describe('e.g. { "border-width-md": "2px" }'),
+          shadows: z
+            .record(z.string(), z.object({ light: z.string().optional(), dark: z.string().optional() }))
+            .optional()
+            .describe('e.g. { "shadow-md": { "light": "0 4px 6px rgba(0, 0, 0, 0.1)", "dark": "0 4px 6px rgba(0, 0, 0, 0.5)" } }'),
+          fontSizes: z.record(z.string(), z.string()).optional().describe('e.g. { "font-size-lg": "1.25rem" }'),
+          lineHeights: z.record(z.string(), z.string()).optional().describe('e.g. { "line-height-normal": "1.5" }'),
+          fontWeights: z.record(z.string(), z.string()).optional().describe('e.g. { "font-weight-bold": "700" }'),
+          letterSpacing: z.record(z.string(), z.string()).optional().describe('e.g. { "letter-spacing-wide": "0.03em" }'),
+        })
         .optional()
-        .describe('e.g. { "color-accent": { "light": "#3355ff", "dark": "#7c9aff" } }'),
-      lengths: z.record(z.string(), z.string()).optional().describe('e.g. { "content-width": "42.5rem" }'),
-      durations: z.record(z.string(), z.string()).optional().describe('e.g. { "duration-fast": "150ms" }'),
-      easings: z.record(z.string(), z.string()).optional().describe('e.g. { "ease-standard": "cubic-bezier(0.4, 0, 0.2, 1)" }'),
-      opacities: z.record(z.string(), z.string()).optional().describe('e.g. { "opacity-muted": "0.6" }'),
-      radii: z.record(z.string(), z.string()).optional().describe('e.g. { "radius-md": "0.5rem" }'),
-      borderWidths: z.record(z.string(), z.string()).optional().describe('e.g. { "border-width-md": "2px" }'),
-      shadows: z
-        .record(z.string(), z.object({ light: z.string().optional(), dark: z.string().optional() }))
+        .describe('Required when name is "tokens". Only known token names are accepted (see read_single with name: "tokens" for the current set); each color/shadow needs a "light" and/or "dark" value, every other category is a plain value.'),
+      nav: z
+        .object({
+          items: z
+            .array(navItemSchema)
+            .optional()
+            .describe(
+              'e.g. [{ "label": "About", "href": "/about/" }, { "label": "Resources", "items": [{ "label": "Blog", "href": "/blog/" }, { "label": "Docs", "href": "/docs/" }] }]',
+            ),
+          cta: z.object({ label: z.string(), href: z.string() }).optional().describe('e.g. { "label": "Get Started", "href": "/docs/" } — always a single link, never a group'),
+        })
         .optional()
-        .describe('e.g. { "shadow-md": { "light": "0 4px 6px rgba(0, 0, 0, 0.1)", "dark": "0 4px 6px rgba(0, 0, 0, 0.5)" } }'),
-      fontSizes: z.record(z.string(), z.string()).optional().describe('e.g. { "font-size-lg": "1.25rem" }'),
-      lineHeights: z.record(z.string(), z.string()).optional().describe('e.g. { "line-height-normal": "1.5" }'),
-      fontWeights: z.record(z.string(), z.string()).optional().describe('e.g. { "font-weight-bold": "700" }'),
-      letterSpacing: z.record(z.string(), z.string()).optional().describe('e.g. { "letter-spacing-wide": "0.03em" }'),
-    },
-    handler: async (config, { colors, lengths, durations, easings, opacities, radii, borderWidths, shadows, fontSizes, lineHeights, fontWeights, letterSpacing }, extra) => {
-      try {
-        await writeTokens(
-          config,
-          { colors, lengths, durations, easings, opacities, radii, borderWidths, shadows, fontSizes, lineHeights, fontWeights, letterSpacing },
-          authorFrom(extra),
-        );
-        return ok({ edited: 'tokens', tokens: await readTokens(config) });
-      } catch (e) {
-        return toolError(e);
-      }
-    },
-  },
-  {
-    name: 'read_nav',
-    description:
-      "Read the site's current top nav — the plain text links and dropdown groups (\"items\") plus the one filled-button call to action (\"cta\") — the effective values, already merged over the built-in defaults for anything not explicitly overridden.",
-    handler: async (config) => {
-      try {
-        return ok(await readNav(config));
-      } catch (e) {
-        return toolError(e);
-      }
-    },
-  },
-  {
-    name: 'edit_nav',
-    description:
-      'Change the site\'s top nav — no template editing needed. Pass "items" (the ordered list of links and dropdown groups) and/or "cta" (the one button) to replace that part wholesale; whichever you omit keeps its current stored value. ' +
-      'Each item is either a link ("label" + a site-relative "href" starting with "/", or an https:// URL) or a dropdown group ("label" + nested "items", same shape again, no depth limit). ' +
-      '"cta" must always be a link, never a group. ' +
-      'Like any other collection, create_draft/publish_content/submit_for_review/discard_draft all work here too — pass slug: "nav", collection: "nav".',
-    inputSchema: {
-      items: z
-        .array(navItemSchema)
+        .describe('Required when name is "nav". "items" is the ordered list of links and dropdown groups; each item is either a link ("label" + a site-relative "href" starting with "/", or an https:// URL) or a dropdown group ("label" + nested "items", no depth limit). "cta" must always be a link, never a group.'),
+      site: z
+        .object({
+          siteName: z.string().optional(),
+          siteUrl: z.string().optional().describe('https:// URL, no trailing slash.'),
+          description: z.string().optional().describe('Sitewide default meta description — the fallback when an entry has no seoMetadata.description or excerpt of its own.'),
+          sameAs: z.array(z.string()).optional().describe('Social profile URLs (https://), e.g. ["https://github.com/...", "https://twitter.com/..."] — surfaced in Organization structured data.'),
+          ogImage: z.string().optional().describe('Absolute https:// URL of an already-hosted image — the sitewide OG image fallback. Unlike entry-level seoMetadata.ogImage, there\'s no per-entry directory a single\'s image can attach to via add_image.'),
+          aiCrawlerAllowlist: z.array(z.string()).optional().describe('User-agent substrings allowed past the AI-crawler block in robots.txt.'),
+          web3formsAccessKey: z.string().optional().describe('Web3Forms access key backing every contact-form on the site — get one free at web3forms.com. Designed to be public/baked into static output, not a secret to keep out of content.'),
+          turnstileSiteKey: z.string().optional().describe('Optional Cloudflare Turnstile public site key — adds real bot-verification to every contact-form on top of the always-on honeypot. Requires a paid Web3Forms plan (Turnstile is a Web3Forms Pro feature) with turnstile chosen as the captcha provider there; the secret key is configured in the Web3Forms dashboard, never here. Omit to stay on the free honeypot-only default.'),
+          imageDescriptionApiKey: z.string().optional().describe('Optional Anthropic API key. When set, uploading an image (add_image) auto-generates a searchable description + accessibility alt text for it (a small per-upload cost billed to this key). The description powers search_images/list_images; the alt text auto-fills any <img> you leave without alt. Unset = feature off, no calls, no cost. Unlike the Web3Forms key this is a real secret, stored in the git-tracked site config like the others.'),
+        })
         .optional()
-        .describe(
-          'e.g. [{ "label": "About", "href": "/about/" }, { "label": "Resources", "items": [{ "label": "Blog", "href": "/blog/" }, { "label": "Docs", "href": "/docs/" }] }]',
-        ),
-      cta: z.object({ label: z.string(), href: z.string() }).optional().describe('e.g. { "label": "Get Started", "href": "/docs/" } — always a single link, never a group'),
-    },
-    handler: async (config, { items, cta }, extra) => {
-      try {
-        await writeNav(config, { items, cta }, authorFrom(extra));
-        return ok({ edited: 'nav', nav: await readNav(config) });
-      } catch (e) {
-        return toolError(e);
-      }
-    },
-  },
-  {
-    name: 'read_collections',
-    description:
-      "List every user-registered collection beyond the built-in blog/docs — each entry's own \"name\" (its URL prefix, e.g. /resources/) and \"displayName\" (index page heading). Add a new one with edit_collections; it gets a real route (index page, entries, sitemap/RSS/llms.txt entries) at the next build with zero code changes, reusing create_entry/edit_entry exactly like blog/comparisons already do.",
-    handler: async (config) => {
-      try {
-        return ok(await readCollections(config));
-      } catch (e) {
-        return toolError(e);
-      }
-    },
-  },
-  {
-    name: 'edit_collections',
-    description:
-      'Add, rename, or remove a user-registered collection — a whole new page type at a new path (e.g. "resources", "events"), no developer needed. Replaces the full list wholesale (same posture as edit_nav\'s "items"): pass every collection you want to keep, not just the one you\'re changing. ' +
-      'Each needs a "name" (lowercase-kebab-case — becomes the real URL prefix, e.g. "resources" -> /resources/), a "displayName" (the index page heading, e.g. "Resources"), and an optional "shape". ' +
-      '"shape": "post" (the default, omit to get it) is prose + the existing component vocabulary, its own flat index page, and category clustering — the right choice for a chronological or listable content type. "shape": "page" is the same component vocabulary but with no index page and no category clustering (e.g. a handful of standalone marketing pages like "Pricing"/"About"/"Careers" that shouldn\'t list each other or show up in the RSS feed). Neither shape supports docs-style sidebar/TOC or extra metadata fields beyond title/date/excerpt/featuredImage/seoMetadata/taxonomyValues/tags — a collection needing those is real, separate, Engineer-reviewed work (schema-registry.ts), not something this tool can do. ' +
-      'A name can\'t collide with an existing collection (blog, docs, comparisons, or another registered one) or a reserved single name (tokens, nav, collections, site, permissions, taxonomies). Removing a name from this list stops it from being routed/built, but does not delete any entries already committed under it — nothing is ever destroyed.',
-    inputSchema: {
-      collections: z
-        .array(z.object({ name: z.string(), displayName: z.string(), shape: z.enum(['post', 'page']).optional() }))
-        .describe('The complete desired list, e.g. [{ "name": "resources", "displayName": "Resources" }, { "name": "pricing", "displayName": "Pricing", "shape": "page" }]'),
-    },
-    handler: async (config, { collections }, extra) => {
-      try {
-        await writeCollections(config, { collections }, authorFrom(extra));
-        return ok({ edited: 'collections', collections: await readCollections(config) });
-      } catch (e) {
-        return toolError(e);
-      }
-    },
-  },
-  {
-    name: 'read_taxonomies',
-    description:
-      'List every registered taxonomy — name, which collection(s) it applies to, cardinality (single/multi value), and fixed vocabulary if one exists (omitted means free-form, like tags). This is the static registry only; call describe_taxonomies instead for real values currently in use.',
-    handler: async (config) => {
-      try {
-        return ok(await readTaxonomies(config));
-      } catch (e) {
-        return toolError(e);
-      }
-    },
-  },
-  {
-    name: 'edit_taxonomies',
-    description:
-      'Register, redefine, or remove a taxonomy — a whole new classification (e.g. "content-type": guide/reference/comparison) an entry can carry, beyond the built-in category and tags. Replaces the full list wholesale (same posture as edit_collections): pass every taxonomy you want to keep, not just the one you\'re changing. ' +
-      'Each needs a "name" (lowercase-kebab-case, also the key used in create_entry/edit_entry\'s taxonomyValues), "displayName", "collections" (which collection name(s) it applies to), and "cardinality" ("single" or "multi"). "vocabulary" is optional — a fixed array of allowed values; omit it for free-form values. ' +
-      'Not enforced at write time yet (create_entry/edit_entry accept any taxonomyValues shape) — this registry is the documentation/discoverability layer (describe_taxonomies), not a hard gate. ' +
-      'A name can\'t collide with "tags" or "category", the two existing built-in mechanisms this doesn\'t replace.',
-    inputSchema: {
+        .describe('Required when name is "site". Pass only the fields you want to set; whichever you omit keeps its current stored value (or the env-var default, if never overridden).'),
       taxonomies: z
         .array(
           z.object({
@@ -469,12 +421,44 @@ export const toolDefs: ToolDef[] = [
             vocabulary: z.array(z.string()).optional().describe('Fixed allowed values. Omit for free-form.'),
           }),
         )
-        .describe('The complete desired list, e.g. [{ "name": "content-type", "displayName": "Content Type", "collections": ["blog"], "cardinality": "single", "vocabulary": ["guide", "reference", "comparison"] }]'),
+        .optional()
+        .describe('Required when name is "taxonomies" — the complete desired list, e.g. [{ "name": "content-type", "displayName": "Content Type", "collections": ["blog"], "cardinality": "single", "vocabulary": ["guide", "reference", "comparison"] }]. Not enforced at write time yet (create_entry/edit_entry accept any taxonomyValues shape) — this registry is the documentation/discoverability layer (describe_taxonomies), not a hard gate. A name can\'t collide with "tags" or "category".'),
+      collections: z
+        .array(z.object({ name: z.string(), displayName: z.string(), shape: z.enum(['post', 'page']).optional() }))
+        .optional()
+        .describe('Required when name is "collections" — the complete desired list, e.g. [{ "name": "resources", "displayName": "Resources" }, { "name": "pricing", "displayName": "Pricing", "shape": "page" }]. "shape": "post" (default) gets its own flat index page and category clustering; "page" gets neither (standalone marketing pages). A name can\'t collide with an existing collection or a reserved single name.'),
     },
-    handler: async (config, { taxonomies }, extra) => {
+    handler: async (config, { name, tokens, nav, site, taxonomies, collections }, extra) => {
       try {
-        await writeTaxonomies(config, { taxonomies }, authorFrom(extra));
-        return ok({ edited: 'taxonomies', taxonomies: await readTaxonomies(config) });
+        switch (name) {
+          case 'tokens': {
+            if (!tokens) throw new Error('edit_single: "tokens" data is required when name is "tokens"');
+            await writeTokens(config, tokens, authorFrom(extra));
+            return ok({ edited: 'tokens', tokens: await readTokens(config) });
+          }
+          case 'nav': {
+            if (!nav) throw new Error('edit_single: "nav" data is required when name is "nav"');
+            await writeNav(config, nav, authorFrom(extra));
+            return ok({ edited: 'nav', nav: await readNav(config) });
+          }
+          case 'site': {
+            if (!site) throw new Error('edit_single: "site" data is required when name is "site"');
+            await writeSite(config, site, authorFrom(extra));
+            return ok({ edited: 'site', site: await readSite(config) });
+          }
+          case 'taxonomies': {
+            if (!taxonomies) throw new Error('edit_single: "taxonomies" data is required when name is "taxonomies"');
+            await writeTaxonomies(config, { taxonomies }, authorFrom(extra));
+            return ok({ edited: 'taxonomies', taxonomies: await readTaxonomies(config) });
+          }
+          case 'collections': {
+            if (!collections) throw new Error('edit_single: "collections" data is required when name is "collections"');
+            await writeCollections(config, { collections }, authorFrom(extra));
+            return ok({ edited: 'collections', collections: await readCollections(config) });
+          }
+          default:
+            return toolError(new Error(`edit_single: unknown name "${name}"`));
+        }
       } catch (e) {
         return toolError(e);
       }
@@ -487,47 +471,6 @@ export const toolDefs: ToolDef[] = [
     handler: async (config) => {
       try {
         return ok(await describeTaxonomies(config));
-      } catch (e) {
-        return toolError(e);
-      }
-    },
-  },
-  {
-    name: 'read_site',
-    description:
-      "Read the site's global identity — siteName/siteUrl/description, social profile URLs (\"sameAs\", used in structured data), a sitewide default OG image, the AI-crawler allowlist, and the contact-form Web3Forms access key. Any field not explicitly set here still falls back to this deployment's own env-var configuration — read_site only shows what's been overridden through content.",
-    handler: async (config) => {
-      try {
-        return ok(await readSite(config));
-      } catch (e) {
-        return toolError(e);
-      }
-    },
-  },
-  {
-    name: 'edit_site',
-    description:
-      "Change the site's global identity. Pass only the fields you want to set; whichever you omit keeps its current stored value (or the env-var default, if never overridden). " +
-      'Like any other collection, create_draft/publish_content/submit_for_review/discard_draft all work here too — pass slug: "site", collection: "site".',
-    inputSchema: {
-      siteName: z.string().optional(),
-      siteUrl: z.string().optional().describe('https:// URL, no trailing slash.'),
-      description: z.string().optional().describe('Sitewide default meta description — the fallback when an entry has no seoMetadata.description or excerpt of its own.'),
-      sameAs: z.array(z.string()).optional().describe('Social profile URLs (https://), e.g. ["https://github.com/...", "https://twitter.com/..."] — surfaced in Organization structured data.'),
-      ogImage: z.string().optional().describe('Absolute https:// URL of an already-hosted image — the sitewide OG image fallback. Unlike entry-level seoMetadata.ogImage, there\'s no per-entry directory a single\'s image can attach to via add_image.'),
-      aiCrawlerAllowlist: z.array(z.string()).optional().describe('User-agent substrings allowed past the AI-crawler block in robots.txt.'),
-      web3formsAccessKey: z.string().optional().describe('Web3Forms access key backing every contact-form on the site — get one free at web3forms.com. Designed to be public/baked into static output, not a secret to keep out of content.'),
-      turnstileSiteKey: z.string().optional().describe('Optional Cloudflare Turnstile public site key — adds real bot-verification to every contact-form on top of the always-on honeypot. Requires a paid Web3Forms plan (Turnstile is a Web3Forms Pro feature) with turnstile chosen as the captcha provider there; the secret key is configured in the Web3Forms dashboard, never here. Omit to stay on the free honeypot-only default.'),
-      imageDescriptionApiKey: z.string().optional().describe('Optional Anthropic API key. When set, uploading an image (add_image) auto-generates a searchable description + accessibility alt text for it (a small per-upload cost billed to this key). The description powers search_images/list_images; the alt text auto-fills any <img> you leave without alt. Unset = feature off, no calls, no cost. Unlike the Web3Forms key this is a real secret, stored in the git-tracked site config like the others.'),
-    },
-    handler: async (config, { siteName, siteUrl, description, sameAs, ogImage, aiCrawlerAllowlist, web3formsAccessKey, turnstileSiteKey, imageDescriptionApiKey }, extra) => {
-      try {
-        await writeSite(
-          config,
-          { siteName, siteUrl, description, sameAs, ogImage, aiCrawlerAllowlist, web3formsAccessKey, turnstileSiteKey, imageDescriptionApiKey },
-          authorFrom(extra),
-        );
-        return ok({ edited: 'site', site: await readSite(config) });
       } catch (e) {
         return toolError(e);
       }
@@ -848,6 +791,182 @@ export const deprecatedAliasDefs: ToolDef[] = Object.entries(DEPRECATED_ALIASES)
 });
 
 /**
+ * Same "stale-cached client keeps working" reasoning as
+ * deprecatedAliasDefs above, but hand-written rather than generic
+ * delegation: the 2026-07-31 read_single/edit_single unification
+ * (ROADMAP.md Long-term, "unified generic MCP tool surface") changed
+ * *argument shape*, not just the name, for these ten — a cached client
+ * still calling edit_tokens({ colors: {...} }) can't be satisfied by
+ * just re-pointing at edit_single's handler, which expects
+ * { name: "tokens", tokens: { colors: {...} } } instead. Each of these
+ * bodies is the exact original tool logic, kept alive verbatim under
+ * its old name/shape. Same removability posture as the block above —
+ * delete once no connected client plausibly still has the old names
+ * cached (and drop the ten matching entries from STYLE_TIER_ONLY_TOOLS
+ * at the same time).
+ */
+export const deprecatedSingleAliasDefs: ToolDef[] = [
+  {
+    name: 'read_tokens',
+    description: 'Deprecated alias for `read_single` (name: "tokens") — use that instead. Temporary, for sessions with a tool list cached from before the 2026-07-31 rename.',
+    handler: async (config) => {
+      try {
+        return ok(await readTokens(config));
+      } catch (e) {
+        return toolError(e);
+      }
+    },
+  },
+  {
+    name: 'edit_tokens',
+    description: 'Deprecated alias for `edit_single` (name: "tokens", tokens: {...}) — use that instead. Temporary, for sessions with a tool list cached from before the 2026-07-31 rename.',
+    inputSchema: {
+      colors: z.record(z.string(), z.object({ light: z.string().optional(), dark: z.string().optional() })).optional(),
+      lengths: z.record(z.string(), z.string()).optional(),
+      durations: z.record(z.string(), z.string()).optional(),
+      easings: z.record(z.string(), z.string()).optional(),
+      opacities: z.record(z.string(), z.string()).optional(),
+      radii: z.record(z.string(), z.string()).optional(),
+      borderWidths: z.record(z.string(), z.string()).optional(),
+      shadows: z.record(z.string(), z.object({ light: z.string().optional(), dark: z.string().optional() })).optional(),
+      fontSizes: z.record(z.string(), z.string()).optional(),
+      lineHeights: z.record(z.string(), z.string()).optional(),
+      fontWeights: z.record(z.string(), z.string()).optional(),
+      letterSpacing: z.record(z.string(), z.string()).optional(),
+    },
+    handler: async (config, args, extra) => {
+      try {
+        await writeTokens(config, args, authorFrom(extra));
+        return ok({ edited: 'tokens', tokens: await readTokens(config) });
+      } catch (e) {
+        return toolError(e);
+      }
+    },
+  },
+  {
+    name: 'read_nav',
+    description: 'Deprecated alias for `read_single` (name: "nav") — use that instead. Temporary, for sessions with a tool list cached from before the 2026-07-31 rename.',
+    handler: async (config) => {
+      try {
+        return ok(await readNav(config));
+      } catch (e) {
+        return toolError(e);
+      }
+    },
+  },
+  {
+    name: 'edit_nav',
+    description: 'Deprecated alias for `edit_single` (name: "nav", nav: {...}) — use that instead. Temporary, for sessions with a tool list cached from before the 2026-07-31 rename.',
+    inputSchema: {
+      items: z.array(navItemSchema).optional(),
+      cta: z.object({ label: z.string(), href: z.string() }).optional(),
+    },
+    handler: async (config, { items, cta }, extra) => {
+      try {
+        await writeNav(config, { items, cta }, authorFrom(extra));
+        return ok({ edited: 'nav', nav: await readNav(config) });
+      } catch (e) {
+        return toolError(e);
+      }
+    },
+  },
+  {
+    name: 'read_site',
+    description: 'Deprecated alias for `read_single` (name: "site") — use that instead. Temporary, for sessions with a tool list cached from before the 2026-07-31 rename.',
+    handler: async (config) => {
+      try {
+        return ok(await readSite(config));
+      } catch (e) {
+        return toolError(e);
+      }
+    },
+  },
+  {
+    name: 'edit_site',
+    description: 'Deprecated alias for `edit_single` (name: "site", site: {...}) — use that instead. Temporary, for sessions with a tool list cached from before the 2026-07-31 rename.',
+    inputSchema: {
+      siteName: z.string().optional(),
+      siteUrl: z.string().optional(),
+      description: z.string().optional(),
+      sameAs: z.array(z.string()).optional(),
+      ogImage: z.string().optional(),
+      aiCrawlerAllowlist: z.array(z.string()).optional(),
+      web3formsAccessKey: z.string().optional(),
+      turnstileSiteKey: z.string().optional(),
+      imageDescriptionApiKey: z.string().optional(),
+    },
+    handler: async (config, args, extra) => {
+      try {
+        await writeSite(config, args, authorFrom(extra));
+        return ok({ edited: 'site', site: await readSite(config) });
+      } catch (e) {
+        return toolError(e);
+      }
+    },
+  },
+  {
+    name: 'read_collections',
+    description: 'Deprecated alias for `read_single` (name: "collections") — use that instead. Temporary, for sessions with a tool list cached from before the 2026-07-31 rename.',
+    handler: async (config) => {
+      try {
+        return ok(await readCollections(config));
+      } catch (e) {
+        return toolError(e);
+      }
+    },
+  },
+  {
+    name: 'edit_collections',
+    description: 'Deprecated alias for `edit_single` (name: "collections", collections: [...]) — use that instead. Temporary, for sessions with a tool list cached from before the 2026-07-31 rename.',
+    inputSchema: {
+      collections: z.array(z.object({ name: z.string(), displayName: z.string(), shape: z.enum(['post', 'page']).optional() })),
+    },
+    handler: async (config, { collections }, extra) => {
+      try {
+        await writeCollections(config, { collections }, authorFrom(extra));
+        return ok({ edited: 'collections', collections: await readCollections(config) });
+      } catch (e) {
+        return toolError(e);
+      }
+    },
+  },
+  {
+    name: 'read_taxonomies',
+    description: 'Deprecated alias for `read_single` (name: "taxonomies") — use that instead. Temporary, for sessions with a tool list cached from before the 2026-07-31 rename.',
+    handler: async (config) => {
+      try {
+        return ok(await readTaxonomies(config));
+      } catch (e) {
+        return toolError(e);
+      }
+    },
+  },
+  {
+    name: 'edit_taxonomies',
+    description: 'Deprecated alias for `edit_single` (name: "taxonomies", taxonomies: [...]) — use that instead. Temporary, for sessions with a tool list cached from before the 2026-07-31 rename.',
+    inputSchema: {
+      taxonomies: z.array(
+        z.object({
+          name: z.string(),
+          displayName: z.string(),
+          collections: z.array(z.string()),
+          cardinality: z.enum(['single', 'multi']),
+          vocabulary: z.array(z.string()).optional(),
+        }),
+      ),
+    },
+    handler: async (config, { taxonomies }, extra) => {
+      try {
+        await writeTaxonomies(config, { taxonomies }, authorFrom(extra));
+        return ok({ edited: 'taxonomies', taxonomies: await readTaxonomies(config) });
+      } catch (e) {
+        return toolError(e);
+      }
+    },
+  },
+];
+
+/**
  * Style-tier tools (theming/config, not content) — exclusive to
  * designer/dev in the built-in defaults below. Kept as a named export
  * since roles.test.ts and STYLE_TIER_ONLY_TOOLS' historical callers both
@@ -856,7 +975,25 @@ export const deprecatedAliasDefs: ToolDef[] = Object.entries(DEPRECATED_ALIASES)
  * 2026-07-26 from the original fixed Content/Style split — spec §9) now
  * expresses it as an allowlist per role, not a single denylist.
  */
-export const STYLE_TIER_ONLY_TOOLS = ['read_tokens', 'edit_tokens', 'read_nav', 'edit_nav', 'read_collections', 'edit_collections', 'read_site', 'edit_site', 'read_taxonomies', 'edit_taxonomies'];
+// The ten pre-2026-07-31 names are included too (deprecatedSingleAliasDefs
+// below registers them for stale-cached clients) — they must stay on the
+// exact same tier as read_single/edit_single, the tools they alias,
+// otherwise a writer/editor role would gain style-tier access through the
+// back door of an old cached tool name that this list no longer mentions.
+export const STYLE_TIER_ONLY_TOOLS = [
+  'read_single',
+  'edit_single',
+  'read_tokens',
+  'edit_tokens',
+  'read_nav',
+  'edit_nav',
+  'read_collections',
+  'edit_collections',
+  'read_site',
+  'edit_site',
+  'read_taxonomies',
+  'edit_taxonomies',
+];
 
 /** Publish-lifecycle tools — exclusive to editor/designer/dev. A plain Writer can create/edit/draft/submit for review, but can't push anything live themselves; that's the entire distinguishing capability of Editor. */
 export const PUBLISH_TIER_ONLY_TOOLS = ['publish_content', 'rollback_content', 'restore_entry', 'deploy_status', 'revalidate'];
@@ -884,7 +1021,7 @@ export const PERMISSIONS_TIER_ONLY_TOOLS = ['read_permissions', 'edit_permission
  * access changes just from this generalization landing.
  */
 export function builtinPermissionSets(): PermissionSets {
-  const allNames = [...toolDefs, ...deprecatedAliasDefs].map((t) => t.name);
+  const allNames = [...toolDefs, ...deprecatedAliasDefs, ...deprecatedSingleAliasDefs].map((t) => t.name);
   const excluding = (...tiers: string[][]) => allNames.filter((name) => !tiers.some((tier) => tier.includes(name)));
   return {
     writer: excluding(STYLE_TIER_ONLY_TOOLS, PUBLISH_TIER_ONLY_TOOLS, PERMISSIONS_TIER_ONLY_TOOLS),
@@ -923,7 +1060,7 @@ export function toolNamesForRole(roleName: string | null, customSets: Permission
  * function itself doesn't know or care which of those two produced it.
  */
 export function registerTools(server: McpServer, config: GitHubApiConfig, allowedNames?: string[]): void {
-  const allDefs = [...toolDefs, ...deprecatedAliasDefs];
+  const allDefs = [...toolDefs, ...deprecatedAliasDefs, ...deprecatedSingleAliasDefs];
   const defs = allowedNames ? allDefs.filter((t) => allowedNames.includes(t.name)) : allDefs;
   for (const { name, description, inputSchema, handler } of defs) {
     if (inputSchema) {

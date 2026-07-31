@@ -229,7 +229,7 @@ export async function build(): Promise<void> {
   //
   // Merged with user-registered dynamic collections (lib/collections.ts,
   // 2026-07-27) — the answer to "can an adopter add a new page type at a
-  // new path without a developer": a Writer/Designer calls edit_collections
+  // new path without a developer": a Writer/Designer calls edit_single (name: "collections")
   // once, and it gets a real route here with zero code changes, same
   // generic create_entry/edit_entry tools blog/comparisons already use.
   const dynamicCollections = readCollections().collections;

@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { toolDefs, deprecatedAliasDefs } from './tools.ts';
+import { toolDefs, deprecatedAliasDefs, deprecatedSingleAliasDefs } from './tools.ts';
 
 describe('deprecatedAliasDefs', () => {
   it('generates exactly the seven pre-rename remote names, including restore_post/create_branch (remote-only/later renames)', () => {
@@ -31,6 +31,75 @@ describe('deprecatedAliasDefs', () => {
     const realNames = new Set(toolDefs.map((d) => d.name));
     for (const alias of deprecatedAliasDefs) {
       assert.equal(realNames.has(alias.name), false, `${alias.name} should not be a real, listed tool`);
+    }
+  });
+});
+
+describe('read_single/edit_single (unified generic MCP tool surface, 2026-07-31)', () => {
+  it('read_single/edit_single accept exactly the five folded-in single names, not permissions', () => {
+    const readSingle = toolDefs.find((d) => d.name === 'read_single')!;
+    const editSingle = toolDefs.find((d) => d.name === 'edit_single')!;
+    const readNameField = readSingle.inputSchema!.name as unknown as { options: string[] };
+    const editNameField = editSingle.inputSchema!.name as unknown as { options: string[] };
+    assert.deepEqual([...readNameField.options].sort(), ['collections', 'nav', 'site', 'taxonomies', 'tokens']);
+    assert.deepEqual([...editNameField.options].sort(), ['collections', 'nav', 'site', 'taxonomies', 'tokens']);
+  });
+
+  it('edit_single rejects when the data field matching name is missing', async () => {
+    const editSingle = toolDefs.find((d) => d.name === 'edit_single')!;
+    const result = await editSingle.handler({} as any, { name: 'site' }, {} as any);
+    assert.equal(result.isError, true);
+    assert.match(result.content[0].text, /"site" data is required/);
+  });
+
+  it('read_single/edit_single reject an unknown name at the handler level too, not just the schema', async () => {
+    const readSingle = toolDefs.find((d) => d.name === 'read_single')!;
+    const result = await readSingle.handler({} as any, { name: 'bogus' }, {} as any);
+    assert.equal(result.isError, true);
+    assert.match(result.content[0].text, /unknown name/);
+  });
+
+  it('permissions is not folded in — read_permissions/edit_permissions still exist as their own tools', () => {
+    const names = new Set(toolDefs.map((d) => d.name));
+    assert.ok(names.has('read_permissions'));
+    assert.ok(names.has('edit_permissions'));
+  });
+
+  it('the ten old per-single tool names are gone from the real toolDefs', () => {
+    const names = new Set(toolDefs.map((d) => d.name));
+    for (const old of ['read_tokens', 'edit_tokens', 'read_nav', 'edit_nav', 'read_site', 'edit_site', 'read_taxonomies', 'edit_taxonomies', 'read_collections', 'edit_collections']) {
+      assert.equal(names.has(old), false, `${old} should no longer be a real, listed tool`);
+    }
+  });
+});
+
+describe('deprecatedSingleAliasDefs', () => {
+  it('generates exactly the ten renamed single tool names', () => {
+    const names = deprecatedSingleAliasDefs.map((d) => d.name).sort();
+    assert.deepEqual(names, [
+      'edit_collections',
+      'edit_nav',
+      'edit_site',
+      'edit_taxonomies',
+      'edit_tokens',
+      'read_collections',
+      'read_nav',
+      'read_site',
+      'read_taxonomies',
+      'read_tokens',
+    ]);
+  });
+
+  it('are not present in the real toolDefs export', () => {
+    const realNames = new Set(toolDefs.map((d) => d.name));
+    for (const alias of deprecatedSingleAliasDefs) {
+      assert.equal(realNames.has(alias.name), false, `${alias.name} should not be a real, listed tool`);
+    }
+  });
+
+  it("each alias's description names read_single or edit_single as its replacement", () => {
+    for (const alias of deprecatedSingleAliasDefs) {
+      assert.match(alias.description, /Deprecated alias for `(read|edit)_single`/);
     }
   });
 });

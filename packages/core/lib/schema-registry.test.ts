@@ -95,7 +95,7 @@ describe('describeCollections', () => {
 
   it('flags the pages collection\'s root-level URL gotcha with a note; blog gets none', () => {
     const collections = describeCollections();
-    assert.match(collections.pages.note ?? '', /own page-shaped collection via edit_collections/);
+    assert.match(collections.pages.note ?? '', /own page-shaped collection via edit_single/);
     assert.equal(collections.blog.note, undefined);
   });
 });

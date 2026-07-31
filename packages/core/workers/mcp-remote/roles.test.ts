@@ -8,6 +8,7 @@ import {
   PERMISSIONS_TIER_ONLY_TOOLS,
   toolDefs,
   deprecatedAliasDefs,
+  deprecatedSingleAliasDefs,
 } from './tools.ts';
 
 describe('toolNamesForRole', () => {
@@ -39,7 +40,7 @@ describe('toolNamesForRole', () => {
   });
 
   it('dev gets every real and deprecated-alias tool name that exists, including permissions', () => {
-    const allNames = [...toolDefs, ...deprecatedAliasDefs].map((t) => t.name).sort();
+    const allNames = [...toolDefs, ...deprecatedAliasDefs, ...deprecatedSingleAliasDefs].map((t) => t.name).sort();
     assert.deepEqual(toolNamesForRole('dev').sort(), allNames);
     for (const permOnly of PERMISSIONS_TIER_ONLY_TOOLS) assert.ok(toolNamesForRole('dev').includes(permOnly));
   });

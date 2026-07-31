@@ -144,7 +144,7 @@ export interface CollectionDescription {
   kind: 'entries' | 'single';
   baseFields?: string[];
   extraFields?: { name: string; default?: string }[];
-  /** Entries-kind only, optional — a short, collection-specific caveat worth surfacing before create_entry/edit_collections, e.g. a URL-structure gotcha. Omitted when there's nothing worth flagging. */
+  /** Entries-kind only, optional — a short, collection-specific caveat worth surfacing before create_entry/edit_single, e.g. a URL-structure gotcha. Omitted when there's nothing worth flagging. */
   note?: string;
   colorTokens?: string[];
   lengthTokens?: string[];
@@ -158,11 +158,11 @@ export interface CollectionDescription {
   lineHeightTokens?: string[];
   fontWeightTokens?: string[];
   letterSpacingTokens?: string[];
-  /** nav single only — the default shape (items/cta), a worked example before calling edit_nav. read_nav is what returns the live, currently-stored value. */
+  /** nav single only — the default shape (items/cta), a worked example before calling edit_single (name: "nav"). read_single (name: "nav") is what returns the live, currently-stored value. */
   navShape?: NavSet;
-  /** collections single only — a worked example before calling edit_collections. read_collections returns the live, currently-registered list. */
+  /** collections single only — a worked example before calling edit_single (name: "collections"). read_single (name: "collections") returns the live, currently-registered list. */
   collectionsShape?: { collections: { name: string; displayName: string }[] };
-  /** site single only — every field optional and empty by default (no universal default makes sense for site identity); read_site returns the live, currently-stored value, still falling back to env-sourced config for anything never overridden. */
+  /** site single only — every field optional and empty by default (no universal default makes sense for site identity); read_single (name: "site") returns the live, currently-stored value, still falling back to env-sourced config for anything never overridden. */
   /** ogImage here is an absolute URL, unlike entry-level seoMetadata.ogImage's bare filename — no per-entry directory exists for this single's own upload. */
   siteShape?: {
     siteName?: string;
@@ -186,7 +186,7 @@ export interface CollectionDescription {
  * single source of truth that already governs its behavior
  * (COLLECTION_SCHEMAS for post-shaped collections, lib/tokens.ts's own
  * registry for the tokens single), never a second, separately
- * maintained list that could drift from what create_entry/edit_tokens
+ * maintained list that could drift from what create_entry/edit_single
  * actually accept. Field defaults are called here (not just noted as
  * "has one") so a caller sees the real value a create-time default would
  * produce, e.g. docs_version's real current package version.
@@ -196,7 +196,8 @@ export interface CollectionDescription {
  * so each caller (mcp-server/tools.ts, workers/mcp-remote/tools.ts) reads
  * its own live collections.json first and supplies the result, same
  * reasoning DEFAULT_NAV above is a code default rather than the live
- * stored value (read_nav/read_collections are what return that).
+ * stored value (read_single with name: "nav"/"collections" is what
+ * returns that).
  */
 export function describeCollections(dynamicCollections: DynamicCollection[] = []): Record<string, CollectionDescription> {
   const entries: Record<string, CollectionDescription> = {};
@@ -219,7 +220,7 @@ export function describeCollections(dynamicCollections: DynamicCollection[] = []
       ...(schema.shape === 'page'
         ? {
             note:
-              'Every entry here is grouped under this collection\'s own URL prefix (e.g. "/pages/<slug>/"), not the site root. For a single standalone root-level page (e.g. "/pricing/"), register your own page-shaped collection via edit_collections instead — e.g. { name: "pricing", shape: "page" } — its own name becomes the URL prefix directly.',
+              'Every entry here is grouped under this collection\'s own URL prefix (e.g. "/pages/<slug>/"), not the site root. For a single standalone root-level page (e.g. "/pricing/"), register your own page-shaped collection via edit_single (name: "collections") instead — e.g. { name: "pricing", shape: "page" } — its own name becomes the URL prefix directly.',
           }
         : {}),
     };

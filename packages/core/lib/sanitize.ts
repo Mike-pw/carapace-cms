@@ -385,7 +385,7 @@ export const ALLOWED_SPAN_VALUES = ['2', '3', '4'] as const;
 // script" trust shape as video-embed's build-time transform. Values name
 // the direction content moves *from* as it becomes visible, not a CSS
 // property — an author picks a direction, a Designer tunes what it
-// resolves to (duration/easing/opacity tokens) via edit_tokens.
+// resolves to (duration/easing/opacity tokens) via edit_single (name: "tokens").
 export const ALLOWED_REVEAL_VALUES = ['fade', 'slide-up', 'slide-down', 'slide-left', 'slide-right'] as const;
 
 // Started as just one provider for v1 — "a few basics will go a long way"
@@ -765,7 +765,7 @@ const allowedAttributes: Record<string, AllowedAttribute[]> = {
   'select-option': ['target', 'open', 'filter-value'],
   'marquee-strip': ['speed', 'direction', 'pause-on-hover'],
   'image-compare': ['before-src', 'before-alt', 'after-src', 'after-alt'],
-  // access-key (2026-07-30) — real gap found live: edit_site's
+  // access-key (2026-07-30) — real gap found live: edit_single (name: "site")'s
   // web3formsAccessKey is a single sitewide value, so every contact-form
   // on the site submitted through the same one, with no way to route
   // e.g. a Sales form and a Support form to different destination

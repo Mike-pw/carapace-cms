@@ -184,7 +184,7 @@ export function checkContactFormAccessKey(html: string, accessKey: string | unde
   const hasInstanceKey = /\baccess-key\s*=\s*["'][^"']+["']/.test(html);
   if (html.includes('<contact-form') && !accessKey?.trim() && !hasInstanceKey) {
     return [
-      'This entry has a <contact-form>, but no Web3Forms access key is configured (site.web3formsAccessKey via edit_site, or a per-form access-key attribute) — it will render as nothing on the live site until one is set.',
+      'This entry has a <contact-form>, but no Web3Forms access key is configured (site.web3formsAccessKey via edit_single with name: "site", or a per-form access-key attribute) — it will render as nothing on the live site until one is set.',
     ];
   }
   return [];
