@@ -4,6 +4,26 @@ Forward-looking only. For the "why" behind the architecture, see `carapace-spec.
 For what already happened, see `carapace-dev-blog.md`. This doc exists so a handoff
 can point here instead of re-explaining context every time — keep it short, keep it current.
 
+## Just shipped (2026-07-30, nineteenth item)
+
+**The one confirmed gap from "organisms as data" — a hero with a
+background image.** `<section background="...">` turns a section into a
+text-over-image hero: `site/section-background.ts` expands it at build
+time into an image layer, a fixed dark scrim, and a content wrapper
+holding the section's original children — same "expand into a real
+`<img>` before `processPostImages` runs" shape as `avatar.ts`, so the
+background image rides the exact same responsive `<picture>` pipeline
+every ordinary content image gets, not a second image mechanism. Text
+color and scrim opacity are fixed values (`#fff` text, `rgba(0,0,0,0.45)`
+scrim) — deliberately NOT sourced from `--color-text`/`--color-bg` the
+way every other color on this site is, since a photo background needs
+light text regardless of which scheme the rest of the page is currently
+in. `background` validated the same way `href`/`src` already are
+(`allowedSchemesAppliedToAttributes`), so a `javascript:`-scheme value is
+stripped like any other unsafe URL. Wired into both post-shaped and docs
+build loops in `build.ts`. `describe_components`'s `section` entry
+updated to document it. Full suite 725/725; typecheck clean.
+
 ## Just shipped (2026-07-30, eighteenth item)
 
 **Mid-term cleared — both tool-surface consolidation candidates
@@ -1293,26 +1313,15 @@ why the two servers genuinely differ here). See "Just shipped" above,
 tenth through eighteenth, for full detail on each — don't re-derive any
 of this from scratch, it's all recorded.
 
-**Session ended mid-Long-term, with a concrete next step already
-scoped, not a fresh conversation to start.** Organisms-as-data was
-re-checked against everything shipped this session and found mostly
-already-solved by composition (`grid`/`card`/`icon`/`avatar`/`carousel`)
-— see that bullet below for the real finding. The one confirmed gap —
-a hero with a background image — was scoped with the site owner
-(a `background` attribute on `section`, build-time-expanded like
-`avatar`, forced light text + scrim regardless of color scheme) but
-**not yet implemented**. That's the next concrete step. Template
-selection and the unified generic MCP tool surface are still fully
-unscoped after that.
+**Organisms-as-data's one confirmed gap — a hero with a background
+image — shipped 2026-07-30** (see "Just shipped," nineteenth item).
+Template selection and the unified generic MCP tool surface are still
+fully unscoped, and are the next open items on Long-term.
 
-**Publish state: `carapace-cms` code is AHEAD of what's published.**
-1.18.0 through 1.23.0 are live on npm (site owner ran `npm publish`
-after each batch this session, confirmed via `npm view carapace-cms
-versions`) and the site repo is bumped/installed to match. **1.24.0
-(the Mid-term-clearing commit) is committed and pushed to `main` but
-NOT yet published** — check `npm view carapace-cms version` before
-assuming it's live, and don't bump the site repo's dependency past
-1.23.0 until it is.
+**Publish state: confirmed live and matching `main` as of 2026-07-30**
+(`npm view carapace-cms version` → 1.24.0). Re-check before assuming a
+later local commit is live — this note only reflects what was true at
+the time it was written.
 
 Near-term itself is still fully closed except editor-tier tuning
 (genuinely blocked on real multi-person usage, not a decision — see below).
@@ -1477,32 +1486,25 @@ direction rather than a list: **atoms** (HTML allowlist, enumerated class
 vocabularies) and **molecules** (the component registry) are done and mature.
 **Organisms, templates, and pages are where the real gap is:**
 
-- **Organisms as data — re-scoped 2026-07-30, real finding, not yet
-  built.** Checked directly (not assumed) whether this bullet's original
-  premise still held after everything shipped this session (`grid`,
-  `badge`, `avatar`, `sticky`, `icon`) — it doesn't, mostly. Composed a
-  real hero/feature-grid/testimonial-row/CTA-band from existing
-  molecules alone: 3 of 4 are already genuinely solid (`grid`+`card`+
-  `icon` for a feature grid, `avatar`+`card`+`carousel` for
-  testimonials, `stack`+`section`+button classes for a CTA band) — no
-  new primitive needed, "organisms as data" as originally conceived
-  (a whole new Designer-authored composition system) isn't the right-
-  sized answer to what's actually left. **One real, confirmed capability
-  gap: a hero with a background image (text-over-image) — `section` has
-  no background-image attribute, nothing lets a Writer layer text over
-  an image today.** Scoped with the site owner: close *only* that one
-  gap (an optional `background` attribute on `section`, riding the
-  existing image-upload/responsive-pipeline convention, same "expand at
-  build time" shape as `avatar`, plus a forced-light-text + scrim
-  treatment so it works regardless of light/dark color scheme — a photo
-  background always needs light text, not whatever the page's current
-  scheme would otherwise pick) — not the reuse-friction angle (a
-  `recipes`/worked-examples addition to `describe_components`) and not
-  a new composition mechanism. **Not yet built** — session ended before
-  implementation started; this is the next concrete, already-scoped
-  step, not a fresh scoping conversation. See `carapace-spec.md` §2 (the
-  "rides an existing primitive"/"decompose before you build" rules) and
-  this file's own Near-term handoff note before starting.
+- **Organisms as data — re-scoped 2026-07-30, closed.** Checked directly
+  (not assumed) whether this bullet's original premise still held after
+  everything shipped this session (`grid`, `badge`, `avatar`, `sticky`,
+  `icon`) — it didn't, mostly. Composed a real hero/feature-grid/
+  testimonial-row/CTA-band from existing molecules alone: 3 of 4 were
+  already genuinely solid (`grid`+`card`+`icon` for a feature grid,
+  `avatar`+`card`+`carousel` for testimonials, `stack`+`section`+button
+  classes for a CTA band) — no new primitive needed, "organisms as data"
+  as originally conceived (a whole new Designer-authored composition
+  system) wasn't the right-sized answer to what was actually left. The
+  one real, confirmed capability gap — a hero with a background image
+  (text-over-image) — **shipped 2026-07-30** (see "Just shipped,"
+  nineteenth item): an optional `background` attribute on `section`,
+  riding the existing image-upload/responsive-pipeline convention, same
+  "expand at build time" shape as `avatar`, plus a forced-light-text +
+  scrim treatment so it works regardless of light/dark color scheme.
+  Deliberately not the reuse-friction angle (a `recipes`/worked-examples
+  addition to `describe_components`) and not a new composition
+  mechanism — nothing further planned here.
 - **Template selection as content, not code.** Let an entry declare *which*
   template renders it, instead of template being fully fixed per collection.
   Smaller than it sounds — the template functions are already generic/pure; the

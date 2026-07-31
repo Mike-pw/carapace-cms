@@ -648,6 +648,53 @@ section[width='full-bleed'] {
   margin-right: calc(50% - 50vw);
 }
 
+/* section background (2026-07-30) — site/section-background.ts expands
+   `background` into this exact structure: a real <img> (riding the
+   normal responsive <picture> pipeline), a scrim, and a content wrapper
+   holding the section's original children, all stacked via absolute
+   positioning over a `position: relative` section. Text color/scrim
+   opacity are fixed values, deliberately NOT sourced from
+   --color-text/--color-bg the way everything else on this site is — a
+   photo background always needs light text and a dark scrim to stay
+   legible, regardless of which color scheme the rest of the page is
+   currently in (the one deliberate exception to this file's own
+   token-sourced-colors convention). */
+.section-has-background {
+  position: relative;
+  overflow: hidden;
+  color: #fff;
+  padding: var(--gap-lg);
+}
+
+.section-background-image {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+}
+
+.section-background-image img,
+.section-background-image picture {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.section-background-scrim {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: rgba(0, 0, 0, 0.45);
+}
+
+.section-background-content {
+  position: relative;
+}
+
+.section-has-background a {
+  color: #fff;
+}
+
 /* reveal — fade/slide-on-scroll (lib/sanitize.ts, site/public/reveal.js).
    [reveal] alone is the pre-animation state (hidden/offset); reveal.js
    adds .in-view via in-view.js's generic inView() primitive once the

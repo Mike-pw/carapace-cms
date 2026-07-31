@@ -265,6 +265,11 @@ export const ALLOWED_ATTR = [
   // overlay (2026-07-30) — toggle's modal/lightbox rendering mode, see
   // its own allowedAttributesMap entry for the full reasoning.
   'overlay',
+  // background (2026-07-30) — section's optional hero background image,
+  // real content (a filename, same "validated via allowedSchemesApplied
+  // ToAttributes below, not an enumeration" posture as src/href), see
+  // site/section-background.ts for the build-time expansion.
+  'background',
 ] as const;
 
 // category/filter-value's own grammar — same short, lowercase,
@@ -684,7 +689,12 @@ const allowedAttributes: Record<string, AllowedAttribute[]> = {
   wrap: ['gap', 'reveal', 'id', 'hidden', 'filter'],
   carousel: ['gap'],
   column: ['width', 'reveal', 'id', 'hidden', 'span'],
-  section: ['width', 'reveal', 'id', 'hidden', 'sticky'],
+  // background (2026-07-30) — an optional hero background image,
+  // riding the exact "expand into a real <img> at build time" shape
+  // avatar's own src does (site/section-background.ts); no presence
+  // requirement paired with it (unlike avatar's src+alt), since a
+  // section is already meaningful with no background at all.
+  section: ['width', 'reveal', 'id', 'hidden', 'sticky', 'background'],
   // grid (2026-07-30) — columns is its own track-count/auto-fit choice;
   // otherwise the same id/hidden/reveal/filter set every general
   // container gets, same reasoning as stack/wrap above (filter marks it
@@ -840,7 +850,7 @@ const SANITIZE_OPTIONS: IOptions = {
   // custom ALLOWED_URI_REGEXP, expressed as this library's own
   // purpose-built option instead of a hand-rolled regex.
   allowedSchemes: ['http', 'https'],
-  allowedSchemesAppliedToAttributes: ['href', 'src'],
+  allowedSchemesAppliedToAttributes: ['href', 'src', 'background'],
   allowProtocolRelative: false,
   // sanitize-html's own default `nonBooleanAttributes` list (a real,
   // library-internal detail — verified by reading its source, not

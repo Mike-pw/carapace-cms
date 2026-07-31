@@ -278,9 +278,21 @@ export function describeComponents(): Record<string, ComponentDescription> {
     section: {
       tag: 'section',
       description:
-        'A width preset for breaking a block out of (or matching) the page\'s normal reading column — standard matches the surrounding body copy, wide matches the docs 3-column layout\'s outer width, full-bleed breaks all the way to the viewport edge (e.g. for a hero image).',
-      attributes: [{ name: 'width', required: true, description: `One of: ${ALLOWED_SECTION_WIDTHS.join(', ')}.` }, REVEAL_ATTR, ID_ATTR, HIDDEN_ATTR, STICKY_ATTR],
-      example: '<section width="full-bleed" reveal="fade"><img src="hero.jpg" alt="A wide hero image"></section>',
+        'A width preset for breaking a block out of (or matching) the page\'s normal reading column — standard matches the surrounding body copy, wide matches the docs 3-column layout\'s outer width, full-bleed breaks all the way to the viewport edge. With background set, this becomes a text-over-image hero: the section\'s own content (headline, subtext, buttons) is layered over the image with a scrim behind it for legibility, and the text is always forced light — regardless of the page\'s own light/dark color scheme, since a photo background needs light text either way.',
+      attributes: [
+        { name: 'width', required: true, description: `One of: ${ALLOWED_SECTION_WIDTHS.join(', ')}.` },
+        {
+          name: 'background',
+          required: false,
+          description:
+            'Filename of an image already attached to this entry via upload_image/add_image, same as an ordinary content <img>. Turns this section into a text-over-image hero (see description) — expands into a real <img> at build time (site/section-background.ts), riding the exact same responsive <picture> pipeline every ordinary content image already gets. Omit for a plain section with no background.',
+        },
+        REVEAL_ATTR,
+        ID_ATTR,
+        HIDDEN_ATTR,
+        STICKY_ATTR,
+      ],
+      example: '<section width="full-bleed" background="hero.jpg"><h1>Ship content without a developer</h1><p>Carapace lets writers publish directly.</p></section>',
     },
     counter: {
       tag: 'counter',

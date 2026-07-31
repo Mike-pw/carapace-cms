@@ -238,6 +238,27 @@ describe('sanitizeHtml — sticky (stack/section only)', () => {
   });
 });
 
+describe('sanitizeHtml — section background', () => {
+  it('keeps background on section', () => {
+    assert.equal(
+      sanitizeHtml('<section width="full-bleed" background="hero.jpg"><h1>a</h1></section>'),
+      '<section width="full-bleed" background="hero.jpg"><h1>a</h1></section>',
+    );
+  });
+
+  it('strips background on stack/wrap/card/column — not a valid attribute there', () => {
+    assert.equal(sanitizeHtml('<stack background="hero.jpg"><p>a</p></stack>'), '<stack><p>a</p></stack>');
+    assert.equal(sanitizeHtml('<card background="hero.jpg">a</card>'), '<card>a</card>');
+  });
+
+  it('strips an unsafe background scheme, keeping the element', () => {
+    assert.equal(
+      sanitizeHtml('<section width="standard" background="javascript:alert(1)"><p>a</p></section>'),
+      '<section width="standard"><p>a</p></section>',
+    );
+  });
+});
+
 describe('sanitizeHtml — caption', () => {
   it('keeps a real table caption', () => {
     const html = '<table><caption>Pricing tiers</caption><tr><td>a</td></tr></table>';
