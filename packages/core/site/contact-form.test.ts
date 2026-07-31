@@ -32,6 +32,35 @@ describe('processContactForm', () => {
     assert.match(result, new RegExp(`name="access_key" value="${ACCESS_KEY}"`));
   });
 
+  it('uses a per-instance access-key attribute instead of the sitewide default when present', () => {
+    const html = '<contact-form access-key="per-form-key"><form-field type="email" name="email" required>Your email</form-field></contact-form>';
+    const result = processContactForm(html, ACCESS_KEY);
+    assert.match(result, /name="access_key" value="per-form-key"/);
+    assert.doesNotMatch(result, new RegExp(`value="${ACCESS_KEY}"`));
+  });
+
+  it('falls back to the sitewide default when access-key is not set on this instance', () => {
+    const html = '<contact-form><form-field type="email" name="email" required>Your email</form-field></contact-form>';
+    const result = processContactForm(html, ACCESS_KEY);
+    assert.match(result, new RegExp(`name="access_key" value="${ACCESS_KEY}"`));
+  });
+
+  it('transforms the form using a per-instance access-key even when no sitewide default is configured', () => {
+    const html = '<contact-form access-key="per-form-key"><form-field type="email" name="email" required>Your email</form-field></contact-form>';
+    const result = processContactForm(html, undefined);
+    assert.doesNotMatch(result, /<contact-form/);
+    assert.match(result, /name="access_key" value="per-form-key"/);
+  });
+
+  it('handles multiple contact-forms with independent access-key overrides on the same page', () => {
+    const html =
+      '<contact-form access-key="sales-key"><form-field type="email" name="email">Email</form-field></contact-form>' +
+      '<contact-form access-key="support-key"><form-field type="email" name="email">Email</form-field></contact-form>';
+    const result = processContactForm(html, ACCESS_KEY);
+    assert.match(result, /name="access_key" value="sales-key"/);
+    assert.match(result, /name="access_key" value="support-key"/);
+  });
+
   it('always includes an unconditional honeypot field, with no author-facing attribute for it', () => {
     const html = '<contact-form><form-field type="text" name="name" required>Your name</form-field></contact-form>';
     const result = processContactForm(html, ACCESS_KEY);

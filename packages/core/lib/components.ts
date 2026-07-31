@@ -16,6 +16,8 @@ import {
   ALLOWED_ICON_SIZES,
   ALLOWED_GRID_COLUMNS,
   ALLOWED_SPAN_VALUES,
+  ALLOWED_BADGE_CLASSES,
+  ALLOWED_STICKY_VALUES,
 } from './sanitize.ts';
 
 /** Shared by toggle/select-option — the same target/remember grammar, described once. */
@@ -35,6 +37,13 @@ const SPAN_ATTR = {
   name: 'span',
   required: false,
   description: `One of: ${ALLOWED_SPAN_VALUES.join(', ')}. Meaningful only as a direct child of grid — how many of its columns this child occupies (e.g. one wide featured card in an otherwise even-width row). Ignored (and harmless) anywhere else, same "fails cleanly, not silently corrupted" contract as column's own width attribute outside a row stack.`,
+};
+
+/** Shared by stack/section — pins the element to the viewport edge while surrounding content scrolls past. */
+const STICKY_ATTR = {
+  name: 'sticky',
+  required: false,
+  description: `One of: ${ALLOWED_STICKY_VALUES.join(', ')}. Pins this element to the named viewport edge while the rest of the page scrolls past it — a persistent header (stack), or a mobile CTA bar/hero block (section). Omit for normal in-flow positioning.`,
 };
 
 /** Shared across stack/wrap/card/column/section's own attribute lists below — see reveal.js's own module comment for the mechanism. */
@@ -210,6 +219,7 @@ export function describeComponents(): Record<string, ComponentDescription> {
         ID_ATTR,
         HIDDEN_ATTR,
         FILTER_ATTR,
+        STICKY_ATTR,
       ],
       example: '<stack direction="row" gap="lg" reveal="fade"><p>One</p><p>Two</p></stack>',
     },
@@ -269,7 +279,7 @@ export function describeComponents(): Record<string, ComponentDescription> {
       tag: 'section',
       description:
         'A width preset for breaking a block out of (or matching) the page\'s normal reading column — standard matches the surrounding body copy, wide matches the docs 3-column layout\'s outer width, full-bleed breaks all the way to the viewport edge (e.g. for a hero image).',
-      attributes: [{ name: 'width', required: true, description: `One of: ${ALLOWED_SECTION_WIDTHS.join(', ')}.` }, REVEAL_ATTR, ID_ATTR, HIDDEN_ATTR],
+      attributes: [{ name: 'width', required: true, description: `One of: ${ALLOWED_SECTION_WIDTHS.join(', ')}.` }, REVEAL_ATTR, ID_ATTR, HIDDEN_ATTR, STICKY_ATTR],
       example: '<section width="full-bleed" reveal="fade"><img src="hero.jpg" alt="A wide hero image"></section>',
     },
     counter: {
@@ -305,6 +315,11 @@ export function describeComponents(): Record<string, ComponentDescription> {
         { name: 'scroll', required: false, description: 'Boolean attribute (presence = true). Clicking smooth-scrolls target into view, or to the page top when target is omitted — a real, composable "back to top" or "jump to section" control, e.g. <toggle scroll>Back to top</toggle>.' },
         { name: 'next', required: false, description: 'Boolean attribute (presence = true). Clicking advances target (must be a select-group) to the next option, wrapping around at the end — a carousel/slideshow "next" button.' },
         { name: 'previous', required: false, description: 'Boolean attribute (presence = true). Clicking moves target (must be a select-group) to the previous option, wrapping around at the start — a carousel/slideshow "previous" button.' },
+        {
+          name: 'overlay',
+          required: false,
+          description: 'Boolean attribute (presence = true). Meaningful only with target set: renders it as a centered modal with a backdrop instead of an inline show/hide — a demo-video modal, a signup lightbox. Closes on Escape or a backdrop click, and returns focus to this toggle when it does. Ignored (and harmless) without a target.',
+        },
       ],
       example:
         '<select-group id="hero-slides" remember="hero-slide"><select-option open>Slide 1</select-option><select-option>Slide 2</select-option></select-group><toggle target="#hero-slides" previous>Prev</toggle><toggle target="#hero-slides" next>Next</toggle>',
@@ -363,8 +378,14 @@ export function describeComponents(): Record<string, ComponentDescription> {
     'contact-form': {
       tag: 'contact-form',
       description:
-        'A real, working contact form — wrap form-field children in this. Submits to Web3Forms (a vetted external service; the site singleton\'s web3formsAccessKey must be set via edit_site first, or the form is dropped at build time). The baseline form works via a real POST even before its enhancement script has run (Web3Forms\' own thank-you page); that script then upgrades it to an inline success/error message with no page navigation. A honeypot spam field is always added automatically — no attribute for it. An optional site-wide Turnstile challenge (site singleton\'s turnstileSiteKey, requires a paid Web3Forms plan) adds real bot-verification on top. More than one contact-form per page is fine.',
-      attributes: [],
+        'A real, working contact form — wrap form-field children in this. Submits to Web3Forms (a vetted external service; the site singleton\'s web3formsAccessKey must be set via edit_site first, or a per-instance access-key given directly, or the form is dropped at build time). The baseline form works via a real POST even before its enhancement script has run (Web3Forms\' own thank-you page); that script then upgrades it to an inline success/error message with no page navigation. A honeypot spam field is always added automatically — no attribute for it. An optional site-wide Turnstile challenge (site singleton\'s turnstileSiteKey, requires a paid Web3Forms plan) adds real bot-verification on top. More than one contact-form per page is fine.',
+      attributes: [
+        {
+          name: 'access-key',
+          required: false,
+          description: 'Overrides the sitewide web3formsAccessKey default for this one form — real content (a real Web3Forms access key), not a style choice. Use when different forms on the site should route to different destination inboxes (e.g. a Sales form vs. a Support form) — Web3Forms itself supports multiple keys tied to different inboxes within one account. Omit to use the sitewide default.',
+        },
+      ],
       example:
         '<contact-form><form-field type="text" name="name" required>Your name</form-field><form-field type="email" name="email" required>Your email</form-field><form-field type="select" name="topic" options="Sales, Support, General">Topic</form-field><form-field type="textarea" name="message" required>Message</form-field><form-field type="hidden" name="source" value="pricing-page"></form-field></contact-form>',
     },
@@ -384,13 +405,33 @@ export function describeComponents(): Record<string, ComponentDescription> {
     icon: {
       tag: 'icon',
       description:
-        'An inline icon from the Lucide set (~1750 icons). Write this inert, empty tag directly in post HTML — it is transformed into a real inline <svg> at build time (site/icons.ts). Call the search_icons tool with a keyword first to find a real name (e.g. search_icons("cart") or search_icons("arrow")) rather than guessing — name is validated against the real bundled set, and an unrecognized name drops the whole element. Decorative by default (paired with visible text, e.g. inside a toggle or a card); set label when the icon carries meaning on its own (e.g. a standalone icon-only link) so it gets a real accessible name.',
+        'An inline icon from the Lucide set (~1750 icons). Write this inert, empty tag directly in post HTML — it is transformed into a real inline <svg> at build time (site/icons.ts). Call the search_icons tool with a keyword first to find a real name (e.g. search_icons("cart") or search_icons("arrow")) rather than guessing — name is validated against the real bundled set, and an unrecognized name drops the whole element. Decorative by default (paired with visible text, e.g. inside a toggle or a card); set label when the icon carries meaning on its own (e.g. a standalone icon-only link) so it gets a real accessible name. A star rating needs no dedicated component — compose it from repeated <icon name="star">/<icon name="star-half"> inside a wrap (search_icons("star") for every real variant, don\'t assume names beyond these two).',
       attributes: [
         { name: 'name', required: true, description: 'A real Lucide icon name, e.g. "arrow-right" or "shopping-cart" — found via the search_icons tool, not guessed or hardcoded.' },
         { name: 'size', required: false, description: `One of: ${ALLOWED_ICON_SIZES.join(', ')}. Defaults to md.` },
         { name: 'label', required: false, description: 'Non-empty text — gives the icon a real accessible name (role="img" aria-label) for a standalone/meaningful icon. Omit when the icon is purely decorative next to its own visible text label (the common case) — it renders aria-hidden instead.' },
       ],
       example: '<toggle share><icon name="share-2"></icon> Share</toggle>',
+    },
+    badge: {
+      tag: 'badge',
+      description:
+        'A small labeled inline chip — status indicators, plan labels, "New"/"Beta" tags. Text content is the label. class is optional (an enumerated color variant, same four-state palette as callout — info/warning/danger/success, sharing its exact color tokens); omit for a plain neutral badge.',
+      attributes: [
+        { name: 'class', required: false, description: `One of: ${ALLOWED_BADGE_CLASSES.join(', ')}. Omit for a plain neutral badge.` },
+      ],
+      example: '<badge class="badge-success">Active</badge>',
+    },
+    avatar: {
+      tag: 'avatar',
+      description:
+        'A consistently circular, sized image — testimonials, team pages, author bios. Write this inert, empty tag directly in post HTML; it expands into a real <img> at build time (site/avatar.ts), riding the exact same responsive <picture> pipeline every ordinary content image already gets — not a second image mechanism.',
+      attributes: [
+        { name: 'src', required: true, description: 'Filename of an image already attached to this entry via add_image_url/add_image_data, same as an ordinary content <img>.' },
+        { name: 'alt', required: true, description: 'Real alt text — same accessibility requirement as any other image, never omitted or decorative-empty.' },
+        { name: 'size', required: false, description: `One of: ${ALLOWED_ICON_SIZES.join(', ')}. Defaults to md.` },
+      ],
+      example: '<avatar src="jane.jpg" alt="Jane Doe, Head of Support" size="lg">',
     },
     'filter-search': {
       tag: 'filter-search',

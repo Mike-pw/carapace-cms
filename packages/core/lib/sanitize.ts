@@ -38,6 +38,11 @@ export const ALLOWED_TAGS = [
   'p', 'h1', 'h2', 'h3', 'h4', 'strong', 'em', 'a',
   'ul', 'ol', 'li', 'blockquote', 'code', 'pre', 'img',
   'table', 'thead', 'tbody', 'tr', 'th', 'td',
+  // caption (2026-07-30) — the semantically correct way to title a
+  // table: a screen reader announces it as programmatically tied to
+  // that table, unlike a preceding, disconnected <p>. Same "standard
+  // HTML, no attributes of its own" posture as figure/figcaption below.
+  'caption',
   // Standard HTML, not invented tags (unlike the layout primitives below)
   // — an author already knows what these mean, so unlike stack/wrap/
   // etc. they get no describeComponents() entry, just this allowlist
@@ -193,6 +198,20 @@ export const ALLOWED_TAGS = [
   // interactive element" shape as toggle/counter (pure runtime JS, no
   // build-time transform, no Preview Worker gap).
   'filter-search',
+  // badge (2026-07-30) — see ALLOWED_BADGE_CLASSES above for the full
+  // reasoning. No build-time transform (unlike avatar below): the tag
+  // itself, styled by class, IS the real output, same as stack/wrap/card.
+  'badge',
+  // avatar (2026-07-30) — a consistent circular image treatment
+  // (testimonials, team pages, author bios), riding the exact same
+  // responsive <picture> pipeline every ordinary content <img> already
+  // gets rather than a second image mechanism: site/avatar.ts expands
+  // this into a real <img> (wrapped in an identifying div, since
+  // processPostImages replaces an <img> with a whole new <picture>
+  // element rather than editing it in place) *before* processPostImages
+  // runs, same "expand first, let the real pipeline take over" shape as
+  // image-compare.ts.
+  'avatar',
 ] as const;
 
 export const ALLOWED_ATTR = [
@@ -237,6 +256,15 @@ export const ALLOWED_ATTR = [
   // an existing primitive" shape as every other style/layout choice in
   // this file, not raw grid-template/grid-column syntax.
   'columns', 'span',
+  // sticky (2026-07-30) — see ALLOWED_STICKY_VALUES above.
+  'sticky',
+  // access-key (2026-07-30) — contact-form's optional per-instance
+  // Web3Forms key override, real content (a real key value, validated
+  // as non-empty, not an enumeration) same as target/remember.
+  'access-key',
+  // overlay (2026-07-30) — toggle's modal/lightbox rendering mode, see
+  // its own allowedAttributesMap entry for the full reasoning.
+  'overlay',
 ] as const;
 
 // category/filter-value's own grammar — same short, lowercase,
@@ -319,6 +347,14 @@ export const ALLOWED_COLUMN_WIDTHS = [
 // edge). Backed by the existing --content-width/--wide-content-width
 // custom properties, not new tokens of their own.
 export const ALLOWED_SECTION_WIDTHS = ['standard', 'wide', 'full-bleed'] as const;
+
+// sticky (2026-07-30) — pins a stack/section to the viewport edge while
+// its surrounding content scrolls past (a persistent header, a mobile
+// CTA bar) — top or bottom, the only two edges that make sense for this;
+// left/right stay unsupported since nothing asked for a sticky sidebar
+// rail outside the docs layout's own already-existing, unrelated
+// mechanism (site/styles/docs.css's .docs-sidebar).
+export const ALLOWED_STICKY_VALUES = ['top', 'bottom'] as const;
 
 // grid's columns prop — a fixed track count, or 'auto-fit' (CSS Grid's
 // real value-add over stack/wrap: equal-width columns that redistribute
@@ -496,6 +532,16 @@ function isValidFilterSearch(attribs: Record<string, string>): boolean {
   return isValidTargetRef(attribs.target ?? '');
 }
 
+// avatar needs both a real src and real alt text to mean anything — same
+// "no valid partial form" shape as video-embed/image-compare. src's URL
+// scheme is already covered by allowedSchemesAppliedToAttributes below
+// (it's the literal `src` attribute name, unlike image-compare's custom
+// before-src/after-src), so unlike isValidImageCompare this doesn't need
+// its own hasSafeUrlScheme check.
+function isValidAvatar(attribs: Record<string, string>): boolean {
+  return Boolean(attribs.src) && Boolean(attribs.alt?.trim());
+}
+
 // All four attributes are required for image-compare to mean anything —
 // same "no valid partial form" shape as video-embed, so an invalid one
 // drops the whole element via exclusiveFilter below rather than clearing
@@ -570,6 +616,25 @@ export const ALLOWED_CALLOUT_CLASSES = [
   'callout-success',
 ] as const;
 
+// badge (2026-07-30) — the same enumerated-class pattern as callout
+// above, at inline scale: a small labeled chip (plan labels, status
+// indicators, "New" tags), reusing the exact same --callout-* color
+// tokens rather than inventing a second color vocabulary for what's
+// conceptually the same four-state palette (info/warning/danger/
+// success) at a different visual scale. A new dedicated tag, not a
+// class on an existing inline element — unlike callout (a real
+// blockquote, repurposed), there's no existing inline HTML element this
+// genuinely is, and this project has no generic inline wrapper (no
+// `span`) to attach a class to instead — see ALLOWED_TAGS's own comment
+// on why a fixed tag + enumerated attributes exists instead of a
+// generic class escape hatch.
+export const ALLOWED_BADGE_CLASSES = [
+  'badge-info',
+  'badge-warning',
+  'badge-danger',
+  'badge-success',
+] as const;
+
 // Third example of the same pattern: link-mode only, on <a> — no bare
 // "button" (content always picks a real variant, never an unstyled shape)
 // and no real <button> tag at all, permanently — same reasoning that
@@ -611,11 +676,15 @@ const allowedAttributes: Record<string, AllowedAttribute[]> = {
   // (filter.js scans its direct children); not on card/column/carousel/
   // section since nothing filters an already-item-shaped or already-
   // single-purpose container, only the two general list layouts.
-  stack: ['direction', 'gap', 'reveal', 'id', 'hidden', 'filter'],
+  // sticky (2026-07-30, stack/section only — see ALLOWED_STICKY_VALUES)
+  // — pins a persistent header (stack) or a hero/CTA block (section) to
+  // the viewport edge; not on wrap/card/column/grid, none of which is
+  // the "one persistent chrome element" sticky is actually for.
+  stack: ['direction', 'gap', 'reveal', 'id', 'hidden', 'filter', 'sticky'],
   wrap: ['gap', 'reveal', 'id', 'hidden', 'filter'],
   carousel: ['gap'],
   column: ['width', 'reveal', 'id', 'hidden', 'span'],
-  section: ['width', 'reveal', 'id', 'hidden'],
+  section: ['width', 'reveal', 'id', 'hidden', 'sticky'],
   // grid (2026-07-30) — columns is its own track-count/auto-fit choice;
   // otherwise the same id/hidden/reveal/filter set every general
   // container gets, same reasoning as stack/wrap above (filter marks it
@@ -659,7 +728,13 @@ const allowedAttributes: Record<string, AllowedAttribute[]> = {
   // of toggling boolean state (toggle.js's own runAdvance) — the
   // "sequential advance" half of a carousel, on top of select-group's
   // pre-existing "one-of-N-panels-visible" half.
-  toggle: ['target', 'remember', 'open', 'copy', 'share', 'print', 'scroll', 'next', 'previous'],
+  // overlay (2026-07-30) — real lightbox/modal rendering mode for
+  // toggle's own target mechanism (a demo-video modal, a signup
+  // lightbox): renders target as a centered overlay with a backdrop
+  // instead of an inline show/hide. Boolean, meaningless without a
+  // target (toggle.js only acts on it when target is also set), same
+  // "unused, not an error" posture as interval without autoplay.
+  toggle: ['target', 'remember', 'open', 'copy', 'share', 'print', 'scroll', 'next', 'previous', 'overlay'],
   // autoplay (shared with counter)/interval (2026-07-29) — an optional
   // auto-advancing slideshow, same enumerated-preset shape as counter's
   // own autoplay/speed. Meaningless without autoplay present; interval
@@ -680,8 +755,16 @@ const allowedAttributes: Record<string, AllowedAttribute[]> = {
   'select-option': ['target', 'open', 'filter-value'],
   'marquee-strip': ['speed', 'direction', 'pause-on-hover'],
   'image-compare': ['before-src', 'before-alt', 'after-src', 'after-alt'],
-  // contact-form itself carries no attributes of its own — same posture
-  // as figure/figcaption/aside, nothing to configure beyond its children.
+  // access-key (2026-07-30) — real gap found live: edit_site's
+  // web3formsAccessKey is a single sitewide value, so every contact-form
+  // on the site submitted through the same one, with no way to route
+  // e.g. a Sales form and a Support form to different destination
+  // inboxes (a real thing Web3Forms itself supports — different keys
+  // tied to different inboxes within one account). Optional,
+  // per-instance override of the sitewide default when present — same
+  // "sitewide default, per-instance override" shape seoMetadata already
+  // has over the site single's own defaults.
+  'contact-form': ['access-key'],
   'form-field': ['type', 'name', 'required', 'options', 'value'],
   icon: ['name', 'size', 'label'],
   // filter-search carries no content of its own beyond its child text
@@ -689,6 +772,16 @@ const allowedAttributes: Record<string, AllowedAttribute[]> = {
   // required (see isValidFilterSearch below): meaningless without
   // pointing at the list it filters.
   'filter-search': ['target'],
+  // badge's only attribute is class (its enumerated color variant, see
+  // allowedClasses below) — optional, same "no class = plain/neutral
+  // look" posture as card's own class.
+  badge: ['class'],
+  // avatar (2026-07-30) — src/alt are the exact same real attributes
+  // <img> already has (this expands into a real <img>, see
+  // site/avatar.ts); size is an enumerated preset, same shape as icon's
+  // own size, deliberately reusing ALLOWED_ICON_SIZES rather than a
+  // second identical sm/md/lg enum.
+  avatar: ['src', 'alt', 'size'],
 };
 
 const allowedClasses: Record<string, string[]> = {
@@ -697,6 +790,7 @@ const allowedClasses: Record<string, string[]> = {
   blockquote: [...ALLOWED_CALLOUT_CLASSES],
   a: [...ALLOWED_BUTTON_CLASSES],
   card: [...ALLOWED_CARD_CLASSES],
+  badge: [...ALLOWED_BADGE_CLASSES],
 };
 
 const ALLOWED_SCOPE_VALUES = ['col', 'row'];
@@ -737,7 +831,8 @@ const SANITIZE_OPTIONS: IOptions = {
     (frame.tag === 'image-compare' && !isValidImageCompare(frame.attribs)) ||
     (frame.tag === 'form-field' && !isValidFormField(frame.attribs)) ||
     (frame.tag === 'icon' && !isValidIcon(frame.attribs)) ||
-    (frame.tag === 'filter-search' && !isValidFilterSearch(frame.attribs)),
+    (frame.tag === 'filter-search' && !isValidFilterSearch(frame.attribs)) ||
+    (frame.tag === 'avatar' && !isValidAvatar(frame.attribs)),
   // Only http(s); relative/schemeless URLs (no "scheme:" prefix at all)
   // aren't scheme-restricted in the first place, so they pass through
   // without needing a separate allowance. Blocks javascript:, data:,
@@ -772,9 +867,13 @@ const SANITIZE_OPTIONS: IOptions = {
       tagName,
       attribs: stripInvalidPattern(
         stripInvalidValue(
-          stripInvalidValue(stripInvalidValue(attribs, 'direction', ALLOWED_STACK_DIRECTIONS), 'gap', ALLOWED_GAP_SIZES),
-          'reveal',
-          ALLOWED_REVEAL_VALUES,
+          stripInvalidValue(
+            stripInvalidValue(stripInvalidValue(attribs, 'direction', ALLOWED_STACK_DIRECTIONS), 'gap', ALLOWED_GAP_SIZES),
+            'reveal',
+            ALLOWED_REVEAL_VALUES,
+          ),
+          'sticky',
+          ALLOWED_STICKY_VALUES,
         ),
         'id',
         ELEMENT_ID_PATTERN,
@@ -812,7 +911,11 @@ const SANITIZE_OPTIONS: IOptions = {
     section: (tagName, attribs) => ({
       tagName,
       attribs: stripInvalidPattern(
-        stripInvalidValue(stripInvalidValue(attribs, 'width', ALLOWED_SECTION_WIDTHS), 'reveal', ALLOWED_REVEAL_VALUES),
+        stripInvalidValue(
+          stripInvalidValue(stripInvalidValue(attribs, 'width', ALLOWED_SECTION_WIDTHS), 'reveal', ALLOWED_REVEAL_VALUES),
+          'sticky',
+          ALLOWED_STICKY_VALUES,
+        ),
         'id',
         ELEMENT_ID_PATTERN,
       ),
@@ -854,6 +957,7 @@ const SANITIZE_OPTIONS: IOptions = {
       attribs: stripInvalidValue(stripInvalidValue(attribs, 'speed', ALLOWED_MARQUEE_SPEEDS), 'direction', ALLOWED_MARQUEE_DIRECTIONS),
     }),
     icon: (tagName, attribs) => ({ tagName, attribs: stripInvalidValue(attribs, 'size', ALLOWED_ICON_SIZES) }),
+    avatar: (tagName, attribs) => ({ tagName, attribs: stripInvalidValue(attribs, 'size', ALLOWED_ICON_SIZES) }),
   },
 };
 

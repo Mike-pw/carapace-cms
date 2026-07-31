@@ -161,20 +161,30 @@ export function assertValidHtml(html: string): void {
 /**
  * Real friction found live (2026-07-30 field feedback): site/contact-form.ts
  * leaves a `<contact-form>` completely untransformed (an inert, invisible
- * custom element) when no `site.web3formsAccessKey` is configured — a
- * deliberate, correct build-time decision (never emit a form that can't
- * submit anywhere), but with no signal to whoever authored the entry that
- * it's missing; they'd only discover it by checking the live page. Same
- * "warn, don't block" posture as lib/style-lint.ts, surfaced the same
- * way (create_entry/edit_entry's own `warnings` field). A plain string
- * check, not real HTML parsing (unlike site/contact-form.ts's own jsdom-
- * based transform) — this has to stay import-safe for the Worker-bundled
- * remote MCP server, which jsdom is not.
+ * custom element) when no access key — sitewide or per-instance — is
+ * available — a deliberate, correct build-time decision (never emit a
+ * form that can't submit anywhere), but with no signal to whoever
+ * authored the entry that it's missing; they'd only discover it by
+ * checking the live page. Same "warn, don't block" posture as
+ * lib/style-lint.ts, surfaced the same way (create_entry/edit_entry's
+ * own `warnings` field). A plain string check, not real HTML parsing
+ * (unlike site/contact-form.ts's own jsdom-based transform) — this has
+ * to stay import-safe for the Worker-bundled remote MCP server, which
+ * jsdom is not. Doesn't warn when a per-instance `access-key="..."`
+ * attribute is present (site/contact-form.ts's own override, 2026-07-30)
+ * even without a sitewide default — a plain substring check is
+ * deliberately loose here (matches any contact-form's access-key
+ * anywhere in the entry, not scoped to which specific tag it's on): a
+ * false-negative (skip a warning that should've fired) costs nothing
+ * more than the same live-page check this function exists to save, and
+ * multi-form entries needing a per-form check are a real but much
+ * narrower case than the common single-form one this covers today.
  */
 export function checkContactFormAccessKey(html: string, accessKey: string | undefined): string[] {
-  if (html.includes('<contact-form') && !accessKey?.trim()) {
+  const hasInstanceKey = /\baccess-key\s*=\s*["'][^"']+["']/.test(html);
+  if (html.includes('<contact-form') && !accessKey?.trim() && !hasInstanceKey) {
     return [
-      'This entry has a <contact-form>, but no Web3Forms access key is configured (site.web3formsAccessKey, via edit_site) — it will render as nothing on the live site until one is set.',
+      'This entry has a <contact-form>, but no Web3Forms access key is configured (site.web3formsAccessKey via edit_site, or a per-form access-key attribute) — it will render as nothing on the live site until one is set.',
     ];
   }
   return [];

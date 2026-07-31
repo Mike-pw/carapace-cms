@@ -24,6 +24,7 @@ import { addHeadingIdsAndBuildToc } from './toc.ts';
 import { processPostImages } from './images.ts';
 import { processVideoEmbeds, extractVideoEmbeds } from './embeds.ts';
 import { processImageCompare } from './image-compare.ts';
+import { processAvatar } from './avatar.ts';
 import { processContactForm } from './contact-form.ts';
 import { processIcons } from './icons.ts';
 import { pullImageCache, pushImageCache, pruneImageCache } from './image-cache-remote.ts';
@@ -308,7 +309,7 @@ export async function build(): Promise<void> {
       const distUrlPrefix = `/${urlPrefix}/${postPath}`;
       const canonicalUrl = `${SITE_URL}${distUrlPrefix}/`;
 
-      const processed = await processPostImages(processImageCompare(post.html), {
+      const processed = await processPostImages(processAvatar(processImageCompare(post.html)), {
         collection: urlPrefix,
         slug: post.slug,
         distDir,
@@ -392,7 +393,7 @@ export async function build(): Promise<void> {
     const distUrlPrefix = `/docs/${docPath}`;
     const canonicalUrl = `${SITE_URL}${distUrlPrefix}/`;
 
-    const processed = await processPostImages(processImageCompare(doc.html), {
+    const processed = await processPostImages(processAvatar(processImageCompare(doc.html)), {
       collection: 'docs',
       slug: doc.slug,
       distDir,

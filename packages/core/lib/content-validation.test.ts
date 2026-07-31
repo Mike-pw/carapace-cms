@@ -178,6 +178,11 @@ describe('checkContactFormAccessKey', () => {
   it('does not warn when the entry has no contact-form at all', () => {
     assert.deepEqual(checkContactFormAccessKey('<p>no form here</p>', undefined), []);
   });
+
+  it('does not warn when a per-instance access-key attribute is present, even with no sitewide default', () => {
+    const html = '<contact-form access-key="abc-123"></contact-form>';
+    assert.deepEqual(checkContactFormAccessKey(html, undefined), []);
+  });
 });
 
 describe('assertValidSlug / assertValidMetadata — unaffected by the diff-message change', () => {

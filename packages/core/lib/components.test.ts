@@ -8,7 +8,7 @@ describe('describeComponents', () => {
     assert.deepEqual(
       Object.keys(components).sort(),
       [
-        'card', 'carousel', 'column', 'contact-form', 'counter', 'filter-search', 'form-field', 'grid', 'icon', 'image-compare', 'marquee-strip',
+        'avatar', 'badge', 'card', 'carousel', 'column', 'contact-form', 'counter', 'filter-search', 'form-field', 'grid', 'icon', 'image-compare', 'marquee-strip',
         'section', 'select-group', 'select-option', 'stack', 'toggle', 'video-embed', 'wrap',
       ],
     );
@@ -144,5 +144,27 @@ describe('describeComponents', () => {
       ['target', 'from', 'speed', 'format', 'loop', 'autoplay', 'until'],
     );
     for (const a of counter.attributes) assert.equal(a.required, false);
+  });
+
+  it('badge takes only an optional class attribute', () => {
+    const { badge } = describeComponents();
+    assert.deepEqual(badge.attributes.map((a) => a.name), ['class']);
+    assert.equal(badge.attributes[0].required, false);
+  });
+
+  it('avatar requires src/alt, and takes an optional size', () => {
+    const { avatar } = describeComponents();
+    assert.equal(avatar.attributes.find((a) => a.name === 'src')?.required, true);
+    assert.equal(avatar.attributes.find((a) => a.name === 'alt')?.required, true);
+    assert.equal(avatar.attributes.find((a) => a.name === 'size')?.required, false);
+  });
+
+  it('sticky is optional on stack and section only', () => {
+    const { stack, section, wrap, card, column, grid, carousel } = describeComponents();
+    assert.equal(stack.attributes.find((a) => a.name === 'sticky')?.required, false);
+    assert.equal(section.attributes.find((a) => a.name === 'sticky')?.required, false);
+    for (const c of [wrap, card, column, grid, carousel]) {
+      assert.equal(c.attributes.find((a) => a.name === 'sticky'), undefined);
+    }
   });
 });

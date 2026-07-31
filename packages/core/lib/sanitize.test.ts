@@ -181,6 +181,74 @@ describe('sanitizeHtml — grid + span', () => {
   });
 });
 
+describe('sanitizeHtml — badge', () => {
+  it('keeps every valid badge class', () => {
+    for (const cls of ['badge-info', 'badge-warning', 'badge-danger', 'badge-success']) {
+      const html = `<badge class="${cls}">Active</badge>`;
+      assert.equal(sanitizeHtml(html), html);
+    }
+  });
+
+  it('keeps a plain badge with no class', () => {
+    const html = '<badge>Active</badge>';
+    assert.equal(sanitizeHtml(html), html);
+  });
+
+  it('strips an invalid badge class, keeping the element', () => {
+    assert.equal(sanitizeHtml('<badge class="badge-huge">Active</badge>'), '<badge>Active</badge>');
+  });
+});
+
+describe('sanitizeHtml — avatar', () => {
+  it('keeps a valid avatar with src/alt/size', () => {
+    const html = '<avatar src="jane.jpg" alt="Jane Doe" size="lg"></avatar>';
+    assert.equal(sanitizeHtml(html), html);
+  });
+
+  it('drops the whole element when src is missing', () => {
+    assert.equal(sanitizeHtml('<avatar alt="Jane Doe"></avatar>'), '');
+  });
+
+  it('drops the whole element when alt is missing or blank', () => {
+    assert.equal(sanitizeHtml('<avatar src="jane.jpg"></avatar>'), '');
+    assert.equal(sanitizeHtml('<avatar src="jane.jpg" alt="   "></avatar>'), '');
+  });
+
+  it('strips an invalid size, keeping the element', () => {
+    assert.equal(
+      sanitizeHtml('<avatar src="jane.jpg" alt="Jane Doe" size="huge"></avatar>'),
+      '<avatar src="jane.jpg" alt="Jane Doe"></avatar>',
+    );
+  });
+});
+
+describe('sanitizeHtml — sticky (stack/section only)', () => {
+  it('keeps sticky on stack and section', () => {
+    assert.equal(sanitizeHtml('<stack sticky="top"><p>a</p></stack>'), '<stack sticky="top"><p>a</p></stack>');
+    assert.equal(sanitizeHtml('<section width="standard" sticky="bottom"><p>a</p></section>'), '<section width="standard" sticky="bottom"><p>a</p></section>');
+  });
+
+  it('strips an invalid sticky value, keeping the element', () => {
+    assert.equal(sanitizeHtml('<stack sticky="left"><p>a</p></stack>'), '<stack><p>a</p></stack>');
+  });
+
+  it('strips sticky on wrap/card/column/grid — not a valid attribute there', () => {
+    assert.equal(sanitizeHtml('<wrap sticky="top"><p>a</p></wrap>'), '<wrap><p>a</p></wrap>');
+    assert.equal(sanitizeHtml('<card sticky="top">a</card>'), '<card>a</card>');
+  });
+});
+
+describe('sanitizeHtml — caption', () => {
+  it('keeps a real table caption', () => {
+    const html = '<table><caption>Pricing tiers</caption><tr><td>a</td></tr></table>';
+    assert.equal(sanitizeHtml(html), html);
+  });
+
+  it('strips any attribute written on caption — no attribute vocabulary of its own', () => {
+    assert.equal(sanitizeHtml('<caption class="whatever">Pricing tiers</caption>'), '<caption>Pricing tiers</caption>');
+  });
+});
+
 describe('sanitizeHtml — reveal attribute (fade/slide-on-scroll)', () => {
   it('keeps every valid reveal value on stack/wrap/card/column/section', () => {
     for (const value of ['fade', 'slide-up', 'slide-down', 'slide-left', 'slide-right']) {
@@ -470,6 +538,11 @@ describe('sanitizeHtml — contact-form / form-field', () => {
       '<form-field type="select" name="topic" options="Sales, Support">Topic</form-field>' +
       '<form-field type="hidden" name="source" value="landing-page"></form-field>' +
       '</contact-form>';
+    assert.equal(sanitizeHtml(html), html);
+  });
+
+  it('keeps a valid access-key override on contact-form', () => {
+    const html = '<contact-form access-key="abc-123"><form-field type="text" name="name">Name</form-field></contact-form>';
     assert.equal(sanitizeHtml(html), html);
   });
 

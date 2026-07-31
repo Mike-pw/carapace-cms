@@ -111,6 +111,41 @@ th,
   font-weight: 600;
 }
 
+/* Table styling (2026-07-30) — previously bare browser-default styling.
+   None of this touches semantic markup or a11y: real <table>/<thead>/
+   <th scope="col"> stays real to a screen reader/crawler regardless of
+   CSS layered on top — the one thing to avoid is a div-based fake table
+   for more visual flexibility, not attempted here. display: block +
+   overflow-x here is the standard "let a wide table scroll within
+   itself, not push the whole page wider" pattern — the same
+   self-contained-overflow instinct as carousel/stack[direction='row']
+   elsewhere in this file, not a new mechanism. */
+table {
+  width: 100%;
+  max-width: 100%;
+  display: block;
+  overflow-x: auto;
+  border-collapse: collapse;
+}
+
+caption {
+  text-align: left;
+  font-size: var(--font-size-sm);
+  opacity: 0.75;
+  margin-bottom: 0.5rem;
+}
+
+thead th {
+  background: color-mix(in srgb, var(--color-text) 6%, transparent);
+  text-align: left;
+}
+
+th,
+td {
+  padding: var(--gap-sm) var(--gap-md);
+  border-bottom: var(--border-width-sm) solid color-mix(in srgb, var(--color-text) 15%, transparent);
+}
+
 /* :focus-visible (not :focus) so mouse clicks don't get a visible ring,
    only keyboard/assistive-tech navigation does — the standard modern
    pattern, not a compromise. Every interactive element in this site is a
@@ -283,6 +318,67 @@ wrap {
   flex-wrap: wrap;
 }
 
+/* sticky (2026-07-30) — a solid background is the deliberate default,
+   not an omission: a fully transparent sticky element overlapping
+   scrolling content behind it is never actually what "pin this to the
+   viewport edge" means in practice. z-index high enough to clear
+   ordinary in-flow content without needing to reach for the site's own
+   header/dropdown stacking context. */
+stack[sticky='top'],
+section[sticky='top'] {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  background: var(--color-bg);
+}
+
+stack[sticky='bottom'],
+section[sticky='bottom'] {
+  position: sticky;
+  bottom: 0;
+  z-index: 10;
+  background: var(--color-bg);
+}
+
+/* toggle overlay (2026-07-30) — site/public/toggle.js creates
+   .toggle-overlay-backdrop once and toggles .is-active on it; every
+   overlay target gets .toggle-overlay-target permanently (both hidden
+   and shown states), with [hidden] itself still the actual show/hide
+   mechanism — this only adds the fixed-centered-modal positioning on
+   top. z-index 1000 — high enough to sit above every other layered
+   element on the site (nav dropdowns, sticky headers, search results
+   all top out at 100 or less) since a real modal should cover
+   everything, not just most things. */
+.toggle-overlay-backdrop {
+  position: fixed;
+  inset: 0;
+  background: color-mix(in srgb, black 60%, transparent);
+  z-index: 1000;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--duration-fast) var(--ease-standard);
+}
+
+.toggle-overlay-backdrop.is-active {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.toggle-overlay-target {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 1001;
+  max-width: min(32rem, calc(100vw - 2rem));
+  max-height: calc(100vh - 2rem);
+  overflow-y: auto;
+  background: var(--color-bg);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-md);
+  padding: 1.5rem;
+}
+
 /* radius-md/shadow-sm (2026-07-27) replace what used to be card's own
    hardcoded 0.5rem/no-shadow — the first real CSS consumer of either
    token, so edit_tokens has something visible to change immediately. A
@@ -312,6 +408,77 @@ card.card-featured {
   border-width: var(--border-width-md);
   background: color-mix(in srgb, var(--color-accent) 6%, transparent);
   box-shadow: var(--shadow-md);
+}
+
+/* badge (2026-07-30) — the same enumerated-class pattern as callout
+   (post.css/docs.css), at inline scale, reusing the exact same
+   --callout-* color tokens rather than a second color vocabulary.
+   Plain neutral look (no class) uses --color-text at low opacity,
+   matching figcaption's own "quiet, secondary" treatment above. */
+badge {
+  display: inline-block;
+  padding: 0.15rem 0.6rem;
+  border-radius: var(--radius-full);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
+  background: color-mix(in srgb, var(--color-text) 10%, transparent);
+}
+
+badge.badge-info {
+  color: var(--callout-info);
+  background: color-mix(in srgb, var(--callout-info) 12%, transparent);
+}
+
+badge.badge-warning {
+  color: var(--callout-warning);
+  background: color-mix(in srgb, var(--callout-warning) 12%, transparent);
+}
+
+badge.badge-danger {
+  color: var(--callout-danger);
+  background: color-mix(in srgb, var(--callout-danger) 12%, transparent);
+}
+
+badge.badge-success {
+  color: var(--callout-success);
+  background: color-mix(in srgb, var(--callout-success) 12%, transparent);
+}
+
+/* avatar (2026-07-30) — site/avatar.ts expands <avatar> into this exact
+   wrapper (.avatar.avatar-<size>) around a real <img>, which
+   processPostImages then rewrites into a <picture> in place — object-fit
+   here is what keeps a non-square source image looking correctly
+   cropped-to-circle rather than squashed. Sizes match icon's own
+   sm/16 md/24 lg/32 scale conceptually but are deliberately larger in
+   px — an avatar is a recognizable face/logo, not a glyph next to text. */
+.avatar {
+  display: inline-block;
+  border-radius: var(--radius-full);
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.avatar img,
+.avatar picture {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.avatar-sm {
+  width: 2rem;
+  height: 2rem;
+}
+
+.avatar-md {
+  width: 3rem;
+  height: 3rem;
+}
+
+.avatar-lg {
+  width: 4.5rem;
+  height: 4.5rem;
 }
 
 /* Native touch scrolling, no JS — overflow-x + scroll-snap is the entire

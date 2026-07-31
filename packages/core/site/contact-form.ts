@@ -29,11 +29,15 @@ import { JSDOM } from 'jsdom';
  * of its own — every bit of client-side behavior content can reach for
  * is one of these vetted, reviewed primitives, not arbitrary script.
  *
- * accessKey comes from the `site` singleton's own web3formsAccessKey
- * (lib/site.ts), read once by site/build.ts and threaded in here — not
- * authored per-post, and not looked up by this function itself (pure,
- * no I/O, same contract as processVideoEmbeds/processImageCompare).
- * With no key configured, every `<contact-form>` on the page is left as
+ * accessKey (the sitewide default) comes from the `site` singleton's own
+ * web3formsAccessKey (lib/site.ts), read once by site/build.ts and
+ * threaded in here — not looked up by this function itself (pure, no
+ * I/O, same contract as processVideoEmbeds/processImageCompare). A
+ * `<contact-form access-key="...">` can override it per-instance
+ * (2026-07-30 — real gap: a single sitewide key meant every form on the
+ * site routed to the same inbox, with no way to send e.g. a Sales form
+ * and a Support form to different Web3Forms destinations). With no key
+ * available either way, every `<contact-form>` on the page is left as
  * its original, inert, un-transformed element (invisible — an
  * unrecognized custom element — not broken) rather than emitting a form
  * that can never submit anywhere: the same "leave it alone rather than
@@ -80,7 +84,15 @@ export function processContactForm(html: string, accessKey: string | undefined, 
 
   let formIndex = 0;
   for (const el of Array.from(document.querySelectorAll('contact-form'))) {
-    if (!accessKey?.trim()) continue;
+    // Real gap found live: web3formsAccessKey used to be a single
+    // sitewide value, so every form on the site routed to the same
+    // inbox — no way to send a Sales form and a Support form to
+    // different destinations, a real thing Web3Forms itself supports
+    // (different keys, different inboxes, one account). access-key
+    // (below) is the per-instance override; the sitewide default still
+    // applies whenever it's omitted.
+    const instanceKey = el.getAttribute('access-key')?.trim() || accessKey;
+    if (!instanceKey?.trim()) continue;
 
     const form = document.createElement('form');
     form.className = 'contact-form';
@@ -91,7 +103,7 @@ export function processContactForm(html: string, accessKey: string | undefined, 
     const accessKeyInput = document.createElement('input');
     accessKeyInput.type = 'hidden';
     accessKeyInput.name = 'access_key';
-    accessKeyInput.value = accessKey;
+    accessKeyInput.value = instanceKey;
     form.appendChild(accessKeyInput);
 
     const honeypot = document.createElement('input');

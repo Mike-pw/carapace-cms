@@ -3,8 +3,9 @@
 // `.is-active` class/aria-pressed state on click; `<toggle target="#x">`
 // also shows/hides whichever card/stack/wrap/column/section carries a
 // matching `id`. That target-linking is the whole point: a "read more"
-// expand, a mobile nav drawer, a lightbox-style overlay, a dismissible
-// banner are all this same mechanism, not separate components.
+// expand, a mobile nav drawer, a dismissible banner are all this same
+// mechanism, not separate components. `overlay` (2026-07-30, see below)
+// is the real lightbox/modal rendering mode for that same mechanism.
 //
 // copy/share/print/scroll (mutually exclusive with each other and with
 // normal state-toggling — at most one applies) reuse the same
@@ -31,10 +32,67 @@
 // `.is-active` state. `remember` (a localStorage key) overrides either
 // default with the visitor's last real choice, when one exists.
 
+// overlay (2026-07-30) — <toggle target="#x" overlay> renders target as
+// a centered modal with a backdrop instead of an inline show/hide, e.g.
+// a demo-video modal or a signup lightbox. Deliberately not a new
+// component: same proven click-to-show target mechanism, one new
+// rendering mode. One shared backdrop element (not one per toggle) —
+// the realistic case is at most one overlay open at a time; opening a
+// second one while one is already open closes the first rather than
+// stacking. Escape and a backdrop click both close it, and closing
+// returns focus to the toggle that opened it — real, if not a full
+// focus-trap (tabbing can still reach page content behind the backdrop,
+// same "proven mechanism, not a from-scratch dialog primitive" scope
+// the wishlist itself asked for).
+let openOverlay = null; // { target, trigger } | null
+let overlayBackdropEl = null;
+
+function overlayBackdrop() {
+  if (overlayBackdropEl) return overlayBackdropEl;
+  overlayBackdropEl = document.createElement('div');
+  overlayBackdropEl.className = 'toggle-overlay-backdrop';
+  overlayBackdropEl.addEventListener('click', closeOpenOverlay);
+  document.body.appendChild(overlayBackdropEl);
+  return overlayBackdropEl;
+}
+
+function closeOpenOverlay() {
+  if (!openOverlay) return;
+  const { target, trigger } = openOverlay;
+  setToggleState(trigger, target, false);
+  if (trigger.hasAttribute('remember')) {
+    localStorage.setItem(`carapace:toggle:${trigger.getAttribute('remember')}`, '0');
+  }
+  trigger.focus();
+}
+
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && openOverlay) closeOpenOverlay();
+});
+
 function setToggleState(el, target, active) {
   el.classList.toggle('is-active', active);
   el.setAttribute('aria-pressed', String(active));
   if (target) target.hidden = !active;
+
+  if (target && el.hasAttribute('overlay')) {
+    target.classList.add('toggle-overlay-target');
+    // Programmatically focusable even though it's not naturally an
+    // interactive element (same "give it a real accessible identity"
+    // instinct as <toggle> itself getting role="button"/tabIndex above)
+    // — without this, moving focus into the opened modal on open (below)
+    // would silently no-op.
+    if (target.tabIndex < 0) target.tabIndex = -1;
+    if (active) {
+      if (openOverlay && openOverlay.target !== target) closeOpenOverlay();
+      overlayBackdrop().classList.add('is-active');
+      openOverlay = { target, trigger: el };
+      target.focus();
+    } else {
+      overlayBackdrop().classList.remove('is-active');
+      if (openOverlay && openOverlay.target === target) openOverlay = null;
+    }
+  }
 }
 
 /** Briefly swaps the toggle's own label to `message`, then restores it — the same user-feedback pattern code-copy.js already established. */

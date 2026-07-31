@@ -4,6 +4,79 @@ Forward-looking only. For the "why" behind the architecture, see `carapace-spec.
 For what already happened, see `carapace-dev-blog.md`. This doc exists so a handoff
 can point here instead of re-explaining context every time — keep it short, keep it current.
 
+## Just shipped (2026-07-30, seventeenth item)
+
+**The rest of the primitives wishlist, batched together** (badge,
+avatar, table styling + caption, sticky, toggle overlay/modal,
+contact-form per-instance access-key) — the last items from the
+consolidated marketing-test handoff.
+
+- **Badge** — `<badge class="badge-info|warning|danger|success">`, the
+  same enumerated-class pattern as callout, at inline scale, reusing
+  callout's exact `--callout-*` color tokens rather than a second color
+  vocabulary. A new dedicated tag, not a class on an existing inline
+  element — this project has no generic inline wrapper (no `span`) to
+  attach a class to instead. Optional class (omit for a plain neutral
+  badge), same posture as card's own class.
+- **Avatar** — `<avatar src alt size="sm|md|lg">`, expanded at build
+  time (`site/avatar.ts`, same shape as `image-compare.ts`) into a real
+  `<img>` *before* `processPostImages` runs, so it rides the exact same
+  responsive `<picture>` pipeline every ordinary content image already
+  gets — not a second image mechanism. `src`/`alt` both required (no
+  valid partial form, same contract as video-embed/image-compare).
+- **Table styling + `caption`** — previously bare browser-default
+  styling. Header row shading, row-separator borders, cell padding, all
+  from existing tokens (so dark mode is correct for free); `table`
+  becomes `overflow-x: auto` (the same self-contained-scroll pattern
+  `carousel`/`stack[direction='row']` already use) instead of pushing
+  the page wider on a narrow viewport. `caption` added to the allowlist
+  (real HTML, no attributes of its own, same posture as
+  `figure`/`figcaption`) — a screen reader announces it as
+  programmatically tied to its table, unlike a disconnected `<p>`.
+- **Sticky** — `sticky="top"|"bottom"` on `stack`/`section` only (a
+  persistent header, a mobile CTA bar) — not on `wrap`/`card`/`column`/
+  `grid`, none of which is the "one persistent chrome element" this is
+  actually for. Solid `--color-bg` background is a deliberate default,
+  not an omission: a fully transparent sticky element overlapping
+  scrolling content is never what "pin this to the edge" actually means
+  in practice.
+- **Toggle `overlay`** — `<toggle target="#x" overlay>` renders `target`
+  as a centered modal with a backdrop instead of an inline show/hide
+  (a demo-video modal, a signup lightbox). Same proven click-to-show
+  mechanism, new rendering mode — not a new component. One shared
+  backdrop (not one per toggle; opening a second overlay while one's
+  open closes the first rather than stacking), closes on Escape or a
+  backdrop click, moves focus into the modal on open and back to the
+  trigger on close. Real, if not a full focus-trap (tabbing can still
+  reach page content behind the backdrop) — the wishlist's own framing
+  ("same proven logic, new rendering mode") set that scope, not a
+  from-scratch dialog primitive.
+- **Contact-form `access-key`** — real gap found live: `web3formsAccessKey`
+  was a single sitewide value, so every form on a site routed to the
+  same inbox, with no way to send e.g. a Sales form and a Support form
+  to different destinations (a real thing Web3Forms itself supports —
+  different keys, different inboxes, one account). `access-key` is the
+  optional per-instance override; the sitewide default still applies
+  when it's omitted. `checkContactFormAccessKey`'s warning updated to
+  recognize it too, so a form with only a per-instance key correctly
+  doesn't warn about a missing sitewide one.
+- **Confirmed, zero code needed:** ratings need no `variant="half"` —
+  `star-half` already exists as a real Lucide icon name; `icon`'s own
+  description now says so explicitly rather than leaving it implicit.
+
+Every item verified live, not just unit-tested where JS/CSS interaction
+was involved (this project has no browser-behavior test infrastructure —
+same standing practice as the fourteenth item's CSS bugs): a real
+compiled build, real tokens injected, in an actual browser. Badges/
+avatars/table confirmed visually; sticky confirmed by scrolling 800px
+and checking the header stayed pinned; the overlay modal confirmed
+end-to-end — opens centered with a backdrop, moves focus in, Escape
+closes it and returns focus to the trigger, a backdrop click does the
+same, the trigger's own `is-active`/`aria-pressed` state resets
+correctly either way.
+
+Typechecked/tested (718 tests, 26 new).
+
 ## Just shipped (2026-07-30, sixteenth item)
 
 **Two items from the primitives wishlist closed — one for free, one a
