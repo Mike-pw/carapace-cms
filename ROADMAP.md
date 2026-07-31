@@ -1223,23 +1223,33 @@ all pushed to `main` and typechecked/tested (280+ tests passing) as it went:
 
 ## Near-term
 
-**Handoff note, 2026-07-29 session (three items now) — read this first.**
-Both Mid-term items scoped 2026-07-29 are built: nested/hierarchical
-output paths ("Previously shipped, eighth item" above) and nav
-dropdown/grouping ("Previously shipped, ninth item" above, including the
-real-browser keyboard/focus verification). **Mid-term is now empty.** On
-top of those, a scoped-down v1 of the Long-term `pages` collection item
-also shipped this session ("Just shipped, tenth item" above) — picked up
-directly since Mid-term had nothing left queued; next session should pull
-another item from Long-term or open a new scoping conversation with the
-site owner.
+**Handoff note, 2026-07-30 session (read this first) — supersedes every
+earlier handoff note in this section.** A single long session took the
+roadmap from "Mid-term just cleared" all the way through the site's
+*first real marketing test* (an MCP agent building actual content
+against the live site) and back: `pages` v1 + dynamic page-shaped
+collections, SEO/structured-data additions (`VideoObject`, image
+sitemap entries), a real production incident (every interactive
+primitive silently non-functional + mobile layout overflow — both pure
+CSS, both fixed and verified live), a consolidated bug/wishlist handoff
+from that marketing session (boolean-attribute sanitizer confusion,
+contact-form warnings, soft-delete/URL-prefix discoverability, a real
+`<grid>` primitive, and badge/avatar/table-styling/sticky/toggle-overlay/
+contact-form-access-key) — see the "Just shipped" items above,
+tenth through seventeenth, for the full detail on each. **Mid-term is
+down to just the tool-surface consolidation candidates below** (two
+concrete, low-risk merges — `add_image_url`/`add_image_data`,
+`publish_content`/`submit_for_review` — genuinely optional polish, not
+scoped/decided yet). Nothing is currently blocking; next session should
+either wait on the next round of real marketing-test feedback (the
+active signal right now) or pick a Long-term item.
 
-**Publish state: published.** The site owner ran `npm publish` from
-`packages/core` directly (2026-07-30) — 1.18.0 (nested output paths + nav
-dropdown/grouping) and 1.19.0 (the `pages` collection v1) are both live on
-the npm registry now, confirmed via `npm view carapace-cms versions`. The
-site repo's own `package.json`/lockfile have been bumped to `^1.19.0` and
-`npm install`ed to match, typecheck confirmed clean there too.
+**Publish state: published, current through 1.23.0.** The site owner
+ran `npm publish` from `packages/core` directly after each batch this
+session — 1.18.0 through 1.23.0 are all live on the npm registry
+(confirmed via `npm view carapace-cms versions`). The site repo's own
+`package.json`/lockfile are bumped to `^1.23.0` and `npm install`ed to
+match, typecheck confirmed clean there too.
 
 Near-term itself is still fully closed except editor-tier tuning
 (genuinely blocked on real multi-person usage, not a decision — see below).
