@@ -140,10 +140,10 @@ export const toolDefs: ToolDef[] = [
       tags: z.array(z.string()).optional(),
       collection: z.string().optional(),
       excerpt: z.string().optional().describe('Short-form summary distinct from the full body — shown on index/listing pages.'),
-      featuredImage: z.string().optional().describe('Filename of an image already attached to this entry via add_image_url/add_image_data — the representative thumbnail for index pages and OG image generation.'),
+      featuredImage: z.string().optional().describe('Filename of an image already attached to this entry via upload_image — the representative thumbnail for index pages and OG image generation.'),
       seoMetadata: z.object({
         description: z.string().optional().describe('Meta description / JSON-LD description override. Falls back to excerpt, then the sitewide default.'),
-        ogImage: z.string().optional().describe('Filename of an image already attached via add_image_url/add_image_data, used as the OG/social preview image instead of the generated title card.'),
+        ogImage: z.string().optional().describe('Filename of an image already attached via upload_image, used as the OG/social preview image instead of the generated title card.'),
         canonical: z.string().optional().describe('Canonical URL override, for entries republished or mirrored elsewhere. Defaults to this entry\'s own URL.'),
       }).optional().describe('Per-entry SEO overrides. Omit any field to fall back to the computed default.'),
       category: z.string().optional().describe('Blog only — which content cluster this entry belongs to (spec §10 item 11). No default; a real editorial decision, not guessed.'),
@@ -186,10 +186,10 @@ export const toolDefs: ToolDef[] = [
       tags: z.array(z.string()).optional(),
       collection: z.string().optional(),
       excerpt: z.string().optional().describe('Short-form summary distinct from the full body — shown on index/listing pages.'),
-      featuredImage: z.string().optional().describe('Filename of an image already attached to this entry via add_image_url/add_image_data — the representative thumbnail for index pages and OG image generation.'),
+      featuredImage: z.string().optional().describe('Filename of an image already attached to this entry via upload_image — the representative thumbnail for index pages and OG image generation.'),
       seoMetadata: z.object({
         description: z.string().optional().describe('Meta description / JSON-LD description override. Falls back to excerpt, then the sitewide default.'),
-        ogImage: z.string().optional().describe('Filename of an image already attached via add_image_url/add_image_data, used as the OG/social preview image instead of the generated title card.'),
+        ogImage: z.string().optional().describe('Filename of an image already attached via upload_image, used as the OG/social preview image instead of the generated title card.'),
         canonical: z.string().optional().describe('Canonical URL override, for entries republished or mirrored elsewhere. Defaults to this entry\'s own URL.'),
       }).optional().describe('Per-entry SEO overrides. Omit any field to fall back to the computed default.'),
       category: z.string().optional().describe('Blog only — which content cluster this entry belongs to (spec §10 item 11).'),
@@ -357,11 +357,11 @@ export const toolDefs: ToolDef[] = [
       siteUrl: z.string().optional().describe('https:// URL, no trailing slash.'),
       description: z.string().optional().describe('Sitewide default meta description — the fallback when an entry has no seoMetadata.description or excerpt of its own.'),
       sameAs: z.array(z.string()).optional().describe('Social profile URLs (https://), e.g. ["https://github.com/...", "https://twitter.com/..."] — surfaced in Organization structured data.'),
-      ogImage: z.string().optional().describe('Absolute https:// URL of an already-hosted image — the sitewide OG image fallback. Unlike entry-level seoMetadata.ogImage, there\'s no per-entry directory a single\'s image can attach to via add_image_url/add_image_data.'),
+      ogImage: z.string().optional().describe('Absolute https:// URL of an already-hosted image — the sitewide OG image fallback. Unlike entry-level seoMetadata.ogImage, there\'s no per-entry directory a single\'s image can attach to via upload_image.'),
       aiCrawlerAllowlist: z.array(z.string()).optional().describe('User-agent substrings allowed past the AI-crawler block in robots.txt.'),
       web3formsAccessKey: z.string().optional().describe('Web3Forms access key backing every contact-form on the site — get one free at web3forms.com. Designed to be public/baked into static output, not a secret to keep out of content.'),
       turnstileSiteKey: z.string().optional().describe('Optional Cloudflare Turnstile public site key — adds real bot-verification to every contact-form on top of the always-on honeypot. Requires a paid Web3Forms plan (Turnstile is a Web3Forms Pro feature) with turnstile chosen as the captcha provider there; the secret key is configured in the Web3Forms dashboard, never here. Omit to stay on the free honeypot-only default.'),
-      imageDescriptionApiKey: z.string().optional().describe('Optional Anthropic API key. When set, uploading an image (upload_image/add_image_url/add_image_data) auto-generates a searchable description + accessibility alt text for it (a small per-upload cost billed to this key). The description powers search_images/list_images; the alt text auto-fills any <img> you leave without alt. Unset = feature off, no calls, no cost. Unlike the Web3Forms key this is a real secret, stored in the git-tracked site config like the others.'),
+      imageDescriptionApiKey: z.string().optional().describe('Optional Anthropic API key. When set, uploading an image (upload_image/upload_image) auto-generates a searchable description + accessibility alt text for it (a small per-upload cost billed to this key). The description powers search_images/list_images; the alt text auto-fills any <img> you leave without alt. Unset = feature off, no calls, no cost. Unlike the Web3Forms key this is a real secret, stored in the git-tracked site config like the others.'),
     },
     handler: async ({ siteName, siteUrl, description, sameAs, ogImage, aiCrawlerAllowlist, web3formsAccessKey, turnstileSiteKey, imageDescriptionApiKey }, extra) => {
       try {
@@ -550,29 +550,30 @@ export const toolDefs: ToolDef[] = [
     },
   },
   {
+    // Merged from the previous publish_content/submit_for_review pair
+    // (2026-07-30, Mid-term tool-surface consolidation) — mirrors this
+    // project's own PUBLISH_MODE config-switch philosophy at the
+    // tool-surface level: `mode` overrides the env-var default per call
+    // instead of needing a second tool for the one alternate path.
+    // Confirmed safe to merge only on *this* server before doing it —
+    // the remote server's submit_for_review is NOT just an alternate
+    // mode of the same call (it opens a PR and deliberately stops there,
+    // reused later by a real merge), so it stays two tools there; see
+    // that file's own comment.
     name: 'publish_content',
     description:
-      "Publish an entry's draft — makes it live. Mode (direct git merge, or open+merge a real GitHub PR) is set by the PUBLISH_MODE env var, not per-call; either way this one call results in live content. Batch-publishing several entries? Pass revalidateNow: false on every call but the last (or call revalidate standalone once afterward) — one rebuild for N publishes, not N rebuilds.",
-    inputSchema: { slug: z.string(), collection: z.string().optional(), revalidateNow: z.boolean().optional() },
-    handler: async ({ slug, collection, revalidateNow }) => {
+      "Publish an entry's draft — makes it live. mode picks direct git merge vs. open+merge a real GitHub PR; omit it to use whatever PUBLISH_MODE defaults to server-wide. Pass mode: \"pr\" to open a PR and stop there without merging (needs MCP_PUSH_TOKEN with \"Pull requests: Write\" scope) — the old submit_for_review behavior, now this same tool. Batch-publishing several entries? Pass revalidateNow: false on every call but the last (or call revalidate standalone once afterward) — one rebuild for N publishes, not N rebuilds; revalidateNow is ignored for mode: \"pr\" (nothing goes live from opening a PR alone).",
+    inputSchema: {
+      slug: z.string(),
+      collection: z.string().optional(),
+      revalidateNow: z.boolean().optional(),
+      mode: z.enum(['direct', 'pr']).optional().describe('Overrides the server-wide PUBLISH_MODE default for this one call. "pr" opens a GitHub PR and stops there (does not merge) — the old submit_for_review behavior.'),
+    },
+    handler: async ({ slug, collection, revalidateNow, mode: modeOverride }) => {
       try {
-        const mode: PublishMode = process.env.PUBLISH_MODE === 'pr' ? 'pr' : 'direct';
+        const mode: PublishMode = modeOverride ?? (process.env.PUBLISH_MODE === 'pr' ? 'pr' : 'direct');
         const result = await withLock(() => contentOps.publish(slug, mode, collection ?? 'blog', revalidateNow ?? true));
         return ok({ published: slug, mode, ...result });
-      } catch (e) {
-        return toolError(e);
-      }
-    },
-  },
-  {
-    name: 'submit_for_review',
-    description:
-      "Open a real GitHub PR for an entry's draft and stop there — for when a human review before it goes live is actually wanted, regardless of what PUBLISH_MODE defaults to. Needs MCP_PUSH_TOKEN with \"Pull requests: Write\" scope.",
-    inputSchema: { slug: z.string(), collection: z.string().optional() },
-    handler: async ({ slug, collection }) => {
-      try {
-        const result = await withLock(() => contentOps.publish(slug, 'pr', collection ?? 'blog'));
-        return ok({ submitted: slug, ...result });
       } catch (e) {
         return toolError(e);
       }

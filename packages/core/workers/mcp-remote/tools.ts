@@ -75,16 +75,20 @@ import type { NavItem } from '../../lib/nav.ts';
  * - **upload_image (sharp-backed, dimension-aware) is omitted entirely**
  *   — sharp cannot run in a Worker under any configuration, same
  *   constraint the Preview Worker already documents for its own image
- *   handling. Two Worker-compatible substitutes exist instead:
- *   `add_image_url` (fetch server-side from a URL — no size ceiling
- *   beyond MAX_IMAGE_BYTES) and `add_image_data` (accept base64 directly
- *   in the tool call, for when a pasted chat image's bytes are already
+ *   handling. One Worker-compatible substitute exists instead:
+ *   `add_image` (either a URL, fetched server-side — no size ceiling
+ *   beyond MAX_IMAGE_BYTES — or base64 data supplied directly in the
+ *   tool call, for when a pasted chat image's bytes are already
  *   available via a code-execution/file-reading tool — real and working,
- *   confirmed 2026-07-22, just capped much smaller since this data rides
- *   inside the tool call itself). Both now strip EXIF/GPS metadata too
- *   (2026-07-26, commitImageBytes's own comment in content-ops-remote.ts)
- *   — a pure-JS, no-sharp, format-specific strip, closing what used to
- *   be a real, honestly-documented gap versus the sharp-backed local path.
+ *   confirmed 2026-07-22, just capped much smaller for the data path
+ *   since it rides inside the tool call itself. Originally two separate
+ *   tools, add_image_url/add_image_data, merged into this one 2026-07-30
+ *   — a parameter-shape change, not new logic, since both already called
+ *   the same underlying commitImageBytes helper). Strips EXIF/GPS
+ *   metadata too (2026-07-26, commitImageBytes's own comment in
+ *   content-ops-remote.ts) — a pure-JS, no-sharp, format-specific strip,
+ *   closing what used to be a real, honestly-documented gap versus the
+ *   sharp-backed local path.
  * - deployStatus isn't wired to this Worker's env yet (needs
  *   CLOUDFLARE_API_TOKEN/ACCOUNT_ID/PAGES_PROJECT added to Env — a pure
  *   fetch call, no git involved, could be added the same way revalidate
@@ -222,10 +226,10 @@ export const toolDefs: ToolDef[] = [
       tags: z.array(z.string()).optional(),
       collection: z.string().optional(),
       excerpt: z.string().optional().describe('Short-form summary distinct from the full body — shown on index/listing pages.'),
-      featuredImage: z.string().optional().describe('Filename of an image already attached to this entry via add_image_url/add_image_data — the representative thumbnail for index pages and OG image generation.'),
+      featuredImage: z.string().optional().describe('Filename of an image already attached to this entry via add_image — the representative thumbnail for index pages and OG image generation.'),
       seoMetadata: z.object({
         description: z.string().optional().describe('Meta description / JSON-LD description override. Falls back to excerpt, then the sitewide default.'),
-        ogImage: z.string().optional().describe('Filename of an image already attached via add_image_url/add_image_data, used as the OG/social preview image instead of the generated title card.'),
+        ogImage: z.string().optional().describe('Filename of an image already attached via add_image, used as the OG/social preview image instead of the generated title card.'),
         canonical: z.string().optional().describe('Canonical URL override, for entries republished or mirrored elsewhere. Defaults to this entry\'s own URL.'),
       }).optional().describe('Per-entry SEO overrides. Omit any field to fall back to the computed default.'),
       category: z.string().optional().describe('Blog only — which content cluster this entry belongs to (spec §10 item 11). No default; a real editorial decision, not guessed.'),
@@ -267,10 +271,10 @@ export const toolDefs: ToolDef[] = [
       tags: z.array(z.string()).optional(),
       collection: z.string().optional(),
       excerpt: z.string().optional().describe('Short-form summary distinct from the full body — shown on index/listing pages.'),
-      featuredImage: z.string().optional().describe('Filename of an image already attached to this entry via add_image_url/add_image_data — the representative thumbnail for index pages and OG image generation.'),
+      featuredImage: z.string().optional().describe('Filename of an image already attached to this entry via add_image — the representative thumbnail for index pages and OG image generation.'),
       seoMetadata: z.object({
         description: z.string().optional().describe('Meta description / JSON-LD description override. Falls back to excerpt, then the sitewide default.'),
-        ogImage: z.string().optional().describe('Filename of an image already attached via add_image_url/add_image_data, used as the OG/social preview image instead of the generated title card.'),
+        ogImage: z.string().optional().describe('Filename of an image already attached via add_image, used as the OG/social preview image instead of the generated title card.'),
         canonical: z.string().optional().describe('Canonical URL override, for entries republished or mirrored elsewhere. Defaults to this entry\'s own URL.'),
       }).optional().describe('Per-entry SEO overrides. Omit any field to fall back to the computed default.'),
       category: z.string().optional().describe('Blog only — which content cluster this entry belongs to (spec §10 item 11).'),
@@ -510,11 +514,11 @@ export const toolDefs: ToolDef[] = [
       siteUrl: z.string().optional().describe('https:// URL, no trailing slash.'),
       description: z.string().optional().describe('Sitewide default meta description — the fallback when an entry has no seoMetadata.description or excerpt of its own.'),
       sameAs: z.array(z.string()).optional().describe('Social profile URLs (https://), e.g. ["https://github.com/...", "https://twitter.com/..."] — surfaced in Organization structured data.'),
-      ogImage: z.string().optional().describe('Absolute https:// URL of an already-hosted image — the sitewide OG image fallback. Unlike entry-level seoMetadata.ogImage, there\'s no per-entry directory a single\'s image can attach to via add_image_url/add_image_data.'),
+      ogImage: z.string().optional().describe('Absolute https:// URL of an already-hosted image — the sitewide OG image fallback. Unlike entry-level seoMetadata.ogImage, there\'s no per-entry directory a single\'s image can attach to via add_image.'),
       aiCrawlerAllowlist: z.array(z.string()).optional().describe('User-agent substrings allowed past the AI-crawler block in robots.txt.'),
       web3formsAccessKey: z.string().optional().describe('Web3Forms access key backing every contact-form on the site — get one free at web3forms.com. Designed to be public/baked into static output, not a secret to keep out of content.'),
       turnstileSiteKey: z.string().optional().describe('Optional Cloudflare Turnstile public site key — adds real bot-verification to every contact-form on top of the always-on honeypot. Requires a paid Web3Forms plan (Turnstile is a Web3Forms Pro feature) with turnstile chosen as the captcha provider there; the secret key is configured in the Web3Forms dashboard, never here. Omit to stay on the free honeypot-only default.'),
-      imageDescriptionApiKey: z.string().optional().describe('Optional Anthropic API key. When set, uploading an image (add_image_url/add_image_data) auto-generates a searchable description + accessibility alt text for it (a small per-upload cost billed to this key). The description powers search_images/list_images; the alt text auto-fills any <img> you leave without alt. Unset = feature off, no calls, no cost. Unlike the Web3Forms key this is a real secret, stored in the git-tracked site config like the others.'),
+      imageDescriptionApiKey: z.string().optional().describe('Optional Anthropic API key. When set, uploading an image (add_image) auto-generates a searchable description + accessibility alt text for it (a small per-upload cost billed to this key). The description powers search_images/list_images; the alt text auto-fills any <img> you leave without alt. Unset = feature off, no calls, no cost. Unlike the Web3Forms key this is a real secret, stored in the git-tracked site config like the others.'),
     },
     handler: async (config, { siteName, siteUrl, description, sameAs, ogImage, aiCrawlerAllowlist, web3formsAccessKey, turnstileSiteKey, imageDescriptionApiKey }, extra) => {
       try {
@@ -631,6 +635,19 @@ export const toolDefs: ToolDef[] = [
     },
   },
   {
+    // Deliberately NOT merged into publish_content the way the local
+    // server's identical-named pair was (2026-07-30, Mid-term
+    // tool-surface consolidation) — checked directly, not assumed to
+    // match: on the local server, submit_for_review is genuinely just
+    // publish(slug, 'pr', ...), an alternate *mode* of the exact same
+    // single call. Here, this opens a PR and deliberately *stops*,
+    // reused later by a real publish_content call that merges it — a
+    // real two-phase workflow (open-and-wait-for-review vs.
+    // open-or-reuse-and-merge), not two paths to the same outcome.
+    // Collapsing that into one "mode" parameter would mean
+    // publish_content sometimes merges and sometimes doesn't depending
+    // on a flag, which is a real behavior change, not a parameter-shape
+    // one — so it stays two tools here.
     name: 'submit_for_review',
     description:
       "Open a real GitHub PR for an entry's draft and stop there — for when a human review before it goes live is actually wanted. A later publish_content call reuses this same PR rather than opening a duplicate.",
@@ -645,37 +662,33 @@ export const toolDefs: ToolDef[] = [
     },
   },
   {
-    name: 'add_image_url',
+    // Merged from the previous add_image pair
+    // (2026-07-30, Mid-term tool-surface consolidation) — a parameter-
+    // shape change, not new logic: both already called the same
+    // underlying commitImageBytes helper, differing only in how the
+    // buffer gets sourced (fetch vs. base64-decode). Exactly one of
+    // imageUrl/imageData is required; the handler picks the underlying
+    // function to call based on which was actually provided, same
+    // "explicit, not silently defaulted" posture as any other either/or
+    // input in this codebase.
+    name: 'add_image',
     description:
-      "Attach an image to an entry by URL — fetches it server-side and commits it into the entry's directory, same as a local upload. The site's existing build pipeline resizes it into responsive avif/webp/jpeg variants automatically, regardless of the source size, so this doesn't need to be pre-optimized. EXIF/GPS metadata is stripped from the committed source, same as a local upload. 10MB source size limit.",
+      "Attach an image to an entry, either by URL (fetched server-side) or from base64-encoded image data — exactly one of imageUrl/imageData required. imageUrl: fetches server-side and commits it into the entry's directory, same as a local upload, no practical size ceiling below the 10MB source limit — prefer this for anything that isn't tiny (including a typical phone photo). imageData: only for small images (icons, small screenshots, well under 1MB) — the base64 payload has to be generated as literal output text to make the tool call, not just referenced, and real testing found even a ~1MB payload (from a ~750KB photo) impractically slow to produce; use imageUrl instead (or the workers/image-upload paste page to get a URL first) for anything bigger. The site's existing build pipeline resizes either into responsive avif/webp/jpeg variants automatically. EXIF/GPS metadata is stripped from the committed source either way.",
     inputSchema: {
       slug: z.string(),
-      imageUrl: z.string().describe('URL to fetch the image from'),
+      imageUrl: z.string().optional().describe('URL to fetch the image from. Exactly one of imageUrl/imageData is required.'),
+      imageData: z.string().optional().describe('Base64-encoded image bytes, or a full data: URI — only for small images, well under 1MB. Exactly one of imageUrl/imageData is required.'),
       filename: z.string().describe('Target filename — lowercase, ending in .png, .jpg, .jpeg, or .webp'),
       collection: z.string().optional(),
     },
-    handler: async (config, { slug, imageUrl, filename, collection }, extra) => {
-      try {
-        const result = await addImageFromUrl(config, slug, imageUrl, filename, authorFrom(extra), collection ?? 'blog');
-        return ok({ attached: slug, ...result });
-      } catch (e) {
-        return toolError(e);
+    handler: async (config, { slug, imageUrl, imageData, filename, collection }, extra) => {
+      if (Boolean(imageUrl) === Boolean(imageData)) {
+        return toolError(new Error('Exactly one of imageUrl or imageData is required (not both, not neither).'));
       }
-    },
-  },
-  {
-    name: 'add_image_data',
-    description:
-      "Attach an image to an entry from base64-encoded image data (or a data: URI) — only for small images (icons, small screenshots, well under 1MB). This data has to be generated as literal output text to make the tool call, not just referenced — real testing found even a ~1MB base64 payload (from a ~750KB photo) impractically slow to produce. For anything that isn't small — including a typical phone photo — use add_image_url instead (fetch server-side from a URL, no such ceiling), or the workers/image-upload paste page to get a URL first. The 1MB hard limit exists as a backstop, not a target to aim for. EXIF/GPS metadata is stripped from the committed source, same as a local upload.",
-    inputSchema: {
-      slug: z.string(),
-      imageData: z.string().describe('Base64-encoded image bytes, or a full data: URI'),
-      filename: z.string().describe('Target filename — lowercase, ending in .png, .jpg, .jpeg, or .webp'),
-      collection: z.string().optional(),
-    },
-    handler: async (config, { slug, imageData, filename, collection }, extra) => {
       try {
-        const result = await addImageFromData(config, slug, imageData, filename, authorFrom(extra), collection ?? 'blog');
+        const result = imageUrl
+          ? await addImageFromUrl(config, slug, imageUrl, filename, authorFrom(extra), collection ?? 'blog')
+          : await addImageFromData(config, slug, imageData!, filename, authorFrom(extra), collection ?? 'blog');
         return ok({ attached: slug, ...result });
       } catch (e) {
         return toolError(e);

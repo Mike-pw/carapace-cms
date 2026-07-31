@@ -427,7 +427,7 @@ export function describeComponents(): Record<string, ComponentDescription> {
       description:
         'A consistently circular, sized image — testimonials, team pages, author bios. Write this inert, empty tag directly in post HTML; it expands into a real <img> at build time (site/avatar.ts), riding the exact same responsive <picture> pipeline every ordinary content image already gets — not a second image mechanism.',
       attributes: [
-        { name: 'src', required: true, description: 'Filename of an image already attached to this entry via add_image_url/add_image_data, same as an ordinary content <img>.' },
+        { name: 'src', required: true, description: 'Filename of an image already attached to this entry via upload_image/add_image, same as an ordinary content <img>.' },
         { name: 'alt', required: true, description: 'Real alt text — same accessibility requirement as any other image, never omitted or decorative-empty.' },
         { name: 'size', required: false, description: `One of: ${ALLOWED_ICON_SIZES.join(', ')}. Defaults to md.` },
       ],

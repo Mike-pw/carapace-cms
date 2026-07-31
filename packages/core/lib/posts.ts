@@ -16,7 +16,7 @@ export interface EntryMetadata extends BaseEntryMetadata {
   // index showed only title + date because there was nothing else to
   // show. `excerpt` is a short-form summary distinct from the full body;
   // `featuredImage` is a filename already committed into this entry's own
-  // directory (same convention add_image_url/add_image_data already use),
+  // directory (same convention upload_image/add_image already use),
   // resolved relative to it at render time — not a second image pipeline.
   excerpt?: string;
   featuredImage?: string;
@@ -26,7 +26,7 @@ export interface EntryMetadata extends BaseEntryMetadata {
   // page silently fell back to sitewide defaults or the generated title card).
   // Unvalidated pass-through, same trust-the-caller precedent as
   // featuredImage above: `ogImage` is a filename already attached via
-  // add_image_url/add_image_data, not a second image pipeline.
+  // upload_image/add_image, not a second image pipeline.
   seoMetadata?: {
     description?: string;
     ogImage?: string;

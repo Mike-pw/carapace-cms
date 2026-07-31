@@ -27,7 +27,7 @@ export interface SiteConfig {
   /**
    * Absolute URL (not a bare filename) — unlike entry.seoMetadata.ogImage,
    * there's no per-entry directory a single's image could attach to via
-   * add_image_url/add_image_data, so this points at an already-hosted
+   * upload_image/add_image, so this points at an already-hosted
    * image directly. The sitewide fallback for pages with no more specific
    * ogImageUrl of their own.
    */
@@ -64,8 +64,8 @@ export interface SiteConfig {
   /**
    * Optional Anthropic API key that turns on auto-generated image
    * descriptions + alt text at upload time (ROADMAP.md Mid-term "Image
-   * captions/descriptions", 2026-07-29). When set, add_image_url/
-   * add_image_data/upload_image call the Anthropic Messages API
+   * captions/descriptions", 2026-07-29). When set, upload_image/add_image
+   * call the Anthropic Messages API
    * (lib/describe-image.ts, plain fetch — Node and Worker both) once per
    * upload to generate a search-library `description` and accessibility
    * `altText`, stored in the entry's index.json under `images[filename]`.

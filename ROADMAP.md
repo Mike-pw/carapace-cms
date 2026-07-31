@@ -4,6 +4,57 @@ Forward-looking only. For the "why" behind the architecture, see `carapace-spec.
 For what already happened, see `carapace-dev-blog.md`. This doc exists so a handoff
 can point here instead of re-explaining context every time — keep it short, keep it current.
 
+## Just shipped (2026-07-30, eighteenth item)
+
+**Mid-term cleared — both tool-surface consolidation candidates
+resolved** (one merged, one deliberately not, after actually reading the
+code rather than assuming the two servers matched).
+
+- **`add_image_url`/`add_image_data` → `add_image` (merged, remote
+  server only — the local server never had this pair, it has its own
+  `upload_image`).** Confirmed a clean parameter-shape change, not new
+  logic: both already called the exact same `commitImageBytes` helper,
+  differing only in how the buffer gets sourced. New `add_image` takes
+  either `imageUrl` or `imageData` (exactly one required, explicit
+  either/or validation, not a silent default) and dispatches to the
+  same two underlying functions as before. Every cross-file comment
+  referencing the old pair by name updated too (`lib/components.ts`,
+  `lib/site.ts`, `lib/posts.ts`, both tool files) — `add_image` on the
+  remote server, `upload_image`/`add_image` where a comment covers both
+  servers generically.
+- **`publish_content`/`submit_for_review` — merged on the local server,
+  deliberately left as two tools on the remote server.** Checked the
+  actual behavior on both servers before assuming they matched, and
+  they don't: on the **local** server, `submit_for_review` was
+  genuinely just `publish(slug, 'pr', ...)` — an alternate *mode* of
+  the exact same single call, so `publish_content` gained an optional
+  `mode` parameter (mirrors this project's own `PUBLISH_MODE`
+  config-switch philosophy at the tool-surface level) and
+  `submit_for_review` was retired. On the **remote** server,
+  `submit_for_review` opens a PR and deliberately *stops* — a real
+  two-phase workflow (open-and-wait-for-review, then a later
+  `publish_content` call reuses that same PR to merge it), not two
+  paths to the same outcome. Collapsing that into one `mode` parameter
+  would make `publish_content` sometimes merge and sometimes not
+  depending on a flag — a real behavior change, not the "closer to a
+  parameter-shape change than new logic" the wishlist's own
+  (deliberately hedged, "could arguably") framing asked for — so it
+  stays two tools there, with a comment explaining why rather than a
+  silent asymmetry between the two servers.
+
+No README/spec staleness found or introduced: README.md never
+referenced `submit_for_review` as its own tool (only `publish_content`/
+`PUBLISH_MODE`, both still accurate); `carapace-spec.md`'s references
+are historical "done already, recorded" narrative describing what
+shipped at the time, not living documentation that needs retroactive
+edits for a later tool-surface change.
+
+No dedicated tests added — this tool-wrapper layer has no test files of
+its own anywhere in this codebase (every other tool-definition-only
+change this session followed the same pattern); the underlying
+`contentOps.publish`/`addImageFromUrl`/`addImageFromData` are unchanged
+and already covered. Typechecked; full suite still 718/718.
+
 ## Just shipped (2026-07-30, seventeenth item)
 
 **The rest of the primitives wishlist, batched together** (badge,
@@ -1379,15 +1430,18 @@ left from the "what do most marketing sites actually need" pass:
     Site owner's call: keep the 5 named pairs as-is; revisit only inside
     Long-term item 4, which already has a plan for preserving typed
     errors. Not a standalone consolidation candidate.
-  - **`add_image_url`/`add_image_data` could merge into one `add_image`**
-    accepting either a URL or base64 data as alternate parameters — both
-    already share the same underlying `commitImageBytes`-style helper, so
-    this is closer to a parameter-shape change than new logic.
-  - **`publish_content`/`submit_for_review` could arguably be one tool**
-    with a `mode` parameter, mirroring the project's own already-
-    established `PUBLISH_MODE` config-switch philosophy (one mechanism,
-    config-selected behavior, not two code paths) applied at the
-    tool-surface level too.
+  - **`add_image_url`/`add_image_data` → `add_image` — merged 2026-07-30,
+    see "Just shipped" (eighteenth item) above.** Confirmed a clean
+    parameter-shape change, exactly as anticipated here — both already
+    shared `commitImageBytes`.
+  - **`publish_content`/`submit_for_review` — merged 2026-07-30 on the
+    local server only, see "Just shipped" (eighteenth item) above.**
+    Checking the actual behavior (not assumed) found the two servers
+    genuinely differ here: the local server's `submit_for_review` truly
+    was just an alternate mode of the same call, merged as anticipated;
+    the remote server's is a real two-phase open-then-later-merge
+    workflow, not two paths to one outcome, so it deliberately stays
+    two tools there.
   - **Lower-conviction, not pushing hard:** `rollback_content`/
     `restore_entry` are conceptually similar ("undo" in two different
     senses) but genuinely distinct enough operations that merging might
