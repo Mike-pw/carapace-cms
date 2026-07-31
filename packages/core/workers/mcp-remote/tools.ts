@@ -143,7 +143,7 @@ export interface ToolDef {
  * annotation is required for TS to resolve the recursive type at all.
  * Duplicated from mcp-server/tools.ts's identical definition, same
  * existing precedent as every other schema shared between the two servers
- * (e.g. create_entry/edit_entry) rather than a new shared-schema module.
+ * (e.g. create_entry/update_entry) rather than a new shared-schema module.
  */
 const navItemSchema: z.ZodType<NavItem> = z.lazy(() =>
   z.union([
@@ -156,7 +156,7 @@ export const toolDefs: ToolDef[] = [
   {
     name: 'describe_collections',
     description:
-      "List every collection this server has (blog, docs, any user-registered ones, tokens, nav, collections, site, permissions, taxonomies) and its shape — extra metadata fields (with real current defaults) for entry-style collections, the known token names for tokens, an example items/cta shape for nav, an example shape for collections/site/permissions/taxonomies. Discover what a collection accepts before calling create_entry/edit_entry/edit_single (name: \"tokens\"/\"nav\"/\"site\"/\"taxonomies\"/\"collections\")/edit_permissions against it. Call describe_taxonomies (not this tool) for live values currently in use per taxonomy.",
+      "List every collection this server has (blog, docs, any user-registered ones, tokens, nav, collections, site, permissions, taxonomies) and its shape — extra metadata fields (with real current defaults) for entry-style collections, the known token names for tokens, an example items/cta shape for nav, an example shape for collections/site/permissions/taxonomies. Discover what a collection accepts before calling create_entry/update_entry/update_single (name: \"tokens\"/\"nav\"/\"site\"/\"taxonomies\"/\"collections\")/update_permissions against it. Call describe_taxonomies (not this tool) for live values currently in use per taxonomy.",
     handler: async (config) => {
       try {
         return ok(describeCollections((await readCollections(config)).collections));
@@ -260,7 +260,7 @@ export const toolDefs: ToolDef[] = [
     },
   },
   {
-    name: 'edit_entry',
+    name: 'update_entry',
     description: 'Update content/metadata of an existing entry (allowlist-validated), commit the change. Call describe_components first for the full HTML vocabulary — layout primitives (stack/wrap/card/carousel/column/section/grid), video-embed, and button classes — beyond plain text.',
     inputSchema: {
       slug: z.string(),
@@ -322,7 +322,7 @@ export const toolDefs: ToolDef[] = [
     // Unified generic MCP tool surface (2026-07-31, ROADMAP.md Long-term)
     // — read_tokens/read_nav/read_collections/read_site/read_taxonomies
     // merged into this one tool, name picking which. permissions is
-    // deliberately NOT folded in — see edit_single's own comment.
+    // deliberately NOT folded in — see update_single's own comment.
     name: 'read_single',
     description:
       'Read one of the site\'s config singles — "tokens" (design tokens), "nav" (top nav), "site" (global identity), "taxonomies" (the taxonomy registry), or "collections" (user-registered collections beyond blog/docs). Each returns the exact shape describe_collections documents for it (colorTokens/navShape/siteShape/taxonomiesShape/collectionsShape). permissions has its own dedicated read_permissions tool instead, not this one.',
@@ -349,17 +349,17 @@ export const toolDefs: ToolDef[] = [
     },
   },
   {
-    // permissions stays split out from read_single/edit_single: it's the
+    // permissions stays split out from read_single/update_single: it's the
     // one tool that controls every other tool's reach
     // (STYLE_TIER_ONLY_TOOLS vs. PERMISSIONS_TIER_ONLY_TOOLS below are
     // separately gated tiers — a Designer gets every other single but
     // never permissions). Folding it in here would mean granting access
     // to any one of tokens/nav/site/taxonomies/collections also grants
-    // edit_permissions, since role-gating filters by tool name before a
+    // update_permissions, since role-gating filters by tool name before a
     // handler ever runs, not by argument.
-    name: 'edit_single',
+    name: 'update_single',
     description:
-      'Change one of the site\'s config singles. Pass "name" plus the one matching data field ("tokens"/"nav"/"site"/"taxonomies"/"collections") for the fields you want to set — whichever sub-fields you omit within it keep their current stored value, same partial-update posture each of these had as its own tool. taxonomies/collections replace their full list wholesale (pass every item you want to keep, not just the one you\'re changing) — same posture they always had. Like any other collection, create_draft/publish_content/submit_for_review/discard_draft all work here too — pass slug/collection matching name, e.g. slug: "nav", collection: "nav". permissions has its own dedicated edit_permissions tool instead, not this one.',
+      'Change one of the site\'s config singles. Pass "name" plus the one matching data field ("tokens"/"nav"/"site"/"taxonomies"/"collections") for the fields you want to set — whichever sub-fields you omit within it keep their current stored value, same partial-update posture each of these had as its own tool. taxonomies/collections replace their full list wholesale (pass every item you want to keep, not just the one you\'re changing) — same posture they always had. Like any other collection, create_draft/publish_content/submit_for_review/discard_draft all work here too — pass slug/collection matching name, e.g. slug: "nav", collection: "nav". permissions has its own dedicated update_permissions tool instead, not this one.',
     inputSchema: {
       name: z.enum(['tokens', 'nav', 'site', 'taxonomies', 'collections']),
       tokens: z
@@ -422,7 +422,7 @@ export const toolDefs: ToolDef[] = [
           }),
         )
         .optional()
-        .describe('Required when name is "taxonomies" — the complete desired list, e.g. [{ "name": "content-type", "displayName": "Content Type", "collections": ["blog"], "cardinality": "single", "vocabulary": ["guide", "reference", "comparison"] }]. Not enforced at write time yet (create_entry/edit_entry accept any taxonomyValues shape) — this registry is the documentation/discoverability layer (describe_taxonomies), not a hard gate. A name can\'t collide with "tags" or "category".'),
+        .describe('Required when name is "taxonomies" — the complete desired list, e.g. [{ "name": "content-type", "displayName": "Content Type", "collections": ["blog"], "cardinality": "single", "vocabulary": ["guide", "reference", "comparison"] }]. Not enforced at write time yet (create_entry/update_entry accept any taxonomyValues shape) — this registry is the documentation/discoverability layer (describe_taxonomies), not a hard gate. A name can\'t collide with "tags" or "category".'),
       collections: z
         .array(z.object({ name: z.string(), displayName: z.string(), shape: z.enum(['post', 'page']).optional() }))
         .optional()
@@ -432,32 +432,32 @@ export const toolDefs: ToolDef[] = [
       try {
         switch (name) {
           case 'tokens': {
-            if (!tokens) throw new Error('edit_single: "tokens" data is required when name is "tokens"');
+            if (!tokens) throw new Error('update_single: "tokens" data is required when name is "tokens"');
             await writeTokens(config, tokens, authorFrom(extra));
             return ok({ edited: 'tokens', tokens: await readTokens(config) });
           }
           case 'nav': {
-            if (!nav) throw new Error('edit_single: "nav" data is required when name is "nav"');
+            if (!nav) throw new Error('update_single: "nav" data is required when name is "nav"');
             await writeNav(config, nav, authorFrom(extra));
             return ok({ edited: 'nav', nav: await readNav(config) });
           }
           case 'site': {
-            if (!site) throw new Error('edit_single: "site" data is required when name is "site"');
+            if (!site) throw new Error('update_single: "site" data is required when name is "site"');
             await writeSite(config, site, authorFrom(extra));
             return ok({ edited: 'site', site: await readSite(config) });
           }
           case 'taxonomies': {
-            if (!taxonomies) throw new Error('edit_single: "taxonomies" data is required when name is "taxonomies"');
+            if (!taxonomies) throw new Error('update_single: "taxonomies" data is required when name is "taxonomies"');
             await writeTaxonomies(config, { taxonomies }, authorFrom(extra));
             return ok({ edited: 'taxonomies', taxonomies: await readTaxonomies(config) });
           }
           case 'collections': {
-            if (!collections) throw new Error('edit_single: "collections" data is required when name is "collections"');
+            if (!collections) throw new Error('update_single: "collections" data is required when name is "collections"');
             await writeCollections(config, { collections }, authorFrom(extra));
             return ok({ edited: 'collections', collections: await readCollections(config) });
           }
           default:
-            return toolError(new Error(`edit_single: unknown name "${name}"`));
+            return toolError(new Error(`update_single: unknown name "${name}"`));
         }
       } catch (e) {
         return toolError(e);
@@ -489,7 +489,7 @@ export const toolDefs: ToolDef[] = [
     },
   },
   {
-    name: 'edit_permissions',
+    name: 'update_permissions',
     description:
       "Change who can do what. Grants access — use with real care, this is the one tool that controls every other tool's reach. " +
       '"roles" merges by name over the built-in writer/editor/designer/dev tool lists: defining "writer" replaces the built-in writer list; defining a new name (e.g. "marketing") adds a wholly new permission set. Pass the complete tool-name list for any role you set, not a delta. ' +
@@ -499,7 +499,7 @@ export const toolDefs: ToolDef[] = [
       roles: z
         .record(z.string(), z.array(z.string()))
         .optional()
-        .describe('e.g. { "editor": ["create_entry", "edit_entry", "publish_content", ...] }'),
+        .describe('e.g. { "editor": ["create_entry", "update_entry", "publish_content", ...] }'),
       assignments: z
         .record(z.string(), z.string())
         .optional()
@@ -775,7 +775,7 @@ const DEPRECATED_ALIASES: Record<string, string> = {
   list_posts: 'list_entries',
   read_post: 'read_entry',
   create_post: 'create_entry',
-  edit_post: 'edit_entry',
+  edit_post: 'update_entry',
   delete_post: 'delete_entry',
   restore_post: 'restore_entry',
   // create_branch renamed 2026-07-27 — real inconsistency caught live:
@@ -793,11 +793,11 @@ export const deprecatedAliasDefs: ToolDef[] = Object.entries(DEPRECATED_ALIASES)
 /**
  * Same "stale-cached client keeps working" reasoning as
  * deprecatedAliasDefs above, but hand-written rather than generic
- * delegation: the 2026-07-31 read_single/edit_single unification
+ * delegation: the 2026-07-31 read_single/update_single unification
  * (ROADMAP.md Long-term, "unified generic MCP tool surface") changed
  * *argument shape*, not just the name, for these ten — a cached client
  * still calling edit_tokens({ colors: {...} }) can't be satisfied by
- * just re-pointing at edit_single's handler, which expects
+ * just re-pointing at update_single's handler, which expects
  * { name: "tokens", tokens: { colors: {...} } } instead. Each of these
  * bodies is the exact original tool logic, kept alive verbatim under
  * its old name/shape. Same removability posture as the block above —
@@ -819,7 +819,7 @@ export const deprecatedSingleAliasDefs: ToolDef[] = [
   },
   {
     name: 'edit_tokens',
-    description: 'Deprecated alias for `edit_single` (name: "tokens", tokens: {...}) — use that instead. Temporary, for sessions with a tool list cached from before the 2026-07-31 rename.',
+    description: 'Deprecated alias for `update_single` (name: "tokens", tokens: {...}) — use that instead. Temporary, for sessions with a tool list cached from before the 2026-07-31 rename.',
     inputSchema: {
       colors: z.record(z.string(), z.object({ light: z.string().optional(), dark: z.string().optional() })).optional(),
       lengths: z.record(z.string(), z.string()).optional(),
@@ -856,7 +856,7 @@ export const deprecatedSingleAliasDefs: ToolDef[] = [
   },
   {
     name: 'edit_nav',
-    description: 'Deprecated alias for `edit_single` (name: "nav", nav: {...}) — use that instead. Temporary, for sessions with a tool list cached from before the 2026-07-31 rename.',
+    description: 'Deprecated alias for `update_single` (name: "nav", nav: {...}) — use that instead. Temporary, for sessions with a tool list cached from before the 2026-07-31 rename.',
     inputSchema: {
       items: z.array(navItemSchema).optional(),
       cta: z.object({ label: z.string(), href: z.string() }).optional(),
@@ -883,7 +883,7 @@ export const deprecatedSingleAliasDefs: ToolDef[] = [
   },
   {
     name: 'edit_site',
-    description: 'Deprecated alias for `edit_single` (name: "site", site: {...}) — use that instead. Temporary, for sessions with a tool list cached from before the 2026-07-31 rename.',
+    description: 'Deprecated alias for `update_single` (name: "site", site: {...}) — use that instead. Temporary, for sessions with a tool list cached from before the 2026-07-31 rename.',
     inputSchema: {
       siteName: z.string().optional(),
       siteUrl: z.string().optional(),
@@ -917,7 +917,7 @@ export const deprecatedSingleAliasDefs: ToolDef[] = [
   },
   {
     name: 'edit_collections',
-    description: 'Deprecated alias for `edit_single` (name: "collections", collections: [...]) — use that instead. Temporary, for sessions with a tool list cached from before the 2026-07-31 rename.',
+    description: 'Deprecated alias for `update_single` (name: "collections", collections: [...]) — use that instead. Temporary, for sessions with a tool list cached from before the 2026-07-31 rename.',
     inputSchema: {
       collections: z.array(z.object({ name: z.string(), displayName: z.string(), shape: z.enum(['post', 'page']).optional() })),
     },
@@ -943,7 +943,7 @@ export const deprecatedSingleAliasDefs: ToolDef[] = [
   },
   {
     name: 'edit_taxonomies',
-    description: 'Deprecated alias for `edit_single` (name: "taxonomies", taxonomies: [...]) — use that instead. Temporary, for sessions with a tool list cached from before the 2026-07-31 rename.',
+    description: 'Deprecated alias for `update_single` (name: "taxonomies", taxonomies: [...]) — use that instead. Temporary, for sessions with a tool list cached from before the 2026-07-31 rename.',
     inputSchema: {
       taxonomies: z.array(
         z.object({
@@ -977,12 +977,12 @@ export const deprecatedSingleAliasDefs: ToolDef[] = [
  */
 // The ten pre-2026-07-31 names are included too (deprecatedSingleAliasDefs
 // below registers them for stale-cached clients) — they must stay on the
-// exact same tier as read_single/edit_single, the tools they alias,
+// exact same tier as read_single/update_single, the tools they alias,
 // otherwise a writer/editor role would gain style-tier access through the
 // back door of an old cached tool name that this list no longer mentions.
 export const STYLE_TIER_ONLY_TOOLS = [
   'read_single',
-  'edit_single',
+  'update_single',
   'read_tokens',
   'edit_tokens',
   'read_nav',
@@ -999,7 +999,7 @@ export const STYLE_TIER_ONLY_TOOLS = [
 export const PUBLISH_TIER_ONLY_TOOLS = ['publish_content', 'rollback_content', 'restore_entry', 'deploy_status', 'revalidate'];
 
 /** The one tool that controls every other tool's reach — exclusive to designer/dev, never delegable to editor (an Editor who could self-grant Designer access wouldn't really be gated at all). */
-export const PERMISSIONS_TIER_ONLY_TOOLS = ['read_permissions', 'edit_permissions'];
+export const PERMISSIONS_TIER_ONLY_TOOLS = ['read_permissions', 'update_permissions'];
 
 /**
  * Spec item 18 (§9's tiers, generalized 2026-07-26 — see

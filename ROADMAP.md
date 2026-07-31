@@ -4,6 +4,53 @@ Forward-looking only. For the "why" behind the architecture, see `carapace-spec.
 For what already happened, see `carapace-dev-blog.md`. This doc exists so a handoff
 can point here instead of re-explaining context every time — keep it short, keep it current.
 
+## Just shipped (2026-08-01, twenty-first item)
+
+**CRUD-verb naming consistency across the tool surface** — a follow-up to
+the twentieth item's `read_single`/`update_single` unification, same day
+as a live discussion with the site owner about tool-count vs.
+obviousness. Two design detours considered and deliberately rejected
+before landing here:
+
+1. **Merging `read_entry`+`read_single` into one dispatch-based `read`
+   tool (and `update_entry`+`update_single` into `edit`)** — actually
+   implemented, then reverted. Real flaw caught immediately: one tool
+   name that silently branches into two unrelated behaviors depending on
+   whether `slug` is present is *fewer* tools but *not* more obvious —
+   you'd have to read the description to know which mode you're in. The
+   whole point of this pass was obviousness, not just a smaller count.
+2. **Merging `restore_entry`+`rollback_content` into one dispatch-based
+   `undo` tool** (the other half of the originally-approved plan) — same
+   flaw, so also rejected, before any code was written for it.
+
+**What actually shipped:** `edit_entry` → `update_entry`, `edit_single` →
+`update_single`, `edit_permissions` → `update_permissions` (both
+servers) — pure verb renames, no behavior change. The real insight: the
+site's two content shapes are already named clearly (`entry` = one item
+in a many-item collection, paired with `list_entries`; `single` = the
+one-and-only record) — what wasn't clear was the verb. CRUD says
+"Update," this project said "Edit." Now every CRUD-shaped tool follows
+one consistent verb set: singles get `read_single`/`update_single`
+(no create/delete — a single always exists, exactly once); entries get
+the full `create_entry`/`read_entry`/`update_entry`/`delete_entry`/
+`list_entries`. `read_entry`/`read_single` were deliberately NOT renamed
+— "read" already matches CRUD, nothing to fix there. Considered and
+rejected switching `entry` → `item` (would read more obviously as "one
+of many" next to "single") — rejected as new terminology drift, since
+"entry" is already the term used everywhere else in this codebase
+(`kind: 'entries'`, `describe_collections`, README, spec).
+
+No new deprecated-alias shims for this rename (site owner: "fine if we
+break stuff, not too worried at this point" — a deliberate choice to
+skip the compat-shim pattern used for the twentieth item's rename, not
+an oversight). Every real, user-facing mention swept too (README,
+`describe_collections`'s own description, the contact-form-access-key
+warning, `describe_components`'s contact-form description,
+`workers/mcp-remote/wrangler.toml`'s `MCP_TOOL_ALLOWLIST`) —
+`ROADMAP.md`/`carapace-spec.md`/`carapace-marketing-handoff.md` left
+alone as historical record, same convention as every prior pass. Full
+suite 742/742, typecheck clean.
+
 ## Just shipped (2026-07-31, twentieth item)
 
 **Unified generic MCP tool surface — the "singles" half.** Scoped with the

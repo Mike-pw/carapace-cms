@@ -166,7 +166,7 @@ export function assertValidHtml(html: string): void {
  * form that can't submit anywhere), but with no signal to whoever
  * authored the entry that it's missing; they'd only discover it by
  * checking the live page. Same "warn, don't block" posture as
- * lib/style-lint.ts, surfaced the same way (create_entry/edit_entry's
+ * lib/style-lint.ts, surfaced the same way (create_entry/update_entry's
  * own `warnings` field). A plain string check, not real HTML parsing
  * (unlike site/contact-form.ts's own jsdom-based transform) — this has
  * to stay import-safe for the Worker-bundled remote MCP server, which
@@ -184,7 +184,7 @@ export function checkContactFormAccessKey(html: string, accessKey: string | unde
   const hasInstanceKey = /\baccess-key\s*=\s*["'][^"']+["']/.test(html);
   if (html.includes('<contact-form') && !accessKey?.trim() && !hasInstanceKey) {
     return [
-      'This entry has a <contact-form>, but no Web3Forms access key is configured (site.web3formsAccessKey via edit_single with name: "site", or a per-form access-key attribute) — it will render as nothing on the live site until one is set.',
+      'This entry has a <contact-form>, but no Web3Forms access key is configured (site.web3formsAccessKey via update_single with name: "site", or a per-form access-key attribute) — it will render as nothing on the live site until one is set.',
     ];
   }
   return [];

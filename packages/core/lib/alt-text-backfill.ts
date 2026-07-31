@@ -1,6 +1,6 @@
 /**
  * Auto-alt-text backfill at content-write time (ROADMAP.md Mid-term "Image
- * captions/descriptions", scoped 2026-07-29). When create_entry/edit_entry
+ * captions/descriptions", scoped 2026-07-29). When create_entry/update_entry
  * writes HTML and an `<img src="filename">` has no `alt` (or an empty one)
  * AND the entry's metadata carries `images[filename].altText` (generated at
  * upload time by lib/describe-image.ts), fill that alt text into the HTML

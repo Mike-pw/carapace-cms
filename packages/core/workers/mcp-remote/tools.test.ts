@@ -14,7 +14,7 @@ describe('deprecatedAliasDefs', () => {
       list_posts: 'list_entries',
       read_post: 'read_entry',
       create_post: 'create_entry',
-      edit_post: 'edit_entry',
+      edit_post: 'update_entry',
       delete_post: 'delete_entry',
       restore_post: 'restore_entry',
       create_branch: 'create_draft',
@@ -35,34 +35,34 @@ describe('deprecatedAliasDefs', () => {
   });
 });
 
-describe('read_single/edit_single (unified generic MCP tool surface, 2026-07-31)', () => {
-  it('read_single/edit_single accept exactly the five folded-in single names, not permissions', () => {
+describe('read_single/update_single (unified generic MCP tool surface, 2026-07-31)', () => {
+  it('read_single/update_single accept exactly the five folded-in single names, not permissions', () => {
     const readSingle = toolDefs.find((d) => d.name === 'read_single')!;
-    const editSingle = toolDefs.find((d) => d.name === 'edit_single')!;
+    const editSingle = toolDefs.find((d) => d.name === 'update_single')!;
     const readNameField = readSingle.inputSchema!.name as unknown as { options: string[] };
     const editNameField = editSingle.inputSchema!.name as unknown as { options: string[] };
     assert.deepEqual([...readNameField.options].sort(), ['collections', 'nav', 'site', 'taxonomies', 'tokens']);
     assert.deepEqual([...editNameField.options].sort(), ['collections', 'nav', 'site', 'taxonomies', 'tokens']);
   });
 
-  it('edit_single rejects when the data field matching name is missing', async () => {
-    const editSingle = toolDefs.find((d) => d.name === 'edit_single')!;
+  it('update_single rejects when the data field matching name is missing', async () => {
+    const editSingle = toolDefs.find((d) => d.name === 'update_single')!;
     const result = await editSingle.handler({} as any, { name: 'site' }, {} as any);
     assert.equal(result.isError, true);
     assert.match(result.content[0].text, /"site" data is required/);
   });
 
-  it('read_single/edit_single reject an unknown name at the handler level too, not just the schema', async () => {
+  it('read_single/update_single reject an unknown name at the handler level too, not just the schema', async () => {
     const readSingle = toolDefs.find((d) => d.name === 'read_single')!;
     const result = await readSingle.handler({} as any, { name: 'bogus' }, {} as any);
     assert.equal(result.isError, true);
     assert.match(result.content[0].text, /unknown name/);
   });
 
-  it('permissions is not folded in — read_permissions/edit_permissions still exist as their own tools', () => {
+  it('permissions is not folded in — read_permissions/update_permissions still exist as their own tools', () => {
     const names = new Set(toolDefs.map((d) => d.name));
     assert.ok(names.has('read_permissions'));
-    assert.ok(names.has('edit_permissions'));
+    assert.ok(names.has('update_permissions'));
   });
 
   it('the ten old per-single tool names are gone from the real toolDefs', () => {
@@ -97,9 +97,9 @@ describe('deprecatedSingleAliasDefs', () => {
     }
   });
 
-  it("each alias's description names read_single or edit_single as its replacement", () => {
+  it("each alias's description names read_single or update_single as its replacement", () => {
     for (const alias of deprecatedSingleAliasDefs) {
-      assert.match(alias.description, /Deprecated alias for `(read|edit)_single`/);
+      assert.match(alias.description, /Deprecated alias for `(read|update)_single`/);
     }
   });
 });

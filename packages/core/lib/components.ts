@@ -390,7 +390,7 @@ export function describeComponents(): Record<string, ComponentDescription> {
     'contact-form': {
       tag: 'contact-form',
       description:
-        'A real, working contact form — wrap form-field children in this. Submits to Web3Forms (a vetted external service; the site singleton\'s web3formsAccessKey must be set via edit_single (name: "site") first, or a per-instance access-key given directly, or the form is dropped at build time). The baseline form works via a real POST even before its enhancement script has run (Web3Forms\' own thank-you page); that script then upgrades it to an inline success/error message with no page navigation. A honeypot spam field is always added automatically — no attribute for it. An optional site-wide Turnstile challenge (site singleton\'s turnstileSiteKey, requires a paid Web3Forms plan) adds real bot-verification on top. More than one contact-form per page is fine.',
+        'A real, working contact form — wrap form-field children in this. Submits to Web3Forms (a vetted external service; the site singleton\'s web3formsAccessKey must be set via update_single (name: "site") first, or a per-instance access-key given directly, or the form is dropped at build time). The baseline form works via a real POST even before its enhancement script has run (Web3Forms\' own thank-you page); that script then upgrades it to an inline success/error message with no page navigation. A honeypot spam field is always added automatically — no attribute for it. An optional site-wide Turnstile challenge (site singleton\'s turnstileSiteKey, requires a paid Web3Forms plan) adds real bot-verification on top. More than one contact-form per page is fine.',
       attributes: [
         {
           name: 'access-key',

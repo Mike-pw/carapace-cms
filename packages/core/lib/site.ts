@@ -10,7 +10,7 @@ import { ContentValidationError } from './content-validation.ts';
  * change. Every field here is optional and falls back to the existing
  * env-var-sourced AdopterConfig (site/config.ts) at the call site
  * (site/build.ts, workers/preview, workers/isr) — this is additive, not a
- * hard migration: an adopter who never touches read_single (name: "site") / edit_single keeps
+ * hard migration: an adopter who never touches read_single (name: "site") / update_single keeps
  * working exactly as before.
  *
  * Pure, transport-agnostic (no git, no filesystem, no HTTP) — same
@@ -42,7 +42,7 @@ export interface SiteConfig {
    * on their end), so baking this into static output at build time (see
    * site/contact-form.ts) is the intended usage, not a secret-handling
    * problem — no different from siteUrl living in the same file.
-   * Designer-tier editable (read_single/edit_single's existing tier for name: "site"), not a
+   * Designer-tier editable (read_single/update_single's existing tier for name: "site"), not a
    * new permission concern.
    */
   web3formsAccessKey?: string;

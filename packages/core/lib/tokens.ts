@@ -134,13 +134,13 @@ export const DEFAULT_TOKENS: TokenSet = {
     // hardcoded in globals.css); real, accepted gotcha: docs.css's own
     // responsive breakpoint media query has to match this value as a
     // literal (CSS media conditions can't reference custom properties), so
-    // changing this via edit_single (name: "tokens") needs a matching manual edit there too
+    // changing this via update_single (name: "tokens") needs a matching manual edit there too
     // — see that file's own comment.
     'wide-content-width': '1320px',
     // Backs the gap="sm"/"md"/"lg" prop on the stack/cluster/scroller
     // layout primitives (lib/sanitize.ts) — an author picks a size from
     // that fixed enumerated menu, a Designer tunes what each size
-    // actually resolves to sitewide via edit_single (name: "tokens"), same split as every
+    // actually resolves to sitewide via update_single (name: "tokens"), same split as every
     // other token here.
     'gap-sm': '0.5rem',
     'gap-md': '1.5rem',

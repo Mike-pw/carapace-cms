@@ -18,7 +18,7 @@ import { ContentValidationError } from './content-validation.ts';
  *     with no explicit assignment falls back to the existing
  *     GitHub-collaborator-permission auto-derivation (lib/roles.ts) —
  *     this is additive, not a migration: an adopter who never touches
- *     read_permissions/edit_permissions keeps today's behavior exactly.
+ *     read_permissions/update_permissions keeps today's behavior exactly.
  *
  * Pure, transport-agnostic (no git, no filesystem, no HTTP, no knowledge
  * of the real tool list) — same requirement as nav.ts/tokens.ts/site.ts:

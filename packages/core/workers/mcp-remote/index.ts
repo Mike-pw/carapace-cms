@@ -117,7 +117,7 @@ const mcpApiHandler = {
       // this GitHub username; otherwise the same GitHub-collaborator-
       // permission auto-derivation as before (admin/maintain -> designer,
       // write -> writer) is the fallback — additive, not a migration, so
-      // an adopter who never touches read_permissions/edit_permissions
+      // an adopter who never touches read_permissions/update_permissions
       // keeps today's behavior exactly.
       const [permission, permissions] = await Promise.all([
         getCollaboratorPermission(config, props.login),

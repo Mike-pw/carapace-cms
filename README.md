@@ -52,11 +52,11 @@ top-level directory in the content repo:
 
 - **`blog`**, **`docs`** — the two built-in entry-style collections.
   Adopters can register their own (e.g. `comparisons`) via the
-  `edit_single` MCP tool (`name: "collections"`), no code change needed — see `describe_collections`.
+  `update_single` MCP tool (`name: "collections"`), no code change needed — see `describe_collections`.
 - **`tokens`**, **`nav`**, **`site`**, **`collections`**, **`permissions`**,
   **`taxonomies`** — singles (exactly one record, not a list of entries).
-  Permissions has its own dedicated `read_permissions`/`edit_permissions`
-  pair; the other five read/write through `read_single`/`edit_single`.
+  Permissions has its own dedicated `read_permissions`/`update_permissions`
+  pair; the other five read/write through `read_single`/`update_single`.
   `tokens` holds design tokens; `nav` the top nav; `site` global identity
   (name/URL/description/social links/OG defaults — falls back to env vars
   below for anything not overridden); `collections` the dynamic-collection
@@ -175,7 +175,7 @@ GitHub's own collaborator permission on the content repo decides
 tools). Built-in roles are **writer** (create/edit/draft, can't publish),
 **editor** (adds publish/rollback), **designer** (adds tokens/nav/site/
 taxonomies/collections management), and **dev** (everything). Fully
-extensible — `edit_permissions` can redefine any built-in role's tool list
+extensible — `update_permissions` can redefine any built-in role's tool list
 or register a wholly new one; call `read_permissions`/`describe_collections`
 to see the live registry.
 
