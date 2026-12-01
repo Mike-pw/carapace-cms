@@ -2,7 +2,7 @@
 
 Talk to an LLM, get a webpage. A git-native CMS driven by MCP: full HTML, every change versioned, no database or dashboard.
 
-Carapace is a git-native CMS: no headless CMS, no API layer between content
+Carapace is a git-native CMS: with no headless CMS, and API layer between content
 and site. Posts are pre-sanitized HTML + JSON metadata sidecars, living in a
 separate content repo, pulled in and read straight from disk at build time.
 An MCP server (local or a hosted OAuth connector) is the only writer to that
