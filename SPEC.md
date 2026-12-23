@@ -332,7 +332,7 @@ Everything else is a behaviour or an add-on plugin. The small interactive pieces
 
 **Forms are a piece of their own** (2026-12-23, Mike: forms have to be more than an afterthought, and nothing Astro already does gets built again). A small business site exists to be contacted, so a form that looks right and sends nowhere is the worst thing it can ship. What the first cut holds:
 
-- **A form is written once.** One definition per form, in a data file checked like content. It holds the fields, each with a name, a label, a type from a closed list (text, email, phone, long text, choice, tick box, number, date) and whether it is required, then the words on the button, the page shown after sending, and where it goes. The `form` block picks it by name. The page, the checks and a receiver all read that one definition, so they can’t disagree.
+- **A form is written once.** One definition per form, in a data file checked like content. It holds the fields, each with a name, a label, a type from a closed list (text, email, phone, long text, choice, tick box, number, date, and a hidden field with a fixed value) and whether it is required, then the words on the button, the page shown after sending, and where it goes. The `form` block picks it by name. The page, the checks and a receiver all read that one definition, so they can’t disagree.
 - **It is plain HTML that works with scripts off.** A real `<form method="post">`, a label on every field, the browser’s own checks for a required field and an email address, the right `autocomplete` for each type, and a thank-you page of the site’s own after sending. A built-in behaviour can later send it without leaving the page, and the form works without it.
 - **Where it goes is a setting, and changing it is named.** The destination is never in a page. A change to it goes on the statement on the pull request in plain words (“Contact form submissions now go to …”), because pointing a form somewhere new is how customer details leak. The policy’s `form-action` is written from the same setting, the way `frame-src` is written from the embed list, so a form can post only where the settings say.
 - **`check` fails** a form block that names no form, a form with nowhere to go, a field type outside the list, two fields with one name, and a thank-you page that isn’t in the address list. Each has its file, line and fix.
@@ -352,6 +352,14 @@ What receives it, in this order:
 - It still has to hand the message to something that sends email.
 
 So a Carapace form posts as plain HTML, and the shipped receiver uses Astro’s parts underneath.
+
+**The form doesn’t pick the tool** (Mike, 2026-12-23: people want forms their way, tied into the CRM and the rest of their sales and marketing tools). Carapace owns the HTML, the checks and the policy, and has no opinion on what receives the post. Three things keep that open:
+
+- **Any address that takes a plain HTML post can receive it.** A form service, a CRM’s own form address or a webhook. The owner sets the field names, because a CRM often insists on its own, and a hidden field with a fixed value carries the key or list id such tools ask for. Those values sit in the form’s definition and never in a page.
+- **A tool that only comes as a widget goes in a frame.** A booking calendar or a CRM’s hosted form loads as an `embed` from a host on the site’s embed list, which is a setting and is named when it changes. Its script runs inside the frame, on its own origin, so the page’s policy holds.
+- **Anything else is still Astro** (principle 9). A site can add a receiver of its own, and `check` names it.
+
+What stays closed is a third-party form script loaded into the page itself, since that is what the policy is there to keep out.
 
 **Beyond contact.** A booking request, a quote request, an RSVP and a sign-up are the same piece with other fields. File uploads and payments are not in it. Each needs storage or a payment provider, and would be a shipped add-on of its own.
 
