@@ -1,0 +1,21 @@
+{
+  "header": [
+    { "label": "Docs", "href": "/docs/" },
+    { "label": "Blog", "href": "/blog/" },
+    { "label": "Compare", "href": "/compare/" },
+    { "label": "Pricing", "href": "/pricing/" },
+    { "label": "About", "href": "/about/" }
+  ],
+  "docs": [
+    { "label": "Overview", "href": "/docs/" },
+    { "label": "How it works", "href": "/docs/how-it-works/" },
+    { "label": "Writing content", "href": "/docs/writing-content/" },
+    { "label": "Blocks", "href": "/docs/blocks/" },
+    { "label": "Security model", "href": "/docs/security-model/" },
+    { "label": "Hosting", "href": "/docs/hosting/" },
+    { "label": "Existing Astro sites", "href": "/docs/existing-astro-sites/" },
+    { "label": "Moving from another CMS", "href": "/docs/moving-from-another-cms/" },
+    { "label": "Troubleshooting", "href": "/docs/troubleshooting/" }
+  ],
+  "github": "https://github.com/Mike-pw/carapace-cms"
+}

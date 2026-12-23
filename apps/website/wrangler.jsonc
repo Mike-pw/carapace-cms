@@ -1,0 +1,8 @@
+{
+  // Temporary preview of the v2 site on workers.dev. Static files only, no Worker code.
+  "name": "carapace-v2-preview",
+  "compatibility_date": "2026-12-01",
+  "assets": { "directory": "./dist" },
+  "workers_dev": true,
+  "previews": {}
+}

@@ -147,6 +147,8 @@ Done when: Mike has a pull request that says what v0.1 does, with the command ou
 - **Cloudflare previews** need `"previews": {}` in `wrangler.jsonc`.
 - **`npm create astro`** can write its own AGENTS.md over a template's.
 - **Claude can't push to a repo** until its GitHub App is approved for that repo, even a public one.
+- **Markdoc runs tags inside code fences.** A fence that shows a tag as an example renders the block inside the `<pre>`, quietly. Write ```` ```markdoc {% process=false %} ````. Found building the website's docs, where a `form` example failed the build and 9 other fences rendered live blocks. `check` should flag a fence that holds a tag without it (proposed for step 5). Tags inside inline code are left alone.
+- **A fresh workers.dev deploy can 404 for about 20 seconds** on some paths while it spreads. Wait before calling it broken.
 
 ## Waiting on Mike
 
@@ -154,8 +156,8 @@ These don't block v0.1.
 
 1. A fresh run of carapace-cms.com/get-started/ with tonight's changes, including whether the button fills in the prompt.
 2. Deleting the test repos `carapace-test` and `carapace-test-claude` (needs `gh auth refresh -h github.com -s delete_repo`) and their Cloudflare sites.
-3. Whether to build a short v2 landing page in `apps/website` now, on a preview address.
-4. The draft blog post in pull request #1.
+3. A read of the v2 site draft (branch `website-v2-draft`, pull request #6), live at https://carapace-v2-preview.mknoel88.workers.dev. It has the home page, Get started, 9 docs pages, 9 blog posts, 5 comparisons, About and Pricing, all from `content/` through Carapace.
+4. The draft blog post in pull request #1. A tidied copy is in the website draft as `content/blog/how-carapace-is-built.mdoc`.
 5. Open design questions: who turns on branch protection for a new site, and whether to split an engine-independent `@carapace-cms/core` out of `@carapace-cms/astro` (default: no, one package until there is a second engine).
 6. Removing the old `carapace` MCP server from his Claude settings once v1's server is retired.
 

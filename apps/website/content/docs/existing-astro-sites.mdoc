@@ -1,0 +1,86 @@
+---
+title: Adding Carapace to an existing Astro site
+description: How to adopt Carapace step by step in an Astro 7 site you already have, and the files the setup needs today.
+---
+
+# Adding Carapace to an existing Astro site
+
+Carapace is an Astro integration, so you can add it to a site you already have. Nothing has to move at once.
+
+## Adopt it gradually
+
+- **Content rules apply only in `content/`.** The Markdoc grammar and the allow-list cover pages in Carapace's top-level `content/` folder. Your existing pages, components and routes keep working as they are.
+- **Site-wide checks start in warn mode.** Checks that look at the whole site (accessibility, links, performance, headers) report problems without failing the build. You turn them up to errors when the site is ready.
+
+A sensible order is to move one page into `content/`, see it build, then move the rest as you go.
+
+{% callout type="note" %}
+Planned for v0.2. The site-wide checks and warn mode arrive with the recommended preset. In v0.1, Carapace's checks cover only `content/`.
+{% /callout %}
+
+## What you need
+
+- Astro 7. Carapace pins one Astro major version per Carapace major version.
+- Node 22.23.4 or later, which Astro 7 needs.
+- The `@astrojs/markdoc` integration, version 2.
+
+{% callout type="warning" %}
+`@carapace-cms/astro` isn't released yet. v0.1 is still being built, so the setup below is what the test site in the repository uses today, and it may change before release.
+{% /callout %}
+
+## The setup today
+
+Three files. The first adds both integrations.
+
+```js
+// astro.config.mjs
+import markdoc from '@astrojs/markdoc';
+import carapace from '@carapace-cms/astro';
+import { defineConfig } from 'astro/config';
+
+export default defineConfig({
+  integrations: [markdoc(), carapace()],
+});
+```
+
+The second gives Markdoc Carapace's blocks. `@astrojs/markdoc` reads its config only from this file, so the integration can't supply it for you.
+
+```js
+// markdoc.config.mjs
+import carapaceMarkdoc from '@carapace-cms/astro/markdoc';
+export default { extends: [carapaceMarkdoc()] };
+```
+
+The third defines the `pages` collection, with the front matter rules. Astro reads collections only from this file.
+
+```ts
+// src/content.config.ts
+import { pages } from '@carapace-cms/astro/content';
+export const collections = { pages: pages() };
+```
+
+Then add a `content/` folder at the site's root, next to `src/`, with a page in it.
+
+```markdoc
+---
+title: About us
+description: Who we are and what we do.
+---
+
+# About us
+
+We repair bicycles.
+```
+
+`content/about.mdoc` becomes `/about/`. Carapace adds the route itself, so you don't write a page file for it.
+
+## Options
+
+- **`layout`** wraps every content page in your own layout instead of Carapace's plain one, such as `carapace({ layout: './src/layouts/Page.astro' })`. The layout gets the page entry and its headings as props, and the page as its slot.
+- **`forms`** names each form and its endpoint, such as `carapace({ forms: { contact: { endpoint: 'https://...' } } })`. Pages pick a form by name. See [Security model](/docs/security-model/).
+
+## Things to know
+
+- **Keep all content in `content/`.** Images next to a page are found through that folder, so it has a fixed name.
+- **Don't use Astro's scoped styles in your own blocks.** They add generated attributes to the HTML. Carapace blocks use global CSS.
+- **View transitions stay off** with the strict CSP, because Astro's CSP doesn't support them.

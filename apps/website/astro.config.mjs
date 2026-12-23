@@ -5,5 +5,7 @@ import { defineConfig } from 'astro/config';
 
 export default defineConfig({
   site: 'https://carapace-cms.com',
-  integrations: [markdoc(), carapace()],
+  // One CSS file for the whole site, never inlined into a page.
+  build: { inlineStylesheets: 'never' },
+  integrations: [markdoc(), carapace({ layout: './src/layouts/Page.astro' })],
 });

@@ -1,0 +1,137 @@
+---
+title: Writing content
+description: How a Carapace page is written. Front matter, Markdown for prose, blocks for structure, images next to the page, and drafts.
+---
+
+# Writing content
+
+Most of the time you won't write pages by hand. You ask Claude, and Claude writes them. This page is for when you want to read or check what it wrote, or edit a page yourself.
+
+A page is one `.mdoc` file in the `content/` folder. It has three parts, in this order.
+
+1. Front matter, between two `---` lines.
+1. One `#` heading.
+1. The body, in Markdown, with blocks where you need structure.
+
+```markdoc {% process=false %}
+---
+title: Opening hours
+description: When the shop is open, and when it is closed.
+---
+
+# Opening hours
+
+We are open Monday to Friday, 9 to 5.
+
+{% callout type="warning" %}
+We are closed on public holidays.
+{% /callout %}
+```
+
+## Front matter
+
+Front matter is checked against a fixed list. A field that isn't on it stops the build.
+
+- `title` (required). The page's name.
+- `description` (required). One or two sentences on what the page is for. Search results and link previews use it.
+- `seoTitle`. The title for search results and the browser tab, when it should differ from `title`.
+- `image`. The share image, a file next to the page, such as `./share.png`.
+- `date` and `updated`. When the page was written and last changed, such as `2026-12-23`.
+- `draft`. Set to `true` to keep the page out of the built site.
+- `noindex`. Set to `true` to ask search engines to leave the page out.
+
+{% callout type="note" %}
+Planned for v0.1. Plugins will be able to add their own fields. Until the plugin interface is built, the list above is the whole list.
+{% /callout %}
+
+## Prose is Markdown
+
+Write paragraphs, headings, lists, links, **bold**, _italic_, `inline code`, quotes and fenced code blocks the usual way.
+
+- **One `#` heading per page.** It is the page's main title. Use `##` and lower for the sections under it.
+- **Links inside the site** are site paths with a trailing slash, such as `/docs/hosting/`.
+- **Links to other sites** start with `https://`.
+
+## Blocks add structure
+
+A block is a Markdoc tag. It starts with `{%` and ends with `%}`, and it wraps the content it applies to.
+
+```markdoc {% process=false %}
+{% grid columns=3 %}
+{% card href="/pricing/" %}
+**Starter.** For one site.
+{% /card %}
+
+{% card href="/team/" tone="accent" %}
+**Team.** For a few people.
+{% /card %}
+{% /grid %}
+```
+
+**Put block tags on their own lines.** The opening tag, the content and the closing tag each get a line. Written on one line, Markdoc reads a block as text inside a paragraph, and the page comes out wrong.
+
+```markdoc {% process=false %}
+{% callout type="tip" %}
+Right. Each tag is on its own line.
+{% /callout %}
+
+{% callout type="tip" %}Wrong. This ends up inside a paragraph.{% /callout %}
+```
+
+The one exception is `icon`, which belongs inside a line of text.
+
+```markdoc {% process=false %}
+Delivery {% icon name="check" label="Included" /%} and returns at a glance.
+```
+
+There are 11 blocks today: `section`, `grid`, `stack`, `card`, `media`, `callout`, `icon`, `form`, `figure`, `details` and `aside`. The [Blocks](/docs/blocks/) page lists each one with its attributes, the values they take and an example.
+
+{% callout type="note" %}
+Planned for v0.1. A `table` block, since Markdoc has no Markdown tables. Until then, use a list.
+{% /callout %}
+
+## Images next to the page
+
+Put an image in the same folder as the page that uses it, and point to it with `./`. Astro optimises it at build, into modern formats with a width and height, so the page doesn't jump while it loads.
+
+```markdoc {% process=false %}
+![Two people repairing a bicycle](./workshop.png)
+
+{% media src="./workshop.png" alt="Two people repairing a bicycle" /%}
+```
+
+Use the Markdown form for a plain image, and `media` when you need more, such as a caption.
+
+```markdoc {% process=false %}
+{% figure caption="Our workshop in 2026." %}
+{% media src="./workshop.png" alt="Two people repairing a bicycle" /%}
+{% /figure %}
+```
+
+Every image needs alt text, which says what it shows for people who can't see it. An image that adds nothing to the meaning, such as a divider, takes `decorative=true` instead.
+
+Video and audio don't go in the repository. Use `media` with a link to the video host. Embeds come only from YouTube's privacy-enhanced player and Vimeo's player (see [Security model](/docs/security-model/)).
+
+## What content can't contain
+
+Content declares what it wants, and approved components do the rest. So these are not allowed, and each one fails the build.
+
+- **Raw HTML.** No tags such as `<div>` or `<script>`. The few elements Markdown lacks are blocks.
+- **Logic.** No `if` or `else`, no variables and no functions.
+- **`partial`.** No pulling one file into another.
+- **Class and id annotations.** No `{% .big %}` or `{% #top %}`. Styling comes from blocks, and heading anchors are generated for you.
+- **Unsafe links.** A link or source must be a site path, a relative path or an http(s) address. `javascript:` and `data:` are refused.
+
+{% callout type="note" %}
+Planned for v0.1. Today Markdoc still accepts `if`, `else`, `partial`, variables, functions and annotations on Markdown, and a block written on one line isn't refused. `carapace check` (step 5) rejects all of them, each with its own fix line.
+{% /callout %}
+
+## Drafts
+
+Set `draft: true` in the front matter to keep a page out of the live site. A draft shows up while you run the dev server and never in the build. Since every change also goes through a branch and a preview, you often won't need drafts at all.
+
+## Keeping files tidy
+
+{% callout type="note" %}
+Planned for v0.1. `carapace format` rewrites every page in one standard Markdoc form, and `check` flags a page that isn't in it. That keeps diffs small, so an upgrade that changes one line shows one changed line.
+{% /callout %}

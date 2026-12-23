@@ -1,0 +1,44 @@
+---
+title: Design-system-aware content
+description: Freeform rich text is where design systems go to die. Carapace content picks from blocks with fixed values, so every page looks like it belongs.
+date: 2026-07-16
+updated: 2026-12-23
+---
+
+# Design-system-aware content
+
+Freeform rich text is where design systems go to die. Give a CMS unrestricted HTML and sooner or later someone pastes in an inline style that breaks dark mode, or a class name that doesn't exist in your CSS. Carapace avoids the problem by never allowing it.
+
+## A fixed vocabulary
+
+A page can use 8 blocks and 3 semantic tags, and each block takes only the values its registry entry declares. A callout is one of three types, a grid has 2, 3 or 4 columns, a card is plain or accent. There is no custom class and no style attribute. `{% .big %}` and `{% #top %}` annotations, which Markdoc would otherwise accept, are switched off.
+
+```markdoc {% process=false %}
+{% callout type="tip" %}
+Book online and you'll get a reminder the day before.
+{% /callout %}
+```
+
+That renders as this.
+
+{% callout type="tip" %}
+Book online and you'll get a reminder the day before.
+{% /callout %}
+
+And `type="danger"` fails validation, because `danger` isn't one of the values.
+
+## Class names you can read
+
+Blocks render plain semantic HTML with class names that follow the block and its values, like `callout callout-tip`, `grid grid-3` or `card card-accent`. There are no generated class names, no utility classes and no `data-astro-cid` attributes. That part is built.
+
+The styles come next. In the design, block styles are global CSS built from the site's tokens (colour, type, spacing and radius as data), never Astro's scoped styles. The default theme is planned for v0.2.
+
+That makes the design system the one place to change the look. Change a token and every callout on the site changes. An agent editing a page can't override it, because the page has no way to say anything about style.
+
+## Why it matters more with an agent
+
+A person pasting HTML makes this mistake now and then. An agent asked to "make it stand out" will make it every time, in a slightly different way, unless something stops it. In Carapace the most it can do is pick `tone="accent"`.
+
+The upside isn't only safety. Every page, whoever or whatever wrote it, ends up looking like it belongs on the same site.
+
+See every block and its values in the [block reference](/docs/blocks/).

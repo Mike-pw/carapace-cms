@@ -1,0 +1,88 @@
+---
+title: Get started
+description: Set up a Carapace website with Claude in two steps. You sign in and approve each step, and Claude does the rest.
+---
+
+# Get started
+
+Claude sets up your website with you. You sign in and approve each step, and Claude does the rest. It takes about 15 minutes.
+
+{% callout type="note" %}
+The starter you deploy today is the current Carapace starter, on Astro 7. It moves to the v2 integration when v0.1 ships, and `npm update` brings the new checks to your site.
+{% /callout %}
+
+## Before you start
+
+{% grid columns=2 %}
+{% card %}
+{% icon name="chrome" /%} **Chrome on a computer.** Not a phone or tablet.
+{% /card %}
+
+{% card %}
+{% icon name="sparkles" /%} **Claude Pro or above.** Claude needs a paid plan for its Chrome extension. Carapace itself is free.
+{% /card %}
+
+{% card %}
+{% icon name="github" /%} **A GitHub account.** Free. Your site's files live here.
+{% /card %}
+
+{% card %}
+{% icon name="cloud" /%} **A Cloudflare account.** Free. It puts your site online.
+{% /card %}
+{% /grid %}
+
+No GitHub or Cloudflare account yet? You can make them along the way.
+
+## Step 1. Add Claude to Chrome
+
+Click "Add to Chrome" on the Chrome Web Store, then sign in. Already have it? Skip this step.
+
+{% stack direction="row" gap="sm" %}
+[Get Claude in Chrome](https://chromewebstore.google.com/detail/claude/fcoeoabgfenejglbffodgkkbkcdhcgfn)
+{% /stack %}
+
+## Step 2. Let Claude set it up
+
+This opens Claude with a short message already written. Press Enter to start. Claude shows a caution notice on any pre-written message, and that's normal.
+
+{% stack direction="row" gap="sm" %}
+[Set up my site with Claude](https://claude.ai/new?q=Help%20me%20set%20up%20a%20new%20website%20with%20Carapace.%0A%0A1.%20Open%20this%20page%20in%20a%20new%20tab%3A%0Ahttps%3A%2F%2Fdeploy.workers.cloudflare.com%2F%3Furl%3Dhttps%3A%2F%2Fgithub.com%2FMike-pw%2Fcarapace-starter%0A%0A2.%20Walk%20me%20through%20it%20one%20question%20at%20a%20time.%20I%27ll%20sign%20in%20and%20pick%20the%20name%20myself.%0A%0A3.%20Ask%20me%20before%20you%20click%20Deploy.%0A%0A4.%20When%20my%20site%20is%20live%2C%20tell%20me%20its%20address.%20Then%20help%20me%20let%20Claude%20edit%20my%20new%20repository%20on%20GitHub.%0A%0A5.%20Open%20the%20%22Build%20it%20with%20Claude%22%20button%20on%20my%20site.%0A%0A6.%20Show%20me%20a%20preview%20before%20anything%20goes%20live.%20I%27ll%20click%20Merge%20myself.)
+{% /stack %}
+
+{% details summary="The exact message we send" %}
+Nothing hidden. If the button doesn't fill it in, copy this into Claude yourself.
+
+```text
+Help me set up a new website with Carapace.
+
+1. Open this page in a new tab:
+https://deploy.workers.cloudflare.com/?url=https://github.com/Mike-pw/carapace-starter
+
+2. Walk me through it one question at a time. I'll sign in and pick the name myself.
+
+3. Ask me before you click Deploy.
+
+4. When my site is live, tell me its address. Then help me let Claude edit my new repository on GitHub.
+
+5. Open the "Build it with Claude" button on my site.
+
+6. Show me a preview before anything goes live. I'll click Merge myself.
+```
+{% /details %}
+
+## What you end up with
+
+- **A live website** at its own address, on your Cloudflare account. Free to run.
+- **Your own copy of the site** in your GitHub account. Carapace never has access to it.
+- **A way to change it by asking.** Claude makes each change as a pull request with a preview link. Nothing goes live until you click Merge.
+- **Strict security from the first page**, with no JavaScript sent to visitors.
+
+## Rather do it yourself?
+
+Cloudflare creates your site and its repository in one form. Change the name if you like, click Deploy and leave the rest as it is. Then open your new site and follow the steps on it.
+
+{% stack direction="row" gap="sm" %}
+[Deploy to Cloudflare](https://deploy.workers.cloudflare.com/?url=https://github.com/Mike-pw/carapace-starter)
+{% /stack %}
+
+Already have an Astro site? See [Existing Astro sites](/docs/existing-astro-sites/).

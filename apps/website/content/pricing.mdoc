@@ -1,0 +1,68 @@
+---
+title: Pricing
+description: Carapace is free and MIT licensed. What a site owner pays for is Claude, a host if they choose a paid one, and a domain if they want one.
+---
+
+# Pricing
+
+Carapace is free and MIT licensed. No tiers, no seats, no feature gates. There is nothing to sign up for, because Carapace has no server and no account of its own.
+
+What you pay for is around it. Here's the honest list.
+
+{% grid columns=3 %}
+{% card %}
+### Carapace
+
+{% icon name="check" /%} Free, MIT licensed.
+
+The integration, the blocks, the checks and the starter. Your site is yours.
+{% /card %}
+
+{% card %}
+### Claude
+
+{% icon name="credit-card" /%} A paid Claude plan.
+
+The agent that builds and changes your site.
+{% /card %}
+
+{% card %}
+### Hosting
+
+{% icon name="check" /%} Free on the default path.
+
+Cloudflare's free plan, or GitHub Pages for a public repo.
+{% /card %}
+{% /grid %}
+
+## Claude
+
+Building and changing your site happens through Claude, so you need a paid Claude plan.
+
+- **Getting started** uses Claude in Chrome, which walks you through the setup forms in your own browser.
+- **Building and changing the site** uses Claude Code on the web, which needs a Claude plan that includes Claude Code (Pro or above).
+
+Any agent that reads `AGENTS.md` and skills can work on a Carapace site. Claude is the path the starter sets up and documents first. Check Anthropic's site for current plan prices.
+
+## Hosting
+
+- **Cloudflare (the default).** The Deploy button creates your repo and your hosting in one flow, on Cloudflare's free plan. It gives you a preview link for every change and real security headers.
+- **GitHub Pages.** No extra account. Free for public repos. A private repo needs a paid GitHub plan, and there's no preview per change without extra setup.
+- **Netlify or Vercel.** They also work, with preview links and headers, and one more account each.
+
+## Accounts
+
+You need a GitHub account and, on the main path, a Cloudflare account. GitHub's free plan works. GitHub may limit branch protection rules on private repos for free accounts, and the setup will say plainly what applies to you.
+
+## A domain, if you want one
+
+Your site starts on a free address from your host. A custom domain is optional, and you buy it from any registrar. On Cloudflare, the domain has to be on Cloudflare.
+
+## Optional extras
+
+- **The independent check on every pull request**, a second agent that reviews each preview, needs an Anthropic API key as a repo secret. Without it, the checks still run.
+- **Forms** need an endpoint to post to. Carapace v0.1 ships no form backend.
+
+{% callout type="note" %}
+Carapace v2 is in development and not ready to install yet. The list above is what the getting-started path is designed to need.
+{% /callout %}

@@ -1,0 +1,33 @@
+---
+title: Carapace vs Contentful and Sanity
+description: Contentful and Sanity are hosted headless CMSs with an API. Carapace goes further than headless, with content in your own git repo and no API at all.
+date: 2026-12-23
+---
+
+# Carapace vs Contentful and Sanity
+
+Contentful and Sanity solved a real problem. They separated content from presentation, gave people a clean editing screen and gave developers an API. That was a real step forward from content hardcoded into templates. Carapace agrees with the goal and takes a different path to it.
+
+{% callout type="note" %}
+Carapace v2 is in development. This page describes how it is designed to work. The [about page](/about/) says what is built today.
+{% /callout %}
+
+## The difference
+
+- **Where content lives.** Contentful and Sanity are cloud services. Your content lives on their infrastructure and is reached through their API. Carapace content lives in your own git repository.
+- **How the site gets it.** With a headless CMS, the site calls an API to build. With Carapace, Astro reads the files straight from the repo. There's no API in between, so no rate limits or API usage to plan around for content.
+- **How you edit.** Contentful and Sanity give you a polished editing screen with fields. Carapace has none. You ask an agent for a change, check a preview link and click Merge.
+- **How content is checked.** Headless CMSs check content against a schema you define in their service. Carapace checks front matter against a schema and the page body against a block registry, on every change, from rules in the repo that a change can't loosen.
+- **Leaving.** Carapace content is a git repo you already own. No export, no migration off a service.
+
+That's what further than headless means. Git is the database, agents are the editor, and guardrails are the admin.
+
+## Choose Contentful or Sanity if
+
+- Your team includes people who want a purpose-built editing screen with fields and buttons, not a conversation with an agent. Their editors are mature and easy to find your way around.
+- You need fine-grained roles per field, many locales, or approval workflows for a large content team. Both have built those over years. Carapace doesn't try to match them.
+- Several apps or channels need to read the same content through an API.
+
+## Choose Carapace if
+
+You run one site, you'd rather ask for a change than fill in a form, and you want your content in files you own with every change checked and previewed first. Carapace is free and MIT licensed. See [pricing](/pricing/) for what you'd pay for around it.
