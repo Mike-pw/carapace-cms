@@ -444,6 +444,8 @@ https://deploy.workers.cloudflare.com/?url=https://github.com/Mike-pw/carapace-s
 4. When my site is live, tell me its address. Then help me let Claude edit my new repository on GitHub.
 
 5. Open the "Build it with Claude" button on my site.
+
+6. Show me a preview before anything goes live. I'll click Merge myself.
 ```
 
 Why Claude guides instead of a plain Deploy button: Cloudflare’s flow ends on the build log with no obvious way back, and Claude knows when the build finishes, what the repo is called and what comes next. The plain **Deploy to Cloudflare** button stays on the page for people who’d rather do it by hand.
