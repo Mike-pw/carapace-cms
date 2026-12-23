@@ -319,7 +319,7 @@ In Astro, each block is its registry entry plus one Astro component. The Markdoc
 
 Plus 4 semantic tags, for elements Markdown lacks: `figure`, `details`, `aside` and `table`.
 
-Everything else (tabs, carousel, counter, marquee, image compare, search, filters) is an add-on plugin.
+Everything else is a behaviour or an add-on plugin. The small interactive pieces most sites ask for (show and hide, pick one of several, filter a list, count up) are built-in behaviours (see “Behaviours”). Heavier ones (a carousel, a marquee, image compare, search) are add-on plugins.
 
 **Asked for in the first from-scratch test** (2026-12-23): a hero, a button link, a row of figures and numbered steps, plus a footer with navigation and a mark on the current page’s menu link. With none of them the agent wrote 223 lines of its own CSS. The theme step in v0.2 decides which become blocks and which are a style of a block that exists, and the layout gets the footer and the current-page mark. The core set stays small on purpose, so each addition has to earn its place by showing up in a real build.
 
@@ -335,6 +335,22 @@ Everything else (tabs, carousel, counter, marquee, image compare, search, filter
 
 The first thing the test’s owner asked for was a game. The starter had no answer, so the agent loosened the security policy by hand and wrote about 1,490 lines outside `content/`, with the quiz’s questions and the planner’s labels inside scripts. So behaviours move up to v0.2, and an agent may add one (Mike, 2026-12-23). What keeps that safe is what kept it safe before: content can’t hold script, and the one place scripts come from is small, named and watched.
 
+**Built in first** (Mike, 2026-12-23). Most of what people ask for is small: show and hide something, pick one of several, count up, filter a list, do something when a part of the page scrolls into view. v1 shipped these as 13 small scripts (about 43 KB in all, before minifying), each a general piece that content puts together with allowed attributes. They come across as built-in behaviours, written and tested once in the package, ahead of anything custom:
+
+| From v1 | Is |
+| --- | --- |
+| `toggle` | One on-or-off state: show and hide, a menu drawer, a modal, a dismissible banner, and copy, share, print or scroll on a click. It can remember the visitor’s choice |
+| `select-group` | One of several: tabs, a unit switch, an answer to a question |
+| `filter` | Search and filter over a list of cards |
+| `counter` | A number that counts up |
+| `in-view`, `reveal` | Act, or fade in, when something scrolls into view |
+| `scrollspy`, `back-to-top`, `code-copy` | Site furniture |
+| `marquee`, `image-compare`, `search`, `contact-form` | Heavier pieces, as add-ons |
+
+An agent reaches for these first. Using one adds no new script, so it needs no yes from anyone: it is content, checked like content. A custom behaviour is for what they can’t do, because people can ask for anything, and the first test’s owner asked for a game. Read against that test, and not yet tried: the quiz, the recipe filters, the oz/ml switch and the snow switch are these pieces put together, and the candy canes need no script (CSS can follow the scroll position in the browsers that support it, and they stand still in the rest). The planner’s sums, the shopping list’s adding up and the game are custom. Which pieces ship in the package and which as add-ons is settled in the step.
+
+The rules for a custom behaviour:
+
 - **A behaviour is a folder in `behaviours/`**, and a script comes from nowhere else. The folder holds a registry entry (the tag, its attributes, a description, an example), a build-time template, a script, a stylesheet if it needs one, and a test.
 - **The template renders real HTML at build, and the script adds to it.** The page works with scripts off and doesn’t jump when they load. The script is a custom element that takes over the HTML already on the page.
 - **Two kinds.** A block behaviour is a tag on a page (`{% quiz %}`). A site behaviour runs on every page (a snow switch, an effect while scrolling) and is listed in the site’s settings, because no page asks for it. The test hit this on the owner’s second request.
@@ -346,6 +362,14 @@ The first thing the test’s owner asked for was a game. The starter had no answ
 - **Styles go in the behaviour’s stylesheet**, which joins the site’s one CSS file. No `<style>` in a component and no inline styles, as everywhere else.
 - **No formulas in content.** A calculator is its own behaviour with its words in content. A general one that reads formulas from a content file puts logic in content, and needs an interpreter because `eval` is out.
 - **Third-party or custom apps** go in a sandboxed iframe through `media` (embed), never on the page itself.
+
+**Hard checks, not a second opinion** (Mike, 2026-12-23). What guards a script is automatic and runs on every change, so nobody has to think about it. No step depends on a person reading code, or on a second agent’s opinion of the first one’s work. Three layers, each of which fails the change with a fix line the agent can act on in its own loop, before the person sees anything:
+
+1. **Before the build, on the source.** Lint over everything in `behaviours/`, for the rules above.
+2. **In every visitor’s browser, by policy.** Scripts from the site only, no inline, no `eval`, no calls to another host.
+3. **In a real browser, in CI, and in `check` wherever a Chrome is found.** Every page that carries a behaviour is loaded and watched. It fails on a request to another host, on the page sending the visitor somewhere they didn’t click, on a console error or an uncaught error, on a breach of the policy, on sideways overflow at phone width, and when the page with scripts off is missing its content. This layer judges what the script does, not what its source looks like, so it holds against code written to look harmless. It is the first cut of `inspect`, and the first test’s own scripts (`docs/research/front-door-test-2026-12-23/`) are the pattern.
+
+**Error boundaries.** A behaviour that fails leaves the build-time HTML as it was, so the page still reads and works without it. Each behaviour starts inside a guard that catches its own errors, and one behaviour failing never stops another. The browser pass fails the change on any error, so it is fixed before it ships.
 
 **Who says yes** (decided 2026-12-23). `behaviours/` is a protected folder. A change there can come from an agent, and the person’s Merge is the yes. An owner who can’t read code is consenting, not reviewing, and in the test the owner never opened the pull request. So the yes has to rest on something other than the code, and other than the agent’s own words, because a tricked agent can write anything. `check` writes a statement on the pull request from what it measured:
 
@@ -541,7 +565,7 @@ Also true there: Chrome is installed in the sandbox, so `inspect` and Chrome Dev
 
 What it asks of the person: a Claude plan that includes Claude Code (Pro or above), a GitHub account, and Claude’s GitHub App approved for the site’s repository. Claude can read a public repo without the app but can’t push (seen 2026-12-22), so the `build-site` skill checks it can push before it builds anything. That goes in the honest trade-offs.
 
-**An independent check on every PR** (GitHub Actions). The agent that made a change shouldn’t be the only one grading it. A workflow in the starter runs a separate agent session in an Actions VM: it opens the preview with Chrome DevTools MCP, clicks through the changed pages and any flows (navigation, forms), watches console and network requests (flagging any unexpected domain), runs `inspect`, and posts a plain-words summary with screenshots on the PR. The full logs stay in the Actions run for anyone who wants them. It needs one API key as a repo secret, which the starter’s README explains. Without the key, the deterministic part (`check` and `inspect` against the preview) still runs.
+**An independent check on every PR** (GitHub Actions). It is a summary for the person, never the guard (Mike, 2026-12-23: the guard is the hard checks, which run without any agent). The agent that made a change shouldn’t be the only one describing it. A workflow in the starter runs a separate agent session in an Actions VM: it opens the preview with Chrome DevTools MCP, clicks through the changed pages and any flows (navigation, forms), watches console and network requests (flagging any unexpected domain), runs `inspect`, and posts a plain-words summary with screenshots on the PR. The full logs stay in the Actions run for anyone who wants them. It needs one API key as a repo secret, which the starter’s README explains. Without the key, the deterministic part (`check` and `inspect` against the preview) still runs.
 
 
 **Guidelines first** (decided 2026-12-23, after the first from-scratch test). What got a fresh agent moving in the test was `AGENTS.md`, not the skills. `AGENTS.md` loads into every session. A skill loads only when something triggers it, so an agent that never triggers one gets nothing from it, and the starter’s two skills were short procedures that would have worked as sections of the main file. What sped the agent up was a line it could follow: an exact path, an exact command, a “done when”. Everything that slowed it down was a question with no answer anywhere in the repository.
@@ -864,6 +888,8 @@ A minimal Astro 7 + Markdoc project with one `callout` block, built by hand.
 
 - **Redirects are real 301s, and a missing one is a `check` error.** `new-page` looks for a close match and offers to merge it and redirect (see “Redirects happen”).
 - **Behaviours are built in v0.2, and an agent may add one.** The person’s Merge is the yes. It is consent and not a review, so `check` writes what the script can do on the pull request (see “Behaviours”).
+- **Built-in behaviours first**, carried over from v1’s small scripts, so most requests need no new script at all.
+- **Hard checks, not a second opinion.** What guards a script is lint, the browser’s policy and a run in a real browser in CI. Not a person reading code, and not one agent reviewing another.
 - **The chat that sets a site up builds it too, when it can push.** It asks what the site is for and offers a few example kinds of site. The button on the placeholder page is the fallback (see “Getting started”).
 - **Few questions, asked together**, in place of one at a time.
 - **Guidelines first.** One screen of `AGENTS.md` and short guides it points to, in place of a library of skills an agent has to trigger (see “Agent layer”).
