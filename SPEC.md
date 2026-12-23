@@ -798,6 +798,14 @@ Forms, uploads and scheduling need a server or a secret, so they’re add-ons, e
 
 So the same answer as for behaviours, one level down. The few server pieces a small site needs are primitives that Carapace writes once, tests, and ships in a host add-on (`@carapace-cms/cloudflare` first). A site turns one on and sets it up in its settings, and never holds the code. The first is a receiver for the contact form: it posts to the site’s own address, so the policy’s `form-action 'self'` holds with no exception, and it is guarded against spam. The `Accept: text/markdown` Worker, already decided, is the second. There is no folder of server routes for an agent to write into and no middleware over the pages. Someone who needs server code of their own can still add an Astro endpoint, as “Rendering” says, and `check` names every route that isn’t static on every run, so it is always a visible choice and outside what Carapace promises to keep safe.
 
+**A block that runs on the server, like a React server component** (Mike asked, 2026-12-23). Every block already runs on a server, once, at build. That is most of what a server component is for, with nothing left running afterwards. So the useful part of the idea is data at build time, and it fits what is already planned:
+
+- **A list can come from somewhere else.** Its entries are fetched at build from a host the settings name, checked against the list’s schema like any entry, and drawn as text by the same block. Reviews, events from a calendar or prices from a sheet become a list. What comes in is data, never HTML, so the worst it can carry is wrong words. The spec already lets a plugin use the network at build when its options name the host.
+- **Fresh data is a rebuild on a timer**, which is the scheduled publish add-on, not a server.
+- **“Open now”, a countdown, a price with tax** are sums in the visitor’s browser, with the time as one more value.
+
+What that leaves for a block that runs on every request is small on the sites Carapace is for: receiving a form, which is a shipped piece, and logins or content per visitor, which are non-goals. So it isn’t built. If a real site ever needs one, it would be a shipped primitive on Astro’s server islands, which keep the page static and fall back to plain HTML when the server part fails, and never code written for one site.
+
 ## Competition and what sets Carapace apart
 
 The idea is in the air: content in git, agents as the interface, a preview before a human merges. That validates the direction; it also means Carapace has to be clearly better, not just another starter. Researched 2026-12-22.
