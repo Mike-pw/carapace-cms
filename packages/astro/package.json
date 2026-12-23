@@ -27,11 +27,19 @@
       "types": "./dist/markdoc/index.d.ts",
       "default": "./dist/markdoc/index.js"
     },
-    "./components/*.astro": "./components/*.astro"
+    "./content": {
+      "types": "./dist/content.d.ts",
+      "default": "./dist/content.js"
+    },
+    "./components/*.astro": "./components/*.astro",
+    "./routes/*.astro": "./routes/*.astro",
+    "./layouts/*.astro": "./layouts/*.astro"
   },
   "files": [
     "dist",
-    "components"
+    "components",
+    "routes",
+    "layouts"
   ],
   "publishConfig": {
     "access": "public"

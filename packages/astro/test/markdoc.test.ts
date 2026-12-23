@@ -105,21 +105,6 @@ describe('what the schema refuses', () => {
     ]);
   });
 
-  // Until step 4, when media resolves the file the way ![alt](./file.png) does.
-  test('a media file next to the page, with what to write instead', () => {
-    for (const src of ['./workshop.png', '../workshop.png', 'workshop.png']) {
-      expect(problems(`{% media src="${src}" alt="A door" /%}\n`), src).toEqual([
-        `attribute-value-invalid: Attribute 'src' of media can't be a file next to the page yet. ` +
-          `Got '${src}'. Use ![alt](./file.png), or {% figure %} around it.`,
-      ]);
-    }
-    for (const src of ['/workshop.png', 'https://example.com/workshop.png']) {
-      expect(problems(`{% media src="${src}" alt="A door" /%}\n`), src).toEqual([]);
-    }
-    // A card may still link to a page next to this one.
-    expect(problems(block('card href="./pricing/"', 'card'))).toEqual([]);
-  });
-
   test('an icon Lucide does not have, with the closest name', () => {
     expect(problems('{% icon name="rocket-ship" /%}\n')).toEqual([
       "attribute-value-invalid: Attribute 'name' of icon must be a Lucide icon. " +

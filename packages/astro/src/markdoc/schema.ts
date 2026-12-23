@@ -72,27 +72,6 @@ const rules: Record<string, (node: Node) => ValidationError[]> = {
       : [],
 };
 
-/**
- * Until step 4 of the v0.1 plan (HANDOFF.md): `media` can't load a file next
- * to the page. It would build a broken image, so refuse it and say what works.
- * Step 4 resolves the file through Astro's image pipeline and removes this.
- */
-const untilStep4: Record<string, (node: Node) => ValidationError[]> = {
-  media: ({ attributes: { src } }) =>
-    // An unsafe address already has its own error from the `url` type.
-    typeof src === 'string' && isSafeUrl(src) && !src.startsWith('/') && !/^https?:/i.test(src)
-      ? [
-          {
-            id: 'attribute-value-invalid',
-            level: 'error',
-            message:
-              `Attribute 'src' of media can't be a file next to the page yet. Got '${src}'. ` +
-              'Use ![alt](./file.png), or {% figure %} around it.',
-          },
-        ]
-      : [],
-};
-
 function tag(name: string, entry: RegistryEntry): Schema {
   return {
     description: entry.description,
@@ -109,7 +88,6 @@ function tag(name: string, entry: RegistryEntry): Schema {
           message: `Invalid attribute: '${attribute}'`,
         })),
       ...(rules[name]?.(node) ?? []),
-      ...(untilStep4[name]?.(node) ?? []),
     ],
   };
 }

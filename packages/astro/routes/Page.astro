@@ -1,0 +1,22 @@
+---
+// Every page in content/, at the address its folder gives it:
+// content/about.mdoc is /about/, content/guides/index.mdoc is /guides/.
+import { getCollection, render } from 'astro:content';
+import Layout from 'virtual:carapace/layout';
+import { showDrafts } from 'virtual:carapace/settings';
+
+export async function getStaticPaths() {
+  const pages = await getCollection('pages', ({ data }) => showDrafts || !data.draft);
+  return pages.map((page) => {
+    const slug = page.id === 'index' ? undefined : page.id.replace(/\/index$/, '');
+    return { params: { slug }, props: { page } };
+  });
+}
+
+const { page } = Astro.props;
+const { Content, headings } = await render(page);
+
+// Blocks that load a file next to the page (media) need to know where the page is.
+Astro.locals.carapacePage = page.filePath;
+---
+<Layout page={page} headings={headings}><Content /></Layout>

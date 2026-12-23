@@ -1,10 +1,3 @@
-import { defineCollection } from 'astro:content';
-import { glob } from 'astro/loaders';
-import { z } from 'astro/zod';
+import { pages } from '@carapace-cms/astro/content';
 
-const pages = defineCollection({
-  loader: glob({ pattern: '**/*.mdoc', base: './content' }),
-  schema: z.object({ title: z.string(), description: z.string() }),
-});
-
-export const collections = { pages };
+export const collections = { pages: pages() };

@@ -64,7 +64,7 @@ export default defineConfig({
 });
 ```
 
-A site also has a two-line `markdoc.config.mjs` that extends Carapace’s Markdoc preset (`@carapace-cms/astro/markdoc`). `@astrojs/markdoc` reads its config only from that file, so the integration can’t supply it.
+In v0.1 a site also needs `markdoc()` next to `carapace()` in its integrations, a two-line `markdoc.config.mjs` that extends Carapace’s Markdoc preset (`@carapace-cms/astro/markdoc`), and a two-line `src/content.config.ts` that defines the `pages` collection with `pages()` from `@carapace-cms/astro/content`. `@astrojs/markdoc` reads its config only from that file, and Astro reads collections only from that one, so the integration can’t supply either.
 
 Inside, `carapace()` uses Astro’s hooks: `astro:config:setup` adds Markdoc and sitemap, the allow-list, CSP, and the llms.txt and `.md` routes; `astro:build:done` checks the rendered HTML against the allow-list, runs the checks and writes the agent files.
 
@@ -139,9 +139,9 @@ The **starter template** (`carapace-starter`, a public GitHub template repo with
 **Content model**
 
 - Pages are content-collection entries in a top-level `content/` folder (not `src/content/`), written in Markdoc (`.mdoc`) only. A prose-only page is a `.mdoc` file with no tags, so a page can gain a block later without being renamed.
-- Front matter is checked against a schema: `title`, `description`, `seoTitle`, `image`, `date`, `updated`, `draft`, `noindex`, plus fields a plugin adds.
-- **Routing** follows the content folder: `content/about.mdoc` becomes `/about/`, `content/guides/cron.mdoc` becomes `/guides/cron/`. Carapace injects the route, so the starter has no page files to maintain.
-- **Layouts:** one Astro layout per collection, from the theme; a page can name another in front matter.
+- Front matter is checked against a schema: `title`, `description`, `seoTitle`, `image`, `date`, `updated`, `draft`, `noindex`, plus fields a plugin adds. Any other field fails the build.
+- **Routing** follows the content folder: `content/about.mdoc` becomes `/about/`, `content/guides/cron.mdoc` becomes `/guides/cron/`. Carapace injects the route, so the starter has no page files to maintain. An `index.mdoc` is its folder’s page: `content/guides/index.mdoc` becomes `/guides/`.
+- **Layouts:** one Astro layout per collection, from the theme; a page can name another in front matter. In v0.1 there is one layout for every page: Carapace’s plain one, or the site’s own through `carapace({ layout: './src/layouts/Page.astro' })`. It gets the page entry and its headings as props, and the page as its slot. Naming a layout in front matter comes with the theme (v0.2).
 - **Data files:** `site.json` (name, URL, social links), `nav.json`, `tokens.json`, each with a schema.
 - Drafts render in `dev` and never in `build`.
 

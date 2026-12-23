@@ -43,7 +43,7 @@ Carapace is an AI-native CMS: no server, no database, no admin. Content is Markd
 - Nothing from v1 is left on `main` or in the local folder. v1 is tag `v1` and branch `v1.x`, matching `carapace-cms@1.25.0` on npm. Its secrets files are in `~/carapace-v1-secrets/`, outside any repo.
 - The getting-started flow was run end to end once (spec, Getting started). It uses a hand-written test starter at `github.com/Mike-pw/carapace-starter` and a preview page at carapace-cms.com/get-started/.
 
-- Steps 1 and 2 of the plan are merged (pull requests #2 and #3). Step 3 is pull request #4, from the branch `step-3-schema-and-components`. `pnpm test` builds the fixture site in `packages/astro/test/fixtures/basic/`, which uses all 11 blocks, and checks the exact HTML of each. The Markdoc tag schemas are generated from the block registry in `packages/astro/src/registry/`, and each block renders through its file in `packages/astro/components/`. **Step 4 is next**, once #4 is merged and CI is green.
+- Steps 1 and 2 of the plan are merged (pull requests #2 and #3). Step 3 is pull request #4, from the branch `step-3-schema-and-components`. `pnpm test` builds the fixture site in `packages/astro/test/fixtures/basic/`, which uses all 11 blocks, and checks the exact HTML of each. The Markdoc tag schemas are generated from the block registry in `packages/astro/src/registry/`, and each block renders through its file in `packages/astro/components/`. Step 4 is pull request #5, from `step-4-content-and-routing`, stacked on #4: pages come from `content/` through an injected route, and `apps/website` has no page files. **Step 5 is next**, once #4 and #5 are merged.
 
 **Not built**
 
@@ -90,7 +90,7 @@ Done when: unit tests check that every entry has every field, and that every `ex
 Generate the Markdoc tag schemas from the registry. Write one `.astro` component per block that renders plain semantic HTML with class names like `callout callout-warning`, no scoped `<style>` (scoped styles add `data-astro-cid` attributes, which the spec forbids). Export a Markdoc preset from the package so a site's `markdoc.config.mjs` is two lines using `extends` (Starlight's Markdoc preset is the pattern to copy). Override Markdoc's `document` node so pages aren't wrapped in `<article>`. The package must ship its `.astro` files: `tsc` doesn't compile them, so add them to `files` and `exports` and check the packed tarball.
 Done when: the fixture uses three different blocks, the build test asserts the exact HTML for each, the output contains no `data-astro-cid` and no `<article>`, and `pnpm test:install` still passes with a block in its site.
 
-**Step 4. Content collection and routing.**
+**Step 4. Content collection and routing. (In review, #5)**
 Pages come from a top-level `content/` folder. Routing follows the folder: `content/about.mdoc` becomes `/about/`. The integration injects the route with `injectRoute`, so a site has no page files. Export a helper for the site's `src/content.config.ts` that defines the collection with the front-matter schema from the spec ("Content model"). Drafts render in dev and not in build. Then move `apps/website` onto it: delete `src/pages/index.astro`, add `content/index.mdoc`. Also in this step (decided 2026-12-23): `media` resolves a file next to the page through Astro's image pipeline, the same way `![alt](./file.png)` does. When it does, remove the `untilStep4` rule in `packages/astro/src/markdoc/schema.ts` and its test.
 Done when: the fixture has no `src/pages/`, builds `/` and `/about/`, a draft page is absent from the build, `apps/website` builds from `content/`, and `{% media src="./photo.png" /%}` builds an optimised image with a width and height.
 
@@ -137,6 +137,10 @@ Done when: Mike has a pull request that says what v0.1 does, with the command ou
 - **Astro 7 compresses HTML with JSX whitespace rules** (`compressHTML: 'jsx'`), so a built page is one line. Assert on exact strings, not on line breaks.
 - **`pnpm build`, `pnpm test` and `pnpm test:install` all delete `packages/astro/dist`.** Don't run them at the same time in one checkout. Use separate copies.
 - **A fixture must not have its own `package.json`**, or it can't import `@carapace-cms/astro`.
+- **Don't build a fixture inside Vitest.** Vitest copies `DEV`, `PROD`, `MODE` and `NODE_ENV=test` into `process.env`, and the build reads them as its own. A fixture built in the test process, or in a child process that inherits them, came out as a dev build: drafts kept, and `data-image-component` on images. `test/build.test.ts` runs `astro build` in a child process without those variables.
+- **Content lives in `content/` and nowhere else.** `media` finds files next to a page with `import.meta.glob('/content/**')`, which needs a fixed folder.
+- **Drafts come from Astro's command** (`dev` or `build`), handed to the route by the integration, not from `import.meta.env.DEV`.
+- **Blocks find their page through `Astro.locals.carapacePage`**, set by the injected route. A block rendered anywhere else can't load a file next to a page.
 - **CI runs `pnpm typecheck` before anything is built.** A test that imports `@carapace-cms/astro` by name needs `dist/`, so it typechecks on your machine and fails in a clean checkout. Tests import from `../src/`.
 - **`Markdoc.format`** on a hand-written file changes more than you'd expect the first time (a blank line, renumbered lists). It is stable after that.
 - **CSP:** the starter sets `build.inlineStylesheets: 'never'` so no inline `<style>` is produced. A policy in a `<meta>` tag and one in a header both apply, and a resource must pass both.
