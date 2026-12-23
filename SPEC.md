@@ -88,9 +88,9 @@ Most parts already exist, well tested. Carapace composes, configures and enforce
 | Blocks in content | `@astrojs/markdoc` (official) |
 | Images, fonts, CSP | Built into Astro 7 |
 | Meta tags, robots | Community integrations (for example `astro-seo`, `astro-robots-txt`) |
-| OG images | `astro-og-canvas`, or Satori directly |
+| OG images | `astro-og-canvas`, or Satori directly, behind one configurable template |
 | Icons, search | `astro-icon`, Pagefind |
-| llms.txt | Community integrations, or a few lines of Carapace |
+| llms.txt, Markdown copies | Community integrations, or a few lines of Carapace; Cloudflare’s Markdown for Agents where the host offers it |
 | Accessibility, performance, links | axe-core, pa11y, Lighthouse CI, linkinator |
 | Browser and docs for agents | Chrome DevTools MCP, Astro Docs MCP |
 | Interactivity | Islands: any npm library |
@@ -101,6 +101,21 @@ Most parts already exist, well tested. Carapace composes, configures and enforce
 2. **Guardrails as policy, in a loop:** one `check` that runs everything from the main branch’s rules, with protected folders and loud opt-outs, and every failure written as a fix an agent can apply.
 3. **The agent workflow:** skills with “done when”, the dev-server state file, `inspect` evidence, Workbench putting screenshots and numbers in the PR.
 4. **A curated, versioned set:** the right integrations, configured well, tested and upgraded together through `npm update`. Knowing which tools and which settings is the marketing web developer’s experience, packaged.
+
+**Who does what.** Carapace’s job is narrow: make an agent’s edit fast, safe and checked. Everything else belongs to something that already does it well.
+
+| Job | Who does it |
+| --- | --- |
+| Routing, builds, images, fonts, sitemap, RSS, CSP hashes | Astro and its official integrations |
+| Creating the repo, hosting, preview links, custom domains | The host (Cloudflare by default) and GitHub |
+| Walking the person through setup and making the changes | The agent (Claude first) |
+| What content may contain, and saying no when it doesn’t | Carapace: the block registry and the allow-list |
+| Telling the agent exactly what to fix | Carapace: `check`, every problem at once, each with a fix line |
+| Keeping the agent quick | Carapace: skills with a known path, a generated block reference, one command that proves the work |
+| Proof for the person | Carapace: `inspect` evidence and the independent check on the pull request |
+| The right integrations with the right settings, upgraded together | Carapace: the recommended preset and `carapace upgrade` |
+
+If a feature isn’t one of the Carapace rows, the first question is which existing integration to configure, not what to build.
 
 ## The parts
 
@@ -115,7 +130,7 @@ Astro is the engine; Carapace is the core on top. Everything else plugs into Car
 | **Tokens** | Colour, type, spacing, radius as data | A default theme | Their own brand |
 | **Agent layer** | AGENTS.md, skills, block reference | Generated on every build | Their own skills |
 
-The **starter template** (`npm create carapace`) is the core plus the recommended preset, a theme and sample content. Guardrails live in versioned packages, not the template, so `npm update` brings new checks to every site.
+The **starter template** (`carapace-starter`, a public GitHub template repo with a Deploy to Cloudflare button; there is no Carapace installer) is the core plus the recommended preset, a theme and sample content. Guardrails live in versioned packages, not the template, so `npm update` brings new checks to every site.
 
 ## Content and rendering
 
@@ -245,7 +260,7 @@ Behaviours are Astro islands: a web component, or a React, Vue or Svelte compone
 
 | Plugin | Generates or enforces |
 | --- | --- |
-| **seo** | `<title>` and description (with length checks), canonical URLs, Open Graph, sitemap.xml, robots.txt, redirects |
+| **seo** | `<title>` and description (with length checks), canonical URLs, Open Graph tags and a generated share image per page, sitemap.xml, robots.txt, redirects |
 | **aeo** | llms.txt and llms-full.txt, a `.md` copy of every page with `<link rel="alternate" type="text/markdown">`, JSON-LD from front matter, RSS |
 | **images** | width and height on every image (no layout shift), lazy loading below the fold, AVIF and WebP with srcset at build time, a size budget per image, required alt text |
 | **media** | Video and audio by reference to a host (YouTube, Vimeo, Stream, Mux), never stored in git; poster images; captions required for video |
@@ -254,6 +269,14 @@ Behaviours are Astro islands: a web component, or a React, Vue or Svelte compone
 | **theme** | One CSS file from `tokens.json`; the 8 core components styled |
 
 **Strict CSP by default.** Google’s recommended “strict CSP” ([web.dev](https://web.dev/articles/strict-csp)) is hash-based on a static site: `script-src 'sha256-…' 'strict-dynamic'; object-src 'none'; base-uri 'none'`. Astro 7’s `security.csp` computes the hashes and can turn on `strict-dynamic`; Carapace adds the other two directives. Astro writes the policy as a `<meta>` tag, which can’t send violation reports, so the host adapter also writes it as a real header. View transitions are incompatible with Astro’s CSP, so the preset leaves them off.
+
+**Share images from one template.** Every page gets an Open Graph image built at build time from a single template: the site’s logo and name, the page’s heading and sub-heading, and an optional call to action. Colours and fonts come from the tokens, so the image matches the site. The template’s fields are config (`og: { logo, cta }`) and front matter (`title`, `description`, optional `ogHeading`), so an agent changes words, never layout. `check` confirms each page has one at 1200 by 630 and under the size budget. Which library renders it (`astro-og-canvas` or Satori) is settled when the plugin is built.
+
+**Markdown for agents that read the site.** Three layers, the first two plain files that work on any host:
+
+1. `llms.txt` and `llms-full.txt`, generated from the page list and descriptions.
+2. A `.md` copy of every page at the same address plus `.md`, linked with `<link rel="alternate" type="text/markdown">`. Markdoc tags aren’t Markdown, so each block in the registry declares how it reads as Markdown (a card becomes a heading and a paragraph, a grid becomes a list), and the copy is built from that. A block without a rule fails `check`.
+3. Content negotiation (`Accept: text/markdown` on the page’s own address) needs something answering requests, which plain files can’t do. It is an optional add-on: the host’s own feature where there is one (Cloudflare’s Markdown for Agents, to be checked for plan and custom-domain limits before it is promised), or a small Worker that serves the `.md` copy. The core stays plain files.
 
 **Where images live.** By default, in the repo next to the page that uses them. Astro optimises them at build (AVIF and WebP, sizes, dimensions), and the host’s CDN serves the hashed files from `dist/`, with nothing else to set up. `check` enforces a size limit on originals (for example 5 MB each) so the repo doesn’t bloat; Git LFS is avoided, since host build support for it varies. A site with a large media library switches to an image adapter (Cloudflare Images, R2 or Cloudinary): images are referenced by URL, and the provider resizes them. Video and audio never go in the repo; they’re referenced from a video host through `media`.
 
@@ -294,13 +317,13 @@ In their own repo, nothing stops the owner from changing the rules: it’s their
 - **Turning things off is loud.** Disabling a preset plugin is allowed, but every `check` run prints `seo: disabled`, and so does the PR.
 - **Agents are told, and checked.** AGENTS.md names the protected folders; the protected folders and base-branch checks catch it if an agent ignores that.
 
-**Setting it up:** `npm create carapace` writes CODEOWNERS, the CI workflow, the PR template and a pre-commit hook as files. Branch protection is a hub setting, not a file:
+**Setting it up:** the starter ships CODEOWNERS, the CI workflow, the PR template and a pre-commit hook as files, so every new site has them from its first commit. Branch protection is a hub setting, not a file:
 
-1. If the `gh` (or `glab`) CLI is signed in, the installer applies the ruleset automatically, with no token to copy.
-2. If not, it writes the ruleset as JSON and opens the hub’s settings page to import it.
-3. If skipped, the hook and CI still run every check, and `check` warns until protection is on.
+1. The starter ships the ruleset as JSON (`.github/rulesets/main.json`: pull requests only, `check` and the host’s build required).
+2. A `protect-site` skill has the agent walk the person through importing it on GitHub’s Rules page, in their own browser. With Claude in Chrome that is a guided few clicks; the agent never holds a token.
+3. Until it is on, `check` warns on every run and the placeholder page lists it as a step. Seen in testing (2026-12-22): without it, a pull request with a failed build was merged.
 
-Check the hub’s current plan limits when building: GitHub may limit branch protection on private repos for free accounts. The installer says plainly what applies.
+Check the hub’s current plan limits when building: GitHub may limit rulesets on private repos for free accounts. The skill says plainly what applies.
 
 ## Upgrades that fix your content
 
@@ -336,7 +359,7 @@ Migrations cover what Carapace owns the grammar of: content files, `site.json`, 
 
 **Clean diffs need canonical formatting, from v0.1.** Migrations rewrite the Markdoc AST and print it with `Markdoc.format`. Measured 2026-12-22 with `@markdoc/markdoc`: formatting a hand-written file changed more than the edit (it added a blank line after a one-line tag and renumbered an ordered list to all `1.`), but once a file is in formatted form, a second format pass changes nothing, and a migration’s diff is exactly the line it changed. So content stays in canonical form from day one: `check` flags an unformatted file, and `carapace format` fixes it. Content written before that rule would make the first migration noisy.
 
-**Hands-free, but a human merges.** The CI that `npm create carapace` writes includes a workflow for dependency-update PRs (Renovate or Dependabot): it runs `carapace upgrade` on the PR’s branch and pushes the migration as its own commit. The update PR arrives with the content already migrated, `check` green and `inspect` evidence attached. Nothing merges itself.
+**Hands-free, but a human merges.** The CI in the starter includes a workflow for dependency-update PRs (Renovate or Dependabot): it runs `carapace upgrade` on the PR’s branch and pushes the migration as its own commit. The update PR arrives with the content already migrated, `check` green and `inspect` evidence attached. Nothing merges itself.
 
 **Tested like the install path.** An upgrade-path CI job installs the previous published version into a fixture site, packs the new one, runs `carapace upgrade` and `check`, and compares the result with the expected fixtures.
 
@@ -344,7 +367,7 @@ Migrations cover what Carapace owns the grammar of: content files, `site.json`, 
 
 The agent layer uses the open standards (AGENTS.md and Agent Skills), so it works in Claude, Copilot, Cursor, Codex and others. Most of it is **generated by `carapace build`**, so it can’t drift from what `check` enforces.
 
-**Building and changing the site through an agent** (decided 2026-12-22, checked against Anthropic’s docs). Any agent that reads AGENTS.md and skills works; Claude on the web is the path the starter sets up and documents first. The person opens Claude on the web or the Code tab in the Claude mobile app (or follows the installer’s link), picks the site’s repository, and asks in plain words. Claude works on its own branch in a cloud sandbox, guided by the repo’s skills, runs `carapace check`, and pushes. The person clicks **Create PR**, the host builds a preview of that branch, they open the preview link, and they merge on GitHub. With Auto-fix on, Claude watches CI and fixes failing checks itself, which is the guardrails loop with no terminal anywhere.
+**Building and changing the site through an agent** (decided 2026-12-22, checked against Anthropic’s docs). Any agent that reads AGENTS.md and skills works; Claude on the web is the path the starter sets up and documents first. The person opens Claude on the web or the Code tab in the Claude mobile app (or follows the link on their new site), picks the site’s repository, and asks in plain words. Claude works on its own branch in a cloud sandbox, guided by the repo’s skills, runs `carapace check`, and pushes. The person clicks **Create PR**, the host builds a preview of that branch, they open the preview link, and they merge on GitHub. With Auto-fix on, Claude watches CI and fixes failing checks itself, which is the guardrails loop with no terminal anywhere.
 
 What the starter writes so this works:
 
@@ -353,11 +376,11 @@ What the starter writes so this works:
 - **A `SessionStart` hook** in `.claude/settings.json` that runs `npm install` when `CLAUDE_CODE_REMOTE` is set, so `carapace check` runs in the session. The npm registry is reachable by default; `mcp.docs.astro.build` isn’t and needs adding to the environment’s allowed domains (it matters for engineers more than for content changes).
 - **Branch protection on `main` with `check` required.** The cloud session’s GitHub proxy doesn’t limit which branches a push can update, so protection is what keeps an agent off `main`. On this path it’s essential, not optional.
 
-Also true there: Chrome is installed in the sandbox, so `inspect` and Chrome DevTools MCP can run headless, and Claude can open the host’s preview deployment itself and post the links for the person to try. The sandbox’s network is limited by default, so the host’s preview domain (for example `*.pages.dev`) has to be in the environment’s allowed domains; the installer’s closing steps say so. `.claude/settings.json` allow rules don’t apply in Anthropic-hosted sessions; hooks and deny rules do.
+Also true there: Chrome is installed in the sandbox, so `inspect` and Chrome DevTools MCP can run headless, and Claude can open the host’s preview deployment itself and post the links for the person to try. The sandbox’s network is limited by default, so the host’s preview domain (for example `*.pages.dev`) has to be in the environment’s allowed domains; the placeholder page’s steps say so. `.claude/settings.json` allow rules don’t apply in Anthropic-hosted sessions; hooks and deny rules do.
 
 What it asks of the person: a Claude plan that includes Claude Code (Pro or above), a GitHub account, and Claude’s GitHub App approved for the site’s repository. Claude can read a public repo without the app but can’t push (seen 2026-12-22), so the `build-site` skill checks it can push before it builds anything. That goes in the honest trade-offs.
 
-**An independent check on every PR** (GitHub Actions). The agent that made a change shouldn’t be the only one grading it. A workflow in the starter runs a separate agent session in an Actions VM: it opens the preview with Chrome DevTools MCP, clicks through the changed pages and any flows (navigation, forms), watches console and network requests (flagging any unexpected domain), runs `inspect`, and posts a plain-words summary with screenshots on the PR. The full logs stay in the Actions run for anyone who wants them. It needs one API key as a repo secret, which the installer explains. Without the key, the deterministic part (`check` and `inspect` against the preview) still runs.
+**An independent check on every PR** (GitHub Actions). The agent that made a change shouldn’t be the only one grading it. A workflow in the starter runs a separate agent session in an Actions VM: it opens the preview with Chrome DevTools MCP, clicks through the changed pages and any flows (navigation, forms), watches console and network requests (flagging any unexpected domain), runs `inspect`, and posts a plain-words summary with screenshots on the PR. The full logs stay in the Actions run for anyone who wants them. It needs one API key as a repo secret, which the starter’s README explains. Without the key, the deterministic part (`check` and `inspect` against the preview) still runs.
 
 
 - **`AGENTS.md`:** the house rules. Use components, never raw HTML or CSS. Fill every required field. Never edit `dist/`, `behaviours/` or the checks. Run `carapace check` before every commit. It also says where things live.
@@ -477,17 +500,11 @@ Still open:
 
 Still to write: a guide for adding a custom domain and DNS on Cloudflare. It is ordinary host setup, and Claude in Chrome can walk the person through it the same way as the deploy form.
 
-**The terminal path (optional)**, for people who want to preview on their own computer: `npm create carapace@latest`, or `brew install carapace` from a Homebrew tap (which installs Node itself). Both open the same Deploy flow in the browser and then clone the new repo, so Cloudflare’s button stays the only thing that creates the repo and the hosting.
+**No Carapace installer** (decided 2026-12-22). The tested browser path made `npm create carapace` and the Homebrew tap unnecessary: Cloudflare’s button creates the repo and the hosting, and Claude asks the questions an installer would have asked. Not building one removes a package to maintain and a second path to keep honest.
 
-**The installer (`npm create carapace`)**
+**The terminal path (optional)**, for people who want the files on their own computer first, uses Astro’s own installer with the starter as its template: `npm create astro@latest -- --template Mike-pw/carapace-starter`. Astro checks Node, copies the template and installs dependencies. The README then points to the same two links as the browser path (Deploy, and Build it with Claude). To be checked before it is promised: that the command works with this repo as written.
 
-1. Checks the Node version first (Astro 7 needs 22.23.4 or later; an older 22.x fails), with a plain message and a link to nodejs.org if it’s missing or too old.
-2. Asks one question: what the site is for, in a sentence. Everything else (name, colours, pages) the agent asks later, in chat, where it feels like a conversation rather than a form.
-3. Opens the Deploy to Cloudflare flow in the browser (or another host’s equivalent, see the host table below), waits for the repo to exist, and clones it.
-4. Installs dependencies and starts the dev server, so the site is visible locally.
-5. Ends with the **starter prompt**: the repo’s name, the site’s purpose, and “use the Carapace skills in this repo”. It prints links that open the prompt in Claude, ChatGPT or Cursor where the app supports a pre-filled prompt, and always a copy-paste version too. Each app’s current deep-link support gets checked before the page or the installer promises it.
-
-**The installer has to work when an agent runs it**, not only a person. In Claude on the web the sandbox already has the repo, so `npm create carapace@latest . -- --yes --purpose "…"` scaffolds into the current folder: every question has a flag, nothing needs a TTY, and it never signs in, deploys or waits for a callback: anything that needs the person’s account is printed as a step for them.
+**An agent starting from an empty folder** uses the same command with `--yes`, or clones the starter. Nothing in the starter signs in, deploys or waits for a callback; anything that needs the person’s account is a step for them.
 
 **Without Cloudflare:** the Get started page also offers GitHub’s pre-filled “create from template” link (`github.com/new?template_owner=…&template_name=carapace-starter&name=…`) for people who want GitHub Pages or another host. The page watches GitHub’s public API for the new repo and then shows **Build it with Claude**; hosting is then a separate guided step.
 
@@ -566,7 +583,7 @@ Supporting points, true but not headline: plain output (readable HTML and token 
 
 **Rendering:** Astro is static by default, and the Carapace preset stays 100% static. A page or endpoint can opt into server rendering (`prerender = false`) when something is genuinely dynamic, such as a form handler, and `check` lists every page that isn’t static so it’s always a visible choice.
 
-**Naming:** the project is Carapace and the front door is `npm create carapace`. Packages publish under the `@carapace-cms` scope (decided 2026-12-22; `@carapace` was taken): `@carapace-cms/astro` (the integration), `@carapace-cms/recommended` (the preset), `@carapace-cms/skills` and `@carapace-cms/inspect`. The scope is protected, so no lookalikes, and it matches the names already owned (`carapace-cms`, `create-carapace`). The integration’s `package.json` carries the `astro-integration` keyword so Astro’s directory lists it. Plain `carapace` on npm belongs to an unrelated package.
+**Naming:** the project is Carapace and the front door is the Get started page and the `carapace-starter` template. Packages publish under the `@carapace-cms` scope (decided 2026-12-22; `@carapace` was taken): `@carapace-cms/astro` (the integration), `@carapace-cms/recommended` (the preset), `@carapace-cms/skills` and `@carapace-cms/inspect`. The scope is protected, so no lookalikes, and it matches the names already owned (`carapace-cms`, `create-carapace`). The integration’s `package.json` carries the `astro-integration` keyword so Astro’s directory lists it. Plain `carapace` on npm belongs to an unrelated package.
 
 **Category: an AI-native CMS.** “CMS” is the word people search and compare by, so Carapace uses it as its category: *Carapace, the AI-native CMS*. It still manages content; it’s re-imagined for agents, with no database, no admin and no server. The tagline does the reframing: *Further than headless: git is the database, agents are the editor, guardrails are the admin.* Titles and descriptions use “CMS” for search; the body explains what’s different.
 
@@ -594,10 +611,10 @@ A minimal Astro 7 + Markdoc project with one `callout` block, built by hand.
 | Version | Ships |
 | --- | --- |
 | v0.1 | The Carapace integration on Astro 7: content collections and routing, the block registry, the 8 blocks as Markdoc tags and Astro components (unstyled), the allow-list, `check`, the plugin interface, canonical Markdoc formatting (`carapace format`) and the `.carapace-version` file |
-| v0.2 | `@carapace-cms/recommended` and a default theme; `npm create carapace` (Node check, one question, GitHub device sign-in, host choice, agent-runnable flags, the starter prompt and per-app links); the Get started page; GitHub and Cloudflare/Netlify/GitHub Pages setup; guardrail setup; `carapace upgrade`, the migration format, the upgrade-path CI job and the update-PR workflow |
+| v0.2 | `@carapace-cms/recommended` and a default theme: seo (meta, canonical, sitemap, robots, the share-image template), aeo (llms.txt, `.md` copies, JSON-LD, RSS), images, checks, headers. The real `carapace-starter` built on the packages (today’s test starter holds its own layout and rules; those move into the packages). The Get started page; guardrail files and the `protect-site` skill; the custom-domain guide; `carapace upgrade`, the migration format, the upgrade-path CI job and the update-PR workflow |
 | v0.3 | The agent layer (generated AGENTS.md and CLAUDE.md, block reference, committed skills, the cloud-session setup hook) and the `inspect` tool; the independent PR check in GitHub Actions; a non-developer’s change end to end in Claude on the web, measured |
 | v0.4 | **Workbench**, an optional workflow template for agents other than Claude on the web and for work started from an issue: comment on an issue, an agent works in a CI VM, inspects its own result, and opens a PR with before-and-after screenshots, the preview link and a table of what moved (Lighthouse, page weight, accessibility, console errors). Bring-your-own agent: one secret. |
-| Later | Add-ons: forms, image CDN, scheduled publish, search, i18n, an optional MCP connector for chat-app users |
+| Later | Add-ons: Markdown content negotiation, forms, image CDN, scheduled publish, search, i18n, an optional MCP connector for chat-app users |
 
 **Reused from Carapace v1** (copied in, not forked; v1’s hand-rolled static generator is retired in favour of Astro): the sanitizer, the component descriptions, the image pipeline, seo and structured data, alt-text backfill.
 
@@ -605,7 +622,7 @@ A minimal Astro 7 + Markdoc project with one `callout` block, built by hand.
 
 - **Package names:** the `@carapace-cms/*` scope (see Naming). `inspect` ships as `@carapace-cms/inspect`, so Playwright stays out of normal installs.
 - **Language:** TypeScript, compiled to JS before publish. Matches v1, so reused pieces copy over as they are.
-- **Repo:** one monorepo (`carapace-cms`, pnpm workspaces) holding the packages (`packages/`) and the Carapace website (`apps/website`), which uses the local packages directly. A CI job runs `npm pack` on the packages, creates a fresh site with `npm create carapace` in a temporary folder from those packed files, builds it, and runs `check`, so the real install path is tested on every change.
+- **Repo:** one monorepo (`carapace-cms`, pnpm workspaces) holding the packages (`packages/`) and the Carapace website (`apps/website`), which uses the local packages directly. A CI job runs `npm pack` on the packages, copies the starter into a temporary folder, installs those packed files into it, builds it, and runs `check`, so the real install path is tested on every change.
 - **Content format:** Markdoc (`.mdoc`) only; no plain `.md` content files.
 - **Content folder:** `content/` at the site’s root, read by Astro’s content loaders. Authors and agents edit `content/`; everything else is protected. Checked 2026-12-22 on Astro 7.5.3 with `@astrojs/markdoc` 2: images next to `.mdoc` files in `content/` (and its subfolders) are optimised in both `build` and `dev`, through the `image()` schema helper in front matter and through inline `![alt](./photo.png)` in the body. Each comes out as hashed WebP with width and height. One quirk: an inline body image also copies its original file into `dist/_astro/`; front-matter images don’t. So no fallback to `src/content/site/` is needed. See `docs/research/content-images.md`.
 - **Existing Astro sites adopt gradually.** Content rules (the Markdoc grammar and the allow-list) apply only inside Carapace’s `content/` folder, so the rest of the site keeps working as it is. Site-wide checks (accessibility, links, performance, headers) start in warn mode and are turned up to errors when the site is ready.
