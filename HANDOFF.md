@@ -161,6 +161,8 @@ Done when: Mike has a pull request that says what v0.1 does, with the command ou
 - **Claude can't push to a repo** until its GitHub App is approved for that repo, even a public one.
 - **Markdoc runs tags inside code fences.** A fence that shows a tag as an example renders the block inside the `<pre>`, quietly. Write ```` ```markdoc {% process=false %} ````. Found building the website's docs, where a `form` example failed the build and 9 other fences rendered live blocks. `check` refuses a fence that holds a tag without it. Tags inside inline code are left alone.
 - **A fresh workers.dev deploy can 404 for about 20 seconds** on some paths while it spreads. Wait before calling it broken.
+- **Cloudflare's `_redirects` matches the exact address.** `/docs/architecture/` and `/docs/architecture` are two rules. With only the first, the second returned 404.
+- **A folder's `index.mdoc` has the folder's name as its id.** `content/docs/index.mdoc` is `docs`, not `docs/index`, so an id alone doesn't say whether a page is a folder's front page.
 - **Astro reads the content collection before `astro:build:start`.** A page with no `description` stops the build there, with Astro's own one-problem message. So the content check runs in `astro:config:done`, when the command is `build`.
 - **Astro's CSP is off in `astro dev`.** A dev page has no policy, and holds Vite's scripts and styles. So the check on the built HTML runs on a build only. Test the policy with `astro build` and a static server.
 - **The policy always lists five script hashes**, even on a page with no script. They are Astro's own, for islands. With `strict-dynamic`, `'self'` is ignored, so only a hashed script runs.
@@ -170,6 +172,36 @@ Done when: Mike has a pull request that says what v0.1 does, with the command ou
 - **`carapace check` imports the site's Astro config with Node**, to read the settings. The integration object carries them as `settings`. A config that only loads through Vite can't be read this way. Step 7's plugins will come through the same door.
 - **Run a fixture build by hand with `pnpm exec astro build --root "$PWD/test/fixtures/basic"`** from `packages/astro`. `node node_modules/astro/bin/astro.mjs` can't resolve the package's own route.
 - **`updateConfig` wants a whole `security.csp` object**, `algorithm` included. Pass the site's own value back, or it is reset.
+
+## Going live with the v2 website
+
+Pull request #11 makes `apps/website` ready to be carapace-cms.com. The live site is still v1, a Cloudflare Pages project built from the `carapace` repo. Moving the domain is Mike's to do, in the Cloudflare dashboard (item 7 under Waiting on Mike).
+
+What #11 added, each tested on the preview Worker on 2026-12-23:
+
+- **Redirects.** `apps/website/public/_redirects` has 55 rules for the v1 addresses that moved. All 38 addresses in the live sitemap answer, 14 directly and 24 through one redirect.
+- **A 404 page.** `content/404.mdoc` builds `404.html`, and `not_found_handling` in `wrangler.jsonc` makes Cloudflare serve it with a 404 status.
+- **Files for search engines and agents.** `sitemap-index.xml` (`@astrojs/sitemap`, 31 pages), `robots.txt`, `rss.xml` (`@astrojs/rss`, the old feed's address) and `llms.txt` (an endpoint in `src/pages/`, until the `aeo` plugin replaces it). Each page has a canonical link and Open Graph tags.
+- **Headers.** `public/_headers` sends HSTS, `nosniff`, `X-Frame-Options`, a referrer policy, a permissions policy and `frame-ancestors 'none'`, and a year of caching for `/_astro/`. Any `workers.dev` address gets `X-Robots-Tag: noindex`, so only carapace-cms.com is indexed.
+- **No preview bar.** The home page's status paragraph still says v2 is in development.
+- **The Worker's name** in `wrangler.jsonc` is now `carapace-website`. The preview Worker is still `carapace-v2-preview`, deployed by hand with `npx wrangler@4 deploy --name carapace-v2-preview` from `apps/website`.
+
+Mike's steps:
+
+1. In Workers & Pages, create a Worker by importing the `Mike-pw/carapace-cms` repository. Name it `carapace-website`. Leave the root directory empty. Build command `pnpm build`. Deploy command `npx wrangler deploy --cwd apps/website`. Preview command `npx wrangler preview --cwd apps/website`. These are untested until the first build runs. The deploy command passed a dry run from the repo root.
+2. Open the Worker's `workers.dev` address and check the site.
+3. In the zone's DNS records, delete the record that points carapace-cms.com at Pages. In the Pages project, remove carapace-cms.com from its custom domains. Cloudflare won't add a domain to a Worker while Pages holds it.
+4. In the Worker, under Settings and then Domains & Routes, add carapace-cms.com as a custom domain.
+
+The site is down between steps 3 and 4, about a minute. To go back, remove the domain from the Worker and add it to the Pages project again. Keep the Pages project until the new site has run for a while.
+
+After the move:
+
+- Submit `https://carapace-cms.com/sitemap-index.xml` in Search Console. The old `/sitemap.xml` redirects to it.
+- Leave Cloudflare Web Analytics' automatic setup and Rocket Loader off for the zone. Both add a script to each page, and the Content Security Policy blocks it.
+- Deleting the `carapace-v2-preview` Worker is Mike's call.
+
+Not carried over from v1: site search, the contact form, share images, and the `.md` copy of each page (`/blog/what-is-carapace/index.md` now returns 404). The `.md` copies come back with the `aeo` plugin in v0.2.
 
 ## Waiting on Mike
 

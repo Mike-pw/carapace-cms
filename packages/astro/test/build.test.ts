@@ -233,6 +233,11 @@ describe('a layout with a script and a style of its own', () => {
     expect(html).toMatch(/<link rel="stylesheet" href="\/_astro\/[\w.-]+\.css">/);
     expect(html).not.toContain('<style');
   });
+
+  test('content/404.mdoc builds 404.html, the file a host serves for an address with no page', () => {
+    expect(readFileSync(path.join(root, 'dist/404.html'), 'utf8')).toContain('<h1 id="page-not-found">Page not found</h1>');
+    expect(existsSync(path.join(root, 'dist/404/index.html'))).toBe(false);
+  });
 });
 
 /** Builds a fixture that must fail, and returns what the build said. */

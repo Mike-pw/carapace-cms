@@ -53,6 +53,15 @@ Netlify and Vercel give you preview links and headers, like Cloudflare, at the c
 Planned for v0.2. The headers plugin writes the right file for each host (`_headers` and `_redirects` for Cloudflare and Netlify, `vercel.json` for Vercel), and a guide covers adding a custom domain on Cloudflare. Today the test starter writes its own `_headers` file.
 {% /callout %}
 
+## A page for missing addresses
+
+Write `content/404.mdoc` like any other page. The build puts it at `404.html`, the file a static host sends when an address has no page.
+
+- **Cloudflare Workers.** Set `"not_found_handling": "404-page"` under `assets` in `wrangler.jsonc`. Without it, a missing address gets an empty 404.
+- **GitHub Pages.** Nothing to set. It serves `404.html` on its own.
+
+Give the page `noindex: true` in its front matter, so search engines leave it out.
+
 ## Static by default
 
 Every page is built ahead of time, and there is no server answering requests. A page can opt into server rendering when something is truly dynamic, such as a form handler, by setting `prerender = false`. That needs a host that runs code, and `check` will list every page that isn't static, so it is always a visible choice.

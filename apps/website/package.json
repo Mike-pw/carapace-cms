@@ -9,6 +9,8 @@
   },
   "dependencies": {
     "@astrojs/markdoc": "^2.1.7",
+    "@astrojs/rss": "^4.0.20",
+    "@astrojs/sitemap": "^3.7.8",
     "@carapace-cms/astro": "workspace:*",
     "astro": "^7.5.3"
   }
