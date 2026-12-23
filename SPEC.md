@@ -479,6 +479,15 @@ A framework island (React, Vue, Svelte) inside a behaviour can come later. It co
 | `WebPage`, or `Article` for a dated page | The page’s metadata: title, description, dates, author, image |
 | `BreadcrumbList` | The page’s place in the content folder |
 | An entry of a list, such as an event, a product or a recipe | The list’s schema, when it names a kind this table knows. Added one kind at a time, when a real site needs it |
+| A block that means something, such as a video in `media` or questions and answers in `details` | The block’s own attributes and text, through its registry entry (below) |
+
+**How a block ends up as JSON-LD.** The component never writes it. A component only draws HTML. Three things make it work:
+
+1. **Most blocks say nothing.** A section, a grid, a card or a callout is layout, and structured data is about what a page is. Of today’s 12, only `media` (a video) and `details` (questions and answers) carry a meaning worth writing.
+2. **A block’s registry entry can say what it means.** One more field on the entry names the schema.org type and which attribute fills which property (for `media`, the name from `title` and the address from `src`). It is data, like the rest of the entry, and a site’s own block can carry it too.
+3. **The build already reads every page into a tree** for `check`. The same pass collects the blocks whose entry has that field and writes one JSON-LD block into the page’s head. The HTML and the JSON-LD come from one tag in one file, so they can’t differ.
+
+A menu item, an event, a product or a review isn’t a block. It is an entry of a list, and its fields map through the list’s schema in the same way. v1 worked like this already, with plain functions fed the same data the page drew (`structured-data.ts` on `v1.x`), and those come across.
 
 - **The owner fills in the business details once**, in `site.json`. The footer and the details shown on a page are drawn from the same fields, so a new phone number changes the page and the structured data together.
 - **`check` does the watching.** A kind that is missing a field search engines require is a problem that names the field. A detail in `site.json` that no page shows is a warning, because markup has to match what a visitor can see.
