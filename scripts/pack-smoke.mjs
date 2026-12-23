@@ -47,6 +47,24 @@ write(
   `import markdoc from '@astrojs/markdoc';
 import carapace from '@carapace-cms/astro';
 import { defineConfig } from 'astro/config';
+// A plugin with a front matter field and a block. It is listed here and nowhere else, so the page
+// builds only if markdoc.config.mjs and src/content.config.ts both get the list from this file.
+const badges = {
+  name: 'badges',
+  schema: { owner: { type: 'string', description: 'Who keeps the page up to date.', example: 'owner: Dana' } },
+  components: {
+    badge: {
+      description: 'A short label.',
+      useWhen: 'A word or two should stand out as a label.',
+      attributes: { label: { type: 'string', description: 'The words on the badge.', required: true } },
+      children: 'none',
+      example: '{% badge label="New" /%}',
+      markdown: ({ label }) => String(label),
+      behaviour: null,
+      component: './src/blocks/Badge.astro',
+    },
+  },
+};
 export default defineConfig({
   integrations: [
     markdoc(),
@@ -54,6 +72,7 @@ export default defineConfig({
       forms: { newsletter: { endpoint: 'https://forms.example.com/signup' } },
       // Not on the default embed list, so \`carapace check\` passes the page only if it reads this file.
       embeds: ['www.loom.com'],
+      plugins: [badges],
     }),
   ],
 });
@@ -71,11 +90,13 @@ write(
 export const collections = { pages: pages() };
 `,
 );
+write('src/blocks/Badge.astro', '---\nconst { label } = Astro.props;\n---\n<p class="badge">{label}</p>\n');
 write(
   'content/index.mdoc',
   `---
 title: Pack smoke
 description: A site built from the packed package, with no page files.
+owner: Dana
 ---
 
 # Pack smoke
@@ -87,6 +108,8 @@ Built from the packed package.
 An icon {% icon name="check" /%} reads the icon set from the package.
 
 {% form name="newsletter" type="signup" /%}
+
+{% badge label="From a plugin" /%}
 
 {% media src="./workshop.png" alt="A picture next to the page" /%}
 
@@ -136,6 +159,8 @@ const blocks = [
   '<svg class="icon icon-check"',
   '<form class="form form-signup" method="post" action="https://forms.example.com/signup">',
   '<title>Pack smoke</title>',
+  // The plugin's block, with the plugin's own component.
+  '<p class="badge">From a plugin</p>',
   // The embed list in the config reaches the page, and the policy is written from it.
   '<iframe class="media media-embed" src="https://www.loom.com/embed/0281766fa2d04bb788eaf19e65135184"',
   `<meta http-equiv="content-security-policy" content="object-src 'none';base-uri 'none';frame-src https://www.loom.com;`,
@@ -152,4 +177,4 @@ if (html.includes('data-astro') || html.includes('<article')) {
 }
 
 rmSync(work, { recursive: true, force: true });
-console.log('\nInstall path OK: packed packages installed, `carapace check` ran, and a fresh site with no page files built a page with five blocks and a Content Security Policy.');
+console.log('\nInstall path OK: packed packages installed, `carapace check` ran, and a fresh site with no page files built a page with five blocks, one block from a plugin and a Content Security Policy.');

@@ -1,0 +1,17 @@
+---
+// A layout that reads the field the plugin adds.
+const { page } = Astro.props;
+const { title, description, owner } = page.data;
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    {owner && <meta name="author" content={owner} />}
+  </head>
+  <body>
+    <main><slot /></main>
+  </body>
+</html>

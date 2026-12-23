@@ -1,9 +1,13 @@
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
+import { parse as parseYaml } from 'yaml';
+import Markdoc from '@markdoc/markdoc';
 import { contentFolder } from '../folders.js';
-import { configLine, legacyFiles } from '../legacy.js';
+import type { CarapacePlugin, Site, SitePage } from '../plugin.js';
 import { settingsFrom, type Settings } from '../settings.js';
-import { checkPage, type FindFile, type Problem } from './page.js';
+import { ownChecks } from './builtin.js';
+import { address, builtPages, type BuiltResult } from './html.js';
+import type { Problem } from './page.js';
 
 export type { FindFile, Problem } from './page.js';
 export { checkPage } from './page.js';
@@ -11,71 +15,127 @@ export { checkPage } from './page.js';
 export interface CheckResult {
   /** How many pages were read. */
   pages: number;
-  /** Every problem in every page, by file and then by line. */
+  /** Every problem in every page, by file and then by line. Problems in other files come after. */
   problems: Problem[];
 }
 
-/**
- * Checks every page in a site's `content/` folder: the front matter against
- * the schema, and the body against the registry and the site's settings. It
- * reads files and nothing else, so the result is the same on a laptop and in CI.
- */
-export function check(root: string, settings: Settings = settingsFrom()): CheckResult {
+/** The front matter of a page as data, for a plugin's check. Empty when there is none, or it isn't a list of fields. */
+function dataOf(source: string): Record<string, unknown> {
+  try {
+    const raw = Markdoc.parse(source).attributes.frontmatter as string | undefined;
+    const data: unknown = raw === undefined ? undefined : parseYaml(raw);
+    return typeof data === 'object' && data !== null && !Array.isArray(data) ? (data as Record<string, unknown>) : {};
+  } catch {
+    return {};
+  }
+}
+
+/** The site as a check sees it: every page in `content/`, read from disk. */
+function siteOf(root: string, settings: Settings): Site {
   const folder = path.join(root, contentFolder);
   if (!existsSync(folder)) {
     throw new Error(`There is no ${contentFolder}/ folder in ${root}. Run carapace check from the site's root, or pass --root.`);
   }
-  const files = readdirSync(folder, { recursive: true, encoding: 'utf8' })
+  const pages = readdirSync(folder, { recursive: true, encoding: 'utf8' })
     .filter((file) => file.endsWith('.mdoc'))
     .map((file) => `${contentFolder}/${file.split(path.sep).join('/')}`)
-    .sort();
-  /** A file a page names, looked for from the page's own folder. */
-  const findFrom =
-    (page: string): FindFile =>
-    (src) => {
-      const file = path.resolve(root, path.dirname(page), src.replace(/[?#].*$/, ''));
-      return {
-        path: path.relative(root, file).split(path.sep).join('/'),
-        exists: statSync(file, { throwIfNoEntry: false })?.isFile() ?? false,
-      };
-    };
+    .sort()
+    .map((file): SitePage => {
+      const source = readFileSync(path.join(root, file), 'utf8');
+      return { file, source, data: dataOf(source) };
+    });
+  return { root, registry: settings.registry, pages };
+}
 
+const isText = (value: unknown): value is string => typeof value === 'string' && value.trim() !== '';
+
+/** Runs every plugin's check, Carapace's own first and then the site's, in config order. */
+function run(settings: Settings, site: Site): Problem[] {
+  const plugins: CarapacePlugin[] = [...ownChecks(settings), ...settings.plugins];
+  return plugins.flatMap(({ name, check }) => {
+    if (!check) return [];
+    let found: unknown;
+    try {
+      found = check(site);
+    } catch (error) {
+      throw new Error(`The check of plugin '${name}' failed: ${error instanceof Error ? error.message : String(error)}`);
+    }
+    if (!Array.isArray(found)) {
+      throw new Error(`The check of plugin '${name}' must return a list of problems. Return an empty list when nothing is wrong.`);
+    }
+    return (found as Partial<Problem>[]).map(({ level, file, line, message, fix } = {}): Problem => {
+      const whole =
+        (level === 'error' || level === 'warn') && isText(file) && Number.isInteger(line) && (line ?? 0) >= 1 && isText(message) && isText(fix);
+      if (!whole) {
+        throw new Error(
+          `The check of plugin '${name}' returned a problem that isn't whole. Every problem has a level ('error' or 'warn'), ` +
+            `a file, a line (counted from 1), a message and a fix. Got ${JSON.stringify({ level, file, line, message, fix })}.`,
+        );
+      }
+      return { level, file, line: line as number, message, fix };
+    });
+  });
+}
+
+const isPage = (file: string): boolean => file.startsWith(`${contentFolder}/`) && file.endsWith('.mdoc');
+
+/**
+ * Checks a site's content, before anything is built: every page in `content/`
+ * against the schema, the registry and the site's settings, and then whatever
+ * the site's plugins check. It reads files and nothing else, so the result is
+ * the same on a laptop and in CI.
+ */
+export function check(root: string, settings: Settings = settingsFrom()): CheckResult {
+  const site = siteOf(root, settings);
   return {
-    pages: files.length,
-    problems: [
-      ...files.flatMap((file) => checkPage(readFileSync(path.join(root, file), 'utf8'), file, settings, findFrom(file))),
-      ...legacyProblems(root, settings.legacy),
-    ],
+    pages: site.pages.length,
+    // Pages first, by file and then by line, whichever plugin found the problem. The rest keep their order.
+    problems: run(settings, site).sort((a, b) => {
+      const [pageA, pageB] = [isPage(a.file), isPage(b.file)];
+      if (!pageA || !pageB) return Number(pageB) - Number(pageA);
+      return a.file === b.file ? a.line - b.line : a.file < b.file ? -1 : 1;
+    }),
   };
 }
 
+export interface BuiltOptions {
+  /** The site's base path, so a script at `/docs/_astro/x.js` is found in the output folder. */
+  base?: string;
+  /** The built files of the pages on the legacy list, from the output folder, with forward slashes. */
+  legacy?: ReadonlySet<string>;
+}
+
 /**
- * The legacy list, said out loud on every run: a warning for each page on it,
- * and for each entry that names no file. The list is meant to shrink to nothing.
+ * Checks a built site, in `dir`: every HTML file except the pages on the
+ * legacy list, against the allow-list, and then whatever the site's plugins
+ * check in a built page.
  */
-function legacyProblems(root: string, patterns: readonly string[]): Problem[] {
-  const { files, unmatched } = legacyFiles(root, patterns);
-  return [
-    ...files.map(
-      (file): Problem => ({
-        level: 'warn',
-        file,
-        line: 1,
-        message: 'This page is on the legacy list, so the allow-list and the Content Security Policy skip it.',
-        fix: 'Bring the page inside the rules, then take it off the list: carapace({ legacy: [...] }) in astro.config.mjs.',
-      }),
-    ),
-    ...unmatched.map((pattern): Problem => {
-      const { file, line } = configLine(root, pattern);
-      return {
-        level: 'warn',
-        file,
-        line,
-        message: `The legacy list names '${pattern}', and no file matches it.`,
-        fix: `Remove '${pattern}' from carapace({ legacy: [...] }).`,
-      };
-    }),
-  ];
+export function checkBuilt(root: string, dir: string, settings: Settings, options: BuiltOptions = {}): BuiltResult {
+  const all = builtPages(dir);
+  const files = all.filter((file) => !options.legacy?.has(file));
+  const built = {
+    dir,
+    base: (options.base ?? '/').replace(/\/?$/, '/'),
+    pages: files.map((file) => ({
+      file,
+      address: address(file),
+      // Read when a check asks, so a large site isn't held in memory.
+      get html(): string {
+        return readFileSync(path.join(dir, file), 'utf8');
+      },
+    })),
+  };
+  return {
+    pages: files.length,
+    problems: run(settings, { ...siteOf(root, settings), built }),
+    legacy: all.filter((file) => options.legacy?.has(file)).map(address),
+  };
+}
+
+/** The problems of the second run that the first one didn't already report. A check that ignores `site.built` says everything twice. */
+export function withoutRepeats(built: BuiltResult, before: readonly Problem[]): BuiltResult {
+  const said = new Set(before.map(({ file, line, message }) => `${file}:${line} ${message}`));
+  return { ...built, problems: built.problems.filter(({ file, line, message }) => !said.has(`${file}:${line} ${message}`)) };
 }
 
 const count = (n: number, word: string): string => `${n} ${word}${n === 1 ? '' : 's'}`;

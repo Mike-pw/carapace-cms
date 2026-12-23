@@ -55,7 +55,18 @@ Carapace is an AI-native CMS: no server, no database, no admin. Content is Markd
 - **JSON-LD passes as data.** `<script type="application/ld+json">` with valid JSON, no `src`, and no `</script` or `<!--` inside. Every other script still needs a hash.
 - **Two gaps in `check` are closed.** A form the config doesn't name, and a file next to the page that isn't there (in `media`, a Markdown image, or the front matter's `image`), each with its line and a fix.
 
-**Step 7 is next.**
+**Step 7, in pull request #13** (2026-12-23). The plugin interface, with the four parts v0.1 needs.
+
+- **`carapace({ plugins: [...] })` is the one place a site lists its plugins.** The Markdoc preset and the pages collection read the list from there (`shareSettings` and `sharedSettings` in `packages/astro/src/settings.ts`), so `markdoc.config.mjs` and `src/content.config.ts` are the same two lines on every site.
+- **A plugin is `{ name, schema, components, check }`** (`packages/astro/src/plugin.ts`). `schema` adds front matter fields, each `{ type, description, required, values, example }`. `components` adds blocks, each a registry entry plus `component`, the `.astro` file. `check(site)` returns problems.
+- **Carapace's own rules are three built-in plugins** that run first: `carapace:blocks` (`src/blocks.ts`), and `carapace:content` and `carapace:allow-list` (`src/check/builtin.ts`). The check on the built pages returns the same problem shape as every other check now.
+- **`check` runs twice**, before the build on the content and after it on the built pages (`site.built`). A problem said the first time isn't printed again.
+- The fixture is `test/fixtures/plugin/`: one field (`owner`), one block (`pullquote`) and one check, all three seen in a real build. `test/fixtures/plugin-error/` has a plugin whose check stops the build. `pnpm test:install` builds a site with a plugin from the packed package.
+- The spec left four things open (how the list reaches the other config files, what a field looks like, what a block needs, what `check` gets). Each is written into the spec under "Plugin interface", for Mike to confirm or change.
+
+**Step 8 is next.** Its findings so far are under the step, in the plan below.
+
+**One branch is waiting for step 7 to merge.** `metadata-wording` is pushed, with no pull request yet. It sits on top of step 7 and says "metadata" where the docs and the check's messages said "front matter", and adds "Keeping previews private" to the hosting doc. All four commands pass on it. Open its pull request against `main` once #13 is merged. If `main` has moved, merge `main` into it first, never force push.
 
 **Not built**
 
@@ -122,11 +133,21 @@ Done when: a test plugin adds one front-matter field, one block and one check, a
 Add `carapace format`, which rewrites each `.mdoc` file with `Markdoc.format`. `check` reports an unformatted file as an error with the fix line "run carapace format". Formatting must be idempotent: format twice, same bytes. Add a committed `.carapace-version` file holding the package version; `check` errors when it is missing. (Migrations themselves are v0.2.)
 Done when: tests show format is idempotent on every fixture, `check` flags an unformatted file, and `apps/website` content is formatted and passes `check`.
 
+Found before starting step 8 (2026-12-23, measured with `@markdoc/markdoc` 0.7.0). Nothing is built yet.
+
+- **Use `Markdoc.format` with no options.** All 33 website pages and every fixture page but one (`embeds/content/index.mdoc`) are already in that form, so the step rewrites one file. The default wraps an opening tag longer than 80 characters, one attribute to a line, and the website's demo page is written that way. Don't set `maxTagOpeningWidth`.
+- **The formatter is not always safe, so `format` needs a guard.** Three cases change what a page says. `\{% card %}` loses its backslash and becomes a real tag. `1\. text` at the start of a line becomes a list. A tag that is never closed gets a closing tag added at the end of the file. Everything else tried came back the same: lists, tables, code blocks with `{% process=false %}`, links, images, quotes, heading ids, comments, Windows line endings.
+- **The guard, as a rule.** Rewrite a page only when it has no Markdoc parse errors, the formatted text parses to the same tree (positions aside), and formatting it a second time gives the same bytes. Otherwise leave the file alone and say why. `check` asks for `carapace format` only when the guard passes, or the fix line would lead nowhere. A page the guard refuses needs its own message, with a fix such as putting the tag in backticks.
+- **This matters for v0.2 too.** Migrations print the tree with `Markdoc.format`, so they need the same guard.
+- **Put the two new checks behind the plugin hook**, as built-in plugins next to `carapace:content` in `packages/astro/src/check/builtin.ts` (say `carapace:format` and `carapace:version`). Not inside `checkPage`: its unit tests build pages by hand, and many aren't in formatted form.
+- **Every site in the tests needs a `.carapace-version` file** once `check` asks for one: each folder in `test/fixtures/`, the site `scripts/pack-smoke.mjs` writes, the temporary sites in `test/check.test.ts` and `test/plugin.test.ts`, and `apps/website`.
+- **Report an unformatted page at the first line that differs**, so the line is useful.
+
 **Step 9. Close out v0.1.**
 Run `carapace check` in CI on `apps/website`, with no options. Mike's rule (2026-12-23): CI and every agent instruction call plain `carapace check`, never `--no-build`, so the fast mode can't quietly become the normal one. Make `pnpm test:install` fail when the packed package holds anything but `bin`, `dist`, `components`, `routes`, `layouts`, the README, the licence and `package.json`, so nothing from this repo (the research notes, the tests, the website) can reach a site. Update `README.md`, `packages/astro/README.md`, this file's "Where things stand" and the spec's roadmap row. List everything that turned out different from the spec.
 Done when: Mike has a pull request that says what v0.1 does, with the command output to prove it.
 
-**After v0.1** (don't start without Mike): v0.2 is the recommended preset, the real starter built on the packages (with a review of everything a new user gets when they copy it), guardrail files, branch protection (the ruleset file, `carapace harden`, the `check` warning, `npm create carapace`) and `carapace upgrade`. v0.3 is the generated agent files, the skills library and `inspect`. The spec's roadmap has the detail.
+**After v0.1** (don't start without Mike): v0.2 is the recommended preset, the real starter built on the packages (with a review of everything a new user gets when they copy it, and a decision on whether its theme ships heading links with a copy icon, a copy button on code blocks and syntax highlighting with Prism, which writes classes and no inline styles), guardrail files, branch protection (the ruleset file, `carapace harden`, the `check` warning, `npm create carapace`) and `carapace upgrade`. v0.3 is the generated agent files, the skills library and `inspect`. The spec's roadmap has the detail.
 
 ## Known traps
 
@@ -178,7 +199,10 @@ Done when: Mike has a pull request that says what v0.1 does, with the command ou
 - **A small script is inlined, a large one is a file.** Astro writes a small bundled script as `<script type="module">` in the page, and a larger one as a file with an import map that lists its hash. Both hashes are in the policy, and the built-HTML check accepts both. An `is:inline` script never gets a hash.
 - **Cloudflare adds scripts to pages** when Web Analytics, Rocket Loader or email obfuscation is on for the domain. The policy blocks them. Leave those off, or expect console errors. The v1 site's policy allowed `static.cloudflareinsights.com`.
 - **A JSON-LD block has to be written as JSON writes it.** The built-HTML check passes `application/ld+json` as data, and refuses one that holds `</script` or `<!--`. Whatever writes the block (the `aeo` plugin in v0.2) has to write `<` as `\u003c`.
-- **`carapace check` imports the site's Astro config with Node**, to read the settings. The integration object carries them as `settings`. A config that only loads through Vite can't be read this way. Step 7's plugins will come through the same door.
+- **`carapace check` imports the site's Astro config with Node**, to read the settings. The integration object carries them as `settings`. A config that only loads through Vite can't be read this way. Step 7's plugins come through the same door.
+- **The plugin list reaches three config files through `globalThis`.** `carapace()` puts the site's settings under `Symbol.for('@carapace-cms/astro:settings')`, and `carapaceMarkdoc()` and `pages()` read them. Measured on Astro 7.5.3: the Astro config, `markdoc.config.mjs` (loaded twice, once in Node and once through Vite) and `src/content.config.ts` all run in one process, in `build` and in `dev`, but as separate copies of the package, so a module variable would not be shared. If a later Astro renders pages in another process, a plugin's block would stop being a tag there. The `plugin` fixture's build and `pnpm test:install` would both fail, which is how it would show.
+- **A test that calls `carapace({ plugins })` changes what `carapaceMarkdoc()` and `pages()` return** for the rest of the file. `test/plugin.test.ts` calls `carapace()` after each test to put the defaults back.
+- **A plugin's check runs twice.** One that never looks at `site.built` returns the same problems both times. `withoutRepeats` drops what the first run said, in the build and in `carapace check`.
 - **Run a fixture build by hand with `pnpm exec astro build --root "$PWD/test/fixtures/basic"`** from `packages/astro`. `node node_modules/astro/bin/astro.mjs` can't resolve the package's own route. A fixture has no `node_modules` of its own, and finds the package through `NODE_PATH`, which pnpm's launchers set and a plain shell doesn't. The same goes for `node bin/carapace.js check` on a fixture, now that it builds: it works under `pnpm test`, and by hand it needs `--no-build`. A real site resolves the package from its own `node_modules` (`pnpm test:install` proves it).
 - **`carapace check` runs the build in the site's folder**, not in the folder it was called from. `astro build --root apps/website` from the repo root wrote its prerender chunks under the repo root, and a page that imports a package (`@astrojs/rss`) couldn't find it.
 - **Tests that build the same fixture go in one test file.** Vitest runs files side by side, and two builds in one folder share its `.astro` folder. So every test that builds, `carapace check` included, is in `build.test.ts`. The command's tests in `check.test.ts` pass `--no-build` or have content errors.
@@ -226,6 +250,9 @@ These don't block v0.1.
 6. One proposal in the spec to confirm or change. `Accept: text/markdown` would be a small add-on per host (for example `@carapace-cms/cloudflare`), not part of the core, since Cloudflare's own feature needs a Pro plan.
 7. Moving carapace-cms.com to the v2 site. Three steps in the Cloudflare dashboard, after a go-live pull request with redirects for the 24 old addresses, a 404 page, sitemap, robots.txt and llms.txt, and with the preview bar and `noindex` off.
 8. Removing the old `carapace` MCP server from his Claude settings once v1's server is retired.
+9. Step 7's four choices, in the spec under "Plugin interface": one plugin list in `carapace({ plugins })`, fields as `{ type, description, example }` and not zod types, a block as a registry entry plus `component`, and `check(site)` running twice.
+10. One more proposal in the spec: an optional `canonical` front matter field from the seo plugin, for a page republished from somewhere else.
+11. Wording: "metadata" in place of "front matter" in the docs and the check's messages (Mike's lean, 2026-12-23). Planned as its own small pull request after step 7, with a "Keep previews private" part for the hosting doc (Cloudflare Access on preview addresses).
 
 ## How Mike works
 

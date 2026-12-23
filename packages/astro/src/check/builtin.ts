@@ -1,0 +1,73 @@
+import { statSync } from 'node:fs';
+import path from 'node:path';
+import { configLine, legacyFiles } from '../legacy.js';
+import { ownPrefix, type CarapacePlugin } from '../plugin.js';
+import type { Settings } from '../settings.js';
+import { fileReader, htmlProblems } from './html.js';
+import { checkPage, type FindFile, type Problem } from './page.js';
+
+/** A file a page names, looked for from the page's own folder. */
+const findFrom =
+  (root: string, page: string): FindFile =>
+  (src) => {
+    const file = path.resolve(root, path.dirname(page), src.replace(/[?#].*$/, ''));
+    return {
+      path: path.relative(root, file).split(path.sep).join('/'),
+      exists: statSync(file, { throwIfNoEntry: false })?.isFile() ?? false,
+    };
+  };
+
+/**
+ * The legacy list, said out loud on every run: a warning for each page on it,
+ * and for each entry that names no file. The list is meant to shrink to nothing.
+ */
+function legacyProblems(root: string, patterns: readonly string[]): Problem[] {
+  const { files, unmatched } = legacyFiles(root, patterns);
+  return [
+    ...files.map(
+      (file): Problem => ({
+        level: 'warn',
+        file,
+        line: 1,
+        message: 'This page is on the legacy list, so the allow-list and the Content Security Policy skip it.',
+        fix: 'Bring the page inside the rules, then take it off the list: carapace({ legacy: [...] }) in astro.config.mjs.',
+      }),
+    ),
+    ...unmatched.map((pattern): Problem => {
+      const { file, line } = configLine(root, pattern);
+      return {
+        level: 'warn',
+        file,
+        line,
+        message: `The legacy list names '${pattern}', and no file matches it.`,
+        fix: `Remove '${pattern}' from carapace({ legacy: [...] }).`,
+      };
+    }),
+  ];
+}
+
+/**
+ * Carapace's own checks, as plugins. They run first, through the same `check`
+ * hook a site's plugin uses, so nothing about them is special.
+ */
+export function ownChecks(settings: Settings): CarapacePlugin[] {
+  return [
+    {
+      // Each page against the schema, the registry and the site's settings.
+      name: `${ownPrefix}content`,
+      check: (site) =>
+        site.built
+          ? []
+          : site.pages.flatMap(({ source, file }) => checkPage(source, file, settings, findFrom(site.root, file))),
+    },
+    {
+      // The second look, at the pages a browser will get. Before the build, it names the pages that will skip it.
+      name: `${ownPrefix}allow-list`,
+      check: (site) => {
+        if (!site.built) return legacyProblems(site.root, settings.legacy);
+        const read = fileReader(site.built.dir, site.built.base);
+        return site.built.pages.flatMap(({ html, file }) => htmlProblems(html, file, { embeds: settings.embeds, read }));
+      },
+    },
+  ];
+}

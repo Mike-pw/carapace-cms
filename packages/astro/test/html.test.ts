@@ -253,17 +253,51 @@ describe('an iframe', () => {
 });
 
 describe('the report', () => {
-  const problem = { element: '<button onclick="go()">', message: 'The onclick attribute runs code.', fix: 'Remove onclick.' };
+  const problem = {
+    level: 'error' as const,
+    line: 12,
+    message: '<button onclick="go()"> The onclick attribute runs code.',
+    fix: 'Remove onclick.',
+  };
 
   test('prints a problem once, with the pages it is on', () => {
-    const pages = ['/', '/about/', '/blog/', '/contact/', '/pricing/', '/team/'];
-    expect(reportBuilt({ pages: 6, problems: pages.map((each) => ({ page: each, ...problem })), legacy: [] })).toBe(
+    const files = ['index.html', 'about/index.html', 'blog/index.html', 'contact/index.html', 'pricing/index.html', 'team/index.html'];
+    expect(reportBuilt({ pages: 6, problems: files.map((file) => ({ file, ...problem })), legacy: [] })).toBe(
       [
         '/  error  <button onclick="go()"> The onclick attribute runs code.',
         '  fix: Remove onclick.',
         '  also on: /about/, /blog/, /contact/ and 2 more pages',
         '',
         '1 error in 6 built pages. 6 built pages checked.',
+        '',
+      ].join('\n'),
+    );
+  });
+
+  test('prints a warning from a plugin as a warning, and a file that isn’t a page by its name and line', () => {
+    const warning = { level: 'warn' as const, line: 1, message: 'The page is over its size budget.', fix: 'Make it smaller.' };
+    expect(
+      reportBuilt({
+        pages: 2,
+        problems: [
+          { file: 'index.html', ...problem },
+          { file: 'about/index.html', ...warning },
+          { file: 'robots.txt', ...warning, line: 3, message: 'The file names no sitemap.' },
+        ],
+        legacy: [],
+      }),
+    ).toBe(
+      [
+        '/  error  <button onclick="go()"> The onclick attribute runs code.',
+        '  fix: Remove onclick.',
+        '',
+        '/about/  warning  The page is over its size budget.',
+        '  fix: Make it smaller.',
+        '',
+        'robots.txt:3  warning  The file names no sitemap.',
+        '  fix: Make it smaller.',
+        '',
+        '1 error and 2 warnings in 3 built pages. 2 built pages checked.',
         '',
       ].join('\n'),
     );

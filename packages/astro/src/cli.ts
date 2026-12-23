@@ -5,8 +5,9 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { reportBuilt, type BuiltResult } from './check/html.js';
-import { check, report } from './check/index.js';
-import { checkResultVariable, loadSettings } from './settings.js';
+import { check, report, withoutRepeats } from './check/index.js';
+import { loadSettings } from './load-settings.js';
+import { checkResultVariable } from './settings.js';
 
 const usage = `carapace check [--json] [--no-build] [--root <folder>]
 
@@ -107,13 +108,16 @@ async function main(args: string[]): Promise<number> {
 
   // The build stops on a content error too, so there are no built pages to check until the content is right.
   const second = build && contentErrors === 0 ? await checkBuild(root) : undefined;
-  const built = second && 'built' in second ? second.built : undefined;
+  // A plugin's check runs both times. What it said about the content isn't said again.
+  const built = second && 'built' in second ? withoutRepeats(second.built, result.problems) : undefined;
   const failure = second && 'failure' in second ? second.failure : undefined;
-  const errors = contentErrors + (built?.problems.length ?? 0);
+  const builtErrors = built?.problems.filter(({ level }) => level === 'error').length ?? 0;
+  const errors = contentErrors + builtErrors;
+  const allWarnings = warnings + (built?.problems.length ?? 0) - builtErrors;
 
   if (json) {
     process.stdout.write(
-      `${JSON.stringify({ pages: result.pages, errors, warnings, problems: result.problems, built: built ?? null, ...(failure ? { failure } : {}) }, null, 2)}\n`,
+      `${JSON.stringify({ pages: result.pages, errors, warnings: allWarnings, problems: result.problems, built: built ?? null, ...(failure ? { failure } : {}) }, null, 2)}\n`,
     );
   } else {
     process.stdout.write(report(result));

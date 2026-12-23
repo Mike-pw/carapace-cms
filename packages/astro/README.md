@@ -28,8 +28,60 @@ carapace({
   // gets no Content Security Policy, and every run names it. A page in
   // content/ can't be listed. The aim is a list that shrinks to nothing.
   legacy: ['src/pages/old/**'],
+  // The site's plugins, in the order they run. This is the only place they
+  // are listed. A list can hold lists, so a preset goes in as it is.
+  plugins: [reviews()],
 });
 ```
+
+## Plugins
+
+A plugin is a plain object with a name. It can add front matter fields, blocks and a check.
+
+```js
+export default function reviews() {
+  return {
+    name: 'reviews',
+    // Front matter fields. `example` is the line as an author writes it.
+    schema: {
+      owner: { type: 'string', description: 'Who keeps the page up to date.', example: 'owner: Dana' },
+    },
+    // Blocks: a registry entry, plus the .astro file that renders it.
+    components: {
+      pullquote: {
+        description: 'A line someone said, set apart from the text.',
+        useWhen: 'One sentence from a named person should stand out.',
+        attributes: { by: { type: 'string', description: 'Who said it.', required: true } },
+        children: 'flow',
+        example: '{% pullquote by="Dana" %}\nIt builds in a second.\n{% /pullquote %}',
+        markdown: ({ by }, children) => `${children.join('\n\n')}\n\n${by}`,
+        behaviour: null,
+        component: './src/blocks/Pullquote.astro',
+      },
+    },
+    // Returns problems: { level, file, line, message, fix }. An error fails the build.
+    check(site) {
+      if (site.built) return []; // The second run, on the built pages.
+      return site.pages
+        .filter(({ data }) => data.owner === undefined)
+        .map(({ file }) => ({
+          level: 'warn',
+          file,
+          line: 1,
+          message: 'The page has no owner.',
+          fix: 'Add a line between the --- lines, like this: owner: Dana',
+        }));
+    },
+  };
+}
+```
+
+- A field's `type` is `string`, `number`, `boolean`, `date` or `url`. Add `required: true` or `values: [...]` when it needs them.
+- `check` runs before the build with the content (`site.pages`), and again after it with the built pages (`site.built.pages`).
+- Two plugins that register the same tag, or add the same field, are a config error. So is a tag or a field Carapace already has.
+- Carapace's own blocks and checks run through the same hooks, first.
+
+The types are exported: `CarapacePlugin`, `Field`, `Block`, `Site` and `Problem`.
 
 ## What a build does
 

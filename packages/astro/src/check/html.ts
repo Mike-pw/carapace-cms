@@ -3,22 +3,19 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { parse, type DefaultTreeAdapterTypes } from 'parse5';
 import { isEmbed, listed } from '../embeds.js';
+import type { Problem } from './page.js';
 
 type Element = DefaultTreeAdapterTypes.Element;
 type Node = DefaultTreeAdapterTypes.Node;
 
 /** One thing in a built page that the allow-list refuses. */
-export interface HtmlProblem {
-  /** The page's address, such as `/about/`. */
-  page: string;
+export interface Found {
   /** The element's opening tag, as it is in the page. */
   element: string;
   message: string;
   /** What to change, written for an agent to act on. */
   fix: string;
 }
-
-type Found = Omit<HtmlProblem, 'page'>;
 
 export interface HtmlOptions {
   /** The embed list: the exact hosts an iframe may come from. */
@@ -128,6 +125,13 @@ function dataProblem(script: Element): string | undefined {
  * catches what a layout or a component adds, which the content check can't see.
  */
 export function checkHtml(html: string, options: HtmlOptions): Found[] {
+  return findInHtml(html, options).map(({ element, message, fix }) => ({ element, message, fix }));
+}
+
+/** Where a finding is: `at` is where the element starts in the page, and `line` is its line, counted from 1. */
+type Placed = Found & { at: number; line: number };
+
+function findInHtml(html: string, options: HtmlOptions): Placed[] {
   // Read the page twice: as a browser with scripts on reads it, and as one with scripts off,
   // where what is inside <noscript> is live. Each reading can hold what the other hides.
   const seen = new Set<string>();
@@ -136,19 +140,39 @@ export function checkHtml(html: string, options: HtmlOptions): Found[] {
     .filter(({ at, message }) => {
       const key = `${at} ${message}`;
       return !seen.has(key) && seen.add(key);
-    })
-    .map(({ element, message, fix }) => ({ element, message, fix }));
+    });
 }
 
-/** One reading of a page. `at` is where the element starts, to tell two readings of it apart from two elements. */
-function checkTree(document: Node, options: HtmlOptions): (Found & { at: number })[] {
-  const found: (Found & { at: number })[] = [];
+/**
+ * The allow-list's findings in one built page, in the shape every check
+ * returns. The element goes in the message: it is how to find the problem,
+ * and a built page is often one long line.
+ */
+export function htmlProblems(html: string, file: string, options: HtmlOptions): Problem[] {
+  return findInHtml(html, options).map(({ element, line, message, fix }) => ({
+    level: 'error',
+    file,
+    line,
+    message: `${element} ${message}`,
+    fix,
+  }));
+}
+
+/** One reading of a page. `at` tells two readings of one element apart from two elements. */
+function checkTree(document: Node, options: HtmlOptions): Placed[] {
+  const found: Placed[] = [];
   const all = [...elements(document)];
   const policies = scriptPolicies(all);
 
   for (const element of all) {
     const say = (message: string, fix: string): void => {
-      found.push({ at: element.sourceCodeLocation?.startOffset ?? -1, element: written(element), message, fix });
+      found.push({
+        at: element.sourceCodeLocation?.startOffset ?? -1,
+        line: element.sourceCodeLocation?.startLine ?? 1,
+        element: written(element),
+        message,
+        fix,
+      });
     };
 
     // The type has to be exactly this. Anything else is a script, and needs a hash.
@@ -227,17 +251,10 @@ function checkTree(document: Node, options: HtmlOptions): (Found & { at: number 
 export interface BuiltResult {
   /** How many built pages were read. */
   pages: number;
-  problems: HtmlProblem[];
+  /** What the checks found in the built pages. `file` is the built file, from the output folder. */
+  problems: Problem[];
   /** The addresses of the built pages on the legacy list, which were not read. */
   legacy: string[];
-}
-
-export interface BuiltOptions {
-  embeds: readonly string[];
-  /** The site's base path, so a script at `/docs/_astro/x.js` is found in the output folder. */
-  base?: string;
-  /** The built files of the pages on the legacy list, from the output folder, with forward slashes. */
-  legacy?: ReadonlySet<string>;
 }
 
 /**
@@ -261,7 +278,7 @@ export function withoutPolicy(html: string, ours: (policy: string) => boolean): 
 }
 
 /** `about/index.html` is the page at `/about/`. */
-const address = (file: string): string => `/${file.replace(/(^|\/)index\.html$/, '$1')}`;
+export const address = (file: string): string => `/${file.replace(/(^|\/)index\.html$/, '$1')}`;
 
 /** Every HTML file in a built site, from the output folder, with forward slashes, in the order of their addresses. */
 export function builtPages(dir: string): string[] {
@@ -274,28 +291,17 @@ export function builtPages(dir: string): string[] {
   );
 }
 
-/** Checks every HTML file in a built site, except the pages on the legacy list. */
-export function checkBuilt(dir: string, options: BuiltOptions): BuiltResult {
-  const base = (options.base ?? '/').replace(/\/?$/, '/');
-  const read = (src: string): Uint8Array | undefined => {
+/**
+ * Reads a file of the built site by the address a page names it with, such as
+ * `/_astro/x.js`. `base` is the site's base path, ending in a slash.
+ */
+export function fileReader(dir: string, base: string): (src: string) => Uint8Array | undefined {
+  return (src) => {
     // Only a file of this site can be hashed: /_astro/x.js, not https://... and not //host/x.js.
     if (!src.startsWith(base) || src.startsWith('//')) return undefined;
     const file = path.join(dir, decodeURIComponent(src.slice(base.length).replace(/[?#].*$/, '')));
     if (path.relative(dir, file).startsWith('..') || !existsSync(file)) return undefined;
     return readFileSync(file);
-  };
-
-  const all = builtPages(dir);
-  const files = all.filter((file) => !options.legacy?.has(file));
-  return {
-    pages: files.length,
-    problems: files.flatMap((file) =>
-      checkHtml(readFileSync(path.join(dir, file), 'utf8'), { embeds: options.embeds, read }).map((problem) => ({
-        page: address(file),
-        ...problem,
-      })),
-    ),
-    legacy: all.filter((file) => options.legacy?.has(file)).map(address),
   };
 }
 
@@ -306,23 +312,26 @@ export const legacyNote = (legacy: readonly string[]): string =>
   `${count(legacy.length, 'built page')} on the legacy list ${legacy.length === 1 ? 'was' : 'were'} not checked ` +
   `and ${legacy.length === 1 ? 'has' : 'have'} no Content Security Policy: ${legacy.join(', ')}`;
 
+/** A problem in a built page is named by the page's address. Any other file is named as it is. */
+const where = ({ file, line }: Problem): string => (file.endsWith('.html') ? address(file) : `${file}:${line}`);
+
 /**
  * The result as text. A layout puts the same element on every page, so one
  * problem is printed once, with the pages it is on.
  */
 export function reportBuilt({ pages, problems, legacy }: BuiltResult): string {
-  const groups = new Map<string, HtmlProblem[]>();
+  const groups = new Map<string, Problem[]>();
   for (const problem of problems) {
-    const key = `${problem.element}\n${problem.message}`;
+    const key = `${problem.level}\n${problem.message}\n${problem.fix}`;
     groups.set(key, [...(groups.get(key) ?? []), problem]);
   }
   const lines = [...groups.values()].flatMap((group) => {
     const [first, ...rest] = group;
     if (!first) return [];
-    const shown = rest.slice(0, 3).map(({ page }) => page);
+    const shown = rest.slice(0, 3).map(where);
     const more = rest.length - shown.length;
     return [
-      `${first.page}  error  ${first.element} ${first.message}`,
+      `${where(first)}  ${first.level === 'error' ? 'error' : 'warning'}  ${first.message}`,
       `  fix: ${first.fix}`,
       ...(rest.length > 0
         ? [`  also on: ${shown.join(', ')}${more > 0 ? ` and ${count(more, 'more page')}` : ''}`]
@@ -330,10 +339,13 @@ export function reportBuilt({ pages, problems, legacy }: BuiltResult): string {
       '',
     ];
   });
-  const withProblems = new Set(problems.map(({ page }) => page)).size;
+  const errors = [...groups.values()].filter(([first]) => first?.level === 'error').length;
+  const warnings = groups.size - errors;
+  const found = [errors && count(errors, 'error'), warnings && count(warnings, 'warning')].filter(Boolean).join(' and ');
+  const withProblems = new Set(problems.map(where)).size;
   lines.push(
-    groups.size > 0
-      ? `${count(groups.size, 'error')} in ${count(withProblems, 'built page')}. ${count(pages, 'built page')} checked.`
+    found
+      ? `${found} in ${count(withProblems, 'built page')}. ${count(pages, 'built page')} checked.`
       : `No problems in ${count(pages, 'built page')}.`,
   );
   if (legacy.length > 0) lines.push(legacyNote(legacy));

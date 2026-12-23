@@ -7,7 +7,8 @@ import { describe, expect, test } from 'vitest';
 // From the source, not the package name: typecheck runs before anything is built.
 import { check, checkPage, report, type FindFile, type Problem } from '../src/check/index.js';
 import { legacyList } from '../src/legacy.js';
-import { loadSettings, settingsFrom } from '../src/settings.js';
+import { loadSettings } from '../src/load-settings.js';
+import { settingsFrom } from '../src/settings.js';
 
 const fixture = (name: string): string => path.join(import.meta.dirname, 'fixtures', name);
 const bin = path.join(import.meta.dirname, '../bin/carapace.js');

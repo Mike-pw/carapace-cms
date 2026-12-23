@@ -12,6 +12,7 @@
     { "label": "How it works", "href": "/docs/how-it-works/" },
     { "label": "Writing content", "href": "/docs/writing-content/" },
     { "label": "Blocks", "href": "/docs/blocks/" },
+    { "label": "Plugins", "href": "/docs/plugins/" },
     { "label": "Security model", "href": "/docs/security-model/" },
     { "label": "Any agent, or none", "href": "/docs/any-agent/" },
     { "label": "Hosting", "href": "/docs/hosting/" },

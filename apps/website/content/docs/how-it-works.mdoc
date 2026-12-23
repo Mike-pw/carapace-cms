@@ -13,13 +13,13 @@ Astro is the engine. Carapace is one Astro integration on top of it, and everyth
 
 - **Engine.** Astro 7 does routing, builds, the dev server, images and host adapters. Carapace pins one Astro major version per Carapace major version.
 - **Core.** The integration, `@carapace-cms/astro`. It holds the block registry, the allow-list, the checks and the agent files. It is fixed on purpose, so every site gets the same rules.
-- **Plugins.** Blocks, checks and tools registered with Carapace. The recommended preset is a list of plugins, and you can add your own.
+- **Plugins.** Blocks, checks and front matter fields registered with Carapace. The recommended preset is a list of plugins, and you can [add your own](/docs/plugins/).
 - **Tools.** Commands that people and agents run, such as `carapace check`.
 - **Tokens.** Colour, type, spacing and radius, stored as data. A theme ships with a default set, and you swap in your brand.
 - **Agent layer.** AGENTS.md, skills and a block reference, generated from the same source the checks use.
 
 {% callout type="note" %}
-Partly built. `carapace check` works today. The plugin interface is part of v0.1 and not built yet. The recommended preset and the theme are v0.2. The agent layer is v0.3.
+Partly built. `carapace check` and plugins work today. The recommended preset and the theme are v0.2. The agent layer is v0.3.
 {% /callout %}
 
 The starter template, [carapace-starter](https://github.com/Mike-pw/carapace-starter), is what you deploy. It will hold only what is your own (the config, tokens, content and generated agent files). The rules live in the npm packages, so `npm update` brings new checks to every site.
