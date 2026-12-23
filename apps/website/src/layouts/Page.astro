@@ -14,6 +14,8 @@ const isDoc = section === 'docs';
 const isPost = section === 'blog' && page.id !== 'blog/index' && page.id !== 'blog';
 const toc = isDoc ? headings.filter((h) => h.depth === 2) : [];
 const day = (d) => d.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+// The one address search engines should list for this page.
+const canonical = new URL(path, Astro.site).href;
 const current = (href) => (href === '/docs/' ? path === href : path.startsWith(href));
 ---
 <!doctype html>
@@ -23,15 +25,20 @@ const current = (href) => (href === '/docs/' ? path === href : path.startsWith(h
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{seoTitle ?? (page.id === 'index' ? title : `${title} · Carapace`)}</title>
     <meta name="description" content={description} />
-    {noindex && <meta name="robots" content="noindex" />}
+    {noindex ? <meta name="robots" content="noindex" /> : <link rel="canonical" href={canonical} />}
+    <meta property="og:site_name" content="Carapace" />
+    <meta property="og:type" content={isPost ? 'article' : 'website'} />
+    <meta property="og:title" content={seoTitle ?? title} />
+    <meta property="og:description" content={description} />
+    {!noindex && <meta property="og:url" content={canonical} />}
+    <meta name="twitter:card" content="summary" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="sitemap" href="/sitemap-index.xml" />
+    <link rel="alternate" type="application/rss+xml" title="Carapace blog" href="/rss.xml" />
     <meta name="theme-color" content="#0d1b2a" />
   </head>
   <body class={`page-${section}`}>
     <a class="skip" href="#content">Skip to content</a>
-    <div class="preview-bar" role="note">
-      Preview of the v2 site. Carapace v2 is in development, and some of what you read here is planned, not built.
-    </div>
     <header class="site-header">
       <div class="wrap header-inner">
         <a class="brand" href="/" aria-label="Carapace, home">

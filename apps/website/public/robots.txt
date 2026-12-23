@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://carapace-cms.com/sitemap-index.xml
