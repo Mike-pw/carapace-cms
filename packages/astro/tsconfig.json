@@ -2,7 +2,10 @@
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
     "rootDir": "src",
-    "outDir": "dist"
+    "outDir": "dist",
+    // The package ships dist/ and not src/, so a source map would point at files a site
+    // doesn't have, and Vite warns about each one in every build.
+    "sourceMap": false
   },
   "include": ["src"]
 }

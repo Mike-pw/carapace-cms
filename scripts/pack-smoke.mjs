@@ -31,6 +31,28 @@ const sources = ['components', 'routes', 'layouts'].flatMap((folder) =>
   readdirSync(path.join(root, 'packages/astro', folder)).map((file) => `${folder}/${file}`),
 );
 const packed = execFileSync('tar', ['-tzf', path.join(tarballs, files[0])], { encoding: 'utf8' }).split('\n');
+
+// Nothing from this repo but the package itself reaches a site: no research notes, tests,
+// fixtures or website. Each entry's top folder or file has to be one of these.
+const allowedFolders = ['bin', 'dist', 'components', 'routes', 'layouts'];
+const allowedFiles = ['README.md', 'LICENSE', 'package.json'];
+const outside = (entries) =>
+  entries
+    .filter(Boolean)
+    .map((entry) => entry.replace(/^package\//, ''))
+    .filter((entry) => {
+      const [top, ...rest] = entry.split('/');
+      return rest.length > 0 ? !allowedFolders.includes(top) : !allowedFiles.includes(top);
+    });
+// The rule itself, on a list that breaks it, so it can't quietly pass everything.
+if (outside(['package/dist/index.js', 'package/test/check.test.ts', 'package/SPEC.md', 'package/dist']).join() !== 'test/check.test.ts,SPEC.md,dist') {
+  throw new Error('The tarball rule should refuse a file outside the allowed folders and files.');
+}
+const extra = outside(packed);
+if (extra.length > 0) throw new Error(`The tarball holds files outside ${[...allowedFolders, ...allowedFiles].join(', ')}:\n${extra.join('\n')}`);
+const absent = allowedFiles.filter((file) => !packed.includes(`package/${file}`));
+if (absent.length > 0) throw new Error(`The tarball is missing ${absent.join(', ')}.`);
+console.log(`\nTarball holds only ${[...allowedFolders, ...allowedFiles].join(', ')}.`);
 const missing = sources.filter((file) => !packed.includes(`package/${file}`));
 if (missing.length > 0) throw new Error(`The tarball is missing .astro files: ${missing.join(', ')}`);
 console.log(`\nTarball holds all ${sources.length} .astro files.`);
