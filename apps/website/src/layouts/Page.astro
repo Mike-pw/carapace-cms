@@ -80,7 +80,7 @@ const current = (href) => (href === '/docs/' ? path === href : path.startsWith(h
           ) : <div class="toc"></div>}
         </div>
       ) : (
-        <main id="content" class={section === 'home' ? 'home' : 'wrap prose'}>
+        <main id="content" class={section === 'home' ? 'home' : section === 'demo' ? 'wrap prose prose-wide' : 'wrap prose'}>
           {isPost && date && (
             <p class="post-meta">
               <a href="/blog/">Blog</a> · <time datetime={date.toISOString().slice(0, 10)}>{day(date)}</time>

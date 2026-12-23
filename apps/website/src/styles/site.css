@@ -808,7 +808,8 @@ aside:not(.callout) {
 .home > .section-accent:first-child h1 {
   color: #fff;
   font-size: clamp(2.6rem, 7vw, 4.6rem);
-  max-width: 14ch;
+  max-width: 13ch;
+  text-wrap: balance;
   margin-bottom: 0.35em;
 }
 
@@ -939,4 +940,44 @@ aside:not(.callout) {
   .section {
     padding: 3rem 0;
   }
+}
+
+/* table */
+table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 0 0 1.5rem;
+  font-size: 0.98rem;
+}
+
+th,
+td {
+  text-align: left;
+  padding: 0.65rem 0.9rem;
+  border-bottom: 1px solid var(--line);
+  vertical-align: top;
+}
+
+th {
+  color: var(--ink);
+  font-weight: 650;
+  border-bottom: 2px solid #cfd8e2;
+}
+
+/* The demo page shows grids, so it gets more room than a page of text. */
+.prose-wide {
+  max-width: 58rem;
+}
+
+.prose-wide > p,
+.prose-wide > .callout {
+  max-width: var(--measure);
+}
+
+details > pre:last-child {
+  margin-bottom: 0.7rem;
+}
+
+.prose-wide > details {
+  margin-top: 0.9rem;
 }
