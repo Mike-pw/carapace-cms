@@ -4,7 +4,7 @@
 
 Content is Markdoc in git, Astro builds plain HTML, and guardrails (a content grammar that can't contain code, checks on every change, skills for agents) keep agent edits safe.
 
-**Status:** v2 is being rebuilt as an Astro integration. Nothing here is ready to use yet. v1 (MCP server, Workers, `carapace-cms@1.x` on npm) is on the [`v1.x` branch](https://github.com/Mike-pw/carapace-cms/tree/v1.x).
+**Status:** v2 is being rebuilt as an Astro integration. v0.1 is built: the integration renders pages from `content/` with 12 blocks, `carapace check` and the build refuse anything outside the block registry with the file, the line and a fix, every built page is checked against an allow-list and carries a strict Content Security Policy, and plugins can add a block, a metadata field or a check. It isn't published to npm yet, and the starter isn't built on it yet (v0.2). v1 (MCP server, Workers, `carapace-cms@1.x` on npm) is on the [`v1.x` branch](https://github.com/Mike-pw/carapace-cms/tree/v1.x).
 
 - [SPEC.md](SPEC.md): the design and the source of truth
 - [HANDOFF.md](HANDOFF.md): where things stand and what's next
@@ -13,7 +13,7 @@ Content is Markdoc in git, Astro builds plain HTML, and guardrails (a content gr
 
 | Path | What |
 | --- | --- |
-| `packages/astro` | `@carapace-cms/astro`, the integration |
+| `packages/astro` | `@carapace-cms/astro`, the integration and the `carapace` command ([README](packages/astro/README.md)) |
 | `apps/website` | carapace-cms.com, built with Carapace |
 | `scripts/pack-smoke.mjs` | Packs the packages and builds a fresh site from the tarballs, to test the real install path |
 
@@ -24,8 +24,10 @@ pnpm install
 pnpm build          # packages, then the website
 pnpm dev            # website dev server
 pnpm test           # builds the package, runs its tests
-pnpm test:install   # pack, install into a fresh site, build
+pnpm test:install   # pack, install into a fresh site, check and build it
 ```
+
+In `apps/website`, `pnpm exec carapace check` checks the website the way CI does, and `pnpm exec carapace format` formats its pages.
 
 Requires Node 22.23.4 or later.
 

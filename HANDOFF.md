@@ -36,15 +36,17 @@ Carapace is an AI-native CMS: no server, no database, no admin. Content is Markd
 - **Hosts are options:** Cloudflare Workers with static assets by default (not Pages: the Deploy button only supports Workers; previews, real headers), GitHub Pages as the no-extra-account option (public repos only on the free plan).
 - **Separate from Performant.** This is Mike's personal project: personal repo, no links to Performant or its repos.
 
-## Where things stand (2026-12-22)
+## Where things stand (2026-12-23)
+
+**v0.1 is built** (steps 1 to 9, pull requests #2 to #18). The goal held: a page that uses a tag or attribute outside the registry fails `carapace check` and the build with the file, the exact line and a fix line, and a page inside the registry builds to plain HTML. `@carapace-cms/astro` is still `0.0.0` and not on npm. The starter people deploy is still the hand-written test starter, and moves onto the package in v0.2. Step 9's pull request lists everything that turned out different from the spec. Each of those is already written into the spec.
 
 **Built and passing**
 
-- `main` is the v2 monorepo skeleton: `packages/astro` (`@carapace-cms/astro`, an integration that registers and does nothing yet), `apps/website` (one placeholder page), `scripts/pack-smoke.mjs` and CI. `pnpm install`, `pnpm typecheck`, `pnpm build` and `pnpm test:install` all pass.
+- `main` is the v2 monorepo: `packages/astro` (`@carapace-cms/astro`, the integration and the `carapace` command), `apps/website` (carapace-cms.com, 33 pages), `scripts/pack-smoke.mjs` and CI. CI runs `pnpm typecheck`, `pnpm build`, `pnpm test`, plain `carapace check` on the website, and `pnpm test:install`.
 - Nothing from v1 is left on `main` or in the local folder. v1 is tag `v1` and branch `v1.x`, matching `carapace-cms@1.25.0` on npm. Its secrets files are in `~/carapace-v1-secrets/`, outside any repo.
 - The getting-started flow was run end to end once (spec, Getting started). It uses a hand-written test starter at `github.com/Mike-pw/carapace-starter` and a preview page at carapace-cms.com/get-started/.
 
-- Steps 1 to 5 of the plan are merged (pull requests #2 to #5 and #7; #7 and the website's #6 reached `main` through #8). `pnpm test` builds the fixture site in `packages/astro/test/fixtures/basic/`, which uses all 12 blocks, and checks the exact HTML of each. The Markdoc tag schemas are generated from the block registry in `packages/astro/src/registry/`, and each block renders through its file in `packages/astro/components/`. Pages come from `content/` through an injected route. `carapace check` reports every problem in `content/` with its file, line and fix. The v2 website is in `apps/website`: 31 pages in `content/`, one layout, one stylesheet, and a temporary preview at https://carapace-v2-preview.mknoel88.workers.dev (deployed by hand with `npx wrangler@4 deploy` from `apps/website`). **Step 6 is next.**
+- Steps 1 to 5 of the plan are merged (pull requests #2 to #5 and #7; #7 and the website's #6 reached `main` through #8). `pnpm test` builds the fixture site in `packages/astro/test/fixtures/basic/`, which uses all 12 blocks, and checks the exact HTML of each. The Markdoc tag schemas are generated from the block registry in `packages/astro/src/registry/`, and each block renders through its file in `packages/astro/components/`. Pages come from `content/` through an injected route. `carapace check` reports every problem in `content/` with its file, line and fix. The v2 website is in `apps/website`: 31 pages in `content/`, one layout, one stylesheet, and a temporary preview at https://carapace-v2-preview.mknoel88.workers.dev (deployed by hand with `npx wrangler@4 deploy` from `apps/website`).
 
 **Step 6, in pull request #10** (2026-12-23). A build runs the content check before Astro reads anything, then checks every built page against the allow-list (`packages/astro/src/check/html.ts`), and every page carries Astro's CSP with `frame-src` written from the embed list. The embed list is `carapace({ embeds })`, and `carapace check` reads it from the site's Astro config. Both default hosts were played in Chrome from a built page.
 
@@ -73,13 +75,21 @@ Carapace is an AI-native CMS: no server, no database, no admin. Content is Markd
 - **Every site in the tests has a `.carapace-version`** holding `0.0.0`, and so does `apps/website`. `test/format.test.ts` formats every fixture page and every website page twice. The embeds fixture's page and the smoke site's page were the only ones that changed: their long `media` tags now wrap one attribute to a line.
 - **Not built:** comparing `.carapace-version` with the installed package. That is `carapace upgrade` and "migrations pending", in v0.2.
 
-**Step 9 is next.**
+**Step 9, in pull request #18** (2026-12-23). v0.1 closed out.
+
+- **CI runs plain `carapace check` in `apps/website`**, after the tests: the content, then a build and the built pages. Nothing in this repo tells an agent to pass `--no-build` (there is no `AGENTS.md` or `CLAUDE.md` here yet; they come with the agent layer).
+- **`pnpm test:install` fails when the tarball holds anything but** `bin`, `dist`, `components`, `routes`, `layouts`, `README.md`, `LICENSE` and `package.json`, and when one of those three files is missing. It tests the rule itself on a bad list first. pnpm copies the root `LICENSE` into the package when it packs.
+- **No source maps in the package.** They pointed at `src/`, which doesn't ship, and every site build printed 13 Vite warnings about it. `packages/astro/tsconfig.json` sets `sourceMap: false`.
+- The two READMEs, the spec's roadmap row and the website's status lines say v0.1 is built.
+
+**Next:** v0.2, and only with Mike (see "After v0.1" in the plan). Open for him: whether the package version moves to `0.1.0` now, and the items under "Waiting on Mike".
 
 **The wording changed in pull request #14** (2026-12-23). The fields between a page's `---` lines are "metadata" in the docs and the check's messages, where they were "front matter". The code keeps `frontmatter` in its names. The hosting doc gained "Keeping previews private".
 
 **Not built**
 
-- Most of what Carapace is for: rendering the blocks, the allow-list, `check`, the plugin interface, formatting, upgrades, the preset, the generated agent files, `inspect`. The test starter enforces nothing. In testing, one plain request produced 8 new components and a merge with a failed build.
+- Upgrades (`carapace upgrade`, migrations, "migrations pending"), the recommended preset and theme, the real starter on the packages, guardrail files and `carapace harden` (v0.2). The generated agent files, the skills and `inspect` (v0.3). The CSP as a real header. The CLI's `dev`, `build`, `preview` and `new`: a site runs Astro's own commands for now.
+- The test starter enforces nothing. In testing, one plain request produced 8 new components and a merge with a failed build. That stays true until the starter moves onto the package.
 
 **Research already done** (read before building the matching part)
 
@@ -134,7 +144,7 @@ Done when: a fixture with five different problems (unknown tag, unknown attribut
 First, run step 5's content check when a build starts (built in `astro:config:done`, not `astro:build:start`: see the traps), so the build refuses what `check` refuses: today the build only knows the Markdoc schema, so `if`, a variable, a second `# ` heading or a missing alt still build. Then, in `astro:build:done`, read every HTML file in the output and fail on anything outside the allow-list: `script` (except what Astro's own CSP hashing produced), `style` elements, `on*` attributes, inline `style` attributes, `javascript:` and `data:` URLs in links. Report the page and the element. This is the second enforcement of the allow-list, for anything that got past the Markdoc schema (spec, "Allow-list, enforced twice"). Iframes (decided 2026-12-23): an `iframe` is rejected unless `sandbox` is set, `title` is set, `loading="lazy"`, and the `src` host is on the embed list. The embed list holds exact hosts: an entry never covers its subdomains, so `youtube-nocookie.com` on the list does not allow `www.youtube-nocookie.com`. It defaults to `www.youtube-nocookie.com` and `player.vimeo.com`, the hosts in YouTube's privacy-enhanced embed code and in Vimeo's embed code, and it can be set in config. Confirm both defaults against one live embed each, in the test: play one embed from each default host with the exact attributes in `packages/astro/src/embeds.ts`. That file already holds the two hosts and their fixed attributes, and `media` already refuses any other embed host at build. Step 6 makes the list settable in config. Any other iframe fails `check` with the line that made it. A minimal CSP (decided 2026-12-23): turn on Astro 7's built-in CSP (`security.csp`: hashes and `strict-dynamic`; look it up first, rule 2), and add `object-src 'none'`, `base-uri 'none'` and `frame-src` generated from the embed list, so the two can't drift apart. Astro writes the policy as a `<meta>` tag. Writing it as a real header through the host adapter can wait for a later step. When it works, say on the website's security page that the build makes the hashes, so a site owner never writes or updates the policy (Mike, 2026-12-23).
 Done when: a fixture whose layout adds an inline `onclick` fails the build with a message naming the page, an embed from a host on the list passes, an iframe from any other host (a subdomain of a listed host included) or without `sandbox`, `title` or `loading="lazy"` fails, the built page carries a CSP whose `frame-src` is exactly the embed list, and the clean fixture still passes.
 
-**Step 7. The plugin interface.**
+**Step 7. The plugin interface. (Done, #13 and #15)**
 Implement the plugin shape from the spec ("Plugin interface") with only the hooks v0.1 needs: `name`, `schema`, `check`, `components`. Move the checks from steps 5 and 6 behind it as built-in plugins, so `carapace({ plugins: [...] })` can add a check or a block. Two plugins registering the same tag is a config error.
 Done when: a test plugin adds one metadata field, one block and one check, and all three take effect in the fixture.
 
@@ -152,7 +162,7 @@ Found before starting step 8 (2026-12-23, measured with `@markdoc/markdoc` 0.7.0
 - **Every site in the tests needs a `.carapace-version` file** once `check` asks for one: each folder in `test/fixtures/`, the site `scripts/pack-smoke.mjs` writes, the temporary sites in `test/check.test.ts` and `test/plugin.test.ts`, and `apps/website`.
 - **Report an unformatted page at the first line that differs**, so the line is useful.
 
-**Step 9. Close out v0.1.**
+**Step 9. Close out v0.1. (Done, #18)**
 Run `carapace check` in CI on `apps/website`, with no options. Mike's rule (2026-12-23): CI and every agent instruction call plain `carapace check`, never `--no-build`, so the fast mode can't quietly become the normal one. Make `pnpm test:install` fail when the packed package holds anything but `bin`, `dist`, `components`, `routes`, `layouts`, the README, the licence and `package.json`, so nothing from this repo (the research notes, the tests, the website) can reach a site. Update `README.md`, `packages/astro/README.md`, this file's "Where things stand" and the spec's roadmap row. List everything that turned out different from the spec.
 Done when: Mike has a pull request that says what v0.1 does, with the command output to prove it.
 

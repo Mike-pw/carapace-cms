@@ -24,6 +24,10 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm build
       - run: pnpm test
+      # Plain `carapace check`, never --no-build: the content, then a build and the built pages.
+      - name: carapace check on the website
+        run: pnpm exec carapace check
+        working-directory: apps/website
 
   install-path:
     name: Packed packages build a fresh site

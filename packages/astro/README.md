@@ -1,15 +1,54 @@
 # @carapace-cms/astro
 
-The Carapace integration for Astro. Not ready to use yet: this is the v0.1 skeleton.
+The Carapace integration for Astro 7. Version 0.1: pages in Markdoc, 12 blocks, `carapace check`, `carapace format`, a strict Content Security Policy and plugins. It is not published to npm yet.
+
+## A site
+
+A site has no page files. Every page is a `.mdoc` file in `content/`, and its address follows the folder: `content/about.mdoc` is `/about/`. Four small files wire it up.
 
 ```js
 // astro.config.mjs
-import { defineConfig } from 'astro/config';
+import markdoc from '@astrojs/markdoc';
 import carapace from '@carapace-cms/astro';
+import { defineConfig } from 'astro/config';
 
 export default defineConfig({
-  integrations: [carapace()],
+  integrations: [markdoc(), carapace()],
 });
+```
+
+```js
+// markdoc.config.mjs
+import carapaceMarkdoc from '@carapace-cms/astro/markdoc';
+export default { extends: [carapaceMarkdoc()] };
+```
+
+```ts
+// src/content.config.ts
+import { pages } from '@carapace-cms/astro/content';
+export const collections = { pages: pages() };
+```
+
+```text
+# .carapace-version
+0.0.0
+```
+
+The last one holds the installed version of this package, the one the content is written for. `check` names the right value when the file is missing (see "The version file" below). The two middle files are the same on every site: options and plugins go in `carapace({ ... })` and nowhere else.
+
+A page:
+
+```markdoc
+---
+title: Opening hours
+description: When the shop is open.
+---
+
+# Opening hours
+
+{% callout type="note" %}
+Closed on public holidays.
+{% /callout %}
 ```
 
 ## Options
