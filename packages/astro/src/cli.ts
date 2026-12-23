@@ -6,7 +6,8 @@ import path from 'node:path';
 import { promisify } from 'node:util';
 import { reportBuilt, type BuiltResult } from './check/html.js';
 import { check, report, withoutRepeats } from './check/index.js';
-import { checkResultVariable, loadSettings } from './settings.js';
+import { loadSettings } from './load-settings.js';
+import { checkResultVariable } from './settings.js';
 
 const usage = `carapace check [--json] [--no-build] [--root <folder>]
 

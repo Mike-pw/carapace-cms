@@ -474,6 +474,12 @@ describe('a site with a plugin', () => {
     expect(output).toContain('2 page(s) built');
   });
 
+  test('the build says nothing about the package itself', () => {
+    // The pages collection and the Markdoc preset read the site's settings, so Vite bundles that file.
+    // The command's config loader used to be in it, and Vite warned about its import on every build.
+    expect(output).not.toContain('cannot be analyzed by Vite');
+  });
+
   test('carapace check reports it with everything else', { timeout: 60_000 }, async () => {
     const result = await carapaceCheck('--root', root);
     expect(result.stdout).toBe(
