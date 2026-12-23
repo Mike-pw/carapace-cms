@@ -1,3 +1,4 @@
+import { icons } from '../icons.js';
 import type { Registry } from './types.js';
 
 export type {
@@ -210,6 +211,7 @@ We are closed on public holidays.
         type: 'string',
         description: 'The name of the icon in the set.',
         required: true,
+        values: Object.keys(icons),
       },
       label: {
         type: 'string',

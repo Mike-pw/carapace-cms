@@ -1,0 +1,5 @@
+---
+// Props come from the block registry, through the Markdoc schema, with defaults filled in.
+const { direction, gap } = Astro.props;
+---
+<div class={`stack stack-${direction} stack-gap-${gap}`}><slot /></div>

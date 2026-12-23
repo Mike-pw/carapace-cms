@@ -6,3 +6,64 @@ description: The smallest site the tests build.
 # Basic fixture
 
 One paragraph of plain Markdown.
+
+{% section tone="accent" %}
+## Opening hours
+
+We are open Monday to Friday, 9 to 5.
+{% /section %}
+
+{% grid columns=2 %}
+{% card href="/pricing/" tone="accent" %}
+**Starter.** For one site.
+{% /card %}
+
+{% card span=2 %}
+**Team.** For a few people.
+{% /card %}
+{% /grid %}
+
+{% stack direction="row" gap="lg" %}
+[See the plans](/pricing/)
+
+[Talk to us](/contact/)
+{% /stack %}
+
+{% callout type="warning" %}
+We are closed on public holidays.
+{% /callout %}
+
+{% callout %}
+Ring the bell.
+{% /callout %}
+
+Delivery {% icon name="check" label="Included" /%} and returns {% icon name="x" /%} at a glance.
+
+{% figure caption="Our workshop in 2026." %}
+{% media src="/workshop.jpg" alt="Two people repairing a bicycle" /%}
+{% /figure %}
+
+{% media src="/divider.png" decorative=true /%}
+
+{% media src="/tour.mp4" type="video" alt="A tour of the workshop" /%}
+
+{% media src="/bell.mp3" type="audio" alt="The shop bell" /%}
+
+{% media
+   src="https://maps.example.com/embed?shop=1"
+   type="embed"
+   alt="Map to the shop" /%}
+
+{% details summary="Can I change my booking?" %}
+Yes, up to a day before.
+{% /details %}
+
+{% aside %}
+The shop opened in 1987 in a converted stable.
+{% /aside %}
+
+{% form type="contact" submit="Send message" %}
+We reply within two working days.
+{% /form %}
+
+{% form type="signup" /%}

@@ -64,6 +64,8 @@ export default defineConfig({
 });
 ```
 
+A site also has a two-line `markdoc.config.mjs` that extends Carapace’s Markdoc preset (`@carapace-cms/astro/markdoc`). `@astrojs/markdoc` reads its config only from that file, so the integration can’t supply it.
+
 Inside, `carapace()` uses Astro’s hooks: `astro:config:setup` adds Markdoc and sitemap, the allow-list, CSP, and the llms.txt and `.md` routes; `astro:build:done` checks the rendered HTML against the allow-list, runs the checks and writes the agent files.
 
 **Trade-offs, and how they’re handled**
@@ -173,7 +175,8 @@ Every plan includes the same checks.
 
 **Allow-list, enforced twice**
 
-- **Markdoc schema:** an unknown tag, attribute or value fails the build with the file, the line and what to change. Markdoc can’t run code.
+- **Markdoc schema:** an unknown tag, attribute or value fails the build with the file, the line and what to change. Markdoc can’t run code. The schema is generated from the registry, so a block takes only the attributes its entry declares. That includes `class` and `id`, which Markdoc would otherwise accept on every tag.
+- **Addresses:** an attribute of type `url` (a card’s `href`, a media `src`) takes a site path, a relative path or an http(s) address. Everything else is refused, `javascript:` and `data:` included. It is checked twice: when the page is validated, and again when it renders, because Markdoc doesn’t validate a value that comes from a variable.
 - **Rendered HTML:** a check over the built HTML (in `astro:build:done`, and per request in `dev`) compares the output against the allow-list. Not a rehype plugin: Astro 7’s default Markdown processor only runs rehype plugins when switched, and Markdoc content doesn’t pass through it. There is no raw HTML in content at all: the few semantic elements Markdown lacks (`figure`, `details`, `aside`) are built-in tags like any other block. HTML is written only inside block components, in the protected folders.
 - Always rejected: `script`, `style`, `iframe`, `on*` attributes, `javascript:` and `data:` URLs, inline `style`.
 
@@ -232,7 +235,7 @@ card: {
 }
 ```
 
-In Astro, each block is an Astro component plus its Markdoc tag schema, both generated from the entry above. Block styles come from tokens as global CSS, never Astro’s scoped styles, so the output has no generated attributes.
+In Astro, each block is its registry entry plus one Astro component. The Markdoc tag schema is generated from the entry, so the allowed attributes, values and defaults are written once. The component is the entry’s `render`: one hand-written `.astro` file per block in the package’s `components/` folder, shipped as source, and a test fails when the entries and the files don’t match. Class names follow the block and its values (`callout callout-warning`, `grid grid-3`, `card card-accent card-span-2`). The three semantic tags render as the bare element. Block styles come from tokens as global CSS, never Astro’s scoped styles, so the output has no generated attributes.
 
 **The core set: 8 tags**
 
