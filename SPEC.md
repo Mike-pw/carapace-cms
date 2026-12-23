@@ -424,7 +424,24 @@ The idea is in the air: content in git, agents as the interface, a preview befor
 
 **The trend behind it:** Cursor moved its site from a headless CMS to Markdown in git ([BaseHub on Lee Robinson’s post](https://basehub.com/blog/files-agents-and-the-future-of-basehub)), and an agency that tried Keystatic for copywriters dropped it for “content in git, agents as the interface, and a preview before a human merges” ([Magebit](https://magebit.com/blog/the-cms-is-the-wrong-mental-model)). That’s Carapace’s model exactly.
 
-**Where Carapace sits.** Kits like AstroDeck build a site from a brief. Carapace keeps it right afterwards: months of edits by agents and non-developers, with fixes and new checks arriving through `npm update`. Most content work happens after launch. Short form, for comparison content only: *AstroDeck builds the site. Carapace keeps it right.*
+**Who it’s for** (decided 2026-12-22). Non-developers who need to change a site safely: owners, marketers, content people. They ask an agent for a change, see a preview, and can’t break the site. Not developers who want to get into the details; they’re better served by a template they own.
+
+Two people, two promises:
+
+| Person | What they do | The promise |
+| --- | --- | --- |
+| The one who sets it up (a developer, agency or freelancer) | Chooses Carapace, sets up the site and hosting once, hands it over | Hand over a site that edits can’t break, and that keeps itself current through `npm update` |
+| The one who changes it (owner, marketer, content person) | Asks an agent for changes, checks the preview, approves | Change your site by asking. See it before it’s live. Nothing you ask for can break it |
+
+**Where Carapace sits.** Kits like AstroDeck build a site from a brief, including for non-coders. Carapace is for changing a site safely once it exists: months of edits by non-developers through agents, with fixes and new checks arriving through `npm update`. Most content work happens after launch. Short form, for comparison content only: *AstroDeck builds the site. Carapace keeps it right.*
+
+**Honest comparisons say who should choose what:**
+
+| Choose | If |
+| --- | --- |
+| AstroDeck | You’re building a new site from a brief, or you’re a developer who wants to own and change every line |
+| A visual editor (TinaCMS, Decap, CloudCannon) | The people making changes want to click and type on the page itself |
+| Carapace | Non-developers change the site through an agent, and someone needs to know those changes can’t break it |
 
 **What sets Carapace apart** (updated after the AstroDeck study; lead with the first three)
 
@@ -439,18 +456,21 @@ Supporting points, true but not headline: plain output (readable HTML and token 
 - You own less code than with a template. The core is a dependency; you customise through tokens, plugins and your own blocks, not by editing the core. That suits people who want a site kept right, not people who want to rewrite everything.
 - Protected folders depend on the hub’s branch protection, which GitHub limits on private repos for free accounts. Without it, the pre-commit hook and CI still run every check, and `check` warns.
 - Generating a whole site from a one-line brief is AstroDeck’s strength today, not Carapace’s.
+- Setup still needs someone technical, once: git, Node and a host. Changes after that don’t.
+- There’s no visual editor. Changes happen by asking an agent and checking a preview; people who want to click on the page should use a visual editor.
 
 **Saying it on the website.** Every claim has a check or a published measurement behind it.
 
 | Page | Says |
 | --- | --- |
-| Home | The three differentiators, in that order, each with one line of proof |
+| Home | Speaks to the person who changes the site first (“Change your site by asking. Nothing can break.”), then the three differentiators with one line of proof each, then a section for whoever sets it up |
+| For developers and agencies | Setup once, then hand over; what clients can and can’t change; upgrades across many sites |
 | Why a package, not a template | What `npm update` brings, the trade-off above, and a real upgrade diff |
 | Upgrades that fix your content | One migration end to end: the update PR, the rewritten line, `check` passing |
-| Carapace vs AstroDeck | A fair table, including where AstroDeck is better; dated, and rechecked each Carapace release |
+| Carapace vs AstroDeck | A fair table, including where AstroDeck is better and the “choose if” lines above; dated, and rechecked each Carapace release |
 | Benchmark | The 10-task results, method and raw data |
 
-**How to prove it, not just claim it:** run the same 10 site tasks with an agent on Carapace and on AstroDeck (and a plain Astro starter), and publish tool calls, tokens, time, failures, check results and the Lighthouse results. Weight the tasks toward work after launch (add a pricing page, swap the hero image, rename a section, apply a version upgrade), since that’s where the differences show. Use AstroDeck’s eval format: a `prompt.md` and an `expected.md` with objective pass criteria per task. Run a small version at v0.1, so there’s a number to show early.
+**How to prove it, not just claim it:** run the same 10 site tasks with an agent on Carapace and on AstroDeck (and a plain Astro starter), and publish tool calls, tokens, time, failures, check results and the Lighthouse results. Weight the tasks toward work after launch, phrased the way a non-developer would ask (“change our opening hours”, “add Priya to the team page”, “swap the photo at the top”, “add a pricing page”), plus applying a version upgrade, since that’s where the differences show. Use AstroDeck’s eval format: a `prompt.md` and an `expected.md` with objective pass criteria per task. Run a small version at v0.1, so there’s a number to show early.
 
 **Rendering:** Astro is static by default, and the Carapace preset stays 100% static. A page or endpoint can opt into server rendering (`prerender = false`) when something is genuinely dynamic, such as a form handler, and `check` lists every page that isn’t static so it’s always a visible choice.
 
@@ -501,6 +521,8 @@ A minimal Astro 7 + Markdoc project with one `callout` block, built by hand.
 - **The live site stays on v1 until v2’s is ready.** carapace-cms.com builds from the separate `carapace` repo against `carapace-cms@1.25.0` on npm. That repo isn’t changed or archived while v2 is built. Once v2’s website (`apps/website` in the monorepo) is ready, the domain moves to it, then the old `carapace` repo is archived.
 
 **Open questions**
+
+- **How does a non-developer reach the agent?** Claude Code, Cursor and similar are developer tools, and the audience is non-developers. Options, not exclusive: Workbench (comment on an issue in plain words, get a PR with a preview link and screenshots; on the roadmap for v0.4), an MCP connector for chat apps (currently “Later”), and desktop agent apps that can open a folder. Decide before v0.3; it may move Workbench or the connector earlier. Whatever the path, `check` failures must read in plain words when an agent relays them, and the preview link is the non-developer’s main way to see a change.
 
 - Licence: v1 is already MIT, the same as Astro, so both options are MIT.
 - Measure it: run the same 10 site tasks with an agent on Carapace and on a plain Astro or Next starter, and compare tool calls, tokens, time and failures.

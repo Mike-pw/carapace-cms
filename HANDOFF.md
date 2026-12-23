@@ -23,6 +23,7 @@ Carapace is an AI-native CMS: no server, no database, no admin. Content is Markd
 - **One monorepo** (pnpm workspaces): `packages/` plus the website at `apps/website`, which uses them directly. Plus a CI job that packs the packages and builds a fresh starter from them.
 - **Don't touch the `carapace` repo.** It builds the live carapace-cms.com against v1 (`carapace-cms@1.25.0` on npm) and stays as is while v2 is built. When `apps/website` is ready, the domain moves to it, then `carapace` gets archived.
 - **v1 kept** as tag `v1` and branch `v1.x` (done 2026-12-22); `main` starts fresh with one ordinary commit, no force push.
+- **Audience: non-developers who change a site safely** (owners, marketers, content people), on a site a developer or agency set up once. Not developers who want the details. Comparisons are honest about who should choose something else.
 - **Separate from Performant.** This is Mike's personal project: personal repo, no links to Performant or its repos.
 
 ## Where things stand
