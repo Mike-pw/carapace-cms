@@ -409,37 +409,43 @@ What it asks of the person: a Claude plan that includes Claude Code (Pro or abov
 
 | Host | Adapter writes |
 | --- | --- |
-| Cloudflare Pages, Netlify | `_headers`, `_redirects` |
+| Cloudflare Workers (static assets), Netlify | `_headers`, `_redirects` |
 | Vercel | `vercel.json` |
 | GitHub Pages, S3, any server | Plain files; CSP as a `<meta>` tag (which can’t set `frame-ancestors`) |
 
-**Getting started** (decided 2026-12-22). Aim for one click to start, then never a moment where the person wonders what to do next. Two front doors that end in the same place: a repo of their own, and an agent building the site in it.
+**Getting started** (decided 2026-12-22). Aim for one click to start, then never a moment where the person wonders what to do next. Nothing needs installing: the main path runs entirely in the browser.
 
-| | Terminal (the main path) | Browser |
+**People sign in to their own accounts in their own browser; agents never hold anyone’s credentials.** An agent’s sandbox has no logins, limited network and no way to receive a sign-in callback, so anything that signs in or deploys is the person’s click, and everything else (writing files, installing packages, building, checking, pushing a branch) is the agent’s work.
+
+**The browser path (the main one)**
+
+| Step | The person does | What happens |
 | --- | --- | --- |
-| For | Anyone willing to paste one command | People who’d rather never open a terminal |
-| Start | `npm create carapace@latest` | The Get started page: a short form, then **Create my site** |
-| Accounts | GitHub (signed in by device code in the browser), and the host if they pick Cloudflare | Only GitHub |
-| Ends with | A starter prompt and **Open in Claude / ChatGPT / Cursor** links | The same prompt and links |
+| 1. carapace-cms.com, Get started | Types one sentence about their site, clicks **Deploy to Cloudflare** | The page keeps the sentence for step 3 |
+| 2. Cloudflare’s deploy page | Signs in or up, connects GitHub (Cloudflare’s own app), names the site, clicks Deploy | Cloudflare copies the public `carapace-starter` repo into their GitHub account, sets up builds, and puts the site online at a `workers.dev` address |
+| 3. Their new site | Clicks **Build it with Claude** on the placeholder page | Opens `claude.ai/code?prompt=…&repositories=owner/repo`: Claude Code on the web with the starter prompt and their repo pre-selected (documented by Anthropic under “Pre-fill sessions”). The starter reads its own repo name from git at build time |
+| 4. Claude Code on the web | Gives Claude’s GitHub App access to the repo if asked, finishes the sentence, presses Enter, answers up to 5 questions | The `build-site` skill builds the pages, runs the checks, pushes a branch |
+| 5. Preview and publish | Clicks **Create PR**, opens the preview link, asks for changes in plain words, clicks **Merge** on GitHub | Cloudflare rebuilds; the site is live |
+
+Links pre-fill but never start a session; the person presses Enter. The link must open Claude Code on the web, not regular Claude chat, whose sandbox can’t push to a repo. Other apps get “copy the prompt” (ChatGPT’s `?q=` and Cursor’s `cursor.com/link/prompt?text=` pre-fill a prompt but not a repo; no link format was found for Codex cloud).
+
+**Being tested with a minimal starter** (`github.com/Mike-pw/carapace-starter`, 2026-12-22). The click-through answers: is the new repo public or private; does the git remote exist in Cloudflare’s build so the repo name resolves; do branches get preview links by default and are they posted on PRs; are `public/_headers` applied (the CSP needs them); does Claude’s pre-filled link work on mobile; who turns on branch protection in this path.
+
+**The terminal path (optional)**, for people who want to preview on their own computer: `npm create carapace@latest`, or `brew install carapace` from a Homebrew tap (which installs Node itself). Both open the same Deploy flow in the browser and then clone the new repo, so Cloudflare’s button stays the only thing that creates the repo and the hosting.
 
 **The installer (`npm create carapace`)**
 
-1. Checks the Node version first, with a plain message and a link to nodejs.org if it’s missing or too old. The Get started page shows “Need Node? Install it from nodejs.org” right above the command.
+1. Checks the Node version first (Astro 7 needs 22.23.4 or later; an older 22.x fails), with a plain message and a link to nodejs.org if it’s missing or too old.
 2. Asks one question: what the site is for, in a sentence. Everything else (name, colours, pages) the agent asks later, in chat, where it feels like a conversation rather than a form.
-3. Writes the site from the starter, runs `git init`, signs in to GitHub with a device code (the `gh` CLI if it’s already signed in), creates the repo and pushes.
-4. Offers a host, with the trade-off in one line each (see the host table below), and walks through connecting it.
+3. Opens the Deploy to Cloudflare flow in the browser (or another host’s equivalent, see the host table below), waits for the repo to exist, and clones it.
+4. Installs dependencies and starts the dev server, so the site is visible locally.
 5. Ends with the **starter prompt**: the repo’s name, the site’s purpose, and “use the Carapace skills in this repo”. It prints links that open the prompt in Claude, ChatGPT or Cursor where the app supports a pre-filled prompt, and always a copy-paste version too. Each app’s current deep-link support gets checked before the page or the installer promises it.
 
-**The installer has to work when an agent runs it**, not only a person. In Claude on the web the sandbox already has the repo, so `npm create carapace@latest . -- --yes --purpose "…"` scaffolds into the current folder: every question has a flag, nothing needs a TTY, an existing git remote skips repo creation, and anything that needs a browser sign-in (the host) is printed as a step for the person instead of blocking.
+**The installer has to work when an agent runs it**, not only a person. In Claude on the web the sandbox already has the repo, so `npm create carapace@latest . -- --yes --purpose "…"` scaffolds into the current folder: every question has a flag, nothing needs a TTY, and it never signs in, deploys or waits for a callback: anything that needs the person’s account is printed as a step for them.
 
-**The browser path**
+**Without Cloudflare:** the Get started page also offers GitHub’s pre-filled “create from template” link (`github.com/new?template_owner=…&template_name=carapace-starter&name=…`) for people who want GitHub Pages or another host. The page watches GitHub’s public API for the new repo and then shows **Build it with Claude**; hosting is then a separate guided step.
 
-1. The Get started page asks for the site’s purpose and their GitHub username.
-2. **Create my site** opens GitHub’s pre-filled “create from template” form (`github.com/new?template_owner=…&template_name=carapace-starter&name=…`) in a new tab. They click Create. The page stays open and remembers their answers.
-3. The page watches for the new repo through GitHub’s public API (no sign-in needed for public repos) and swaps the button to **Build it with Claude** (or ChatGPT, or Cursor) when it appears. For a private repo, which that check can’t see, it shows **I’ve created it, continue**.
-4. Safety net: the starter’s README, which is where GitHub lands them, starts with “Next: build your site” and a link back to the page.
-
-**No Carapace app asks for access to anyone’s GitHub.** A sign-in helper could save a click, but a stranger’s app asking for write access, even to one repo, is what malicious apps look like, and “to save you a click” isn’t a good enough reason to ask for that trust. People create their own repo; Carapace never holds a token.
+**No Carapace app asks for access to anyone’s GitHub.** The only apps the person authorises are Cloudflare’s (to deploy) and Claude’s (to save its work), each for an obvious reason. A Carapace sign-in helper could save a click, but a stranger’s app asking for write access, even to one repo, is what malicious apps look like, and “to save you a click” isn’t a good enough reason to ask for that trust. People create their own repo; Carapace never holds a token.
 
 **Rules for every step:** one obvious button per screen; defaults over questions; a copy button wherever a link can’t pre-fill; returning to the page shows their progress; and a private, cookie-free count of how many people reach each step, so the step people abandon is the one that gets fixed.
 
@@ -447,7 +453,7 @@ What it asks of the person: a Claude plan that includes Claude Code (Pro or abov
 
 | Host | Good | Catch |
 | --- | --- | --- |
-| Cloudflare Pages (default) | Free for private repos, a preview link for every change, real security headers (CSP, HSTS, `frame-ancestors`) | One more account, and a one-time “connect to GitHub” step in their dashboard |
+| Cloudflare Workers, static assets (default) | The Deploy button creates the repo and the hosting in one flow; free; preview links for branches; real security headers (CSP, HSTS, `frame-ancestors`). Not Pages: the button only supports Workers, and Cloudflare’s Astro guide points there | One more account; a custom domain has to be on Cloudflare; previews are public by default |
 | GitHub Pages | No extra account; deploys from the same repo | Free only for public repos (private needs a paid GitHub plan); no preview per change without extra Actions work; CSP only as a `<meta>` tag, no HSTS or `frame-ancestors` |
 | Netlify, Vercel | Preview links and headers, like Cloudflare | One more account each |
 
@@ -495,7 +501,7 @@ Supporting points, true but not headline: plain output (readable HTML and token 
 - You own less code than with a template. The core is a dependency; you customise through tokens, plugins and your own blocks, not by editing the core. That suits people who want a site kept right, not people who want to rewrite everything.
 - Protected folders depend on the hub’s branch protection, which GitHub limits on private repos for free accounts. Without it, the pre-commit hook and CI still run every check, and `check` warns.
 - AstroDeck’s build-a-site workflow is further along today; Carapace’s is new.
-- Getting started needs a GitHub account, and the terminal path needs Node. Cloudflare Pages needs its own account; GitHub Pages doesn’t, but is free only for public repos.
+- Getting started needs a GitHub account and, on the main path, a Cloudflare account, with a permission screen for each of Cloudflare and Claude. GitHub Pages avoids the Cloudflare account but is free only for public repos. Only the optional terminal path needs Node.
 - Working through Claude on the web needs a Claude plan that includes Claude Code (Pro or above), and merging happens on GitHub. The independent PR check needs an API key.
 - There’s no visual editor. Changes happen by asking an agent and checking a preview; people who want to click on the page should use a visual editor.
 
