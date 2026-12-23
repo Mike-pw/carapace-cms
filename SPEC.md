@@ -339,6 +339,15 @@ Behaviours are Astro islands: a web component, or a React, Vue or Svelte compone
 | **seo** | `<title>` and description (with length checks), canonical URLs, Open Graph tags and a generated share image per page, sitemap.xml, robots.txt, redirects |
 | **aeo** | llms.txt and llms-full.txt, a `.md` copy of every page with `<link rel="alternate" type="text/markdown">`, JSON-LD from metadata, RSS |
 | **images** | width and height on every image (no layout shift), lazy loading below the fold, AVIF and WebP with srcset at build time, a size budget per image, required alt text |
+
+**Redirects happen, and happen the right way** (decided 2026-12-23, Mike; for v0.2, details open). Moving a page is the change people make most often after launch, and the one most easily done wrong: the old address quietly breaks, and nobody notices until search traffic drops. So Carapace makes a missing redirect a `check` error, not something an agent has to remember.
+
+1. **One list of redirects, in plain words.** Redirects live in one place a non-developer can read (say `carapace({ redirects })`, or a data file). Carapace writes them into the host’s own file (`_redirects` on Cloudflare and Netlify, `vercel.json` on Vercel), so every one is a real 301, not a page that forwards the browser. `check` refuses a redirect whose target isn’t a page, a chain (a redirect to a redirect), and a loop.
+2. **`check` compares addresses.** The build writes the list of every address the site has, and the list is a committed file (say `addresses.txt`). `check` compares the built list with the committed one: an address that is gone needs a redirect, or has to be marked as removed on purpose (it then answers 410). The fix line names both ends: “Add a redirect from /old/ to /new/”. `carapace check` updates the committed list once the gaps are closed.
+3. **Why a committed file and not git history.** CI and hosts usually copy only the latest commit, so the history isn’t reliably there. A committed list also shows up in the pull request: a reviewer, or the person, sees every address that went away.
+4. **Measured on carapace-cms.com’s own move** (2026-12-23): the sitemap held 38 addresses, and three days of real traffic held 73. Sitemaps alone miss addresses people use, so a site moving to Carapace starts its list from both: the old sitemap and the host’s request logs where there are any.
+
+Open: where the list lives, the file’s name and format, and how a site that already has addresses starts.
 | **media** | Video and audio by reference to a host (YouTube, Vimeo, Stream, Mux), never stored in git; poster images; captions required for video |
 | **checks** | Accessibility (axe), broken links, performance budgets (page weight, JS weight), valid HTML, no third-party scripts |
 | **headers** | CSP, HSTS, referrer and permissions policies, written for the host’s adapter |
@@ -494,12 +503,12 @@ What it asks of the person: a Claude plan that includes Claude Code (Pro or abov
 
 | Skill | Does | Done when |
 | --- | --- | --- |
-| new-page | Creates the file with metadata and picks the layout | `check` passes; the page renders in `dev` |
+| new-page | Creates the file with metadata and picks the layout. First looks for existing pages on the same subject (titles, descriptions, headings): if one is close, it asks the person whether to improve that page instead, or to make the new page the home for the subject and redirect the old one to it (decided 2026-12-23, Mike) | `check` passes; the page renders in `dev`; any page it replaced redirects to it |
 | edit-page | Edits within the rules | `check` passes |
 | add-image | Optimises and places the file; writes alt text by looking at it | Alt text present; size within budget |
 | seo-review | Rewrites title and description to fit length and intent | Both within limits; one H1 |
 | update-nav | Edits `nav.json` | Schema valid; no broken links |
-| add-redirect | Adds a redirect when a page moves | Old URL returns 301 to the new one |
+| add-redirect | Adds a redirect when a page moves, is merged into another or is removed. `check` asks for it (see Redirects) | Old URL returns 301 to the new one; `check` passes |
 | fix-check | Reads `check` output and applies each listed fix | `check` passes |
 | verify-in-browser | Opens changed pages through Chrome DevTools MCP and clicks through them | No console errors; no new requests; scores held |
 | preview | Pushes the branch and gets a pull request opened (in Claude on the web, the person clicks **Create PR**, since `gh pr` is blocked there; elsewhere the agent opens it), then posts the host’s preview link in plain words | The link is on the request |
