@@ -33,6 +33,7 @@ Carapace is an AI-native CMS: no server, no database, no admin. Content is Markd
 - `main` is the v2 monorepo skeleton (2026-12-22): `packages/astro` (`@carapace-cms/astro`, an integration that registers and does nothing yet), `apps/website` (one placeholder page), `scripts/pack-smoke.mjs` (packs the packages, installs the tarballs into a fresh site with npm, builds it), and CI running both. `pnpm build` and `pnpm test:install` pass.
 - AstroDeck study is in `docs/research/astrodeck.md`. It moved the spec to Astro 7 and the allow-list's HTML check from a rehype plugin to a check over the built HTML.
 - Images next to `.mdoc` files in a root `content/` folder are optimised in `build` and `dev` (front matter and inline), checked 2026-12-22, so `content/` stays at the root. Details in `docs/research/content-images.md`.
+- Positioning was updated after the AstroDeck study: lead with content that can't contain code, upgrades that fix your content, and rules a change can't rewrite. Every marketing claim needs a check or a published measurement behind it (spec, Competition).
 - The live carapace-cms.com still builds from the separate `carapace` repo on v1. Don't touch it.
 
 ## First tasks (v0.1)
@@ -40,7 +41,7 @@ Carapace is an AI-native CMS: no server, no database, no admin. Content is Markd
 1. ~~Claim the npm scope~~ (not needed: Mike's npm user is `carapace-cms`, so the `@carapace-cms` user scope is already his). Scoped packages publish private by default, so every package sets `"publishConfig": { "access": "public" }` in its package.json (or the first publish uses `--access public`).
 2. ~~Study AstroDeck~~ (done, `docs/research/astrodeck.md`).
 3. ~~Tag `v1`, start `main` fresh~~ (done).
-4. Build v0.1 as the roadmap describes, starting with the blocks and `check`: content collections and routing (content in a top-level `content/` folder), the block registry (add a `useWhen` line per entry, from the AstroDeck study), the 8 blocks plus 3 tags as Markdoc tags and Astro components, the allow-list (Markdoc schema plus a check over the built HTML), `check` (every problem at once, exact line, a fix line), the plugin interface.
+4. Build v0.1 as the roadmap describes, starting with the blocks and `check`: content collections and routing (content in a top-level `content/` folder), the block registry (add a `useWhen` line per entry, from the AstroDeck study), the 8 blocks plus 3 tags as Markdoc tags and Astro components, the allow-list (Markdoc schema plus a check over the built HTML), `check` (every problem at once, exact line, a fix line), the plugin interface. Also from day one: canonical Markdoc formatting (`check` flags unformatted content, `carapace format` fixes it) and a committed `.carapace-version` file, because upgrade migrations need both (spec, Upgrades that fix your content).
 5. Build the Carapace website with Carapace from day one, at `apps/website`.
 
 ## How Mike works
