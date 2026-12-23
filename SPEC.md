@@ -789,6 +789,15 @@ More on the terminal path, thought through on 2026-12-23 before any of it is bui
 
 Forms, uploads and scheduling need a server or a secret, so they’re add-ons, each pasting at most one secret into the host’s dashboard.
 
+**Server code is shipped, never written for one site** (proposed 2026-12-23, after Mike asked whether a site on Cloudflare Workers should get `/api/` routes or middleware). The host makes it easy, and it is the wrong thing to open up, for four reasons:
+
+- **Nothing bounds it.** A script in the browser is held by the policy: it can’t call another host, and a real browser can watch what it does. Code on the server holds secrets and can call anywhere, so a route an agent was tricked into writing could send every form submission somewhere else, and no check in this spec would see it.
+- **It can take the site down.** Plain files on a CDN can’t fail. Middleware runs on every request, so one bug is an outage, and every page view starts to count against the host’s limits.
+- **It ties a site to one host.** The output stops being a folder of files that runs anywhere.
+- **It is what v1 was.** Five Workers, two key-value stores and a bucket. “No server” is the first thing Carapace says about itself.
+
+So the same answer as for behaviours, one level down. The few server pieces a small site needs are primitives that Carapace writes once, tests, and ships in a host add-on (`@carapace-cms/cloudflare` first). A site turns one on and sets it up in its settings, and never holds the code. The first is a receiver for the contact form: it posts to the site’s own address, so the policy’s `form-action 'self'` holds with no exception, and it is guarded against spam. The `Accept: text/markdown` Worker, already decided, is the second. There is no folder of server routes for an agent to write into and no middleware over the pages. Someone who needs server code of their own can still add an Astro endpoint, as “Rendering” says, and `check` names every route that isn’t static on every run, so it is always a visible choice and outside what Carapace promises to keep safe.
+
 ## Competition and what sets Carapace apart
 
 The idea is in the air: content in git, agents as the interface, a preview before a human merges. That validates the direction; it also means Carapace has to be clearly better, not just another starter. Researched 2026-12-22.

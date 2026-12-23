@@ -471,7 +471,7 @@ For v0.2, most pressing first:
 4. **Run the front door test again** after step 10 is merged (step 11, and "The front door test").
 5. **Publish `0.1.0`** when step 12 is ready. It needs his npm sign-in, and it can't be undone.
 6. **One test repo** for step 14, where `carapace harden` can create a ruleset.
-7. **What receives a contact form** (for step 16). A form service the owner signs up for, with its address in the settings and no script on the page, which is what v1 did. Or a small Cloudflare Worker of the site's own, which keeps it to one host and needs more setting up. The first is the smaller step.
+7. **What receives a contact form** (for step 16). Three ways. A receiver that Carapace ships in a Cloudflare add-on, at the site's own address, so nothing else is signed up for and the policy needs no exception. Find out first what a Worker can use to send the owner an email without a domain or a paid plan. Or a form service the owner signs up for, with its address in the settings, which is what v1 did and is the smallest step. Or both, the service now and the receiver when the add-on exists. The spec's "Server code is shipped, never written for one site" is proposed with this, and says no to open `/api/` routes and middleware.
 8. **Whether the starter hides the "vulnerabilities" count** from a new owner's build log (an `.npmrc` with `audit=false`). Not done, because it hides something true. Today `AGENTS.md` explains it.
 
 From before, still open:
