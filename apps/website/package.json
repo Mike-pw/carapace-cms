@@ -1,0 +1,14 @@
+{
+  "name": "website",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "preview": "astro preview"
+  },
+  "dependencies": {
+    "@carapace-cms/astro": "workspace:*",
+    "astro": "^7.5.3"
+  }
+}

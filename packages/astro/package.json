@@ -1,0 +1,44 @@
+{
+  "name": "@carapace-cms/astro",
+  "version": "0.0.0",
+  "description": "Carapace, the AI-native CMS: an Astro integration. No server. No database. No admin.",
+  "type": "module",
+  "license": "MIT",
+  "homepage": "https://carapace-cms.com",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Mike-pw/carapace-cms.git",
+    "directory": "packages/astro"
+  },
+  "keywords": [
+    "astro-integration",
+    "withastro",
+    "cms",
+    "markdoc",
+    "ai",
+    "agents"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "engines": {
+    "node": ">=22.23.4"
+  },
+  "scripts": {
+    "build": "rm -rf dist && tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "peerDependencies": {
+    "astro": "^7.4.0"
+  },
+  "devDependencies": {
+    "astro": "^7.5.3",
+    "typescript": "^5.9.3"
+  }
+}

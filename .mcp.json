@@ -1,8 +1,12 @@
 {
   "mcpServers": {
-    "carapace": {
+    "chrome-devtools": {
+      "command": "npx",
+      "args": ["-y", "chrome-devtools-mcp@latest"]
+    },
+    "astro-docs": {
       "type": "http",
-      "url": "http://localhost:3939/mcp"
+      "url": "https://mcp.docs.astro.build/mcp"
     }
   }
 }

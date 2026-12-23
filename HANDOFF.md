@@ -1,0 +1,50 @@
+# Carapace handoff (2026-12-22)
+
+For the agent picking this up in the IDE. Read this first, then `SPEC.md`.
+
+## What this is
+
+Carapace is an AI-native CMS: no server, no database, no admin. Content is Markdoc in git, Astro builds plain HTML, and guardrails (a content grammar, checks, skills) keep agent edits safe. `SPEC.md` is the full design and the source of truth. Where this file and the spec disagree, the spec wins.
+
+## Decisions already made (don't reopen without Mike)
+
+- **Built on Astro 7** (not 6: 7 is current and `@astrojs/markdoc` 2.x requires it) as one integration plus a starter, not a custom core and not Next.js.
+- **Content is Markdoc only** (`.mdoc`, no plain `.md`): Markdown for prose, Markdoc tags for blocks. No raw HTML in content. It lives in a top-level `content/` folder, not `src/content/`.
+- **The core set is 8 blocks plus 3 semantic tags:** `section`, `grid`, `stack`, `card`, `media`, `callout`, `icon`, `form`, plus `figure`, `details`, `aside`. Everything else is an add-on.
+- **One block registry** generates the Markdoc schema, the validator, the agent docs and the preview gallery.
+- **Static only by default.** A page can opt into server rendering, and `check` lists every one that does.
+- **Strict CSP** (hash-based, `strict-dynamic`, `object-src 'none'`, `base-uri 'none'`), also written as a real header by the host adapter. View transitions off.
+- **Reuse, don't rebuild:** official Astro integrations and proven libraries first (see the spec's table).
+- **Agent tooling:** Chrome DevTools MCP and Astro Docs MCP preconfigured; Playwright powers `carapace inspect --browsers all` only (for Firefox and WebKit), not as an MCP server.
+- **Images** live in the repo by default, optimised by Astro, with a size limit; image adapters (Cloudinary, R2, Cloudflare Images) are add-ons. Alt text is required at build and written by agents, never generated during the build.
+- **Naming:** project "Carapace", tagline "the AI-native CMS. No server. No database. No admin." Front door `npm create carapace`. Packages under the `@carapace-cms` scope: `@carapace-cms/astro` (integration, with the `astro-integration` keyword), `@carapace-cms/recommended`, `@carapace-cms/skills`, `@carapace-cms/inspect`.
+- **TypeScript**, compiled before publish.
+- **Existing Astro sites adopt gradually:** content rules apply only in Carapace's `content/` folder; site-wide checks start in warn mode.
+- **One monorepo** (pnpm workspaces): `packages/` plus the website at `apps/website`, which uses them directly. Plus a CI job that packs the packages and builds a fresh starter from them.
+- **Don't touch the `carapace` repo.** It builds the live carapace-cms.com against v1 (`carapace-cms@1.25.0` on npm) and stays as is while v2 is built. When `apps/website` is ready, the domain moves to it, then `carapace` gets archived.
+- **v1 kept** as tag `v1` and branch `v1.x` (done 2026-12-22); `main` starts fresh with one ordinary commit, no force push.
+- **Separate from Performant.** This is Mike's personal project: personal repo, no links to Performant or its repos.
+
+## Where things stand
+
+- `SPEC.md` is complete enough to start v0.1.
+- A hand-built proof of concept exists locally at `~/repos/carapace-poc` (Astro 7 + `@astrojs/markdoc`, one `callout` block, one page at `/hello`). Its findings are in the spec under "Proof-of-concept findings": Markdoc wraps pages in `<article>`, its errors point one line off and report one problem at a time, and the two `pages` folders confuse people.
+- Carapace v1 (MCP server, Workers, hand-rolled generator) is tag `v1` and branch `v1.x` at `github.com/Mike-pw/carapace-cms`, matching `carapace-cms@1.25.0` on npm. Copy reused pieces (sanitizer, component descriptions, image pipeline, seo and structured data, alt-text backfill) from there; don't fork.
+- `main` is the v2 monorepo skeleton (2026-12-22): `packages/astro` (`@carapace-cms/astro`, an integration that registers and does nothing yet), `apps/website` (one placeholder page), `scripts/pack-smoke.mjs` (packs the packages, installs the tarballs into a fresh site with npm, builds it), and CI running both. `pnpm build` and `pnpm test:install` pass.
+- AstroDeck study is in `docs/research/astrodeck.md`. It moved the spec to Astro 7 and the allow-list's HTML check from a rehype plugin to a check over the built HTML.
+- The live carapace-cms.com still builds from the separate `carapace` repo on v1. Don't touch it.
+
+## First tasks (v0.1)
+
+1. Claim the `@carapace-cms` npm scope (`npm login`, then `npm org create carapace-cms`). Owning the unscoped `carapace-cms` package doesn't reserve the scope. Mike does this; nothing gets published until it's done.
+2. ~~Study AstroDeck~~ (done, `docs/research/astrodeck.md`).
+3. ~~Tag `v1`, start `main` fresh~~ (done).
+4. Build v0.1 as the roadmap describes, starting with the blocks and `check`: content collections and routing (content in a top-level `content/` folder), the block registry (add a `useWhen` line per entry, from the AstroDeck study), the 8 blocks plus 3 tags as Markdoc tags and Astro components, the allow-list (Markdoc schema plus a check over the built HTML), `check` (every problem at once, exact line, a fix line), the plugin interface.
+5. Build the Carapace website with Carapace from day one, at `apps/website`.
+
+## How Mike works
+
+- Plain words, short messages, numbers first. No colons in prose unless a list follows.
+- Measure, don't guess. Reproduce before claiming something works.
+- Ask before anything hard to undo; otherwise make the sensible call and say what you chose.
+- His own writing (essays, README voice) gets typo and grammar fixes only, unless he asks for more.
