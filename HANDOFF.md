@@ -35,7 +35,7 @@ Carapace is an AI-native CMS: no server, no database, no admin. Content is Markd
 - **Building and changing happen through an agent**, Claude on the web first: one screen of `AGENTS.md` and the short guides it points to, committed in `.claude/skills/`, `CLAUDE.md` imports `AGENTS.md`, a `SessionStart` hook runs `npm install`, branch protection on `main` is required (the person turns it on: Claude in Chrome, `npx carapace harden` or the manual import; Claude on the web can’t, because its GitHub app has Administration as read only), and an independent agent in GitHub Actions checks every PR's preview with Chrome DevTools MCP.
 - **Hosts are options:** Cloudflare Workers with static assets by default (not Pages: the Deploy button only supports Workers; previews, real headers), GitHub Pages as the no-extra-account option (public repos only on the free plan).
 - **Decided after v0.1 (2026-12-23):** one package, no `core` split yet; the `Accept: text/markdown` Worker is a per-host add-on; the starter's source moves into a folder of this repo, copied out to `carapace-starter` on release; the website stays here for now; front doors are built easy to hard, the browser path before `npm create carapace`; Mike owns the npm names; v1 is retired after the domain moves; a missing redirect is a `check` error, from a committed address list, and `new-page` offers to merge a close match and redirect it. The spec has each one.
-- **Decided after the first from-scratch test (2026-12-23):** behaviours are built in v0.2 and an agent may add one, with the person's Merge as the yes and a statement from `check` on the pull request saying what the script can do; the setup chat stays and builds the site when it can push, and offers a few example kinds of site; few questions, asked together, in place of one at a time; guidelines first, meaning one screen of `AGENTS.md` and short guides in place of a library of skills; lists of things get a folder and a schema; every file is the site's own, generated, or Carapace's, and `AGENTS.md` says which; the template repo `Mike-pw/carapace-starter` may be changed by pull request (a site copied from it is its owner's own, and is never touched). The spec has each one, and a list headed "Proposed, waiting on Mike" for what goes past his words.
+- **Decided after the first from-scratch test (2026-12-23):** behaviours are built in v0.2 and an agent may add one, with the person's Merge as the yes and a statement from `check` on the pull request saying what the script can do; v1's small scripts (toggle, select-group, filter, counter and the rest) come across first as built-in behaviours, so most requests need no new script; what guards a script is hard checks (lint, the browser's policy, a run in a real browser in CI), never a person reading code or one agent reviewing another; the setup chat stays and builds the site when it can push, and offers a few example kinds of site; few questions, asked together, in place of one at a time; guidelines first, meaning one screen of `AGENTS.md` and short guides in place of a library of skills; lists of things get a folder and a schema; every file is the site's own, generated, or Carapace's, and `AGENTS.md` says which; the template repo `Mike-pw/carapace-starter` may be changed by pull request (a site copied from it is its owner's own, and is never touched). The spec has each one, and a list headed "Proposed, waiting on Mike" for what goes past his words.
 - **Separate from Performant.** This is Mike's personal project: personal repo, no links to Performant or its repos.
 
 ## Where things stand (2026-12-23)
@@ -183,9 +183,9 @@ The goal of v0.2 is one sentence. Someone starts a site from nothing on the Get 
 
 Approved by Mike on 2026-12-23, with its order. Read `docs/research/front-door-test-2026-12-23/README.md` before step 10. It is why each step is here.
 
-**How it is measured.** The same brief is run again at steps 11 and 21, and the same table is filled in.
+**How it is measured.** The same brief is run again at steps 11 and 22, and the same table is filled in.
 
-| Measure | First test | Aim by step 21 |
+| Measure | First test | Aim by step 22 |
 | --- | --- | --- |
 | Build, from the brief to a preview link | About 17 minutes | Under half |
 | Question cards | 9 | 4 or fewer |
@@ -194,8 +194,9 @@ Approved by Mike on 2026-12-23, with its order. Read `docs/research/front-door-t
 | Files changed that an update would replace | 3, plus `AGENTS.md` | 0 |
 | Things learned from source code or by trial | 4 | 0 |
 | Visible wording inside scripts | Most of the widgets' | None |
+| Script written for this one site | 926 lines in 3 files | Only what the built-in behaviours can't do |
 
-**Releases.** `0.1.0` is published as it is, in step 12. Work after it goes out as `0.2.0-beta.N` under the `next` tag, never as `0.1.x`: a site made from the starter takes `^0.1.0`, and a new check arriving in a patch could fail its next build before `carapace upgrade` exists. The public starter's `main` stays on `0.1.0` until step 19. A beta is tested from a `next` branch of `carapace-starter`.
+**Releases.** `0.1.0` is published as it is, in step 12. Work after it goes out as `0.2.0-beta.N` under the `next` tag, never as `0.1.x`: a site made from the starter takes `^0.1.0`, and a new check arriving in a patch could fail its next build before `carapace upgrade` exists. The public starter's `main` stays on `0.1.0` until step 20. A beta is tested from a `next` branch of `carapace-starter`.
 
 ### Part 1. The front door, with no package needed
 
@@ -255,7 +256,7 @@ Done when: a page in `starter/` with a tag outside the registry fails `npm run b
 **Step 14. Guardrail files, `carapace harden` and the statement.**
 Spec: "Guardrails", "Behaviours" (who says yes). In the package: `carapace harden`, the `check` warning for an unprotected `main`, and the statement. In the starter: `.github/workflows/check.yml`, CODEOWNERS, `.github/rulesets/protect-main.json` and a pull request template.
 
-The statement is the part every later step leans on. `check`, run in CI on a pull request, writes a few plain lines saying what changed in a protected place (a setting, a plugin, a block, the layout), and that every check passed or which didn't. The workflow posts it as a comment on the pull request and in the run's summary. Steps 17 and 18 add lists and scripts to it.
+The statement is the part every later step leans on. `check`, run in CI on a pull request, writes a few plain lines saying what changed in a protected place (a setting, a plugin, a block, the layout), and that every check passed or which didn't. The workflow posts it as a comment on the pull request and in the run's summary. Steps 17 and 19 add lists and scripts to it.
 
 Find out first: how CI knows what a pull request changed when the checkout holds one commit. Whether the workflow's own token may comment on a pull request and read the repo's rulesets. And how `check` runs with `main`'s settings and not the change's own ("Checks a change can't rewrite" in the spec). If that last one turns out to be more than a day's work, say so and give it a step of its own.
 
@@ -285,23 +286,33 @@ Done when: a fixture site with five pages, a menu, a footer, a hero, cards in a 
 Spec: "Lists of things". Settle the four open points there first, in the pull request, before the code. The fixture is the first test's recipes: ten entries, each with a list of ingredients, shown on one page.
 Done when: an entry with a wrong type, a missing field and a field outside the schema gives three problems, each with its file, line and fix. The page shows all ten as real HTML. A new list is named in the statement.
 
-**Step 18. Behaviours.**
-Spec: "Behaviours: the safety model", all of it, and its "To find out before building" list, which comes first. The fixture is the first test's quiz and the recipe filter, rebuilt: every word in content, the page working with scripts off, and each script only on the page that uses it. Add one site behaviour too, since the first test needed two.
-Done when: content that tries to add a script still fails as it does today. A behaviour that calls another host, uses `eval`, or keeps something in the browser without saying so fails `check`, with a test each. A page past the budget warns, then fails. The statement names the behaviour, its size and what it can do. In Chrome, with the real header and the `<meta>` policy both on the page, the quiz works and the console is clean.
+**Step 18. Built-in behaviours.**
+Spec: "Behaviours", "Built in first". Bring v1's small scripts across as built-in behaviours. They are on the `v1.x` branch in `packages/core/site/public/`, with how content used them in `packages/core/src/`. Copy them in, don't fork them (spec, "Reused from Carapace v1"). Each gets a registry entry, a build-time template, its words from content, and a test. Start with `toggle`, `select-group`, `filter` and `counter`, then `in-view` and `reveal`. Say in the pull request which of the rest ship in the package and which wait as add-ons, and why.
 
-**Step 19. `carapace upgrade`, and 0.2.0.**
+Find out first: everything in the spec's "To find out before building" list, since these are the first scripts the package ships. And how much of the first test's site these pieces cover when they are put together: build its quiz, its recipe filters, its unit switch and its snow switch from them as the fixture, and say plainly what didn't fit.
+
+Done when: that fixture works in Chrome with the real header and the `<meta>` policy both on the page, and the console is clean. It works with scripts off. Each script is on the pages that use it and no others. No word a visitor sees is in a script. Using a built-in adds nothing to the statement, because nothing new runs.
+
+**Step 19. Custom behaviours and the browser check.**
+Spec: "Behaviours", the rules for a custom one, "Hard checks, not a second opinion", "Error boundaries" and "Who says yes". The `behaviours/` folder in a site, the lint rules, the budget, and the run in a real browser, which is the guard: it fails on a request to another host, on sending the visitor somewhere they didn't click, on any console or uncaught error, on a breach of the policy, on sideways overflow at phone width, and when the page with scripts off is missing its content. Every failure has a fix line. The fixture is the first test's game and its shopping list, plus one site behaviour.
+
+Find out first: where the browser comes from. CI has Chrome, and so does Claude's cloud sandbox. Playwright stays out of a normal install, so say how `check` finds a browser and what it prints when there is none. In CI the browser pass is required, not skipped.
+
+Done when: content that tries to add a script still fails as it does today. A behaviour that calls another host, uses `eval`, sends the visitor to another address, throws an error, or keeps something in the browser without saying so fails, with a test each, and each failure names the file and has a fix. A behaviour that throws leaves its HTML working and doesn't stop the one next to it. A page past the budget warns, then fails. The statement names the behaviour, its size and what it can do.
+
+**Step 20. `carapace upgrade`, and 0.2.0.**
 Spec: "Upgrades that fix your content". The migration format, `carapace upgrade`, "migrations pending" in `check`, the upgrade-path CI job that installs the published `0.1.0` into a fixture site and upgrades it, and the update-PR workflow in the starter. `upgrade` also rewrites the generated files and never touches the site's own ("Whose file is it"). Then Mike publishes `0.2.0`, and the public starter's `main` moves to it.
 Done when: a fixture site made on `0.1.0` comes out of `carapace upgrade` passing `check`, with a diff that holds only what the migrations changed. `my-site` is not that fixture. Leave it alone.
 
-**Step 20. `npm create carapace`.**
+**Step 21. `npm create carapace`.**
 Spec: "Two front doors" and the notes under it. Find out first whether a new repo can be connected to Cloudflare's builds without the dashboard. The answer decides the order the command works in.
 Done when: on a machine with Node and `gh`, one command ends with a protected repo, a live address and the next thing to say to an agent. Without `gh` it says what to install. `npm create carapace` no longer runs v1's installer.
 
-**Step 21. Run the brief again, and close out.**
+**Step 22. Run the brief again, and close out.**
 Mike runs the same brief once more. Fill in the table at the top of this plan. Update the READMEs, this file, the roadmap and the website's status lines, and list everything that turned out different from the spec.
 Done when: Mike has a pull request with the table filled in beside the first test's numbers.
 
-**After step 21**, with Mike: the rest of the recommended preset (the share-image template, `aeo`, `images`, `checks`, `headers`) and the custom-domain guide. v0.3 is the generated agent files and `inspect`. The spec's roadmap has the detail.
+**After step 22**, with Mike: the rest of the recommended preset (the share-image template, `aeo`, `images`, `checks`, `headers`) and the custom-domain guide. v0.3 is the generated agent files and `inspect`. The spec's roadmap has the detail.
 
 ## The front door test
 
