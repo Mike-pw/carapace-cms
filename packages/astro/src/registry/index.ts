@@ -25,7 +25,7 @@ const quote = (markdown: string): string => markdown.replace(/^/gm, '> ').replac
 
 const calloutLabels: Record<string, string> = { note: 'Note', tip: 'Tip', warning: 'Warning' };
 
-/** The core set: 8 blocks and 3 semantic tags. Everything else is an add-on. */
+/** The core set: 8 blocks and, so far, 3 of the 4 semantic tags (`table` lands in step 5). Everything else is an add-on. */
 export const registry: Registry = {
   section: {
     description: 'A full-width band of the page.',
@@ -172,7 +172,7 @@ Simple plans for small sites.
       },
     },
     children: 'none',
-    example: `{% media src="./workshop.jpg" alt="Two people repairing a bicycle" /%}
+    example: `{% media src="/workshop.jpg" alt="Two people repairing a bicycle" /%}
 `,
     markdown: ({ src, type, alt, decorative }) => {
       if (decorative === true) return '';
@@ -265,7 +265,7 @@ We reply within two working days.
     },
     children: 'flow',
     example: `{% figure caption="Our workshop in 2026." %}
-{% media src="./workshop.jpg" alt="Two people repairing a bicycle" /%}
+{% media src="/workshop.jpg" alt="Two people repairing a bicycle" /%}
 {% /figure %}
 `,
     markdown: ({ caption }, children) => blocks([...children, `*${text(caption)}*`]),

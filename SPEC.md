@@ -173,12 +173,20 @@ Every plan includes the same checks.
 
 **Block tags go on their own lines.** Markdoc reads `{% card %}text{% /card %}` on one line as inline text inside a paragraph, which would put a block element inside a `<p>` (found 2026-12-22). `check` rejects that form, with a fix line that says to put the opening and closing tags on their own lines. `icon` is the exception, since it belongs inside text.
 
+**The registry is the whole grammar** (decided 2026-12-23). Anything that isn’t in it fails validation. That switches off what Markdoc adds on its own:
+
+- **`if` and `else`, variables and functions** are out. They are logic, and content never holds logic.
+- **`partial`** is out for v0.1. It may come back later as a protected `content/partials/` folder.
+- **`class` and `id` annotations** (`{% .big %}`, `{% #top %}`) are out, on blocks and on Markdown alike. Styling comes only from blocks, and heading anchors are generated.
+- **`table`** stays, as the fourth semantic tag. Markdoc has no pipe tables, so without it there would be no tables at all.
+
 **Allow-list, enforced twice**
 
 - **Markdoc schema:** an unknown tag, attribute or value fails the build with the file, the line and what to change. Markdoc can’t run code. The schema is generated from the registry, so a block takes only the attributes its entry declares. That includes `class` and `id`, which Markdoc would otherwise accept on every tag.
 - **Addresses:** an attribute of type `url` (a card’s `href`, a media `src`) takes a site path, a relative path or an http(s) address. Everything else is refused, `javascript:` and `data:` included. It is checked twice: when the page is validated, and again when it renders, because Markdoc doesn’t validate a value that comes from a variable.
-- **Rendered HTML:** a check over the built HTML (in `astro:build:done`, and per request in `dev`) compares the output against the allow-list. Not a rehype plugin: Astro 7’s default Markdown processor only runs rehype plugins when switched, and Markdoc content doesn’t pass through it. There is no raw HTML in content at all: the few semantic elements Markdown lacks (`figure`, `details`, `aside`) are built-in tags like any other block. HTML is written only inside block components, in the protected folders.
-- Always rejected: `script`, `style`, `iframe`, `on*` attributes, `javascript:` and `data:` URLs, inline `style`.
+- **Rendered HTML:** a check over the built HTML (in `astro:build:done`, and per request in `dev`) compares the output against the allow-list. Not a rehype plugin: Astro 7’s default Markdown processor only runs rehype plugins when switched, and Markdoc content doesn’t pass through it. There is no raw HTML in content at all: the few semantic elements Markdown lacks (`figure`, `details`, `aside`, `table`) are built-in tags like any other block. HTML is written only inside block components, in the protected folders.
+- Always rejected: `script`, `style`, `on*` attributes, `javascript:` and `data:` URLs, inline `style`.
+- **Iframes** (decided 2026-12-23) are rejected unless all of these hold: `sandbox` is set, `title` is set, `loading="lazy"`, and the host of `src` is on the embed list. The embed list defaults to `youtube-nocookie.com` and `player.vimeo.com`, and it can be set in config. The CSP `frame-src` is generated from the same list, so the two can’t drift apart. Any other iframe fails `check` with the line that made it.
 
 **CLI** (thin wrappers over Astro, plus Carapace’s own tools)
 
@@ -250,7 +258,11 @@ In Astro, each block is its registry entry plus one Astro component. The Markdoc
 | `icon` | An icon from the set |
 | `form` | A contact or signup form, posting to a configured endpoint |
 
+Plus 4 semantic tags, for elements Markdown lacks: `figure`, `details`, `aside` and `table`.
+
 Everything else (tabs, carousel, counter, marquee, image compare, search, filters) is an add-on plugin.
+
+**`media` and files next to the page** (decided 2026-12-23). `media` takes a site path, an http(s) address or a file next to the page. A file next to the page goes through Astro’s image pipeline, the same way `![alt](./file.png)` does. Until that is built (step 4 of the v0.1 plan), the schema refuses a relative `src` on `media` with the fix line “Use `![alt](./file.png)`, or `{% figure %}` around it”, because it would build a broken image.
 
 **Behaviours: the safety model**
 

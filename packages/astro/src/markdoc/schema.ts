@@ -54,21 +54,44 @@ function attribute(from: RegistryAttribute): SchemaAttribute {
 /** Markdoc accepts `class` and `id` on every tag. A block takes only what its entry declares. */
 const everyTagTakes = ['class', 'id'];
 
-function tag(entry: RegistryEntry): Schema {
+/**
+ * Until step 4 of the v0.1 plan (HANDOFF.md): `media` can't load a file next
+ * to the page. It would build a broken image, so refuse it and say what works.
+ * Step 4 resolves the file through Astro's image pipeline and removes this.
+ */
+const untilStep4: Record<string, (node: Node) => ValidationError[]> = {
+  media: ({ attributes: { src } }) =>
+    // An unsafe address already has its own error from the `url` type.
+    typeof src === 'string' && isSafeUrl(src) && !src.startsWith('/') && !/^https?:/i.test(src)
+      ? [
+          {
+            id: 'attribute-value-invalid',
+            level: 'error',
+            message:
+              `Attribute 'src' of media can't be a file next to the page yet. Got '${src}'. ` +
+              'Use ![alt](./file.png), or {% figure %} around it.',
+          },
+        ]
+      : [],
+};
+
+function tag(name: string, entry: RegistryEntry): Schema {
   return {
     description: entry.description,
     attributes: Object.fromEntries(
       Object.entries(entry.attributes).map(([name, from]) => [name, attribute(from)]),
     ),
     selfClosing: entry.children === 'none',
-    validate: (node: Node): ValidationError[] =>
-      everyTagTakes
-        .filter((name) => name in node.attributes && !Object.hasOwn(entry.attributes, name))
-        .map((name) => ({
+    validate: (node: Node): ValidationError[] => [
+      ...everyTagTakes
+        .filter((attribute) => attribute in node.attributes && !Object.hasOwn(entry.attributes, attribute))
+        .map((attribute): ValidationError => ({
           id: 'attribute-undefined',
           level: 'error',
-          message: `Invalid attribute: '${name}'`,
+          message: `Invalid attribute: '${attribute}'`,
         })),
+      ...(untilStep4[name]?.(node) ?? []),
+    ],
   };
 }
 
@@ -78,5 +101,5 @@ function tag(entry: RegistryEntry): Schema {
  * missing required attribute or an unsafe address is a validation error.
  */
 export function tagSchemas(registry: Registry): Record<string, Schema> {
-  return Object.fromEntries(Object.entries(registry).map(([name, entry]) => [name, tag(entry)]));
+  return Object.fromEntries(Object.entries(registry).map(([name, entry]) => [name, tag(name, entry)]));
 }
