@@ -1,16 +1,18 @@
 import path from 'node:path';
 import { check, report } from './check/index.js';
+import { loadSettings } from './settings.js';
 
 const usage = `carapace check [--json] [--root <folder>]
 
-  Checks every page in content/ against the block registry and the front
-  matter schema, and prints every problem with its file, line and fix.
+  Checks every page in content/ against the block registry, the front
+  matter schema and the site's settings in its Astro config, and prints
+  every problem with its file, line and fix.
 
   --json           Print the result as JSON.
   --root <folder>  The site's root. The default is the current folder.
 `;
 
-function main(args: string[]): number {
+async function main(args: string[]): Promise<number> {
   const [command, ...rest] = args;
   if (command === undefined || command === '--help' || command === '-h') {
     process.stdout.write(usage);
@@ -35,7 +37,7 @@ function main(args: string[]): number {
 
   let result;
   try {
-    result = check(root);
+    result = check(root, await loadSettings(root));
   } catch (error) {
     process.stderr.write(`${error instanceof Error ? error.message : String(error)}\n`);
     return 1;
@@ -49,4 +51,4 @@ function main(args: string[]): number {
   return errors > 0 ? 1 : 0;
 }
 
-process.exitCode = main(process.argv.slice(2));
+process.exitCode = await main(process.argv.slice(2));

@@ -22,11 +22,17 @@ The block registry is the whole grammar of content. A tag, attribute or value th
 There is no raw HTML in content at all. The allow-list is enforced twice.
 
 1. **When a page is read**, by the Markdoc schema generated from the registry.
-1. **On the built HTML**, by a check that reads every page in the output. It always rejects `script` and `style` elements, `on*` attributes such as `onclick`, inline `style` attributes, and `javascript:` and `data:` addresses.
+1. **On the built HTML**, by a check that reads every page in the output. It always rejects `style` elements, `on*` attributes such as `onclick`, inline `style` attributes, and `javascript:` and `data:` addresses. It rejects every `script` except the ones the build bundled itself, which it knows by their hash in the page's policy.
 
-{% callout type="note" %}
-Partly built. The schema check runs at build, and `carapace check` reports every problem at once. The check on the built HTML is step 6 of v0.1.
-{% /callout %}
+The second check is there for what content can't do but a layout or a component can. If one adds an `onclick`, the build fails and names the page and the element.
+
+```
+/  error  <button type="button" onclick="alert(1)"> The onclick attribute runs code.
+  fix: Remove onclick. Add the behaviour in a <script> in the component, with addEventListener.
+  also on: /about/
+```
+
+Both checks run on every build. The build also runs `carapace check` first, so it refuses everything the command refuses and prints the same report.
 
 ## The url rule
 
@@ -47,11 +53,13 @@ An embed is the only way another site's content appears on a page, and it always
 
 Players need scripts to play, and `allow-popups` lets the "watch on YouTube" link open. Allowing scripts together with same-origin access is safe only because the frame is always on another site, and the host list makes sure it is.
 
-Today `media` refuses any other embed host at build.
+You can set your own list in the site config, such as `carapace({ embeds: ['player.vimeo.com', 'www.loom.com'] })`. It replaces the default.
 
-{% callout type="note" %}
-Planned for v0.1. Setting your own embed list in config, and a check that rejects any iframe without a sandbox, a title and lazy loading, or from a host not on the list.
-{% /callout %}
+The list is enforced in three places, all from that one setting.
+
+1. **`carapace check`** refuses an embed from any other host, with the line it is on.
+1. **The check on the built HTML** refuses any iframe that isn't from a host on the list, or that has no `sandbox`, no `title` or no `loading="lazy"`. That covers an iframe a layout adds by hand.
+1. **The browser** refuses to load a frame from any other host, because the Content Security Policy's `frame-src` is written from the same list.
 
 ## Forms
 
@@ -69,8 +77,18 @@ Because content never holds the address, an agent can't send your form somewhere
 
 The Content Security Policy tells the browser which scripts it may run. Carapace uses a strict, hash-based policy, so the browser runs only the scripts the build produced. It refuses plugins with `object-src 'none'`, stops a page changing its base address with `base-uri 'none'`, and allows frames only from the embed list.
 
+### You never write the policy
+
+A hash-based policy lists a fingerprint of every script a page may run. Kept by hand, that list breaks the first time a script changes. In Carapace the build makes it.
+
+- **Astro works out the hashes** each time the site builds, for every script it bundles, and writes the policy into each page.
+- **Carapace adds the rest**, from your settings. `frame-src` comes from the embed list, so allowing a new video host is one line of config and the policy follows.
+- **Nothing to keep up to date.** Change a script, add a block or update Carapace, and the next build writes a policy that matches. There is no policy file in your repository to edit, and none for an agent to loosen.
+
+If something on a page isn't covered, such as a script pasted into a layout, the build fails and says where. You find out before the page is live, not from a visitor's broken page.
+
 {% callout type="note" %}
-Planned for v0.1. A minimal CSP is step 6, written as a `meta` tag in each page. Sending it as a real header through the host adapter, with Trusted Types and violation reports, comes later.
+In v0.1 the policy is a `meta` tag in each page. Sending it as a real header through the host adapter, with Trusted Types and violation reports, comes later.
 {% /callout %}
 
 ## Behaviours and protected folders

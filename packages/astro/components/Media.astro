@@ -1,6 +1,7 @@
 ---
 import { Image } from 'astro:assets';
-import { embedFor, embeds } from '../dist/embeds.js';
+import { embeds } from 'virtual:carapace/settings';
+import { embedAttributes, isEmbed, listed } from '../dist/embeds.js';
 
 // Props come from the block registry, through the Markdoc schema, with defaults filled in.
 const { src, type, alt, decorative } = Astro.props;
@@ -34,11 +35,10 @@ if (local) {
 const image = file && type === 'image' ? images[file]?.default : undefined;
 const url = file && type !== 'image' ? files[file] : src;
 
-const embed = type === 'embed' ? embedFor(src) : undefined;
-if (type === 'embed' && !embed) {
-  throw new Error(
-    `media embeds come only from ${Object.keys(embeds).join(' and ')}, over https. Got '${src}'.`,
-  );
+// The embed list is the site's, from its config. `carapace check` says the same, with the line.
+const embed = type === 'embed';
+if (embed && !isEmbed(src, embeds)) {
+  throw new Error(`An embed comes only from ${listed(embeds)}, over https. Got '${src}'.`);
 }
 ---
 {type === 'image' && image && <Image class={classes} src={image} alt={decorative ? '' : alt} />}
@@ -47,6 +47,6 @@ if (type === 'embed' && !embed) {
 {type === 'audio' && <audio class={classes} src={url} controls aria-label={alt}></audio>}
 {
   embed && (
-    <iframe class={classes} src={src} title={alt} loading="lazy" {...embed}></iframe>
+    <iframe class={classes} src={src} title={alt} loading="lazy" {...embedAttributes}></iframe>
   )
 }

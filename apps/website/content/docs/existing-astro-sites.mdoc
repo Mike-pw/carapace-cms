@@ -9,13 +9,17 @@ Carapace is an Astro integration, so you can add it to a site you already have. 
 
 ## Adopt it gradually
 
-- **Content rules apply only in `content/`.** The Markdoc grammar and the allow-list cover pages in Carapace's top-level `content/` folder. Your existing pages, components and routes keep working as they are.
+- **Content rules apply only in `content/`.** The Markdoc grammar and `carapace check` cover pages in Carapace's top-level `content/` folder. Your existing pages, components and routes keep working as they are.
 - **Site-wide checks start in warn mode.** Checks that look at the whole site (accessibility, links, performance, headers) report problems without failing the build. You turn them up to errors when the site is ready.
 
 A sensible order is to move one page into `content/`, see it build, then move the rest as you go.
 
 {% callout type="note" %}
-Planned for v0.2. The site-wide checks and warn mode arrive with the recommended preset. In v0.1, Carapace's checks cover only `content/`.
+Planned for v0.2. The site-wide checks and warn mode arrive with the recommended preset.
+{% /callout %}
+
+{% callout type="warning" %}
+Two things cover the whole site today, your own pages included. The Content Security Policy is on for every page. And the check on the built HTML reads every page, so an inline `<script is:inline>`, a `<style is:inline>`, a `style` attribute or an `onclick` in one of your own pages fails the build. Whether that check should start in warn mode for pages outside `content/` is not decided yet.
 {% /callout %}
 
 ## What you need
@@ -78,9 +82,13 @@ We repair bicycles.
 
 - **`layout`** wraps every content page in your own layout instead of Carapace's plain one, such as `carapace({ layout: './src/layouts/Page.astro' })`. The layout gets the page entry and its headings as props, and the page as its slot.
 - **`forms`** names each form and its endpoint, such as `carapace({ forms: { contact: { endpoint: 'https://...' } } })`. Pages pick a form by name. See [Security model](/docs/security-model/).
+- **`embeds`** sets the hosts an embed may come from, such as `carapace({ embeds: ['player.vimeo.com', 'www.loom.com'] })`. It replaces the default list, and the Content Security Policy follows it.
 
 ## Things to know
 
 - **Keep all content in `content/`.** Images next to a page are found through that folder, so it has a fixed name.
 - **Don't use Astro's scoped styles in your own blocks.** They add generated attributes to the HTML. Carapace blocks use global CSS.
+- **Stylesheets are always files.** Carapace sets Astro's `build.inlineStylesheets` to `'never'`, so no page holds a `<style>` element and the policy needs no style hashes.
+- **Scripts go in a plain `<script>` in a component.** Astro bundles those and adds their hashes to the policy. A script with `is:inline`, or one loaded from another site, fails the build.
+- **Don't set `frame-src`, `object-src` or `base-uri` yourself** in Astro's `security.csp.directives`. Carapace writes those three. Other directives you add are kept.
 - **View transitions stay off** with the strict CSP, because Astro's CSP doesn't support them.

@@ -1,6 +1,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { contentFolder } from '../folders.js';
+import { settingsFrom, type Settings } from '../settings.js';
 import { checkPage, type Problem } from './page.js';
 
 export type { Problem } from './page.js';
@@ -15,10 +16,10 @@ export interface CheckResult {
 
 /**
  * Checks every page in a site's `content/` folder: the front matter against
- * the schema, and the body against the registry. It reads files and nothing
- * else, so the result is the same on a laptop and in CI.
+ * the schema, and the body against the registry and the site's settings. It
+ * reads files and nothing else, so the result is the same on a laptop and in CI.
  */
-export function check(root: string): CheckResult {
+export function check(root: string, settings: Settings = settingsFrom()): CheckResult {
   const folder = path.join(root, contentFolder);
   if (!existsSync(folder)) {
     throw new Error(`There is no ${contentFolder}/ folder in ${root}. Run carapace check from the site's root, or pass --root.`);
@@ -29,7 +30,7 @@ export function check(root: string): CheckResult {
     .sort();
   return {
     pages: files.length,
-    problems: files.flatMap((file) => checkPage(readFileSync(path.join(root, file), 'utf8'), file)),
+    problems: files.flatMap((file) => checkPage(readFileSync(path.join(root, file), 'utf8'), file, settings)),
   };
 }
 

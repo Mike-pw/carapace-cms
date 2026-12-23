@@ -123,7 +123,7 @@ Content declares what it wants, and approved components do the rest. So these ar
 - **Unsafe links.** A link or source must be a site path, a relative path or an http(s) address. `javascript:` and `data:` are refused.
 
 {% callout type="note" %}
-`carapace check` rejects all of these, each with its own fix line. The build itself refuses a block written on one line, and it will refuse the rest from step 6 of v0.1.
+`carapace check` rejects all of these, each with its own fix line. A build runs the same check first, so it refuses them too.
 {% /callout %}
 
 ## Drafts

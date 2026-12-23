@@ -1,4 +1,5 @@
 import { execFile } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, rmSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
@@ -160,6 +161,80 @@ describe('the basic fixture', () => {
   });
 });
 
+const policyOf = (page: string): string =>
+  /<meta http-equiv="content-security-policy" content="([^"]*)">/.exec(page)?.[1] ?? '';
+const directive = (policy: string, name: string): string | undefined =>
+  policy
+    .split(';')
+    .map((each) => each.trim())
+    .find((each) => each.startsWith(`${name} `));
+
+describe('the Content Security Policy', () => {
+  test('is on every page of the basic fixture, with frame-src exactly the embed list', { timeout: 60_000 }, () => {
+    const root = fixture('basic');
+    for (const file of ['index.html', 'about/index.html', 'guides/index.html', 'guides/brakes/index.html']) {
+      const policy = policyOf(readFileSync(path.join(root, 'dist', file), 'utf8'));
+      expect(directive(policy, 'frame-src'), file).toBe('frame-src https://www.youtube-nocookie.com https://player.vimeo.com');
+      expect(directive(policy, 'object-src'), file).toBe("object-src 'none'");
+      expect(directive(policy, 'base-uri'), file).toBe("base-uri 'none'");
+      expect(directive(policy, 'script-src'), file).toMatch(/^script-src 'self' ('sha256-[\w+/]+=*' )*'strict-dynamic'$/);
+      // No inline styles, so no style hashes.
+      expect(directive(policy, 'style-src'), file).toBe("style-src 'self'");
+    }
+  });
+});
+
+describe('a site with its own embed list', () => {
+  const root = fixture('embeds');
+  let html = '';
+  const attributes =
+    'loading="lazy" sandbox="allow-scripts allow-same-origin allow-presentation allow-popups" ' +
+    'allow="fullscreen; picture-in-picture; encrypted-media" referrerpolicy="strict-origin-when-cross-origin"';
+
+  beforeAll(async () => {
+    const result = await build(root);
+    if (!result.ok) throw new Error(result.output);
+    html = readFileSync(path.join(root, 'dist/index.html'), 'utf8');
+  }, 60_000);
+
+  test('an embed from a host on the list builds, with the fixed attributes', () => {
+    expect(html).toContain(
+      `<iframe class="media media-embed" src="https://player.vimeo.com/video/76979871" title="The New Vimeo Player" ${attributes}></iframe>`,
+    );
+    expect(html).toContain(
+      '<iframe class="media media-embed" src="https://www.loom.com/embed/0281766fa2d04bb788eaf19e65135184" ' +
+        `title="A walk through the settings" ${attributes}></iframe>`,
+    );
+  });
+
+  test('frame-src is exactly that list, so YouTube is no longer in it', () => {
+    expect(directive(policyOf(html), 'frame-src')).toBe('frame-src https://player.vimeo.com https://www.loom.com');
+  });
+});
+
+describe('a layout with a script and a style of its own', () => {
+  const root = fixture('own-script');
+  let html = '';
+
+  beforeAll(async () => {
+    const result = await build(root);
+    if (!result.ok) throw new Error(result.output);
+    html = readFileSync(path.join(root, 'dist/index.html'), 'utf8');
+  }, 60_000);
+
+  test('builds: Astro bundles the script and puts its hash in the policy', () => {
+    const script = /<script type="module">(.*?)<\/script>/.exec(html)?.[1] ?? '';
+    expect(script).toContain('addEventListener');
+    const hash = createHash('sha256').update(script).digest('base64');
+    expect(directive(policyOf(html), 'script-src')).toContain(`'sha256-${hash}'`);
+  });
+
+  test('the style is a file, not a <style> element', () => {
+    expect(html).toMatch(/<link rel="stylesheet" href="\/_astro\/[\w.-]+\.css">/);
+    expect(html).not.toContain('<style');
+  });
+});
+
 /** Builds a fixture that must fail, and returns what the build said. */
 async function failure(name: string): Promise<string> {
   const { ok, output } = await build(fixture(name));
@@ -167,12 +242,21 @@ async function failure(name: string): Promise<string> {
   return output;
 }
 
-test('a link that would run code fails the build, naming the page', { timeout: 60_000 }, async () => {
+test('a link that would run code fails the build, with its file and line', { timeout: 60_000 }, async () => {
   expect(await failure('unsafe-link')).toContain(
-    '**content/index.mdoc** contains invalid content:\n' +
-      "- Attribute 'href' must be a site path (/about/), a relative path (./photo.jpg) or an http(s) address. " +
-      "Got 'javascript:alert(1)' instead.",
+    'The content has problems, so nothing was built.\n\n' +
+      "content/index.mdoc:8  error  Attribute 'href' must be a site path (/about/), a relative path (./photo.jpg) " +
+      "or an http(s) address. Got 'javascript:alert(1)' instead.",
   );
+});
+
+test('the build refuses what carapace check refuses, and says the same', { timeout: 60_000 }, async () => {
+  // Five problems, and Markdoc's own schema would let two of them through: a second '# ' heading
+  // builds, and so does a page with no description until the content collection reads it.
+  const root = fixture('problems');
+  const output = await failure('problems');
+  expect(output).toContain(readFileSync(path.join(root, 'expected.txt'), 'utf8'));
+  expect(existsSync(path.join(root, 'dist'))).toBe(false);
 });
 
 test('a page that names a form the site config does not have fails the build', { timeout: 60_000 }, async () => {
@@ -192,4 +276,29 @@ test('the integration refuses a form endpoint that is not a safe address', () =>
   expect(() => carapace({ forms: { contact: { endpoint: 'javascript:alert(1)' } } })).toThrow(
     "The endpoint of form 'contact' must be a site path (/about/), a relative path (./photo.jpg) or an http(s) address. Got 'javascript:alert(1)' instead.",
   );
+});
+
+test('a layout that adds what the allow-list refuses fails the build, naming the page', { timeout: 60_000 }, async () => {
+  const output = await failure('unsafe-layout');
+  expect(output).toContain('The built pages hold what the allow-list refuses.');
+  // The layout is on both pages, so each problem is printed once, with both.
+  expect(output).toContain(
+    '/  error  <button type="button" onclick="alert(1)"> The onclick attribute runs code.\n' +
+      '  fix: Remove onclick. Add the behaviour in a <script> in the component, with addEventListener.\n' +
+      '  also on: /about/\n',
+  );
+  for (const line of [
+    '/  error  <style> A <style> element is in the page.',
+    '/  error  <p style="color: red"> An inline style attribute.',
+    '/  error  <a href="javascript:alert(1)"> The href attribute holds a javascript: address.',
+    '/  error  <img src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" alt> The src attribute holds a data: address.',
+    "/  error  <script> This script is not in the page's Content Security Policy, so a browser would refuse to run it.",
+    '/  error  <script src="https://cdn.example.com/widget.js"> This script is not in the page\'s Content Security Policy',
+    // A subdomain of a host on the list is not on the list.
+    '/  error  <iframe src="https://evil.player.vimeo.com/video/1" title="A video" loading="lazy" sandbox="allow-scripts"> ' +
+      'This iframe needs an https address on the embed list (www.youtube-nocookie.com and player.vimeo.com).',
+  ]) {
+    expect(output).toContain(line);
+  }
+  expect(output).toContain('8 errors in 2 built pages. 2 built pages checked.');
 });
