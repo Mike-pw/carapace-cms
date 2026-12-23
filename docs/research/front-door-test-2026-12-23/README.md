@@ -132,7 +132,7 @@ The content files it wished it could have written are in the conversation record
 
 ## The agent's list of primitives
 
-Asked afterwards what built-in pieces would have saved it the most. Its answer, kept here as input to step 18, not as the design. The spec's rule decides what is built: a piece has to have shown up in a real build, and the existing ones must not be able to make it.
+Asked afterwards what built-in pieces would have saved it the most. Its answer, kept here as input to step 19, not as the design. The spec's rule decides what is built: a piece has to have shown up in a real build, and the existing ones must not be able to make it.
 
 "Looking at what my code actually did, almost all of it was the same dozen behaviours."
 

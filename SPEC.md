@@ -142,7 +142,7 @@ The **starter template** (`carapace-starter`, a public GitHub template repo with
 - Metadata is checked against a schema: `title`, `description`, `seoTitle`, `image`, `date`, `updated`, `draft`, `noindex`, plus fields a plugin adds. Any other field fails the build. Metadata is the fields between the two `---` lines at the top of a page, which Markdown tools call front matter. The docs and the check’s messages say “metadata”, the plainer word (Mike, 2026-12-23), and the code keeps `frontmatter` in its names.
 - **Routing** follows the content folder: `content/about.mdoc` becomes `/about/`, `content/guides/cron.mdoc` becomes `/guides/cron/`. Carapace injects the route, so the starter has no page files to maintain. An `index.mdoc` is its folder’s page: `content/guides/index.mdoc` becomes `/guides/`. `content/404.mdoc` is the page for an address that has no page: Astro writes it as `404.html` at the top of the output, which is the file static hosts serve with a 404 status (built and tested 2026-12-23).
 - **Layouts:** one Astro layout per collection, from the theme; a page can name another in its metadata. In v0.1 there is one layout for every page: Carapace’s plain one, or the site’s own through `carapace({ layout: './src/layouts/Page.astro' })`. It gets the page entry and its headings as props, and the page as its slot. Naming a layout in metadata comes with the theme (v0.2).
-- **Data files:** `site.json` (name, URL, social links), `nav.json`, `tokens.json`, each with a schema.
+- **Data files:** `site.json` (name, URL, social links, and a business’s details: what kind it is, address, phone, email, opening hours), `nav.json`, `tokens.json`, each with a schema. The business details are typed once and drawn from there (see “Structured data is written by the build”).
 - Drafts render in `dev` and never in `build`.
 
 **Lists of things** (direction decided 2026-12-23, after the first from-scratch test; designed and built in v0.2). Recipes, menu items, events, team members, products. In the test, ten recipes went into one 597-line JSON file that nothing checked: a missing comma broke the build, and a mistyped unit built and displayed wrongly.
@@ -326,8 +326,33 @@ Everything else is a behaviour or an add-on plugin. The small interactive pieces
 **Icons, forms and embeds** (decided 2026-12-23).
 
 - **Icons are Lucide** (ISC licence, about 2,300 icons in one style). An icon is inlined as SVG at build time, only the ones a page uses, with no JS. The `icon` block takes a name, and a name Lucide doesn’t have fails with the closest match. Carapace ships the set and renders it with `@iconify/utils`, the library `astro-icon` is built on. `astro-icon` itself finds icon sets by reading the site’s own `package.json`, so every site would have to list the set as its own dependency (found 2026-12-23).
-- **Forms are named in config, never in content.** The site config holds named forms (`forms.contact.endpoint`), and the `form` block picks one by name (`{% form name="contact" type="contact" %}`). Content never holds a URL, so an agent can’t point a form somewhere new by editing a page. v0.1 ships no backend. A form whose name has no endpoint fails, with a fix line saying where to set it. A host adapter can supply an endpoint later, for example a Cloudflare Worker with Turnstile. In v0.1 the config is `carapace({ forms })`, until `site.json` exists.
+- **Forms are named in config, never in content.** The site config holds named forms (`forms.contact.endpoint`), and the `form` block picks one by name (`{% form name="contact" type="contact" %}`). Content never holds a URL, so an agent can’t point a form somewhere new by editing a page. v0.1 ships no backend. A form whose name has no endpoint fails, with a fix line saying where to set it. A host adapter can supply an endpoint later, for example a Cloudflare Worker with Turnstile. In v0.1 the config is `carapace({ forms })`, until `site.json` exists. What v0.2 adds is under “Forms are a piece of their own” below.
 - **Embeds get fixed attributes per host**, never set by authors: `sandbox="allow-scripts allow-same-origin allow-presentation allow-popups"` (players need scripts, and `allow-popups` is for the “watch on YouTube” link), `allow="fullscreen; picture-in-picture; encrypted-media"`, `referrerpolicy="strict-origin-when-cross-origin"` (YouTube’s embed refuses to play without a referrer) and `loading="lazy"`. `allow-scripts` with `allow-same-origin` is safe here only because the frame is on another origin, and the embed list makes sure it always is.
+
+**Forms are a piece of their own** (2026-12-23, Mike: forms have to be more than an afterthought, and nothing Astro already does gets built again). A small business site exists to be contacted, so a form that looks right and sends nowhere is the worst thing it can ship. What the first cut holds:
+
+- **A form is written once.** One definition per form, in a data file checked like content. It holds the fields, each with a name, a label, a type from a closed list (text, email, phone, long text, choice, tick box, number, date) and whether it is required, then the words on the button, the page shown after sending, and where it goes. The `form` block picks it by name. The page, the checks and a receiver all read that one definition, so they can’t disagree.
+- **It is plain HTML that works with scripts off.** A real `<form method="post">`, a label on every field, the browser’s own checks for a required field and an email address, the right `autocomplete` for each type, and a thank-you page of the site’s own after sending. A built-in behaviour can later send it without leaving the page, and the form works without it.
+- **Where it goes is a setting, and changing it is named.** The destination is never in a page. A change to it goes on the statement on the pull request in plain words (“Contact form submissions now go to …”), because pointing a form somewhere new is how customer details leak. The policy’s `form-action` is written from the same setting, the way `frame-src` is written from the embed list, so a form can post only where the settings say.
+- **`check` fails** a form block that names no form, a form with nowhere to go, a field type outside the list, two fields with one name, and a thank-you page that isn’t in the address list. Each has its file, line and fix.
+- **No form is better than one that goes nowhere.** When the owner has nowhere to send a form yet, the `build-site` guide puts a phone link and an email link on the page and says so.
+- **Spam** gets a hidden trap field where the receiver understands one. A challenge that loads a script from another host stays off by default, since the policy blocks it.
+- **Nothing is kept.** Carapace stores no submissions, and a form sets nothing in the visitor’s browser.
+
+What receives it, in this order:
+
+1. **A form service, in 0.2.** The owner signs up for one, and its address goes in the form’s definition. Formspree and Web3Forms are two that take a plain HTML post. It is what most static Astro sites do and what v1 did, and it needs no server code at all. The cost is one more account.
+2. **A receiver Carapace ships, after 0.2** (part of “Server code is shipped”, proposed). The form posts to the site’s own address and the owner gets an email, with nothing to sign up for. It is put together from Astro’s own parts, with no hand-written Worker: the Cloudflare adapter, one route added by the integration (`injectRoute` with `prerender: false`), `astro/zod` to check what arrives against the same definition, and Astro’s own refusal of a form posted from another site (`security.checkOrigin`, on by default for routes rendered on request). To find out first: what sends the email. Cloudflare’s email sending has been in beta since April 2026. Third-party reports say its free plan sends only to the account’s own verified addresses, which is all a contact form needs. Whether it works without a domain of the site’s own isn’t confirmed.
+
+**What Astro already has for forms** (looked up 2026-12-23, Astro 7 docs). Astro Actions are functions on the server that a page calls, and Astro reads the form and checks it against a schema for you. They are the right tool for a developer, and they don’t settle this alone, for three reasons:
+
+- An Action is code in `src/actions/`, which is the per-site server code this spec keeps out.
+- It needs a server adapter, and calling one from a plain form with no script needs the page itself rendered on request. A Carapace page is a file.
+- It still has to hand the message to something that sends email.
+
+So a Carapace form posts as plain HTML, and the shipped receiver uses Astro’s parts underneath.
+
+**Beyond contact.** A booking request, a quote request, an RSVP and a sign-up are the same piece with other fields. File uploads and payments are not in it. Each needs storage or a payment provider, and would be a shipped add-on of its own.
 
 **`media` and files next to the page** (decided 2026-12-23). `media` takes a site path, an http(s) address or a file next to the page. A file next to the page goes through Astro’s image pipeline, the same way `![alt](./file.png)` does. Until that is built (step 4 of the v0.1 plan), the schema refuses a relative `src` on `media` with the fix line “Use `![alt](./file.png)`, or `{% figure %}` around it”, because it would build a broken image.
 
@@ -444,6 +469,24 @@ A framework island (React, Vue, Svelte) inside a behaviour can come later. It co
 4. **Measured on carapace-cms.com’s own move** (2026-12-23): the sitemap held 38 addresses, and three days of real traffic held 73. Sitemaps alone miss addresses people use, so a site moving to Carapace starts its list from both: the old sitemap and the host’s request logs where there are any.
 
 5. **The same list checks links** (added 2026-12-23). Once the build knows every address the site has, a link in content to an address it doesn’t have is a `check` error with the nearest address as the fix. That is the “broken links” check for links inside the site, and it comes with this work, ahead of the rest of the checks plugin.
+
+**Structured data is written by the build, never by hand** (2026-12-23, Mike: it has to stay in step when a page changes, with nothing for anyone to remember). Structured data goes out of date when it is a second copy of what the page says. So there is no second copy. The build writes every JSON-LD block from the same fields that draw the page. Content can’t hold a script, so there is nowhere in a page to write one by hand, and `check` warns about one in a site’s own layout.
+
+| What is written | From |
+| --- | --- |
+| `WebSite`, and `Organization` or `LocalBusiness` with its kind (Restaurant, Dentist and so on, from schema.org’s own list) | `site.json`: name, address, phone, email, opening hours, profile links |
+| `WebPage`, or `Article` for a dated page | The page’s metadata: title, description, dates, author, image |
+| `BreadcrumbList` | The page’s place in the content folder |
+| An entry of a list, such as an event, a product or a recipe | The list’s schema, when it names a kind this table knows. Added one kind at a time, when a real site needs it |
+
+- **The owner fills in the business details once**, in `site.json`. The footer and the details shown on a page are drawn from the same fields, so a new phone number changes the page and the structured data together.
+- **`check` does the watching.** A kind that is missing a field search engines require is a problem that names the field. A detail in `site.json` that no page shows is a warning, because markup has to match what a visitor can see.
+- **No promise of rich results.** Google stopped showing FAQ results in May 2026 and how-to results in 2023, so those two aren’t written. What is written is cheap and true, and search engines and AI tools both read it.
+- **It isn’t a skill.** A guide can’t keep two copies in step, and a build that writes one copy doesn’t have to. The `build-site` guide asks for the business details once, and that is the agent’s whole part.
+
+What others do: Wix writes `LocalBusiness` from the business details by itself. Squarespace, Framer and Webflow leave it as code pasted into a page, which is where it goes out of date.
+
+This is the `aeo` plugin’s JSON-LD, moved to the front of what follows the plan’s last step. The fields land in `site.json` earlier, with the data files, so nothing is typed twice.
 
 Open: where the list lives, the file’s name and format, and how a site that already has addresses starts.
 
@@ -833,14 +876,14 @@ What a small business site can’t go without, and where each stands. It is less
 | A preview before anything is live, and a way back | Built, through pull requests |
 | A phone number that dials when tapped, and an email link | A Markdown link works. A block’s link refuses `tel:` and `mailto:` today, because the `url` type takes only site paths and http(s). To allow on links, never on `src` (step 16) |
 | One clear action in the header (Book, Call, Get a quote) | With the layout and `nav.json` (step 16) |
-| A contact form that works | The `form` block is built and v0.1 ships nowhere to post to. Needs a decision on what receives it (step 16) |
+| A contact form that works | The `form` block is built and v0.1 ships nowhere to post to. A step of its own (step 17): fields written once, posting to a form service the owner names. A receiver Carapace ships comes after 0.2 |
 | A sitemap, redirects | Step 15 |
 | Opening hours, an address with a map | Content, and an embed. A map’s host has to be on the site’s embed list, which is a setting |
-| Business details in the form search engines read (name, address, phone, hours) | Fields in `site.json`, written as JSON-LD by the `aeo` plugin (after step 22) |
-| A share image for links | The share-image template (after step 22) |
-| Their own domain | The custom-domain guide (after step 22) |
+| Business details in the form search engines read (name, address, phone, hours) | Fields in `site.json` (step 16), written as JSON-LD by the build and never by hand (first after step 23) |
+| A share image for links | The share-image template (after step 23) |
+| Their own domain | The custom-domain guide (after step 23) |
 | Simple visitor numbers | No path yet. It has to be one with no script on the page, since the policy blocks those: the host’s own counts where it has them |
-| Quick edits (holiday hours, a price, a photo, a notice) | Built for text and photos. A notice that can be closed is the `toggle` piece (step 18) |
+| Quick edits (holiday hours, a price, a photo, a notice) | Built for text and photos. A notice that can be closed is the `toggle` piece (step 19) |
 
 The promise, in their words: *Describe your site, and an agent builds it. Change it by asking. See every change before it’s live. Nothing you ask for can break it, and it stays fast, accessible and secure without you thinking about it.*
 
@@ -916,7 +959,7 @@ A minimal Astro 7 + Markdoc project with one `callout` block, built by hand.
 | Version | Ships |
 | --- | --- |
 | v0.1 (built 2026-12-23, steps 1 to 9) | The Carapace integration on Astro 7: content collections and routing, the block registry, the 8 blocks and 4 semantic tags as Markdoc tags and Astro components (unstyled), the allow-list, a minimal CSP (Astro’s built-in, with `frame-src` from the embed list), `check`, the plugin interface, canonical Markdoc formatting (`carapace format`) and the `.carapace-version` file. Of the CLI, `check` and `format` are built. `dev`, `build`, `preview` and `new` are Astro’s own commands for now, `upgrade` is v0.2 and `inspect` v0.3. Not published to npm |
-| v0.2 | In this order (HANDOFF has the steps): `@carapace-cms/astro` on npm; the real `carapace-starter` built on it, from a folder of this repo (today’s test starter holds its own layout and rules; those move into the package); guardrail files, the ruleset file, `carapace harden`, the `check` warning for an unprotected `main` and the statement on the pull request; redirects, the address list, links inside the site and the seo basics a new site can’t go without (canonical link, sitemap.xml, robots.txt); a default theme from `tokens.json`, the data files, and the blocks and layout parts the first test asked for; lists of things; behaviours; `carapace upgrade`, the migration format, the upgrade-path CI job and the update-PR workflow; `npm create carapace`. Then the rest of `@carapace-cms/recommended`: the share-image template, aeo (llms.txt, `.md` copies, JSON-LD, RSS), images, checks, headers, and the custom-domain guide. The first nine end with the same from-scratch brief run again and compared |
+| v0.2 | In this order (HANDOFF has the steps): `@carapace-cms/astro` on npm; the real `carapace-starter` built on it, from a folder of this repo (today’s test starter holds its own layout and rules; those move into the package); guardrail files, the ruleset file, `carapace harden`, the `check` warning for an unprotected `main` and the statement on the pull request; redirects, the address list, links inside the site and the seo basics a new site can’t go without (canonical link, sitemap.xml, robots.txt); a default theme from `tokens.json`, the data files, and the blocks and layout parts the first test asked for; forms; lists of things; behaviours; `carapace upgrade`, the migration format, the upgrade-path CI job and the update-PR workflow; `npm create carapace`. Then the rest of `@carapace-cms/recommended`, structured data first: the share-image template, aeo (JSON-LD, llms.txt, `.md` copies, RSS), images, checks, headers, and the custom-domain guide. The first ten end with the same from-scratch brief run again and compared |
 | v0.3 | The agent layer, generated (`AGENTS.md` at one screen, `CLAUDE.md`, the block reference, the guides, the cloud-session setup hook; until then the starter’s are written by hand to the same shape) and the `inspect` tool; a tested getting-started guide for each of the main coding tools; the independent PR check in GitHub Actions; a non-developer’s change end to end in Claude on the web, measured |
 | v0.4 | **Workbench**, an optional workflow template for agents other than Claude on the web and for work started from an issue: comment on an issue, an agent works in a CI VM, inspects its own result, and opens a PR with before-and-after screenshots, the preview link and a table of what moved (Lighthouse, page weight, accessibility, console errors). Bring-your-own agent: one secret. |
 | Later | Add-ons: Markdown content negotiation, forms, image CDN, scheduled publish, search, i18n, an optional MCP connector for chat-app users |
@@ -967,6 +1010,9 @@ A minimal Astro 7 + Markdoc project with one `callout` block, built by hand.
 5. **One version number for every Carapace package**, `create-carapace` included. `create-carapace` would go from v1’s `0.1.0` to `0.2.0` with the rest, not to a new major. It keeps versions consistent, which is what Mike asked for, and it changes the 2026-12-23 decision that the installer gets a new major version.
 6. **Betas under `next` until `0.2.0`**, as under “Publishing”.
 7. **An interim way to add something interactive in today’s starter**, as a guide, with the same rules behaviours will have. It lets the next test run measure the design before it is built into the package.
+8. **Server code is shipped as a host add-on**, and there are no `/api/` routes or middleware for an agent to write (see “Server code is shipped, never written for one site”).
+9. **Forms post to a form service in 0.2**, and to a receiver Carapace ships after it (see “Forms are a piece of their own”).
+10. **Structured data is written by the build only**, and is first in line after the plan’s last step (see “Structured data is written by the build”).
 
 **Open questions**
 
