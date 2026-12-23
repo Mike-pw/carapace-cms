@@ -1,0 +1,44 @@
+/** The value types an attribute can hold. `url` is a string checked as a link: a site path, a relative path or http(s). */
+export type AttributeType = 'string' | 'number' | 'boolean' | 'url';
+
+export type AttributeValue = string | number | boolean;
+
+export interface RegistryAttribute {
+  type: AttributeType;
+  /** What it does, in one line, for the generated docs. */
+  description: string;
+  required: boolean;
+  /** The only values accepted. Leave out when any value of the type is fine. */
+  values?: readonly AttributeValue[];
+  /** Used when the author leaves the attribute out. */
+  default?: AttributeValue;
+}
+
+/**
+ * One block. The Markdoc schema, the validator, the agent docs and the preview
+ * gallery are all generated from this, so they can't disagree.
+ */
+export interface RegistryEntry {
+  /** What the block is, in one line. */
+  description: string;
+  /** When to pick this block over the others. Written for an agent choosing. */
+  useWhen: string;
+  attributes: Readonly<Record<string, RegistryAttribute>>;
+  /** `flow`: Markdown and other blocks. `none`: self-closing. */
+  children: 'flow' | 'none';
+  /** Markdoc in canonical form, using only declared tags and attributes. */
+  example: string;
+  /**
+   * How the block reads as plain Markdown, for the `.md` copy of a page.
+   * `attributes` has defaults applied. `children` holds one Markdown string per
+   * direct child, so a grid can tell its items apart.
+   */
+  markdown: (
+    attributes: Readonly<Record<string, AttributeValue | undefined>>,
+    children: readonly string[],
+  ) => string;
+  /** The script the block loads. No block has one in v0.1. */
+  behaviour: null;
+}
+
+export type Registry = Readonly<Record<string, RegistryEntry>>;

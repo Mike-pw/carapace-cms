@@ -1,0 +1,128 @@
+import Markdoc, { type Node } from '@markdoc/markdoc';
+import { describe, expect, test } from 'vitest';
+import { registry, type RegistryAttribute, type RegistryEntry } from '../src/registry/index.js';
+
+const coreSet = [
+  'section', 'grid', 'stack', 'card', 'media', 'callout', 'icon', 'form',
+  'figure', 'details', 'aside',
+];
+
+const entry = (name: string): RegistryEntry => {
+  const found = registry[name];
+  if (!found) throw new Error(`No registry entry for "${name}"`);
+  return found;
+};
+
+const jsType = (attribute: RegistryAttribute): 'string' | 'number' | 'boolean' =>
+  attribute.type === 'url' ? 'string' : attribute.type;
+
+const tagsIn = (source: string): Node[] =>
+  [...Markdoc.parse(source).walk()].filter((node) => node.type === 'tag');
+
+test('the registry is exactly the core set', () => {
+  expect(Object.keys(registry).sort()).toEqual([...coreSet].sort());
+});
+
+describe.each(coreSet)('%s', (name) => {
+  test('has every field', () => {
+    const block = entry(name);
+    expect(Object.keys(block).sort()).toEqual([
+      'attributes', 'behaviour', 'children', 'description', 'example', 'markdown', 'useWhen',
+    ]);
+    expect(block.description.trim()).not.toBe('');
+    expect(block.useWhen.trim()).not.toBe('');
+    expect(['flow', 'none']).toContain(block.children);
+    expect(block.markdown).toBeTypeOf('function');
+    expect(block.behaviour).toBeNull();
+  });
+
+  test('declares its attributes fully', () => {
+    for (const [key, attribute] of Object.entries(entry(name).attributes)) {
+      expect(['string', 'number', 'boolean', 'url'], key).toContain(attribute.type);
+      expect(attribute.required, key).toBeTypeOf('boolean');
+      expect(attribute.description.trim(), key).not.toBe('');
+      for (const value of attribute.values ?? []) expect(value, key).toBeTypeOf(jsType(attribute));
+      if (attribute.default !== undefined) {
+        expect(attribute.required, `${key} has a default, so it can't be required`).toBe(false);
+        expect(attribute.default, key).toBeTypeOf(jsType(attribute));
+        if (attribute.values) expect(attribute.values, key).toContain(attribute.default);
+      }
+    }
+  });
+
+  test('has an example that uses only declared tags, attributes and values', () => {
+    const tags = tagsIn(entry(name).example);
+    expect(tags[0]?.tag).toBe(name);
+
+    for (const tag of tags) {
+      expect(tag.errors, tag.tag).toEqual([]);
+      const { attributes, children } = entry(tag.tag ?? '');
+      for (const [key, value] of Object.entries(tag.attributes)) {
+        const attribute = attributes[key];
+        if (!attribute) throw new Error(`${tag.tag} example uses undeclared attribute "${key}"`);
+        expect(value, key).toBeTypeOf(jsType(attribute));
+        if (attribute.values) expect(attribute.values, key).toContain(value);
+      }
+      for (const [key, attribute] of Object.entries(attributes)) {
+        if (attribute.required) expect(tag.attributes, tag.tag).toHaveProperty(key);
+      }
+      if (children === 'none') expect(tag.children).toEqual([]);
+      // `{% card %}text{% /card %}` on one line parses as inline text in a
+      // paragraph, which would put a block element inside a <p>.
+      expect(tag.inline, `${tag.tag} must be on its own lines`).toBe(false);
+    }
+  });
+
+  test('has an example in canonical Markdoc form', () => {
+    const { example } = entry(name);
+    expect(Markdoc.format(Markdoc.parse(example))).toBe(example);
+  });
+});
+
+describe('as Markdown', () => {
+  test('a grid is a list, one item per child, with later lines indented', () => {
+    expect(entry('grid').markdown({ columns: 2 }, ['**One.**\n\nMore.', 'Two'])).toBe(
+      '- **One.**\n\n  More.\n- Two',
+    );
+  });
+
+  test('a card keeps its content and adds its link', () => {
+    expect(entry('card').markdown({ href: '/pricing/' }, ['### Pricing', 'Plans.'])).toBe(
+      '### Pricing\n\nPlans.\n\n[/pricing/](/pricing/)',
+    );
+    expect(entry('card').markdown({}, ['Plans.'])).toBe('Plans.');
+  });
+
+  test('a callout is a quote that says what kind it is', () => {
+    expect(entry('callout').markdown({ type: 'warning' }, ['One.', 'Two.'])).toBe(
+      '> **Warning**\n>\n> One.\n>\n> Two.',
+    );
+  });
+
+  test('media is an image or a link, and nothing when decorative', () => {
+    const { markdown } = entry('media');
+    expect(markdown({ src: './a.jpg', type: 'image', alt: 'A [red] door' }, [])).toBe(
+      '![A \\[red\\] door](./a.jpg)',
+    );
+    expect(markdown({ src: './a (1).jpg', type: 'image', alt: 'A door' }, [])).toBe(
+      '![A door](<./a (1).jpg>)',
+    );
+    expect(markdown({ src: 'https://example.com/v', type: 'video', alt: 'A tour' }, [])).toBe(
+      '[A tour](https://example.com/v)',
+    );
+    expect(markdown({ src: './a.jpg', type: 'image', decorative: true }, [])).toBe('');
+  });
+
+  test('the rest keep their content and their words', () => {
+    expect(entry('section').markdown({}, ['One.', 'Two.'])).toBe('One.\n\nTwo.');
+    expect(entry('stack').markdown({}, ['One.', 'Two.'])).toBe('One.\n\nTwo.');
+    expect(entry('aside').markdown({}, ['One.'])).toBe('One.');
+    expect(entry('icon').markdown({ name: 'check', label: 'Included' }, [])).toBe('Included');
+    expect(entry('icon').markdown({ name: 'check' }, [])).toBe('');
+    expect(entry('figure').markdown({ caption: 'In 2026.' }, ['Quote.'])).toBe('Quote.\n\n*In 2026.*');
+    expect(entry('details').markdown({ summary: 'Why?' }, ['Because.'])).toBe('**Why?**\n\nBecause.');
+    expect(entry('form').markdown({ type: 'signup' }, ['Join us.'])).toBe(
+      'Join us.\n\n*This page has a signup form.*',
+    );
+  });
+});
