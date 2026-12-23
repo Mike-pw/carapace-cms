@@ -9,7 +9,8 @@ Carapace is an Astro integration, so you can add it to a site you already have. 
 
 ## Adopt it gradually
 
-- **Content rules apply only in `content/`.** The Markdoc grammar and `carapace check` cover pages in Carapace's top-level `content/` folder. Your existing pages, components and routes keep working as they are.
+- **Content rules apply only in `content/`.** The Markdoc grammar covers pages in Carapace's top-level `content/` folder. Your existing pages, components and routes keep working as they are.
+- **The built pages are strict by default, with a list for the ones that aren't ready.** The Content Security Policy and the check on the built HTML cover every page, your own included. A hand-written page that would fail goes on the legacy list until you fix it.
 - **Site-wide checks start in warn mode.** Checks that look at the whole site (accessibility, links, performance, headers) report problems without failing the build. You turn them up to errors when the site is ready.
 
 A sensible order is to move one page into `content/`, see it build, then move the rest as you go.
@@ -18,9 +19,30 @@ A sensible order is to move one page into `content/`, see it build, then move th
 Planned for v0.2. The site-wide checks and warn mode arrive with the recommended preset.
 {% /callout %}
 
-{% callout type="warning" %}
-Two things cover the whole site today, your own pages included. The Content Security Policy is on for every page. And the check on the built HTML reads every page, so an inline `<script is:inline>`, a `<style is:inline>`, a `style` attribute or an `onclick` in one of your own pages fails the build. Whether that check should start in warn mode for pages outside `content/` is not decided yet.
-{% /callout %}
+## The legacy list
+
+The check on the built HTML reads every page, so an inline `<script is:inline>`, a `<style is:inline>`, a `style` attribute or an `onclick` in one of your own pages fails the build. List the pages that aren't ready yet in the site config, as files or patterns from the site's root.
+
+```js
+carapace({ legacy: ['src/pages/old/**', 'src/pages/pricing.astro'] })
+```
+
+A listed page is built as before. Two things change for it.
+
+- **It skips the check on the built HTML.**
+- **It gets no Content Security Policy.** The build takes the policy out of that page, since the page would break it.
+
+The list is a loud opt-out. `carapace check` and the build name every listed page on every run, and warn about an entry that matches no file.
+
+```text
+src/pages/old/index.astro:1  warning  This page is on the legacy list, so the allow-list and the Content Security Policy skip it.
+  fix: Bring the page inside the rules, then take it off the list: carapace({ legacy: [...] }) in astro.config.mjs.
+```
+
+The aim is a list that shrinks to nothing. Two limits keep it honest.
+
+- **A page in `content/` can't be listed.** Carapace pages are always checked and always under the policy. An entry under `content/` is a config error.
+- **There is no switch for the whole site.** A site-wide warn mode turns into never being strict, so there isn't one.
 
 ## What you need
 
@@ -83,6 +105,7 @@ We repair bicycles.
 - **`layout`** wraps every content page in your own layout instead of Carapace's plain one, such as `carapace({ layout: './src/layouts/Page.astro' })`. The layout gets the page entry and its headings as props, and the page as its slot.
 - **`forms`** names each form and its endpoint, such as `carapace({ forms: { contact: { endpoint: 'https://...' } } })`. Pages pick a form by name. See [Security model](/docs/security-model/).
 - **`embeds`** sets the hosts an embed may come from, such as `carapace({ embeds: ['player.vimeo.com', 'www.loom.com'] })`. It replaces the default list, and the Content Security Policy follows it.
+- **`legacy`** lists hand-written pages that aren't inside the rules yet, such as `carapace({ legacy: ['src/pages/old/**'] })`. See [The legacy list](#the-legacy-list).
 
 ## Things to know
 

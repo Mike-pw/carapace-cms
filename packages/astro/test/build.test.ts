@@ -36,6 +36,24 @@ async function build(root: string): Promise<{ ok: boolean; output: string }> {
   }
 }
 
+const bin = path.join(import.meta.dirname, '../bin/carapace.js');
+
+/**
+ * Runs `carapace check` the way a person or CI does, which builds the site
+ * into a temporary folder. In this file, so it never builds a fixture that
+ * another test is building.
+ */
+async function carapaceCheck(...args: string[]): Promise<{ code: number; stdout: string; stderr: string }> {
+  const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !fromVitest.has(key)));
+  try {
+    const { stdout, stderr } = await promisify(execFile)(process.execPath, [bin, 'check', ...args], { env });
+    return { code: 0, stdout, stderr };
+  } catch (error) {
+    const { code = 1, stdout = '', stderr = '' } = error as { code?: number; stdout?: string; stderr?: string };
+    return { code, stdout, stderr };
+  }
+}
+
 const svg = 'viewBox="0 0 24 24" width="1em" height="1em"';
 const stroke =
   'fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"';
@@ -264,16 +282,21 @@ test('the build refuses what carapace check refuses, and says the same', { timeo
   expect(existsSync(path.join(root, 'dist'))).toBe(false);
 });
 
-test('a page that names a form the site config does not have fails the build', { timeout: 60_000 }, async () => {
+test('a page that names a form the site config does not have fails the build, with its line', { timeout: 60_000 }, async () => {
+  // The content check finds it before anything renders, so it comes with every other problem.
   expect(await failure('no-endpoint')).toContain(
-    "A page uses a form named 'contact', but the site config has no endpoint for it. " +
-      "Set one in astro.config.mjs: carapace({ forms: { 'contact': { endpoint: 'https://...' } } }).",
+    'The content has problems, so nothing was built.\n\n' +
+      "content/index.mdoc:8  error  The site has no form named 'contact'.\n" +
+      "  fix: The site has no forms yet. To add one, the site owner sets it in astro.config.mjs: " +
+      "carapace({ forms: { 'contact': { endpoint: 'https://...' } } }).\n",
   );
 });
 
-test('a media file that is not next to the page fails the build, naming both', { timeout: 60_000 }, async () => {
+test('a media file that is not next to the page fails the build, with its line', { timeout: 60_000 }, async () => {
   expect(await failure('missing-file')).toContain(
-    "media in content/index.mdoc names './nowhere.png', but there is no image file at content/nowhere.png.",
+    'The content has problems, so nothing was built.\n\n' +
+      "content/index.mdoc:8  error  'media' names './nowhere.png', and there is no file at content/nowhere.png.\n" +
+      '  fix: Put the file there, next to the page, or fix the name.\n',
   );
 });
 
@@ -306,4 +329,113 @@ test('a layout that adds what the allow-list refuses fails the build, naming the
     expect(output).toContain(line);
   }
   expect(output).toContain('8 errors in 2 built pages. 2 built pages checked.');
+});
+
+describe('carapace check builds the site, and checks the built pages too', () => {
+  test('a site with nothing wrong passes both, and exits with 0', { timeout: 60_000 }, async () => {
+    const root = fixture('embeds');
+    const result = await carapaceCheck('--root', root);
+    expect(result.stderr).toBe('');
+    expect(result.stdout).toBe('No problems in 1 page.\n\nNo problems in 1 built page.\n');
+    expect(result.code).toBe(0);
+  });
+
+  test('what only a layout adds is found, which the content alone can’t show', { timeout: 60_000 }, async () => {
+    const root = fixture('unsafe-layout');
+    const result = await carapaceCheck('--root', root);
+    expect(result.stdout).toContain('No problems in 2 pages.\n\n');
+    expect(result.stdout).toContain(
+      '/  error  <button type="button" onclick="alert(1)"> The onclick attribute runs code.\n' +
+        '  fix: Remove onclick. Add the behaviour in a <script> in the component, with addEventListener.\n' +
+        '  also on: /about/\n',
+    );
+    expect(result.stdout).toContain('8 errors in 2 built pages. 2 built pages checked.\n');
+    expect(result.code).toBe(1);
+
+    // The content alone is fine, so --no-build passes. It is faster, and it proves less.
+    const contentOnly = await carapaceCheck('--no-build', '--root', root);
+    expect(contentOnly.stdout).toBe('No problems in 2 pages.\n');
+    expect(contentOnly.code).toBe(0);
+  });
+
+  test('--json holds the problems of both', { timeout: 60_000 }, async () => {
+    const result = await carapaceCheck('--json', '--root', fixture('unsafe-layout'));
+    const data = JSON.parse(result.stdout);
+    expect(data).toMatchObject({ pages: 2, errors: 16, warnings: 0, problems: [], built: { pages: 2, legacy: [] } });
+    expect(data.built.problems).toHaveLength(16);
+    expect(Object.keys(data.built.problems[0])).toEqual(['page', 'element', 'message', 'fix']);
+    expect(result.code).toBe(1);
+  });
+
+  test('it builds into a temporary folder, and leaves the site’s own output alone', { timeout: 60_000 }, async () => {
+    const root = fixture('embeds');
+    rmSync(path.join(root, 'dist'), { recursive: true, force: true });
+    expect((await carapaceCheck('--root', root)).code).toBe(0);
+    expect(existsSync(path.join(root, 'dist'))).toBe(false);
+  });
+
+  test('a build that fails for another reason is said, and fails the check', { timeout: 60_000 }, async () => {
+    const result = await carapaceCheck('--root', fixture('broken-build'));
+    expect(result.stdout).toBe('No problems in 1 page.\n');
+    expect(result.stderr).toContain("The build failed, so the built pages weren't checked.");
+    expect(result.stderr).toContain('The layout is broken.');
+    expect(result.code).toBe(1);
+  });
+});
+
+describe('a site with pages on the legacy list', () => {
+  const root = fixture('legacy');
+  let output = '';
+  const built = (file: string): string => readFileSync(path.join(root, 'dist', file), 'utf8');
+  const policy = 'http-equiv="content-security-policy"';
+
+  beforeAll(async () => {
+    const result = await build(root);
+    if (!result.ok) throw new Error(result.output);
+    output = result.output;
+  }, 60_000);
+
+  test('builds, though two of its pages hold what the allow-list refuses', () => {
+    expect(built('old/index.html')).toContain('onclick="alert(1)"');
+    expect(built('old/about/index.html')).toContain('<p style="color: red">Red.</p>');
+  });
+
+  test('the listed pages have no Content Security Policy, which they would break', () => {
+    expect(built('old/index.html')).not.toContain(policy);
+    expect(built('old/about/index.html')).not.toContain(policy);
+  });
+
+  test('every other page keeps its policy and is checked: the page from content/, and a hand-written one', () => {
+    expect(built('index.html')).toContain(policy);
+    expect(built('hand/index.html')).toContain(policy);
+    expect(output).toContain('The built HTML of 2 pages is inside the allow-list.');
+  });
+
+  test('the build names the listed pages, every time', () => {
+    expect(output).toContain(
+      '2 built pages on the legacy list were not checked and have no Content Security Policy: /old/, /old/about/',
+    );
+  });
+
+  test('carapace check names them twice: the files, and the built pages', { timeout: 60_000 }, async () => {
+    const result = await carapaceCheck('--root', root);
+    expect(result.stdout).toContain(
+      'src/pages/old/index.astro:1  warning  This page is on the legacy list, so the allow-list and the Content Security Policy skip it.',
+    );
+    expect(result.stdout).toContain(
+      '3 warnings in 3 files. 1 page checked.\n\n' +
+        'No problems in 2 built pages.\n' +
+        '2 built pages on the legacy list were not checked and have no Content Security Policy: /old/, /old/about/\n',
+    );
+    // Warnings, so the check passes. The list is a loud opt-out, not a failure.
+    expect(result.code).toBe(0);
+  });
+
+  test('a page that isn’t on the list is still refused', { timeout: 60_000 }, async () => {
+    // The same site without its list: the two old pages now fail the build.
+    const output = await failure('legacy-unlisted');
+    expect(output).toContain('The built pages hold what the allow-list refuses.');
+    expect(output).toContain('/old/  error  <button type="button" onclick="alert(1)"> The onclick attribute runs code.');
+    expect(output).toContain('/old/about/  error  <p style="color: red"> An inline style attribute.');
+  });
 });

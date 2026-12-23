@@ -48,7 +48,7 @@ Any agent that can read files, edit them and run a command can work on a Carapac
 
 1. Give the agent your repository, as a local clone or through its GitHub connection.
 1. Ask for the change in plain words.
-1. The agent edits the Markdoc in `content/` and runs `carapace check`. Each problem comes back with its file, its line and a fix line, so the agent can correct itself.
+1. The agent edits the Markdoc in `content/` and runs `carapace check`, which checks the content, then builds the site and checks the built pages. Each problem comes back with where it is and a fix line, so the agent can correct itself. The agent runs it with no options. `--no-build` skips the built pages, so it is for a quick look and never the last check.
 1. The agent pushes a branch, you open the preview, and you merge.
 
 What keeps the result right is the same for every agent. The grammar is one registry, and the build refuses anything outside it. An agent that has never heard of Carapace still can't put a script into your content.

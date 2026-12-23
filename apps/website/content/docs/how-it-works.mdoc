@@ -49,7 +49,7 @@ Anything that isn't in the registry fails. That includes Markdoc features that w
 Links and sources are checked at both points too. They must be a site path, a relative path or an http(s) address.
 
 {% callout type="note" %}
-Both are built. A build runs `carapace check` first and prints every problem at once, with a fix line for each. Then it checks every built page, and fails on anything outside the allow-list with the page and the element.
+Both are built. A build checks the content first and prints every problem at once, with a fix line for each. Then it checks every built page, and fails on anything outside the allow-list with the page and the element. `carapace check` does both as well, building into a temporary folder. Dev shows the page, and check proves it.
 {% /callout %}
 
 ## The build

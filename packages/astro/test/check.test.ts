@@ -5,13 +5,18 @@ import path from 'node:path';
 import { promisify } from 'node:util';
 import { describe, expect, test } from 'vitest';
 // From the source, not the package name: typecheck runs before anything is built.
-import { check, checkPage, report, type Problem } from '../src/check/index.js';
-import { settingsFrom } from '../src/settings.js';
+import { check, checkPage, report, type FindFile, type Problem } from '../src/check/index.js';
+import { legacyList } from '../src/legacy.js';
+import { loadSettings, settingsFrom } from '../src/settings.js';
 
 const fixture = (name: string): string => path.join(import.meta.dirname, 'fixtures', name);
 const bin = path.join(import.meta.dirname, '../bin/carapace.js');
 
-/** Runs the real command, the way a person or CI does. `pnpm test` builds it first. */
+/**
+ * Runs the real command, the way a person or CI does. `pnpm test` builds it first.
+ * The tests here pass --no-build or have content errors, so none of them builds a
+ * fixture. The ones that build are in build.test.ts, where one build runs at a time.
+ */
 async function carapace(...args: string[]): Promise<{ code: number; stdout: string; stderr: string }> {
   try {
     const { stdout, stderr } = await promisify(execFile)(process.execPath, [bin, ...args]);
@@ -75,7 +80,8 @@ describe('a page with five problems', () => {
 
   test('the command prints the same, and exits with 1', async () => {
     const result = await carapace('check', '--root', root);
-    expect(result.stdout).toBe(expected);
+    // Nothing is built while the content has errors, as in a build.
+    expect(result.stdout).toBe(`${expected}\nThe built pages are checked once the content has no errors.\n`);
     expect(result.code).toBe(1);
   });
 
@@ -83,15 +89,15 @@ describe('a page with five problems', () => {
     const result = await carapace('check', '--json', '--root', root);
     expect(result.code).toBe(1);
     const data = JSON.parse(result.stdout);
-    expect(data).toMatchObject({ pages: 1, errors: 5, warnings: 0 });
+    expect(data).toMatchObject({ pages: 1, errors: 5, warnings: 0, built: null });
     expect(data.problems).toEqual(check(root).problems);
     expect(Object.keys(data.problems[0])).toEqual(['level', 'file', 'line', 'message', 'fix']);
   });
 });
 
 describe('the command', () => {
-  test('passes a site with no problems, and exits with 0', async () => {
-    const result = await carapace('check', '--root', fixture('basic'));
+  test('with --no-build, checks the content only', async () => {
+    const result = await carapace('check', '--no-build', '--root', fixture('basic'));
     expect(result.stdout).toBe('No problems in 5 pages.\n');
     expect(result.code).toBe(0);
   });
@@ -399,7 +405,7 @@ describe('the embed list', () => {
 
   test('the command reads the list from the site’s Astro config', async () => {
     // The fixture's config allows Vimeo and Loom, and its page embeds one of each.
-    const result = await carapace('check', '--root', fixture('embeds'));
+    const result = await carapace('check', '--no-build', '--root', fixture('embeds'));
     expect(result.stdout).toBe('No problems in 1 page.\n');
     expect(result.code).toBe(0);
   });
@@ -416,7 +422,164 @@ describe('the embed list', () => {
 });
 
 describe('the registry examples', () => {
-  test('the basic fixture, which uses every block, has no problems', () => {
-    expect(check(fixture('basic'))).toEqual({ pages: 5, problems: [] });
+  test('the basic fixture, which uses every block, has no problems', async () => {
+    // With the site's own settings: its two forms are named in its Astro config.
+    const root = fixture('basic');
+    expect(check(root, await loadSettings(root))).toEqual({ pages: 5, problems: [] });
+  });
+});
+
+describe('a form', () => {
+  const settings = settingsFrom({
+    forms: { contact: { endpoint: 'https://forms.example.com/contact' }, newsletter: { endpoint: '/api/newsletter' } },
+  });
+  const form = (name: string): string => page(`{% form name="${name}" type="contact" /%}\n`);
+  const add = (name: string): string =>
+    `the site owner sets it in astro.config.mjs: carapace({ forms: { '${name}': { endpoint: 'https://...' } } }).`;
+
+  test('named in the site’s config passes', () => {
+    expect(checkPage(form('contact'), 'content/index.mdoc', settings)).toEqual([]);
+  });
+
+  test('with a name the config doesn’t have fails, with the line and the names it does have', () => {
+    expect(checkPage(form('contcat'), 'content/index.mdoc', settings)).toEqual([
+      {
+        level: 'error',
+        file: 'content/index.mdoc',
+        line: bodyStarts,
+        message: "The site has no form named 'contcat'. Its forms are: contact, newsletter.",
+        fix: `Did you mean 'contact'? Use one of those names. To add a form, ${add('contcat')}`,
+      },
+    ]);
+  });
+
+  test('fails on a site with no forms at all', () => {
+    expect(problemsIn(form('contact'))).toMatchObject([
+      {
+        line: bodyStarts,
+        message: "The site has no form named 'contact'.",
+        fix: `The site has no forms yet. To add one, ${add('contact')}`,
+      },
+    ]);
+  });
+
+  test('is found by the command, which reads the names from the site’s Astro config', async () => {
+    const result = await carapace('check', '--root', fixture('no-endpoint'));
+    expect(result.stdout).toContain("content/index.mdoc:8  error  The site has no form named 'contact'.");
+    expect(result.code).toBe(1);
+  });
+});
+
+describe('a file next to the page', () => {
+  /** A site where only these files are next to the page. */
+  const beside =
+    (...there: string[]): FindFile =>
+    (src) => ({ path: `content/${src.replace(/^\.\//, '')}`, exists: there.includes(src) });
+  const using = (source: string, find: FindFile): string[] =>
+    checkPage(source, 'content/index.mdoc', settingsFrom(), find).map(({ line, message }) => `${line}: ${message}`);
+
+  test('that is there passes, in media and in a Markdown image', () => {
+    const source = page('{% media src="./photo.jpg" alt="A bicycle" /%}\n\n![A wheel](./wheel.png)\n');
+    expect(using(source, beside('./photo.jpg', './wheel.png'))).toEqual([]);
+  });
+
+  test('that is missing fails, with the line and where it was looked for', () => {
+    const source = page('{% media src="./photo.jpg" alt="A bicycle" /%}\n\n![A wheel](./wheel.png)\n');
+    expect(checkPage(source, 'content/index.mdoc', settingsFrom(), beside())).toMatchObject([
+      {
+        line: bodyStarts,
+        message: "'media' names './photo.jpg', and there is no file at content/photo.jpg.",
+        fix: 'Put the file there, next to the page, or fix the name.',
+      },
+      { line: bodyStarts + 2, message: "The image names './wheel.png', and there is no file at content/wheel.png." },
+    ]);
+  });
+
+  test('named by the front matter’s image has to be there too', () => {
+    const source = `---\ntitle: Opening hours\ndescription: When the shop is open.\nimage: ./share.png\n---\n\n# Opening hours\n`;
+    expect(using(source, beside())).toEqual([
+      "4: Front matter field 'image' names './share.png', and there is no file at content/share.png.",
+    ]);
+    expect(using(source, beside('./share.png'))).toEqual([]);
+  });
+
+  test('has to be a file its type of media loads', () => {
+    const find = beside('./tour.mp4', './notes.pdf');
+    expect(checkPage(page('{% media src="./tour.mp4" alt="A tour" /%}\n'), 'content/index.mdoc', settingsFrom(), find)).toMatchObject([
+      {
+        line: bodyStarts,
+        message: `'media' with type="image" loads a png, jpg, jpeg, webp, avif, gif or svg file. Got './tour.mp4'.`,
+        fix: 'Set type="video", or name an image file.',
+      },
+    ]);
+    expect(using(page('{% media src="./tour.mp4" type="video" alt="A tour" /%}\n'), find)).toEqual([]);
+    expect(using(page('{% media src="./notes.pdf" type="audio" alt="Notes" /%}\n'), find)).toEqual([
+      `${bodyStarts}: 'media' with type="audio" loads a mp3, m4a, ogg or wav file. Got './notes.pdf'.`,
+    ]);
+  });
+
+  test('a site path or an address on another host is not looked for', () => {
+    const source = page('{% media src="/logo.png" alt="The logo" /%}\n\n![A wheel](https://images.example.com/wheel.png)\n');
+    expect(using(source, beside())).toEqual([]);
+  });
+
+  test('is found by the command, in the real folder', async () => {
+    const result = await carapace('check', '--root', fixture('missing-file'));
+    expect(result.stdout).toContain(
+      "content/index.mdoc:8  error  'media' names './nowhere.png', and there is no file at content/nowhere.png.",
+    );
+    expect(result.code).toBe(1);
+    // The basic fixture has its file: content/workshop.png, named by content/about.mdoc.
+    expect(check(fixture('basic'), await loadSettings(fixture('basic'))).problems).toEqual([]);
+  });
+
+  test('a form and a file that are both wrong are both reported, in one run', () => {
+    const source = page('{% form name="signup" type="signup" /%}\n\n{% media src="./photo.jpg" alt="A bicycle" /%}\n');
+    expect(using(source, beside())).toEqual([
+      `${bodyStarts}: The site has no form named 'signup'.`,
+      `${bodyStarts + 2}: 'media' names './photo.jpg', and there is no file at content/photo.jpg.`,
+    ]);
+  });
+});
+
+describe('the legacy list', () => {
+  const root = fixture('legacy');
+  const skipped = 'This page is on the legacy list, so the allow-list and the Content Security Policy skip it.';
+
+  test('names every page on it, on every run, as a warning', async () => {
+    const result = check(root, await loadSettings(root));
+    expect(result.problems.map(({ level, file, line, message }) => `${file}:${line} ${level} ${message}`)).toEqual([
+      `src/pages/old/about.astro:1 warn ${skipped}`,
+      `src/pages/old/index.astro:1 warn ${skipped}`,
+      // An entry that matches no file is said too, with its line in the config.
+      "astro.config.mjs:12 warn The legacy list names 'src/pages/gone.astro', and no file matches it.",
+    ]);
+    expect(report(result)).toContain('3 warnings in 3 files. 1 page checked.\n');
+  });
+
+  test('a warning doesn’t fail the command', async () => {
+    const result = await carapace('check', '--no-build', '--root', root);
+    expect(result.stdout).toContain(`src/pages/old/index.astro:1  warning  ${skipped}`);
+    expect(result.code).toBe(0);
+  });
+
+  test('can’t hold a page in content/: those are always checked', () => {
+    for (const entry of ['content/**', 'content', 'content/old/page.mdoc', 'src/pages/old.mdoc', './content/blog/**']) {
+      expect(() => legacyList([entry]), entry).toThrow("is always checked, so it can't be on the legacy list.");
+    }
+    expect(() => settingsFrom({ legacy: ['content/**'] })).toThrow(
+      "A page in content/ is always checked, so it can't be on the legacy list. Remove 'content/**'.",
+    );
+  });
+
+  test('takes files and patterns from the site’s root, and nothing outside it', () => {
+    expect(legacyList(['src/pages/old/**', './src/pages/about.astro'])).toEqual(['src/pages/old/**', 'src/pages/about.astro']);
+    for (const entry of ['', '/etc/**', '../other-site/**', 'src/../../x']) {
+      expect(() => legacyList([entry]), entry).toThrow('An entry in the legacy list is a file or a pattern from the site\'s root');
+    }
+  });
+
+  test('is empty unless the site sets it: there is no way to turn the checks off for a whole site', () => {
+    expect(settingsFrom().legacy).toEqual([]);
   });
 });

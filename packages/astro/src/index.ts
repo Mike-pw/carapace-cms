@@ -1,10 +1,12 @@
+import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { AstroIntegration } from 'astro';
-import { checkBuilt, reportBuilt } from './check/html.js';
+import { checkBuilt, legacyNote, reportBuilt, withoutPolicy } from './check/html.js';
 import { check, report } from './check/index.js';
 import { frameSrc } from './embeds.js';
-import { integrationName, settingsFrom, type CarapaceOptions, type Settings } from './settings.js';
+import { legacyFiles } from './legacy.js';
+import { checkResultVariable, integrationName, settingsFrom, type CarapaceOptions, type Settings } from './settings.js';
 
 export { registry } from './registry/index.js';
 export type {
@@ -40,6 +42,10 @@ export default function carapace(options: CarapaceOptions = {}): AstroIntegratio
   let root = process.cwd();
   let base = '/';
   let building = false;
+  /** The routes whose page file is on the legacy list, by their pattern. */
+  let legacyRoutes: string[] = [];
+  /** Where `carapace check` wants the result of the check on the built HTML, when it is the one building. */
+  const resultFile = process.env[checkResultVariable];
 
   return {
     name: integrationName,
@@ -104,16 +110,45 @@ export default function carapace(options: CarapaceOptions = {}): AstroIntegratio
       // whose front matter is wrong.
       'astro:config:done': ({ config }) => {
         base = config.base;
-        if (!building) return;
+        // `carapace check` has just run the content check itself.
+        if (!building || resultFile) return;
         const result = check(root, settings);
         if (result.problems.some(({ level }) => level === 'error')) {
           throw new Error(`The content has problems, so nothing was built.\n\n${report(result)}`);
         }
       },
 
+      // Which routes come from a page file on the legacy list. A page in content/ comes from
+      // Carapace's own route, which is in the package and not in the site, so it can't be one.
+      'astro:routes:resolved': ({ routes }) => {
+        const files = new Set(legacyFiles(root, settings.legacy).files.map((file) => path.resolve(root, file)));
+        legacyRoutes = routes
+          .filter(({ origin, entrypoint }) => origin === 'project' && files.has(path.resolve(root, entrypoint)))
+          .map(({ pattern }) => pattern);
+      },
+
       // The second look, at the pages a browser will get.
-      'astro:build:done': ({ dir, logger }) => {
-        const result = checkBuilt(fileURLToPath(dir), { embeds: settings.embeds, base });
+      'astro:build:done': ({ dir, assets, logger }) => {
+        const out = fileURLToPath(dir);
+        const legacy = new Set(
+          legacyRoutes
+            .flatMap((pattern) => assets.get(pattern) ?? [])
+            .map((file) => path.relative(out, fileURLToPath(file)).split(path.sep).join('/'))
+            .filter((file) => file.endsWith('.html')),
+        );
+        // A page on the legacy list is outside the rules, so it can't keep a policy it would break.
+        const ours = (policy: string): boolean => policy.includes("base-uri 'none'") && policy.includes(frameSrc(settings.embeds));
+        for (const file of legacy) {
+          const page = path.join(out, file);
+          writeFileSync(page, withoutPolicy(readFileSync(page, 'utf8'), ours));
+        }
+
+        const result = checkBuilt(out, { embeds: settings.embeds, base, legacy });
+        if (resultFile) {
+          writeFileSync(resultFile, JSON.stringify(result));
+          return;
+        }
+        if (result.legacy.length > 0) logger.warn(legacyNote(result.legacy));
         if (result.problems.length > 0) {
           throw new Error(`The built pages hold what the allow-list refuses.\n\n${reportBuilt(result)}`);
         }

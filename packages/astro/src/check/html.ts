@@ -105,6 +105,23 @@ function hashed(script: Element, policies: Set<string>[], read: HtmlOptions['rea
   );
 }
 
+/** The one script that needs no hash: a data block. A browser reads it and never runs it. */
+const dataType = 'application/ld+json';
+
+/** What is wrong with a data block, or undefined when it is only data. */
+function dataProblem(script: Element): string | undefined {
+  if (attribute(script, 'src') !== undefined) return 'has a src, so it would load a file';
+  const body = text(script);
+  // Either one can end the block early, or keep it open past its closing tag.
+  if (/<\/script|<!--/i.test(body)) return `holds '</script' or '<!--'`;
+  try {
+    JSON.parse(body);
+  } catch {
+    return 'does not hold valid JSON';
+  }
+  return undefined;
+}
+
 /**
  * Checks one built page against the allow-list (SPEC.md, "Allow-list,
  * enforced twice"). This is the second look, at what a browser will get: it
@@ -134,7 +151,16 @@ function checkTree(document: Node, options: HtmlOptions): (Found & { at: number 
       found.push({ at: element.sourceCodeLocation?.startOffset ?? -1, element: written(element), message, fix });
     };
 
-    if (element.tagName === 'script' && !hashed(element, policies, options.read)) {
+    // The type has to be exactly this. Anything else is a script, and needs a hash.
+    if (element.tagName === 'script' && attribute(element, 'type') === dataType) {
+      const wrong = dataProblem(element);
+      if (wrong) {
+        say(
+          `This data block ${wrong}.`,
+          `A data block is <script type="${dataType}"> with JSON inside and no src. Write a < in the JSON as \\u003c.`,
+        );
+      }
+    } else if (element.tagName === 'script' && !hashed(element, policies, options.read)) {
       say(
         `This script is not in the page's Content Security Policy, so a browser would refuse to run it.`,
         'Write it as a plain <script> in an Astro component, with no attributes, so Astro bundles it and adds its hash. ' +
@@ -202,16 +228,54 @@ export interface BuiltResult {
   /** How many built pages were read. */
   pages: number;
   problems: HtmlProblem[];
+  /** The addresses of the built pages on the legacy list, which were not read. */
+  legacy: string[];
+}
+
+export interface BuiltOptions {
+  embeds: readonly string[];
+  /** The site's base path, so a script at `/docs/_astro/x.js` is found in the output folder. */
+  base?: string;
+  /** The built files of the pages on the legacy list, from the output folder, with forward slashes. */
+  legacy?: ReadonlySet<string>;
+}
+
+/**
+ * A page without the Content Security Policy the build wrote into it, for a
+ * page on the legacy list. `ours` says whether a policy is the build's: a
+ * policy the page wrote itself stays.
+ */
+export function withoutPolicy(html: string, ours: (policy: string) => boolean): string {
+  const metas = [...elements(parse(html, { sourceCodeLocationInfo: true }))].filter(
+    (element) =>
+      element.tagName === 'meta' &&
+      attribute(element, 'http-equiv')?.toLowerCase() === 'content-security-policy' &&
+      ours(attribute(element, 'content') ?? '') &&
+      element.sourceCodeLocation,
+  );
+  // From the end, so the places of the earlier ones don't move.
+  return metas.reduceRight((page, meta) => {
+    const { startOffset, endOffset } = meta.sourceCodeLocation ?? { startOffset: 0, endOffset: 0 };
+    return page.slice(0, startOffset) + page.slice(endOffset);
+  }, html);
 }
 
 /** `about/index.html` is the page at `/about/`. */
 const address = (file: string): string => `/${file.replace(/(^|\/)index\.html$/, '$1')}`;
 
-/**
- * Checks every HTML file in a built site. `base` is the site's base path, so
- * a script at `/docs/_astro/x.js` is found in the output folder.
- */
-export function checkBuilt(dir: string, options: { embeds: readonly string[]; base?: string }): BuiltResult {
+/** Every HTML file in a built site, from the output folder, with forward slashes, in the order of their addresses. */
+export function builtPages(dir: string): string[] {
+  return (
+    readdirSync(dir, { recursive: true, encoding: 'utf8' })
+      .filter((file) => file.endsWith('.html'))
+      .map((file) => file.split(path.sep).join('/'))
+      // By address, so the home page comes first.
+      .sort((a, b) => (address(a) < address(b) ? -1 : 1))
+  );
+}
+
+/** Checks every HTML file in a built site, except the pages on the legacy list. */
+export function checkBuilt(dir: string, options: BuiltOptions): BuiltResult {
   const base = (options.base ?? '/').replace(/\/?$/, '/');
   const read = (src: string): Uint8Array | undefined => {
     // Only a file of this site can be hashed: /_astro/x.js, not https://... and not //host/x.js.
@@ -221,11 +285,8 @@ export function checkBuilt(dir: string, options: { embeds: readonly string[]; ba
     return readFileSync(file);
   };
 
-  const files = readdirSync(dir, { recursive: true, encoding: 'utf8' })
-    .filter((file) => file.endsWith('.html'))
-    .map((file) => file.split(path.sep).join('/'))
-    // By address, so the home page comes first.
-    .sort((a, b) => (address(a) < address(b) ? -1 : 1));
+  const all = builtPages(dir);
+  const files = all.filter((file) => !options.legacy?.has(file));
   return {
     pages: files.length,
     problems: files.flatMap((file) =>
@@ -234,16 +295,22 @@ export function checkBuilt(dir: string, options: { embeds: readonly string[]; ba
         ...problem,
       })),
     ),
+    legacy: all.filter((file) => options.legacy?.has(file)).map(address),
   };
 }
 
 const count = (n: number, word: string): string => `${n} ${word}${n === 1 ? '' : 's'}`;
 
+/** The pages the legacy list keeps out of the rules, named every time. */
+export const legacyNote = (legacy: readonly string[]): string =>
+  `${count(legacy.length, 'built page')} on the legacy list ${legacy.length === 1 ? 'was' : 'were'} not checked ` +
+  `and ${legacy.length === 1 ? 'has' : 'have'} no Content Security Policy: ${legacy.join(', ')}`;
+
 /**
  * The result as text. A layout puts the same element on every page, so one
  * problem is printed once, with the pages it is on.
  */
-export function reportBuilt({ pages, problems }: BuiltResult): string {
+export function reportBuilt({ pages, problems, legacy }: BuiltResult): string {
   const groups = new Map<string, HtmlProblem[]>();
   for (const problem of problems) {
     const key = `${problem.element}\n${problem.message}`;
@@ -269,5 +336,6 @@ export function reportBuilt({ pages, problems }: BuiltResult): string {
       ? `${count(groups.size, 'error')} in ${count(withProblems, 'built page')}. ${count(pages, 'built page')} checked.`
       : `No problems in ${count(pages, 'built page')}.`,
   );
+  if (legacy.length > 0) lines.push(legacyNote(legacy));
   return `${lines.join('\n')}\n`;
 }

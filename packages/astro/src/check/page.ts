@@ -24,6 +24,23 @@ export interface Problem {
 
 type Found = Omit<Problem, 'file'>;
 
+/** A file a page names, such as `./photo.jpg`: where that is from the site's root, and whether it is there. */
+export type FindFile = (src: string) => { path: string; exists: boolean };
+
+/** True for a file next to the page. A site path (/logo.png) and an address (https://...) are not. */
+const isLocal = (src: string): boolean => !/^(?:[a-z][a-z0-9+.-]*:|\/)/i.test(src);
+
+/** The files each type of media loads, as Astro's pipeline takes them. */
+const mediaFiles: Record<string, readonly string[]> = {
+  image: ['png', 'jpg', 'jpeg', 'webp', 'avif', 'gif', 'svg'],
+  video: ['mp4', 'webm'],
+  audio: ['mp3', 'm4a', 'ogg', 'wav'],
+};
+const typeOfFile = (src: string): string | undefined => {
+  const extension = /\.([a-z0-9]+)$/i.exec(src)?.[1]?.toLowerCase() ?? '';
+  return Object.keys(mediaFiles).find((type) => mediaFiles[type]?.includes(extension));
+};
+
 const tagNames = Object.keys(registry);
 const list = (names: readonly string[]): string => names.join(', ');
 const reference = 'See the block reference for an example.';
@@ -212,13 +229,28 @@ function embedHint(src: string, embeds: readonly string[]): string | undefined {
 
 /**
  * Finds every problem in one page. `file` is only the label in the result.
- * `settings` are the site's, from its Astro config.
+ * `settings` are the site's, from its Astro config. `find` looks for a file
+ * the page names. Without it, the files a page names aren't looked for.
  */
-export function checkPage(source: string, file: string, settings: Settings = settingsFrom()): Problem[] {
+export function checkPage(
+  source: string,
+  file: string,
+  settings: Settings = settingsFrom(),
+  find?: FindFile,
+): Problem[] {
   const lines = source.split('\n');
   const found: Found[] = [];
   const error = (line: number, message: string, fix: string): void => {
     found.push({ level: 'error', line, message, fix });
+  };
+
+  /** A file next to the page that isn't there. The build would stop at the first one. */
+  const missing = (line: number, what: string, src: string): boolean => {
+    if (!find || !isLocal(src)) return false;
+    const { path: at, exists } = find(src);
+    if (exists) return false;
+    error(line, `${what} names '${src}', and there is no file at ${at}.`, 'Put the file there, next to the page, or fix the name.');
+    return true;
   };
 
   const document = Markdoc.parse(source);
@@ -288,6 +320,8 @@ export function checkPage(source: string, file: string, settings: Settings = set
           error(1, `Front matter needs '${key}'.`, `Add a line between the --- lines, like this: ${field.example}`);
         }
       }
+      const image = (data as { image?: unknown } | null)?.image;
+      if (typeof image === 'string') missing(keyLine('image'), `Front matter field 'image'`, image);
     }
   }
 
@@ -370,6 +404,34 @@ export function checkPage(source: string, file: string, settings: Settings = set
             'Use an address on one of those hosts. To allow another host, the site owner adds it to the embed list ' +
               `in astro.config.mjs: carapace({ embeds: ['...'] }).`,
         );
+      }
+      // A media file next to the page: it has to be there, and be a file its type loads.
+      if (tag === 'media' && type !== 'embed' && typeof src === 'string' && isSafeUrl(src) && isLocal(src)) {
+        const kind = typeof type === 'string' && mediaFiles[type] ? type : 'image';
+        const actual = typeOfFile(src);
+        if (!missing(lineOf(node), `'media'`, src) && find && actual !== kind) {
+          error(
+            lineOf(node),
+            `'media' with type="${kind}" loads a ${list(mediaFiles[kind] ?? []).replace(/, ([^,]+)$/, ' or $1')} file. Got '${src}'.`,
+            actual ? `Set type="${actual}", or name ${kind === 'image' ? 'an image' : `a ${kind}`} file.` : `Name ${kind === 'image' ? 'an image' : `a ${kind}`} file.`,
+          );
+        }
+      }
+      // A form the site's config doesn't have.
+      const { name } = node.attributes;
+      if (tag === 'form' && typeof name === 'string' && !Object.hasOwn(settings.forms, name)) {
+        const names = Object.keys(settings.forms);
+        const add = `the site owner sets it in astro.config.mjs: carapace({ forms: { '${name}': { endpoint: 'https://...' } } }).`;
+        error(
+          lineOf(node),
+          `The site has no form named '${name}'.` + (names.length ? ` Its forms are: ${list(names)}.` : ''),
+          names.length
+            ? `${didYouMean(name, names)}Use one of those names. To add a form, ${add}`
+            : `The site has no forms yet. To add one, ${add}`,
+        );
+      }
+      if (node.type === 'image' && typeof node.attributes.src === 'string') {
+        missing(lineWith(node, '!['), 'The image', node.attributes.src);
       }
       if (node.type === 'image' && !isText(node.attributes.alt)) {
         error(

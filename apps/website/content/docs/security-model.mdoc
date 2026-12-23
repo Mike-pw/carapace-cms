@@ -22,7 +22,7 @@ The block registry is the whole grammar of content. A tag, attribute or value th
 There is no raw HTML in content at all. The allow-list is enforced twice.
 
 1. **When a page is read**, by the Markdoc schema generated from the registry.
-1. **On the built HTML**, by a check that reads every page in the output. It always rejects `style` elements, `on*` attributes such as `onclick`, inline `style` attributes, and `javascript:` and `data:` addresses. It rejects every `script` except the ones the build bundled itself, which it knows by their hash in the page's policy.
+1. **On the built HTML**, by a check that reads every page in the output. It always rejects `style` elements, `on*` attributes such as `onclick`, inline `style` attributes, and `javascript:` and `data:` addresses. It rejects every `script` except the ones the build bundled itself, which it knows by their hash in the page's policy. One more thing with a script tag passes, a JSON-LD data block (`<script type="application/ld+json">`). A browser reads it and never runs it, and the check makes sure it holds JSON and nothing else.
 
 The second check is there for what content can't do but a layout or a component can. If one adds an `onclick`, the build fails and names the page and the element.
 
@@ -32,7 +32,7 @@ The second check is there for what content can't do but a layout or a component 
   also on: /about/
 ```
 
-Both checks run on every build. The build also runs `carapace check` first, so it refuses everything the command refuses and prints the same report.
+Both checks run on every build, and `carapace check` runs both too. It checks the content, then builds the site in a temporary folder and checks the built pages. The dev server skips the second check, because a dev page holds Vite's own scripts and styles. So dev shows the page, and check proves it.
 
 ## The url rule
 
@@ -71,7 +71,7 @@ Send us a message and we'll reply within a day.
 {% /form %}
 ```
 
-Because content never holds the address, an agent can't send your form somewhere new by editing a page. A form whose name has no endpoint stops the build, with a message saying where to set it. Carapace doesn't include a form backend. You point the form at a service you choose.
+Because content never holds the address, an agent can't send your form somewhere new by editing a page. A form whose name isn't in the config fails `carapace check` and the build, with its line and the names the site does have. Carapace doesn't include a form backend. You point the form at a service you choose.
 
 ## Strict CSP
 
