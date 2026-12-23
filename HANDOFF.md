@@ -23,7 +23,7 @@ Carapace is an AI-native CMS: no server, no database, no admin. Content is Markd
 - **Reuse, don't rebuild:** official Astro integrations and proven libraries first (see the spec's table).
 - **Agent tooling:** Chrome DevTools MCP and Astro Docs MCP preconfigured; Playwright powers `carapace inspect --browsers all` only (for Firefox and WebKit), not as an MCP server.
 - **Images** live in the repo by default, optimised by Astro, with a size limit; image adapters (Cloudinary, R2, Cloudflare Images) are add-ons. Alt text is required at build and written by agents, never generated during the build.
-- **Naming:** project "Carapace", tagline "the AI-native CMS. No server. No database. No admin." Front door: the Get started page and the `carapace-starter` template repo. There is no Carapace installer (decided 2026-12-22); the optional terminal path is Astro’s own `npm create astro -- --template`. Packages under the `@carapace-cms` scope: `@carapace-cms/astro` (integration, with the `astro-integration` keyword), `@carapace-cms/recommended`, `@carapace-cms/skills`, `@carapace-cms/inspect`.
+- **Naming:** project "Carapace", tagline "the AI-native CMS. No server. No database. No admin." Front door: the Get started page and the `carapace-starter` template repo. Two front doors (decided 2026-12-23, replacing “no installer”): the browser path on the Get started page, and `npm create carapace` in v0.2, which uses the person’s `gh` sign-in and never its own OAuth app. Until then the terminal path is Astro’s own `npm create astro -- --template`. Packages under the `@carapace-cms` scope: `@carapace-cms/astro` (integration, with the `astro-integration` keyword), `@carapace-cms/recommended`, `@carapace-cms/skills`, `@carapace-cms/inspect`.
 - **TypeScript**, compiled before publish.
 - **Existing Astro sites adopt gradually:** content rules apply only in Carapace's `content/` folder; site-wide checks start in warn mode.
 - **One monorepo** (pnpm workspaces): `packages/` plus the website at `apps/website`, which uses them directly. Plus a CI job that packs the packages and builds a fresh starter from them.
@@ -31,7 +31,7 @@ Carapace is an AI-native CMS: no server, no database, no admin. Content is Markd
 - **v1 kept** as tag `v1` and branch `v1.x` (done 2026-12-22); `main` starts fresh with one ordinary commit, no force push.
 - **Audience: non-technical people who build a site from scratch and keep changing it**, with no developer in the loop. Performance, accessibility, security and CSP come along for the ride. Comparisons are honest about who should choose something else.
 - **Getting started runs in the browser, nothing installed:** the Get started page (install Claude in Chrome, then one button that opens Claude with a short prompt), Claude walks the person through Cloudflare's Deploy form (creates their repo and hosting from the public `carapace-starter`), then the new site's **Build it with Claude** link (`claude.ai/code?prompt=…&repositories=owner/repo`). People sign in to their own accounts; agents never hold credentials. Run end to end on 2026-12-22.
-- **Building and changing happen through an agent**, Claude on the web first: skills committed in `.claude/skills/`, `CLAUDE.md` imports `AGENTS.md`, a `SessionStart` hook runs `npm install`, branch protection on `main` is required, and an independent agent in GitHub Actions checks every PR's preview with Chrome DevTools MCP.
+- **Building and changing happen through an agent**, Claude on the web first: skills committed in `.claude/skills/`, `CLAUDE.md` imports `AGENTS.md`, a `SessionStart` hook runs `npm install`, branch protection on `main` is required (the person turns it on: Claude in Chrome, `npx carapace harden` or the manual import; Claude on the web can’t, because its GitHub app has Administration as read only), and an independent agent in GitHub Actions checks every PR's preview with Chrome DevTools MCP.
 - **Hosts are options:** Cloudflare Workers with static assets by default (not Pages: the Deploy button only supports Workers; previews, real headers), GitHub Pages as the no-extra-account option (public repos only on the free plan).
 - **Separate from Performant.** This is Mike's personal project: personal repo, no links to Performant or its repos.
 
@@ -114,7 +114,7 @@ Done when: tests show format is idempotent on every fixture, `check` flags an un
 Run `carapace check` in CI on `apps/website`. Update `README.md`, `packages/astro/README.md`, this file's "Where things stand" and the spec's roadmap row. List everything that turned out different from the spec.
 Done when: Mike has a pull request that says what v0.1 does, with the command output to prove it.
 
-**After v0.1** (don't start without Mike): v0.2 is the recommended preset, the real starter built on the packages, guardrail files and `carapace upgrade`. v0.3 is the generated agent files, the skills library and `inspect`. The spec's roadmap has the detail.
+**After v0.1** (don't start without Mike): v0.2 is the recommended preset, the real starter built on the packages, guardrail files, branch protection (the ruleset file, `carapace harden`, the `check` warning, `npm create carapace`) and `carapace upgrade`. v0.3 is the generated agent files, the skills library and `inspect`. The spec's roadmap has the detail.
 
 ## Known traps
 
@@ -150,8 +150,12 @@ Done when: Mike has a pull request that says what v0.1 does, with the command ou
 - **`astro/zod` types can't be named across files.** A function that returns a zod object from another module fails declaration emit (TS2742). `frontmatter.ts` returns the plain fields, and each caller wraps them in `z.strictObject`.
 - **CSP:** the starter sets `build.inlineStylesheets: 'never'` so no inline `<style>` is produced. A policy in a `<meta>` tag and one in a header both apply, and a resource must pass both.
 - **Cloudflare previews** need `"previews": {}` in `wrangler.jsonc`.
+- **Nothing in a repo can turn on branch protection.** Not a file, not a template copy, not a workflow’s token, not Claude’s GitHub app. Only something acting as the person can. The spec’s “Guardrails as policy” has the two layers and the three ways to do it.
+- **`create-carapace` on npm is v1’s installer** (0.1.0). `npm create carapace` runs it today.
 - **`npm create astro`** can write its own AGENTS.md over a template's.
 - **Claude can't push to a repo** until its GitHub App is approved for that repo, even a public one.
+- **Markdoc runs tags inside code fences.** A fence that shows a tag as an example renders the block inside the `<pre>`, quietly. Write ```` ```markdoc {% process=false %} ````. Found building the website's docs, where a `form` example failed the build and 9 other fences rendered live blocks. `check` should flag a fence that holds a tag without it (proposed for step 5). Tags inside inline code are left alone.
+- **A fresh workers.dev deploy can 404 for about 20 seconds** on some paths while it spreads. Wait before calling it broken.
 
 ## Waiting on Mike
 
@@ -159,9 +163,9 @@ These don't block v0.1.
 
 1. A fresh run of carapace-cms.com/get-started/ with tonight's changes, including whether the button fills in the prompt.
 2. Deleting the test repos `carapace-test` and `carapace-test-claude` (needs `gh auth refresh -h github.com -s delete_repo`) and their Cloudflare sites.
-3. Whether to build a short v2 landing page in `apps/website` now, on a preview address.
-4. The draft blog post in pull request #1.
-5. Open design questions: who turns on branch protection for a new site, and whether to split an engine-independent `@carapace-cms/core` out of `@carapace-cms/astro` (default: no, one package until there is a second engine).
+3. A read of the v2 site draft (branch `website-v2-draft`, pull request #6), live at https://carapace-v2-preview.mknoel88.workers.dev. It has the home page, Get started, 9 docs pages, 9 blog posts, 5 comparisons, About and Pricing, all from `content/` through Carapace.
+4. The draft blog post in pull request #1. A tidied copy is in the website draft as `content/blog/how-carapace-is-built.mdoc`.
+5. One open design question: whether to split an engine-independent `@carapace-cms/core` out of `@carapace-cms/astro` (default: no, one package until there is a second engine).
 6. Removing the old `carapace` MCP server from his Claude settings once v1's server is retired.
 
 ## How Mike works

@@ -1,0 +1,101 @@
+---
+title: Security model
+description: Why content in Carapace can't run code, how the allow-list is enforced, and what the browser and your repository enforce on top.
+---
+
+# Security model
+
+Agents make mistakes, and a page can carry a prompt injection. Carapace is built so that the worst an agent can do by editing content is write the wrong words. It can never add code. This page says what holds that line, and which parts are built today.
+
+## Content declares, modules execute, the browser enforces
+
+Three layers, each with one job.
+
+1. **Content declares.** A page says what it wants, using approved blocks with approved values. It never holds code.
+1. **Modules execute.** All HTML and JavaScript lives in block components and behaviours, in protected folders that a person reviews.
+1. **The browser enforces.** A strict Content Security Policy refuses any script the site didn't ship.
+
+## The registry and the allow-list
+
+The block registry is the whole grammar of content. A tag, attribute or value that isn't in it fails, with the file and what to change. Markdoc itself can't run code, and Carapace switches off the parts of Markdoc that would put logic in content (`if`, variables, functions, `partial`).
+
+There is no raw HTML in content at all. The allow-list is enforced twice.
+
+1. **When a page is read**, by the Markdoc schema generated from the registry.
+1. **On the built HTML**, by a check that reads every page in the output. It always rejects `script` and `style` elements, `on*` attributes such as `onclick`, inline `style` attributes, and `javascript:` and `data:` addresses.
+
+{% callout type="note" %}
+Planned for v0.1. The schema check runs at build today. The check on the built HTML is step 6, and `carapace check`, which reports every problem at once, is step 5.
+{% /callout %}
+
+## The url rule
+
+Any attribute that holds an address, such as a card's `href` or a media `src`, takes only these.
+
+- A site path, such as `/about/`
+- A relative path, such as `./photo.png`
+- An `http://` or `https://` address
+
+Everything else is refused, `javascript:` and `data:` included. The rule is an allow-list, not a block-list, so tricks like mixed case or a tab inside the word don't get through. It is checked when the page is validated and again when it renders.
+
+## Embeds
+
+An embed is the only way another site's content appears on a page, and it always sits in a sandboxed iframe.
+
+- **An exact list of hosts.** By default `www.youtube-nocookie.com` (YouTube's privacy-enhanced player) and `player.vimeo.com`. An entry never covers its subdomains, so `youtube-nocookie.com` is a different host from `www.youtube-nocookie.com`. Embeds must use https.
+- **Fixed attributes, never set by authors.** Every embed gets the same sandbox (`allow-scripts allow-same-origin allow-presentation allow-popups`), the same `allow` list (`fullscreen; picture-in-picture; encrypted-media`), `referrerpolicy="strict-origin-when-cross-origin"` and lazy loading.
+
+Players need scripts to play, and `allow-popups` lets the "watch on YouTube" link open. Allowing scripts together with same-origin access is safe only because the frame is always on another site, and the host list makes sure it is.
+
+Today `media` refuses any other embed host at build.
+
+{% callout type="note" %}
+Planned for v0.1. Setting your own embed list in config, and a check that rejects any iframe without a sandbox, a title and lazy loading, or from a host not on the list.
+{% /callout %}
+
+## Forms
+
+A form's address lives in the site config, never in content. The config names each form and its endpoint, and the `form` block picks one by name.
+
+```markdoc {% process=false %}
+{% form name="contact" type="contact" %}
+Send us a message and we'll reply within a day.
+{% /form %}
+```
+
+Because content never holds the address, an agent can't send your form somewhere new by editing a page. A form whose name has no endpoint stops the build, with a message saying where to set it. Carapace doesn't include a form backend. You point the form at a service you choose.
+
+## Strict CSP
+
+The Content Security Policy tells the browser which scripts it may run. Carapace uses a strict, hash-based policy, so the browser runs only the scripts the build produced. It refuses plugins with `object-src 'none'`, stops a page changing its base address with `base-uri 'none'`, and allows frames only from the embed list.
+
+{% callout type="note" %}
+Planned for v0.1. A minimal CSP is step 6, written as a `meta` tag in each page. Sending it as a real header through the host adapter, with Trusted Types and violation reports, comes later.
+{% /callout %}
+
+## Behaviours and protected folders
+
+Some blocks need JavaScript, such as tabs or a carousel. That code is a behaviour, a web component in a reviewed module. Content can use a behaviour's tag with allowed values, nothing more. A behaviour writes text with `textContent`, never `innerHTML`, makes no network calls its manifest doesn't declare, and ships only to the pages that use it.
+
+The rules themselves are protected. `content/` is open to agents and authors. The config, `plugins/`, `behaviours/` and `tokens.json` are protected with CODEOWNERS, so a change there can be proposed but needs a person's review to merge. Checks run with the main branch's config, so a change that switches a check off is still judged by the old rules. Switching off a preset plugin is allowed, but every check run says so out loud.
+
+These rules rest on two layers.
+
+1. **The build gate.** Your host's build runs the same checks, so a change that breaks the rules fails the deploy and the live site stays on the last good version. This needs no setup.
+1. **Branch protection on `main`.** A GitHub ruleset requires a pull request and a passing check, and refuses a force push. This is what stops a push straight to `main`, and a change that loosens a rule in the same commit.
+
+You turn the second layer on yourself, because nothing in a repository can. The starter ships the ruleset as a file. Claude in Chrome can import it for you while you watch, `npx carapace harden` applies it with your own `gh` sign-in, or you can import it by hand on your repository's Rules page. Until it is on, `check` warns with the link.
+
+Claude on the web can't change your repository's rules. Its GitHub app can read those settings and can't write them. So the agent that edits your content can't remove its own guardrails. A tool that acts as you, such as Claude in Chrome, has your rights, which is why it asks first.
+
+{% callout type="note" %}
+Planned for v0.2. The guardrail files (CODEOWNERS, the CI workflow, the ruleset file), `carapace harden`, the warning in `check`, and checks that run from the main branch. Behaviours come after v0.1.
+{% /callout %}
+
+## Agents never hold your credentials
+
+You sign in to your own accounts, in your own browser. An agent's sandbox has no logins, so anything that signs in or deploys is your click. Carapace has no app of its own asking for access to your GitHub. The only apps you approve are Cloudflare's, to deploy, and Claude's, to save its work to your repository.
+
+## Every mistake can be undone
+
+Content lives in git, so nothing is ever really gone. Every version of every page is in the history, and a bad change is undone with an ordinary revert, reviewed like any other change.

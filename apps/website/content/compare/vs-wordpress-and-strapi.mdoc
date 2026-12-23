@@ -1,0 +1,44 @@
+---
+title: Carapace vs WordPress and Strapi
+description: WordPress and Strapi put a database and an admin server between you and your content. Carapace has neither. When each is the right choice.
+date: 2026-12-23
+---
+
+# Carapace vs WordPress and Strapi
+
+WordPress and Strapi both put a real database and a real admin server between you and your content. That's the traditional shape of a CMS, and it's the right shape for a lot of sites. Carapace makes a different bet. For a site that's mostly pages, you don't need either one.
+
+{% callout type="note" %}
+Carapace v2 is in development. This page describes how it is designed to work. The [about page](/about/) says what is built today.
+{% /callout %}
+
+## The difference
+
+- **Where content lives.** WordPress and Strapi keep it in a database. Carapace keeps it as Markdoc files in your own git repository.
+- **How you edit.** WordPress and Strapi give you an admin screen to log into. Carapace has none. You ask an agent, check a preview link and click Merge on GitHub.
+- **What runs.** WordPress and Strapi need a server process and a database kept up, patched and backed up. Carapace builds plain HTML, and a CDN serves it. Nothing runs when a page loads.
+- **What content may contain.** WordPress content and plugins can carry scripts. Carapace content can only use the blocks in its registry, and a script, an inline style or an unknown tag fails the check.
+- **Undo.** In a database CMS, a bad edit can mean a restore from backup. In Carapace it's `git revert`, and every version of every page is in the history.
+- **Leaving.** Carapace content is files you already have. No export step.
+
+That means no database credentials to secure, no admin login to attack and no CMS server to keep alive.
+
+## What Carapace doesn't do
+
+This is on purpose, not a gap on the roadmap.
+
+- No database and no queries at request time.
+- No logins, accounts, members, gated content or shop.
+- No admin screen. If you want to click and type, Carapace isn't for you.
+- No content API for another app to read.
+
+## Choose WordPress or Strapi if
+
+- You need relational or transactional data, like inventory, user accounts or content with many-to-many relationships.
+- You need e-commerce, memberships or logins.
+- A mobile app or a separate frontend needs to read your content through a REST or GraphQL API. Strapi does that well, and Carapace has no API by design.
+- You rely on a large plugin ecosystem, or on people who want to edit in an admin screen.
+
+## Choose Carapace if
+
+You want a site an agent builds and keeps changing for you, with nothing to log into, nothing to patch, and every change checked and previewed before it goes live. Start with [how it works](/docs/how-it-works/).
