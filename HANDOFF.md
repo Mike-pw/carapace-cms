@@ -38,7 +38,9 @@ Carapace is an AI-native CMS: no server, no database, no admin. Content is Markd
 - AstroDeck study is in `docs/research/astrodeck.md`. It moved the spec to Astro 7 and the allow-list's HTML check from a rehype plugin to a check over the built HTML.
 - Images next to `.mdoc` files in a root `content/` folder are optimised in `build` and `dev` (front matter and inline), checked 2026-12-22, so `content/` stays at the root. Details in `docs/research/content-images.md`.
 - Positioning was updated after the AstroDeck study: lead with content that can't contain code, upgrades that fix your content, and rules a change can't rewrite. Every marketing claim needs a check or a published measurement behind it (spec, Competition).
-- The live carapace-cms.com still builds from the separate `carapace` repo on v1. Don't touch it.
+- The getting-started flow was run end to end on 2026-12-22 (spec, Getting started): install Claude in Chrome, click one button that opens Claude with a short prompt, Claude walks the person through Cloudflare's deploy form, then the new site's **Build it with Claude** button opens Claude Code on the web with the repo selected. The test starter is `github.com/Mike-pw/carapace-starter` (v1 starter kept as tag `v1` and branch `v1.x`). Test sites `carapace-test` and `carapace-test-claude` exist on Mike's personal Cloudflare account and GitHub and can be deleted. The spec lists what is still untested.
+- The live carapace-cms.com still builds from the separate `carapace` repo on v1. Don't change its existing pages. One page was added at Mike's request: `/get-started/` (`public/get-started/index.html`), an unlinked, noindex preview of the setup flow.
+- Carapace is separate from Performant. Never use the Performant Cloudflare token or account for it.
 
 ## First tasks (v0.1)
 

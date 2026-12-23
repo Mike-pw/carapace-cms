@@ -355,7 +355,7 @@ What the starter writes so this works:
 
 Also true there: Chrome is installed in the sandbox, so `inspect` and Chrome DevTools MCP can run headless, and Claude can open the host’s preview deployment itself and post the links for the person to try. The sandbox’s network is limited by default, so the host’s preview domain (for example `*.pages.dev`) has to be in the environment’s allowed domains; the installer’s closing steps say so. `.claude/settings.json` allow rules don’t apply in Anthropic-hosted sessions; hooks and deny rules do.
 
-What it asks of the person: a Claude plan that includes Claude Code (Pro or above) and a GitHub account. That goes in the honest trade-offs.
+What it asks of the person: a Claude plan that includes Claude Code (Pro or above), a GitHub account, and Claude’s GitHub App approved for the site’s repository. Claude can read a public repo without the app but can’t push (seen 2026-12-22), so the `build-site` skill checks it can push before it builds anything. That goes in the honest trade-offs.
 
 **An independent check on every PR** (GitHub Actions). The agent that made a change shouldn’t be the only one grading it. A workflow in the starter runs a separate agent session in an Actions VM: it opens the preview with Chrome DevTools MCP, clicks through the changed pages and any flows (navigation, forms), watches console and network requests (flagging any unexpected domain), runs `inspect`, and posts a plain-words summary with screenshots on the PR. The full logs stay in the Actions run for anyone who wants them. It needs one API key as a repo secret, which the installer explains. Without the key, the deterministic part (`check` and `inspect` against the preview) still runs.
 
@@ -417,21 +417,59 @@ What it asks of the person: a Claude plan that includes Claude Code (Pro or abov
 
 **People sign in to their own accounts in their own browser; agents never hold anyone’s credentials.** An agent’s sandbox has no logins, limited network and no way to receive a sign-in callback, so anything that signs in or deploys is the person’s click, and everything else (writing files, installing packages, building, checking, pushing a branch) is the agent’s work.
 
-**The browser path (the main one)**
+**The browser path (the main one)**, run end to end on 2026-12-22 with Claude in Chrome guiding it.
 
 | Step | The person does | What happens |
 | --- | --- | --- |
-| 1. carapace-cms.com, Get started | Types one sentence about their site, clicks **Deploy to Cloudflare** | The page keeps the sentence for step 3 |
-| 2. Cloudflare’s deploy page | Signs in or up, connects GitHub (Cloudflare’s own app), names the site, clicks Deploy | Cloudflare copies the public `carapace-starter` repo into their GitHub account, sets up builds, and puts the site online at a `workers.dev` address |
-| 3. Their new site | Clicks **Build it with Claude** on the placeholder page | Opens `claude.ai/code?prompt=…&repositories=owner/repo`: Claude Code on the web with the starter prompt and their repo pre-selected (documented by Anthropic under “Pre-fill sessions”). The starter reads its own repo name from git at build time |
-| 4. Claude Code on the web | Gives Claude’s GitHub App access to the repo if asked, finishes the sentence, presses Enter, answers up to 5 questions | The `build-site` skill builds the pages, runs the checks, pushes a branch |
-| 5. Preview and publish | Clicks **Create PR**, opens the preview link, asks for changes in plain words, clicks **Merge** on GitHub | Cloudflare rebuilds; the site is live |
+| 1. carapace-cms.com, Get started | Installs the Claude in Chrome extension from Anthropic’s page | Claude can now open tabs and walk them through forms in their own browser, where they are signed in |
+| 2. Same page | Clicks **Set up my site with Claude** | Opens a new Claude chat with a short prompt already written. The prompt carries the Deploy to Cloudflare link for the starter |
+| 3. Cloudflare’s deploy form, opened by Claude in a new tab | Signs in or up, connects GitHub (Cloudflare’s own app), types a name, says yes to Deploy | Claude explains each field, asks one thing at a time and asks before clicking Deploy. Cloudflare copies the public `carapace-starter` repo into their GitHub account, sets up builds and puts the site online at a `workers.dev` address |
+| 4. GitHub | Approves Claude’s GitHub App for the new repository | Claude tells them the site’s address, then walks them through the approval. Without it Claude can read a public repo but can’t push to it |
+| 5. Their new site | Clicks **Build it with Claude** on the placeholder page (or Claude clicks it) | Opens `claude.ai/code?prompt=…&repositories=owner/repo`: Claude Code on the web with the starter prompt and their repo pre-selected (documented by Anthropic under “Pre-fill sessions”). The starter reads its own repo name from git at build time |
+| 6. Claude Code on the web | Finishes the sentence, presses Enter, answers the questions one at a time | The `build-site` skill first checks it can push, then asks, builds the pages, runs the checks and pushes a branch |
+| 7. Preview and publish | Clicks **Create PR**, opens the preview link, asks for changes in plain words, clicks **Merge** on GitHub | Cloudflare rebuilds; the site is live |
 
-Links pre-fill but never start a session; the person presses Enter. The link must open Claude Code on the web, not regular Claude chat, whose sandbox can’t push to a repo. Other apps get “copy the prompt” (ChatGPT’s `?q=` and Cursor’s `cursor.com/link/prompt?text=` pre-fill a prompt but not a repo; no link format was found for Codex cloud).
+**The setup prompt** is short, numbered and has the link on its own line, so anyone can see it does nothing dangerous. The Get started page shows the same text the button sends.
 
-**Defaults are detected; the person only picks preferences.** Every form on the way works if they change nothing but the site’s name: commands and settings come from the starter’s files, and no choice they can make breaks the site. Public or private repo and which API token to use are their call. Seen on Cloudflare’s deploy form (2026-12-22): the project name pre-fills from `wrangler.jsonc` (the starter uses `my-site`); build, deploy and preview commands are detected from `package.json`; the repo is public unless they tick “Create private Git repository”; preview builds are on and Cloudflare Access is off by default; the build token is created by Cloudflare automatically (an account that already has one gets it pre-selected), and it is account-wide, which the docs say plainly. The button’s link can’t pre-fill values, so the Get started page says: “Change the name if you like, click Deploy, ignore the rest.” Still to confirm with a brand-new Cloudflare account: the sign-up and connect-GitHub screens, and that the token defaults to “create new”.
+```
+Help me set up a new website with Carapace.
 
-**Being tested with a minimal starter** (`github.com/Mike-pw/carapace-starter`, 2026-12-22). The click-through answers: is the new repo public or private; does the git remote exist in Cloudflare’s build so the repo name resolves; do branches get preview links by default and are they posted on PRs; are `public/_headers` applied (the CSP needs them); does Claude’s pre-filled link work on mobile; who turns on branch protection in this path.
+1. Open this page in a new tab:
+https://deploy.workers.cloudflare.com/?url=https://github.com/Mike-pw/carapace-starter
+
+2. Walk me through it one question at a time. I'll sign in and pick the name myself.
+
+3. Ask me before you click Deploy.
+
+4. When my site is live, tell me its address. Then help me let Claude edit my new repository on GitHub.
+
+5. Open the "Build it with Claude" button on my site.
+```
+
+Why Claude guides instead of a plain Deploy button: Cloudflare’s flow ends on the build log with no obvious way back, and Claude knows when the build finishes, what the repo is called and what comes next. The plain **Deploy to Cloudflare** button stays on the page for people who’d rather do it by hand.
+
+Links pre-fill but never start a session; the person presses Enter. The setup prompt opens regular Claude chat (`claude.ai/new?q=…`, which Anthropic doesn’t document), because that is where Claude in Chrome works. The build link must open Claude Code on the web, where the repo is cloned and work can be pushed. Other apps get “copy the prompt” (ChatGPT’s `?q=` and Cursor’s `cursor.com/link/prompt?text=` pre-fill a prompt but not a repo; no link format was found for Codex cloud).
+
+**Defaults are detected; the person only picks preferences.** Every form on the way works if they change nothing but the site’s name: commands and settings come from the starter’s files, and no choice they can make breaks the site. Public or private repo and which API token to use are their call. Seen on Cloudflare’s deploy form (2026-12-22): the project name pre-fills from `wrangler.jsonc` (the starter uses `my-site`); build, deploy and preview commands are detected from `package.json`; the repo is public unless they tick “Create private Git repository”; preview builds are on and Cloudflare Access is off by default; the build token is created by Cloudflare automatically (an account that already has one gets it pre-selected), and it is account-wide, which the docs say plainly. The button’s link can’t pre-fill values, so the Get started page says: “Change the name if you like, click Deploy, ignore the rest.”
+
+**What the test runs showed** (minimal starter at `github.com/Mike-pw/carapace-starter`, two runs on 2026-12-22, the second guided by Claude in Chrome from the Get started page).
+
+- **The new repo is public** unless the person ticks “Create private Git repository”. Its one commit is by `cloudflare[bot]`, and the name in `wrangler.jsonc` is rewritten to the name they typed.
+- **The git remote exists in Cloudflare’s build**, so the placeholder page and the Claude link carry the right `owner/repo`.
+- **`public/_headers` are applied**: CSP, HSTS, `nosniff` and the referrer policy are on the live site, the 404 page returns 404, and `_headers` itself isn’t served.
+- **Claude in Chrome follows the short prompt well.** It opened the form in a new tab, didn’t pick between two Cloudflare accounts on its own, read the starter’s code and said what it found, listed the steps, and stopped before Deploy. It quotes the starter’s README to the person, so the README is onboarding copy.
+- **Claude needs its GitHub App on the new repo before it can push.** In the first guided run it built the whole page and only then found the push refused. Someone whose app covers only selected repos gets a prompt to add the new one. The access step now comes first in three places: the setup prompt, the placeholder page and the `build-site` skill.
+- **A person with more than one Cloudflare account** has to pick one first. A new user won’t see that screen.
+
+Still open:
+
+- A brand-new Cloudflare account: the sign-up and connect-GitHub screens, and that the token defaults to “create new”.
+- Whether a pull request gets a preview link from Cloudflare, and where it appears.
+- Whether the skill’s dry-run push is refused in a cloud session without write access, as it should be.
+- Whether the line breaks in the setup prompt survive the `claude.ai/new?q=` link.
+- Whether choosing “Only select repositories” for Cloudflare’s GitHub app stops it creating the new repo. Claude suggested that choice unprompted.
+- Mobile, where there is no Claude in Chrome. The plain Deploy button is the path there.
+- Who turns on branch protection in this path.
 
 **The terminal path (optional)**, for people who want to preview on their own computer: `npm create carapace@latest`, or `brew install carapace` from a Homebrew tap (which installs Node itself). Both open the same Deploy flow in the browser and then clone the new repo, so Cloudflare’s button stays the only thing that creates the repo and the hosting.
 
