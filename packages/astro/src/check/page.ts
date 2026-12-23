@@ -2,11 +2,13 @@ import Markdoc, { type Config, type Node, type ValidationError } from '@markdoc/
 import { z } from 'astro/zod';
 import { parse as parseYaml, YAMLParseError } from 'yaml';
 import { closest, isNear } from '../closest.js';
+import { isEmbed, listed } from '../embeds.js';
 import { frontmatterFields, frontmatterShape } from '../frontmatter.js';
 import { iconSetName } from '../icons.js';
 import { tagSchemas } from '../markdoc/schema.js';
 import { registry } from '../registry/index.js';
-import { urlRule } from '../url.js';
+import { settingsFrom, type Settings } from '../settings.js';
+import { isSafeUrl, urlRule } from '../url.js';
 
 /** One thing wrong with a page. The shape every check returns (SPEC.md, "Plugin interface"). */
 export interface Problem {
@@ -191,8 +193,28 @@ function explain(error: ValidationError, node: Node): Pick<Found, 'message' | 'f
 
 const isText = (value: unknown): value is string => typeof value === 'string' && value.trim() !== '';
 
-/** Finds every problem in one page. `file` is only the label in the result. */
-export function checkPage(source: string, file: string): Problem[] {
+/** The embed address to use in place of a watch page's, for the hosts people paste most. */
+function embedHint(src: string, embeds: readonly string[]): string | undefined {
+  let host = '';
+  try {
+    host = new URL(src).host;
+  } catch {
+    return undefined;
+  }
+  if (/^(www\.|m\.)?youtube\.com$|^youtu\.be$/.test(host) && embeds.includes('www.youtube-nocookie.com')) {
+    return `Use YouTube's embed address: https://www.youtube-nocookie.com/embed/ and then the video's id.`;
+  }
+  if (/^(www\.)?vimeo\.com$/.test(host) && embeds.includes('player.vimeo.com')) {
+    return `Use Vimeo's embed address: https://player.vimeo.com/video/ and then the video's id.`;
+  }
+  return undefined;
+}
+
+/**
+ * Finds every problem in one page. `file` is only the label in the result.
+ * `settings` are the site's, from its Astro config.
+ */
+export function checkPage(source: string, file: string, settings: Settings = settingsFrom()): Problem[] {
   const lines = source.split('\n');
   const found: Found[] = [];
   const error = (line: number, message: string, fix: string): void => {
@@ -336,6 +358,17 @@ export function checkPage(source: string, file: string): Problem[] {
           lineOf(node),
           `'media' needs alt text.`,
           'Add alt="..." saying what it shows. For a picture that adds nothing to the meaning, add decorative=true.',
+        );
+      }
+      // An embed from a host that isn't on the list. An address that isn't safe at all is Markdoc's to report.
+      const { src, type } = node.attributes;
+      if (tag === 'media' && type === 'embed' && typeof src === 'string' && isSafeUrl(src) && !isEmbed(src, settings.embeds)) {
+        error(
+          lineOf(node),
+          `An embed comes only from ${listed(settings.embeds)}, over https. Got '${src}'.`,
+          embedHint(src, settings.embeds) ??
+            'Use an address on one of those hosts. To allow another host, the site owner adds it to the embed list ' +
+              `in astro.config.mjs: carapace({ embeds: ['...'] }).`,
         );
       }
       if (node.type === 'image' && !isText(node.attributes.alt)) {

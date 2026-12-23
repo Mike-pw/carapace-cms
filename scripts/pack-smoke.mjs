@@ -48,7 +48,14 @@ write(
 import carapace from '@carapace-cms/astro';
 import { defineConfig } from 'astro/config';
 export default defineConfig({
-  integrations: [markdoc(), carapace({ forms: { newsletter: { endpoint: 'https://forms.example.com/signup' } } })],
+  integrations: [
+    markdoc(),
+    carapace({
+      forms: { newsletter: { endpoint: 'https://forms.example.com/signup' } },
+      // Not on the default embed list, so \`carapace check\` passes the page only if it reads this file.
+      embeds: ['www.loom.com'],
+    }),
+  ],
 });
 `,
 );
@@ -82,6 +89,8 @@ An icon {% icon name="check" /%} reads the icon set from the package.
 {% form name="newsletter" type="signup" /%}
 
 {% media src="./workshop.png" alt="A picture next to the page" /%}
+
+{% media type="embed" src="https://www.loom.com/embed/0281766fa2d04bb788eaf19e65135184" alt="A walk through the settings" /%}
 `,
 );
 copyFileSync(path.join(root, 'packages/astro/test/fixtures/basic/content/workshop.png'), path.join(site, 'content/workshop.png'));
@@ -102,7 +111,7 @@ const clean = check();
 if (clean.code !== 0 || clean.output !== 'No problems in 1 page.\n') {
   throw new Error(`carapace check should pass the fresh site. Exit ${clean.code}:\n${clean.output}`);
 }
-console.log('\ncarapace check passes the fresh site.');
+console.log('\ncarapace check passes the fresh site, with the embed list from its Astro config.');
 
 run('npx', ['astro', 'build'], site);
 
@@ -125,6 +134,10 @@ const blocks = [
   '<svg class="icon icon-check"',
   '<form class="form form-signup" method="post" action="https://forms.example.com/signup">',
   '<title>Pack smoke</title>',
+  // The embed list in the config reaches the page, and the policy is written from it.
+  '<iframe class="media media-embed" src="https://www.loom.com/embed/0281766fa2d04bb788eaf19e65135184"',
+  `<meta http-equiv="content-security-policy" content="object-src 'none';base-uri 'none';frame-src https://www.loom.com;`,
+  `'strict-dynamic'; style-src 'self' ;">`,
 ];
 if (!/<img src="\/_astro\/workshop\.[\w-]+\.webp" alt="A picture next to the page"[^>]* width="80" height="60"/.test(html)) {
   throw new Error(`The built page has no optimised media image:\n${html}`);
@@ -137,4 +150,4 @@ if (html.includes('data-astro') || html.includes('<article')) {
 }
 
 rmSync(work, { recursive: true, force: true });
-console.log('\nInstall path OK: packed packages installed, `carapace check` ran, and a fresh site with no page files built a page with four blocks.');
+console.log('\nInstall path OK: packed packages installed, `carapace check` ran, and a fresh site with no page files built a page with five blocks and a Content Security Policy.');

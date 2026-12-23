@@ -1,10 +1,12 @@
 import { execFile } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { describe, expect, test } from 'vitest';
 // From the source, not the package name: typecheck runs before anything is built.
 import { check, checkPage, report, type Problem } from '../src/check/index.js';
+import { settingsFrom } from '../src/settings.js';
 
 const fixture = (name: string): string => path.join(import.meta.dirname, 'fixtures', name);
 const bin = path.join(import.meta.dirname, '../bin/carapace.js');
@@ -337,6 +339,79 @@ describe('one problem for one mistake', () => {
     const [problem] = problemsIn(page('{% figure %}\nText.\n{% /figure %}\n'));
     expect(problem?.message).toBe("'figure' needs the attribute 'caption'.");
     expect(problem?.fix).toContain('Add caption="..." to the opening tag.');
+  });
+});
+
+describe('the embed list', () => {
+  const embed = (src: string): string => page(`{% media type="embed" src="${src}" alt="A tour of the workshop" /%}\n`);
+  const list = 'www.youtube-nocookie.com and player.vimeo.com';
+
+  test.each(['https://www.youtube-nocookie.com/embed/M7lc1UVf-VE', 'https://player.vimeo.com/video/76979871'])(
+    'an embed from %s passes',
+    (src) => expect(found(embed(src))).toEqual([]),
+  );
+
+  test('an embed from any other host fails, with the line that made it', () => {
+    const [problem, ...rest] = problemsIn(embed('https://evil.example.com/widget'));
+    expect(rest).toEqual([]);
+    expect(problem).toMatchObject({
+      line: bodyStarts,
+      message: `An embed comes only from ${list}, over https. Got 'https://evil.example.com/widget'.`,
+      fix:
+        'Use an address on one of those hosts. To allow another host, the site owner adds it to the embed list ' +
+        "in astro.config.mjs: carapace({ embeds: ['...'] }).",
+    });
+  });
+
+  test.each([
+    // An entry is an exact host. It never covers a subdomain.
+    'https://evil.player.vimeo.com/video/1',
+    'https://youtube-nocookie.com/embed/M7lc1UVf-VE',
+    'http://player.vimeo.com/video/1',
+    '/embed/1',
+  ])('so does %s', (src) => {
+    expect(found(embed(src))).toEqual([`${bodyStarts}: An embed comes only from ${list}, over https. Got '${src}'.`]);
+  });
+
+  test('the address of a watch page gets the embed address to use', () => {
+    expect(problemsIn(embed('https://www.youtube.com/watch?v=M7lc1UVf-VE'))[0]?.fix).toBe(
+      "Use YouTube's embed address: https://www.youtube-nocookie.com/embed/ and then the video's id.",
+    );
+    expect(problemsIn(embed('https://vimeo.com/76979871'))[0]?.fix).toBe(
+      "Use Vimeo's embed address: https://player.vimeo.com/video/ and then the video's id.",
+    );
+  });
+
+  test('an image or a video from another host is not an embed, and passes', () => {
+    expect(found(page('{% media src="https://images.example.com/a.jpg" alt="A bicycle" /%}\n'))).toEqual([]);
+  });
+
+  test('a site’s own list replaces the default', () => {
+    const settings = settingsFrom({ embeds: ['www.loom.com'] });
+    const loom = embed('https://www.loom.com/embed/0281766fa2d04bb788eaf19e65135184');
+    expect(checkPage(loom, 'content/index.mdoc', settings)).toEqual([]);
+    expect(checkPage(embed('https://player.vimeo.com/video/76979871'), 'content/index.mdoc', settings)[0]?.message).toBe(
+      "An embed comes only from www.loom.com, over https. Got 'https://player.vimeo.com/video/76979871'.",
+    );
+    // Without the site's settings, Loom is not on the list.
+    expect(found(loom)).toHaveLength(1);
+  });
+
+  test('the command reads the list from the site’s Astro config', async () => {
+    // The fixture's config allows Vimeo and Loom, and its page embeds one of each.
+    const result = await carapace('check', '--root', fixture('embeds'));
+    expect(result.stdout).toBe('No problems in 1 page.\n');
+    expect(result.code).toBe(0);
+  });
+
+  test('the command says so when it can’t read the config', async () => {
+    const root = mkdtempSync(path.join(tmpdir(), 'carapace-'));
+    mkdirSync(path.join(root, 'content'));
+    writeFileSync(path.join(root, 'content/index.mdoc'), page('Text.\n'));
+    writeFileSync(path.join(root, 'astro.config.mjs'), "throw new Error('The config is broken.');\n");
+    const result = await carapace('check', '--root', root);
+    expect(result.stderr).toBe("carapace check couldn't read astro.config.mjs: The config is broken.\n");
+    expect(result.code).toBe(1);
   });
 });
 

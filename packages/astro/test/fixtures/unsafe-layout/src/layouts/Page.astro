@@ -1,0 +1,27 @@
+---
+// A layout that adds what the allow-list refuses. Content can't do any of this, but a layout can.
+const { page } = Astro.props;
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>{page.data.title}</title>
+    <meta name="description" content={page.data.description} />
+    <style is:inline>
+      body { margin: 0; }
+    </style>
+  </head>
+  <body>
+    <main><slot /></main>
+    <button type="button" onclick="alert(1)">Menu</button>
+    <p style="color: red">Red.</p>
+    <a href="javascript:alert(1)">Run</a>
+    <img src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" alt="" />
+    <script is:inline>
+      document.title = 'Changed';
+    </script>
+    <script is:inline src="https://cdn.example.com/widget.js"></script>
+    <iframe src="https://evil.player.vimeo.com/video/1" title="A video" loading="lazy" sandbox="allow-scripts"></iframe>
+  </body>
+</html>

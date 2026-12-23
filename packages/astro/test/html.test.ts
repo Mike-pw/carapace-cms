@@ -1,0 +1,209 @@
+import { createHash } from 'node:crypto';
+import { describe, expect, test } from 'vitest';
+// From the source, not the package name: typecheck runs before anything is built.
+import { checkHtml, reportBuilt, type HtmlOptions } from '../src/check/html.js';
+import { defaultEmbeds } from '../src/embeds.js';
+
+const options: HtmlOptions = { embeds: defaultEmbeds };
+const page = (body: string, head = ''): string =>
+  `<!DOCTYPE html><html lang="en"><head><title>A page</title>${head}</head><body>${body}</body></html>`;
+/** What the check says about a page, as `element message`. */
+const found = (html: string, using = options): string[] =>
+  checkHtml(html, using).map(({ element, message }) => `${element} ${message}`);
+
+const sha = (text: string, name = 'sha256'): string => `'${name}-${createHash(name).update(text).digest('base64')}'`;
+const policy = (...sources: string[]): string =>
+  `<meta http-equiv="content-security-policy" content="object-src 'none'; script-src 'self' ${sources.join(' ')} 'strict-dynamic'; style-src 'self';">`;
+
+test('a plain page has no problems', () => {
+  expect(
+    found(page('<main><h1 id="a-page">A page</h1><p><a href="/about/">About</a> <img src="/a.png" alt="A"></p></main>')),
+  ).toEqual([]);
+});
+
+describe('always refused', () => {
+  test('an attribute that runs code, however it is written', () => {
+    expect(found(page('<button onclick="go()">Go</button><img src="/a.png" alt ONERROR="go()">'))).toEqual([
+      '<button onclick="go()"> The onclick attribute runs code.',
+      '<img src="/a.png" alt onerror="go()"> The onerror attribute runs code.',
+    ]);
+  });
+
+  test('an inline style attribute', () => {
+    expect(found(page('<p style="color: red">Red.</p>'))).toEqual(['<p style="color: red"> An inline style attribute.']);
+  });
+
+  test('a style element, in the page or in a drawing', () => {
+    expect(found(page('<style>p { color: red }</style><svg><style>path { fill: red }</style></svg>'))).toEqual([
+      '<style> A <style> element is in the page.',
+      '<style> A <style> element is in the page.',
+    ]);
+  });
+
+  test.each([
+    ['a link', '<a href="javascript:alert(1)">Run</a>', 'href', 'javascript'],
+    // A browser drops the spaces before an address and the tabs and line breaks inside it.
+    ['a link in disguise', '<a href="  JaVa&#9;ScRiPt:alert(1)">Run</a>', 'href', 'javascript'],
+    ['a form', '<form action="javascript:alert(1)"></form>', 'action', 'javascript'],
+    ['a button', '<button formaction="javascript:alert(1)">Go</button>', 'formaction', 'javascript'],
+    ['a link in a drawing', '<svg><a xlink:href="javascript:alert(1)"><path d="M0 0"/></a></svg>', 'href', 'javascript'],
+    ['an image', '<img src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" alt="">', 'src', 'data'],
+    ['one of several images', '<img srcset="/a.png 1x, data:image/gif;base64,AAAA 2x" alt="">', 'srcset', 'data'],
+    ['a link to a page made on the spot', '<a href="data:text/html,<p>Hi</p>">Open</a>', 'href', 'data'],
+  ])('a %s that holds a javascript: or data: address', (_, body, name, scheme) => {
+    expect(checkHtml(page(body), options).map(({ message }) => message)).toEqual([
+      `The ${name} attribute holds a ${scheme}: address.`,
+    ]);
+  });
+
+  test('text that only looks like an address is left alone', () => {
+    expect(found(page('<p title="data: the numbers">javascript:alert(1) is how an attack starts.</p>'))).toEqual([]);
+  });
+
+  test('a link an animation in a drawing would set', () => {
+    const set = '<set attributeName="href" to="javascript:alert(1)"/>';
+    const animate = '<animate attributeName="href" values="#;javascript:alert(1)"/>';
+    expect(checkHtml(page(`<svg><a>${set}${animate}<text>Run</text></a></svg>`), options).map(({ message }) => message)).toEqual([
+      'The to attribute holds a javascript: address.',
+      'The values attribute holds a javascript: address.',
+    ]);
+  });
+
+  test('something inside <noscript>, which is live when scripts are off', () => {
+    expect(found(page('<noscript><p style="color: red">Turn scripts on.</p></noscript>'))).toEqual([
+      '<p style="color: red"> An inline style attribute.',
+    ]);
+  });
+
+  test('something only a browser with scripts on would see', () => {
+    // With scripts off, the comment runs to its end. With scripts on, <noscript> ends at the first </noscript>.
+    expect(found(page('<noscript><!-- </noscript><button onclick="go()">Go</button> --></noscript>'))).toEqual([
+      '<button onclick="go()"> The onclick attribute runs code.',
+    ]);
+  });
+
+  test('the same thing twice is two problems, and one thing read both ways is one', () => {
+    expect(found(page('<p style="color: red">One.</p><p style="color: red">Two.</p>'))).toHaveLength(2);
+  });
+
+  test('something inside a <template>', () => {
+    expect(found(page('<template><button onclick="go()">Go</button></template>'))).toEqual([
+      '<button onclick="go()"> The onclick attribute runs code.',
+    ]);
+  });
+});
+
+describe('a script', () => {
+  const code = 'document.title = "Changed";';
+  const refused = "This script is not in the page's Content Security Policy, so a browser would refuse to run it.";
+
+  test('passes when the page’s policy holds its hash, which is what Astro writes for a script it bundles', () => {
+    expect(found(page(`<script type="module">${code}</script>`, policy(sha(code))))).toEqual([]);
+    expect(found(page(`<script>${code}</script>`, policy(sha('other'), sha(code, 'sha512'))))).toEqual([]);
+  });
+
+  test('fails when the policy holds other hashes, or there is no policy', () => {
+    expect(found(page(`<script>${code}</script>`, policy(sha('other'))))).toEqual([`<script> ${refused}`]);
+    expect(found(page(`<script>${code}</script>`))).toEqual([`<script> ${refused}`]);
+  });
+
+  test('fails as data too: no script element gets in without a hash', () => {
+    expect(found(page('<script type="application/ld+json">{}</script>', policy(sha(code))))).toEqual([
+      `<script type="application/ld+json"> ${refused}`,
+    ]);
+  });
+
+  test('a script file passes when the policy holds the hash of the file', () => {
+    const read = (src: string): Uint8Array | undefined => (src === '/_astro/menu.js' ? Buffer.from(code) : undefined);
+    const html = page('<script type="module" src="/_astro/menu.js"></script>', policy(sha(code)));
+    expect(found(html, { ...options, read })).toEqual([]);
+    expect(found(html.replace('menu.js', 'other.js'), { ...options, read })).toEqual([
+      `<script type="module" src="/_astro/other.js"> ${refused}`,
+    ]);
+  });
+
+  test('a script from another site fails', () => {
+    expect(found(page('<script src="https://cdn.example.com/widget.js"></script>', policy(sha(code))))).toEqual([
+      `<script src="https://cdn.example.com/widget.js"> ${refused}`,
+    ]);
+  });
+
+  test('a second policy in the page can’t let a script in: every policy has to hold the hash', () => {
+    const own = `<meta http-equiv="Content-Security-Policy" content="script-src ${sha(code)}">`;
+    expect(found(page(`<script>${code}</script>`, policy(sha('other')) + own))).toEqual([`<script> ${refused}`]);
+  });
+});
+
+describe('an iframe', () => {
+  const attributes = 'title="A tour of the workshop" loading="lazy" sandbox="allow-scripts allow-same-origin"';
+  const frame = (src: string, rest = attributes): string => page(`<iframe src="${src}" ${rest}></iframe>`);
+  const needs = (html: string, using = options): string[] => checkHtml(html, using).map(({ message }) => message);
+  const list = 'an https address on the embed list (www.youtube-nocookie.com and player.vimeo.com)';
+
+  test.each(['https://www.youtube-nocookie.com/embed/M7lc1UVf-VE', 'https://player.vimeo.com/video/76979871'])(
+    'from %s passes',
+    (src) => expect(needs(frame(src))).toEqual([]),
+  );
+
+  test.each([
+    // An entry is an exact host. It never covers a subdomain or a parent.
+    'https://evil.player.vimeo.com/video/1',
+    'https://youtube-nocookie.com/embed/M7lc1UVf-VE',
+    'https://www.youtube.com/embed/M7lc1UVf-VE',
+    'https://player.vimeo.com.example.com/video/1',
+    // Only https, and only a whole address.
+    'http://player.vimeo.com/video/1',
+    'https://player.vimeo.com:8443/video/1',
+    '/embed/1',
+  ])('from %s fails', (src) => expect(needs(frame(src))).toEqual([`This iframe needs ${list}.`]));
+
+  const src = 'https://player.vimeo.com/video/76979871';
+  test.each([
+    ['sandbox', 'title="A video" loading="lazy"', 'a sandbox attribute'],
+    ['title', 'loading="lazy" sandbox', 'a title'],
+    ['a title that says something', 'title=" " loading="lazy" sandbox', 'a title'],
+    ['loading="lazy"', 'title="A video" sandbox', 'loading="lazy"'],
+    ['loading="lazy" (eager is not lazy)', 'title="A video" loading="eager" sandbox', 'loading="lazy"'],
+  ])('without %s fails', (_, rest, missing) => {
+    expect(needs(frame(src, rest))).toEqual([`This iframe needs ${missing}.`]);
+  });
+
+  test('with nothing right says all of it, once', () => {
+    expect(needs(page('<iframe></iframe>'))).toEqual([
+      `This iframe needs ${list}, a sandbox attribute, a title, loading="lazy".`,
+    ]);
+  });
+
+  test('with srcdoc fails, because srcdoc wins over src', () => {
+    expect(needs(frame(src, `${attributes} srcdoc="<p>Hi</p>"`))).toEqual(['An iframe may not have srcdoc.']);
+  });
+
+  test('follows the site’s own embed list', () => {
+    const own = { embeds: ['www.loom.com'] };
+    expect(needs(frame('https://www.loom.com/embed/1', attributes), own)).toEqual([]);
+    expect(needs(frame(src), own)).toEqual(['This iframe needs an https address on the embed list (www.loom.com).']);
+    expect(needs(frame(src), { embeds: [] })).toEqual(['This iframe needs an https address on the embed list (no host).']);
+  });
+});
+
+describe('the report', () => {
+  const problem = { element: '<button onclick="go()">', message: 'The onclick attribute runs code.', fix: 'Remove onclick.' };
+
+  test('prints a problem once, with the pages it is on', () => {
+    const pages = ['/', '/about/', '/blog/', '/contact/', '/pricing/', '/team/'];
+    expect(reportBuilt({ pages: 6, problems: pages.map((each) => ({ page: each, ...problem })) })).toBe(
+      [
+        '/  error  <button onclick="go()"> The onclick attribute runs code.',
+        '  fix: Remove onclick.',
+        '  also on: /about/, /blog/, /contact/ and 2 more pages',
+        '',
+        '1 error in 6 built pages. 6 built pages checked.',
+        '',
+      ].join('\n'),
+    );
+  });
+
+  test('says so when there is nothing wrong', () => {
+    expect(reportBuilt({ pages: 1, problems: [] })).toBe('No problems in 1 built page.\n');
+  });
+});

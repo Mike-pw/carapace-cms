@@ -1,0 +1,28 @@
+---
+// A layout with a script and a style of the site's own. Astro bundles both, so both pass.
+const { page } = Astro.props;
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>{page.data.title}</title>
+    <meta name="description" content={page.data.description} />
+  </head>
+  <body>
+    <main><slot /></main>
+    <button type="button" class="menu">Menu</button>
+  </body>
+</html>
+
+<style>
+  .menu {
+    font: inherit;
+  }
+</style>
+
+<script>
+  document.querySelector('.menu')?.addEventListener('click', () => {
+    document.body.classList.toggle('menu-open');
+  });
+</script>
