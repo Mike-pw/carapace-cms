@@ -8,6 +8,7 @@
     "preview": "astro preview"
   },
   "dependencies": {
+    "@astrojs/markdoc": "^2.1.7",
     "@carapace-cms/astro": "workspace:*",
     "astro": "^7.5.3"
   }

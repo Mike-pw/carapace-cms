@@ -4,7 +4,7 @@
 // Once the real starter is built on the packages (v0.2), this copies the
 // starter instead of writing a site by hand.
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
@@ -24,15 +24,15 @@ for (const name of packages) {
 const files = readdirSync(tarballs).filter((f) => f.endsWith('.tgz'));
 if (files.length !== packages.length) throw new Error(`Expected ${packages.length} tarballs, got ${files.length}`);
 
-// `tsc` doesn't compile the block components, so they ship as source. Every
-// one of them has to be in the tarball.
-const components = readdirSync(path.join(root, 'packages/astro/components'));
+// `tsc` doesn't compile .astro files, so they ship as source. Every one of
+// them has to be in the tarball.
+const sources = ['components', 'routes', 'layouts'].flatMap((folder) =>
+  readdirSync(path.join(root, 'packages/astro', folder)).map((file) => `${folder}/${file}`),
+);
 const packed = execFileSync('tar', ['-tzf', path.join(tarballs, files[0])], { encoding: 'utf8' }).split('\n');
-const missing = components.filter((file) => !packed.includes(`package/components/${file}`));
-if (components.length === 0 || missing.length > 0) {
-  throw new Error(`The tarball is missing block components: ${missing.join(', ') || 'all of them'}`);
-}
-console.log(`\nTarball holds all ${components.length} block components.`);
+const missing = sources.filter((file) => !packed.includes(`package/${file}`));
+if (missing.length > 0) throw new Error(`The tarball is missing .astro files: ${missing.join(', ')}`);
+console.log(`\nTarball holds all ${sources.length} .astro files.`);
 
 const site = path.join(work, 'site');
 const write = (file, contents) => {
@@ -59,20 +59,15 @@ export default { extends: [carapaceMarkdoc()] };
 );
 write(
   'src/content.config.ts',
-  `import { defineCollection } from 'astro:content';
-import { glob } from 'astro/loaders';
-import { z } from 'astro/zod';
-const pages = defineCollection({
-  loader: glob({ pattern: '**/*.mdoc', base: './content' }),
-  schema: z.object({ title: z.string() }),
-});
-export const collections = { pages };
+  `import { pages } from '@carapace-cms/astro/content';
+export const collections = { pages: pages() };
 `,
 );
 write(
   'content/index.mdoc',
   `---
 title: Pack smoke
+description: A site built from the packed package, with no page files.
 ---
 
 # Pack smoke
@@ -84,19 +79,11 @@ Built from the packed package.
 An icon {% icon name="check" /%} reads the icon set from the package.
 
 {% form name="newsletter" type="signup" /%}
-`,
-);
-write(
-  'src/pages/index.astro',
-  `---
-import { getEntry, render } from 'astro:content';
-const page = await getEntry('pages', 'index');
-const { Content } = await render(page);
----
-<html lang="en"><head><title>{page.data.title}</title></head><body><Content /></body></html>
-`,
-);
 
+{% media src="./workshop.png" alt="A picture next to the page" /%}
+`,
+);
+copyFileSync(path.join(root, 'packages/astro/test/fixtures/basic/content/workshop.png'), path.join(site, 'content/workshop.png'));
 run(
   'npm',
   ['install', '--no-audit', '--no-fund', 'astro@^7.5.3', '@astrojs/markdoc@^2.1.7', ...files.map((f) => path.join(tarballs, f))],
@@ -107,13 +94,19 @@ run('npx', ['astro', 'build'], site);
 const page = path.join(site, 'dist/index.html');
 if (!existsSync(page)) throw new Error('Build produced no dist/index.html');
 const html = readFileSync(page, 'utf8');
-// callout is a plain component. icon imports the package's compiled icon code and Lucide,
-// and form reads the site's settings, so each proves a different import.
+// The page comes from the injected route and the default layout. callout is a
+// plain component. icon imports the package's compiled code and Lucide, form
+// reads the site's settings, and media finds a file next to the page through
+// import.meta.glob, so each proves a different kind of import.
 const blocks = [
   '<aside class="callout callout-warning"><p>Built from the packed package.</p></aside>',
   '<svg class="icon icon-check"',
   '<form class="form form-signup" method="post" action="https://forms.example.com/signup">',
+  '<title>Pack smoke</title>',
 ];
+if (!/<img src="\/_astro\/workshop\.[\w-]+\.webp" alt="A picture next to the page"[^>]* width="80" height="60"/.test(html)) {
+  throw new Error(`The built page has no optimised media image:\n${html}`);
+}
 for (const block of blocks) {
   if (!html.includes(block)) throw new Error(`The built page is missing a block. Expected ${block} in:\n${html}`);
 }
@@ -122,4 +115,4 @@ if (html.includes('data-astro') || html.includes('<article')) {
 }
 
 rmSync(work, { recursive: true, force: true });
-console.log('\nInstall path OK: packed packages installed, and a fresh site built a page with three blocks.');
+console.log('\nInstall path OK: packed packages installed, and a fresh site with no page files built a page with four blocks.');

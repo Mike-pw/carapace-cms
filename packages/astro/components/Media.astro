@@ -1,9 +1,38 @@
 ---
+import { Image } from 'astro:assets';
 import { embedFor, embeds } from '../dist/embeds.js';
 
 // Props come from the block registry, through the Markdoc schema, with defaults filled in.
 const { src, type, alt, decorative } = Astro.props;
 const classes = `media media-${type}`;
+
+// A file next to the page goes through Astro's pipeline, the same way ![alt](./file.png) does:
+// images are optimised, video and audio get a hashed address.
+const images = import.meta.glob<{ default: ImageMetadata }>(
+  '/content/**/*.{png,jpg,jpeg,webp,avif,gif,svg}',
+  { eager: true },
+);
+const files = import.meta.glob<string>('/content/**/*.{mp4,webm,mp3,m4a,ogg,wav}', {
+  eager: true,
+  query: '?url',
+  import: 'default',
+});
+
+const local = !/^(?:[a-z][a-z0-9+.-]*:|\/)/i.test(src);
+let file: string | undefined;
+if (local) {
+  const page = Astro.locals.carapacePage;
+  if (!page) throw new Error(`media can only load '${src}' from a page in content/.`);
+  file = new URL(src, `file:///${page}`).pathname;
+  if (!(type === 'image' ? images[file] : files[file])) {
+    throw new Error(
+      `media in ${page} names '${src}', but there is no ${type} file at ${file.slice(1)}. ` +
+        'Put the file next to the page, or fix the name.',
+    );
+  }
+}
+const image = file && type === 'image' ? images[file]?.default : undefined;
+const url = file && type !== 'image' ? files[file] : src;
 
 const embed = type === 'embed' ? embedFor(src) : undefined;
 if (type === 'embed' && !embed) {
@@ -12,9 +41,10 @@ if (type === 'embed' && !embed) {
   );
 }
 ---
-{type === 'image' && <img class={classes} src={src} alt={decorative ? '' : alt} />}
-{type === 'video' && <video class={classes} src={src} controls aria-label={alt}></video>}
-{type === 'audio' && <audio class={classes} src={src} controls aria-label={alt}></audio>}
+{type === 'image' && image && <Image class={classes} src={image} alt={decorative ? '' : alt} />}
+{type === 'image' && !image && <img class={classes} src={src} alt={decorative ? '' : alt} />}
+{type === 'video' && <video class={classes} src={url} controls aria-label={alt}></video>}
+{type === 'audio' && <audio class={classes} src={url} controls aria-label={alt}></audio>}
 {
   embed && (
     <iframe class={classes} src={src} title={alt} loading="lazy" {...embed}></iframe>

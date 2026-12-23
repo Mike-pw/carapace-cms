@@ -1,0 +1,19 @@
+---
+// The layout a page gets until the site names its own: carapace({ layout }).
+// It receives the page entry and its headings, and the page's content as the slot.
+const { page } = Astro.props;
+const { title, description, seoTitle, noindex } = page.data;
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{seoTitle ?? title}</title>
+    <meta name="description" content={description} />
+    {noindex && <meta name="robots" content="noindex" />}
+  </head>
+  <body>
+    <main><slot /></main>
+  </body>
+</html>

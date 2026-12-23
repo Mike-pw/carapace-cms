@@ -14,6 +14,9 @@ importers:
 
   apps/website:
     dependencies:
+      '@astrojs/markdoc':
+        specifier: ^2.1.7
+        version: 2.1.7(@types/react@19.3.4)(astro@7.5.3(@types/node@24.19.5)(yaml@2.9.1))
       '@carapace-cms/astro':
         specifier: workspace:*
         version: link:../../packages/astro
