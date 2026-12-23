@@ -91,7 +91,7 @@ Most parts already exist, well tested. Carapace composes, configures and enforce
 | Images, fonts, CSP | Built into Astro 7 |
 | Meta tags, robots | Community integrations (for example `astro-seo`, `astro-robots-txt`) |
 | OG images | `astro-og-canvas`, or Satori directly, behind one configurable template |
-| Icons, search | `astro-icon`, Pagefind |
+| Icons, search | Lucide through Iconify’s tools (`@iconify-json/lucide`, `@iconify/utils`, what `astro-icon` is built on), Pagefind |
 | llms.txt, Markdown copies | Community integrations, or a few lines of Carapace; Cloudflare’s Markdown for Agents where the host offers it |
 | Accessibility, performance, links | axe-core, pa11y, Lighthouse CI, linkinator |
 | Browser and docs for agents | Chrome DevTools MCP, Astro Docs MCP |
@@ -255,12 +255,18 @@ In Astro, each block is its registry entry plus one Astro component. The Markdoc
 | `card` | One idea in a box |
 | `media` | Image, video, audio or embed, by reference only |
 | `callout` | A note, warning or tip |
-| `icon` | An icon from the set |
-| `form` | A contact or signup form, posting to a configured endpoint |
+| `icon` | An icon from the Lucide set |
+| `form` | A contact or signup form, posting to an endpoint named in the site config |
 
 Plus 4 semantic tags, for elements Markdown lacks: `figure`, `details`, `aside` and `table`.
 
 Everything else (tabs, carousel, counter, marquee, image compare, search, filters) is an add-on plugin.
+
+**Icons, forms and embeds** (decided 2026-12-23).
+
+- **Icons are Lucide** (ISC licence, about 2,300 icons in one style). An icon is inlined as SVG at build time, only the ones a page uses, with no JS. The `icon` block takes a name, and a name Lucide doesn’t have fails with the closest match. Carapace ships the set and renders it with `@iconify/utils`, the library `astro-icon` is built on. `astro-icon` itself finds icon sets by reading the site’s own `package.json`, so every site would have to list the set as its own dependency (found 2026-12-23).
+- **Forms are named in config, never in content.** The site config holds named forms (`forms.contact.endpoint`), and the `form` block picks one by name (`{% form name="contact" type="contact" %}`). Content never holds a URL, so an agent can’t point a form somewhere new by editing a page. v0.1 ships no backend. A form whose name has no endpoint fails, with a fix line saying where to set it. A host adapter can supply an endpoint later, for example a Cloudflare Worker with Turnstile. In v0.1 the config is `carapace({ forms })`, until `site.json` exists.
+- **Embeds get fixed attributes per host**, never set by authors: `sandbox="allow-scripts allow-same-origin allow-presentation allow-popups"` (players need scripts, and `allow-popups` is for the “watch on YouTube” link), `allow="fullscreen; picture-in-picture; encrypted-media"`, `referrerpolicy="strict-origin-when-cross-origin"` (YouTube’s embed refuses to play without a referrer) and `loading="lazy"`. `allow-scripts` with `allow-same-origin` is safe here only because the frame is on another origin, and the embed list makes sure it always is.
 
 **`media` and files next to the page** (decided 2026-12-23). `media` takes a site path, an http(s) address or a file next to the page. A file next to the page goes through Astro’s image pipeline, the same way `![alt](./file.png)` does. Until that is built (step 4 of the v0.1 plan), the schema refuses a relative `src` on `media` with the fix line “Use `![alt](./file.png)`, or `{% figure %}` around it”, because it would build a broken image.
 

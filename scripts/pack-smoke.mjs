@@ -47,7 +47,7 @@ write(
 import carapace from '@carapace-cms/astro';
 import { defineConfig } from 'astro/config';
 export default defineConfig({
-  integrations: [markdoc(), carapace({ formEndpoint: 'https://forms.example.com/signup' })],
+  integrations: [markdoc(), carapace({ forms: { newsletter: { endpoint: 'https://forms.example.com/signup' } } })],
 });
 `,
 );
@@ -83,7 +83,7 @@ Built from the packed package.
 
 An icon {% icon name="check" /%} reads the icon set from the package.
 
-{% form type="signup" /%}
+{% form name="newsletter" type="signup" /%}
 `,
 );
 write(
@@ -107,7 +107,7 @@ run('npx', ['astro', 'build'], site);
 const page = path.join(site, 'dist/index.html');
 if (!existsSync(page)) throw new Error('Build produced no dist/index.html');
 const html = readFileSync(page, 'utf8');
-// callout is a plain component. icon imports the package's compiled icon set,
+// callout is a plain component. icon imports the package's compiled icon code and Lucide,
 // and form reads the site's settings, so each proves a different import.
 const blocks = [
   '<aside class="callout callout-warning"><p>Built from the packed package.</p></aside>',

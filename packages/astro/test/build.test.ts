@@ -8,9 +8,9 @@ import carapace from '../src/index.js';
 
 const fixture = (name: string): string => path.join(import.meta.dirname, 'fixtures', name);
 
-const svg =
-  'viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" ' +
-  'stroke-width="2" stroke-linecap="round" stroke-linejoin="round"';
+const svg = 'viewBox="0 0 24 24" width="1em" height="1em"';
+const stroke =
+  'fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"';
 const email = '<label>Email <input type="email" name="email" autocomplete="email" required></label>';
 
 describe('the basic fixture', () => {
@@ -52,8 +52,8 @@ describe('the basic fixture', () => {
     [
       'icon, inside a sentence',
       `<p>Delivery <svg class="icon icon-check" ${svg} role="img" aria-label="Included">` +
-        '<path d="M5 12.5 9.5 17 19 7"></path></svg> and returns ' +
-        `<svg class="icon icon-x" ${svg} aria-hidden="true"><path d="M6 6l12 12m0-12L6 18"></path></svg>` +
+        `<path ${stroke} d="M20 6L9 17l-5-5"/></svg> and returns ` +
+        `<svg class="icon icon-x" ${svg} aria-hidden="true"><path ${stroke} d="M18 6L6 18M6 6l12 12"/></svg>` +
         ' at a glance.</p>',
     ],
     [
@@ -69,8 +69,11 @@ describe('the basic fixture', () => {
     ['media, audio', '<audio class="media media-audio" src="/bell.mp3" controls aria-label="The shop bell"></audio>'],
     [
       'media, embed',
-      '<iframe class="media media-embed" src="https://maps.example.com/embed?shop=1" title="Map to the shop" ' +
-        'sandbox="allow-scripts allow-same-origin" loading="lazy"></iframe>',
+      '<iframe class="media media-embed" src="https://www.youtube-nocookie.com/embed/M7lc1UVf-VE" ' +
+        'title="A tour of the workshop" loading="lazy" ' +
+        'sandbox="allow-scripts allow-same-origin allow-presentation allow-popups" ' +
+        'allow="fullscreen; picture-in-picture; encrypted-media" ' +
+        'referrerpolicy="strict-origin-when-cross-origin"></iframe>',
     ],
     ['details', '<details><summary>Can I change my booking?</summary><p>Yes, up to a day before.</p></details>'],
     ['aside', '<aside><p>The shop opened in 1987 in a converted stable.</p></aside>'],
@@ -85,7 +88,7 @@ describe('the basic fixture', () => {
     ],
     [
       'form, signup',
-      '<form class="form form-signup" method="post" action="https://forms.example.com/contact">' +
+      '<form class="form form-signup" method="post" action="https://forms.example.com/newsletter">' +
         `${email}<button type="submit">Send</button></form>`,
     ],
   ])('%s renders as plain HTML', (_, expected) => {
@@ -100,7 +103,7 @@ describe('the basic fixture', () => {
     expect(html).not.toContain(' style=');
   });
 
-  test('fails when a page uses form and the site has no endpoint', async () => {
+  test('fails when a page names a form the site config does not have', async () => {
     await expect(
       build({
         root,
@@ -109,7 +112,7 @@ describe('the basic fixture', () => {
         outDir: path.join(root, 'dist/no-endpoint'),
         logLevel: 'silent',
       }),
-    ).rejects.toThrow('A page uses the form block, but the site has no form endpoint.');
+    ).rejects.toThrow("A page uses a form named 'contact', but the site config has no endpoint for it.");
   }, 60_000);
 });
 
@@ -121,8 +124,8 @@ test('a link that would run code fails the build, naming the page', { timeout: 6
   );
 });
 
-test('the integration refuses an endpoint that is not a safe address', () => {
-  expect(() => carapace({ formEndpoint: 'javascript:alert(1)' })).toThrow(
-    "carapace({ formEndpoint }) must be a site path (/about/), a relative path (./photo.jpg) or an http(s) address. Got 'javascript:alert(1)' instead.",
+test('the integration refuses a form endpoint that is not a safe address', () => {
+  expect(() => carapace({ forms: { contact: { endpoint: 'javascript:alert(1)' } } })).toThrow(
+    "The endpoint of form 'contact' must be a site path (/about/), a relative path (./photo.jpg) or an http(s) address. Got 'javascript:alert(1)' instead.",
   );
 });

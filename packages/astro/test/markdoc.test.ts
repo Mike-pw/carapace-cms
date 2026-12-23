@@ -120,10 +120,14 @@ describe('what the schema refuses', () => {
     expect(problems(block('card href="./pricing/"', 'card'))).toEqual([]);
   });
 
-  test('an icon that is not in the set', () => {
-    expect(problems('{% icon name="rocket" /%}\n')[0]).toMatch(
-      /^attribute-value-invalid: Attribute 'name' must match one of \["arrow-left",/,
-    );
+  test('an icon Lucide does not have, with the closest name', () => {
+    expect(problems('{% icon name="rocket-ship" /%}\n')).toEqual([
+      "attribute-value-invalid: Attribute 'name' of icon must be a Lucide icon. " +
+        "Got 'rocket-ship' instead. Did you mean 'rocket'?",
+    ]);
+    expect(problems('{% icon name="arow-right" /%}\n')[0]).toContain("Did you mean 'arrow-right'?");
+    // Lucide's current names and its older names both work.
+    expect(problems('{% icon name="house" /%}\n{% icon name="alert-circle" /%}\n')).toEqual([]);
   });
 });
 

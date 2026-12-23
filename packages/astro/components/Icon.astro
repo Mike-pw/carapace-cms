@@ -1,19 +1,11 @@
 ---
-import { icons } from '../dist/icons.js';
+import { iconSvg } from '../dist/icons.js';
 
 // Props come from the block registry, through the Markdoc schema, with defaults filled in.
 const { name, label } = Astro.props;
+const icon = iconSvg(name);
+if (!icon) throw new Error(`The icon block names '${name}', which isn't a Lucide icon.`);
 // With a label the icon is an image with a name. Without one it is decoration.
 const naming = label ? { role: 'img', 'aria-label': label } : { 'aria-hidden': 'true' };
 ---
-<svg
-  class={`icon icon-${name}`}
-  viewBox="0 0 24 24"
-  width="1em"
-  height="1em"
-  fill="none"
-  stroke="currentColor"
-  stroke-width="2"
-  stroke-linecap="round"
-  stroke-linejoin="round"
-  {...naming}><path d={icons[name]} /></svg>
+<svg class={`icon icon-${name}`} viewBox={icon.viewBox} width="1em" height="1em" {...naming}><Fragment set:html={icon.body} /></svg>

@@ -1,4 +1,3 @@
-import { icons } from '../icons.js';
 import type { Registry } from './types.js';
 
 export type {
@@ -204,14 +203,13 @@ We are closed on public holidays.
   },
 
   icon: {
-    description: 'An icon from the set.',
+    description: 'An icon from the Lucide set.',
     useWhen: 'A small symbol helps people scan, such as next to a feature. Never as the only label.',
     attributes: {
       name: {
         type: 'string',
-        description: 'The name of the icon in the set.',
+        description: 'The name of a Lucide icon, such as check or arrow-right (lucide.dev/icons).',
         required: true,
-        values: Object.keys(icons),
       },
       label: {
         type: 'string',
@@ -227,9 +225,15 @@ We are closed on public holidays.
   },
 
   form: {
-    description: 'A contact or signup form, posting to the endpoint in the site config.',
+    description: 'A contact or signup form, posting to a form named in the site config.',
     useWhen: 'Visitors should send a message or join a list from the page itself.',
     attributes: {
+      name: {
+        type: 'string',
+        description:
+          'Which form in the site config, such as contact. The address it posts to is set there, never in the page.',
+        required: true,
+      },
       type: {
         type: 'string',
         description: 'contact asks for name, email and message. signup asks for email only.',
@@ -244,7 +248,7 @@ We are closed on public holidays.
       },
     },
     children: 'flow',
-    example: `{% form type="contact" submit="Send message" %}
+    example: `{% form name="contact" type="contact" submit="Send message" %}
 We reply within two working days.
 {% /form %}
 `,
