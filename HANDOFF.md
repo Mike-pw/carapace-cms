@@ -64,7 +64,9 @@ Carapace is an AI-native CMS: no server, no database, no admin. Content is Markd
 - The fixture is `test/fixtures/plugin/`: one field (`owner`), one block (`pullquote`) and one check, all three seen in a real build. `test/fixtures/plugin-error/` has a plugin whose check stops the build. `pnpm test:install` builds a site with a plugin from the packed package.
 - The spec left four things open (how the list reaches the other config files, what a field looks like, what a block needs, what `check` gets). Each is written into the spec under "Plugin interface", for Mike to confirm or change.
 
-**Step 8 is next.**
+**Step 8 is next.** Its findings so far are under the step, in the plan below.
+
+**One branch is waiting for step 7 to merge.** `metadata-wording` is pushed, with no pull request yet. It sits on top of step 7 and says "metadata" where the docs and the check's messages said "front matter", and adds "Keeping previews private" to the hosting doc. All four commands pass on it. Open its pull request against `main` once #13 is merged. If `main` has moved, merge `main` into it first, never force push.
 
 **Not built**
 
@@ -130,6 +132,16 @@ Done when: a test plugin adds one metadata field, one block and one check, and a
 **Step 8. Canonical formatting and the version file.**
 Add `carapace format`, which rewrites each `.mdoc` file with `Markdoc.format`. `check` reports an unformatted file as an error with the fix line "run carapace format". Formatting must be idempotent: format twice, same bytes. Add a committed `.carapace-version` file holding the package version; `check` errors when it is missing. (Migrations themselves are v0.2.)
 Done when: tests show format is idempotent on every fixture, `check` flags an unformatted file, and `apps/website` content is formatted and passes `check`.
+
+Found before starting step 8 (2026-12-23, measured with `@markdoc/markdoc` 0.7.0). Nothing is built yet.
+
+- **Use `Markdoc.format` with no options.** All 33 website pages and every fixture page but one (`embeds/content/index.mdoc`) are already in that form, so the step rewrites one file. The default wraps an opening tag longer than 80 characters, one attribute to a line, and the website's demo page is written that way. Don't set `maxTagOpeningWidth`.
+- **The formatter is not always safe, so `format` needs a guard.** Three cases change what a page says. `\{% card %}` loses its backslash and becomes a real tag. `1\. text` at the start of a line becomes a list. A tag that is never closed gets a closing tag added at the end of the file. Everything else tried came back the same: lists, tables, code blocks with `{% process=false %}`, links, images, quotes, heading ids, comments, Windows line endings.
+- **The guard, as a rule.** Rewrite a page only when it has no Markdoc parse errors, the formatted text parses to the same tree (positions aside), and formatting it a second time gives the same bytes. Otherwise leave the file alone and say why. `check` asks for `carapace format` only when the guard passes, or the fix line would lead nowhere. A page the guard refuses needs its own message, with a fix such as putting the tag in backticks.
+- **This matters for v0.2 too.** Migrations print the tree with `Markdoc.format`, so they need the same guard.
+- **Put the two new checks behind the plugin hook**, as built-in plugins next to `carapace:content` in `packages/astro/src/check/builtin.ts` (say `carapace:format` and `carapace:version`). Not inside `checkPage`: its unit tests build pages by hand, and many aren't in formatted form.
+- **Every site in the tests needs a `.carapace-version` file** once `check` asks for one: each folder in `test/fixtures/`, the site `scripts/pack-smoke.mjs` writes, the temporary sites in `test/check.test.ts` and `test/plugin.test.ts`, and `apps/website`.
+- **Report an unformatted page at the first line that differs**, so the line is useful.
 
 **Step 9. Close out v0.1.**
 Run `carapace check` in CI on `apps/website`, with no options. Mike's rule (2026-12-23): CI and every agent instruction call plain `carapace check`, never `--no-build`, so the fast mode can't quietly become the normal one. Make `pnpm test:install` fail when the packed package holds anything but `bin`, `dist`, `components`, `routes`, `layouts`, the README, the licence and `package.json`, so nothing from this repo (the research notes, the tests, the website) can reach a site. Update `README.md`, `packages/astro/README.md`, this file's "Where things stand" and the spec's roadmap row. List everything that turned out different from the spec.
