@@ -479,11 +479,11 @@ A framework island (React, Vue, Svelte) inside a behaviour can come later. It co
 | `WebPage`, or `Article` for a dated page | The page’s metadata: title, description, dates, author, image |
 | `BreadcrumbList` | The page’s place in the content folder |
 | An entry of a list, such as an event, a product or a recipe | The list’s schema, when it names a kind this table knows. Added one kind at a time, when a real site needs it |
-| A block that means something, such as a video in `media` or questions and answers in `details` | The block’s own attributes and text, through its registry entry (below) |
+| A block that means something, such as a video in `media` | The block’s own attributes and text, through its registry entry (below) |
 
 **How a block ends up as JSON-LD.** The component never writes it. A component only draws HTML. Three things make it work:
 
-1. **Most blocks say nothing.** A section, a grid, a card or a callout is layout, and structured data is about what a page is. Of today’s 12, only `media` (a video) and `details` (questions and answers) carry a meaning worth writing.
+1. **Most blocks say nothing.** A section, a grid, a card or a callout is layout, and structured data is about what a page is. Of today’s 12, only `media` with a video carries a meaning worth writing. Questions and answers in `details` would be an `FAQPage`, which Google no longer shows, so that one waits until a site needs it.
 2. **A block’s registry entry can say what it means.** One more field on the entry names the schema.org type and which attribute fills which property (for `media`, the name from `title` and the address from `src`). It is data, like the rest of the entry, and a site’s own block can carry it too.
 3. **The build already reads every page into a tree** for `check`. The same pass collects the blocks whose entry has that field and writes one JSON-LD block into the page’s head. The HTML and the JSON-LD come from one tag in one file, so they can’t differ.
 
