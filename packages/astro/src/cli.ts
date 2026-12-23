@@ -17,7 +17,8 @@ const usage = `carapace check [--json] [--no-build] [--root <folder>]
   printed with where it is and its fix.
 
   --json           Print the result as JSON.
-  --no-build       Check the content only. Faster, and it proves less.
+  --no-build       Check the content only, for a quick look. It proves less,
+                   so CI and agents run the command without it.
   --root <folder>  The site's root. The default is the current folder.
 `;
 

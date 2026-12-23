@@ -123,7 +123,7 @@ Add `carapace format`, which rewrites each `.mdoc` file with `Markdoc.format`. `
 Done when: tests show format is idempotent on every fixture, `check` flags an unformatted file, and `apps/website` content is formatted and passes `check`.
 
 **Step 9. Close out v0.1.**
-Run `carapace check` in CI on `apps/website`. Make `pnpm test:install` fail when the packed package holds anything but `bin`, `dist`, `components`, `routes`, `layouts`, the README, the licence and `package.json`, so nothing from this repo (the research notes, the tests, the website) can reach a site. Update `README.md`, `packages/astro/README.md`, this file's "Where things stand" and the spec's roadmap row. List everything that turned out different from the spec.
+Run `carapace check` in CI on `apps/website`, with no options. Mike's rule (2026-12-23): CI and every agent instruction call plain `carapace check`, never `--no-build`, so the fast mode can't quietly become the normal one. Make `pnpm test:install` fail when the packed package holds anything but `bin`, `dist`, `components`, `routes`, `layouts`, the README, the licence and `package.json`, so nothing from this repo (the research notes, the tests, the website) can reach a site. Update `README.md`, `packages/astro/README.md`, this file's "Where things stand" and the spec's roadmap row. List everything that turned out different from the spec.
 Done when: Mike has a pull request that says what v0.1 does, with the command output to prove it.
 
 **After v0.1** (don't start without Mike): v0.2 is the recommended preset, the real starter built on the packages (with a review of everything a new user gets when they copy it), guardrail files, branch protection (the ruleset file, `carapace harden`, the `check` warning, `npm create carapace`) and `carapace upgrade`. v0.3 is the generated agent files, the skills library and `inspect`. The spec's roadmap has the detail.
@@ -191,7 +191,7 @@ These don't block v0.1.
 3. Connecting the repo to Cloudflare's builds for `apps/website`, in the Cloudflare dashboard, so each pull request gets a preview link. Until then the preview is deployed by hand.
 4. The draft blog post in pull request #1. A tidied copy is in the website draft as `content/blog/how-carapace-is-built.mdoc`.
 5. One open design question: whether to split an engine-independent `@carapace-cms/core` out of `@carapace-cms/astro` (default: no, one package until there is a second engine).
-6. Two choices in the step 6 follow-up (#12) to confirm or change. `carapace check` has a `--no-build` option for a fast content-only run. And the spec proposes that `Accept: text/markdown` is a small add-on per host (for example `@carapace-cms/cloudflare`), not part of the core, since Cloudflare's own feature needs a Pro plan.
+6. One proposal in the spec to confirm or change. `Accept: text/markdown` would be a small add-on per host (for example `@carapace-cms/cloudflare`), not part of the core, since Cloudflare's own feature needs a Pro plan.
 7. Moving carapace-cms.com to the v2 site. Three steps in the Cloudflare dashboard, after a go-live pull request with redirects for the 24 old addresses, a 404 page, sitemap, robots.txt and llms.txt, and with the preview bar and `noindex` off.
 8. Removing the old `carapace` MCP server from his Claude settings once v1's server is retired.
 

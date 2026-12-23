@@ -46,6 +46,6 @@ npx carapace check [--json] [--no-build] [--root <folder>]
 1. Checks every page in `content/`, and prints every problem with its file, line and fix.
 2. When the content has no errors, builds the site into a temporary folder and checks every built page, as step 3 above does. Your `dist/` is left alone.
 
-So `dev` shows the page, and `check` proves it. `--no-build` runs the first step only. It is faster, and it can't see what a layout or a component adds.
+So `dev` shows the page, and `check` proves it. `--no-build` runs the first step only. It is faster, and it can't see what a layout or a component adds, so it is for a quick look. CI, a pre-commit hook and an agent's instructions call plain `carapace check`, never `--no-build`.
 
 See [SPEC.md](../../SPEC.md) for the design.
