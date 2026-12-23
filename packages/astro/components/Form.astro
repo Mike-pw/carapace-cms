@@ -1,0 +1,21 @@
+---
+import { forms } from 'virtual:carapace/settings';
+
+// Props come from the block registry, through the Markdoc schema, with defaults filled in.
+const { name, type, submit } = Astro.props;
+const form = Object.hasOwn(forms, name) ? forms[name] : undefined;
+
+if (!form) {
+  throw new Error(
+    `A page uses a form named '${name}', but the site config has no endpoint for it. ` +
+      `Set one in astro.config.mjs: carapace({ forms: { '${name}': { endpoint: 'https://...' } } }).`,
+  );
+}
+---
+<form class={`form form-${type}`} method="post" action={form.endpoint}>
+  <slot />
+  {type === 'contact' && <label>Name <input type="text" name="name" autocomplete="name" required /></label>}
+  <label>Email <input type="email" name="email" autocomplete="email" required /></label>
+  {type === 'contact' && <label>Message <textarea name="message" required></textarea></label>}
+  <button type="submit">{submit}</button>
+</form>

@@ -1,0 +1,7 @@
+---
+// Props come from the block registry, through the Markdoc schema, with defaults filled in.
+const { href, tone, span } = Astro.props;
+// With a link, the whole card is the link.
+const Element = href ? 'a' : 'div';
+---
+<Element class={`card card-${tone} card-span-${span}`} href={href}><slot /></Element>

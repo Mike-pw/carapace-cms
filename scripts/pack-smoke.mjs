@@ -4,7 +4,7 @@
 // Once the real starter is built on the packages (v0.2), this copies the
 // starter instead of writing a site by hand.
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
@@ -24,24 +24,102 @@ for (const name of packages) {
 const files = readdirSync(tarballs).filter((f) => f.endsWith('.tgz'));
 if (files.length !== packages.length) throw new Error(`Expected ${packages.length} tarballs, got ${files.length}`);
 
+// `tsc` doesn't compile the block components, so they ship as source. Every
+// one of them has to be in the tarball.
+const components = readdirSync(path.join(root, 'packages/astro/components'));
+const packed = execFileSync('tar', ['-tzf', path.join(tarballs, files[0])], { encoding: 'utf8' }).split('\n');
+const missing = components.filter((file) => !packed.includes(`package/components/${file}`));
+if (components.length === 0 || missing.length > 0) {
+  throw new Error(`The tarball is missing block components: ${missing.join(', ') || 'all of them'}`);
+}
+console.log(`\nTarball holds all ${components.length} block components.`);
+
 const site = path.join(work, 'site');
-mkdirSync(path.join(site, 'src/pages'), { recursive: true });
-writeFileSync(
-  path.join(site, 'package.json'),
-  JSON.stringify({ name: 'pack-smoke-site', private: true, type: 'module' }, null, 2),
+const write = (file, contents) => {
+  mkdirSync(path.dirname(path.join(site, file)), { recursive: true });
+  writeFileSync(path.join(site, file), contents);
+};
+
+write('package.json', JSON.stringify({ name: 'pack-smoke-site', private: true, type: 'module' }, null, 2));
+write(
+  'astro.config.mjs',
+  `import markdoc from '@astrojs/markdoc';
+import carapace from '@carapace-cms/astro';
+import { defineConfig } from 'astro/config';
+export default defineConfig({
+  integrations: [markdoc(), carapace({ forms: { newsletter: { endpoint: 'https://forms.example.com/signup' } } })],
+});
+`,
 );
-writeFileSync(
-  path.join(site, 'astro.config.mjs'),
-  `import { defineConfig } from 'astro/config';\nimport carapace from '@carapace-cms/astro';\nexport default defineConfig({ integrations: [carapace()] });\n`,
+write(
+  'markdoc.config.mjs',
+  `import carapaceMarkdoc from '@carapace-cms/astro/markdoc';
+export default { extends: [carapaceMarkdoc()] };
+`,
 );
-writeFileSync(
-  path.join(site, 'src/pages/index.astro'),
-  `<html lang="en"><head><title>Pack smoke</title></head><body><h1>Pack smoke</h1></body></html>\n`,
+write(
+  'src/content.config.ts',
+  `import { defineCollection } from 'astro:content';
+import { glob } from 'astro/loaders';
+import { z } from 'astro/zod';
+const pages = defineCollection({
+  loader: glob({ pattern: '**/*.mdoc', base: './content' }),
+  schema: z.object({ title: z.string() }),
+});
+export const collections = { pages };
+`,
+);
+write(
+  'content/index.mdoc',
+  `---
+title: Pack smoke
+---
+
+# Pack smoke
+
+{% callout type="warning" %}
+Built from the packed package.
+{% /callout %}
+
+An icon {% icon name="check" /%} reads the icon set from the package.
+
+{% form name="newsletter" type="signup" /%}
+`,
+);
+write(
+  'src/pages/index.astro',
+  `---
+import { getEntry, render } from 'astro:content';
+const page = await getEntry('pages', 'index');
+const { Content } = await render(page);
+---
+<html lang="en"><head><title>{page.data.title}</title></head><body><Content /></body></html>
+`,
 );
 
-run('npm', ['install', '--no-audit', '--no-fund', 'astro@^7.5.3', ...files.map((f) => path.join(tarballs, f))], site);
+run(
+  'npm',
+  ['install', '--no-audit', '--no-fund', 'astro@^7.5.3', '@astrojs/markdoc@^2.1.7', ...files.map((f) => path.join(tarballs, f))],
+  site,
+);
 run('npx', ['astro', 'build'], site);
 
-if (!existsSync(path.join(site, 'dist/index.html'))) throw new Error('Build produced no dist/index.html');
+const page = path.join(site, 'dist/index.html');
+if (!existsSync(page)) throw new Error('Build produced no dist/index.html');
+const html = readFileSync(page, 'utf8');
+// callout is a plain component. icon imports the package's compiled icon code and Lucide,
+// and form reads the site's settings, so each proves a different import.
+const blocks = [
+  '<aside class="callout callout-warning"><p>Built from the packed package.</p></aside>',
+  '<svg class="icon icon-check"',
+  '<form class="form form-signup" method="post" action="https://forms.example.com/signup">',
+];
+for (const block of blocks) {
+  if (!html.includes(block)) throw new Error(`The built page is missing a block. Expected ${block} in:\n${html}`);
+}
+if (html.includes('data-astro') || html.includes('<article')) {
+  throw new Error(`The built page has a generated attribute or an <article>:\n${html}`);
+}
+
 rmSync(work, { recursive: true, force: true });
-console.log('\nInstall path OK: packed packages installed and built in a fresh site.');
+console.log('\nInstall path OK: packed packages installed, and a fresh site built a page with three blocks.');

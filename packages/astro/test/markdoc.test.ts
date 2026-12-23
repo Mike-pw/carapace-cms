@@ -1,0 +1,234 @@
+import { existsSync, readdirSync } from 'node:fs';
+import path from 'node:path';
+import Markdoc, { type Config } from '@markdoc/markdoc';
+import { describe, expect, test } from 'vitest';
+import carapaceMarkdoc, { componentFile } from '../src/markdoc/index.js';
+import { tagSchemas } from '../src/markdoc/schema.js';
+import { registry } from '../src/registry/index.js';
+import { isSafeUrl } from '../src/url.js';
+
+const tags = tagSchemas(registry);
+// Markdoc only renders a tag that has `render`. Astro puts the component there.
+const config: Config = {
+  tags: Object.fromEntries(Object.entries(tags).map(([name, tag]) => [name, { ...tag, render: name }])),
+};
+
+/** Every problem Markdoc finds in a page, as `id: message`. */
+const problems = (source: string, variables?: Record<string, unknown>): string[] =>
+  Markdoc.validate(Markdoc.parse(source), { ...config, ...(variables && { variables }) }).map(
+    ({ error }) => `${error.id}: ${error.message}`,
+  );
+
+const block = (opening: string, name = opening.split(' ')[0]): string =>
+  `{% ${opening} %}\nText.\n{% /${name} %}\n`;
+
+describe('the schema is the registry', () => {
+  test('one tag per entry, with the same attributes', () => {
+    expect(Object.keys(tags).sort()).toEqual(Object.keys(registry).sort());
+    for (const [name, entry] of Object.entries(registry)) {
+      expect(Object.keys(tags[name]?.attributes ?? {}), name).toEqual(Object.keys(entry.attributes));
+      expect(tags[name]?.selfClosing, name).toBe(entry.children === 'none');
+    }
+  });
+
+  test('an attribute keeps its type, values, default and whether it is required', () => {
+    expect(tags.grid?.attributes?.columns).toEqual({
+      type: Number,
+      required: false,
+      description: 'How many columns on a wide screen.',
+      matches: [2, 3, 4],
+      default: 3,
+    });
+    expect(tags.media?.attributes?.decorative).toMatchObject({ type: Boolean, default: false });
+    expect(tags.figure?.attributes?.caption).toMatchObject({ type: String, required: true });
+    expect(tags.figure?.attributes?.caption).not.toHaveProperty('matches');
+    expect(tags.figure?.attributes?.caption).not.toHaveProperty('default');
+  });
+
+  test.each(Object.keys(registry))('the %s example is valid', (name) => {
+    expect(problems(registry[name]?.example ?? '')).toEqual([]);
+  });
+
+  test('defaults reach the component', () => {
+    const page = Markdoc.transform(Markdoc.parse(block('card')), config);
+    expect(JSON.parse(JSON.stringify(page)).children[0]).toMatchObject({
+      name: 'card',
+      attributes: { tone: 'plain', span: 1 },
+    });
+  });
+});
+
+describe('what the schema refuses', () => {
+  test('a tag outside the registry', () => {
+    expect(problems(block('tabs'))).toEqual(["tag-undefined: Undefined tag: 'tabs'"]);
+  });
+
+  test('an attribute the entry does not declare', () => {
+    expect(problems(block('card colour="red"', 'card'))).toEqual([
+      "attribute-undefined: Invalid attribute: 'colour'",
+    ]);
+  });
+
+  test('class and id, which Markdoc accepts on every tag', () => {
+    const refused = [
+      "attribute-undefined: Invalid attribute: 'class'",
+      "attribute-undefined: Invalid attribute: 'id'",
+    ];
+    expect(problems(block('card class="big" id="one"', 'card'))).toEqual(refused);
+    expect(problems(block('card .big #one', 'card'))).toEqual(refused);
+  });
+
+  test('a value outside the allowed ones', () => {
+    expect(problems(block('grid columns=5', 'grid'))).toEqual([
+      "attribute-value-invalid: Attribute 'columns' must match one of [2,3,4]. Got '5' instead.",
+    ]);
+    expect(problems(block('callout type="danger"', 'callout'))).toEqual([
+      `attribute-value-invalid: Attribute 'type' must match one of ["note","tip","warning"]. Got 'danger' instead.`,
+    ]);
+  });
+
+  test('a value of the wrong type', () => {
+    expect(problems(block('grid columns="3"', 'grid'))[0]).toBe(
+      "attribute-type-invalid: Attribute 'columns' must be type of 'Number'",
+    );
+  });
+
+  test('a missing required attribute', () => {
+    expect(problems('{% media alt="A door" /%}\n')).toEqual([
+      "attribute-missing-required: Missing required attribute: 'src'",
+    ]);
+  });
+
+  test('content inside a block that takes none', () => {
+    expect(problems(block('media src="/a.jpg"', 'media'))).toEqual([
+      "tag-selfclosing-has-children: 'media' tag should be self-closing",
+    ]);
+  });
+
+  // Until step 4, when media resolves the file the way ![alt](./file.png) does.
+  test('a media file next to the page, with what to write instead', () => {
+    for (const src of ['./workshop.png', '../workshop.png', 'workshop.png']) {
+      expect(problems(`{% media src="${src}" alt="A door" /%}\n`), src).toEqual([
+        `attribute-value-invalid: Attribute 'src' of media can't be a file next to the page yet. ` +
+          `Got '${src}'. Use ![alt](./file.png), or {% figure %} around it.`,
+      ]);
+    }
+    for (const src of ['/workshop.png', 'https://example.com/workshop.png']) {
+      expect(problems(`{% media src="${src}" alt="A door" /%}\n`), src).toEqual([]);
+    }
+    // A card may still link to a page next to this one.
+    expect(problems(block('card href="./pricing/"', 'card'))).toEqual([]);
+  });
+
+  test('an icon Lucide does not have, with the closest name', () => {
+    expect(problems('{% icon name="rocket-ship" /%}\n')).toEqual([
+      "attribute-value-invalid: Attribute 'name' of icon must be a Lucide icon. " +
+        "Got 'rocket-ship' instead. Did you mean 'rocket'?",
+    ]);
+    expect(problems('{% icon name="arow-right" /%}\n')[0]).toContain("Did you mean 'arrow-right'?");
+    // Lucide's current names and its older names both work.
+    expect(problems('{% icon name="house" /%}\n{% icon name="alert-circle" /%}\n')).toEqual([]);
+  });
+});
+
+describe('the url type', () => {
+  const safe = [
+    '/pricing/',
+    '/',
+    './workshop.jpg',
+    '../workshop.jpg',
+    'workshop.jpg',
+    './a (1).jpg',
+    '#opening-hours',
+    '?page=2',
+    'https://example.com/a?b=c#d',
+    'http://example.com',
+    'HTTPS://EXAMPLE.COM/',
+  ];
+  const unsafe = [
+    'javascript:alert(1)',
+    'JavaScript:alert(1)',
+    ' javascript:alert(1)',
+    'java\tscript:alert(1)',
+    'java\nscript:alert(1)',
+    '\u0001javascript:alert(1)',
+    'data:text/html,<script>alert(1)</script>',
+    'data:image/png;base64,AAAA',
+    'vbscript:msgbox(1)',
+    'blob:https://example.com/1',
+    'file:///etc/passwd',
+    'mailto:someone@example.com',
+    'https:example.com',
+    'https://',
+    '//example.com/a',
+    '/\\example.com/a',
+    '',
+  ];
+
+  test.each(safe)('allows %j', (value) => expect(isSafeUrl(value)).toBe(true));
+  test.each(unsafe)('refuses %j', (value) => expect(isSafeUrl(value)).toBe(false));
+
+  test('every url attribute refuses javascript: and data: when the page is checked', () => {
+    const urls = Object.entries(registry).flatMap(([name, entry]) =>
+      Object.entries(entry.attributes)
+        .filter(([, attribute]) => attribute.type === 'url')
+        .map(([attribute]) => [name, attribute] as const),
+    );
+    expect(urls).toEqual([
+      ['card', 'href'],
+      ['media', 'src'],
+    ]);
+
+    for (const [name, attribute] of urls) {
+      for (const value of ['javascript:alert(1)', 'data:text/html,hello']) {
+        expect(problems(`{% ${name} ${attribute}="${value}" /%}\n`), `${name} ${attribute}`).toEqual([
+          `attribute-value-invalid: Attribute '${attribute}' must be a site path (/about/), ` +
+            `a relative path (./photo.jpg) or an http(s) address. Got '${value}' instead.`,
+        ]);
+      }
+    }
+  });
+
+  test('a value from a variable passes the check, so rendering refuses it', () => {
+    const source = block('card href=$link', 'card');
+    const variables = { link: 'javascript:alert(1)' };
+
+    // Markdoc can't know a variable's value when it checks the page.
+    expect(problems(source, variables)).toEqual([]);
+    expect(() => Markdoc.transform(Markdoc.parse(source), { ...config, variables })).toThrow(
+      "Got 'javascript:alert(1)' instead.",
+    );
+    expect(() =>
+      Markdoc.transform(Markdoc.parse(block('card href=default($none, "data:text/html,hello")', 'card')), config),
+    ).toThrow("Got 'data:text/html,hello' instead.");
+
+    const fine = Markdoc.transform(Markdoc.parse(source), { ...config, variables: { link: '/pricing/' } });
+    expect(JSON.parse(JSON.stringify(fine)).children[0].attributes.href).toBe('/pricing/');
+  });
+});
+
+describe('the preset', () => {
+  const preset = carapaceMarkdoc();
+  const components = path.join(import.meta.dirname, '../components');
+
+  test('gives every tag its own component file, and nothing is left over', () => {
+    expect(Object.keys(preset.tags ?? {}).sort()).toEqual(Object.keys(registry).sort());
+    for (const [name, tag] of Object.entries(preset.tags ?? {})) {
+      expect(tag.render, name).toMatchObject({
+        type: 'package',
+        path: `@carapace-cms/astro/components/${componentFile(name)}`,
+      });
+      expect(existsSync(path.join(components, componentFile(name))), name).toBe(true);
+    }
+    expect(readdirSync(components).sort()).toEqual(Object.keys(registry).map(componentFile).sort());
+  });
+
+  test('does not wrap the page in an element', () => {
+    expect(preset.nodes?.document).toBeDefined();
+    expect(preset.nodes?.document).not.toHaveProperty('render');
+    const page = Markdoc.transform(Markdoc.parse('Text.\n'), { nodes: preset.nodes } as Config);
+    expect(JSON.parse(JSON.stringify(page))).toEqual([
+      { $$mdtype: 'Tag', name: 'p', attributes: {}, children: ['Text.'] },
+    ]);
+  });
+});

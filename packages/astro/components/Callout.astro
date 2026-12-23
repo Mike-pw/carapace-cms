@@ -1,0 +1,5 @@
+---
+// Props come from the block registry, through the Markdoc schema, with defaults filled in.
+const { type } = Astro.props;
+---
+<aside class={`callout callout-${type}`}><slot /></aside>

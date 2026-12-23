@@ -1,0 +1,22 @@
+---
+import { embedFor, embeds } from '../dist/embeds.js';
+
+// Props come from the block registry, through the Markdoc schema, with defaults filled in.
+const { src, type, alt, decorative } = Astro.props;
+const classes = `media media-${type}`;
+
+const embed = type === 'embed' ? embedFor(src) : undefined;
+if (type === 'embed' && !embed) {
+  throw new Error(
+    `media embeds come only from ${Object.keys(embeds).join(' and ')}, over https. Got '${src}'.`,
+  );
+}
+---
+{type === 'image' && <img class={classes} src={src} alt={decorative ? '' : alt} />}
+{type === 'video' && <video class={classes} src={src} controls aria-label={alt}></video>}
+{type === 'audio' && <audio class={classes} src={src} controls aria-label={alt}></audio>}
+{
+  embed && (
+    <iframe class={classes} src={src} title={alt} loading="lazy" {...embed}></iframe>
+  )
+}

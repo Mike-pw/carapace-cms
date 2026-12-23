@@ -24,7 +24,7 @@ const quote = (markdown: string): string => markdown.replace(/^/gm, '> ').replac
 
 const calloutLabels: Record<string, string> = { note: 'Note', tip: 'Tip', warning: 'Warning' };
 
-/** The core set: 8 blocks and 3 semantic tags. Everything else is an add-on. */
+/** The core set: 8 blocks and, so far, 3 of the 4 semantic tags (`table` lands in step 5). Everything else is an add-on. */
 export const registry: Registry = {
   section: {
     description: 'A full-width band of the page.',
@@ -171,7 +171,7 @@ Simple plans for small sites.
       },
     },
     children: 'none',
-    example: `{% media src="./workshop.jpg" alt="Two people repairing a bicycle" /%}
+    example: `{% media src="/workshop.jpg" alt="Two people repairing a bicycle" /%}
 `,
     markdown: ({ src, type, alt, decorative }) => {
       if (decorative === true) return '';
@@ -203,12 +203,12 @@ We are closed on public holidays.
   },
 
   icon: {
-    description: 'An icon from the set.',
+    description: 'An icon from the Lucide set.',
     useWhen: 'A small symbol helps people scan, such as next to a feature. Never as the only label.',
     attributes: {
       name: {
         type: 'string',
-        description: 'The name of the icon in the set.',
+        description: 'The name of a Lucide icon, such as check or arrow-right (lucide.dev/icons).',
         required: true,
       },
       label: {
@@ -225,9 +225,15 @@ We are closed on public holidays.
   },
 
   form: {
-    description: 'A contact or signup form, posting to the endpoint in the site config.',
+    description: 'A contact or signup form, posting to a form named in the site config.',
     useWhen: 'Visitors should send a message or join a list from the page itself.',
     attributes: {
+      name: {
+        type: 'string',
+        description:
+          'Which form in the site config, such as contact. The address it posts to is set there, never in the page.',
+        required: true,
+      },
       type: {
         type: 'string',
         description: 'contact asks for name, email and message. signup asks for email only.',
@@ -242,7 +248,7 @@ We are closed on public holidays.
       },
     },
     children: 'flow',
-    example: `{% form type="contact" submit="Send message" %}
+    example: `{% form name="contact" type="contact" submit="Send message" %}
 We reply within two working days.
 {% /form %}
 `,
@@ -263,7 +269,7 @@ We reply within two working days.
     },
     children: 'flow',
     example: `{% figure caption="Our workshop in 2026." %}
-{% media src="./workshop.jpg" alt="Two people repairing a bicycle" /%}
+{% media src="/workshop.jpg" alt="Two people repairing a bicycle" /%}
 {% /figure %}
 `,
     markdown: ({ caption }, children) => blocks([...children, `*${text(caption)}*`]),

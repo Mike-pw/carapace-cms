@@ -64,6 +64,8 @@ export default defineConfig({
 });
 ```
 
+A site also has a two-line `markdoc.config.mjs` that extends Carapace’s Markdoc preset (`@carapace-cms/astro/markdoc`). `@astrojs/markdoc` reads its config only from that file, so the integration can’t supply it.
+
 Inside, `carapace()` uses Astro’s hooks: `astro:config:setup` adds Markdoc and sitemap, the allow-list, CSP, and the llms.txt and `.md` routes; `astro:build:done` checks the rendered HTML against the allow-list, runs the checks and writes the agent files.
 
 **Trade-offs, and how they’re handled**
@@ -89,7 +91,7 @@ Most parts already exist, well tested. Carapace composes, configures and enforce
 | Images, fonts, CSP | Built into Astro 7 |
 | Meta tags, robots | Community integrations (for example `astro-seo`, `astro-robots-txt`) |
 | OG images | `astro-og-canvas`, or Satori directly, behind one configurable template |
-| Icons, search | `astro-icon`, Pagefind |
+| Icons, search | Lucide through Iconify’s tools (`@iconify-json/lucide`, `@iconify/utils`, what `astro-icon` is built on), Pagefind |
 | llms.txt, Markdown copies | Community integrations, or a few lines of Carapace; Cloudflare’s Markdown for Agents where the host offers it |
 | Accessibility, performance, links | axe-core, pa11y, Lighthouse CI, linkinator |
 | Browser and docs for agents | Chrome DevTools MCP, Astro Docs MCP |
@@ -159,16 +161,32 @@ image: ./pricing.png
 Every plan includes the same checks.
 
 {% grid columns=3 %}
-{% card href="/start" %}**Starter.** For one site.{% /card %}
-{% card href="/team" %}**Team.** For a few people.{% /card %}
+{% card href="/start" %}
+**Starter.** For one site.
+{% /card %}
+
+{% card href="/team" %}
+**Team.** For a few people.
+{% /card %}
 {% /grid %}
 ```
 
+**Block tags go on their own lines.** Markdoc reads `{% card %}text{% /card %}` on one line as inline text inside a paragraph, which would put a block element inside a `<p>` (found 2026-12-22). `check` rejects that form, with a fix line that says to put the opening and closing tags on their own lines. `icon` is the exception, since it belongs inside text.
+
+**The registry is the whole grammar** (decided 2026-12-23). Anything that isn’t in it fails validation. That switches off what Markdoc adds on its own:
+
+- **`if` and `else`, variables and functions** are out. They are logic, and content never holds logic.
+- **`partial`** is out for v0.1. It may come back later as a protected `content/partials/` folder.
+- **`class` and `id` annotations** (`{% .big %}`, `{% #top %}`) are out, on blocks and on Markdown alike. Styling comes only from blocks, and heading anchors are generated.
+- **`table`** stays, as the fourth semantic tag. Markdoc has no pipe tables, so without it there would be no tables at all.
+
 **Allow-list, enforced twice**
 
-- **Markdoc schema:** an unknown tag, attribute or value fails the build with the file, the line and what to change. Markdoc can’t run code.
-- **Rendered HTML:** a check over the built HTML (in `astro:build:done`, and per request in `dev`) compares the output against the allow-list. Not a rehype plugin: Astro 7’s default Markdown processor only runs rehype plugins when switched, and Markdoc content doesn’t pass through it. There is no raw HTML in content at all: the few semantic elements Markdown lacks (`figure`, `details`, `aside`) are built-in tags like any other block. HTML is written only inside block components, in the protected folders.
-- Always rejected: `script`, `style`, `iframe`, `on*` attributes, `javascript:` and `data:` URLs, inline `style`.
+- **Markdoc schema:** an unknown tag, attribute or value fails the build with the file, the line and what to change. Markdoc can’t run code. The schema is generated from the registry, so a block takes only the attributes its entry declares. That includes `class` and `id`, which Markdoc would otherwise accept on every tag.
+- **Addresses:** an attribute of type `url` (a card’s `href`, a media `src`) takes a site path, a relative path or an http(s) address. Everything else is refused, `javascript:` and `data:` included. It is checked twice: when the page is validated, and again when it renders, because Markdoc doesn’t validate a value that comes from a variable.
+- **Rendered HTML:** a check over the built HTML (in `astro:build:done`, and per request in `dev`) compares the output against the allow-list. Not a rehype plugin: Astro 7’s default Markdown processor only runs rehype plugins when switched, and Markdoc content doesn’t pass through it. There is no raw HTML in content at all: the few semantic elements Markdown lacks (`figure`, `details`, `aside`, `table`) are built-in tags like any other block. HTML is written only inside block components, in the protected folders.
+- Always rejected: `script`, `style`, `on*` attributes, `javascript:` and `data:` URLs, inline `style`.
+- **Iframes** (decided 2026-12-23) are rejected unless all of these hold: `sandbox` is set, `title` is set, `loading="lazy"`, and the host of `src` is on the embed list. The embed list holds exact hosts, and an entry never covers its subdomains. It defaults to `www.youtube-nocookie.com` and `player.vimeo.com`, the hosts in YouTube’s privacy-enhanced embed code and in Vimeo’s embed code, and it can be set in config. Exact matching is the safe default. A wildcard entry (`*.example.com`) can come later if someone needs it, and it has to be written out. The CSP `frame-src` is generated from the same list, so the two can’t drift apart. Any other iframe fails `check` with the line that made it.
 
 **CLI** (thin wrappers over Astro, plus Carapace’s own tools)
 
@@ -225,7 +243,7 @@ card: {
 }
 ```
 
-In Astro, each block is an Astro component plus its Markdoc tag schema, both generated from the entry above. Block styles come from tokens as global CSS, never Astro’s scoped styles, so the output has no generated attributes.
+In Astro, each block is its registry entry plus one Astro component. The Markdoc tag schema is generated from the entry, so the allowed attributes, values and defaults are written once. The component is the entry’s `render`: one hand-written `.astro` file per block in the package’s `components/` folder, shipped as source, and a test fails when the entries and the files don’t match. Class names follow the block and its values (`callout callout-warning`, `grid grid-3`, `card card-accent card-span-2`). The three semantic tags render as the bare element. Block styles come from tokens as global CSS, never Astro’s scoped styles, so the output has no generated attributes.
 
 **The core set: 8 tags**
 
@@ -237,10 +255,20 @@ In Astro, each block is an Astro component plus its Markdoc tag schema, both gen
 | `card` | One idea in a box |
 | `media` | Image, video, audio or embed, by reference only |
 | `callout` | A note, warning or tip |
-| `icon` | An icon from the set |
-| `form` | A contact or signup form, posting to a configured endpoint |
+| `icon` | An icon from the Lucide set |
+| `form` | A contact or signup form, posting to an endpoint named in the site config |
+
+Plus 4 semantic tags, for elements Markdown lacks: `figure`, `details`, `aside` and `table`.
 
 Everything else (tabs, carousel, counter, marquee, image compare, search, filters) is an add-on plugin.
+
+**Icons, forms and embeds** (decided 2026-12-23).
+
+- **Icons are Lucide** (ISC licence, about 2,300 icons in one style). An icon is inlined as SVG at build time, only the ones a page uses, with no JS. The `icon` block takes a name, and a name Lucide doesn’t have fails with the closest match. Carapace ships the set and renders it with `@iconify/utils`, the library `astro-icon` is built on. `astro-icon` itself finds icon sets by reading the site’s own `package.json`, so every site would have to list the set as its own dependency (found 2026-12-23).
+- **Forms are named in config, never in content.** The site config holds named forms (`forms.contact.endpoint`), and the `form` block picks one by name (`{% form name="contact" type="contact" %}`). Content never holds a URL, so an agent can’t point a form somewhere new by editing a page. v0.1 ships no backend. A form whose name has no endpoint fails, with a fix line saying where to set it. A host adapter can supply an endpoint later, for example a Cloudflare Worker with Turnstile. In v0.1 the config is `carapace({ forms })`, until `site.json` exists.
+- **Embeds get fixed attributes per host**, never set by authors: `sandbox="allow-scripts allow-same-origin allow-presentation allow-popups"` (players need scripts, and `allow-popups` is for the “watch on YouTube” link), `allow="fullscreen; picture-in-picture; encrypted-media"`, `referrerpolicy="strict-origin-when-cross-origin"` (YouTube’s embed refuses to play without a referrer) and `loading="lazy"`. `allow-scripts` with `allow-same-origin` is safe here only because the frame is on another origin, and the embed list makes sure it always is.
+
+**`media` and files next to the page** (decided 2026-12-23). `media` takes a site path, an http(s) address or a file next to the page. A file next to the page goes through Astro’s image pipeline, the same way `![alt](./file.png)` does. Until that is built (step 4 of the v0.1 plan), the schema refuses a relative `src` on `media` with the fix line “Use `![alt](./file.png)`, or `{% figure %}` around it”, because it would build a broken image.
 
 **Behaviours: the safety model**
 
@@ -268,7 +296,7 @@ Behaviours are Astro islands: a web component, or a React, Vue or Svelte compone
 | **headers** | CSP, HSTS, referrer and permissions policies, written for the host’s adapter |
 | **theme** | One CSS file from `tokens.json`; the 8 core components styled |
 
-**Strict CSP by default.** Google’s recommended “strict CSP” ([web.dev](https://web.dev/articles/strict-csp)) is hash-based on a static site: `script-src 'sha256-…' 'strict-dynamic'; object-src 'none'; base-uri 'none'`. Astro 7’s `security.csp` computes the hashes and can turn on `strict-dynamic`; Carapace adds the other two directives. Astro writes the policy as a `<meta>` tag, which can’t send violation reports, so the host adapter also writes it as a real header. View transitions are incompatible with Astro’s CSP, so the preset leaves them off.
+**Strict CSP by default.** Google’s recommended “strict CSP” ([web.dev](https://web.dev/articles/strict-csp)) is hash-based on a static site: `script-src 'sha256-…' 'strict-dynamic'; object-src 'none'; base-uri 'none'`. Astro 7’s `security.csp` computes the hashes and can turn on `strict-dynamic`; Carapace adds the other two directives. Astro writes the policy as a `<meta>` tag, which can’t send violation reports, so the host adapter also writes it as a real header. View transitions are incompatible with Astro’s CSP, so the preset leaves them off. A minimal version ships in v0.1 (decided 2026-12-23): Astro’s built-in CSP with hashes and `strict-dynamic`, plus `object-src 'none'`, `base-uri 'none'` and `frame-src` from the embed list. In v0.1 it is the `<meta>` tag only, and the real header through the host adapter waits for a later step. It starts this early so that every block is built under the CSP from day one: an inline script or a style that breaks it fails right away, not after 8 blocks are built. Strict CSP is also one of the launch claims, and starting strict is much easier than tightening later.
 
 **Share images from one template.** Every page gets an Open Graph image built at build time from a single template: the site’s logo and name, the page’s heading and sub-heading, and an optional call to action. Colours and fonts come from the tokens, so the image matches the site. The template’s fields are config (`og: { logo, cta }`) and front matter (`title`, `description`, optional `ogHeading`), so an agent changes words, never layout. `check` confirms each page has one at 1200 by 630 and under the size budget. Which library renders it (`astro-og-canvas` or Satori) is settled when the plugin is built.
 
@@ -610,7 +638,7 @@ A minimal Astro 7 + Markdoc project with one `callout` block, built by hand.
 
 | Version | Ships |
 | --- | --- |
-| v0.1 | The Carapace integration on Astro 7: content collections and routing, the block registry, the 8 blocks as Markdoc tags and Astro components (unstyled), the allow-list, `check`, the plugin interface, canonical Markdoc formatting (`carapace format`) and the `.carapace-version` file |
+| v0.1 | The Carapace integration on Astro 7: content collections and routing, the block registry, the 8 blocks as Markdoc tags and Astro components (unstyled), the allow-list, a minimal CSP (Astro’s built-in, with `frame-src` from the embed list), `check`, the plugin interface, canonical Markdoc formatting (`carapace format`) and the `.carapace-version` file |
 | v0.2 | `@carapace-cms/recommended` and a default theme: seo (meta, canonical, sitemap, robots, the share-image template), aeo (llms.txt, `.md` copies, JSON-LD, RSS), images, checks, headers. The real `carapace-starter` built on the packages (today’s test starter holds its own layout and rules; those move into the packages). The Get started page; guardrail files and the `protect-site` skill; the custom-domain guide; `carapace upgrade`, the migration format, the upgrade-path CI job and the update-PR workflow |
 | v0.3 | The agent layer (generated AGENTS.md and CLAUDE.md, block reference, committed skills, the cloud-session setup hook) and the `inspect` tool; the independent PR check in GitHub Actions; a non-developer’s change end to end in Claude on the web, measured |
 | v0.4 | **Workbench**, an optional workflow template for agents other than Claude on the web and for work started from an issue: comment on an issue, an agent works in a CI VM, inspects its own result, and opens a PR with before-and-after screenshots, the preview link and a table of what moved (Lighthouse, page weight, accessibility, console errors). Bring-your-own agent: one secret. |
@@ -621,6 +649,7 @@ A minimal Astro 7 + Markdoc project with one `callout` block, built by hand.
 **Decided 2026-12-22**
 
 - **Package names:** the `@carapace-cms/*` scope (see Naming). `inspect` ships as `@carapace-cms/inspect`, so Playwright stays out of normal installs.
+- **Licence:** MIT, the same as Astro and v1.
 - **Language:** TypeScript, compiled to JS before publish. Matches v1, so reused pieces copy over as they are.
 - **Repo:** one monorepo (`carapace-cms`, pnpm workspaces) holding the packages (`packages/`) and the Carapace website (`apps/website`), which uses the local packages directly. A CI job runs `npm pack` on the packages, copies the starter into a temporary folder, installs those packed files into it, builds it, and runs `check`, so the real install path is tested on every change.
 - **Content format:** Markdoc (`.mdoc`) only; no plain `.md` content files.
@@ -633,5 +662,4 @@ A minimal Astro 7 + Markdoc project with one `callout` block, built by hand.
 
 - ~~How does a non-developer reach the agent?~~ Decided: Claude on the web (see Agent layer). Still true on every path: `check` failures must read in plain words when an agent relays them, and the preview link is the non-developer’s main way to see a change.
 
-- Licence: v1 is already MIT, the same as Astro, so both options are MIT.
 - Measure it: run the same 10 site tasks with an agent on Carapace and on a plain Astro or Next starter, and compare tool calls, tokens, time and failures.

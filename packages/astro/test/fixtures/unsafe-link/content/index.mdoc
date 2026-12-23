@@ -1,0 +1,10 @@
+---
+title: Unsafe link
+description: A card whose link would run code. The build must refuse it.
+---
+
+# Unsafe link
+
+{% card href="javascript:alert(1)" %}
+Click me.
+{% /card %}

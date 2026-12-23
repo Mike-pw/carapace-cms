@@ -22,10 +22,16 @@
     ".": {
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
-    }
+    },
+    "./markdoc": {
+      "types": "./dist/markdoc/index.d.ts",
+      "default": "./dist/markdoc/index.js"
+    },
+    "./components/*.astro": "./components/*.astro"
   },
   "files": [
-    "dist"
+    "dist",
+    "components"
   ],
   "publishConfig": {
     "access": "public"
@@ -39,6 +45,7 @@
     "test": "pnpm build && vitest run"
   },
   "peerDependencies": {
+    "@astrojs/markdoc": "^2.1.7",
     "astro": "^7.4.0"
   },
   "devDependencies": {
@@ -48,5 +55,9 @@
     "astro": "^7.5.3",
     "typescript": "^5.9.3",
     "vitest": "^5.1.2"
+  },
+  "dependencies": {
+    "@iconify-json/lucide": "^1.2.168",
+    "@iconify/utils": "^3.1.8"
   }
 }
