@@ -124,7 +124,7 @@ Astro is the engine; Carapace is the core on top. Everything else plugs into Car
 | Part | What it is | Ships with Carapace | People add their own |
 | --- | --- | --- | --- |
 | **Engine** | Astro: routing, builds, dev server, images, adapters | Astro 7, pinned per Carapace major | Any Astro integration |
-| **Core** | The Carapace integration: block registry, allow-list, checks, agent files | `carapace-cms` | No: fixed on purpose |
+| **Core** | The Carapace integration: block registry, allow-list, checks, agent files | `@carapace-cms/astro` | No: fixed on purpose |
 | **Plugins** | Blocks, checks and tools registered with Carapace | The recommended preset | New blocks, an image CDN, forms, search |
 | **Tools** | CLI commands people and agents run | `dev`, `build`, `check`, `preview`, `inspect`, `new` | Any command a plugin registers |
 | **Tokens** | Colour, type, spacing, radius as data | A default theme | Their own brand |
@@ -376,7 +376,7 @@ What the starter writes so this works:
 - **A `SessionStart` hook** in `.claude/settings.json` that runs `npm install` when `CLAUDE_CODE_REMOTE` is set, so `carapace check` runs in the session. The npm registry is reachable by default; `mcp.docs.astro.build` isn’t and needs adding to the environment’s allowed domains (it matters for engineers more than for content changes).
 - **Branch protection on `main` with `check` required.** The cloud session’s GitHub proxy doesn’t limit which branches a push can update, so protection is what keeps an agent off `main`. On this path it’s essential, not optional.
 
-Also true there: Chrome is installed in the sandbox, so `inspect` and Chrome DevTools MCP can run headless, and Claude can open the host’s preview deployment itself and post the links for the person to try. The sandbox’s network is limited by default, so the host’s preview domain (for example `*.pages.dev`) has to be in the environment’s allowed domains; the placeholder page’s steps say so. `.claude/settings.json` allow rules don’t apply in Anthropic-hosted sessions; hooks and deny rules do.
+Also true there: Chrome is installed in the sandbox, so `inspect` and Chrome DevTools MCP can run headless, and Claude can open the host’s preview deployment itself and post the links for the person to try. The sandbox’s network is limited by default, so the host’s preview domain (for example `*.workers.dev`) has to be in the environment’s allowed domains; the placeholder page’s steps say so. `.claude/settings.json` allow rules don’t apply in Anthropic-hosted sessions; hooks and deny rules do.
 
 What it asks of the person: a Claude plan that includes Claude Code (Pro or above), a GitHub account, and Claude’s GitHub App approved for the site’s repository. Claude can read a public repo without the app but can’t push (seen 2026-12-22), so the `build-site` skill checks it can push before it builds anything. That goes in the honest trade-offs.
 

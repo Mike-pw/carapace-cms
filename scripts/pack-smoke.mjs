@@ -1,7 +1,8 @@
 // Tests the path real users take: pack the published packages, install the
 // tarballs into a fresh site in a temp folder with plain npm (no workspace
 // links), build it. Catches a missing file in `files` or a wrong `exports`.
-// Once `npm create carapace` exists (v0.2), this creates the site with it.
+// Once the real starter is built on the packages (v0.2), this copies the
+// starter instead of writing a site by hand.
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';

@@ -42,7 +42,7 @@ The spec calls it "a template frozen when cloned, with utility-class output". Bo
 - **Honest-content rules.** No invented testimonials, logos, statistics or contact details; gaps become open questions. Belongs in AGENTS.md and the `new-page` skill.
 - **A contrast gate on tokens.** `check` fails when a text and background token pair misses WCAG AA.
 - **Meta length limits that match common audits.** Home title 30 to 60 characters, descriptions 50 to 160.
-- **A warning they learned the hard way.** `npm create astro` can write its own AGENTS.md over a kit's. `npm create carapace` must own that file.
+- **A warning they learned the hard way.** `npm create astro` can write its own AGENTS.md over a kit's. Carapace's terminal path now uses `npm create astro -- --template` (spec, Getting started), so check that the starter's AGENTS.md survives it.
 
 ## Astro 7 details to put in the generated AGENTS.md
 

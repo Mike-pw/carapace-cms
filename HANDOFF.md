@@ -1,6 +1,6 @@
 # Carapace handoff (2026-12-22)
 
-For the agent picking this up in the IDE. Read this first, then `SPEC.md`.
+For the agent picking this up. Read this whole file first, then the parts of `SPEC.md` each step names. Then start at step 1 of the plan.
 
 ## What this is
 
@@ -29,28 +29,108 @@ Carapace is an AI-native CMS: no server, no database, no admin. Content is Markd
 - **Hosts are options:** Cloudflare Workers with static assets by default (not Pages: the Deploy button only supports Workers; previews, real headers), GitHub Pages as the no-extra-account option (public repos only on the free plan).
 - **Separate from Performant.** This is Mike's personal project: personal repo, no links to Performant or its repos.
 
-## Where things stand
+## Where things stand (2026-12-22)
 
-- `SPEC.md` is complete enough to start v0.1.
-- A hand-built proof of concept exists locally at `~/repos/carapace-poc` (Astro 7 + `@astrojs/markdoc`, one `callout` block, one page at `/hello`). Its findings are in the spec under "Proof-of-concept findings": Markdoc wraps pages in `<article>`, its errors point one line off and report one problem at a time, and the two `pages` folders confuse people.
-- Carapace v1 (MCP server, Workers, hand-rolled generator) is tag `v1` and branch `v1.x` at `github.com/Mike-pw/carapace-cms`, matching `carapace-cms@1.25.0` on npm. Copy reused pieces (sanitizer, component descriptions, image pipeline, seo and structured data, alt-text backfill) from there; don't fork.
-- `main` is the v2 monorepo skeleton (2026-12-22): `packages/astro` (`@carapace-cms/astro`, an integration that registers and does nothing yet), `apps/website` (one placeholder page), `scripts/pack-smoke.mjs` (packs the packages, installs the tarballs into a fresh site with npm, builds it), and CI running both. `pnpm build` and `pnpm test:install` pass.
-- AstroDeck study is in `docs/research/astrodeck.md`. It moved the spec to Astro 7 and the allow-list's HTML check from a rehype plugin to a check over the built HTML.
-- Images next to `.mdoc` files in a root `content/` folder are optimised in `build` and `dev` (front matter and inline), checked 2026-12-22, so `content/` stays at the root. Details in `docs/research/content-images.md`.
-- Positioning was updated after the AstroDeck study: lead with content that can't contain code, upgrades that fix your content, and rules a change can't rewrite. Every marketing claim needs a check or a published measurement behind it (spec, Competition).
-- The getting-started flow was run end to end on 2026-12-22 (spec, Getting started): install Claude in Chrome, click one button that opens Claude with a short prompt, Claude walks the person through Cloudflare's deploy form, then the new site's **Build it with Claude** button opens Claude Code on the web with the repo selected. The test starter is `github.com/Mike-pw/carapace-starter` (v1 starter kept as tag `v1` and branch `v1.x`). Test sites `carapace-test` and `carapace-test-claude` exist on Mike's personal Cloudflare account and GitHub and can be deleted. The spec lists what is still untested.
-- The live carapace-cms.com still builds from the separate `carapace` repo on v1. Don't change its existing pages. One page was added at Mike's request: `/get-started/` (`public/get-started/index.html`), an unlinked, noindex preview of the setup flow.
-- The local `carapace-cms` folder was cleared of v1 leftovers on 2026-12-22 (build output, old `node_modules`, a clone of the content repo). The v1 secrets files moved to `~/carapace-v1-secrets/`, outside any repo.
-- The test starter has two skills, `build-site` and `change-site`. The spec's full skills library isn't built.
-- Carapace is separate from Performant. Never use the Performant Cloudflare token or account for it.
+**Built and passing**
 
-## First tasks (v0.1)
+- `main` is the v2 monorepo skeleton: `packages/astro` (`@carapace-cms/astro`, an integration that registers and does nothing yet), `apps/website` (one placeholder page), `scripts/pack-smoke.mjs` and CI. `pnpm install`, `pnpm typecheck`, `pnpm build` and `pnpm test:install` all pass.
+- Nothing from v1 is left on `main` or in the local folder. v1 is tag `v1` and branch `v1.x`, matching `carapace-cms@1.25.0` on npm. Its secrets files are in `~/carapace-v1-secrets/`, outside any repo.
+- The getting-started flow was run end to end once (spec, Getting started). It uses a hand-written test starter at `github.com/Mike-pw/carapace-starter` and a preview page at carapace-cms.com/get-started/.
 
-1. ~~Claim the npm scope~~ (not needed: Mike's npm user is `carapace-cms`, so the `@carapace-cms` user scope is already his). Scoped packages publish private by default, so every package sets `"publishConfig": { "access": "public" }` in its package.json (or the first publish uses `--access public`).
-2. ~~Study AstroDeck~~ (done, `docs/research/astrodeck.md`).
-3. ~~Tag `v1`, start `main` fresh~~ (done).
-4. Build v0.1 as the roadmap describes, starting with the blocks and `check`: content collections and routing (content in a top-level `content/` folder), the block registry (add a `useWhen` line per entry, from the AstroDeck study), the 8 blocks plus 3 tags as Markdoc tags and Astro components, the allow-list (Markdoc schema plus a check over the built HTML), `check` (every problem at once, exact line, a fix line), the plugin interface. Also from day one: canonical Markdoc formatting (`check` flags unformatted content, `carapace format` fixes it) and a committed `.carapace-version` file, because upgrade migrations need both (spec, Upgrades that fix your content).
-5. Build the Carapace website with Carapace from day one, at `apps/website`.
+**Not built**
+
+- Everything Carapace is for: the block registry, the blocks, the allow-list, `check`, the plugin interface, formatting, upgrades, the preset, the generated agent files, `inspect`. The test starter enforces nothing. In testing, one plain request produced 8 new components and a merge with a failed build.
+
+**Research already done** (read before building the matching part)
+
+- `docs/research/astrodeck.md`: the closest competitor, what to borrow, Astro 7 details for agents.
+- `docs/research/content-images.md`: images next to `.mdoc` files in a root `content/` folder are optimised in build and dev.
+- Spec, "Proof-of-concept findings": Markdoc wraps pages in `<article>`, its errors point one line off and arrive one at a time. The proof of concept is at `~/repos/carapace-poc`.
+
+**Other repos** (all under `github.com/Mike-pw`)
+
+| Repo | What | Rule |
+| --- | --- | --- |
+| `carapace-cms` | This repo. The v2 monorepo | Work here |
+| `carapace-starter` | The test starter people deploy | Change only when a step below says so |
+| `carapace` | The live carapace-cms.com, on v1 | Don't touch, except `public/get-started/` when Mike asks |
+| `carapace-content`, `carapace-starter-content` | v1 content | Don't touch |
+
+## Rules for the agent doing this work
+
+1. Do the steps below in order. One step is one branch and one pull request into `main`. Don't start the next step until CI is green on the last one.
+2. Before writing code that uses an Astro or Markdoc API, look it up with the Astro Docs MCP server (in `.mcp.json`) or in `node_modules`. Training data mixes Astro versions. This project is on Astro 7.
+3. Every step ends with these four commands passing: `pnpm typecheck`, `pnpm build`, `pnpm test`, `pnpm test:install`. Paste the real output in the pull request. If one fails, say so.
+4. Never publish to npm, never push to `main` directly, never force push, never touch the other repos unless the step says so. Ask Mike before anything that can't be undone.
+5. If a step turns out to be wrong or impossible as written, stop and tell Mike what you found. Don't invent a different design. The spec is the source of truth, and it changes only when Mike agrees.
+6. When something works differently from what the spec says, fix the spec in the same pull request and say so in the description.
+7. Never run `npm audit fix --force`. It downgrades Astro.
+
+## The plan: v0.1, step by step
+
+The goal of v0.1 is one sentence. A page that uses a tag or attribute outside the registry fails `carapace check` with the file, the exact line and a fix line, and a page inside the registry builds to plain HTML.
+
+**Step 1. Tests and a fixture site.**
+Add `vitest` to `packages/astro` and a root `pnpm test` script. Add `packages/astro/test/fixtures/basic/`, a tiny Astro site with `content/index.mdoc` (front matter with `title` and `description`, a heading, a paragraph). Add one test that builds the fixture with Astro's programmatic `build()` and asserts `dist/index.html` exists. Add `pnpm test` to CI.
+Done when: `pnpm test` runs one passing test locally and in CI.
+
+**Step 2. The block registry, as data.**
+In `packages/astro/src/registry/`, define the TypeScript type for a registry entry (spec, "Components and behaviours") with these fields: `description`, `useWhen`, `attributes` (each with a type, allowed values, required or not), `children`, `example`, `markdown` (how the block reads as Markdown, a function), `behaviour` (always `null` in v0.1). Write entries for the 8 blocks (`section`, `grid`, `stack`, `card`, `media`, `callout`, `icon`, `form`) and 3 tags (`figure`, `details`, `aside`). Keep attributes few. Where the spec doesn't name an attribute, choose the smallest sensible set and list your choices in the pull request for Mike.
+Done when: unit tests check that every entry has every field, and that every `example` uses only its own declared attributes.
+
+**Step 3. Markdoc schema and components from the registry.**
+Generate the Markdoc tag schemas from the registry. Write one `.astro` component per block that renders plain semantic HTML with class names like `callout callout-warning`, no scoped `<style>` (scoped styles add `data-astro-cid` attributes, which the spec forbids). Export a Markdoc preset from the package so a site's `markdoc.config.mjs` is two lines using `extends` (Starlight's Markdoc preset is the pattern to copy). Override Markdoc's `document` node so pages aren't wrapped in `<article>`. The package must ship its `.astro` files: `tsc` doesn't compile them, so add them to `files` and `exports` and check the packed tarball.
+Done when: the fixture uses three different blocks, the build test asserts the exact HTML for each, the output contains no `data-astro-cid` and no `<article>`, and `pnpm test:install` still passes with a block in its site.
+
+**Step 4. Content collection and routing.**
+Pages come from a top-level `content/` folder. Routing follows the folder: `content/about.mdoc` becomes `/about/`. The integration injects the route with `injectRoute`, so a site has no page files. Export a helper for the site's `src/content.config.ts` that defines the collection with the front-matter schema from the spec ("Content model"). Drafts render in dev and not in build. Then move `apps/website` onto it: delete `src/pages/index.astro`, add `content/index.mdoc`.
+Done when: the fixture has no `src/pages/`, builds `/` and `/about/`, a draft page is absent from the build, and `apps/website` builds from `content/`.
+
+**Step 5. `carapace check`, content rules.**
+Add a `carapace` bin to `packages/astro` with one command, `check`. It reads every `.mdoc` file, validates front matter against the schema and the body against the Markdoc schema, and prints every problem in one run. Each problem has a level, file, line, message and a fix line an agent can act on (spec, "Plugin interface", the `check` return shape). The line must be the tag's own line: the proof of concept showed Markdoc reporting one line early, so write a test for that case first. Exit code 1 on any error. Add `--json`.
+Done when: a fixture with five different problems (unknown tag, unknown attribute, bad attribute value, missing `description`, two `# ` headings) produces exactly five reported problems with correct lines, checked by a test against an expected-output file.
+
+**Step 6. The built-HTML check.**
+In `astro:build:done`, read every HTML file in the output and fail on anything outside the allow-list: `script` (except what Astro's own CSP hashing produced), `style` elements, `iframe`, `on*` attributes, inline `style` attributes, `javascript:` and `data:` URLs in links. Report the page and the element. This is the second enforcement of the allow-list, for anything that got past the Markdoc schema (spec, "Allow-list, enforced twice").
+Done when: a fixture whose layout adds an inline `onclick` fails the build with a message naming the page, and the clean fixture still passes.
+
+**Step 7. The plugin interface.**
+Implement the plugin shape from the spec ("Plugin interface") with only the hooks v0.1 needs: `name`, `schema`, `check`, `components`. Move the checks from steps 5 and 6 behind it as built-in plugins, so `carapace({ plugins: [...] })` can add a check or a block. Two plugins registering the same tag is a config error.
+Done when: a test plugin adds one front-matter field, one block and one check, and all three take effect in the fixture.
+
+**Step 8. Canonical formatting and the version file.**
+Add `carapace format`, which rewrites each `.mdoc` file with `Markdoc.format`. `check` reports an unformatted file as an error with the fix line "run carapace format". Formatting must be idempotent: format twice, same bytes. Add a committed `.carapace-version` file holding the package version; `check` errors when it is missing. (Migrations themselves are v0.2.)
+Done when: tests show format is idempotent on every fixture, `check` flags an unformatted file, and `apps/website` content is formatted and passes `check`.
+
+**Step 9. Close out v0.1.**
+Run `carapace check` in CI on `apps/website`. Update `README.md`, `packages/astro/README.md`, this file's "Where things stand" and the spec's roadmap row. List everything that turned out different from the spec.
+Done when: Mike has a pull request that says what v0.1 does, with the command output to prove it.
+
+**After v0.1** (don't start without Mike): v0.2 is the recommended preset, the real starter built on the packages, guardrail files and `carapace upgrade`. v0.3 is the generated agent files, the skills library and `inspect`. The spec's roadmap has the detail.
+
+## Known traps
+
+- **Node:** Astro 7 needs Node 22.23.4 or later. `.node-version` says 24.
+- **Shell:** Mike's shell is zsh. Quote any argument containing `*` or `?`.
+- **pnpm blocks install scripts** by default, and the spec forbids `postinstall` anyway.
+- **`.astro` files in a package** aren't compiled by `tsc`. Ship the source files.
+- **Markdoc line numbers** can be one early. Test against the tag's own line.
+- **`Markdoc.format`** on a hand-written file changes more than you'd expect the first time (a blank line, renumbered lists). It is stable after that.
+- **CSP:** the starter sets `build.inlineStylesheets: 'never'` so no inline `<style>` is produced. A policy in a `<meta>` tag and one in a header both apply, and a resource must pass both.
+- **Cloudflare previews** need `"previews": {}` in `wrangler.jsonc`.
+- **`npm create astro`** can write its own AGENTS.md over a template's.
+- **Claude can't push to a repo** until its GitHub App is approved for that repo, even a public one.
+
+## Waiting on Mike
+
+These don't block v0.1.
+
+1. A fresh run of carapace-cms.com/get-started/ with tonight's changes, including whether the button fills in the prompt.
+2. Deleting the test repos `carapace-test` and `carapace-test-claude` (needs `gh auth refresh -h github.com -s delete_repo`) and their Cloudflare sites.
+3. Whether to build a short v2 landing page in `apps/website` now, on a preview address.
+4. The draft blog post in pull request #1.
+5. Open design questions: who turns on branch protection for a new site, and whether to split an engine-independent `@carapace-cms/core` out of `@carapace-cms/astro` (default: no, one package until there is a second engine).
+6. Removing the old `carapace` MCP server from his Claude settings once v1's server is retired.
 
 ## How Mike works
 
