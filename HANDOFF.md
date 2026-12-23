@@ -36,7 +36,7 @@ Carapace is an AI-native CMS: no server, no database, no admin. Content is Markd
 
 ## First tasks (v0.1)
 
-1. Claim the `@carapace-cms` npm scope (`npm login`, then `npm org create carapace-cms`). Owning the unscoped `carapace-cms` package doesn't reserve the scope. Mike does this; nothing gets published until it's done.
+1. ~~Claim the npm scope~~ (not needed: Mike's npm user is `carapace-cms`, so the `@carapace-cms` user scope is already his). Scoped packages publish private by default, so every package sets `"publishConfig": { "access": "public" }` in its package.json (or the first publish uses `--access public`).
 2. ~~Study AstroDeck~~ (done, `docs/research/astrodeck.md`).
 3. ~~Tag `v1`, start `main` fresh~~ (done).
 4. Build v0.1 as the roadmap describes, starting with the blocks and `check`: content collections and routing (content in a top-level `content/` folder), the block registry (add a `useWhen` line per entry, from the AstroDeck study), the 8 blocks plus 3 tags as Markdoc tags and Astro components, the allow-list (Markdoc schema plus a check over the built HTML), `check` (every problem at once, exact line, a fix line), the plugin interface.
