@@ -49,7 +49,9 @@ async function checkBuild(root: string): Promise<{ built: BuiltResult } | { fail
     const { stdout, stderr } = await promisify(execFile)(
       process.execPath,
       [astro, 'build', '--root', root, '--outDir', path.join(work, 'dist')],
-      { env: { ...process.env, [checkResultVariable]: resultFile }, maxBuffer: 64 * 1024 * 1024 },
+      // In the site's own folder, as `astro build` is run there. Astro writes part of a build
+      // from the working folder, so from anywhere else a page can lose a package it imports.
+      { cwd: root, env: { ...process.env, [checkResultVariable]: resultFile }, maxBuffer: 64 * 1024 * 1024 },
     );
     if (!existsSync(resultFile)) {
       return {

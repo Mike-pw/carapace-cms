@@ -328,7 +328,7 @@ test('a layout that adds what the allow-list refuses fails the build, naming the
 
 describe('carapace check builds the site, and checks the built pages too', () => {
   test('a site with nothing wrong passes both, and exits with 0', { timeout: 60_000 }, async () => {
-    const root = fixture('own-script');
+    const root = fixture('embeds');
     const result = await carapaceCheck('--root', root);
     expect(result.stderr).toBe('');
     expect(result.stdout).toBe('No problems in 1 page.\n\nNo problems in 1 built page.\n');
