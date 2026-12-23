@@ -1,8 +1,10 @@
-import { statSync } from 'node:fs';
+import { readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
+import { formatPage } from '../format.js';
 import { configLine, legacyFiles } from '../legacy.js';
-import { ownPrefix, type CarapacePlugin } from '../plugin.js';
+import { ownPrefix, type CarapacePlugin, type Site } from '../plugin.js';
 import type { Settings } from '../settings.js';
+import { isVersion, packageVersion, versionFile } from '../version.js';
 import { fileReader, htmlProblems } from './html.js';
 import { checkPage, type FindFile, type Problem } from './page.js';
 
@@ -47,6 +49,56 @@ function legacyProblems(root: string, patterns: readonly string[]): Problem[] {
 }
 
 /**
+ * Each page in canonical form, so a migration's diff is only what it changed.
+ * A page the formatter would change the meaning of gets its own message, since
+ * running `carapace format` wouldn't fix it.
+ */
+function formatProblems(pages: Site['pages']): Problem[] {
+  return pages.flatMap(({ file, source }): Problem[] => {
+    const result = formatPage(source);
+    if (result.status === 'changed') {
+      return [
+        {
+          level: 'error',
+          file,
+          line: result.line,
+          message: 'The page is not in canonical form, from this line on.',
+          fix: 'Run carapace format.',
+        },
+      ];
+    }
+    // A refusal the content check makes on its own is said once, by the content check.
+    if (result.status === 'refused' && !result.checked) {
+      return [{ level: 'error', file, line: result.line, message: result.message, fix: result.fix }];
+    }
+    return [];
+  });
+}
+
+/** The version file, which says which Carapace version the content was last migrated to. */
+function versionProblems(root: string): Problem[] {
+  const write = `Write ${packageVersion}, the installed version of @carapace-cms/astro, in a file named ${versionFile} at the site's root, and commit it.`;
+  let text: string;
+  try {
+    text = readFileSync(path.join(root, versionFile), 'utf8').trim();
+  } catch {
+    return [{ level: 'error', file: versionFile, line: 1, message: `The site has no ${versionFile} file.`, fix: write }];
+  }
+  if (!isVersion(text)) {
+    return [
+      {
+        level: 'error',
+        file: versionFile,
+        line: 1,
+        message: `${versionFile} should hold a version such as ${packageVersion}, and it holds '${text}'.`,
+        fix: write,
+      },
+    ];
+  }
+  return [];
+}
+
+/**
  * Carapace's own checks, as plugins. They run first, through the same `check`
  * hook a site's plugin uses, so nothing about them is special.
  */
@@ -59,6 +111,16 @@ export function ownChecks(settings: Settings): CarapacePlugin[] {
         site.built
           ? []
           : site.pages.flatMap(({ source, file }) => checkPage(source, file, settings, findFrom(site.root, file))),
+    },
+    {
+      // Each page in the form carapace format writes.
+      name: `${ownPrefix}format`,
+      check: (site) => (site.built ? [] : formatProblems(site.pages)),
+    },
+    {
+      // The site says which version its content is at. Migrations (v0.2) start from it.
+      name: `${ownPrefix}version`,
+      check: (site) => (site.built ? [] : versionProblems(site.root)),
     },
     {
       // The second look, at the pages a browser will get. Before the build, it names the pages that will skip it.

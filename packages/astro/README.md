@@ -96,9 +96,21 @@ The types are exported: `CarapacePlugin`, `Field`, `Block`, `Site` and `Problem`
 npx carapace check [--json] [--no-build] [--root <folder>]
 ```
 
-1. Checks every page in `content/`, and prints every problem with its file, line and fix.
+1. Checks every page in `content/`, and prints every problem with its file, line and fix. That includes a page that isn't in canonical form (run `carapace format`) and a missing `.carapace-version` file.
 2. When the content has no errors, builds the site into a temporary folder and checks every built page, as step 3 above does. Your `dist/` is left alone.
 
 So `dev` shows the page, and `check` proves it. `--no-build` runs the first step only. It is faster, and it can't see what a layout or a component adds, so it is for a quick look. CI, a pre-commit hook and an agent's instructions call plain `carapace check`, never `--no-build`.
+
+## What `carapace format` does
+
+```
+npx carapace format [--root <folder>]
+```
+
+Rewrites every page in `content/` with `Markdoc.format`, so a later change, a migration's included, shows only the lines it changed. A page is rewritten only when Markdoc reads it without errors, the formatted page reads as the same tree, and formatting it again gives the same bytes. Otherwise it is left alone, and the command says why with a fix. The formatter drops some backslashes (`1\.` would become a list) and closes a tag that was never closed, and either would change the page. It exits 1 when it left a page alone.
+
+## The version file
+
+Every site commits a `.carapace-version` file at its root, holding the Carapace version its content was last migrated to, such as `0.1.0`. `check` and the build fail without it. Migrations, which use it, come in v0.2.
 
 See [SPEC.md](../../SPEC.md) for the design.
