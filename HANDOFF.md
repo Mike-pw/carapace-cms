@@ -39,7 +39,7 @@ Carapace is an AI-native CMS: no server, no database, no admin. Content is Markd
 
 ## Where things stand (2026-12-23)
 
-**v0.1 is built** (steps 1 to 9, pull requests #2 to #18). The goal held: a page that uses a tag or attribute outside the registry fails `carapace check` and the build with the file, the exact line and a fix line, and a page inside the registry builds to plain HTML. `@carapace-cms/astro` is `0.1.0` (pull request #19) and not on npm. The starter people deploy is still the hand-written test starter, and moves onto the package in v0.2. Step 9's pull request lists everything that turned out different from the spec. Each of those is already written into the spec.
+**v0.1 is built** (steps 1 to 9, pull requests #2 to #18). The goal held: a page that uses a tag or attribute outside the registry fails `carapace check` and the build with the file, the exact line and a fix line, and a page inside the registry builds to plain HTML. `@carapace-cms/astro` is `0.1.0` (pull request #19) and not on npm. carapace-cms.com runs on the v2 website since 2026-12-23 (see "Going live"). The starter people deploy is still the hand-written test starter, and moves onto the package in v0.2. Step 9's pull request lists everything that turned out different from the spec. Each of those is already written into the spec.
 
 **Built and passing**
 
@@ -230,6 +230,12 @@ Done when: Mike has a pull request that says what v0.1 does, with the command ou
 
 ## Going live with the v2 website
 
+**Done on 2026-12-23.** carapace-cms.com is served by the Worker `carapace-website`, built by Workers Builds from `main` of this repo, with a preview link for each pull request. The first build (`252bf528`) took about 50 seconds. `verify-deploy.mjs` passed on its workers.dev address, and again on carapace-cms.com with `--live`. The site was down for a few minutes between the two DNS steps. A browser that looked the name up then keeps a "no such domain" answer for up to 30 minutes (the zone's negative TTL is 1800 seconds).
+
+Checked against real traffic too: Cloudflare's analytics for the three days before the move list 73 content addresses that v1 answered. 57 answer on v2. The other 16 were `/favicon.ico` (now a redirect to `/favicon.svg`) and 15 `.md` copies of pages, which come back with the `aeo` plugin. Scanner probes (`/.env`, `/wp-login.php` and the like) that v1 answered with a page now get a 404, as they should.
+
+What follows is the plan as it was written before the move.
+
 Pull request #11 makes `apps/website` ready to be carapace-cms.com. The live site is still v1, a Cloudflare Pages project built from the `carapace` repo. Moving the domain is Mike's to do, in the Cloudflare dashboard (item 7 under Waiting on Mike).
 
 What #11 added, each tested on the preview Worker on 2026-12-23:
@@ -275,11 +281,11 @@ These don't block v0.1.
 
 1. A fresh run of carapace-cms.com/get-started/ with tonight's changes, including whether the button fills in the prompt.
 2. Deleting the test repos `carapace-test` and `carapace-test-claude` (needs `gh auth refresh -h github.com -s delete_repo`) and their Cloudflare sites.
-3. Connecting the repo to Cloudflare's builds for `apps/website`, in the Cloudflare dashboard, so each pull request gets a preview link. Until then the preview is deployed by hand.
+3. ~~Connecting the repo to Cloudflare's builds.~~ Done 2026-12-23 with the go-live: `carapace-website` builds `main`, and each pull request gets a preview link. The hand-deployed `carapace-v2-preview` Worker isn't needed any more; deleting it is Mike's call.
 4. The draft blog post in pull request #1. A tidied copy is in the website draft as `content/blog/how-carapace-is-built.mdoc`.
 5. ~~Whether to split `@carapace-cms/core` out.~~ Decided 2026-12-23: no, one package until there is a second engine.
 6. ~~The `Accept: text/markdown` proposal.~~ Decided 2026-12-23: yes, as written. `Accept: text/markdown` would be a small add-on per host (for example `@carapace-cms/cloudflare`), not part of the core, since Cloudflare's own feature needs a Pro plan.
-7. Moving carapace-cms.com to the v2 site (Mike, 2026-12-23: go ahead once things are stable). See "Going live" above. Three steps in the Cloudflare dashboard, after a go-live pull request with redirects for the 24 old addresses, a 404 page, sitemap, robots.txt and llms.txt, and with the preview bar and `noindex` off.
+7. ~~Moving carapace-cms.com to the v2 site.~~ Done 2026-12-23. Keep the v1 Pages project `carapace` for a while, then retire it with the rest of v1 ("Retiring v1"). See "Going live" above. Three steps in the Cloudflare dashboard, after a go-live pull request with redirects for the 24 old addresses, a 404 page, sitemap, robots.txt and llms.txt, and with the preview bar and `noindex` off.
 8. Removing the old `carapace` MCP server from his Claude settings once v1's server is retired.
 9. ~~Two repo questions for v0.2.~~ Decided 2026-12-23: the starter's source moves into a folder of this repo; the website stays here for now. The original question: (Mike asked 2026-12-23, and the layout stays as it is for now). Whether the starter's source lives in a folder of this repo, built in CI against the package and copied out to `carapace-starter` on release. And whether the website moves to its own repo made from the starter once the package is on npm, so it has the same shape a user's site has. Not checked yet: whether the Deploy to Cloudflare button can point at a folder of a repo.
 
