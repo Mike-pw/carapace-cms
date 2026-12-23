@@ -130,6 +130,38 @@ And these would have slowed it down:
 
 The content files it wished it could have written are in the conversation record: a `quiz` tag with `question` and `answer` children and a `words` tag for every visible phrase, a `list` tag with `filter` children reading one `.mdoc` file per drink, and a `calculator` tag reading a YAML file. It called the calculator the weak example, because its formulas are logic sitting in a content file.
 
+## The agent's list of primitives
+
+Asked afterwards what built-in pieces would have saved it the most. Its answer, kept here as input to step 18, not as the design. The spec's rule decides what is built: a piece has to have shown up in a real build, and the existing ones must not be able to make it.
+
+"Looking at what my code actually did, almost all of it was the same dozen behaviours."
+
+| Group | Pieces |
+| --- | --- |
+| State and binding | `state` (a named value with a type, a start value, limits and "remember in this browser"), `bind` (ties an input, a stepper or a group of buttons to a value), `show-when` (shows or hides on a condition), `text` (writes a worked-out value into the page with a format) |
+| Sums | Formulas with `+ − × ÷`, brackets, `min`, `max`, `round`, `ceil`, `floor`, `clamp`, comparisons, `if`, `and`, `or`. No loops and no definitions, read by a small parser because `eval` is blocked |
+| Lists | Count, sum, group, sort, the top few, and a "best match" score. The quiz is a best match, and the shopping list is a grouped sum |
+| Formats, from tables in content | Plurals, fractions (½), unit conversion (oz to ml), "round whole items up", joining a list. "This is where visitor-facing words hide in code today" |
+| Triggers, a closed list | Press, change, submit, a named key, scroll progress, enters view, a timer, page load, and the visitor's motion or dark-mode setting |
+| Actions, a closed list | Set, toggle, add, remove, step, reset, copy text, download text as a file, print, scroll to, focus, announce to screen readers |
+| Site-wide | A setting that hands the scroll position to CSS as a variable, and decorative switches such as snow, with reduced motion respected |
+| The way out | A custom component whose wording and settings come from content, which sends events such as "score" and "finished", and keeps things through Carapace, not in browser storage itself |
+
+Its own estimate of what that covers: the filters and scaling, the quiz, the planner, the snow and the candy canes fully. The shopping list mostly, since the grouped sum fits but turning "lemon juice" into "4 lemons" doesn't. The game not at all: a frame loop, drawing and collision checks need a real script, 12.8 KB in its build.
+
+Where it would stop: no general scripting in content. It called the formula reader "the riskiest piece", the most work and the easiest to get subtly wrong. And it said to build the guarantees into every piece (works without script, keyboard, announces changes, no network calls), because "I had to do each of those by hand, and a fresh agent in a hurry may not."
+
+Its sketch of a recipe filter and scaler:
+
+```markdoc {% process=false %}
+{% state name="show" start="all" /%}
+{% choice bind="show" value="warm" %}Warm{% /choice %}
+{% list from="drinks" show-when="show = all or style = show" /%}
+
+{% stepper bind="servings" min=1 max=60 /%}
+{% text value="qty * servings / serves" format="measure" /%}
+```
+
 ## The test scripts
 
 The agent wrote these to test its own work, and they ran in its Linux sandbox. They are kept as written. The Chrome path (`/usr/bin/google-chrome`) and the output folder (`/tmp/srv`) are fixed to that sandbox, so they won't run elsewhere unchanged.
