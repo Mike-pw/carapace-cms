@@ -13,6 +13,7 @@
     { "label": "Writing content", "href": "/docs/writing-content/" },
     { "label": "Blocks", "href": "/docs/blocks/" },
     { "label": "Security model", "href": "/docs/security-model/" },
+    { "label": "Any agent, or none", "href": "/docs/any-agent/" },
     { "label": "Hosting", "href": "/docs/hosting/" },
     { "label": "Existing Astro sites", "href": "/docs/existing-astro-sites/" },
     { "label": "Moving from another CMS", "href": "/docs/moving-from-another-cms/" },
