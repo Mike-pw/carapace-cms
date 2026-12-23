@@ -421,7 +421,7 @@ What it asks of the person: a Claude plan that includes Claude Code (Pro or abov
 
 | Step | The person does | What happens |
 | --- | --- | --- |
-| 1. carapace-cms.com, Get started | Installs the Claude in Chrome extension from Anthropic’s page | Claude can now open tabs and walk them through forms in their own browser, where they are signed in |
+| 1. carapace-cms.com, Get started | Installs the Claude in Chrome extension. The button links straight to its Chrome Web Store listing, one click from “Add to Chrome” | Claude can now open tabs and walk them through forms in their own browser, where they are signed in |
 | 2. Same page | Clicks **Set up my site with Claude** | Opens a new Claude chat with a short prompt already written. The prompt carries the Deploy to Cloudflare link for the starter |
 | 3. Cloudflare’s deploy form, opened by Claude in a new tab | Signs in or up, connects GitHub (Cloudflare’s own app), types a name, says yes to Deploy | Claude explains each field, asks one thing at a time and asks before clicking Deploy. Cloudflare copies the public `carapace-starter` repo into their GitHub account, sets up builds and puts the site online at a `workers.dev` address |
 | 4. GitHub | Approves Claude’s GitHub App for the new repository | Claude tells them the site’s address, then walks them through the approval. Without it Claude can read a public repo but can’t push to it |
