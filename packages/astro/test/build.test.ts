@@ -308,7 +308,7 @@ test('the integration refuses a form endpoint that is not a safe address', () =>
 
 test('a layout that adds what the allow-list refuses fails the build, naming the page', { timeout: 60_000 }, async () => {
   const output = await failure('unsafe-layout');
-  expect(output).toContain('The built pages hold what the allow-list refuses.');
+  expect(output).toContain('The built pages have problems, so the build failed.');
   // The layout is on both pages, so each problem is printed once, with both.
   expect(output).toContain(
     '/  error  <button type="button" onclick="alert(1)"> The onclick attribute runs code.\n' +
@@ -363,7 +363,7 @@ describe('carapace check builds the site, and checks the built pages too', () =>
     const data = JSON.parse(result.stdout);
     expect(data).toMatchObject({ pages: 2, errors: 16, warnings: 0, problems: [], built: { pages: 2, legacy: [] } });
     expect(data.built.problems).toHaveLength(16);
-    expect(Object.keys(data.built.problems[0])).toEqual(['page', 'element', 'message', 'fix']);
+    expect(Object.keys(data.built.problems[0])).toEqual(['level', 'file', 'line', 'message', 'fix']);
     expect(result.code).toBe(1);
   });
 
@@ -434,8 +434,78 @@ describe('a site with pages on the legacy list', () => {
   test('a page that isn’t on the list is still refused', { timeout: 60_000 }, async () => {
     // The same site without its list: the two old pages now fail the build.
     const output = await failure('legacy-unlisted');
-    expect(output).toContain('The built pages hold what the allow-list refuses.');
+    expect(output).toContain('The built pages have problems, so the build failed.');
     expect(output).toContain('/old/  error  <button type="button" onclick="alert(1)"> The onclick attribute runs code.');
     expect(output).toContain('/old/about/  error  <p style="color: red"> An inline style attribute.');
   });
+});
+
+describe('a site with a plugin', () => {
+  const root = fixture('plugin');
+  const built = (file: string): string => readFileSync(path.join(root, 'dist', file), 'utf8');
+  let output = '';
+
+  beforeAll(async () => {
+    const result = await build(root);
+    if (!result.ok) throw new Error(result.output);
+    output = result.output;
+  }, 60_000);
+
+  test('lists its plugins once, in astro.config.mjs: the other two config files are the ones every site has', () => {
+    for (const file of ['markdoc.config.mjs', 'src/content.config.ts']) {
+      expect(readFileSync(path.join(root, file), 'utf8')).toBe(readFileSync(path.join(fixture('basic'), file), 'utf8'));
+    }
+  });
+
+  test('the block the plugin adds renders with the plugin’s component, next to Carapace’s own', () => {
+    expect(built('index.html')).toContain('<blockquote class="pullquote"><p>It builds in a second.</p><footer>Dana</footer></blockquote>');
+    expect(built('index.html')).toContain('<aside class="callout callout-tip">');
+  });
+
+  test('the front matter field the plugin adds passes the schema, and the layout can read it', () => {
+    expect(built('index.html')).toContain('<meta name="author" content="Dana">');
+    expect(built('about/index.html')).not.toContain('<meta name="author"');
+  });
+
+  test('the check the plugin adds runs in the build: on the content before it, and on the built pages after', () => {
+    expect(output).toContain('content/about.mdoc:1  warning  The page has no owner.');
+    expect(output).toContain('/about/  warning  The built page names no author.');
+    // Warnings, so the build goes on.
+    expect(output).toContain('2 page(s) built');
+  });
+
+  test('carapace check reports it with everything else', { timeout: 60_000 }, async () => {
+    const result = await carapaceCheck('--root', root);
+    expect(result.stdout).toBe(
+      [
+        'content/about.mdoc:1  warning  The page has no owner.',
+        '  fix: Add a line between the --- lines, like this: owner: Dana',
+        '',
+        '1 warning in 1 page. 2 pages checked.',
+        '',
+        '/about/  warning  The built page names no author.',
+        `  fix: Set owner in the page's front matter.`,
+        '',
+        '1 warning in 1 built page. 2 built pages checked.',
+        '',
+      ].join('\n'),
+    );
+    expect(result.code).toBe(0);
+
+    const data = JSON.parse((await carapaceCheck('--json', '--root', root)).stdout);
+    expect(data).toMatchObject({ pages: 2, errors: 0, warnings: 2, built: { pages: 2 } });
+    expect(data.built.problems).toEqual([
+      { level: 'warn', file: 'about/index.html', line: 1, message: 'The built page names no author.', fix: `Set owner in the page's front matter.` },
+    ]);
+  });
+});
+
+test('an error from a plugin’s check stops the build before anything is built, like one of Carapace’s own', { timeout: 60_000 }, async () => {
+  const output = await failure('plugin-error');
+  expect(output).toContain(
+    'The content has problems, so nothing was built.\n\n' +
+      'content/index.mdoc:2  error  The title is 38 characters, and the most is 20.\n' +
+      '  fix: Shorten the title to 20 characters or fewer.\n',
+  );
+  expect(existsSync(path.join(fixture('plugin-error'), 'dist'))).toBe(false);
 });

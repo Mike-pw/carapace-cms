@@ -30,7 +30,7 @@ We are closed on public holidays.
 
 ## Front matter
 
-Front matter is checked against a fixed list. A field that isn't on it stops the build.
+Front matter is checked against a list. A field that isn't on it stops the build.
 
 - `title` (required). The page's name.
 - `description` (required). One or two sentences on what the page is for. Search results and link previews use it.
@@ -40,9 +40,7 @@ Front matter is checked against a fixed list. A field that isn't on it stops the
 - `draft`. Set to `true` to keep the page out of the built site.
 - `noindex`. Set to `true` to ask search engines to leave the page out.
 
-{% callout type="note" %}
-Planned for v0.1. Plugins will be able to add their own fields. Until the plugin interface is built, the list above is the whole list.
-{% /callout %}
+A [plugin](/docs/plugins/) can add fields of its own. Without one, the list above is the whole list.
 
 ## Prose is Markdown
 

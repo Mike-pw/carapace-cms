@@ -1,12 +1,19 @@
-import { readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { AstroIntegration } from 'astro';
-import { checkBuilt, legacyNote, reportBuilt, withoutPolicy } from './check/html.js';
-import { check, report } from './check/index.js';
+import { legacyNote, reportBuilt, withoutPolicy } from './check/html.js';
+import { check, checkBuilt, report, withoutRepeats, type Problem } from './check/index.js';
 import { frameSrc } from './embeds.js';
 import { legacyFiles } from './legacy.js';
-import { checkResultVariable, integrationName, settingsFrom, type CarapaceOptions, type Settings } from './settings.js';
+import {
+  checkResultVariable,
+  integrationName,
+  settingsFrom,
+  shareSettings,
+  type CarapaceOptions,
+  type Settings,
+} from './settings.js';
 
 export { registry } from './registry/index.js';
 export type {
@@ -18,6 +25,8 @@ export type {
 } from './registry/index.js';
 
 export type { CarapaceOptions, Settings } from './settings.js';
+export type { Problem } from './check/index.js';
+export type { Block, BuiltPage, CarapacePlugin, Field, FieldType, Plugins, Site, SitePage } from './plugin.js';
 
 /** What the block components read from the site's settings. They import it by this name. */
 const settingsModule = 'virtual:carapace/settings';
@@ -36,14 +45,20 @@ const ownDirectives = ['frame-src', 'object-src', 'base-uri'];
  * turns on Astro's Content Security Policy, with `frame-src` written from the
  * embed list. The blocks themselves come from the Markdoc preset
  * (`@carapace-cms/astro/markdoc`).
+ *
+ * `plugins` is the one place a site lists its plugins. The Markdoc preset and
+ * the pages collection read the list from here.
  */
 export default function carapace(options: CarapaceOptions = {}): AstroIntegration & { settings: Settings } {
   const settings = settingsFrom(options);
+  shareSettings(settings);
   let root = process.cwd();
   let base = '/';
   let building = false;
   /** The routes whose page file is on the legacy list, by their pattern. */
   let legacyRoutes: string[] = [];
+  /** What the check on the content found, so the check on the built pages doesn't say it again. */
+  let said: readonly Problem[] = [];
   /** Where `carapace check` wants the result of the check on the built HTML, when it is the one building. */
   const resultFile = process.env[checkResultVariable];
 
@@ -56,6 +71,15 @@ export default function carapace(options: CarapaceOptions = {}): AstroIntegratio
         root = fileURLToPath(config.root);
         building = command === 'build';
         const layout = options.layout ? path.resolve(root, options.layout) : defaultLayout;
+        // A block whose component is a file of the site: say so now, in plain words, if it isn't there.
+        for (const [tag, component] of Object.entries(settings.components)) {
+          if (component.startsWith('.') && !existsSync(path.resolve(root, component))) {
+            throw new Error(
+              `The tag '${tag}' names the component '${component}', and there is no file at ${path.relative(root, path.resolve(root, component)).split(path.sep).join('/')}. ` +
+                `A component's path starts at the site's root.`,
+            );
+          }
+        }
         const modules: Record<string, string> = {
           [settingsModule]: [
             `export const forms = ${JSON.stringify(settings.forms)};`,
@@ -108,14 +132,16 @@ export default function carapace(options: CarapaceOptions = {}): AstroIntegratio
       // The build refuses what `carapace check` refuses, and says the same. It runs here and not in
       // `astro:build:start`, because Astro reads the content first, and stops at the first page
       // whose front matter is wrong.
-      'astro:config:done': ({ config }) => {
+      'astro:config:done': ({ config, logger }) => {
         base = config.base;
         // `carapace check` has just run the content check itself.
         if (!building || resultFile) return;
         const result = check(root, settings);
+        said = result.problems;
         if (result.problems.some(({ level }) => level === 'error')) {
           throw new Error(`The content has problems, so nothing was built.\n\n${report(result)}`);
         }
+        if (result.problems.length > 0) logger.warn(report(result));
       },
 
       // Which routes come from a page file on the legacy list. A page in content/ comes from
@@ -143,15 +169,16 @@ export default function carapace(options: CarapaceOptions = {}): AstroIntegratio
           writeFileSync(page, withoutPolicy(readFileSync(page, 'utf8'), ours));
         }
 
-        const result = checkBuilt(out, { embeds: settings.embeds, base, legacy });
+        const result = withoutRepeats(checkBuilt(root, out, settings, { base, legacy }), said);
         if (resultFile) {
           writeFileSync(resultFile, JSON.stringify(result));
           return;
         }
-        if (result.legacy.length > 0) logger.warn(legacyNote(result.legacy));
-        if (result.problems.length > 0) {
-          throw new Error(`The built pages hold what the allow-list refuses.\n\n${reportBuilt(result)}`);
+        if (result.problems.some(({ level }) => level === 'error')) {
+          throw new Error(`The built pages have problems, so the build failed.\n\n${reportBuilt(result)}`);
         }
+        if (result.problems.length > 0) logger.warn(reportBuilt(result));
+        else if (result.legacy.length > 0) logger.warn(legacyNote(result.legacy));
         logger.info(`The built HTML of ${result.pages} ${result.pages === 1 ? 'page' : 'pages'} is inside the allow-list.`);
       },
     },

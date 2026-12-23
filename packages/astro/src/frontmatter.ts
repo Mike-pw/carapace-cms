@@ -1,4 +1,6 @@
 import { z } from 'astro/zod';
+import type { Field } from './plugin.js';
+import { isSafeUrl, urlRule } from './url.js';
 
 /**
  * Every front matter field, with a line that shows how to write it. `check`
@@ -17,13 +19,52 @@ export const frontmatterFields = {
 
 export type FrontmatterField = keyof typeof frontmatterFields;
 
+const kinds: Record<Field['type'], string> = {
+  string: 'text',
+  number: 'a number',
+  boolean: 'true or false',
+  date: 'a date',
+  url: urlRule,
+};
+
+/**
+ * Every field a site's pages can have: Carapace's own, and the ones its
+ * plugins add. `kind` finishes the sentence "must be ...".
+ */
+export function allFields(added: Readonly<Record<string, Field>> = {}): Record<string, { kind: string; example: string }> {
+  return {
+    ...frontmatterFields,
+    ...Object.fromEntries(
+      Object.entries(added).map(([name, { type, values, example }]) => [
+        name,
+        { kind: values ? `one of: ${values.join(', ')}` : kinds[type], example },
+      ]),
+    ),
+  };
+}
+
+/** A plugin's field as the schema's type. A field is optional unless it says `required`. */
+function typeOf({ type, values, required }: Field): z.ZodType {
+  const types: Record<Field['type'], () => z.ZodType> = {
+    string: () => z.string(),
+    number: () => z.number(),
+    boolean: () => z.boolean(),
+    date: () => z.coerce.date(),
+    url: () => z.string().refine(isSafeUrl),
+  };
+  const value = values ? z.literal([...values]) : types[type]();
+  return required ? value : value.optional();
+}
+
 /**
  * The front matter of a page, from SPEC.md ("Content model"), as the fields of
  * a strict object: a field that isn't here is refused. The build passes
  * Astro's `image()`, which also finds the file. `check` passes plain text.
+ * `added` holds the fields the site's plugins add.
  */
-export function frontmatterShape<Image extends z.ZodType>(image: () => Image) {
+export function frontmatterShape<Image extends z.ZodType>(image: () => Image, added: Readonly<Record<string, Field>> = {}) {
   return {
+    ...Object.fromEntries(Object.entries(added).map(([name, field]) => [name, typeOf(field)])),
     title: z.string(),
     description: z.string(),
     /** The title in search results and the browser tab, when it should differ from `title`. */

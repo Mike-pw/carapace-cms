@@ -3,6 +3,7 @@ import { glob } from 'astro/loaders';
 import { z } from 'astro/zod';
 import { contentFolder } from './folders.js';
 import { frontmatterShape } from './frontmatter.js';
+import { sharedSettings } from './settings.js';
 
 export { contentFolder } from './folders.js';
 
@@ -11,8 +12,8 @@ export const collectionName = 'pages';
 
 /**
  * The pages collection: every `.mdoc` file in `content/`, with the front
- * matter from SPEC.md ("Content model"). A field that isn't here fails the
- * build.
+ * matter from SPEC.md ("Content model"), and the fields the site's plugins
+ * add. A field that isn't here fails the build.
  *
  * ```ts
  * // src/content.config.ts
@@ -21,8 +22,9 @@ export const collectionName = 'pages';
  * ```
  */
 export function pages() {
+  const { fields } = sharedSettings();
   return defineCollection({
     loader: glob({ pattern: '**/*.mdoc', base: `./${contentFolder}` }),
-    schema: ({ image }) => z.strictObject(frontmatterShape(image)),
+    schema: ({ image }) => z.strictObject(frontmatterShape(image, fields)),
   });
 }

@@ -1,0 +1,5 @@
+---
+// The block's attributes arrive as props, and its content as the slot, the same as Carapace's own blocks.
+const { by } = Astro.props;
+---
+<blockquote class="pullquote"><slot /><footer>{by}</footer></blockquote>

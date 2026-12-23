@@ -3,10 +3,10 @@ import { z } from 'astro/zod';
 import { parse as parseYaml, YAMLParseError } from 'yaml';
 import { closest, isNear } from '../closest.js';
 import { isEmbed, listed } from '../embeds.js';
-import { frontmatterFields, frontmatterShape } from '../frontmatter.js';
+import { allFields, frontmatterFields, frontmatterShape } from '../frontmatter.js';
 import { iconSetName } from '../icons.js';
 import { tagSchemas } from '../markdoc/schema.js';
-import { registry } from '../registry/index.js';
+import type { Registry } from '../registry/index.js';
 import { settingsFrom, type Settings } from '../settings.js';
 import { isSafeUrl, urlRule } from '../url.js';
 
@@ -41,7 +41,6 @@ const typeOfFile = (src: string): string | undefined => {
   return Object.keys(mediaFiles).find((type) => mediaFiles[type]?.includes(extension));
 };
 
-const tagNames = Object.keys(registry);
 const list = (names: readonly string[]): string => names.join(', ');
 const reference = 'See the block reference for an example.';
 
@@ -66,12 +65,17 @@ const refused: Record<string, { why: string; fix: string }> = {
 };
 
 /** What Markdoc validates against: its own Markdown nodes, and the registry's tags and nothing else. */
-const config: Config = { nodes: Markdoc.nodes, tags: tagSchemas(registry) };
+const configs = new WeakMap<Registry, Config>();
+function configFor(registry: Registry): Config {
+  let config = configs.get(registry);
+  if (!config) configs.set(registry, (config = { nodes: Markdoc.nodes, tags: tagSchemas(registry) }));
+  return config;
+}
 
 const quote = (value: unknown): string => (typeof value === 'string' ? `"${value}"` : String(value));
 
 /** How to write a value of each type, for a fix line. */
-function written(tag: string, name: string): string {
+function written(registry: Registry, tag: string, name: string): string {
   const attribute = registry[tag]?.attributes[name];
   if (!attribute) return `${name}="..."`;
   if (attribute.values) return `${name}=${quote(attribute.default ?? attribute.values[0])}`;
@@ -87,7 +91,8 @@ const didYouMean = (name: string, candidates: readonly string[]): string => {
 };
 
 /** Markdoc's finding, as a message and a fix. Markdoc says what is wrong; this adds what to do. */
-function explain(error: ValidationError, node: Node): Pick<Found, 'message' | 'fix'> {
+function explain(registry: Registry, error: ValidationError, node: Node): Pick<Found, 'message' | 'fix'> {
+  const tagNames = Object.keys(registry);
   const tag = node.tag ?? '';
   const entry = registry[tag];
   const name = /'([^']+)'/.exec(error.message)?.[1] ?? '';
@@ -143,14 +148,14 @@ function explain(error: ValidationError, node: Node): Pick<Found, 'message' | 'f
       const bare = type === 'number' || type === 'boolean';
       return {
         message: `Attribute '${name}' of '${tag}' must be ${type === 'number' ? 'a number' : type === 'boolean' ? 'true or false' : 'text'}.`,
-        fix: `Write it ${bare ? 'without quotes' : 'in double quotes'}: ${written(tag, name)}.`,
+        fix: `Write it ${bare ? 'without quotes' : 'in double quotes'}: ${written(registry, tag, name)}.`,
       };
     }
 
     case 'attribute-missing-required':
       return {
         message: `'${tag}' needs the attribute '${name}'.`,
-        fix: `Add ${written(tag, name)} to the opening tag. ${entry?.attributes[name]?.description ?? ''}`.trim(),
+        fix: `Add ${written(registry, tag, name)} to the opening tag. ${entry?.attributes[name]?.description ?? ''}`.trim(),
       };
 
     case 'tag-placement-invalid':
@@ -229,7 +234,8 @@ function embedHint(src: string, embeds: readonly string[]): string | undefined {
 
 /**
  * Finds every problem in one page. `file` is only the label in the result.
- * `settings` are the site's, from its Astro config. `find` looks for a file
+ * `settings` are the site's, from its Astro config, with the blocks and the
+ * front matter fields its plugins add. `find` looks for a file
  * the page names. Without it, the files a page names aren't looked for.
  */
 export function checkPage(
@@ -239,6 +245,8 @@ export function checkPage(
   find?: FindFile,
 ): Problem[] {
   const lines = source.split('\n');
+  const { registry } = settings;
+  const config = configFor(registry);
   const found: Found[] = [];
   const error = (line: number, message: string, fix: string): void => {
     found.push({ level: 'error', line, message, fix });
@@ -297,8 +305,9 @@ export function checkPage(
       );
     }
     if (data !== undefined) {
-      const fields = Object.keys(frontmatterFields);
-      const result = z.strictObject(frontmatterShape(() => z.string())).safeParse(data);
+      const all = allFields(settings.fields);
+      const fields = Object.keys(all);
+      const result = z.strictObject(frontmatterShape(() => z.string(), settings.fields)).safeParse(data);
       for (const issue of result.success ? [] : result.error.issues) {
         if (issue.code === 'unrecognized_keys') {
           for (const key of issue.keys) {
@@ -311,7 +320,7 @@ export function checkPage(
           continue;
         }
         const key = String(issue.path[0] ?? '');
-        const field = frontmatterFields[key as keyof typeof frontmatterFields];
+        const field = all[key];
         if (!field) {
           error(1, `Front matter: ${issue.message}`, 'Write the front matter as name: value lines.');
         } else if (typeof data === 'object' && data !== null && key in data) {
@@ -455,7 +464,7 @@ export function checkPage(
         // Markdoc's own line when it gives one. A tag inside a paragraph is found by its text.
         const own = each.location?.start.line;
         const line = own !== undefined ? own + 1 : node.inline ? lineWith(node, `{% ${tag}`) : lineOf(node);
-        found.push({ level: each.level === 'warning' ? 'warn' : 'error', line, ...explain(each, node) });
+        found.push({ level: each.level === 'warning' ? 'warn' : 'error', line, ...explain(registry, each, node) });
       }
     }
 

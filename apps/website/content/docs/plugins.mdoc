@@ -1,0 +1,138 @@
+---
+title: Plugins
+description: How a plugin adds a front matter field, a block or a check to a Carapace site, and what the site's config does with it.
+---
+
+# Plugins
+
+A plugin adds to what a site's pages can hold and to what gets checked. It can add three things.
+
+- **A front matter field.** One more line a page may have between its `---` lines.
+- **A block.** One more tag for content, with an Astro component that renders it.
+- **A check.** A function that reads the site and returns problems.
+
+Carapace's own blocks and checks are plugins too. They run through the same hooks, first.
+
+## Adding a plugin to a site
+
+List it in the site's config. That is the only place.
+
+```js
+// astro.config.mjs
+import markdoc from '@astrojs/markdoc';
+import carapace from '@carapace-cms/astro';
+import reviews from './plugins/reviews.mjs';
+
+export default defineConfig({
+  integrations: [markdoc(), carapace({ plugins: [reviews()] })],
+});
+```
+
+`markdoc.config.mjs` and `src/content.config.ts` stay the two lines they always were. They read the list from here.
+
+Plugins run in the order they are listed. A preset is a list of plugins, so a list can sit inside the list.
+
+## Writing a plugin
+
+A plugin is a plain object with a name. Every other part is optional.
+
+```js {% process=false %}
+// plugins/reviews.mjs
+export default function reviews() {
+  return {
+    name: 'reviews',
+
+    // Front matter fields this plugin adds.
+    schema: {
+      owner: { type: 'string', description: 'Who keeps the page up to date.', example: 'owner: Dana' },
+    },
+
+    // Blocks it registers, by tag name.
+    components: {
+      pullquote: {
+        description: 'A line someone said, set apart from the text.',
+        useWhen: 'One sentence from a named person should stand out.',
+        attributes: { by: { type: 'string', description: 'Who said it.', required: true } },
+        children: 'flow',
+        example: '{% pullquote by="Dana" %}\nIt builds in a second.\n{% /pullquote %}',
+        markdown: ({ by }, children) => `${children.join('\n\n')}\n\n${by}`,
+        behaviour: null,
+        component: './src/blocks/Pullquote.astro',
+      },
+    },
+
+    // Returns problems. Any error fails the build.
+    check(site) {
+      if (site.built) return [];
+      return site.pages
+        .filter(({ data }) => data.owner === undefined)
+        .map(({ file }) => ({
+          level: 'warn',
+          file,
+          line: 1,
+          message: 'The page has no owner.',
+          fix: 'Add a line between the --- lines, like this: owner: Dana',
+        }));
+    },
+  };
+}
+```
+
+## A front matter field
+
+Each field has a type, a description and an example. The example is the line as an author writes it, and `carapace check` puts it in the fix when the field is wrong.
+
+- **`type`.** One of `string`, `number`, `boolean`, `date` or `url`. A `url` takes a site path, a relative path or an http(s) address.
+- **`required`.** Set to `true` when every page has to have the field. Left out, the field is optional.
+- **`values`.** The only values allowed, as a list. Leave it out when any value of the type is fine.
+- **`example`.** Starts with the field's name, such as `owner: Dana`.
+
+A field can't hold a list yet.
+
+## A block
+
+A block is a registry entry, the same shape Carapace's own blocks have, plus `component`. The entry says what the tag may hold, and the check and the build both read it. The component is an `.astro` file that gets the attributes as props and the content as its slot.
+
+```astro
+---
+// src/blocks/Pullquote.astro
+const { by } = Astro.props;
+---
+<blockquote class="pullquote"><slot /><footer>{by}</footer></blockquote>
+```
+
+`component` is a path from the site's root (`./src/blocks/Pullquote.astro`) or a file in a package (`my-plugin/Pullquote.astro`).
+
+What the component writes is checked like every other page. The built HTML has to be inside the allow-list, so a component can't add an inline style or an `onclick`. A plain `<script>` in the component is fine, because Astro bundles it and adds its hash to the Content Security Policy.
+
+## A check
+
+`check` gets the site and returns a list of problems. Each problem has all five parts.
+
+- **`level`.** `'error'` or `'warn'`. An error fails the build and `carapace check`.
+- **`file`** and **`line`.** Where it is. The line counts from 1.
+- **`message`.** What is wrong.
+- **`fix`.** What to change, written so an agent can act on it.
+
+The site has these parts.
+
+- **`site.root`.** The site's folder.
+- **`site.registry`.** Every block the site has.
+- **`site.pages`.** Every page in `content/`, each with its `file`, its `source` and its front matter as `data`.
+- **`site.built`.** The built site, after a build, with its `dir`, its `base` and its `pages`. Each built page has a `file`, an `address` and its `html`.
+
+The check runs twice. Before the build it gets the content, and `site.built` is undefined. After the build it runs again with `site.built` set, and returns what is wrong with the built pages. Pages on the legacy list are left out of `site.built`.
+
+## What stops the build before it starts
+
+These are config errors. Each one names the plugins involved.
+
+- **Two plugins register the same tag,** or a plugin registers one of Carapace's own.
+- **Two plugins add the same front matter field,** or a plugin adds one Carapace has.
+- **A block has no component,** or its component file isn't there.
+- **A field has no type or no example.**
+- **A plugin has no name,** or two plugins share one.
+
+{% callout type="note" %}
+Planned for later. A plugin will also be able to change a page before it renders, write extra files such as a sitemap, and add commands. The recommended preset, a ready-made list of plugins, is v0.2.
+{% /callout %}
