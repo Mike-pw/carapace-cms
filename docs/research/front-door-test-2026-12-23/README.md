@@ -162,6 +162,14 @@ Its sketch of a recipe filter and scaler:
 {% text value="qty * servings / serves" format="measure" /%}
 ```
 
+## What a site can't go without, by size
+
+Also asked afterwards, and answered "from general experience, not this session". The spec's "Small businesses first" table sets each need against the plan.
+
+- **A small business** needs to be found, to be contacted and to be easy to keep current. Pages for Home, Services or Products, About and Contact, often Pricing or a Menu, FAQ, a Gallery and a privacy policy. A contact form that works, a phone number that dials when tapped, an email, an address with a map, opening hours, and one clear action in the header. A title and description per page, a sitemap, a share image, and business details in the form search engines read. Real photos and real reviews. Their own domain, simple visitor numbers, and quick edits such as holiday hours or a notice.
+- **A larger business adds** content at scale (a blog with authors, case studies, careers), lead capture into a customer database, tag managers and A/B tests, languages, and a workflow with roles and scheduling. Its advice: "That's a different product, and I'd treat it as a later decision, not a feature list to grow into."
+- **Missing from the starter today**, in its view: a contact form with somewhere to post to, a map and hours, structured business details, a sitemap and redirects, a guided path to a domain and to visitor numbers.
+
 ## The test scripts
 
 The agent wrote these to test its own work, and they ran in its Linux sandbox. They are kept as written. The Chrome path (`/usr/bin/google-chrome`) and the output folder (`/tmp/srv`) are fixed to that sandbox, so they won't run elsewhere unchanged.

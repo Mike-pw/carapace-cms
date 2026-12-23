@@ -278,6 +278,12 @@ Done when: removing a page without a redirect fails `check` with a fix that name
 **Step 16. The theme, the data files and the missing blocks.**
 Spec: "Recommended preset" (theme), "Content model" (data files), "The core set". One CSS file from `tokens.json`. `site.json` and `nav.json` with schemas, checked like content. A default layout in the package with the menu, the current-page mark, the footer with its links and its line. The 12 blocks styled. Then the starter drops its own layout and stylesheet and keeps only `custom.css`.
 
+Three things a small business site can't go without land here too (spec, "Small businesses first"):
+
+- **One clear action in the header**, such as Book, Call or Get a quote, from `nav.json`.
+- **`tel:` and `mailto:` on a link.** The `url` type in `packages/astro/src/url.ts` takes only site paths and http(s), so a card or a button can't be "Call us". Allow the two on an attribute that is a link, never on a `src`, with a test for each and for `javascript:` still failing.
+- **A contact form that works.** The `form` block is built, and v0.1 ships nowhere to post to. What receives the post is Mike's decision ("Waiting on Mike"). Find out first whether the page's policy lets a form post to the endpoint the settings name.
+
 The first test asked for a hero, a button link, a row of figures and numbered steps. For each, say in the pull request whether it becomes a block or a style of a block that exists, and why, the way step 2 listed its attribute choices. Still to decide with Mike, from the old plan: whether the theme ships heading links with a copy icon, a copy button on code blocks, and syntax highlighting.
 
 Done when: a fixture site with five pages, a menu, a footer, a hero, cards in a grid and a callout builds with no CSS of its own. Changing one colour in `tokens.json` changes it everywhere, in light and dark, and a colour pair under 4.5:1 for body text fails `check`.
@@ -314,7 +320,7 @@ Done when: on a machine with Node and `gh`, one command ends with a protected re
 Mike runs the same brief once more. Fill in the table at the top of this plan. Update the READMEs, this file, the roadmap and the website's status lines, and list everything that turned out different from the spec.
 Done when: Mike has a pull request with the table filled in beside the first test's numbers.
 
-**After step 22**, with Mike: the rest of the recommended preset (the share-image template, `aeo`, `images`, `checks`, `headers`) and the custom-domain guide. v0.3 is the generated agent files and `inspect`. The spec's roadmap has the detail.
+**After step 22**, with Mike: the rest of the recommended preset (the share-image template, `aeo`, `images`, `checks`, `headers`) and the custom-domain guide. Order them by the spec's small-business table: business details as JSON-LD, the share image and the own-domain guide first, and a way to see visitor numbers with no script on the page. v0.3 is the generated agent files and `inspect`. The spec's roadmap has the detail.
 
 ## The front door test
 
@@ -465,15 +471,16 @@ For v0.2, most pressing first:
 4. **Run the front door test again** after step 10 is merged (step 11, and "The front door test").
 5. **Publish `0.1.0`** when step 12 is ready. It needs his npm sign-in, and it can't be undone.
 6. **One test repo** for step 14, where `carapace harden` can create a ruleset.
-7. **Whether the starter hides the "vulnerabilities" count** from a new owner's build log (an `.npmrc` with `audit=false`). Not done, because it hides something true. Today `AGENTS.md` explains it.
+7. **What receives a contact form** (for step 16). A form service the owner signs up for, with its address in the settings and no script on the page, which is what v1 did. Or a small Cloudflare Worker of the site's own, which keeps it to one host and needs more setting up. The first is the smaller step.
+8. **Whether the starter hides the "vulnerabilities" count** from a new owner's build log (an `.npmrc` with `audit=false`). Not done, because it hides something true. Today `AGENTS.md` explains it.
 
 From before, still open:
 
-8. Deleting the test repos `carapace-test` and `carapace-test-claude` (needs `gh auth refresh -h github.com -s delete_repo`) and their Cloudflare sites.
-9. The draft blog post in pull request #1. A tidied copy is on the website as `content/blog/how-carapace-is-built.mdoc`. It still says Claude asks "one question at a time", which is Mike's own writing and is left for him.
-10. Deleting the hand-deployed `carapace-v2-preview` Worker, and retiring v1 ("Retiring v1"), each on his go-ahead.
-11. Removing the old `carapace` MCP server from his Claude settings once v1's server is retired.
-12. A brand-new Cloudflare account, and a phone: neither has been through the Get started path.
+9. Deleting the test repos `carapace-test` and `carapace-test-claude` (needs `gh auth refresh -h github.com -s delete_repo`) and their Cloudflare sites.
+10. The draft blog post in pull request #1. A tidied copy is on the website as `content/blog/how-carapace-is-built.mdoc`. It still says Claude asks "one question at a time", which is Mike's own writing and is left for him.
+11. Deleting the hand-deployed `carapace-v2-preview` Worker, and retiring v1 ("Retiring v1"), each on his go-ahead.
+12. Removing the old `carapace` MCP server from his Claude settings once v1's server is retired.
+13. A brand-new Cloudflare account, and a phone: neither has been through the Get started path.
 
 Settled, kept for the record:
 

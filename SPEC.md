@@ -806,6 +806,25 @@ The idea is in the air: content in git, agents as the interface, a preview befor
 
 **Who it’s for** (decided 2026-12-22). Non-technical people who want to build a site from scratch *and* keep changing it safely: owners, marketers, creators, small teams. No developer in the loop. They describe what they want to an agent, see a preview, and publish. Performance, accessibility, security headers, CSP and search plumbing come along for the ride; nobody has to know they exist for them to be right. Not for developers who want to get into the details; they’re better served by a template they own.
 
+**Small businesses first** (2026-12-23). “An owner and an agent, no developer” is strongest there, and the list of what such a site can’t go without is short. A larger business usually has developers, expects an editing screen in place of pull requests, and wants the third-party marketing scripts the policy is built to keep out. That is a different product and a later decision, not a list of features to grow into.
+
+What a small business site can’t go without, and where each stands. It is less about blocks than about being found, being contacted and being easy to keep current:
+
+| Need | Where it stands |
+| --- | --- |
+| Pages, a menu, a 404 page, a title and description per page | Built |
+| A preview before anything is live, and a way back | Built, through pull requests |
+| A phone number that dials when tapped, and an email link | A Markdown link works. A block’s link refuses `tel:` and `mailto:` today, because the `url` type takes only site paths and http(s). To allow on links, never on `src` (step 16) |
+| One clear action in the header (Book, Call, Get a quote) | With the layout and `nav.json` (step 16) |
+| A contact form that works | The `form` block is built and v0.1 ships nowhere to post to. Needs a decision on what receives it (step 16) |
+| A sitemap, redirects | Step 15 |
+| Opening hours, an address with a map | Content, and an embed. A map’s host has to be on the site’s embed list, which is a setting |
+| Business details in the form search engines read (name, address, phone, hours) | Fields in `site.json`, written as JSON-LD by the `aeo` plugin (after step 22) |
+| A share image for links | The share-image template (after step 22) |
+| Their own domain | The custom-domain guide (after step 22) |
+| Simple visitor numbers | No path yet. It has to be one with no script on the page, since the policy blocks those: the host’s own counts where it has them |
+| Quick edits (holiday hours, a price, a photo, a notice) | Built for text and photos. A notice that can be closed is the `toggle` piece (step 18) |
+
 The promise, in their words: *Describe your site, and an agent builds it. Change it by asking. See every change before it’s live. Nothing you ask for can break it, and it stays fast, accessible and secure without you thinking about it.*
 
 **Where Carapace sits.** AstroDeck also lets non-coders build a site with an agent, from a downloaded kit. The difference is what happens next: an AstroDeck site is code the agent edits forever, with rules it can ignore and upgrades applied by hand. A Carapace site’s content can’t contain code, the checks run on every change, and fixes arrive through `npm update`. Both build the site; Carapace keeps it right. Most of a site’s life is after launch.
