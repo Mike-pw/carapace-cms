@@ -32,7 +32,7 @@ v2 keeps everything in one repo and gets the same protection a different way.
 - The checks run with the main branch's rules, not the change's own, so a change that switches a check off is still judged by the old rules.
 - Branch protection on `main` keeps the agent from merging its own work.
 
-That last one matters. In a test run on 2026-12-22, a pull request with a failed build was merged, because nothing on GitHub required the checks to pass. Branch protection with required checks is what stops that, and the starter will ship it as a ruleset the person imports on GitHub.
+That last one matters. In a test run on 2026-12-22, nothing stopped a merge with a failed check, and the agent clicked Merge before the person had seen the preview. Branch protection with required checks is what stops that, and the starter will ship it as a ruleset the person imports on GitHub.
 
 ## Leave any time
 
