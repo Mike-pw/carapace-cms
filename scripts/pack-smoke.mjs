@@ -47,7 +47,7 @@ write(
   `import markdoc from '@astrojs/markdoc';
 import carapace from '@carapace-cms/astro';
 import { defineConfig } from 'astro/config';
-// A plugin with a front matter field and a block. It is listed here and nowhere else, so the page
+// A plugin with a metadata field and a block. It is listed here and nowhere else, so the page
 // builds only if markdoc.config.mjs and src/content.config.ts both get the list from this file.
 const badges = {
   name: 'badges',

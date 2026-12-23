@@ -17,7 +17,7 @@ Carapace v2 is in development. This page describes how it is designed to work. T
 - **Where content lives.** Contentful and Sanity are cloud services. Your content lives on their infrastructure and is reached through their API. Carapace content lives in your own git repository.
 - **How the site gets it.** With a headless CMS, the site calls an API to build. With Carapace, Astro reads the files straight from the repo. There's no API in between, so no rate limits or API usage to plan around for content.
 - **How you edit.** Contentful and Sanity give you a polished editing screen with fields. Carapace has none. You ask an agent for a change, check a preview link and click Merge.
-- **How content is checked.** Headless CMSs check content against a schema you define in their service. Carapace checks front matter against a schema and the page body against a block registry, on every change, from rules in the repo that a change can't loosen.
+- **How content is checked.** Headless CMSs check content against a schema you define in their service. Carapace checks metadata against a schema and the page body against a block registry, on every change, from rules in the repo that a change can't loosen.
 - **Leaving.** Carapace content is a git repo you already own. No export, no migration off a service.
 
 That's what further than headless means. Git is the database, agents are the editor, and guardrails are the admin.

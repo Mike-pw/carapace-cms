@@ -1,10 +1,10 @@
 import type { Problem } from './check/page.js';
 import type { Registry, RegistryEntry } from './registry/types.js';
 
-/** The value types a front matter field can hold. `url` is text checked as a link, and `date` is a day such as 2026-07-10. */
+/** The value types a metadata field can hold. `url` is text checked as a link, and `date` is a day such as 2026-07-10. */
 export type FieldType = 'string' | 'number' | 'boolean' | 'date' | 'url';
 
-/** One front matter field a plugin adds. The build's schema, the check and its fix line all come from this. */
+/** One metadata field a plugin adds. The build's schema, the check and its fix line all come from this. */
 export interface Field {
   type: FieldType;
   /** What it is for, in one line, for the generated docs. */
@@ -31,9 +31,9 @@ export interface Block extends RegistryEntry {
 export interface SitePage {
   /** The file, from the site's root, with forward slashes: `content/about.mdoc`. */
   file: string;
-  /** The whole file, front matter included. */
+  /** The whole file, metadata included. */
   source: string;
-  /** The front matter, read as YAML. Empty when the page has none, or it can't be read. */
+  /** The metadata, read as YAML. Empty when the page has none, or it can't be read. */
   data: Readonly<Record<string, unknown>>;
 }
 
@@ -74,7 +74,7 @@ export interface Site {
  */
 export interface CarapacePlugin {
   name: string;
-  /** Front matter fields this plugin adds. */
+  /** Metadata fields this plugin adds. */
   schema?: Readonly<Record<string, Field>>;
   /** Blocks it registers, by tag name. */
   components?: Readonly<Record<string, Block>>;
@@ -108,7 +108,7 @@ export interface Resolved {
   registry: Registry;
   /** The component that renders each block, by tag. A tag Markdoc builds itself isn't here. */
   components: Readonly<Record<string, string>>;
-  /** The front matter fields the plugins add. */
+  /** The metadata fields the plugins add. */
   fields: Readonly<Record<string, Field>>;
 }
 
@@ -116,7 +116,7 @@ const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
 /**
- * Puts the plugins together: one registry, one list of front matter fields.
+ * Puts the plugins together: one registry, one list of metadata fields.
  * Anything that would make two plugins disagree is a config error, thrown
  * here, before a page is read.
  */
@@ -197,25 +197,25 @@ export function resolvePlugins(
 
     for (const [field, value] of Object.entries((plugin.schema ?? {}) as Record<string, unknown>)) {
       if (!/^[a-zA-Z][a-zA-Z0-9]*$/.test(field)) {
-        throw new Error(`Plugin '${name}' adds the front matter field '${field}'. A field's name is letters and digits, and starts with a letter.`);
+        throw new Error(`Plugin '${name}' adds the metadata field '${field}'. A field's name is letters and digits, and starts with a letter.`);
       }
       const other = fieldFrom.get(field);
       if (other === own.name) {
-        throw new Error(`Plugin '${name}' adds the front matter field '${field}', which Carapace already has. Give it another name.`);
+        throw new Error(`Plugin '${name}' adds the metadata field '${field}', which Carapace already has. Give it another name.`);
       }
       if (other) {
-        throw new Error(`Plugins '${other}' and '${name}' both add the front matter field '${field}'. A field comes from one plugin: remove one of them, or rename its field.`);
+        throw new Error(`Plugins '${other}' and '${name}' both add the metadata field '${field}'. A field comes from one plugin: remove one of them, or rename its field.`);
       }
       if (!isObject(value) || typeof value.type !== 'string' || !fieldTypes.includes(value.type)) {
-        throw new Error(`The front matter field '${field}' of plugin '${name}' needs a type: ${fieldTypes.join(', ')}.`);
+        throw new Error(`The metadata field '${field}' of plugin '${name}' needs a type: ${fieldTypes.join(', ')}.`);
       }
       if (typeof value.example !== 'string' || !value.example.startsWith(`${field}:`)) {
         throw new Error(
-          `The front matter field '${field}' of plugin '${name}' needs an example: the line as an author writes it, starting with '${field}:'.`,
+          `The metadata field '${field}' of plugin '${name}' needs an example: the line as an author writes it, starting with '${field}:'.`,
         );
       }
       if (value.values !== undefined && (!Array.isArray(value.values) || value.values.length === 0)) {
-        throw new Error(`The values of front matter field '${field}' of plugin '${name}' must be a list with at least one value.`);
+        throw new Error(`The values of metadata field '${field}' of plugin '${name}' must be a list with at least one value.`);
       }
       fieldFrom.set(field, name);
       fields[field] = value as unknown as Field;

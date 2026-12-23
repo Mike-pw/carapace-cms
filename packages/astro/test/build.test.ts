@@ -85,7 +85,7 @@ describe('the basic fixture', () => {
     expect(existsSync(path.join(root, 'dist/draft'))).toBe(false);
   });
 
-  test('the default layout sets the title and description from front matter', () => {
+  test('the default layout sets the title and description from metadata', () => {
     expect(built('about/index.html')).toMatch(
       /^<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>About<\/title><meta name="description" content="Who runs the workshop.">.*<\/head><body><main><h1 id="about">/,
     );
@@ -462,7 +462,7 @@ describe('a site with a plugin', () => {
     expect(built('index.html')).toContain('<aside class="callout callout-tip">');
   });
 
-  test('the front matter field the plugin adds passes the schema, and the layout can read it', () => {
+  test('the metadata field the plugin adds passes the schema, and the layout can read it', () => {
     expect(built('index.html')).toContain('<meta name="author" content="Dana">');
     expect(built('about/index.html')).not.toContain('<meta name="author"');
   });
@@ -490,7 +490,7 @@ describe('a site with a plugin', () => {
         '1 warning in 1 page. 2 pages checked.',
         '',
         '/about/  warning  The built page names no author.',
-        `  fix: Set owner in the page's front matter.`,
+        `  fix: Set owner in the page's metadata.`,
         '',
         '1 warning in 1 built page. 2 built pages checked.',
         '',
@@ -501,7 +501,7 @@ describe('a site with a plugin', () => {
     const data = JSON.parse((await carapaceCheck('--json', '--root', root)).stdout);
     expect(data).toMatchObject({ pages: 2, errors: 0, warnings: 2, built: { pages: 2 } });
     expect(data.built.problems).toEqual([
-      { level: 'warn', file: 'about/index.html', line: 1, message: 'The built page names no author.', fix: `Set owner in the page's front matter.` },
+      { level: 'warn', file: 'about/index.html', line: 1, message: 'The built page names no author.', fix: `Set owner in the page's metadata.` },
     ]);
   });
 });

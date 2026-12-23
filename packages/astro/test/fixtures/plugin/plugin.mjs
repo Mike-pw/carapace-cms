@@ -1,4 +1,4 @@
-// A plugin with one of each: a front matter field, a block and a check.
+// A plugin with one of each: a metadata field, a block and a check.
 export default function reviews() {
   return {
     name: 'reviews',
@@ -30,7 +30,7 @@ export default function reviews() {
             file,
             line: 1,
             message: 'The built page names no author.',
-            fix: `Set owner in the page's front matter.`,
+            fix: `Set owner in the page's metadata.`,
           }));
       }
       // Before the build: the content.

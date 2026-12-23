@@ -131,7 +131,7 @@ export default function carapace(options: CarapaceOptions = {}): AstroIntegratio
 
       // The build refuses what `carapace check` refuses, and says the same. It runs here and not in
       // `astro:build:start`, because Astro reads the content first, and stops at the first page
-      // whose front matter is wrong.
+      // whose metadata is wrong.
       'astro:config:done': ({ config, logger }) => {
         base = config.base;
         // `carapace check` has just run the content check itself.

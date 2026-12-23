@@ -23,7 +23,7 @@ const pullquote: Block = {
   component: './src/blocks/Pullquote.astro',
 };
 
-/** A plugin with one of each: a front matter field, a block and a check. */
+/** A plugin with one of each: a metadata field, a block and a check. */
 const reviews = (level: 'error' | 'warn' = 'warn'): CarapacePlugin => ({
   name: 'reviews',
   schema: { owner: { type: 'string', description: 'Who keeps the page up to date.', example: 'owner: Dana' } },
@@ -60,11 +60,11 @@ function site(files: Record<string, string>): string {
 // The integration shares its settings with the other two config files. Each test leaves the defaults behind.
 afterEach(() => void carapace());
 
-describe('a front matter field from a plugin', () => {
+describe('a metadata field from a plugin', () => {
   test('is accepted, where without the plugin it is refused', () => {
     const source = page('owner: Dana\n');
     expect(found(source, reviews())).toEqual([]);
-    expect(checkPage(source, 'content/index.mdoc').map(({ message }) => message)).toEqual(["Front matter has no field 'owner'."]);
+    expect(checkPage(source, 'content/index.mdoc').map(({ message }) => message)).toEqual(["The metadata has no field 'owner'."]);
   });
 
   test('has its type checked, and the fix is the plugin’s own example', () => {
@@ -73,7 +73,7 @@ describe('a front matter field from a plugin', () => {
         level: 'error',
         file: 'content/index.mdoc',
         line: 4,
-        message: "Front matter field 'owner' must be text.",
+        message: "Metadata field 'owner' must be text.",
         fix: 'Write it like this: owner: Dana',
       },
     ]);
@@ -93,15 +93,15 @@ describe('a front matter field from a plugin', () => {
     };
     const all = 'owner: Dana\nstatus: reviewed\nreviewed: 2026-12-23\nweight: 2\npinned: true\ncanonical: https://example.com/original/\n';
     expect(found(page(all), plugin)).toEqual([]);
-    expect(found(page(''), plugin)).toEqual(["1: Front matter needs 'owner'."]);
+    expect(found(page(''), plugin)).toEqual(["1: The metadata needs 'owner'."]);
     expect(
       found(page('owner: Dana\nstatus: done\nreviewed: soon\nweight: heavy\npinned: maybe\ncanonical: javascript:alert(1)\n'), plugin),
     ).toEqual([
-      "5: Front matter field 'status' must be one of: new, reviewed.",
-      "6: Front matter field 'reviewed' must be a date.",
-      "7: Front matter field 'weight' must be a number.",
-      "8: Front matter field 'pinned' must be true or false.",
-      "9: Front matter field 'canonical' must be a site path (/about/), a relative path (./photo.jpg) or an http(s) address.",
+      "5: Metadata field 'status' must be one of: new, reviewed.",
+      "6: Metadata field 'reviewed' must be a date.",
+      "7: Metadata field 'weight' must be a number.",
+      "8: Metadata field 'pinned' must be true or false.",
+      "9: Metadata field 'canonical' must be a site path (/about/), a relative path (./photo.jpg) or an http(s) address.",
     ]);
   });
 
@@ -188,7 +188,7 @@ describe('a check from a plugin', () => {
     ]);
   });
 
-  test('gets every page, with its front matter as data, and the whole registry', () => {
+  test('gets every page, with its metadata as data, and the whole registry', () => {
     let seen: Site | undefined;
     const root = site(files);
     check(root, settingsFrom({ plugins: [reviews(), { name: 'look', check: (given) => ((seen = given), []) }] }));
@@ -303,19 +303,19 @@ describe('a config error', () => {
     );
   });
 
-  test('two plugins that add the same front matter field, or one Carapace has', () => {
+  test('two plugins that add the same metadata field, or one Carapace has', () => {
     expect(config(field('reviews'), field('people'))).toThrow(
-      "Plugins 'reviews' and 'people' both add the front matter field 'owner'. A field comes from one plugin: remove one of them, or rename its field.",
+      "Plugins 'reviews' and 'people' both add the metadata field 'owner'. A field comes from one plugin: remove one of them, or rename its field.",
     );
-    expect(config(field('seo', 'title'))).toThrow("Plugin 'seo' adds the front matter field 'title', which Carapace already has. Give it another name.");
+    expect(config(field('seo', 'title'))).toThrow("Plugin 'seo' adds the metadata field 'title', which Carapace already has. Give it another name.");
   });
 
   test('a field with no type, or no line showing how to write it', () => {
     expect(config({ name: 'reviews', schema: { owner: { type: 'person', example: 'owner: Dana' } } })).toThrow(
-      "The front matter field 'owner' of plugin 'reviews' needs a type: string, number, boolean, date, url.",
+      "The metadata field 'owner' of plugin 'reviews' needs a type: string, number, boolean, date, url.",
     );
     expect(config({ name: 'reviews', schema: { owner: { type: 'string', example: 'Dana' } } })).toThrow(
-      "The front matter field 'owner' of plugin 'reviews' needs an example: the line as an author writes it, starting with 'owner:'.",
+      "The metadata field 'owner' of plugin 'reviews' needs an example: the line as an author writes it, starting with 'owner:'.",
     );
   });
 

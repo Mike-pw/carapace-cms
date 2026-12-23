@@ -22,11 +22,27 @@ The catch:
 
 - One more account to sign up for.
 - A custom domain has to be on Cloudflare.
-- Previews are public by default. Anyone with the link can open one.
+- Previews are public by default. Anyone with the link can open one, until you [keep them private](#keeping-previews-private).
 
 {% callout type="tip" %}
 Preview links need a `"previews": {}` block in `wrangler.jsonc`. The starter has it. Without it, the preview build fails and the pull request gets no link.
 {% /callout %}
+
+## Keeping previews private
+
+A preview address is public. Search engines are asked to skip it, but anyone who has the address can read the page. To ask for a sign-in first, turn on Cloudflare Access for previews.
+
+1. In the Cloudflare dashboard, open **Workers & Pages** and pick your site's Worker.
+1. Go to **Settings**, then **Domains & Routes**.
+1. Next to **Preview URLs**, choose **Enable Cloudflare Access**.
+1. To choose who gets in, choose **Manage Cloudflare Access** and list the email addresses.
+
+Two things to know.
+
+- **It needs Zero Trust turned on** in your Cloudflare account. If it isn't, Cloudflare sends you to set it up first.
+- **An agent can't sign in.** Claude can no longer open the preview to look at the page. It still runs `carapace check`, which is the proof that the page is inside the rules.
+
+Your live site is not affected. This covers preview addresses only.
 
 ## GitHub Pages (no extra account)
 
@@ -60,7 +76,7 @@ Write `content/404.mdoc` like any other page. The build puts it at `404.html`, t
 - **Cloudflare Workers.** Set `"not_found_handling": "404-page"` under `assets` in `wrangler.jsonc`. Without it, a missing address gets an empty 404.
 - **GitHub Pages.** Nothing to set. It serves `404.html` on its own.
 
-Give the page `noindex: true` in its front matter, so search engines leave it out.
+Give the page `noindex: true` in its metadata, so search engines leave it out.
 
 ## Static by default
 
