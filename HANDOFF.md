@@ -188,7 +188,8 @@ Approved by Mike on 2026-12-23, with its order. Read `docs/research/front-door-t
 
 | Measure | First test | Aim by step 23 |
 | --- | --- | --- |
-| Build, from the brief to a preview link | About 17 minutes | Under half |
+| Setup, from opening the Deploy form to a live placeholder | About 5 minutes | About 3. Cloudflare's first build alone took 1 minute 13 seconds, so about 2 is the floor |
+| Build, from the brief to a preview link | About 17 minutes | Under half, so about 8. An estimate until step 11 gives a second number |
 | Question cards | 9 | 4 or fewer |
 | Browser actions on the Deploy form | About 46 | About 20 |
 | Lines added outside `content/` | About 1,490 | Only what is in `behaviours/` |
