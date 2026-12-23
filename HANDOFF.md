@@ -32,6 +32,7 @@ Carapace is an AI-native CMS: no server, no database, no admin. Content is Markd
 - Carapace v1 (MCP server, Workers, hand-rolled generator) is tag `v1` and branch `v1.x` at `github.com/Mike-pw/carapace-cms`, matching `carapace-cms@1.25.0` on npm. Copy reused pieces (sanitizer, component descriptions, image pipeline, seo and structured data, alt-text backfill) from there; don't fork.
 - `main` is the v2 monorepo skeleton (2026-12-22): `packages/astro` (`@carapace-cms/astro`, an integration that registers and does nothing yet), `apps/website` (one placeholder page), `scripts/pack-smoke.mjs` (packs the packages, installs the tarballs into a fresh site with npm, builds it), and CI running both. `pnpm build` and `pnpm test:install` pass.
 - AstroDeck study is in `docs/research/astrodeck.md`. It moved the spec to Astro 7 and the allow-list's HTML check from a rehype plugin to a check over the built HTML.
+- Images next to `.mdoc` files in a root `content/` folder are optimised in `build` and `dev` (front matter and inline), checked 2026-12-22, so `content/` stays at the root. Details in `docs/research/content-images.md`.
 - The live carapace-cms.com still builds from the separate `carapace` repo on v1. Don't touch it.
 
 ## First tasks (v0.1)
