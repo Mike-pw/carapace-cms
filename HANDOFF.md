@@ -1,10 +1,10 @@
 # Carapace handoff (2026-12-22)
 
-For the agent picking this up. Read this whole file first, then the parts of `SPEC.md` each step names. Then start at step 1 of the plan.
+For the agent picking this up. Read this whole file first, then the parts of `SPEC.md` each step names. v0.1 is built (steps 1 to 9). Start at the first step of “The plan: v0.2” that isn’t marked done. Last updated 2026-12-23.
 
 ## What this is
 
-Carapace is an AI-native CMS: no server, no database, no admin. Content is Markdoc in git, Astro builds plain HTML, and guardrails (a content grammar, checks, skills) keep agent edits safe. `SPEC.md` is the full design and the source of truth. Where this file and the spec disagree, the spec wins.
+Carapace is an AI-native CMS: no server, no database, no admin. Content is Markdoc in git, Astro builds plain HTML, and guardrails (a content grammar, checks, instructions for agents) keep agent edits safe. `SPEC.md` is the full design and the source of truth. Where this file and the spec disagree, the spec wins.
 
 ## Decisions already made (don't reopen without Mike)
 
@@ -27,14 +27,15 @@ Carapace is an AI-native CMS: no server, no database, no admin. Content is Markd
 - **TypeScript**, compiled before publish.
 - **Existing Astro sites adopt gradually:** content rules apply only in Carapace's `content/` folder; site-wide checks start in warn mode.
 - **One monorepo** (pnpm workspaces): `packages/` plus the website at `apps/website`, which uses them directly. Plus a CI job that packs the packages and builds a fresh starter from them.
-- **Don't touch the `carapace` repo.** It builds the live carapace-cms.com against v1 (`carapace-cms@1.25.0` on npm) and stays as is while v2 is built. When `apps/website` is ready, the domain moves to it, then `carapace` gets archived.
+- **Don't touch the `carapace` repo.** It built carapace-cms.com on v1 (`carapace-cms@1.25.0` on npm) until the domain moved to `apps/website` on 2026-12-23. It gets archived with the rest of v1 ("Retiring v1"), on Mike's go-ahead.
 - **v1 kept** as tag `v1` and branch `v1.x` (done 2026-12-22); `main` starts fresh with one ordinary commit, no force push.
 - **Audience: non-technical people who build a site from scratch and keep changing it**, with no developer in the loop. Performance, accessibility, security and CSP come along for the ride. Comparisons are honest about who should choose something else.
-- **Getting started runs in the browser, nothing installed:** the Get started page (install Claude in Chrome, then one button that opens Claude with a short prompt), Claude walks the person through Cloudflare's Deploy form (creates their repo and hosting from the public `carapace-starter`), then the new site's **Build it with Claude** link (`claude.ai/code?prompt=…&repositories=owner/repo`). People sign in to their own accounts; agents never hold credentials. Run end to end on 2026-12-22.
+- **Getting started runs in the browser, nothing installed:** the Get started page (install Claude in Chrome, then one button that opens Claude with a short prompt), Claude walks the person through Cloudflare's Deploy form (creates their repo and hosting from the public `carapace-starter`), then checks whether it can push to the new repo. If it can, the same chat asks what the site is for and builds it. The new site's **Build it with Claude** link (`claude.ai/code?prompt=…&repositories=owner/repo`) is the fallback. People sign in to their own accounts; agents never hold credentials. Run end to end on 2026-12-22, and from nothing to a five-page site on 2026-12-23.
 - **Not tied to a vendor** (2026-12-23): every path works without Claude. A paid Claude plan is needed only for the guided install (Claude in Chrome) and for changing the site by asking Claude (Claude Code on the web). The site says so wherever it names a plan, and `/docs/any-agent/` has the other paths. Guides for the other main coding tools come in v0.3, each tested end to end.
-- **Building and changing happen through an agent**, Claude on the web first: skills committed in `.claude/skills/`, `CLAUDE.md` imports `AGENTS.md`, a `SessionStart` hook runs `npm install`, branch protection on `main` is required (the person turns it on: Claude in Chrome, `npx carapace harden` or the manual import; Claude on the web can’t, because its GitHub app has Administration as read only), and an independent agent in GitHub Actions checks every PR's preview with Chrome DevTools MCP.
+- **Building and changing happen through an agent**, Claude on the web first: one screen of `AGENTS.md` and the short guides it points to, committed in `.claude/skills/`, `CLAUDE.md` imports `AGENTS.md`, a `SessionStart` hook runs `npm install`, branch protection on `main` is required (the person turns it on: Claude in Chrome, `npx carapace harden` or the manual import; Claude on the web can’t, because its GitHub app has Administration as read only), and an independent agent in GitHub Actions checks every PR's preview with Chrome DevTools MCP.
 - **Hosts are options:** Cloudflare Workers with static assets by default (not Pages: the Deploy button only supports Workers; previews, real headers), GitHub Pages as the no-extra-account option (public repos only on the free plan).
 - **Decided after v0.1 (2026-12-23):** one package, no `core` split yet; the `Accept: text/markdown` Worker is a per-host add-on; the starter's source moves into a folder of this repo, copied out to `carapace-starter` on release; the website stays here for now; front doors are built easy to hard, the browser path before `npm create carapace`; Mike owns the npm names; v1 is retired after the domain moves; a missing redirect is a `check` error, from a committed address list, and `new-page` offers to merge a close match and redirect it. The spec has each one.
+- **Decided after the first from-scratch test (2026-12-23):** behaviours are built in v0.2 and an agent may add one, with the person's Merge as the yes and a statement from `check` on the pull request saying what the script can do; the setup chat stays and builds the site when it can push, and offers a few example kinds of site; few questions, asked together, in place of one at a time; guidelines first, meaning one screen of `AGENTS.md` and short guides in place of a library of skills; lists of things get a folder and a schema; every file is the site's own, generated, or Carapace's, and `AGENTS.md` says which; `carapace-starter` may be changed by pull request. The spec has each one, and a list headed "Proposed, waiting on Mike" for what goes past his words.
 - **Separate from Performant.** This is Mike's personal project: personal repo, no links to Performant or its repos.
 
 ## Where things stand (2026-12-23)
@@ -45,7 +46,7 @@ Carapace is an AI-native CMS: no server, no database, no admin. Content is Markd
 
 - `main` is the v2 monorepo: `packages/astro` (`@carapace-cms/astro`, the integration and the `carapace` command), `apps/website` (carapace-cms.com, 33 pages), `scripts/pack-smoke.mjs` and CI. CI runs `pnpm typecheck`, `pnpm build`, `pnpm test`, plain `carapace check` on the website, and `pnpm test:install`.
 - Nothing from v1 is left on `main` or in the local folder. v1 is tag `v1` and branch `v1.x`, matching `carapace-cms@1.25.0` on npm. Its secrets files are in `~/carapace-v1-secrets/`, outside any repo.
-- The getting-started flow was run end to end once (spec, Getting started). It uses a hand-written test starter at `github.com/Mike-pw/carapace-starter` and a preview page at carapace-cms.com/get-started/.
+- The getting-started flow was run end to end on 2026-12-22, and from nothing to a five-page site on 2026-12-23 (spec, Getting started). It uses a hand-written test starter at `github.com/Mike-pw/carapace-starter` and the page at carapace-cms.com/get-started/.
 
 - Steps 1 to 5 of the plan are merged (pull requests #2 to #5 and #7; #7 and the website's #6 reached `main` through #8). `pnpm test` builds the fixture site in `packages/astro/test/fixtures/basic/`, which uses all 12 blocks, and checks the exact HTML of each. The Markdoc tag schemas are generated from the block registry in `packages/astro/src/registry/`, and each block renders through its file in `packages/astro/components/`. Pages come from `content/` through an injected route. `carapace check` reports every problem in `content/` with its file, line and fix. The v2 website is in `apps/website`: 31 pages in `content/`, one layout, one stylesheet, and a temporary preview at https://carapace-v2-preview.mknoel88.workers.dev (deployed by hand with `npx wrangler@4 deploy` from `apps/website`).
 
@@ -83,13 +84,15 @@ Carapace is an AI-native CMS: no server, no database, no admin. Content is Markd
 - **No source maps in the package.** They pointed at `src/`, which doesn't ship, and every site build printed 13 Vite warnings about it. `packages/astro/tsconfig.json` sets `sourceMap: false`.
 - The two READMEs, the spec's roadmap row and the website's status lines say v0.1 is built.
 
-**Next:** v0.2, and only with Mike (see "After v0.1" in the plan). Open for him: the items under "Waiting on Mike". The package version moved to `0.1.0` in #19 (Mike, 2026-12-23). Nothing is published or tagged.
+**The first from-scratch test** (2026-12-23). Mike set up a site from the Get started prompt and asked for five pages about Christmas cocktails with interactive parts and a game. It worked, in about 5 minutes of setup and 17 of building, and the result was good. The test starter doesn't use the package, so nothing was enforced: the agent added about 1,490 lines outside `content/`, changed three starter-owned files, loosened the security policy by one directive, and put the widgets' wording in scripts. The record, the numbers and the agent's own review are in `docs/research/front-door-test-2026-12-23/`. The v0.2 plan below comes from it.
+
+**Next:** step 10 of "The plan: v0.2". Mike approved the plan and its order on 2026-12-23. Open for him: the items under "Waiting on Mike". The package version moved to `0.1.0` in #19 (Mike, 2026-12-23). Nothing is published or tagged.
 
 **The wording changed in pull request #14** (2026-12-23). The fields between a page's `---` lines are "metadata" in the docs and the check's messages, where they were "front matter". The code keeps `frontmatter` in its names. The hosting doc gained "Keeping previews private".
 
 **Not built**
 
-- Upgrades (`carapace upgrade`, migrations, "migrations pending"), the recommended preset and theme, the real starter on the packages, guardrail files and `carapace harden` (v0.2). The generated agent files, the skills and `inspect` (v0.3). The CSP as a real header. The CLI's `dev`, `build`, `preview` and `new`: a site runs Astro's own commands for now.
+- Upgrades (`carapace upgrade`, migrations, "migrations pending"), the recommended preset and theme, the real starter on the packages, guardrail files and `carapace harden`, redirects, lists and behaviours (v0.2). The generated agent files, the guides and `inspect` (v0.3). The CSP as a real header. The CLI's `dev`, `build`, `preview` and `new`: a site runs Astro's own commands for now.
 - The test starter enforces nothing. In testing, one plain request produced 8 new components and a merge with a failed build. That stays true until the starter moves onto the package.
 
 **Research already done** (read before building the matching part)
@@ -103,8 +106,9 @@ Carapace is an AI-native CMS: no server, no database, no admin. Content is Markd
 | Repo | What | Rule |
 | --- | --- | --- |
 | `carapace-cms` | This repo. The v2 monorepo | Work here |
-| `carapace-starter` | The test starter people deploy | Change only when a step below says so |
-| `carapace` | The live carapace-cms.com, on v1 | Don't touch, except `public/get-started/` when Mike asks |
+| `carapace-starter` | The test starter people deploy | By pull request only, when a step below says so. Mike merges |
+| `my-site` (private) | The site from the first from-scratch test | Don't touch. It is the "before" of every comparison |
+| `carapace` | carapace-cms.com on v1, until 2026-12-23 | Don't touch. Archived when v1 is retired |
 | `carapace-content`, `carapace-starter-content` | v1 content | Don't touch |
 
 ## Rules for the agent doing this work
@@ -116,6 +120,10 @@ Carapace is an AI-native CMS: no server, no database, no admin. Content is Markd
 5. If a step turns out to be wrong or impossible as written, stop and tell Mike what you found. Don't invent a different design. The spec is the source of truth, and it changes only when Mike agrees.
 6. When something works differently from what the spec says, fix the spec in the same pull request and say so in the description.
 7. Never run `npm audit fix --force`. It downgrades Astro.
+8. A step marked (starter) is a pull request in `Mike-pw/carapace-starter`. Rules 1, 4, 5 and 7 hold there too. Its checks are `npm ci` and `npm run build`, and from step 13 `npx carapace check`. Paste their real output.
+9. Mike publishes. Get everything ready, say what the command is, and stop. Never push a tag, and never start a workflow that publishes.
+10. A line that starts "Find out first" is measured before any code is written, and what was found goes in the pull request. If it changes the design, that is rule 5.
+11. When a step changes what an agent reads (`AGENTS.md`, a guide, a fix line), say in the pull request what a fresh agent no longer has to work out.
 
 ## The plan: v0.1, step by step
 
@@ -167,7 +175,153 @@ Found before starting step 8 (2026-12-23, measured with `@markdoc/markdoc` 0.7.0
 Run `carapace check` in CI on `apps/website`, with no options. Mike's rule (2026-12-23): CI and every agent instruction call plain `carapace check`, never `--no-build`, so the fast mode can't quietly become the normal one. Make `pnpm test:install` fail when the packed package holds anything but `bin`, `dist`, `components`, `routes`, `layouts`, the README, the licence and `package.json`, so nothing from this repo (the research notes, the tests, the website) can reach a site. Update `README.md`, `packages/astro/README.md`, this file's "Where things stand" and the spec's roadmap row. List everything that turned out different from the spec.
 Done when: Mike has a pull request that says what v0.1 does, with the command output to prove it.
 
-**After v0.1** (don't start without Mike): v0.2 is the recommended preset, the real starter built on the packages (with a review of everything a new user gets when they copy it, and a decision on whether its theme ships heading links with a copy icon, a copy button on code blocks and syntax highlighting with Prism, which writes classes and no inline styles), guardrail files, branch protection (the ruleset file, `carapace harden`, the `check` warning, `npm create carapace`) and `carapace upgrade`. v0.3 is the generated agent files, the skills library and `inspect`. The spec's roadmap has the detail.
+**After v0.1:** the plan below.
+
+## The plan: v0.2, step by step
+
+The goal of v0.2 is one sentence. Someone starts a site from nothing on the Get started page, asks for five pages with something interactive, and gets it on the published package, with every rule enforced, no file changed that an update would replace, and every word they'd want to change in `content/`.
+
+Approved by Mike on 2026-12-23, with its order. Read `docs/research/front-door-test-2026-12-23/README.md` before step 10. It is why each step is here.
+
+**How it is measured.** The same brief is run again at steps 11 and 21, and the same table is filled in.
+
+| Measure | First test | Aim by step 21 |
+| --- | --- | --- |
+| Build, from the brief to a preview link | About 17 minutes | Under half |
+| Question cards | 9 | 4 or fewer |
+| Browser actions on the Deploy form | About 46 | About 20 |
+| Lines added outside `content/` | About 1,490 | Only what is in `behaviours/` |
+| Files changed that an update would replace | 3, plus `AGENTS.md` | 0 |
+| Things learned from source code or by trial | 4 | 0 |
+| Visible wording inside scripts | Most of the widgets' | None |
+
+**Releases.** `0.1.0` is published as it is, in step 12. Work after it goes out as `0.2.0-beta.N` under the `next` tag, never as `0.1.x`: a site made from the starter takes `^0.1.0`, and a new check arriving in a patch could fail its next build before `carapace upgrade` exists. The public starter's `main` stays on `0.1.0` until step 19. A beta is tested from a `next` branch of `carapace-starter`.
+
+### Part 1. The front door, with no package needed
+
+**Step 10. The front door, fixed in the test starter. (starter)**
+The wording is already written, in `docs/drafts/step-10/`. This step copies it in and wires it up.
+
+1. Replace `AGENTS.md` and `.claude/skills/build-site/SKILL.md` with the drafts. Add `docs/agents/interactive.md`, `SITE.md` and `src/setup/ideas.json` from the drafts. Make `CLAUDE.md` two lines, `@AGENTS.md` and `@SITE.md`.
+2. In `.claude/skills/change-site/SKILL.md`, change the handover to match the new `AGENTS.md`: point at "Before you say you're done", and drop "Click **Create PR**" as the only way.
+3. Add an empty `src/styles/custom.css` with a one-line comment saying it is the site's own, and import it in `src/layouts/Base.astro` after `site.css`.
+4. In the layout: `aria-current="page"` on the menu link of the page being shown, the menu links again in the footer, and `site.json`'s optional `footer` line above "Built with Carapace". Read the page's address from `Astro.url.pathname`.
+5. The placeholder box (the `site.setup` section in the layout):
+   - One button per entry in `src/setup/ideas.json`. Each opens `https://claude.ai/code?prompt=…&repositories=owner/repo` with the prompt `Build my website. Follow the build-site skill in this repo. My site is for: ` followed by the entry's `for` text. "Something else" keeps the sentence unfinished, as today. Build each address with `encodeURIComponent`, as the layout does now.
+   - Before the buttons, one line for an agent: "Already working with an AI agent that has this repository? Tell it to follow the build-site instructions."
+   - The GitHub step becomes "Only if Claude says it can't save changes", with the same link and the same "Only select repositories" wording.
+   - The look of carapace-cms.com: take the colours and the type from `apps/website/src/styles/` in this repo. Colours stay as values in `:root` and the dark-mode block, since that is what `AGENTS.md` lets a site change.
+6. `README.md`: say that the starter moves onto the package in v0.2, and add the two "harmless on day one" notes.
+
+Find out first: whether a setting in `wrangler.jsonc` or in the Worker gives a branch one preview address that stays the same. In the first test Cloudflare's comment held only a per-commit address, and its data marked a branch address as unavailable. If there is one, turn it on and change line 4 of "Before you say you're done" in `AGENTS.md`.
+
+Done when: `npm ci` and `npm run build` pass. The built placeholder page has one link per idea, each holding that idea's words. With `"setup": false` none of them are in the page. The built HTML has no inline `<script>`, no `<style>` and no `style=` attribute. `AGENTS.md` is 60 lines or fewer. The pull request has screenshots of the placeholder page in light and dark at desktop and phone width, and says, per rule 11, which of the first test's questions now have an answer in the repository.
+
+**Step 11. The front door test, run again. (Mike runs it)**
+Mike runs the brief from a new chat, twice (see "The front door test" below). The agent's part comes after: write `docs/research/front-door-test-<date>/README.md` with the same table as the first, next to the first test's numbers, and list what still went wrong. Each of those becomes a line in a later step, or a small fix now. Getting step 12 ready doesn't wait for this.
+Done when: the record is merged, and Mike has said which of its findings change the plan.
+
+### Part 2. On the package
+
+**Step 12. Publish `@carapace-cms/astro` 0.1.0. (Mike publishes)**
+Get it ready, in one pull request:
+
+1. `pnpm build`, then `pnpm publish --dry-run --no-git-checks` in `packages/astro`. Paste the file list. It has to match the list `pnpm test:install` allows.
+2. Read `packages/astro/README.md` as npm will show it. Every link has to be a full address.
+3. `npm view @carapace-cms/astro` has to say the name is free.
+4. Add `scripts/registry-smoke.mjs` and a `test:registry` script: the site `pack-smoke.mjs` writes, installed with `npm install @carapace-cms/astro@<version>` from the registry, then built and checked. It can only pass after the publish, so CI doesn't run it yet.
+5. Add `docs/releasing.md`: the exact commands for Mike, in order, and what each prints when it worked.
+
+Find out first: what npm's trusted publishing needs today (the npm version, the workflow's permissions, and whether the package has to exist before a publisher can be set on it). The spec says releases come from GitHub Actions with no stored token. If the package has to exist first, this first publish is Mike's own `npm publish` with his sign-in, and a release workflow that Mike starts by hand comes in the same pull request for every later release.
+
+Then Mike publishes. After it: `npm view @carapace-cms/astro version` prints `0.1.0`, `pnpm test:registry` passes, and with his yes the commit gets the tag `v0.1.0`.
+Done when: those three, with the output in the pull request. A published version can't be taken back and its number can't be used again, so nothing in this step is run without Mike.
+
+**Step 13. The starter, on the package.**
+The starter's source moves into `starter/` at the top of this repo, and is copied out to `carapace-starter`.
+
+1. `starter/` is not in the pnpm workspace. It is an npm project with its own `package-lock.json`, because that is what Cloudflare installs from. It depends on `@carapace-cms/astro` `^0.1.0` from the registry, with `astro`, `@astrojs/markdoc` and `wrangler`.
+2. Its config is what the package README's "A site" section says: `carapace()` and `markdoc()` in `astro.config.mjs`, the two-line `markdoc.config.mjs`, the two-line `src/content.config.ts` and `.carapace-version`. Its own layout goes in through `carapace({ layout })`, with everything step 10 gave it.
+3. `src/styles/site.css` styles the 12 blocks. Start from the website's stylesheet in `apps/website/src/styles/`.
+4. `npm run check` is `carapace check`. `AGENTS.md` says to run it, and its content rules shrink to the ones `check` doesn't enforce (honest content, and contrast). Regenerate nothing by hand: the block list is `docs/blocks.md`, written from the registry by a new `scripts/starter-blocks.mjs`, with a test that fails when the file is stale.
+5. CI gets a `starter` job: `npm ci`, `npm run build` and `npx carapace check` in `starter/`, then the same again with the packed local package installed over the published one, so the next release can't break the starter unseen.
+6. `scripts/release-starter.mjs <path>` copies `starter/` over a clone of `carapace-starter`, removing files that are no longer in it. The agent then opens the pull request there (rule 8).
+7. On the website: the note at the top of the Get started page, and the "moves onto the package in v0.2" lines in the docs. Delete `docs/drafts/step-10/`.
+
+Find out first: that a built starter page shows no console errors in Chrome with both policies on it, the package's `<meta>` one and the `_headers` one (a resource has to pass both). And that `content/site.json` and `src/setup/ideas.json` don't trip the content check.
+
+Done when: a page in `starter/` with a tag outside the registry fails `npm run build` with the file, the line and a fix. A clean copy builds. The `starter` job is green. The pull request in `carapace-starter` is open, and Mike has deployed from the button once and seen the placeholder page.
+
+**Step 14. Guardrail files, `carapace harden` and the statement.**
+Spec: "Guardrails", "Behaviours" (who says yes). In the package: `carapace harden`, the `check` warning for an unprotected `main`, and the statement. In the starter: `.github/workflows/check.yml`, CODEOWNERS, `.github/rulesets/protect-main.json` and a pull request template.
+
+The statement is the part every later step leans on. `check`, run in CI on a pull request, writes a few plain lines saying what changed in a protected place (a setting, a plugin, a block, the layout), and that every check passed or which didn't. The workflow posts it as a comment on the pull request and in the run's summary. Steps 17 and 18 add lists and scripts to it.
+
+Find out first: how CI knows what a pull request changed when the checkout holds one commit. Whether the workflow's own token may comment on a pull request and read the repo's rulesets. And how `check` runs with `main`'s settings and not the change's own ("Checks a change can't rewrite" in the spec). If that last one turns out to be more than a day's work, say so and give it a step of its own.
+
+Done when: in a test repo, a pull request that edits `astro.config.mjs` gets a comment that names the file. `npx carapace harden` creates the ruleset with its four rules, and running it again changes nothing (this needs a repo of Mike's, so ask). `check` in CI warns when `main` isn't protected, with the link to the Rules page.
+
+**Step 15. Redirects, the address list and links.**
+Spec: "Redirects happen, and happen the right way". The three things the spec leaves open are settled here, as proposals for Mike in the pull request:
+
+- **The redirects live in `content/redirects.json`**, a list of `{ "from": "/old/", "to": "/new/" }`, and `{ "from": "/old/", "gone": true }` for a page removed on purpose. It is in `content/` because an agent has to be able to add one, and it has a schema like the other data files.
+- **The address list is `addresses.txt` at the site's root**, one address a line, sorted. `carapace check` writes it when it is run by hand. In CI it writes nothing and fails with "Run carapace check and commit addresses.txt".
+- **A site starts its list on the first run**, from what the build made, with a warning that says so. A site moving in from somewhere else pastes its old addresses into the file, and each then needs a redirect or a `gone` line.
+
+Also in this step: `sitemap.xml` and `robots.txt` from the package when the config has `site`, the canonical link, and the check on links inside the site. The proof is the website: move the 56 rules in `apps/website/public/_redirects` into the list, and `verify-deploy.mjs` still passes.
+
+Find out first: which status codes Cloudflare's `_redirects` file takes. If it has no 410, a `gone` address answers 404, and the spec says so (rule 6). How the build knows which host file to write. And that both forms of an address, with and without the last slash, are covered (see the trap on `_redirects`).
+
+Done when: removing a page without a redirect fails `check` with a fix that names both ends. A chain, a loop and a redirect to an address that isn't there each fail, with a test each. A link in content to an address the site doesn't have fails with the nearest one. The website builds its `_redirects` from the list.
+
+**Step 16. The theme, the data files and the missing blocks.**
+Spec: "Recommended preset" (theme), "Content model" (data files), "The core set". One CSS file from `tokens.json`. `site.json` and `nav.json` with schemas, checked like content. A default layout in the package with the menu, the current-page mark, the footer with its links and its line. The 12 blocks styled. Then the starter drops its own layout and stylesheet and keeps only `custom.css`.
+
+The first test asked for a hero, a button link, a row of figures and numbered steps. For each, say in the pull request whether it becomes a block or a style of a block that exists, and why, the way step 2 listed its attribute choices. Still to decide with Mike, from the old plan: whether the theme ships heading links with a copy icon, a copy button on code blocks, and syntax highlighting.
+
+Done when: a fixture site with five pages, a menu, a footer, a hero, cards in a grid and a callout builds with no CSS of its own. Changing one colour in `tokens.json` changes it everywhere, in light and dark, and a colour pair under 4.5:1 for body text fails `check`.
+
+**Step 17. Lists of things.**
+Spec: "Lists of things". Settle the four open points there first, in the pull request, before the code. The fixture is the first test's recipes: ten entries, each with a list of ingredients, shown on one page.
+Done when: an entry with a wrong type, a missing field and a field outside the schema gives three problems, each with its file, line and fix. The page shows all ten as real HTML. A new list is named in the statement.
+
+**Step 18. Behaviours.**
+Spec: "Behaviours: the safety model", all of it, and its "To find out before building" list, which comes first. The fixture is the first test's quiz and the recipe filter, rebuilt: every word in content, the page working with scripts off, and each script only on the page that uses it. Add one site behaviour too, since the first test needed two.
+Done when: content that tries to add a script still fails as it does today. A behaviour that calls another host, uses `eval`, or keeps something in the browser without saying so fails `check`, with a test each. A page past the budget warns, then fails. The statement names the behaviour, its size and what it can do. In Chrome, with the real header and the `<meta>` policy both on the page, the quiz works and the console is clean.
+
+**Step 19. `carapace upgrade`, and 0.2.0.**
+Spec: "Upgrades that fix your content". The migration format, `carapace upgrade`, "migrations pending" in `check`, the upgrade-path CI job that installs the published `0.1.0` into a fixture site and upgrades it, and the update-PR workflow in the starter. `upgrade` also rewrites the generated files and never touches the site's own ("Whose file is it"). Then Mike publishes `0.2.0`, and the public starter's `main` moves to it.
+Done when: a fixture site made on `0.1.0` comes out of `carapace upgrade` passing `check`, with a diff that holds only what the migrations changed. `my-site` is not that fixture. Leave it alone.
+
+**Step 20. `npm create carapace`.**
+Spec: "Two front doors" and the notes under it. Find out first whether a new repo can be connected to Cloudflare's builds without the dashboard. The answer decides the order the command works in.
+Done when: on a machine with Node and `gh`, one command ends with a protected repo, a live address and the next thing to say to an agent. Without `gh` it says what to install. `npm create carapace` no longer runs v1's installer.
+
+**Step 21. Run the brief again, and close out.**
+Mike runs the same brief once more. Fill in the table at the top of this plan. Update the READMEs, this file, the roadmap and the website's status lines, and list everything that turned out different from the spec.
+Done when: Mike has a pull request with the table filled in beside the first test's numbers.
+
+**After step 21**, with Mike: the rest of the recommended preset (the share-image template, `aeo`, `images`, `checks`, `headers`) and the custom-domain guide. v0.3 is the generated agent files and `inspect`. The spec's roadmap has the detail.
+
+## The front door test
+
+How to run it, so each run can be set beside the last.
+
+1. A new chat with no memory of earlier runs, opened from the button on carapace-cms.com/get-started/. Not a chat that has seen this repository.
+2. When it asks what the site is for, give the brief in `docs/research/front-door-test-2026-12-23/README.md`, word for word. Then the same three follow-ups.
+3. Use a new site name each time. Leave `my-site` as it is.
+4. Run it a second time in a chat that can't push to the new repository, so the prompt's step 6 gets used.
+
+At the end, ask the agent these, and paste the answers into the record:
+
+- The steps you took in order, with a rough time for each.
+- How many questions you asked, and how many browser actions the Deploy form took.
+- Every place you were unsure, and everything you worked out from source code or by trial.
+- Every failed command, error or warning, word for word.
+- The output of `git diff --stat main...HEAD`, and every file you changed outside `content/`.
+- For each page, the bytes of script and CSS a visitor downloads.
+- Any visible wording that is in a script or a component and not in `content/`.
+- The five changes that would have helped most.
 
 ## Known traps
 
@@ -228,6 +382,19 @@ Done when: Mike has a pull request that says what v0.1 does, with the command ou
 - **Tests that build the same fixture go in one test file.** Vitest runs files side by side, and two builds in one folder share its `.astro` folder. So every test that builds, `carapace check` included, is in `build.test.ts`. The command's tests in `check.test.ts` pass `--no-build` or have content errors.
 - **`updateConfig` wants a whole `security.csp` object**, `algorithm` included. Pass the site's own value back, or it is reset.
 
+Found in the first from-scratch test (2026-12-23):
+
+- **The GitHub integration in a Claude chat reads a repository and doesn't push.** Anthropic's article describes syncing files as context. The test's chat could push because it was also a coding session. So never assume a setup chat can push. The prompt checks.
+- **A browser agent can't use `claude.ai/code`.** After the click its next action failed with "This site is blocked". Don't send an agent there. Send the person.
+- **An agent with a browser reads "edit my repository" as something it can do on github.com.** Say "clone and push", and "don't use the browser for this".
+- **`gh pr create` is refused in a Claude Code cloud session** ("GitHub GraphQL is not available"). The REST call works: `gh api repos/OWNER/REPO/pulls -f title=… -f head=… -f base=main`.
+- **Cloudflare's Deploy flow starts two builds.** The first runs before the starter's files are in the new repo and fails with `Could not read package.json`. It shows as a failed "Uploading template" row. It is Cloudflare's, and harmless.
+- **Cloudflare's comment on a pull request gave a per-commit preview address only**, a new one for every push. Its data marked a branch address as unavailable.
+- **`npm audit` reports issues that come from Astro**: `domutils` and `css-what`, through `svgo`. The starter's build log shows 6, and `pnpm audit` here shows 9. The only fix npm offers installs Astro 5 (rule 7).
+- **A header policy and a `<meta>` policy both apply.** The package writes script hashes in the `<meta>` one. The test starter's `_headers` sends `default-src 'none'`, which allows no script at all. A site with a script needs both to agree (step 18).
+- **Nothing checks the test starter's rules**, so an agent that needs to break one does, quietly. It added a section to `AGENTS.md`, the file that holds them.
+- **This repo's pull requests get no Cloudflare preview yet.** Only the first build of `main` has run on `carapace-website` (see "Waiting on Mike").
+
 ## Going live with the v2 website
 
 **Done on 2026-12-23.** carapace-cms.com is served by the Worker `carapace-website`, built by Workers Builds from `main` of this repo, with a preview link for each pull request. The first build (`252bf528`) took about 50 seconds. `verify-deploy.mjs` passed on its workers.dev address, and again on carapace-cms.com with `--live`. The site was down for a few minutes between the two DNS steps. A browser that looked the name up then keeps a "no such domain" answer for up to 30 minutes (the zone's negative TTL is 1800 seconds).
@@ -236,7 +403,7 @@ Checked against real traffic too: Cloudflare's analytics for the three days befo
 
 What follows is the plan as it was written before the move.
 
-Pull request #11 makes `apps/website` ready to be carapace-cms.com. The live site is still v1, a Cloudflare Pages project built from the `carapace` repo. Moving the domain is Mike's to do, in the Cloudflare dashboard (item 7 under Waiting on Mike).
+Pull request #11 makes `apps/website` ready to be carapace-cms.com. The live site is still v1, a Cloudflare Pages project built from the `carapace` repo. Moving the domain is Mike's to do, in the Cloudflare dashboard (done on 2026-12-23).
 
 What #11 added, each tested on the preview Worker on 2026-12-23:
 
@@ -277,17 +444,31 @@ Once carapace-cms.com has run on v2 for a while. Each item needs Mike's go-ahead
 
 ## Waiting on Mike
 
-These don't block v0.1.
+For v0.2, most pressing first:
 
-1. A fresh run of carapace-cms.com/get-started/ with tonight's changes, including whether the button fills in the prompt.
-2. Deleting the test repos `carapace-test` and `carapace-test-claude` (needs `gh auth refresh -h github.com -s delete_repo`) and their Cloudflare sites.
-3. ~~Connecting the repo to Cloudflare's builds.~~ Done 2026-12-23 with the go-live: `carapace-website` builds `main`, and each pull request gets a preview link. The hand-deployed `carapace-v2-preview` Worker isn't needed any more; deleting it is Mike's call.
-4. The draft blog post in pull request #1. A tidied copy is in the website draft as `content/blog/how-carapace-is-built.mdoc`.
-5. ~~Whether to split `@carapace-cms/core` out.~~ Decided 2026-12-23: no, one package until there is a second engine.
-6. ~~The `Accept: text/markdown` proposal.~~ Decided 2026-12-23: yes, as written. `Accept: text/markdown` would be a small add-on per host (for example `@carapace-cms/cloudflare`), not part of the core, since Cloudflare's own feature needs a Pro plan.
-7. ~~Moving carapace-cms.com to the v2 site.~~ Done 2026-12-23. Keep the v1 Pages project `carapace` for a while, then retire it with the rest of v1 ("Retiring v1"). See "Going live" above. Three steps in the Cloudflare dashboard, after a go-live pull request with redirects for the 24 old addresses, a 404 page, sitemap, robots.txt and llms.txt, and with the preview bar and `noindex` off.
-8. Removing the old `carapace` MCP server from his Claude settings once v1's server is retired.
-9. ~~Two repo questions for v0.2.~~ Decided 2026-12-23: the starter's source moves into a folder of this repo; the website stays here for now. The original question: (Mike asked 2026-12-23, and the layout stays as it is for now). Whether the starter's source lives in a folder of this repo, built in CI against the package and copied out to `carapace-starter` on release. And whether the website moves to its own repo made from the starter once the package is on npm, so it has the same shape a user's site has. Not checked yet: whether the Deploy to Cloudflare button can point at a folder of a repo.
+1. **Merge #21, then #22, then the plan's pull request.** The plan's branch holds the other two, so its diff shrinks to its own changes once they are in.
+2. **The list "Proposed, waiting on Mike" in the spec.** Seven things that go past what he said. Merging the plan agrees to them. Strike any out to say no.
+3. **Preview builds for this repo.** No preview was built for #21 or #22. In Cloudflare, on `carapace-website`: Settings, then Build, then Branch control, and turn on builds for branches other than `main`. Merging #21 also shows whether a push to `main` starts a build.
+4. **Run the front door test again** after step 10 is merged (step 11, and "The front door test").
+5. **Publish `0.1.0`** when step 12 is ready. It needs his npm sign-in, and it can't be undone.
+6. **One test repo** for step 14, where `carapace harden` can create a ruleset.
+7. **Whether the starter hides the "vulnerabilities" count** from a new owner's build log (an `.npmrc` with `audit=false`). Not done, because it hides something true. Today `AGENTS.md` explains it.
+
+From before, still open:
+
+8. Deleting the test repos `carapace-test` and `carapace-test-claude` (needs `gh auth refresh -h github.com -s delete_repo`) and their Cloudflare sites.
+9. The draft blog post in pull request #1. A tidied copy is on the website as `content/blog/how-carapace-is-built.mdoc`. It still says Claude asks "one question at a time", which is Mike's own writing and is left for him.
+10. Deleting the hand-deployed `carapace-v2-preview` Worker, and retiring v1 ("Retiring v1"), each on his go-ahead.
+11. Removing the old `carapace` MCP server from his Claude settings once v1's server is retired.
+12. A brand-new Cloudflare account, and a phone: neither has been through the Get started path.
+
+Settled, kept for the record:
+
+- Connecting the repo to Cloudflare's builds: done 2026-12-23 with the go-live.
+- Whether to split `@carapace-cms/core` out: no, one package until there is a second engine (2026-12-23).
+- The `Accept: text/markdown` proposal: yes, as a small add-on per host (2026-12-23).
+- Moving carapace-cms.com to the v2 site: done 2026-12-23. See "Going live" above.
+- The two repo questions: the starter's source moves into a folder of this repo, and the website stays here for now (2026-12-23). Not checked yet: whether the Deploy to Cloudflare button can point at a folder of a repo.
 
 ## How Mike works
 

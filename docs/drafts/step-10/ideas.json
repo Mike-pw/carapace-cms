@@ -1,0 +1,7 @@
+[
+  { "label": "A local business", "for": "a local business, with what we do, where we are and how to reach us" },
+  { "label": "My work", "for": "a portfolio of my work, with a page about me and a way to get in touch" },
+  { "label": "An event", "for": "an event, with the date, the place, the plan for the day and how to take part" },
+  { "label": "A club or cause", "for": "a club, group or cause, with what we do, when we meet and how to join" },
+  { "label": "Something else", "for": "" }
+]

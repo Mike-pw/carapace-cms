@@ -54,13 +54,13 @@ Any agent that can read files, edit them and run a command can work on a Carapac
 What keeps the result right is the same for every agent. The grammar is one registry, and the build refuses anything outside it. An agent that has never heard of Carapace still can't put a script into your content.
 
 {% callout type="note" %}
-Planned. `carapace check` works today in the Carapace package, and it reaches the starter when the starter is rebuilt on that package (v0.2). The generated `AGENTS.md`, the block reference and the skills come in v0.3. They use open standards that Claude, Copilot, Cursor, Codex and others read. A getting-started guide for each of the main tools comes with them, and each guide is tested end to end before it is published. Until then the rules live in these docs.
+Planned. `carapace check` works today in the Carapace package, and it reaches the starter when the starter is rebuilt on that package (v0.2). The generated `AGENTS.md`, the block reference and the short guides it points to come in v0.3. They use open standards that Claude, Copilot, Cursor, Codex and others read. A getting-started guide for each of the main tools comes with them, and each guide is tested end to end before it is published. Until then the rules live in these docs.
 {% /callout %}
 
 ## What is specific to Claude today
 
 - The button on the Get started page, which opens Claude with the setup message written.
-- The **Build it with Claude** link on a new site.
+- The **Build it with Claude** link on a new site, for when the chat that set the site up can't save changes to it.
 - The setup for Claude's cloud sessions (a `CLAUDE.md` that points at `AGENTS.md`, and a hook that installs dependencies).
 
 None of these is needed to run a site. They make one path shorter.

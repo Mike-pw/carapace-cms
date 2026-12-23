@@ -5,7 +5,7 @@ description: Set up a Carapace website with Claude in two steps. You sign in and
 
 # Get started
 
-Claude sets up your website with you. You sign in and approve each step, and Claude does the rest. It takes about 15 minutes.
+Claude sets up your website with you. You sign in and approve each step, and Claude does the rest. In our last run the setup took about 5 minutes, and a five-page site took about 17 more.
 
 {% callout type="note" %}
 The starter you deploy today is the current Carapace starter, on Astro 7, with its rules written into the starter itself. In v0.2 it moves onto the Carapace package from npm, and from then on `npm update` brings new checks to your site.
@@ -51,8 +51,10 @@ Click "Add to Chrome" on the Chrome Web Store, then sign in. Already have it? Sk
 
 This opens Claude with a short message already written. Press Enter to start. Claude shows a caution notice on any pre-written message, and that's normal.
 
+Claude puts the site online first. Then it asks what your site is for and builds it in the same chat, when it is able to save changes to your new site. When it isn't, it helps you give it access on GitHub, or points you to the **Build it with Claude** button on your new site.
+
 {% stack direction="row" gap="sm" %}
-[Set up my site with Claude](https://claude.ai/new?q=Help%20me%20set%20up%20a%20new%20website%20with%20Carapace.%0A%0A1.%20Open%20this%20page%20in%20a%20new%20tab%3A%0Ahttps%3A%2F%2Fdeploy.workers.cloudflare.com%2F%3Furl%3Dhttps%3A%2F%2Fgithub.com%2FMike-pw%2Fcarapace-starter%0A%0A2.%20Walk%20me%20through%20it%20one%20question%20at%20a%20time.%20I%27ll%20sign%20in%20and%20pick%20the%20name%20myself.%0A%0A3.%20Ask%20me%20before%20you%20click%20Deploy.%0A%0A4.%20When%20my%20site%20is%20live%2C%20tell%20me%20its%20address.%20Then%20help%20me%20let%20Claude%20edit%20my%20new%20repository%20on%20GitHub.%0A%0A5.%20Open%20the%20%22Build%20it%20with%20Claude%22%20button%20on%20my%20site.%0A%0A6.%20Show%20me%20a%20preview%20before%20anything%20goes%20live.%20I%27ll%20click%20Merge%20myself.)
+[Set up my site with Claude](https://claude.ai/new?q=Help%20me%20set%20up%20a%20new%20website%20with%20Carapace.%0A%0A1.%20Open%20this%20page%20in%20a%20new%20tab%3A%0Ahttps%3A%2F%2Fdeploy.workers.cloudflare.com%2F%3Furl%3Dhttps%3A%2F%2Fgithub.com%2FMike-pw%2Fcarapace-starter%0A%0A2.%20Ask%20me%20in%20as%20few%20questions%20as%20you%20can%3A%20which%20Cloudflare%20and%20GitHub%20accounts%2C%20private%20or%20public%2C%20and%20the%20site%27s%20name.%20Skip%20any%20question%20with%20only%20one%20possible%20answer.%20Keep%20every%20other%20field%20as%20it%20is.%20I%27ll%20sign%20in%20and%20enter%20any%20codes%20myself.%0A%0A3.%20Show%20me%20a%20one-line%20summary%20and%20click%20Deploy%20when%20I%20say%20yes.%20The%20first%20build%20takes%20about%20a%20minute.%20One%20failed%20%22Uploading%20template%22%20row%20is%20normal.%0A%0A4.%20When%20my%20site%20is%20live%2C%20tell%20me%20its%20address%20%28the%20Domains%20tab%20shows%20it%29.%20Then%20check%20whether%20you%20can%20clone%20and%20push%20to%20my%20new%20repository%20from%20this%20chat.%20Don%27t%20use%20the%20browser%20for%20this.%0A%0A5.%20If%20you%20can%2C%20stay%20in%20this%20chat.%20Ask%20me%20what%20the%20site%20is%20for%2C%20with%20a%20few%20example%20kinds%20of%20site%20to%20pick%20from%2C%20then%20follow%20the%20build-site%20instructions%20in%20the%20repository.%20If%20you%20can%27t%20run%20the%20build%2C%20tell%20me%20before%20changing%20anything.%0A%0A6.%20If%20you%20can%27t%20push%2C%20help%20me%20give%20Claude%20access%20on%20this%20page%3A%0Ahttps%3A%2F%2Fgithub.com%2Fapps%2Fclaude%2Finstallations%2Fnew%0AI%27ll%20choose%20%22Only%20select%20repositories%22%20and%20pick%20the%20new%20site%27s%20repository.%20Then%20check%20again.%20Only%20if%20it%20still%20doesn%27t%20work%2C%20tell%20me%20to%20click%20%22Build%20it%20with%20Claude%22%20on%20my%20site.%0A%0A7.%20Show%20me%20a%20preview%20before%20anything%20goes%20live.%20I%27ll%20click%20Merge%20myself.)
 {% /stack %}
 
 {% details summary="The exact message we send" %}
@@ -64,15 +66,19 @@ Help me set up a new website with Carapace.
 1. Open this page in a new tab:
 https://deploy.workers.cloudflare.com/?url=https://github.com/Mike-pw/carapace-starter
 
-2. Walk me through it one question at a time. I'll sign in and pick the name myself.
+2. Ask me in as few questions as you can: which Cloudflare and GitHub accounts, private or public, and the site's name. Skip any question with only one possible answer. Keep every other field as it is. I'll sign in and enter any codes myself.
 
-3. Ask me before you click Deploy.
+3. Show me a one-line summary and click Deploy when I say yes. The first build takes about a minute. One failed "Uploading template" row is normal.
 
-4. When my site is live, tell me its address. Then help me let Claude edit my new repository on GitHub.
+4. When my site is live, tell me its address (the Domains tab shows it). Then check whether you can clone and push to my new repository from this chat. Don't use the browser for this.
 
-5. Open the "Build it with Claude" button on my site.
+5. If you can, stay in this chat. Ask me what the site is for, with a few example kinds of site to pick from, then follow the build-site instructions in the repository. If you can't run the build, tell me before changing anything.
 
-6. Show me a preview before anything goes live. I'll click Merge myself.
+6. If you can't push, help me give Claude access on this page:
+https://github.com/apps/claude/installations/new
+I'll choose "Only select repositories" and pick the new site's repository. Then check again. Only if it still doesn't work, tell me to click "Build it with Claude" on my site.
+
+7. Show me a preview before anything goes live. I'll click Merge myself.
 ```
 {% /details %}
 
