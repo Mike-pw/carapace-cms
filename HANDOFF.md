@@ -251,6 +251,7 @@ These don't block v0.1.
 7. Moving carapace-cms.com to the v2 site. Three steps in the Cloudflare dashboard, after a go-live pull request with redirects for the 24 old addresses, a 404 page, sitemap, robots.txt and llms.txt, and with the preview bar and `noindex` off.
 8. Removing the old `carapace` MCP server from his Claude settings once v1's server is retired.
 9. Wording: "metadata" in place of "front matter" in the docs and the check's messages (Mike's lean, 2026-12-23). Planned as its own small pull request after step 7, with a "Keep previews private" part for the hosting doc (Cloudflare Access on preview addresses).
+10. Two repo questions for v0.2 (Mike asked 2026-12-23, and the layout stays as it is for now). Whether the starter's source lives in a folder of this repo, built in CI against the package and copied out to `carapace-starter` on release. And whether the website moves to its own repo made from the starter once the package is on npm, so it has the same shape a user's site has. Not checked yet: whether the Deploy to Cloudflare button can point at a folder of a repo.
 
 ## How Mike works
 
