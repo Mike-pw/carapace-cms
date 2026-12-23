@@ -107,11 +107,13 @@ const check = () => {
     return { code: error.status, output: `${error.stdout}${error.stderr}` };
   }
 };
+// The check builds the site too, with the site's own Astro, and checks the built page.
 const clean = check();
-if (clean.code !== 0 || clean.output !== 'No problems in 1 page.\n') {
+if (clean.code !== 0 || clean.output !== 'No problems in 1 page.\n\nNo problems in 1 built page.\n') {
   throw new Error(`carapace check should pass the fresh site. Exit ${clean.code}:\n${clean.output}`);
 }
-console.log('\ncarapace check passes the fresh site, with the embed list from its Astro config.');
+if (existsSync(path.join(site, 'dist'))) throw new Error('carapace check should build into a temporary folder, not dist/.');
+console.log('\ncarapace check passes the fresh site and its built page, with the embed list from its Astro config.');
 
 run('npx', ['astro', 'build'], site);
 

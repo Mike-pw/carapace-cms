@@ -1,16 +1,71 @@
+import { execFile } from 'node:child_process';
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { promisify } from 'node:util';
+import { reportBuilt, type BuiltResult } from './check/html.js';
 import { check, report } from './check/index.js';
-import { loadSettings } from './settings.js';
+import { checkResultVariable, loadSettings } from './settings.js';
 
-const usage = `carapace check [--json] [--root <folder>]
+const usage = `carapace check [--json] [--no-build] [--root <folder>]
 
   Checks every page in content/ against the block registry, the front
-  matter schema and the site's settings in its Astro config, and prints
-  every problem with its file, line and fix.
+  matter schema and the site's settings in its Astro config. When the
+  content has no errors, it builds the site into a temporary folder and
+  checks every built page against the allow-list. Every problem is
+  printed with where it is and its fix.
 
   --json           Print the result as JSON.
+  --no-build       Check the content only. Faster, and it proves less.
   --root <folder>  The site's root. The default is the current folder.
 `;
+
+/** The last lines of what a failed build printed, which is where Astro puts the error. */
+const tail = (output: string): string => output.trim().split('\n').slice(-30).join('\n');
+
+/**
+ * Builds the site into a temporary folder, the way `astro build` does, and
+ * returns what the check on the built HTML found. The integration does the
+ * checking: it writes its result to a file here, in place of stopping the build.
+ */
+async function checkBuild(root: string): Promise<{ built: BuiltResult } | { failure: string }> {
+  let astro: string;
+  try {
+    // The site's own Astro. It doesn't export its bin, so find it next to its package.json.
+    const found = createRequire(path.join(root, 'package.json')).resolve('astro/package.json');
+    astro = path.join(path.dirname(found), 'bin/astro.mjs');
+  } catch {
+    return {
+      failure:
+        `carapace check couldn't find Astro in ${root}, so the built pages weren't checked. ` +
+        `Install the site's packages, or pass --no-build to check the content only.`,
+    };
+  }
+
+  const work = mkdtempSync(path.join(tmpdir(), 'carapace-check-'));
+  const resultFile = path.join(work, 'result.json');
+  try {
+    const { stdout, stderr } = await promisify(execFile)(
+      process.execPath,
+      [astro, 'build', '--root', root, '--outDir', path.join(work, 'dist')],
+      { env: { ...process.env, [checkResultVariable]: resultFile }, maxBuffer: 64 * 1024 * 1024 },
+    );
+    if (!existsSync(resultFile)) {
+      return {
+        failure:
+          `The site built, but Carapace wasn't part of the build, so the built pages weren't checked. ` +
+          `Add carapace() to integrations in astro.config.mjs.\n\n${tail(stdout + stderr)}`,
+      };
+    }
+    return { built: JSON.parse(readFileSync(resultFile, 'utf8')) as BuiltResult };
+  } catch (error) {
+    const { stdout = '', stderr = '', message = '' } = error as { stdout?: string; stderr?: string; message?: string };
+    return { failure: `The build failed, so the built pages weren't checked.\n\n${tail(stdout + stderr) || message}` };
+  } finally {
+    rmSync(work, { recursive: true, force: true });
+  }
+}
 
 async function main(args: string[]): Promise<number> {
   const [command, ...rest] = args;
@@ -24,10 +79,12 @@ async function main(args: string[]): Promise<number> {
   }
 
   let json = false;
+  let build = true;
   let root = process.cwd();
   for (let index = 0; index < rest.length; index++) {
     const arg = rest[index];
     if (arg === '--json') json = true;
+    else if (arg === '--no-build') build = false;
     else if (arg === '--root' && rest[index + 1]) root = path.resolve(rest[++index] ?? '');
     else {
       process.stderr.write(`carapace check takes no option '${arg}'.\n\n${usage}`);
@@ -42,13 +99,26 @@ async function main(args: string[]): Promise<number> {
     process.stderr.write(`${error instanceof Error ? error.message : String(error)}\n`);
     return 1;
   }
-  const errors = result.problems.filter(({ level }) => level === 'error').length;
-  process.stdout.write(
-    json
-      ? `${JSON.stringify({ pages: result.pages, errors, warnings: result.problems.length - errors, problems: result.problems }, null, 2)}\n`
-      : report(result),
-  );
-  return errors > 0 ? 1 : 0;
+  const contentErrors = result.problems.filter(({ level }) => level === 'error').length;
+  const warnings = result.problems.length - contentErrors;
+
+  // The build stops on a content error too, so there are no built pages to check until the content is right.
+  const second = build && contentErrors === 0 ? await checkBuild(root) : undefined;
+  const built = second && 'built' in second ? second.built : undefined;
+  const failure = second && 'failure' in second ? second.failure : undefined;
+  const errors = contentErrors + (built?.problems.length ?? 0);
+
+  if (json) {
+    process.stdout.write(
+      `${JSON.stringify({ pages: result.pages, errors, warnings, problems: result.problems, built: built ?? null, ...(failure ? { failure } : {}) }, null, 2)}\n`,
+    );
+  } else {
+    process.stdout.write(report(result));
+    if (built) process.stdout.write(`\n${reportBuilt(built)}`);
+    else if (build && contentErrors > 0) process.stdout.write(`\nThe built pages are checked once the content has no errors.\n`);
+    if (failure) process.stderr.write(`\n${failure}\n`);
+  }
+  return errors > 0 || failure ? 1 : 0;
 }
 
 process.exitCode = await main(process.argv.slice(2));

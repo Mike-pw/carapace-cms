@@ -8,7 +8,7 @@ description: Problems you can hit with a Carapace site today, what you see when 
 These are real problems that come up in Carapace v2 today. Each one says what you see and what to do. If you work through Claude, you can paste the message to it and ask it to fix the page.
 
 {% callout type="note" %}
-The build stops on the first problem it finds. Run `carapace check` to see every problem at once, each with the file, the exact line and a fix line.
+Run `carapace check` to see every problem at once, each with the file, the exact line and a fix line. It checks the content, then builds the site in a temporary folder and checks the built pages. A build runs the same checks and prints the same report.
 {% /callout %}
 
 ## A block shows up inside a paragraph
@@ -31,13 +31,12 @@ The build and `carapace check` both refuse a block written on one line, and `che
 
 ## An image can't be found
 
-**What you see.** For `media`, a message like this.
+**What you see.** A message like this, from `carapace check` or the build. It is the same for `media`, a Markdown image and the `image` in the front matter.
 
 ```text
-media in content/about.mdoc names './team.png', but there is no image file at content/team.png. Put the file next to the page, or fix the name.
+content/about.mdoc:9  error  'media' names './team.png', and there is no file at content/team.png.
+  fix: Put the file there, next to the page, or fix the name.
 ```
-
-For a Markdown image, `Could not resolve image` with the name and the page.
 
 **What to do.** Put the image in the same folder as the page and point to it with `./`, or fix the file name. Images live inside `content/`, next to the pages that use them.
 
@@ -46,10 +45,11 @@ For a Markdown image, `Could not resolve image` with the name and the page.
 **What you see.**
 
 ```text
-A page uses a form named 'contact', but the site config has no endpoint for it.
+content/contact.mdoc:8  error  The site has no form named 'contcat'. Its forms are: contact, newsletter.
+  fix: Did you mean 'contact'? Use one of those names. To add a form, the site owner sets it in astro.config.mjs: carapace({ forms: { 'contcat': { endpoint: 'https://...' } } }).
 ```
 
-**What to do.** Add the form's endpoint to the site config, in `astro.config.mjs`, as `carapace({ forms: { contact: { endpoint: 'https://...' } } })`. Content never holds the address. The name in the page must match the name in the config.
+**What to do.** Fix the name in the page so it matches one in the config. For a new form, add its endpoint to the site config, in `astro.config.mjs`, as `carapace({ forms: { contact: { endpoint: 'https://...' } } })`. Content never holds the address.
 
 ## An embed is refused
 

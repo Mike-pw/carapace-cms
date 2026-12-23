@@ -1,7 +1,7 @@
-import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { embedList } from './embeds.js';
+import { configFile, legacyList } from './legacy.js';
 import { isSafeUrl, urlRule } from './url.js';
 
 export interface CarapaceOptions {
@@ -27,12 +27,22 @@ export interface CarapaceOptions {
    * is written from the same list.
    */
   embeds?: readonly string[];
+  /**
+   * The legacy list, for a site that had pages before Carapace: the
+   * hand-written pages that aren't inside the rules yet, as files or patterns
+   * from the site's root, such as `['src/pages/old/**']`. A listed page skips
+   * the check on the built HTML and gets no Content Security Policy.
+   * `carapace check` and the build name every listed page on every run. The
+   * aim is a list that shrinks to nothing. A page in `content/` can't be on it.
+   */
+  legacy?: readonly string[];
 }
 
 /** The options, checked, with the defaults filled in. What `check` and the build both read. */
 export interface Settings {
   forms: Readonly<Record<string, { endpoint: string }>>;
   embeds: readonly string[];
+  legacy: readonly string[];
 }
 
 export function settingsFrom(options: CarapaceOptions = {}): Settings {
@@ -42,14 +52,17 @@ export function settingsFrom(options: CarapaceOptions = {}): Settings {
       throw new Error(`The endpoint of form '${name}' must be ${urlRule}. Got '${endpoint}' instead.`);
     }
   }
-  return { forms, embeds: embedList(options.embeds) };
+  return { forms, embeds: embedList(options.embeds), legacy: legacyList(options.legacy) };
 }
+
+/**
+ * Set by `carapace check` when it runs the build: the file the build writes
+ * the result of the check on the built HTML to, in place of stopping.
+ */
+export const checkResultVariable = 'CARAPACE_CHECK_RESULT';
 
 /** The integration's name, and how `carapace check` finds it in a site's config. */
 export const integrationName = '@carapace-cms/astro';
-
-// The names Astro looks for, in its order.
-const configFiles = ['astro.config.mjs', 'astro.config.js', 'astro.config.ts', 'astro.config.mts'];
 
 /**
  * The settings in a site's Astro config, for `carapace check`, which runs
@@ -58,7 +71,7 @@ const configFiles = ['astro.config.mjs', 'astro.config.js', 'astro.config.ts', '
  * A site with no config file, or without Carapace in it, gets the defaults.
  */
 export async function loadSettings(root: string): Promise<Settings> {
-  const file = configFiles.map((name) => path.join(root, name)).find((each) => existsSync(each));
+  const file = configFile(root);
   if (!file) return settingsFrom();
 
   let config: unknown;

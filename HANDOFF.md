@@ -46,7 +46,16 @@ Carapace is an AI-native CMS: no server, no database, no admin. Content is Markd
 
 - Steps 1 to 5 of the plan are merged (pull requests #2 to #5 and #7; #7 and the website's #6 reached `main` through #8). `pnpm test` builds the fixture site in `packages/astro/test/fixtures/basic/`, which uses all 12 blocks, and checks the exact HTML of each. The Markdoc tag schemas are generated from the block registry in `packages/astro/src/registry/`, and each block renders through its file in `packages/astro/components/`. Pages come from `content/` through an injected route. `carapace check` reports every problem in `content/` with its file, line and fix. The v2 website is in `apps/website`: 31 pages in `content/`, one layout, one stylesheet, and a temporary preview at https://carapace-v2-preview.mknoel88.workers.dev (deployed by hand with `npx wrangler@4 deploy` from `apps/website`). **Step 6 is next.**
 
-**Step 6, in pull request #10** (2026-12-23). A build runs the content check before Astro reads anything, then checks every built page against the allow-list (`packages/astro/src/check/html.ts`), and every page carries Astro's CSP with `frame-src` written from the embed list. The embed list is `carapace({ embeds })`, and `carapace check` reads it from the site's Astro config. Both default hosts were played in Chrome from a built page. **Step 7 is next.**
+**Step 6, in pull request #10** (2026-12-23). A build runs the content check before Astro reads anything, then checks every built page against the allow-list (`packages/astro/src/check/html.ts`), and every page carries Astro's CSP with `frame-src` written from the embed list. The embed list is `carapace({ embeds })`, and `carapace check` reads it from the site's Astro config. Both default hosts were played in Chrome from a built page.
+
+**Step 6 follow-up, in pull request #12** (2026-12-23). Mike's three decisions on what step 6 left open, plus one more.
+
+- **`carapace check` builds the site.** After the content check passes, it runs `astro build` with the site's own Astro into a temporary folder and checks the built pages. `--no-build` checks the content only. The build writes its result to a file named by the `CARAPACE_CHECK_RESULT` variable in place of stopping, which is how the command gets the problems as data.
+- **The legacy list.** `carapace({ legacy: ['src/pages/old/**'] })` keeps listed hand-written pages out of the built-HTML check and takes the CSP meta tag out of them. `check` warns for each one on every run. A page in `content/` can't be listed. Nothing turns the checks off for a whole site.
+- **JSON-LD passes as data.** `<script type="application/ld+json">` with valid JSON, no `src`, and no `</script` or `<!--` inside. Every other script still needs a hash.
+- **Two gaps in `check` are closed.** A form the config doesn't name, and a file next to the page that isn't there (in `media`, a Markdown image, or the front matter's `image`), each with its line and a fix.
+
+**Step 7 is next.**
 
 **Not built**
 
@@ -114,10 +123,10 @@ Add `carapace format`, which rewrites each `.mdoc` file with `Markdoc.format`. `
 Done when: tests show format is idempotent on every fixture, `check` flags an unformatted file, and `apps/website` content is formatted and passes `check`.
 
 **Step 9. Close out v0.1.**
-Run `carapace check` in CI on `apps/website`. Update `README.md`, `packages/astro/README.md`, this file's "Where things stand" and the spec's roadmap row. List everything that turned out different from the spec.
+Run `carapace check` in CI on `apps/website`. Make `pnpm test:install` fail when the packed package holds anything but `bin`, `dist`, `components`, `routes`, `layouts`, the README, the licence and `package.json`, so nothing from this repo (the research notes, the tests, the website) can reach a site. Update `README.md`, `packages/astro/README.md`, this file's "Where things stand" and the spec's roadmap row. List everything that turned out different from the spec.
 Done when: Mike has a pull request that says what v0.1 does, with the command output to prove it.
 
-**After v0.1** (don't start without Mike): v0.2 is the recommended preset, the real starter built on the packages, guardrail files, branch protection (the ruleset file, `carapace harden`, the `check` warning, `npm create carapace`) and `carapace upgrade`. v0.3 is the generated agent files, the skills library and `inspect`. The spec's roadmap has the detail.
+**After v0.1** (don't start without Mike): v0.2 is the recommended preset, the real starter built on the packages (with a review of everything a new user gets when they copy it), guardrail files, branch protection (the ruleset file, `carapace harden`, the `check` warning, `npm create carapace`) and `carapace upgrade`. v0.3 is the generated agent files, the skills library and `inspect`. The spec's roadmap has the detail.
 
 ## Known traps
 
@@ -166,9 +175,10 @@ Done when: Mike has a pull request that says what v0.1 does, with the command ou
 - **The policy always lists five script hashes**, even on a page with no script. They are Astro's own, for islands. With `strict-dynamic`, `'self'` is ignored, so only a hashed script runs.
 - **A small script is inlined, a large one is a file.** Astro writes a small bundled script as `<script type="module">` in the page, and a larger one as a file with an import map that lists its hash. Both hashes are in the policy, and the built-HTML check accepts both. An `is:inline` script never gets a hash.
 - **Cloudflare adds scripts to pages** when Web Analytics, Rocket Loader or email obfuscation is on for the domain. The policy blocks them. Leave those off, or expect console errors. The v1 site's policy allowed `static.cloudflareinsights.com`.
-- **JSON-LD is a `script` element**, so the built-HTML check refuses it. The spec's `aeo` plugin (v0.2) needs it. Then either the check lets `application/ld+json` through as data, or the plugin adds its hash with Astro's CSP API.
+- **A JSON-LD block has to be written as JSON writes it.** The built-HTML check passes `application/ld+json` as data, and refuses one that holds `</script` or `<!--`. Whatever writes the block (the `aeo` plugin in v0.2) has to write `<` as `\u003c`.
 - **`carapace check` imports the site's Astro config with Node**, to read the settings. The integration object carries them as `settings`. A config that only loads through Vite can't be read this way. Step 7's plugins will come through the same door.
-- **Run a fixture build by hand with `pnpm exec astro build --root "$PWD/test/fixtures/basic"`** from `packages/astro`. `node node_modules/astro/bin/astro.mjs` can't resolve the package's own route.
+- **Run a fixture build by hand with `pnpm exec astro build --root "$PWD/test/fixtures/basic"`** from `packages/astro`. `node node_modules/astro/bin/astro.mjs` can't resolve the package's own route. A fixture has no `node_modules` of its own, and finds the package through `NODE_PATH`, which pnpm's launchers set and a plain shell doesn't. The same goes for `node bin/carapace.js check` on a fixture, now that it builds: it works under `pnpm test`, and by hand it needs `--no-build`. A real site resolves the package from its own `node_modules` (`pnpm test:install` proves it).
+- **Tests that build the same fixture go in one test file.** Vitest runs files side by side, and two builds in one folder share its `.astro` folder. So every test that builds, `carapace check` included, is in `build.test.ts`. The command's tests in `check.test.ts` pass `--no-build` or have content errors.
 - **`updateConfig` wants a whole `security.csp` object**, `algorithm` included. Pass the site's own value back, or it is reset.
 
 ## Waiting on Mike
@@ -180,7 +190,7 @@ These don't block v0.1.
 3. Connecting the repo to Cloudflare's builds for `apps/website`, in the Cloudflare dashboard, so each pull request gets a preview link. Until then the preview is deployed by hand.
 4. The draft blog post in pull request #1. A tidied copy is in the website draft as `content/blog/how-carapace-is-built.mdoc`.
 5. One open design question: whether to split an engine-independent `@carapace-cms/core` out of `@carapace-cms/astro` (default: no, one package until there is a second engine).
-6. From step 6: the check on the built HTML and the CSP cover every page of a site, hand-written ones included. The spec says an existing Astro site adopts gradually, with only `content/` held to the rules. Decide whether the check should cover only pages from `content/`, or warn for the rest (default until then: every page, as step 6 was written).
+6. Two choices in the step 6 follow-up (#12) to confirm or change. `carapace check` has a `--no-build` option for a fast content-only run. And the spec proposes that `Accept: text/markdown` is a small add-on per host (for example `@carapace-cms/cloudflare`), not part of the core, since Cloudflare's own feature needs a Pro plan.
 7. Moving carapace-cms.com to the v2 site. Three steps in the Cloudflare dashboard, after a go-live pull request with redirects for the 24 old addresses, a 404 page, sitemap, robots.txt and llms.txt, and with the preview bar and `noindex` off.
 8. Removing the old `carapace` MCP server from his Claude settings once v1's server is retired.
 

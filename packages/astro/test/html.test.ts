@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { describe, expect, test } from 'vitest';
 // From the source, not the package name: typecheck runs before anything is built.
-import { checkHtml, reportBuilt, type HtmlOptions } from '../src/check/html.js';
+import { checkHtml, reportBuilt, withoutPolicy, type HtmlOptions } from '../src/check/html.js';
 import { defaultEmbeds } from '../src/embeds.js';
 
 const options: HtmlOptions = { embeds: defaultEmbeds };
@@ -107,9 +107,9 @@ describe('a script', () => {
     expect(found(page(`<script>${code}</script>`))).toEqual([`<script> ${refused}`]);
   });
 
-  test('fails as data too: no script element gets in without a hash', () => {
-    expect(found(page('<script type="application/ld+json">{}</script>', policy(sha(code))))).toEqual([
-      `<script type="application/ld+json"> ${refused}`,
+  test('with a type a browser doesn’t run still needs a hash, unless it is a data block', () => {
+    expect(found(page('<script type="text/plain">{}</script>', policy(sha(code))))).toEqual([
+      `<script type="text/plain"> ${refused}`,
     ]);
   });
 
@@ -131,6 +131,72 @@ describe('a script', () => {
   test('a second policy in the page can’t let a script in: every policy has to hold the hash', () => {
     const own = `<meta http-equiv="Content-Security-Policy" content="script-src ${sha(code)}">`;
     expect(found(page(`<script>${code}</script>`, policy(sha('other')) + own))).toEqual([`<script> ${refused}`]);
+  });
+});
+
+describe('a data block', () => {
+  const block = (body: string, attributes = ''): string => `<script type="application/ld+json"${attributes}>${body}</script>`;
+  const article = '{"@context":"https://schema.org","@type":"Article","headline":"Opening hours"}';
+
+  test('of JSON passes with no hash, and with no policy at all: a browser never runs it', () => {
+    expect(found(page(block(article)))).toEqual([]);
+    expect(found(page('', block(article)))).toEqual([]);
+    expect(found(page(block(`\n  ${article}\n`), policy(sha('other'))))).toEqual([]);
+  });
+
+  test('has to hold JSON', () => {
+    for (const body of ['', 'document.title = "Changed";', '{"headline": "Opening hours",}', "{'a': 1}"]) {
+      expect(found(page(block(body))), body).toEqual([
+        '<script type="application/ld+json"> This data block does not hold valid JSON.',
+      ]);
+    }
+  });
+
+  test('can’t have a src', () => {
+    expect(found(page(block('{}', ' src="/data.json"')))).toEqual([
+      '<script type="application/ld+json" src="/data.json"> This data block has a src, so it would load a file.',
+    ]);
+  });
+
+  test('can’t hold what ends a script early or keeps it open', () => {
+    // After <!--<script>, the first </script> doesn't close the block, so it is still inside it.
+    const open = '{"a":"<!--<script>"}</script><script>alert(1)</script>';
+    for (const body of ['{"a":"<!-- a note"}', '{"a":"</scriptx"}', open]) {
+      expect(found(page(block(body))), body).toContain(
+        `<script type="application/ld+json"> This data block holds '</script' or '<!--'.`,
+      );
+    }
+    // Written as JSON writes it, the same text passes.
+    expect(found(page(block('{"a":"\\u003c!-- a note \\u003c/script>"}')))).toEqual([]);
+  });
+
+  test('the type has to match exactly: anything else is a script, and needs a hash', () => {
+    for (const type of ['Application/LD+JSON', 'application/ld+json ', 'application/ld+json; charset=utf-8', 'application/json']) {
+      expect(found(page(`<script type="${type}">${article}</script>`)), type).toHaveLength(1);
+    }
+  });
+
+  test('an attribute that runs code is still refused on it', () => {
+    expect(found(page(block(article, ' onload="go()"')))).toEqual([
+      '<script type="application/ld+json" onload="go()"> The onload attribute runs code.',
+    ]);
+  });
+});
+
+describe('a page on the legacy list', () => {
+  const ours = (content: string): boolean => content.includes("base-uri 'none'");
+  const built = `<meta http-equiv="content-security-policy" content="object-src 'none';base-uri 'none';frame-src 'none'; script-src 'self';">`;
+
+  test('loses the policy the build wrote, and nothing else', () => {
+    const html = page('<p style="color: red">Red.</p>', `<meta charset="utf-8">${built}<meta name="robots" content="noindex">`);
+    expect(withoutPolicy(html, ours)).toBe(
+      page('<p style="color: red">Red.</p>', '<meta charset="utf-8"><meta name="robots" content="noindex">'),
+    );
+  });
+
+  test('keeps a policy it wrote itself', () => {
+    const own = `<meta http-equiv="Content-Security-Policy" content="default-src 'self'">`;
+    expect(withoutPolicy(page('', own + built), ours)).toBe(page('', own));
   });
 });
 
@@ -191,7 +257,7 @@ describe('the report', () => {
 
   test('prints a problem once, with the pages it is on', () => {
     const pages = ['/', '/about/', '/blog/', '/contact/', '/pricing/', '/team/'];
-    expect(reportBuilt({ pages: 6, problems: pages.map((each) => ({ page: each, ...problem })) })).toBe(
+    expect(reportBuilt({ pages: 6, problems: pages.map((each) => ({ page: each, ...problem })), legacy: [] })).toBe(
       [
         '/  error  <button onclick="go()"> The onclick attribute runs code.',
         '  fix: Remove onclick.',
@@ -204,6 +270,16 @@ describe('the report', () => {
   });
 
   test('says so when there is nothing wrong', () => {
-    expect(reportBuilt({ pages: 1, problems: [] })).toBe('No problems in 1 built page.\n');
+    expect(reportBuilt({ pages: 1, problems: [], legacy: [] })).toBe('No problems in 1 built page.\n');
+  });
+
+  test('names the pages on the legacy list every time, problems or not', () => {
+    expect(reportBuilt({ pages: 3, problems: [], legacy: ['/old/', '/old/about/'] })).toBe(
+      'No problems in 3 built pages.\n' +
+        '2 built pages on the legacy list were not checked and have no Content Security Policy: /old/, /old/about/\n',
+    );
+    expect(reportBuilt({ pages: 3, problems: [], legacy: ['/old/'] })).toContain(
+      '1 built page on the legacy list was not checked and has no Content Security Policy: /old/\n',
+    );
   });
 });
