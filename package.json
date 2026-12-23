@@ -10,7 +10,8 @@
     "build": "pnpm --filter \"./packages/*\" build && pnpm --filter website build",
     "typecheck": "pnpm --filter \"./packages/*\" typecheck",
     "dev": "pnpm --filter \"./packages/*\" build && pnpm --filter website dev",
-    "test:install": "node scripts/pack-smoke.mjs"
+    "test:install": "node scripts/pack-smoke.mjs",
+    "test": "pnpm --filter \"./packages/*\" test"
   },
   "devDependencies": {
     "typescript": "^5.9.3"

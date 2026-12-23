@@ -23,6 +23,7 @@ Content is Markdoc in git, Astro builds plain HTML, and guardrails (a content gr
 pnpm install
 pnpm build          # packages, then the website
 pnpm dev            # website dev server
+pnpm test           # builds the package, runs its tests
 pnpm test:install   # pack, install into a fresh site, build
 ```
 
