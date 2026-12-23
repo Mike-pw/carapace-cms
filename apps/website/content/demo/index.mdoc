@@ -1,0 +1,298 @@
+---
+title: Demo
+description: Every Carapace block, rendered live with the Markdoc that made it. This is what a stock site can do before you add anything.
+---
+
+# Demo
+
+Every block in a stock Carapace site, rendered live, with the Markdoc that made it underneath. Nothing here is custom. The styling is this site's own stylesheet, and the blocks themselves ship unstyled.
+
+{% callout type="note" %}
+This page is generated from the block registry. For every attribute and value, see the [Blocks reference](/docs/blocks/).
+{% /callout %}
+
+## section
+
+A full-width band of the page.
+
+{% section tone="accent" %}
+### A band with its own background
+
+A section sets one part of a page apart. The home page is made of six of them.
+{% /section %}
+
+{% details summary="Show the Markdoc" %}
+```markdoc {% process=false %}
+{% section tone="accent" %}
+### A band with its own background
+
+A section sets one part of a page apart. The home page is made of six of them.
+{% /section %}
+```
+{% /details %}
+
+## grid
+
+Columns of equal or spanned items.
+
+{% grid columns=3 %}
+{% card %}
+### Plain
+
+One idea in a box.
+{% /card %}
+
+{% card tone="accent" %}
+### Accent
+
+For the one you want noticed.
+{% /card %}
+
+{% card href="/docs/blocks/" %}
+### Linked
+
+The whole card is the link.
+{% /card %}
+{% /grid %}
+
+{% details summary="Show the Markdoc" %}
+```markdoc {% process=false %}
+{% grid columns=3 %}
+{% card %}
+### Plain
+
+One idea in a box.
+{% /card %}
+
+{% card tone="accent" %}
+### Accent
+
+For the one you want noticed.
+{% /card %}
+
+{% card href="/docs/blocks/" %}
+### Linked
+
+The whole card is the link.
+{% /card %}
+{% /grid %}
+```
+{% /details %}
+
+## stack
+
+Items in a row or column, with even spacing.
+
+{% stack direction="row" gap="sm" %}
+[Get started](/get-started/)
+
+[Read the docs](/docs/)
+{% /stack %}
+
+{% details summary="Show the Markdoc" %}
+```markdoc {% process=false %}
+{% stack direction="row" gap="sm" %}
+[Get started](/get-started/)
+
+[Read the docs](/docs/)
+{% /stack %}
+```
+{% /details %}
+
+## card
+
+A bordered box for one idea: title, text, optional link.
+
+{% grid columns=3 %}
+{% card span=2 %}
+### A card across two columns
+
+Set span to let one card take more room than the others.
+{% /card %}
+
+{% card %}
+### One column
+
+The default.
+{% /card %}
+{% /grid %}
+
+{% details summary="Show the Markdoc" %}
+```markdoc {% process=false %}
+{% grid columns=3 %}
+{% card span=2 %}
+### A card across two columns
+
+Set span to let one card take more room than the others.
+{% /card %}
+
+{% card %}
+### One column
+
+The default.
+{% /card %}
+{% /grid %}
+```
+{% /details %}
+
+## media
+
+An image, video, audio clip or embed, by reference.
+
+{% media
+   src="./home.jpg"
+   alt="The Carapace home page, with a dark hero and three buttons" /%}
+
+{% details summary="Show the Markdoc" %}
+```markdoc {% process=false %}
+{% media
+   src="./home.jpg"
+   alt="The Carapace home page, with a dark hero and three buttons" /%}
+```
+{% /details %}
+
+## callout
+
+A note, warning or tip.
+
+{% callout type="note" %}
+**Note.** Something worth knowing.
+{% /callout %}
+
+{% callout type="tip" %}
+**Tip.** A better way to do it.
+{% /callout %}
+
+{% callout type="warning" %}
+**Warning.** Something that can go wrong.
+{% /callout %}
+
+{% details summary="Show the Markdoc" %}
+```markdoc {% process=false %}
+{% callout type="note" %}
+**Note.** Something worth knowing.
+{% /callout %}
+
+{% callout type="tip" %}
+**Tip.** A better way to do it.
+{% /callout %}
+
+{% callout type="warning" %}
+**Warning.** Something that can go wrong.
+{% /callout %}
+```
+{% /details %}
+
+## icon
+
+An icon from the Lucide set.
+
+Free delivery {% icon name="check" label="Included" /%} and no setup fee {% icon name="check" label="Included" /%}
+
+{% icon name="rocket" /%} {% icon name="shield-check" /%} {% icon name="git-branch" /%} {% icon name="heart" /%}
+
+{% details summary="Show the Markdoc" %}
+```markdoc {% process=false %}
+Free delivery {% icon name="check" label="Included" /%} and no setup fee {% icon name="check" label="Included" /%}
+
+{% icon name="rocket" /%} {% icon name="shield-check" /%} {% icon name="git-branch" /%} {% icon name="heart" /%}
+```
+{% /details %}
+
+## form
+
+A contact or signup form, posting to a form named in the site config.
+
+A form posts to an address set in the site config, and this site has none. So this one is shown as Markdoc only.
+
+```markdoc {% process=false %}
+{% form name="contact" type="contact" submit="Send message" %}
+We reply within two working days.
+{% /form %}
+```
+
+## figure
+
+A picture, quote or table with a caption.
+
+{% figure caption="From the Carapace spec." %}
+> Content never holds logic.
+{% /figure %}
+
+{% details summary="Show the Markdoc" %}
+```markdoc {% process=false %}
+{% figure caption="From the Carapace spec." %}
+> Content never holds logic.
+{% /figure %}
+```
+{% /details %}
+
+## details
+
+Text that opens when the reader clicks its summary.
+
+{% details summary="Can I use my own domain?" %}
+Yes. Point it at your host, the same as any site.
+{% /details %}
+
+{% details summary="Can I leave?" %}
+Yes. Your content is Markdown files in your own repository.
+{% /details %}
+
+{% details summary="Show the Markdoc" %}
+```markdoc {% process=false %}
+{% details summary="Can I use my own domain?" %}
+Yes. Point it at your host, the same as any site.
+{% /details %}
+
+{% details summary="Can I leave?" %}
+Yes. Your content is Markdown files in your own repository.
+{% /details %}
+```
+{% /details %}
+
+## aside
+
+Related content that is not part of the main text.
+
+{% aside %}
+A carapace is the hard upper shell of a turtle or a crab. The name is about what protects the soft parts.
+{% /aside %}
+
+{% details summary="Show the Markdoc" %}
+```markdoc {% process=false %}
+{% aside %}
+A carapace is the hard upper shell of a turtle or a crab. The name is about what protects the soft parts.
+{% /aside %}
+```
+{% /details %}
+
+## table
+
+Rows and columns of data, with a header row.
+
+{% table %}
+- Day
+- Hours
+---
+- Monday to Friday
+- 9 to 5
+---
+- Saturday
+- 10 to 2
+{% /table %}
+
+{% details summary="Show the Markdoc" %}
+```markdoc {% process=false %}
+{% table %}
+- Day
+- Hours
+---
+- Monday to Friday
+- 9 to 5
+---
+- Saturday
+- 10 to 2
+{% /table %}
+```
+{% /details %}

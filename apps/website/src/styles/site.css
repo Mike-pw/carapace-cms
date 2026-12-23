@@ -940,3 +940,43 @@ aside:not(.callout) {
     padding: 3rem 0;
   }
 }
+
+/* table */
+table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 0 0 1.5rem;
+  font-size: 0.98rem;
+}
+
+th,
+td {
+  text-align: left;
+  padding: 0.65rem 0.9rem;
+  border-bottom: 1px solid var(--line);
+  vertical-align: top;
+}
+
+th {
+  color: var(--ink);
+  font-weight: 650;
+  border-bottom: 2px solid #cfd8e2;
+}
+
+/* The demo page shows grids, so it gets more room than a page of text. */
+.prose-wide {
+  max-width: 58rem;
+}
+
+.prose-wide > p,
+.prose-wide > .callout {
+  max-width: var(--measure);
+}
+
+details > pre:last-child {
+  margin-bottom: 0.7rem;
+}
+
+.prose-wide > details {
+  margin-top: 0.9rem;
+}
