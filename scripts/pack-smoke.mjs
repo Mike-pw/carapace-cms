@@ -1,6 +1,7 @@
 // Tests the path real users take: pack the published packages, install the
 // tarballs into a fresh site in a temp folder with plain npm (no workspace
-// links), build it. Catches a missing file in `files` or a wrong `exports`.
+// links), check it and build it. Catches a missing file in `files`, a wrong
+// `exports` or a `bin` that doesn't run.
 // Once the real starter is built on the packages (v0.2), this copies the
 // starter instead of writing a site by hand.
 import { execFileSync } from 'node:child_process';
@@ -89,7 +90,28 @@ run(
   ['install', '--no-audit', '--no-fund', 'astro@^7.5.3', '@astrojs/markdoc@^2.1.7', ...files.map((f) => path.join(tarballs, f))],
   site,
 );
+// The `carapace` command comes from the package's `bin`, which npm links on install.
+const check = () => {
+  try {
+    return { code: 0, output: execFileSync('npx', ['carapace', 'check'], { cwd: site, encoding: 'utf8' }) };
+  } catch (error) {
+    return { code: error.status, output: `${error.stdout}${error.stderr}` };
+  }
+};
+const clean = check();
+if (clean.code !== 0 || clean.output !== 'No problems in 1 page.\n') {
+  throw new Error(`carapace check should pass the fresh site. Exit ${clean.code}:\n${clean.output}`);
+}
+console.log('\ncarapace check passes the fresh site.');
+
 run('npx', ['astro', 'build'], site);
+
+write('content/bad.mdoc', '---\ntitle: Bad\ndescription: A page with a tag outside the registry.\n---\n\n# Bad\n\n{% gallery %}\nPhotos.\n{% /gallery %}\n');
+const bad = check();
+if (bad.code !== 1 || !bad.output.includes("content/bad.mdoc:8  error  'gallery' is not a tag in the registry.")) {
+  throw new Error(`carapace check should fail a page with an unknown tag. Exit ${bad.code}:\n${bad.output}`);
+}
+console.log('carapace check fails a page with an unknown tag, with its file and line.');
 
 const page = path.join(site, 'dist/index.html');
 if (!existsSync(page)) throw new Error('Build produced no dist/index.html');
@@ -115,4 +137,4 @@ if (html.includes('data-astro') || html.includes('<article')) {
 }
 
 rmSync(work, { recursive: true, force: true });
-console.log('\nInstall path OK: packed packages installed, and a fresh site with no page files built a page with four blocks.');
+console.log('\nInstall path OK: packed packages installed, `carapace check` ran, and a fresh site with no page files built a page with four blocks.');

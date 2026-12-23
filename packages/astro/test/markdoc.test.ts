@@ -3,7 +3,7 @@ import path from 'node:path';
 import Markdoc, { type Config } from '@markdoc/markdoc';
 import { describe, expect, test } from 'vitest';
 import carapaceMarkdoc, { componentFile } from '../src/markdoc/index.js';
-import { tagSchemas } from '../src/markdoc/schema.js';
+import { inlineTags, markdocOwnTags, tagSchemas } from '../src/markdoc/schema.js';
 import { registry } from '../src/registry/index.js';
 import { isSafeUrl } from '../src/url.js';
 
@@ -97,6 +97,15 @@ describe('what the schema refuses', () => {
     expect(problems('{% media alt="A door" /%}\n')).toEqual([
       "attribute-missing-required: Missing required attribute: 'src'",
     ]);
+  });
+
+  test('a block written on one line, which would sit inside a <p>', () => {
+    expect(problems('{% card %}Text.{% /card %}\n')).toEqual([
+      "tag-placement-invalid: 'card' tag should be block",
+    ]);
+    // An icon belongs inside text, and may also stand on its own line.
+    expect(inlineTags).toEqual(['icon']);
+    expect(problems('Free {% icon name="check" /%} delivery.\n\n{% icon name="check" /%}\n')).toEqual([]);
   });
 
   test('content inside a block that takes none', () => {
@@ -198,14 +207,21 @@ describe('the preset', () => {
 
   test('gives every tag its own component file, and nothing is left over', () => {
     expect(Object.keys(preset.tags ?? {}).sort()).toEqual(Object.keys(registry).sort());
-    for (const [name, tag] of Object.entries(preset.tags ?? {})) {
-      expect(tag.render, name).toMatchObject({
+    const withComponent = Object.keys(registry).filter((name) => !(name in markdocOwnTags));
+    for (const name of withComponent) {
+      expect(preset.tags?.[name]?.render, name).toMatchObject({
         type: 'package',
         path: `@carapace-cms/astro/components/${componentFile(name)}`,
       });
       expect(existsSync(path.join(components, componentFile(name))), name).toBe(true);
     }
-    expect(readdirSync(components).sort()).toEqual(Object.keys(registry).map(componentFile).sort());
+    expect(readdirSync(components).sort()).toEqual(withComponent.map(componentFile).sort());
+  });
+
+  test('leaves table to Markdoc, which builds the rows and cells itself', () => {
+    expect(Object.keys(markdocOwnTags)).toEqual(['table']);
+    expect(preset.tags?.table).not.toHaveProperty('render');
+    expect(preset.tags?.table?.children).toEqual(['table']);
   });
 
   test('does not wrap the page in an element', () => {

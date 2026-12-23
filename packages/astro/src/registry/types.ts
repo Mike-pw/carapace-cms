@@ -31,7 +31,8 @@ export interface RegistryEntry {
   /**
    * How the block reads as plain Markdown, for the `.md` copy of a page.
    * `attributes` has defaults applied. `children` holds one Markdown string per
-   * direct child, so a grid can tell its items apart.
+   * direct child, so a grid can tell its items apart. A table's children are
+   * its rows, with one line per cell.
    */
   markdown: (
     attributes: Readonly<Record<string, AttributeValue | undefined>>,

@@ -171,14 +171,33 @@ Every plan includes the same checks.
 {% /grid %}
 ```
 
-**Block tags go on their own lines.** Markdoc reads `{% card %}text{% /card %}` on one line as inline text inside a paragraph, which would put a block element inside a `<p>` (found 2026-12-22). `check` rejects that form, with a fix line that says to put the opening and closing tags on their own lines. `icon` is the exception, since it belongs inside text.
+**Block tags go on their own lines.** Markdoc reads `{% card %}text{% /card %}` on one line as inline text inside a paragraph, which would put a block element inside a `<p>` (found 2026-12-22). The schema marks every block tag as a block, so the build and `check` both reject that form, and `check` adds a fix line that says to put the opening and closing tags on their own lines. `icon` is the exception, since it belongs inside text.
 
 **The registry is the whole grammar** (decided 2026-12-23). Anything that isn’t in it fails validation. That switches off what Markdoc adds on its own:
 
 - **`if` and `else`, variables and functions** are out. They are logic, and content never holds logic.
 - **`partial`** is out for v0.1. It may come back later as a protected `content/partials/` folder.
 - **`class` and `id` annotations** (`{% .big %}`, `{% #top %}`) are out, on blocks and on Markdown alike. Styling comes only from blocks, and heading anchors are generated.
-- **`table`** stays, as the fourth semantic tag. Markdoc has no pipe tables, so without it there would be no tables at all.
+- **`table`** stays, as the fourth semantic tag. Markdoc has no pipe tables, so without it there would be no tables at all. It is Markdoc's own tag and syntax: a list per row, an item per cell, `---` between rows, and the first row is the header. It has a registry entry like any block and no component, because Markdoc builds the rows and cells itself.
+- **`slot`** is out. No block has slots.
+
+**Code blocks need `process=false` to show a tag** (found 2026-12-23, building the website). Markdoc runs tags inside a code fence, so an example of a block renders as the real block inside the `<pre>`. A fence that shows a tag is written ```` ```markdoc {% process=false %} ````. `check` rejects a fence that holds a tag without it. A tag inside inline code is left alone.
+
+**What `check` reports** (built in step 5). `carapace check` reads every `.mdoc` file in `content/` and prints every problem in one run, by file and line, each with a fix line. It reads files and nothing else, so it gives the same result on a laptop and in CI. It exits with 1 on any error. `--json` prints `{ pages, errors, warnings, problems }`, where each problem is `{ level, file, line, message, fix }`.
+
+```
+content/index.mdoc:11  error  'card' has no attribute 'colour'.
+  fix: Remove it, or use one of: href, tone, span.
+```
+
+- **Front matter:** it is there and is valid YAML, `title` and `description` are set, each field has the right type, and no field is outside the schema. The build and `check` share one schema.
+- **The registry:** an unknown tag (with the nearest name), an unknown attribute, a value outside the allowed ones or of the wrong type, a missing required attribute, an address that isn't safe, and an icon Lucide doesn't have.
+- **The grammar:** `if`, `else`, `partial`, `slot`, a variable, a function, and a `class` or `id` on a block or on Markdown.
+- **Structure:** a block tag on one line, a tag that isn't closed or was never opened, a tag cut short (which would show as text), a tag in a code block, and a table that holds something other than rows.
+- **One `# ` heading per page**, its title. None and two are both errors.
+- **Alt text:** `media` needs `alt` or `decorative=true`, and a Markdown image needs alt text.
+
+One mistake gives one problem. A number in quotes is reported once, not as a wrong type and again as a value outside the list.
 
 **Allow-list, enforced twice**
 
@@ -292,7 +311,7 @@ Behaviours are Astro islands: a web component, or a React, Vue or Svelte compone
 | **aeo** | llms.txt and llms-full.txt, a `.md` copy of every page with `<link rel="alternate" type="text/markdown">`, JSON-LD from front matter, RSS |
 | **images** | width and height on every image (no layout shift), lazy loading below the fold, AVIF and WebP with srcset at build time, a size budget per image, required alt text |
 | **media** | Video and audio by reference to a host (YouTube, Vimeo, Stream, Mux), never stored in git; poster images; captions required for video |
-| **checks** | Accessibility (axe), broken links, performance budgets (page weight, JS weight), valid HTML, no third-party scripts, one H1 per page |
+| **checks** | Accessibility (axe), broken links, performance budgets (page weight, JS weight), valid HTML, no third-party scripts |
 | **headers** | CSP, HSTS, referrer and permissions policies, written for the host’s adapter |
 | **theme** | One CSS file from `tokens.json`; the 8 core components styled |
 
@@ -622,7 +641,7 @@ A minimal Astro 7 + Markdoc project with one `callout` block, built by hand.
 - **It works:** Markdown plus a Markdoc tag renders as plain HTML: `<aside class="callout callout-warning">`, with no generated attributes.
 - **Markdoc wraps every page in `<article>`** and adds heading ids. Carapace should override the `document` node so the layout owns the landmarks.
 - **Validation is already good:** `type="danger"` fails with "Attribute 'type' must match one of \["info","warning"\]. Got 'danger' instead."
-- **Where `check` must do better:** the error pointed at line 8 (the blank line) instead of line 9, the tag itself; it reported one problem at a time (the missing required `description` didn't show alongside it); and it says what's wrong but not what to do. Carapace's `check` reports every problem at once, with the exact line and a fix line an agent can apply.
+- **Where `check` must do better** (done in step 5; Markdoc counts lines from 0, so the tag was on its line 8 and the file's line 9)**:** the error pointed at line 8 (the blank line) instead of line 9, the tag itself; it reported one problem at a time (the missing required `description` didn't show alongside it); and it says what's wrong but not what to do. Carapace's `check` reports every problem at once, with the exact line and a fix line an agent can apply.
 - **Folder naming trips people up:** `src/pages/` (routes) and `src/content/pages/` (content) are easy to confuse. The starter should name the content folder something distinct. Decided: a top-level `content/` folder, well away from `src/pages/`.
 
 ## Non-goals, roadmap and open questions

@@ -24,7 +24,7 @@ const quote = (markdown: string): string => markdown.replace(/^/gm, '> ').replac
 
 const calloutLabels: Record<string, string> = { note: 'Note', tip: 'Tip', warning: 'Warning' };
 
-/** The core set: 8 blocks and, so far, 3 of the 4 semantic tags (`table` lands in step 5). Everything else is an add-on. */
+/** The core set: 8 blocks and the 4 semantic tags. It is the whole grammar: a tag that isn't here fails. Everything else is an add-on. */
 export const registry: Registry = {
   section: {
     description: 'A full-width band of the page.',
@@ -305,6 +305,34 @@ The shop opened in 1987 in a converted stable.
 {% /aside %}
 `,
     markdown: (_, children) => blocks(children),
+    behaviour: null,
+  },
+
+  table: {
+    description: 'Rows and columns of data, with a header row.',
+    useWhen: 'Every item has the same fields, such as prices or opening hours. Not for layout: use grid for that.',
+    attributes: {},
+    children: 'flow',
+    // Markdoc's own syntax: a list per row, an item per cell, `---` between rows. The first row is the header.
+    example: `{% table %}
+- Day
+- Hours
+---
+- Monday to Friday
+- 9 to 5
+---
+- Saturday
+- 10 to 2
+{% /table %}
+`,
+    // Each child is a row, with a line per cell.
+    markdown: (_, rows) => {
+      const [header = '', ...body] = rows.map(
+        (row) => `| ${row.split('\n').map((cell) => cell.replace(/\|/g, '\\|')).join(' | ')} |`,
+      );
+      const rule = `|${' --- |'.repeat((rows[0] ?? '').split('\n').length)}`;
+      return [header, rule, ...body].join('\n');
+    },
     behaviour: null,
   },
 };
