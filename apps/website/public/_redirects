@@ -67,3 +67,6 @@
 # Lists by category are gone. These have a wildcard, so they come last.
 /blog/category/* /blog/ 301
 /comparisons/category/* /compare/ 301
+
+# Browsers and crawlers ask for /favicon.ico whatever the page links to. v1 had one.
+/favicon.ico /favicon.svg 301

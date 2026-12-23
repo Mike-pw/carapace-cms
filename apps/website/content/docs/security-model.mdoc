@@ -12,7 +12,7 @@ Agents make mistakes, and a page can carry a prompt injection. Carapace is built
 Three layers, each with one job.
 
 1. **Content declares.** A page says what it wants, using approved blocks with approved values. It never holds code.
-1. **Modules execute.** All HTML and JavaScript lives in block components and behaviours, in protected folders that a person reviews.
+1. **Modules execute.** All HTML and JavaScript lives in block components and behaviours, in protected folders. A change there needs your yes.
 1. **The browser enforces.** A strict Content Security Policy refuses any script the site didn't ship.
 
 ## The registry and the allow-list
@@ -93,9 +93,13 @@ In v0.1 the policy is a `meta` tag in each page. Sending it as a real header thr
 
 ## Behaviours and protected folders
 
-Some blocks need JavaScript, such as tabs or a carousel. That code is a behaviour, a web component in a reviewed module. Content can use a behaviour's tag with allowed values, nothing more. A behaviour writes text with `textContent`, never `innerHTML`, makes no network calls its manifest doesn't declare, and ships only to the pages that use it.
+Some things need JavaScript, such as tabs, a quiz or a game. That code is a behaviour. It lives in one folder, `behaviours/`, and a script comes from nowhere else. Content can use a behaviour's tag with allowed values, nothing more. A behaviour writes text with `textContent`, never `innerHTML`, can't call another site, takes every word a visitor sees from your content, and ships only to the pages that use it.
 
-The rules themselves are protected. `content/` is open to agents and authors. The config, `plugins/`, `behaviours/` and `tokens.json` are protected with CODEOWNERS, so a change there can be proposed but needs a person's review to merge. Checks run with the main branch's config, so a change that switches a check off is still judged by the old rules. Switching off a preset plugin is allowed, but every check run says so out loud.
+An agent can write a behaviour for you, and your Merge is the yes. Most owners can't read a script, so that yes is consent, not a code review, and Carapace doesn't pretend otherwise. `check` measures the script and writes on the pull request, in plain words, what it adds, how big it is and what it can and can't do. The agent doesn't write that statement, because an agent that was tricked could write anything.
+
+The limits are worth knowing. A script hash in the policy stops code that the build didn't make. It doesn't stop a script an agent was tricked into writing, which is what the one folder, the statement and the limits are for. And a script that passes every rule can still change what its own page shows and where it sends a visitor. A Carapace site has no logins and holds no visitor data, which limits the harm.
+
+The rules themselves are protected. `content/` is open to agents and authors. The config, `plugins/`, `behaviours/` and `tokens.json` are protected with CODEOWNERS, so a change there can be proposed, by an agent too, but needs a person's yes to merge. Checks run with the main branch's config, so a change that switches a check off is still judged by the old rules. Switching off a preset plugin is allowed, but every check run says so out loud.
 
 These rules rest on two layers.
 
@@ -107,7 +111,7 @@ You turn the second layer on yourself, because nothing in a repository can. The 
 Claude on the web can't change your repository's rules. Its GitHub app can read those settings and can't write them. So the agent that edits your content can't remove its own guardrails. A tool that acts as you, such as Claude in Chrome, has your rights, which is why it asks first.
 
 {% callout type="note" %}
-Planned for v0.2. The guardrail files (CODEOWNERS, the CI workflow, the ruleset file), `carapace harden`, the warning in `check`, and checks that run from the main branch. Behaviours come after v0.1.
+Planned for v0.2. The guardrail files (CODEOWNERS, the CI workflow, the ruleset file), `carapace harden`, the warning in `check`, checks that run from the main branch, behaviours, and the statement on the pull request.
 {% /callout %}
 
 ## Agents never hold your credentials

@@ -58,17 +58,17 @@ Astro builds the site to a folder of plain HTML, one CSS file and the images it 
 
 ## From a request to a live page
 
-This is the path Carapace is built around. It was run end to end on 2026-12-22 with a hand-written test starter.
+This is the path Carapace is built around. It was run end to end on 2026-12-22 with a hand-written test starter, and again on 2026-12-23 from nothing to a five-page site.
 
 1. You open Claude Code on the web, pick your site's repository and ask in plain words. For example, "Add a page for our opening hours."
-1. Claude works on its own branch in a cloud sandbox, guided by the skills in your repository.
+1. Claude works on its own branch in a cloud sandbox, guided by the instructions in your repository.
 1. It runs the checks, fixes what they report, and pushes the branch.
-1. You click **Create PR**. Your host builds a preview of that branch.
+1. Claude opens a pull request, which is a proposed change. Where its tools can't, you click **Create PR**. Your host builds a preview of that branch.
 1. You open the preview link and ask for changes if something is off.
 1. You click **Merge** on GitHub. The host rebuilds and the change is live.
 
 Merging is always your click, after you have seen the preview. Branch protection on `main` keeps an agent from pushing there directly.
 
 {% callout type="note" %}
-Planned for v0.3. The skills, the generated AGENTS.md and CLAUDE.md, and an independent agent that checks every pull request's preview. Planned for v0.2. The real starter built on the packages, and the files that set up branch protection.
+Planned for v0.3. The generated AGENTS.md and CLAUDE.md with the short guides they point to, and an independent agent that checks every pull request's preview. Planned for v0.2. The real starter built on the packages, and the files that set up branch protection.
 {% /callout %}
