@@ -23,15 +23,15 @@ Run `carapace check` to see every problem at once, each with the file, the exact
 The build and `carapace check` both refuse a block written on one line, and `check` says how to write it.
 {% /callout %}
 
-## The build stops on a front matter field
+## The build stops on a metadata field
 
 **What you see.** The build fails with an error that names the page and a field it doesn't recognise, such as `author` or `tags`.
 
-**What to do.** Remove the field, or move what it says into the page. Only `title`, `description`, `seoTitle`, `image`, `date`, `updated`, `draft` and `noindex` are allowed, and `title` and `description` are required. See [Writing content](/docs/writing-content/).
+**What to do.** Remove the field, or move what it says into the page. Only `title`, `description`, `seoTitle`, `image`, `date`, `updated`, `draft` and `noindex` are allowed, and `title` and `description` are required. To keep another field, add it with a [plugin](/docs/plugins/). See [Writing content](/docs/writing-content/).
 
 ## An image can't be found
 
-**What you see.** A message like this, from `carapace check` or the build. It is the same for `media`, a Markdown image and the `image` in the front matter.
+**What you see.** A message like this, from `carapace check` or the build. It is the same for `media`, a Markdown image and the `image` in the metadata.
 
 ```text
 content/about.mdoc:9  error  'media' names './team.png', and there is no file at content/team.png.

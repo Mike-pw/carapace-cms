@@ -28,7 +28,7 @@ async function carapace(...args: string[]): Promise<{ code: number; stdout: stri
   }
 }
 
-// A valid page: four lines of front matter, a blank line, the title, a blank line. The body starts on line 8.
+// A valid page: four lines of metadata, a blank line, the title, a blank line. The body starts on line 8.
 const frontmatter = '---\ntitle: Opening hours\ndescription: When the shop is open.\n---\n';
 const page = (body: string): string => `${frontmatter}\n# Opening hours\n\n${body}`;
 const bodyStarts = 8;
@@ -116,29 +116,29 @@ describe('the command', () => {
   });
 });
 
-describe('front matter', () => {
+describe('metadata', () => {
   test('is needed', () => {
-    expect(found('# Opening hours\n')).toEqual(['1: The page has no front matter.']);
+    expect(found('# Opening hours\n')).toEqual(['1: The page has no metadata.']);
   });
 
   test('needs a title and a description', () => {
     expect(found('---\nnoindex: true\n---\n\n# Opening hours\n')).toEqual([
-      "1: Front matter needs 'title'.",
-      "1: Front matter needs 'description'.",
+      "1: The metadata needs 'title'.",
+      "1: The metadata needs 'description'.",
     ]);
   });
 
   test('takes no field outside the schema, and says which line it is on', () => {
     const [problem] = problemsIn('---\ntitle: Opening hours\ndescription: When.\nauthor: Mike\n---\n\n# Opening hours\n');
-    expect(problem).toMatchObject({ line: 4, message: "Front matter has no field 'author'." });
+    expect(problem).toMatchObject({ line: 4, message: "The metadata has no field 'author'." });
     expect(problem?.fix).toContain('title, description, seoTitle, image, date, updated, draft, noindex');
     expect(problemsIn('---\ntitle: T\ndescription: D\ndescripton: E\n---\n\n# T\n')[0]?.fix).toContain("Did you mean 'description'?");
   });
 
   test('checks the type of each field', () => {
     expect(found('---\ntitle: Opening hours\ndescription: When.\ndraft: maybe\ndate: soon\n---\n\n# Opening hours\n')).toEqual([
-      "4: Front matter field 'draft' must be true or false.",
-      "5: Front matter field 'date' must be a date.",
+      "4: Metadata field 'draft' must be true or false.",
+      "5: Metadata field 'date' must be a date.",
     ]);
   });
 
@@ -149,14 +149,14 @@ describe('front matter', () => {
 
   test('has to be valid YAML', () => {
     const [problem, ...rest] = problemsIn('---\ntitle: Opening hours\ndescription: "When\n---\n\n# Opening hours\n');
-    expect(problem?.message).toContain('The front matter is not valid YAML');
+    expect(problem?.message).toContain('The metadata is not valid YAML');
     expect(rest).toEqual([]);
   });
 });
 
 describe('one heading', () => {
   test('a page with no title heading', () => {
-    // Line 5 is the first line after the front matter, where the title goes.
+    // Line 5 is the first line after the metadata, where the title goes.
     expect(found(`${frontmatter}\nJust text.\n`)).toEqual(["5: The page has no '# ' heading."]);
   });
 
@@ -496,10 +496,10 @@ describe('a file next to the page', () => {
     ]);
   });
 
-  test('named by the front matter’s image has to be there too', () => {
+  test('named by the metadata’s image has to be there too', () => {
     const source = `---\ntitle: Opening hours\ndescription: When the shop is open.\nimage: ./share.png\n---\n\n# Opening hours\n`;
     expect(using(source, beside())).toEqual([
-      "4: Front matter field 'image' names './share.png', and there is no file at content/share.png.",
+      "4: Metadata field 'image' names './share.png', and there is no file at content/share.png.",
     ]);
     expect(using(source, beside('./share.png'))).toEqual([]);
   });

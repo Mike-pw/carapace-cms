@@ -1,13 +1,13 @@
 ---
 title: Plugins
-description: How a plugin adds a front matter field, a block or a check to a Carapace site, and what the site's config does with it.
+description: How a plugin adds a metadata field, a block or a check to a Carapace site, and what the site's config does with it.
 ---
 
 # Plugins
 
 A plugin adds to what a site's pages can hold and to what gets checked. It can add three things.
 
-- **A front matter field.** One more line a page may have between its `---` lines.
+- **A metadata field.** One more line a page may have between its `---` lines.
 - **A block.** One more tag for content, with an Astro component that renders it.
 - **A check.** A function that reads the site and returns problems.
 
@@ -44,7 +44,7 @@ export default function reviews() {
   return {
     name: 'reviews',
 
-    // Front matter fields this plugin adds.
+    // Metadata fields this plugin adds.
     schema: {
       owner: { type: 'string', description: 'Who keeps the page up to date.', example: 'owner: Dana' },
     },
@@ -80,7 +80,7 @@ export default function reviews() {
 }
 ```
 
-## A front matter field
+## A metadata field
 
 Each field has a type, a description and an example. The example is the line as an author writes it, and `carapace check` puts it in the fix when the field is wrong.
 
@@ -120,7 +120,7 @@ The site has these parts.
 
 - **`site.root`.** The site's folder.
 - **`site.registry`.** Every block the site has.
-- **`site.pages`.** Every page in `content/`, each with its `file`, its `source` and its front matter as `data`.
+- **`site.pages`.** Every page in `content/`, each with its `file`, its `source` and its metadata as `data`.
 - **`site.built`.** The built site, after a build, with its `dir`, its `base` and its `pages`. Each built page has a `file`, an `address` and its `html`.
 
 The check runs twice. Before the build it gets the content, and `site.built` is undefined. After the build it runs again with `site.built` set, and returns what is wrong with the built pages. Pages on the legacy list are left out of `site.built`.
@@ -139,7 +139,7 @@ Carapace's own blocks and fields are held to the same in its tests.
 These are config errors. Each one names the plugins involved.
 
 - **Two plugins register the same tag,** or a plugin registers one of Carapace's own.
-- **Two plugins add the same front matter field,** or a plugin adds one Carapace has.
+- **Two plugins add the same metadata field,** or a plugin adds one Carapace has.
 - **A block has no component,** or its component file isn't there.
 - **A field has no type or no example.**
 - **An example doesn't work.**

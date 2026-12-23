@@ -70,7 +70,7 @@ describe('a plugin whose example doesn’t work is a config error', () => {
   test('a field’s example that the field itself refuses', () => {
     const number = { type: 'number', description: 'Where it sits in a list.' };
     expect(() => carapace({ plugins: [withField({ ...number, example: 'weight: heavy' })] })).toThrow(
-      "The example of the field 'weight' from plugin 'reviews' is 'weight: heavy', and the field must be a number. An example has to be a line the field takes.",
+      "The example of the metadata field 'weight' from plugin 'reviews' is 'weight: heavy', and the field must be a number. An example has to be a line the field takes.",
     );
     const listed = { type: 'string', description: 'How heavy it is.', values: ['light', 'heavy'] };
     expect(() => carapace({ plugins: [withField({ ...listed, example: 'weight: medium' })] })).toThrow(
@@ -85,12 +85,16 @@ describe('a plugin whose example doesn’t work is a config error', () => {
     expect(() => carapace({ plugins: [withField({ ...listed, example: 'weight: heavy' })] })).not.toThrow();
   });
 
-  test('every broken example is named, not only the first', () => {
+  test('every broken example is named, not only the first, with what to do', () => {
     const both: CarapacePlugin = {
       ...withExample('{% pullquote %}\nText.\n{% /pullquote %}'),
       schema: { weight: { type: 'number', description: 'Where it sits in a list.', example: 'weight: heavy' } },
     };
-    expect(() => carapace({ plugins: [both] })).toThrow(/tag 'pullquote'[^\n]*\n[^\n]*field 'weight'/);
+    expect(() => carapace({ plugins: [both] })).toThrow(/tag 'pullquote'[^\n]*\n[^\n]*metadata field 'weight'/);
+    // And what to do about it.
+    expect(() => carapace({ plugins: [both] })).toThrow(
+      'Fix the example in the plugin, or take the plugin out of carapace({ plugins: [...] }).',
+    );
   });
 });
 

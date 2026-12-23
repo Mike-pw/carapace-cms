@@ -28,13 +28,13 @@ Carapace builds static sites. Stay where you are if your site depends on any of 
 ## What maps over
 
 - **Posts and pages.** One entry becomes one file. The folder sets the address, so `content/blog/my-post.mdoc` becomes `/blog/my-post/`. Match your old folders and you keep your old addresses.
-- **Title, description and dates.** These map to `title`, `description`, `date` and `updated` in front matter.
+- **Title, description and dates.** These map to `title`, `description`, `date` and `updated` in the page's metadata.
 - **Markdown from Decap or TinaCMS.** Prose carries over almost as it is. Markdown is still how you write paragraphs, lists and links.
 - **Videos.** Link them from YouTube or Vimeo with `media`. Video never goes in the repository.
 
 ## What needs a decision
 
-- **Extra front matter fields.** Only the listed fields are allowed (see [Writing content](/docs/writing-content/)). A [plugin](/docs/plugins/) can add a field that holds one value, such as an author or a sidebar order. A field that holds a list, such as tags, is dropped or folded into the page for now.
+- **Extra metadata fields.** Only the listed fields are allowed (see [Writing content](/docs/writing-content/)). A [plugin](/docs/plugins/) can add a field that holds one value, such as an author or a sidebar order. A field that holds a list, such as tags, is dropped or folded into the page for now.
 - **Shortcodes, page-builder markup and custom HTML.** There is no raw HTML in content. Each piece becomes a block, such as `card`, `grid` or `callout`, or is left out.
 - **Tables.** A table becomes a `table` block, with each row written as a list (see [Blocks](/docs/blocks/)).
 - **WordPress plugins.** There is no plugin store, and content can never run code. Forms become a `form` block pointing at a form service you choose. Anything else a plugin did needs its own answer.

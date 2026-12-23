@@ -1,6 +1,6 @@
 ---
 title: Writing content
-description: How a Carapace page is written. Front matter, Markdown for prose, blocks for structure, images next to the page, and drafts.
+description: How a Carapace page is written. Metadata, Markdown for prose, blocks for structure, images next to the page, and drafts.
 ---
 
 # Writing content
@@ -9,7 +9,7 @@ Most of the time you won't write pages by hand. You ask Claude, and Claude write
 
 A page is one `.mdoc` file in the `content/` folder. It has three parts, in this order.
 
-1. Front matter, between two `---` lines.
+1. Metadata, between two `---` lines.
 1. One `#` heading.
 1. The body, in Markdown, with blocks where you need structure.
 
@@ -28,9 +28,11 @@ We are closed on public holidays.
 {% /callout %}
 ```
 
-## Front matter
+## Metadata
 
-Front matter is checked against a list. A field that isn't on it stops the build.
+A page's metadata is the fields between the two `---` lines at the top of the file. Markdown tools call it front matter.
+
+Metadata is checked against a list. A field that isn't on it stops the build.
 
 - `title` (required). The page's name.
 - `description` (required). One or two sentences on what the page is for. Search results and link previews use it.
@@ -126,7 +128,7 @@ Content declares what it wants, and approved components do the rest. So these ar
 
 ## Drafts
 
-Set `draft: true` in the front matter to keep a page out of the live site. A draft shows up while you run the dev server and never in the build. Since every change also goes through a branch and a preview, you often won't need drafts at all.
+Set `draft: true` in the metadata to keep a page out of the live site. A draft shows up while you run the dev server and never in the build. Since every change also goes through a branch and a preview, you often won't need drafts at all.
 
 ## Keeping files tidy
 

@@ -54,7 +54,9 @@ export default function carapace(options: CarapaceOptions = {}): AstroIntegratio
   const settings = settingsFrom(options);
   // A plugin's examples are what the docs teach, so one that doesn't work is a config error.
   const wrong = exampleProblems(settings);
-  if (wrong.length > 0) throw new Error(wrong.join('\n'));
+  if (wrong.length > 0) {
+    throw new Error(`${wrong.join('\n')}\nFix the example in the plugin, or take the plugin out of carapace({ plugins: [...] }).`);
+  }
   shareSettings(settings);
   let root = process.cwd();
   let base = '/';
@@ -135,7 +137,7 @@ export default function carapace(options: CarapaceOptions = {}): AstroIntegratio
 
       // The build refuses what `carapace check` refuses, and says the same. It runs here and not in
       // `astro:build:start`, because Astro reads the content first, and stops at the first page
-      // whose front matter is wrong.
+      // whose metadata is wrong.
       'astro:config:done': ({ config, logger }) => {
         base = config.base;
         // `carapace check` has just run the content check itself.

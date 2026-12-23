@@ -10,7 +10,7 @@ export const componentFile = (tag: string): string => `${tag.charAt(0).toUpperCa
  * Carapace's own blocks, registered the way a plugin registers its blocks:
  * each registry entry with the component that renders it. `table` is the one
  * Markdoc renders itself. A plugin that registers one of these tags, or adds
- * one of these front matter fields, is a config error.
+ * one of these metadata fields, is a config error.
  */
 export const ownBlocks: { name: string; blocks: OwnBlocks; fields: readonly string[] } = {
   name: `${ownPrefix}blocks`,

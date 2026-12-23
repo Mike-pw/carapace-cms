@@ -75,7 +75,7 @@ export function exampleProblems(settings: Settings, own = false): string[] {
       return fieldPasses(field, example, shape[field])
         ? []
         : [
-            `The example of the field '${field}' from ${from} is '${example}', and the field must be ${kinds[field]?.kind}. ` +
+            `The example of the metadata field '${field}' from ${from} is '${example}', and the field must be ${kinds[field]?.kind}. ` +
               'An example has to be a line the field takes.',
           ];
     }),
