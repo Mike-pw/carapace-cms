@@ -36,13 +36,13 @@ carapace({
 
 ## Plugins
 
-A plugin is a plain object with a name. It can add front matter fields, blocks and a check.
+A plugin is a plain object with a name. It can add metadata fields (the fields between a page's `---` lines, which Markdown tools call front matter), blocks and a check.
 
 ```js
 export default function reviews() {
   return {
     name: 'reviews',
-    // Front matter fields. `example` is the line as an author writes it.
+    // Metadata fields. `example` is the line as an author writes it.
     schema: {
       owner: { type: 'string', description: 'Who keeps the page up to date.', example: 'owner: Dana' },
     },

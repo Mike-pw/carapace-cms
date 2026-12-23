@@ -235,7 +235,7 @@ function embedHint(src: string, embeds: readonly string[]): string | undefined {
 /**
  * Finds every problem in one page. `file` is only the label in the result.
  * `settings` are the site's, from its Astro config, with the blocks and the
- * front matter fields its plugins add. `find` looks for a file
+ * metadata fields its plugins add. `find` looks for a file
  * the page names. Without it, the files a page names aren't looked for.
  */
 export function checkPage(
@@ -279,16 +279,16 @@ export function checkPage(
     return lineOf(node);
   };
 
-  // Front matter.
+  // Metadata.
   const raw = document.attributes.frontmatter as string | undefined;
   if (raw === undefined) {
     error(
       1,
-      'The page has no front matter.',
+      'The page has no metadata.',
       `Start the file with three lines: ---, then ${frontmatterFields.title.example}, then ---. Add ${frontmatterFields.description.example} too.`,
     );
   } else {
-    // The front matter starts on line 2, after the opening ---.
+    // The metadata starts on line 2, after the opening ---.
     const keyLine = (key: string): number => {
       const index = raw.split('\n').findIndex((line) => new RegExp(`^${key}\\s*:`).test(line));
       return index === -1 ? 1 : index + 2;
@@ -300,7 +300,7 @@ export function checkPage(
       const at = problem instanceof YAMLParseError ? (problem.linePos?.[0].line ?? 1) : 1;
       error(
         at + 1,
-        `The front matter is not valid YAML: ${problem instanceof Error ? (problem.message.split('\n')[0] ?? '') : String(problem)}`,
+        `The metadata is not valid YAML: ${problem instanceof Error ? (problem.message.split('\n')[0] ?? '') : String(problem)}`,
         'Write each field as name: value on its own line, between the two --- lines. Put a value that holds a colon in double quotes.',
       );
     }
@@ -313,7 +313,7 @@ export function checkPage(
           for (const key of issue.keys) {
             error(
               keyLine(key),
-              `Front matter has no field '${key}'.`,
+              `The metadata has no field '${key}'.`,
               `${didYouMean(key, fields)}Remove it. The fields are: ${list(fields)}.`,
             );
           }
@@ -322,15 +322,15 @@ export function checkPage(
         const key = String(issue.path[0] ?? '');
         const field = all[key];
         if (!field) {
-          error(1, `Front matter: ${issue.message}`, 'Write the front matter as name: value lines.');
+          error(1, `Metadata: ${issue.message}`, 'Write the metadata as name: value lines.');
         } else if (typeof data === 'object' && data !== null && key in data) {
-          error(keyLine(key), `Front matter field '${key}' must be ${field.kind}.`, `Write it like this: ${field.example}`);
+          error(keyLine(key), `Metadata field '${key}' must be ${field.kind}.`, `Write it like this: ${field.example}`);
         } else {
-          error(1, `Front matter needs '${key}'.`, `Add a line between the --- lines, like this: ${field.example}`);
+          error(1, `The metadata needs '${key}'.`, `Add a line between the --- lines, like this: ${field.example}`);
         }
       }
       const image = (data as { image?: unknown } | null)?.image;
-      if (typeof image === 'string') missing(keyLine('image'), `Front matter field 'image'`, image);
+      if (typeof image === 'string') missing(keyLine('image'), `Metadata field 'image'`, image);
     }
   }
 
@@ -475,10 +475,10 @@ export function checkPage(
   const [first, ...others] = headings;
   if (!first) {
     error(
-      // The line after the closing --- of the front matter.
+      // The line after the closing --- of the metadata.
       raw === undefined ? 1 : raw.split('\n').length + 3,
       `The page has no '# ' heading.`,
-      `Add the page's title as a '# ' heading on the first line after the front matter.`,
+      `Add the page's title as a '# ' heading on the first line after the metadata.`,
     );
   }
   for (const heading of others) {

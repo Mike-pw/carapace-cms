@@ -19,7 +19,7 @@ export interface CheckResult {
   problems: Problem[];
 }
 
-/** The front matter of a page as data, for a plugin's check. Empty when there is none, or it isn't a list of fields. */
+/** The metadata of a page as data, for a plugin's check. Empty when there is none, or it isn't a list of fields. */
 function dataOf(source: string): Record<string, unknown> {
   try {
     const raw = Markdoc.parse(source).attributes.frontmatter as string | undefined;

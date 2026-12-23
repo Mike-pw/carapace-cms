@@ -3,7 +3,11 @@ import type { Field } from './plugin.js';
 import { isSafeUrl, urlRule } from './url.js';
 
 /**
- * Every front matter field, with a line that shows how to write it. `check`
+ * A page's metadata: the fields between the two `---` lines at the top of the
+ * file. Markdown tools call it front matter, and the code keeps that name. The
+ * docs and the check's messages say "metadata", the plainer word.
+ *
+ * Every metadata field, with a line that shows how to write it. `check`
  * puts the line in its fix, so an agent can paste it.
  */
 export const frontmatterFields = {
@@ -57,7 +61,7 @@ function typeOf({ type, values, required }: Field): z.ZodType {
 }
 
 /**
- * The front matter of a page, from SPEC.md ("Content model"), as the fields of
+ * The metadata of a page, from SPEC.md ("Content model"), as the fields of
  * a strict object: a field that isn't here is refused. The build passes
  * Astro's `image()`, which also finds the file. `check` passes plain text.
  * `added` holds the fields the site's plugins add.

@@ -53,12 +53,12 @@ Carapace is an AI-native CMS: no server, no database, no admin. Content is Markd
 - **`carapace check` builds the site.** After the content check passes, it runs `astro build` with the site's own Astro into a temporary folder and checks the built pages. `--no-build` checks the content only. The build writes its result to a file named by the `CARAPACE_CHECK_RESULT` variable in place of stopping, which is how the command gets the problems as data.
 - **The legacy list.** `carapace({ legacy: ['src/pages/old/**'] })` keeps listed hand-written pages out of the built-HTML check and takes the CSP meta tag out of them. `check` warns for each one on every run. A page in `content/` can't be listed. Nothing turns the checks off for a whole site.
 - **JSON-LD passes as data.** `<script type="application/ld+json">` with valid JSON, no `src`, and no `</script` or `<!--` inside. Every other script still needs a hash.
-- **Two gaps in `check` are closed.** A form the config doesn't name, and a file next to the page that isn't there (in `media`, a Markdown image, or the front matter's `image`), each with its line and a fix.
+- **Two gaps in `check` are closed.** A form the config doesn't name, and a file next to the page that isn't there (in `media`, a Markdown image, or the metadata's `image`), each with its line and a fix.
 
 **Step 7, in pull request #13** (2026-12-23). The plugin interface, with the four parts v0.1 needs.
 
 - **`carapace({ plugins: [...] })` is the one place a site lists its plugins.** The Markdoc preset and the pages collection read the list from there (`shareSettings` and `sharedSettings` in `packages/astro/src/settings.ts`), so `markdoc.config.mjs` and `src/content.config.ts` are the same two lines on every site.
-- **A plugin is `{ name, schema, components, check }`** (`packages/astro/src/plugin.ts`). `schema` adds front matter fields, each `{ type, description, required, values, example }`. `components` adds blocks, each a registry entry plus `component`, the `.astro` file. `check(site)` returns problems.
+- **A plugin is `{ name, schema, components, check }`** (`packages/astro/src/plugin.ts`). `schema` adds metadata fields, each `{ type, description, required, values, example }`. `components` adds blocks, each a registry entry plus `component`, the `.astro` file. `check(site)` returns problems.
 - **Carapace's own rules are three built-in plugins** that run first: `carapace:blocks` (`src/blocks.ts`), and `carapace:content` and `carapace:allow-list` (`src/check/builtin.ts`). The check on the built pages returns the same problem shape as every other check now.
 - **`check` runs twice**, before the build on the content and after it on the built pages (`site.built`). A problem said the first time isn't printed again.
 - The fixture is `test/fixtures/plugin/`: one field (`owner`), one block (`pullquote`) and one check, all three seen in a real build. `test/fixtures/plugin-error/` has a plugin whose check stops the build. `pnpm test:install` builds a site with a plugin from the packed package.
@@ -102,7 +102,7 @@ Carapace is an AI-native CMS: no server, no database, no admin. Content is Markd
 The goal of v0.1 is one sentence. A page that uses a tag or attribute outside the registry fails `carapace check` with the file, the exact line and a fix line, and a page inside the registry builds to plain HTML.
 
 **Step 1. Tests and a fixture site. (Done, #2)**
-Add `vitest` to `packages/astro` and a root `pnpm test` script. Add `packages/astro/test/fixtures/basic/`, a tiny Astro site with `content/index.mdoc` (front matter with `title` and `description`, a heading, a paragraph). Add one test that builds the fixture with Astro's programmatic `build()` and asserts `dist/index.html` exists. Add `pnpm test` to CI.
+Add `vitest` to `packages/astro` and a root `pnpm test` script. Add `packages/astro/test/fixtures/basic/`, a tiny Astro site with `content/index.mdoc` (metadata with `title` and `description`, a heading, a paragraph). Add one test that builds the fixture with Astro's programmatic `build()` and asserts `dist/index.html` exists. Add `pnpm test` to CI.
 Done when: `pnpm test` runs one passing test locally and in CI.
 
 **Step 2. The block registry, as data. (Done, #3)**
@@ -114,11 +114,11 @@ Generate the Markdoc tag schemas from the registry. Write one `.astro` component
 Done when: the fixture uses three different blocks, the build test asserts the exact HTML for each, the output contains no `data-astro-cid` and no `<article>`, and `pnpm test:install` still passes with a block in its site.
 
 **Step 4. Content collection and routing. (Done, #5)**
-Pages come from a top-level `content/` folder. Routing follows the folder: `content/about.mdoc` becomes `/about/`. The integration injects the route with `injectRoute`, so a site has no page files. Export a helper for the site's `src/content.config.ts` that defines the collection with the front-matter schema from the spec ("Content model"). Drafts render in dev and not in build. Then move `apps/website` onto it: delete `src/pages/index.astro`, add `content/index.mdoc`. Also in this step (decided 2026-12-23): `media` resolves a file next to the page through Astro's image pipeline, the same way `![alt](./file.png)` does. When it does, remove the `untilStep4` rule in `packages/astro/src/markdoc/schema.ts` and its test.
+Pages come from a top-level `content/` folder. Routing follows the folder: `content/about.mdoc` becomes `/about/`. The integration injects the route with `injectRoute`, so a site has no page files. Export a helper for the site's `src/content.config.ts` that defines the collection with the metadata schema from the spec ("Content model"). Drafts render in dev and not in build. Then move `apps/website` onto it: delete `src/pages/index.astro`, add `content/index.mdoc`. Also in this step (decided 2026-12-23): `media` resolves a file next to the page through Astro's image pipeline, the same way `![alt](./file.png)` does. When it does, remove the `untilStep4` rule in `packages/astro/src/markdoc/schema.ts` and its test.
 Done when: the fixture has no `src/pages/`, builds `/` and `/about/`, a draft page is absent from the build, `apps/website` builds from `content/`, and `{% media src="./photo.png" /%}` builds an optimised image with a width and height.
 
 **Step 5. `carapace check`, content rules. (Done, #7)**
-Add a `carapace` bin to `packages/astro` with one command, `check`. It reads every `.mdoc` file, validates front matter against the schema and the body against the Markdoc schema, and prints every problem in one run. Each problem has a level, file, line, message and a fix line an agent can act on (spec, "Plugin interface", the `check` return shape). The line must be the tag's own line: the proof of concept showed Markdoc reporting one line early, so write a test for that case first. Exit code 1 on any error. Add `--json`.
+Add a `carapace` bin to `packages/astro` with one command, `check`. It reads every `.mdoc` file, validates metadata against the schema and the body against the Markdoc schema, and prints every problem in one run. Each problem has a level, file, line, message and a fix line an agent can act on (spec, "Plugin interface", the `check` return shape). The line must be the tag's own line: the proof of concept showed Markdoc reporting one line early, so write a test for that case first. Exit code 1 on any error. Add `--json`.
 Done when: a fixture with five different problems (unknown tag, unknown attribute, bad attribute value, missing `description`, two `# ` headings) produces exactly five reported problems with correct lines, checked by a test against an expected-output file. Two more rules each have their own test: a block tag written on one line is rejected (spec, "Block tags go on their own lines"), and `media` needs `alt` or `decorative=true`. The registry is the whole grammar (spec, "The registry is the whole grammar", decided 2026-12-23), so this step also adds a `table` entry to the registry as the fourth semantic tag, and rejects each of these with its own test: `if` and `else`, `partial`, `slot`, a variable, a function, and a `class` or `id` annotation on a block or on Markdown.
 
 **Step 6. The built-HTML check. (Done, #10)**
@@ -127,7 +127,7 @@ Done when: a fixture whose layout adds an inline `onclick` fails the build with 
 
 **Step 7. The plugin interface.**
 Implement the plugin shape from the spec ("Plugin interface") with only the hooks v0.1 needs: `name`, `schema`, `check`, `components`. Move the checks from steps 5 and 6 behind it as built-in plugins, so `carapace({ plugins: [...] })` can add a check or a block. Two plugins registering the same tag is a config error.
-Done when: a test plugin adds one front-matter field, one block and one check, and all three take effect in the fixture.
+Done when: a test plugin adds one metadata field, one block and one check, and all three take effect in the fixture.
 
 **Step 8. Canonical formatting and the version file.**
 Add `carapace format`, which rewrites each `.mdoc` file with `Markdoc.format`. `check` reports an unformatted file as an error with the fix line "run carapace format". Formatting must be idempotent: format twice, same bytes. Add a committed `.carapace-version` file holding the package version; `check` errors when it is missing. (Migrations themselves are v0.2.)
@@ -158,7 +158,7 @@ Done when: Mike has a pull request that says what v0.1 does, with the command ou
 - **Markdoc line numbers** can be one early. Test against the tag's own line.
 - **One-line block tags parse as inline.** `{% card %}text{% /card %}` on one line ends up inside a paragraph. Write fixtures with the tags on their own lines. Markdoc has this rule built in: a tag schema with `inline: false` reports `tag-placement-invalid`. Step 3 left it off on purpose, because rejecting the form is step 5.
 - **Markdoc accepts more than the registry.** Its own tags `if`, `else`, `partial`, `table` and `slot` still validate today. So do `class` and `id` on Markdown itself: `# Title {% .big #top %}` renders `<h1 class="big" id="top">`. The generated schemas refuse `class` and `id` on blocks only. Decided 2026-12-23: all of it goes except `table`. Step 5 does it.
-- **A value from a variable skips Markdoc's validation.** `{% card href=$link %}` passes `Markdoc.validate` whatever `$link` holds. The `url` type checks again at render. Remember this before passing front matter to `<Content />` as a variable.
+- **A value from a variable skips Markdoc's validation.** `{% card href=$link %}` passes `Markdoc.validate` whatever `$link` holds. The `url` type checks again at render. Remember this before passing metadata to `<Content />` as a variable.
 - **`media` can't load a file next to the page yet.** Left alone, `{% media src="./photo.jpg" /%}` comes out as `src="./photo.jpg"`, unoptimised and broken, because `@astrojs/markdoc` resolves relative images only for `![]()` and a tag named `image`. So the schema refuses a relative `src` on `media` for now (`untilStep4` in `src/markdoc/schema.ts`), and the registry's examples use a site path. Step 4 builds the real thing.
 - **The embed list matches exact hosts.** `youtube-nocookie.com` and `www.youtube-nocookie.com` are two different entries. Nobody has checked the two default hosts against a live embed yet. Step 6 does, in its test.
 - **`@astrojs/markdoc` loads `markdoc.config.mjs` twice**, once in Node and once through Vite. Anything the preset imports has to load both ways. It reads its config from that file and nowhere else.
@@ -251,8 +251,8 @@ These don't block v0.1.
 7. Moving carapace-cms.com to the v2 site. Three steps in the Cloudflare dashboard, after a go-live pull request with redirects for the 24 old addresses, a 404 page, sitemap, robots.txt and llms.txt, and with the preview bar and `noindex` off.
 8. Removing the old `carapace` MCP server from his Claude settings once v1's server is retired.
 9. Step 7's four choices, in the spec under "Plugin interface": one plugin list in `carapace({ plugins })`, fields as `{ type, description, example }` and not zod types, a block as a registry entry plus `component`, and `check(site)` running twice.
-10. One more proposal in the spec: an optional `canonical` front matter field from the seo plugin, for a page republished from somewhere else.
-11. Wording: "metadata" in place of "front matter" in the docs and the check's messages (Mike's lean, 2026-12-23). Planned as its own small pull request after step 7, with a "Keep previews private" part for the hosting doc (Cloudflare Access on preview addresses).
+10. One more proposal in the spec: an optional `canonical` metadata field from the seo plugin, for a page republished from somewhere else.
+11. Wording, to confirm. The fields between a page's `---` lines are called "metadata" in the docs and the check's messages, where they were "front matter" (Mike's lean, 2026-12-23). The code keeps `frontmatter` in its names. Done in the pull request after step 7, which also adds "Keeping previews private" to the hosting doc.
 
 ## How Mike works
 
