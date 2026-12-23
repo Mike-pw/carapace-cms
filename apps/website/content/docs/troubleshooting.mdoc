@@ -29,6 +29,23 @@ The build and `carapace check` both refuse a block written on one line, and `che
 
 **What to do.** Remove the field, or move what it says into the page. Only `title`, `description`, `seoTitle`, `image`, `date`, `updated`, `draft` and `noindex` are allowed, and `title` and `description` are required. To keep another field, add it with a [plugin](/docs/plugins/). See [Writing content](/docs/writing-content/).
 
+## A page is not in canonical form
+
+**What you see.** A message like this, from `carapace check` or the build.
+
+```text
+content/about.mdoc:12  error  The page is not in canonical form, from this line on.
+  fix: Run carapace format.
+```
+
+**What to do.** Run `carapace format`, then `carapace check` again. If `format` leaves the page alone, it says why and on which line, usually a backslash it can't keep. Follow its fix, then run it again.
+
+## The site has no .carapace-version file
+
+**What you see.** `check` and the build both fail with `The site has no .carapace-version file.`
+
+**What to do.** Add a file named `.carapace-version` at the site's root, holding the version of `@carapace-cms/astro` the site has installed, such as `0.1.0`, and commit it.
+
 ## An image can't be found
 
 **What you see.** A message like this, from `carapace check` or the build. It is the same for `media`, a Markdown image and the `image` in the metadata.

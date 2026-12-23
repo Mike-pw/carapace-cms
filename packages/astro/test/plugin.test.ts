@@ -8,6 +8,7 @@ import { pages } from '../src/content.js';
 import carapace, { registry, type Block, type CarapacePlugin, type Site } from '../src/index.js';
 import carapaceMarkdoc from '../src/markdoc/index.js';
 import { settingsFrom } from '../src/settings.js';
+import { packageVersion, versionFile } from '../src/version.js';
 
 const pullquote: Block = {
   description: 'A line someone said, set apart from the text.',
@@ -42,15 +43,16 @@ const reviews = (level: 'error' | 'warn' = 'warn'): CarapacePlugin => ({
           })),
 });
 
+// In canonical form, as carapace format writes it, so the format check has nothing to say.
 const page = (frontmatter: string, body = ''): string =>
-  `---\ntitle: Opening hours\ndescription: When the shop is open.\n${frontmatter}---\n\n# Opening hours\n\n${body}`;
+  `---\ntitle: Opening hours\ndescription: When the shop is open.\n${frontmatter}---\n\n# Opening hours\n${body && `\n${body}`}`;
 const found = (source: string, plugin: CarapacePlugin): string[] =>
   checkPage(source, 'content/index.mdoc', settingsFrom({ plugins: [plugin] })).map(({ line, message }) => `${line}: ${message}`);
 
-/** A site on disk, with these pages in content/. */
+/** A site on disk, with these pages in content/, and the version file every site has. */
 function site(files: Record<string, string>): string {
   const root = mkdtempSync(path.join(tmpdir(), 'carapace-'));
-  for (const [file, source] of Object.entries(files)) {
+  for (const [file, source] of Object.entries({ [versionFile]: `${packageVersion}\n`, ...files })) {
     mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
     writeFileSync(path.join(root, file), source);
   }

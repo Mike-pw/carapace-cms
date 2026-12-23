@@ -59,12 +59,21 @@ Carapace is an AI-native CMS: no server, no database, no admin. Content is Markd
 
 - **`carapace({ plugins: [...] })` is the one place a site lists its plugins.** The Markdoc preset and the pages collection read the list from there (`shareSettings` and `sharedSettings` in `packages/astro/src/settings.ts`), so `markdoc.config.mjs` and `src/content.config.ts` are the same two lines on every site.
 - **A plugin is `{ name, schema, components, check }`** (`packages/astro/src/plugin.ts`). `schema` adds metadata fields, each `{ type, description, required, values, example }`. `components` adds blocks, each a registry entry plus `component`, the `.astro` file. `check(site)` returns problems.
-- **Carapace's own rules are three built-in plugins** that run first: `carapace:blocks` (`src/blocks.ts`), and `carapace:content` and `carapace:allow-list` (`src/check/builtin.ts`). The check on the built pages returns the same problem shape as every other check now.
+- **Carapace's own rules are built-in plugins** that run first: `carapace:blocks` (`src/blocks.ts`), and `carapace:content`, `carapace:format`, `carapace:version` (step 8) and `carapace:allow-list` (`src/check/builtin.ts`). The check on the built pages returns the same problem shape as every other check now.
 - **`check` runs twice**, before the build on the content and after it on the built pages (`site.built`). A problem said the first time isn't printed again.
 - The fixture is `test/fixtures/plugin/`: one field (`owner`), one block (`pullquote`) and one check, all three seen in a real build. `test/fixtures/plugin-error/` has a plugin whose check stops the build. `pnpm test:install` builds a site with a plugin from the packed package.
 - The spec left four things open (how the list reaches the other config files, what a field looks like, what a block needs, what `check` gets). Mike confirmed all four on 2026-12-23. His additions are in the step 7 follow-up: a plugin's examples have to work (`packages/astro/src/check/examples.ts`, a config error), Carapace's own examples are tested the same way, and `astro.config.mjs` stays a protected file because adding a plugin is code.
 
-**Step 8 is next.** Its findings so far are under the step, in the plan below.
+**Step 8, in pull request #16** (2026-12-23). `carapace format` and the version file.
+
+- **`carapace format [--root]`** rewrites each page in `content/` with `Markdoc.format`, behind the guard below in the plan (`src/format.ts`). It prints each page it rewrote, and each it left alone with the line, the reason and a fix, and exits 1 when it left one alone.
+- **Two built-in checks** in `src/check/builtin.ts`. `carapace:format` reports an unformatted page at the first line that differs, with `Run carapace format.`, or the guard's own message when formatting would change the page. `carapace:version` fails when `.carapace-version` is missing or holds no version. Both run before the build only, so the build refuses what they refuse.
+- **The guard catches more than the three cases found first.** The formatter also drops the backslash in `\-`, `\*`, `\_` and `\[`. Comparing the trees catches all of them, so the rule held as written.
+- **One refusal is said once.** A tag shown as text with a backslash (`\{% card %}`) was already refused by the content check as a tag left in the text, with the same backticks fix, so `carapace:format` leaves it to that check. `carapace format` still names it.
+- **Every site in the tests has a `.carapace-version`** holding `0.0.0`, and so does `apps/website`. `test/format.test.ts` formats every fixture page and every website page twice. The embeds fixture's page and the smoke site's page were the only ones that changed: their long `media` tags now wrap one attribute to a line.
+- **Not built:** comparing `.carapace-version` with the installed package. That is `carapace upgrade` and "migrations pending", in v0.2.
+
+**Step 9 is next.**
 
 **The wording changed in pull request #14** (2026-12-23). The fields between a page's `---` lines are "metadata" in the docs and the check's messages, where they were "front matter". The code keeps `frontmatter` in its names. The hosting doc gained "Keeping previews private".
 
@@ -129,7 +138,7 @@ Done when: a fixture whose layout adds an inline `onclick` fails the build with 
 Implement the plugin shape from the spec ("Plugin interface") with only the hooks v0.1 needs: `name`, `schema`, `check`, `components`. Move the checks from steps 5 and 6 behind it as built-in plugins, so `carapace({ plugins: [...] })` can add a check or a block. Two plugins registering the same tag is a config error.
 Done when: a test plugin adds one metadata field, one block and one check, and all three take effect in the fixture.
 
-**Step 8. Canonical formatting and the version file.**
+**Step 8. Canonical formatting and the version file. (Done, #16)**
 Add `carapace format`, which rewrites each `.mdoc` file with `Markdoc.format`. `check` reports an unformatted file as an error with the fix line "run carapace format". Formatting must be idempotent: format twice, same bytes. Add a committed `.carapace-version` file holding the package version; `check` errors when it is missing. (Migrations themselves are v0.2.)
 Done when: tests show format is idempotent on every fixture, `check` flags an unformatted file, and `apps/website` content is formatted and passes `check`.
 

@@ -30,16 +30,21 @@ function dataOf(source: string): Record<string, unknown> {
   }
 }
 
-/** The site as a check sees it: every page in `content/`, read from disk. */
-function siteOf(root: string, settings: Settings): Site {
+/** Every page in `content/`, from the site's root, with forward slashes, in order. */
+export function pageFiles(root: string, command = 'carapace check'): string[] {
   const folder = path.join(root, contentFolder);
   if (!existsSync(folder)) {
-    throw new Error(`There is no ${contentFolder}/ folder in ${root}. Run carapace check from the site's root, or pass --root.`);
+    throw new Error(`There is no ${contentFolder}/ folder in ${root}. Run ${command} from the site's root, or pass --root.`);
   }
-  const pages = readdirSync(folder, { recursive: true, encoding: 'utf8' })
+  return readdirSync(folder, { recursive: true, encoding: 'utf8' })
     .filter((file) => file.endsWith('.mdoc'))
     .map((file) => `${contentFolder}/${file.split(path.sep).join('/')}`)
-    .sort()
+    .sort();
+}
+
+/** The site as a check sees it: every page in `content/`, read from disk. */
+function siteOf(root: string, settings: Settings): Site {
+  const pages = pageFiles(root)
     .map((file): SitePage => {
       const source = readFileSync(path.join(root, file), 'utf8');
       return { file, source, data: dataOf(source) };

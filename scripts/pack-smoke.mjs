@@ -42,6 +42,9 @@ const write = (file, contents) => {
 };
 
 write('package.json', JSON.stringify({ name: 'pack-smoke-site', private: true, type: 'module' }, null, 2));
+// Every site records the Carapace version its content is at. \`carapace check\` fails without it.
+const { version } = JSON.parse(readFileSync(path.join(root, 'packages/astro/package.json'), 'utf8'));
+write('.carapace-version', `${version}\n`);
 write(
   'astro.config.mjs',
   `import markdoc from '@astrojs/markdoc';
@@ -113,7 +116,10 @@ An icon {% icon name="check" /%} reads the icon set from the package.
 
 {% media src="./workshop.png" alt="A picture next to the page" /%}
 
-{% media type="embed" src="https://www.loom.com/embed/0281766fa2d04bb788eaf19e65135184" alt="A walk through the settings" /%}
+{% media
+   type="embed"
+   src="https://www.loom.com/embed/0281766fa2d04bb788eaf19e65135184"
+   alt="A walk through the settings" /%}
 `,
 );
 copyFileSync(path.join(root, 'packages/astro/test/fixtures/basic/content/workshop.png'), path.join(site, 'content/workshop.png'));
@@ -137,6 +143,10 @@ if (clean.code !== 0 || clean.output !== 'No problems in 1 page.\n\nNo problems 
 }
 if (existsSync(path.join(site, 'dist'))) throw new Error('carapace check should build into a temporary folder, not dist/.');
 console.log('\ncarapace check passes the fresh site and its built page, with the embed list from its Astro config.');
+
+const formatted = execFileSync('npx', ['carapace', 'format'], { cwd: site, encoding: 'utf8' });
+if (formatted !== 'All 1 page already formatted.\n') throw new Error(`carapace format should find the page formatted:\n${formatted}`);
+console.log('carapace format runs from the packed package.');
 
 run('npx', ['astro', 'build'], site);
 

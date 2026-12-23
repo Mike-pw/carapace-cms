@@ -1,11 +1,12 @@
 import { execFile } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { reportBuilt, type BuiltResult } from './check/html.js';
-import { check, report, withoutRepeats } from './check/index.js';
+import { check, pageFiles, report, withoutRepeats } from './check/index.js';
+import { formatPage } from './format.js';
 import { loadSettings } from './load-settings.js';
 import { checkResultVariable } from './settings.js';
 
@@ -21,7 +22,49 @@ const usage = `carapace check [--json] [--no-build] [--root <folder>]
   --no-build       Check the content only, for a quick look. It proves less,
                    so CI and agents run the command without it.
   --root <folder>  The site's root. The default is the current folder.
+
+carapace format [--root <folder>]
+
+  Rewrites every page in content/ in canonical Markdoc form, so a later
+  change shows only the lines it changed. A page is left alone when
+  formatting would change what it says, or when Markdoc can't read it, and
+  the command says why, with a fix.
+
+  --root <folder>  The site's root. The default is the current folder.
 `;
+
+const count = (n: number, word: string): string => `${n} ${word}${n === 1 ? '' : 's'}`;
+
+/** `carapace format`: every page in content/, rewritten where it is safe. */
+function format(root: string): number {
+  const changed: string[] = [];
+  const left: string[] = [];
+  const files = pageFiles(root, 'carapace format');
+  for (const file of files) {
+    const result = formatPage(readFileSync(path.join(root, file), 'utf8'));
+    if (result.status === 'changed') {
+      writeFileSync(path.join(root, file), result.text);
+      changed.push(`${file}  formatted`);
+    } else if (result.status === 'refused') {
+      left.push(`${file}:${result.line}  left alone  ${result.message}`, `  fix: ${result.fix}`, '');
+    } else if (result.status === 'unreadable') {
+      left.push(
+        `${file}:${result.line}  left alone  Markdoc can't read the page.`,
+        '  fix: Run carapace check, which names each error, fix them, then run carapace format.',
+        '',
+      );
+    }
+  }
+  const leftAlone = left.length / 3;
+  const lines = [...changed, ...(changed.length > 0 && left.length > 0 ? [''] : []), ...left];
+  lines.push(
+    changed.length + leftAlone === 0
+      ? `All ${count(files.length, 'page')} already formatted.`
+      : `${count(changed.length, 'page')} formatted${leftAlone ? `, ${leftAlone} left alone` : ''}. ${count(files.length, 'page')} read.`,
+  );
+  process.stdout.write(`${lines.join('\n')}\n`);
+  return leftAlone > 0 ? 1 : 0;
+}
 
 /** The last lines of what a failed build printed, which is where Astro puts the error. */
 const tail = (output: string): string => output.trim().split('\n').slice(-30).join('\n');
@@ -76,6 +119,23 @@ async function main(args: string[]): Promise<number> {
   if (command === undefined || command === '--help' || command === '-h') {
     process.stdout.write(usage);
     return command === undefined ? 1 : 0;
+  }
+  if (command === 'format') {
+    let root = process.cwd();
+    for (let index = 0; index < rest.length; index++) {
+      const arg = rest[index];
+      if (arg === '--root' && rest[index + 1]) root = path.resolve(rest[++index] ?? '');
+      else {
+        process.stderr.write(`carapace format takes no option '${arg}'.\n\n${usage}`);
+        return 1;
+      }
+    }
+    try {
+      return format(root);
+    } catch (error) {
+      process.stderr.write(`${error instanceof Error ? error.message : String(error)}\n`);
+      return 1;
+    }
   }
   if (command !== 'check') {
     process.stderr.write(`carapace has no command '${command}'.\n\n${usage}`);

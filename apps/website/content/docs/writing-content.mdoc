@@ -132,6 +132,8 @@ Set `draft: true` in the metadata to keep a page out of the live site. A draft s
 
 ## Keeping files tidy
 
-{% callout type="note" %}
-Planned for v0.1. `carapace format` rewrites every page in one standard Markdoc form, and `check` flags a page that isn't in it. That keeps diffs small, so an upgrade that changes one line shows one changed line.
-{% /callout %}
+`carapace format` rewrites every page in one standard Markdoc form, and `check` flags a page that isn't in it, from the first line that differs. That keeps diffs small, so an upgrade that changes one line shows one changed line. Mostly it wraps a long tag one attribute to a line, adds a blank line after a block, and numbers an ordered list `1.` all the way down.
+
+`format` leaves a page alone when formatting would change what it says, and tells you why. That happens with a backslash that keeps a character from being Markdown, such as `1\.` at the start of a line, which would become a list. Put the text in backticks or reword it.
+
+Each site also has a `.carapace-version` file at its root, holding the Carapace version its content is written for. `check` fails without it. Upgrades will start from it, to rewrite content when a new version changes the format.
