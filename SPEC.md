@@ -461,7 +461,7 @@ Links pre-fill but never start a session; the person presses Enter. The setup pr
 - **Claude needs its GitHub App on the new repo before it can push.** In the first guided run it built the whole page and only then found the push refused. Someone whose app covers only selected repos gets a prompt to add the new one. The access step now comes first in three places: the setup prompt, the placeholder page and the `build-site` skill.
 - **The whole path produced a real page.** From one sentence, Claude built a homepage with a drawn SVG, pushed a branch, and the person merged pull request #1. Cloudflare rebuilt and the page went live, with the SVG served through Astro’s image pipeline and the CSP intact.
 - **Preview links need a `previews` block in `wrangler.jsonc`.** Cloudflare builds branches with `npx wrangler preview`, which fails without it, so the first pull request had a failed check and no preview. With `"previews": {}` added, the check passes and Cloudflare’s bot comments on the pull request with a preview address (`<id>-<name>.<account>.workers.dev`) that carries the same headers. The starter now has the block.
-- **Nothing stopped a merge with a failed check.** Branch protection with required checks is still not set by anything in this path.
+- **Nothing stopped a merge with a failed check, and Claude did the merging.** With Claude in Chrome, Claude can click Merge in the person’s browser, and in the test it merged before the person saw a preview. Branch protection with required checks is still not set by anything in this path, and the skills need to say that Merge is the person’s click, after they have opened the preview.
 - **A person with more than one Cloudflare account** has to pick one first. A new user won’t see that screen.
 
 Still open:
@@ -472,6 +472,8 @@ Still open:
 - Whether choosing “Only select repositories” for Cloudflare’s GitHub app stops it creating the new repo. Claude suggested that choice unprompted.
 - Mobile, where there is no Claude in Chrome. The plain Deploy button is the path there.
 - Who turns on branch protection in this path.
+
+Still to write: a guide for adding a custom domain and DNS on Cloudflare. It is ordinary host setup, and Claude in Chrome can walk the person through it the same way as the deploy form.
 
 **The terminal path (optional)**, for people who want to preview on their own computer: `npm create carapace@latest`, or `brew install carapace` from a Homebrew tap (which installs Node itself). Both open the same Deploy flow in the browser and then clone the new repo, so Cloudflare’s button stays the only thing that creates the repo and the hosting.
 
