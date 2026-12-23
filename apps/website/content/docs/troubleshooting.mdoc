@@ -1,0 +1,94 @@
+---
+title: Troubleshooting
+description: Problems you can hit with a Carapace site today, what you see when you do, and what to do about each.
+---
+
+# Troubleshooting
+
+These are real problems that come up in Carapace v2 today. Each one says what you see and what to do. If you work through Claude, you can paste the message to it and ask it to fix the page.
+
+{% callout type="note" %}
+The build stops on the first problem it finds. Run `carapace check` to see every problem at once, each with the file, the exact line and a fix line.
+{% /callout %}
+
+## A block shows up inside a paragraph
+
+**What you see.** A card, callout or other block looks squashed into the text around it, or the page layout is off.
+
+**Why.** The block's tags are on one line, such as `{% callout %}Text{% /callout %}`. Markdoc reads that as text inside a paragraph.
+
+**What to do.** Put the opening tag, the content and the closing tag each on its own line. The `icon` block is the one exception, since it belongs inside a line of text.
+
+{% callout type="note" %}
+The build and `carapace check` both refuse a block written on one line, and `check` says how to write it.
+{% /callout %}
+
+## The build stops on a front matter field
+
+**What you see.** The build fails with an error that names the page and a field it doesn't recognise, such as `author` or `tags`.
+
+**What to do.** Remove the field, or move what it says into the page. Only `title`, `description`, `seoTitle`, `image`, `date`, `updated`, `draft` and `noindex` are allowed, and `title` and `description` are required. See [Writing content](/docs/writing-content/).
+
+## An image can't be found
+
+**What you see.** For `media`, a message like this.
+
+```text
+media in content/about.mdoc names './team.png', but there is no image file at content/team.png. Put the file next to the page, or fix the name.
+```
+
+For a Markdown image, `Could not resolve image` with the name and the page.
+
+**What to do.** Put the image in the same folder as the page and point to it with `./`, or fix the file name. Images live inside `content/`, next to the pages that use them.
+
+## A form has no endpoint
+
+**What you see.**
+
+```text
+A page uses a form named 'contact', but the site config has no endpoint for it.
+```
+
+**What to do.** Add the form's endpoint to the site config, in `astro.config.mjs`, as `carapace({ forms: { contact: { endpoint: 'https://...' } } })`. Content never holds the address. The name in the page must match the name in the config.
+
+## An embed is refused
+
+**What you see.**
+
+```text
+media embeds come only from www.youtube-nocookie.com and player.vimeo.com, over https.
+```
+
+**What to do.** Use the host's embed address, not the page address. For YouTube, use the privacy-enhanced embed code (`https://www.youtube-nocookie.com/embed/...`). For Vimeo, use `https://player.vimeo.com/video/...`. Hosts must match exactly, so `youtube.com` or `youtube-nocookie.com` without `www.` are refused.
+
+{% callout type="note" %}
+Planned for v0.1. Adding other embed hosts in config. Until then, only these two work.
+{% /callout %}
+
+## An icon name isn't found
+
+**What you see.** The build stops with a message that suggests the nearest name.
+
+```text
+Attribute 'name' of icon must be a Lucide icon. Got 'arow-right' instead. Did you mean 'arrow-right'?
+```
+
+**What to do.** Use the suggested name, or find the icon you want at [lucide.dev/icons](https://lucide.dev/icons) and copy its name exactly.
+
+## Claude can't push to your repository
+
+**What you see.** Claude builds your change, then says its push was refused.
+
+**What to do.** Approve Claude's GitHub App for the site's repository on GitHub. Claude can read a public repository without it but can't save work to it. If the app covers only selected repositories, add the new one.
+
+## A pull request has no preview link
+
+**What you see.** On Cloudflare, the preview build fails and the pull request gets no preview address.
+
+**What to do.** Add `"previews": {}` to `wrangler.jsonc`. The starter has it, so this happens only if the block was removed.
+
+## The build says Node is too old
+
+**What you see.** Astro refuses to run when you build on your own computer.
+
+**What to do.** Install Node 22.23.4 or later. Astro 7 needs it.

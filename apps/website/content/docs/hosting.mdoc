@@ -1,0 +1,60 @@
+---
+title: Hosting
+description: Where to host a Carapace site. Cloudflare Workers by default, GitHub Pages if you don't want another account, and what each one gives you.
+---
+
+# Hosting
+
+A Carapace site builds to a folder of plain files (`dist/`), so any static host can serve it. Two hosts are the main options, and the choice mostly comes down to security headers, preview links and how many accounts you want.
+
+## Cloudflare Workers (the default)
+
+The starter is set up for Cloudflare Workers with static assets. Not Cloudflare Pages, because the Deploy to Cloudflare button only supports Workers.
+
+What you get:
+
+- **One flow to start.** The Deploy button copies the starter into your GitHub account and puts the site online at a `workers.dev` address.
+- **Free.**
+- **A preview link for every branch.** When Claude opens a pull request, Cloudflare builds that branch and posts its preview address on the pull request.
+- **Real security headers.** CSP, HSTS, `frame-ancestors`, `nosniff` and a referrer policy, sent as headers on every page.
+
+The catch:
+
+- One more account to sign up for.
+- A custom domain has to be on Cloudflare.
+- Previews are public by default. Anyone with the link can open one.
+
+{% callout type="tip" %}
+Preview links need a `"previews": {}` block in `wrangler.jsonc`. The starter has it. Without it, the preview build fails and the pull request gets no link.
+{% /callout %}
+
+## GitHub Pages (no extra account)
+
+GitHub Pages serves the site from the same repository, so you only need your GitHub account.
+
+What you get:
+
+- No second account.
+- Deploys from the repository you already have.
+
+The catch:
+
+- Free only for public repositories. A private one needs a paid GitHub plan.
+- No preview per change, unless you add extra GitHub Actions work.
+- The CSP can only be a `meta` tag in each page. There is no HSTS and no `frame-ancestors`, because GitHub Pages doesn't let you set headers.
+
+To start without Cloudflare, create your repository from the [starter template](https://github.com/Mike-pw/carapace-starter) on GitHub, then set up hosting as a separate step.
+
+## Other hosts
+
+Netlify and Vercel give you preview links and headers, like Cloudflare, at the cost of one more account each. S3 or any web server works for the plain files, with the same limits as GitHub Pages.
+
+{% callout type="note" %}
+Planned for v0.2. The headers plugin writes the right file for each host (`_headers` and `_redirects` for Cloudflare and Netlify, `vercel.json` for Vercel), and a guide covers adding a custom domain on Cloudflare. Today the test starter writes its own `_headers` file.
+{% /callout %}
+
+## Static by default
+
+Every page is built ahead of time, and there is no server answering requests. A page can opt into server rendering when something is truly dynamic, such as a form handler, by setting `prerender = false`. That needs a host that runs code, and `check` will list every page that isn't static, so it is always a visible choice.
+
+Forms, uploads and scheduled publishing need a server or a secret, so they are add-ons, not part of the core.

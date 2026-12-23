@@ -1,0 +1,52 @@
+---
+title: Carapace docs
+description: How Carapace works, how to write content for it, how it keeps your site safe, and where to host it.
+---
+
+# Carapace docs
+
+Carapace is an AI-native CMS. Your content is Markdoc files in git, Astro builds plain HTML, and guardrails keep every change an agent makes inside the rules. You build and change your site by asking Claude, and you see a preview before anything goes live.
+
+These pages explain how that works, what you can write, how the safety model holds, and where to host the result. They are written for site owners first and developers second.
+
+{% grid columns=2 %}
+{% card href="/docs/how-it-works/" %}
+**How it works.** The parts, the content rules, and the path from a request to a live page.
+{% /card %}
+
+{% card href="/docs/writing-content/" %}
+**Writing content.** Front matter, Markdown, blocks, images and drafts.
+{% /card %}
+
+{% card href="/docs/blocks/" %}
+**Blocks.** Every block, its attributes and an example of each.
+{% /card %}
+
+{% card href="/docs/security-model/" %}
+**Security model.** Why content can't run code, and what the browser enforces.
+{% /card %}
+
+{% card href="/docs/hosting/" %}
+**Hosting.** Cloudflare by default, GitHub Pages without an extra account.
+{% /card %}
+
+{% card href="/docs/existing-astro-sites/" %}
+**Existing Astro sites.** Adding Carapace to a site you already have.
+{% /card %}
+
+{% card href="/docs/moving-from-another-cms/" %}
+**Moving from another CMS.** What carries over from WordPress, TinaCMS, Decap or Strapi.
+{% /card %}
+
+{% card href="/docs/troubleshooting/" %}
+**Troubleshooting.** Errors you might see, and what to do about each.
+{% /card %}
+{% /grid %}
+
+## Where Carapace is today
+
+{% callout type="note" %}
+Carapace v2 is in development. Version 0.1 is being built in nine steps, and steps 1 to 5 are done. That covers the block registry, the blocks as Markdoc tags, pages from the `content/` folder, images next to the page, and the `carapace check` command. The check on the built HTML, the CSP, the plugin interface and `carapace format` are the rest of v0.1. Each page marks what is planned and for which version.
+{% /callout %}
+
+The code is on GitHub at [Mike-pw/carapace-cms](https://github.com/Mike-pw/carapace-cms). To try it, start at [Get started](/get-started/).

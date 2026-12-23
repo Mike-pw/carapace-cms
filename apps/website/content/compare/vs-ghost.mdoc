@@ -1,0 +1,36 @@
+---
+title: Carapace vs Ghost
+description: Ghost is a publishing platform with newsletters and paid memberships. Carapace is a static site an agent edits. When each is the right choice.
+date: 2026-12-23
+---
+
+# Carapace vs Ghost
+
+Ghost is a well-built publishing platform. A real Node application, a real database, a polished editor, and newsletters and memberships on top. It's a strong choice for the people it's built for, writers and publishers who want a publishing business, not only a site.
+
+{% callout type="note" %}
+Carapace v2 is in development. This page describes how it is designed to work. The [about page](/about/) says what is built today.
+{% /callout %}
+
+## The difference
+
+- **What runs.** Ghost is a server process with a database, whether you host it yourself or pay Ghost to run it. Carapace builds plain HTML that a CDN serves, and nothing runs when a page loads.
+- **How you edit.** Ghost has a writing editor you log into. Carapace has no editor. You ask an agent for a change, check a preview and click Merge.
+- **What you get beyond pages.** Ghost has newsletters, paid memberships and subscriber management built in. Carapace has none of them.
+- **What content may contain.** Carapace pages can only use the blocks in its registry, and every change is checked for that before it can merge.
+- **Where content lives.** Ghost keeps posts in its database. Carapace keeps them as files in your git repo.
+
+The trade Carapace makes is plain. It gives up Ghost's publishing-business features for a simpler site with no server to keep alive, secure or scale.
+
+## Choose Ghost if
+
+- You want to send a newsletter from the same place you publish.
+- You want paid memberships or subscriptions.
+- You like writing in an editor and seeing the post as you type.
+- Your site's success depends on a direct, paid relationship with readers.
+
+That isn't a gap on Carapace's roadmap. It's a different product for a different job, and Ghost is the honest recommendation for it.
+
+## Choose Carapace if
+
+Your site is pages and posts, not a subscription business, and you want an agent to build and change it with every change checked and previewed first. Read [what Carapace is](/blog/what-is-carapace/).

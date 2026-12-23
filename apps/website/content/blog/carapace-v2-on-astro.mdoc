@@ -1,0 +1,69 @@
+---
+title: Carapace v2, rebuilt on Astro
+description: Why Carapace v2 is an Astro integration plus a starter, not its own framework and not Next.js, and the trade-offs that come with it.
+date: 2026-12-23
+---
+
+# Carapace v2, rebuilt on Astro
+
+Carapace v1 had its own static site generator, written by hand in TypeScript. v2 throws that away. It's one [Astro](https://astro.build) integration, `@carapace-cms/astro`, plus a starter site. This post is why, and what it costs.
+
+## The decision
+
+On 2026-12-22 I compared three options. Keep a custom core, move to Next.js, or build on Astro. Astro won on almost every line that matters for a content site.
+
+- **JavaScript shipped by default.** Astro ships none. Next.js ships the React runtime on every page.
+- **Markdown content with schemas.** Built into Astro as content collections. Add-ons in Next.js.
+- **Safe blocks in content.** Astro has an official Markdoc integration, which can't run code. Next.js has MDX, which runs code.
+- **Interactive parts.** Astro has islands from any framework. Next.js is React only.
+- **Plugins.** Astro has an official integrations API with lifecycle hooks. Next.js has config wrappers.
+- **Content Security Policy.** Built into Astro 7. Manual in Next.js.
+- **Built for.** Astro is built for content sites. Next.js is built for apps.
+
+A custom core would mean re-learning every edge case Astro already fixed. Encoding, asset hashing, CSS bundling, image sizing, routing. Worse, agents would create those bugs and then have to debug them. I'd rather spend the effort on the part nobody has built.
+
+It's Astro 7, not 6. The spec first said 6, but 7.0.0 shipped on 2026-06-22 and `@astrojs/markdoc` 2.x requires it. Reading a competitor's code is what caught that.
+
+## Who does what
+
+Astro provides file routing, layouts, content collections, the dev server, builds, image handling, CSP, host adapters and islands.
+
+Carapace adds the block registry and everything generated from it, the allow-list, the checks, the recommended preset, the agent layer and `inspect`. The plan is that maybe 80% of its code is glue around proven packages.
+
+The whole setup is designed to be this.
+
+```js
+// astro.config.mjs
+import { defineConfig } from 'astro/config';
+import carapace from '@carapace-cms/astro';
+
+export default defineConfig({
+  integrations: [carapace()],
+});
+```
+
+In v0.1 a site also needs a two-line `markdoc.config.mjs` and a two-line `src/content.config.ts`, because Astro reads those from their own files and an integration can't supply them.
+
+## The trade-offs, and how they're handled
+
+- **Blocks in Markdown usually mean MDX, which runs code.** Carapace uses Markdoc instead. `{% card %}` tags are checked against a schema and can't execute anything.
+- **Astro's scoped styles add `data-astro-cid` attributes.** Blocks use global CSS from tokens, and a check flags scoped styles in blocks.
+- **Islands make JavaScript easy, maybe too easy.** Islands come only from the protected `behaviours/` folder, with a JavaScript budget per page in `check`.
+- **Astro has major versions to follow.** One Astro major per Carapace major, and a thin integration keeps upgrades small.
+- **Agents mix up Astro versions from training.** The generated block reference and `AGENTS.md` pin the current APIs, and the Astro Docs MCP server is preconfigured.
+- **Cloudflare owns Astro.** Astro is MIT licensed and open source, and the static output is designed to be tested on two hosts in CI.
+- **Astro can do much more, like server rendering and live data.** The preset is static only. Anything dynamic is a deliberate opt-in, and `check` lists it.
+
+## What it found already
+
+Building on someone else's engine means meeting its quirks early. A few from the first week.
+
+- Markdoc wraps every page in an `<article>` the layout didn't ask for. Carapace overrides the document node so the layout owns the landmarks.
+- Markdoc reads `{% card %}text{% /card %}` on one line as text inside a paragraph, which would put a block inside a `<p>`. Block tags go on their own lines, and `check` will reject the one-line form.
+- Astro 7's default Markdown processor doesn't run rehype plugins, and Markdoc content never passes through it anyway. So the allow-list can't be a rehype plugin. It's a check over the built HTML.
+
+None of these were found by thinking harder. Each was found by building something small and looking at it.
+
+## Where it stands
+
+v0.1 is being built in nine steps. The block registry, the Markdoc schemas and components generated from it, and routing from `content/` are built. `check`, the built-HTML allow-list and the minimal CSP are next. Follow along in the [repo](https://github.com/Mike-pw/carapace-cms).

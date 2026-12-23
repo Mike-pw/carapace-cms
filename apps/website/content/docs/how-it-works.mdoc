@@ -1,0 +1,74 @@
+---
+title: How Carapace works
+description: The parts of Carapace, how content is stored and checked, and the path from a request to Claude to a live page.
+---
+
+# How Carapace works
+
+Carapace has no server, no database and no admin screen. Git holds the content, an agent does the editing, and guardrails do the job an admin would. A visitor gets plain HTML files from a CDN.
+
+## The parts
+
+Astro is the engine. Carapace is one Astro integration on top of it, and everything else plugs into Carapace.
+
+- **Engine.** Astro 7 does routing, builds, the dev server, images and host adapters. Carapace pins one Astro major version per Carapace major version.
+- **Core.** The integration, `@carapace-cms/astro`. It holds the block registry, the allow-list, the checks and the agent files. It is fixed on purpose, so every site gets the same rules.
+- **Plugins.** Blocks, checks and tools registered with Carapace. The recommended preset is a list of plugins, and you can add your own.
+- **Tools.** Commands that people and agents run, such as `carapace check`.
+- **Tokens.** Colour, type, spacing and radius, stored as data. A theme ships with a default set, and you swap in your brand.
+- **Agent layer.** AGENTS.md, skills and a block reference, generated from the same source the checks use.
+
+{% callout type="note" %}
+Partly built. `carapace check` works today. The plugin interface is part of v0.1 and not built yet. The recommended preset and the theme are v0.2. The agent layer is v0.3.
+{% /callout %}
+
+The starter template, [carapace-starter](https://github.com/Mike-pw/carapace-starter), is what you deploy. It will hold only what is your own (the config, tokens, content and generated agent files). The rules live in the npm packages, so `npm update` brings new checks to every site.
+
+## Content is Markdoc in git
+
+Every page is a `.mdoc` file in a top-level `content/` folder. Prose is Markdown, and structure comes from Markdoc tags such as `{% card %}`. Routing follows the folder.
+
+- `content/index.mdoc` becomes `/`
+- `content/about.mdoc` becomes `/about/`
+- `content/guides/index.mdoc` becomes `/guides/`
+- `content/guides/cron.mdoc` becomes `/guides/cron/`
+
+Carapace adds the route itself, so a site has no page files to maintain. Because everything is in git, drafts are branches, history is commits, and undoing a change is `git revert`. You can leave at any time and take everything with you.
+
+## The registry is the whole grammar
+
+One block registry lists every block, its attributes and the values each attribute takes. The Markdoc schema is generated from it, and so are the block reference and the agent docs. The instructions an agent reads come from the same source the build enforces, so they can't drift apart.
+
+Anything that isn't in the registry fails. That includes Markdoc features that would put logic in content, like `if`, variables and functions. See [Writing content](/docs/writing-content/) for the full list, and [Blocks](/docs/blocks/) for every block.
+
+## The allow-list, enforced twice
+
+1. **When a page is read.** The Markdoc schema refuses an unknown tag, attribute or value, with the file and what to change. Markdoc can't run code.
+1. **On the built HTML.** A check reads every built page and compares it with the allow-list. This catches anything that got past the first check.
+
+Links and sources are checked at both points too. They must be a site path, a relative path or an http(s) address.
+
+{% callout type="note" %}
+Partly built. The build stops on the first problem Markdoc finds, and `carapace check` reports every problem at once with a fix line for each. The check on the built HTML is step 6 of v0.1.
+{% /callout %}
+
+## The build
+
+Astro builds the site to a folder of plain HTML, one CSS file and the images it optimised. There is no generated class name and no framework runtime in the output. The site is static by default. A page can opt into server rendering when something is truly dynamic, such as a form handler, and `check` will list every page that does, so it is always a visible choice.
+
+## From a request to a live page
+
+This is the path Carapace is built around. It was run end to end on 2026-12-22 with a hand-written test starter.
+
+1. You open Claude Code on the web, pick your site's repository and ask in plain words. For example, "Add a page for our opening hours."
+1. Claude works on its own branch in a cloud sandbox, guided by the skills in your repository.
+1. It runs the checks, fixes what they report, and pushes the branch.
+1. You click **Create PR**. Your host builds a preview of that branch.
+1. You open the preview link and ask for changes if something is off.
+1. You click **Merge** on GitHub. The host rebuilds and the change is live.
+
+Merging is always your click, after you have seen the preview. Branch protection on `main` keeps an agent from pushing there directly.
+
+{% callout type="note" %}
+Planned for v0.3. The skills, the generated AGENTS.md and CLAUDE.md, and an independent agent that checks every pull request's preview. Planned for v0.2. The real starter built on the packages, and the files that set up branch protection.
+{% /callout %}

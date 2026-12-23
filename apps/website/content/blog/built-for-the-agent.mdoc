@@ -1,0 +1,36 @@
+---
+title: Built for the agent
+description: Frameworks exist to help people hold a large app in their head. A site written by an agent needs something else, a small grammar it can't break.
+date: 2026-07-25
+updated: 2026-12-23
+---
+
+# Built for the agent
+
+Every popular frontend framework of the last decade solves the same problem. A person can only hold so much in their head at once. State management, component reuse, routing conventions and build tooling all exist because a human writing a large application by hand needs help with their own working memory.
+
+Carapace content isn't written that way. An agent writes it, and an agent's problems are different. It doesn't forget what a variable holds three files away. It does mix up versions of an API from its training, invent a component that doesn't exist, and add a script nobody asked for.
+
+## What v1 did, and what v2 does
+
+v1 answered that by skipping frameworks entirely. Its site was a small TypeScript build script that turned content into HTML. It was fast, and it taught me that maintaining a site generator is a job of its own. Every hour on asset hashing or image sizing was an hour not spent on the part nobody else had built.
+
+v2 runs on [Astro](https://astro.build). Astro is a framework, but it's one built for content sites, and it ships no JavaScript to the browser unless a page asks for it. It does the routing, the build, images and the dev server, all things it already does well. Carapace adds the part an agent needs.
+
+## What an agent needs instead
+
+- **A small grammar.** A page is Markdoc with 8 blocks and 3 semantic tags. The agent picks from those and fills in their attributes. It can't write raw HTML, a script or an inline style.
+- **The rules up front.** The block reference and the agent's instructions are designed to be generated from the same registry the checks use, so they can't drift from what is enforced.
+- **One command that says what's wrong.** `check` is designed to report every problem at once, each with a fix line the agent can apply, so it fixes and runs again instead of guessing.
+- **Current docs.** Agents go wrong in Astro mostly by using older APIs from their training. The starter is designed to point them at the Astro Docs MCP server.
+- **Code where code belongs.** Interactive parts are islands from a protected `behaviours/` folder, reviewed by a person, with a JavaScript budget per page. Content never holds them.
+
+## The trade
+
+This isn't free. You can't write a one-off component inside a page, and you can't paste in a snippet from somewhere else. If what you're building is closer to an application than a publication, with real client state and screens that change shape all the time, a framework like React is still the right tool, and Carapace isn't.
+
+Most sites aren't that. A business site, a blog, docs, a portfolio. For those, the question worth asking about any page is whether it has real interactivity, or whether it's a document that ended up with a `.jsx` extension out of habit. If it's a document, the framework runtime only makes it heavier.
+
+What you get in exchange is content an agent can write directly and safely, because there's no path from content to code. And a site that starts near the performance ceiling, not because someone remembered to optimise it, but because there was never anything slow in it.
+
+The fuller reasons for Astro are in [Carapace v2, rebuilt on Astro](/blog/carapace-v2-on-astro/).

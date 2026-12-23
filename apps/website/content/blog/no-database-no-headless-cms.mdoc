@@ -1,0 +1,49 @@
+---
+title: No database, no headless CMS
+description: Carapace has no content API, no database and no server in the read path. Content is files in git, and the site is static HTML on a CDN.
+date: 2026-07-13
+updated: 2026-12-23
+---
+
+# No database, no headless CMS
+
+Ask most CMS vendors what happens if their service goes down, and the honest answer is that your content stops loading, or your next build fails. Carapace can't have that problem, because there's no service to go down.
+
+## Content as files, not rows
+
+A Carapace page is a Markdoc file in a `content/` folder. Its front matter is a few fields, checked against a schema.
+
+```markdoc
+---
+title: Opening hours
+description: When the clinic is open, and how to book outside those times.
+---
+
+# Opening hours
+
+We're open 8 to 6, Monday to Friday.
+```
+
+The folder is the site map. `content/about.mdoc` becomes `/about/`, and `content/guides/index.mdoc` becomes `/guides/`. There are no page files to maintain and no migration to run when you add a page.
+
+## Further than headless
+
+Headless CMSs separated content from presentation, which was a real step forward. But the content still lives in someone's database, behind an API, and the site has to call that API to build.
+
+Carapace goes one step further. There's no API in between at all. Astro reads the files straight from the repo at build time and writes plain HTML. A visitor's request never touches anything but a static file on a CDN.
+
+v1 found this out the long way. It started with a database, a REST API and an MCP server in front of that. The API turned out to do nothing the other two couldn't, so it went. In v2 the MCP server went too. The agent edits files in the repo and pushes a branch, and the checks run on what it pushed.
+
+"No API" doesn't mean the content is locked away. Anything with access to the repo can read it, as structured text files. What's missing is a process that has to stay up just to hand the content back to you.
+
+## Drafts are branches
+
+A draft is a branch that hasn't merged yet. Reviewing a page before it ships looks exactly like reviewing a pull request, because it is one, and the host builds a preview link for it.
+
+> Publishing is a merge. Unpublishing is a revert. Your whole editorial history is `git log`.
+
+No export tool is needed to leave. The content was always just files.
+
+## What you give up
+
+No database means no queries at request time, no logins, no personalisation and no shop. Carapace is for static sites, on purpose. A form posts to an endpoint you name in config, and anything genuinely dynamic is a deliberate opt-in that `check` will list. If your site is really an application, use an application framework.

@@ -72,8 +72,22 @@ const rules: Record<string, (node: Node) => ValidationError[]> = {
       : [],
 };
 
+/**
+ * Tags Markdoc builds itself, so they have no component. Markdoc turns the
+ * lists inside `{% table %}` into rows and cells when it reads the page.
+ */
+export const markdocOwnTags: Readonly<Record<string, Schema>> = {
+  table: { children: ['table'] },
+};
+
+/** The tags that sit inside a line of text. Every other tag goes on its own lines. */
+export const inlineTags: readonly string[] = ['icon'];
+
 function tag(name: string, entry: RegistryEntry): Schema {
   return {
+    ...markdocOwnTags[name],
+    // `{% card %}text{% /card %}` on one line would put a block element inside a <p>.
+    ...(inlineTags.includes(name) ? {} : { inline: false }),
     description: entry.description,
     attributes: Object.fromEntries(
       Object.entries(entry.attributes).map(([name, from]) => [name, attribute(from)]),

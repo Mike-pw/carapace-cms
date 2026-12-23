@@ -1,0 +1,41 @@
+---
+title: Carapace vs AI and visual site builders
+description: Lovable, v0 and Bolt build from a prompt. Framer, Webflow and Wix let you design on a canvas. How Carapace differs, and when to choose them.
+date: 2026-12-23
+---
+
+# Carapace vs AI and visual site builders
+
+There are two kinds of builder people reach for today. AI app builders like Lovable, v0 and Bolt turn a prompt into a working app. Visual builders like Framer, Webflow and Wix let you design on a canvas and host the result. Both are good at getting something on screen fast. Carapace is about what happens to the site after that.
+
+{% callout type="note" %}
+Carapace v2 is in development. This page describes how it is designed to work. The [about page](/about/) says what is built today.
+{% /callout %}
+
+## AI app builders
+
+AI builds websites fast, and unchecked it builds them badly. AudioEye gave five AI coding tools, Lovable among them, the same brief to build sites that meet WCAG 2.2 AA. All 15 sites failed, with the same faults each time, links with no description and unlabelled buttons and form fields ([study](https://krdo.com/stacker-ai/2026/10/14/study-ai-coding-tools-do-not-write-accessible-code/)). Agencies are rebuilding AI-built sites whose pages "look professional but are structurally broken for search engines" ([Celestia Studio](https://dev.to/celestia_studio/vibe-coding-wont-replace-web-agencies-but-it-will-replace-lazy-ones-1lfd)). Others ship with missing social metadata, so a shared link shows a broken image or "Vite App" ([Atarim](https://atarim.io/?p=452)).
+
+That isn't one tool's fault. The study's five tools included Anthropic's, and Carapace uses Claude too. The difference is what checks the work.
+
+- **What the agent writes.** An app builder writes code, so every content edit is a code edit. In Carapace the agent writes Markdoc content that can only use allowed blocks.
+- **What checks it.** Carapace is designed to run every check (accessibility, links, one H1, metadata, no third-party scripts) on every change, with each failure written as a fix the agent applies before anything merges.
+- **What you see.** Every change gets a preview link, and you click Merge.
+
+## Visual builders
+
+- **How you edit.** Framer, Webflow and Wix let you click on the page and drag things around. Carapace has no visual editor. You ask in plain words and check a preview.
+- **Where the site lives.** Visual builders host your site on their platform. A Carapace site is files in your own git repo and plain HTML on any host, so you can leave and take everything.
+- **What you pay.** Carapace is free and MIT licensed. You pay for Claude, and a domain if you want one. See [pricing](/pricing/).
+
+## Choose an AI app builder if
+
+You're building an app, with logins, data and screens that change, or a prototype you'll throw away. Carapace is for static sites only.
+
+## Choose a visual builder if
+
+You want to design on a canvas and see the page change as you click. That's a real preference, and Carapace won't serve it.
+
+## Choose Carapace if
+
+You want an agent to build your site and keep changing it, with quality and security checked on every change and kept current through updates, and with your content in files you own. Go to [Get started](/get-started/).

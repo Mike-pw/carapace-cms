@@ -128,6 +128,12 @@ describe('the basic fixture', () => {
     ['details', '<details><summary>Can I change my booking?</summary><p>Yes, up to a day before.</p></details>'],
     ['aside', '<aside><p>The shop opened in 1987 in a converted stable.</p></aside>'],
     [
+      'table',
+      '<table><thead><tr><th>Day</th><th>Hours</th></tr></thead>' +
+        '<tbody><tr><td>Monday to Friday</td><td>9 to 5</td></tr>' +
+        '<tr><td>Saturday</td><td>10 to 2</td></tr></tbody></table>',
+    ],
+    [
       'form, contact',
       '<form class="form form-contact" method="post" action="https://forms.example.com/contact">' +
         '<p>We reply within two working days.</p>' +

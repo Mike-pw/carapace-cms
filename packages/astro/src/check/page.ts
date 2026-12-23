@@ -1,0 +1,391 @@
+import Markdoc, { type Config, type Node, type ValidationError } from '@markdoc/markdoc';
+import { z } from 'astro/zod';
+import { parse as parseYaml, YAMLParseError } from 'yaml';
+import { closest, isNear } from '../closest.js';
+import { frontmatterFields, frontmatterShape } from '../frontmatter.js';
+import { iconSetName } from '../icons.js';
+import { tagSchemas } from '../markdoc/schema.js';
+import { registry } from '../registry/index.js';
+import { urlRule } from '../url.js';
+
+/** One thing wrong with a page. The shape every check returns (SPEC.md, "Plugin interface"). */
+export interface Problem {
+  level: 'error' | 'warn';
+  /** The file, from the site's root, with forward slashes. */
+  file: string;
+  /** The line in the file, counted from 1. */
+  line: number;
+  message: string;
+  /** What to change, written for an agent to act on. */
+  fix: string;
+}
+
+type Found = Omit<Problem, 'file'>;
+
+const tagNames = Object.keys(registry);
+const list = (names: readonly string[]): string => names.join(', ');
+const reference = 'See the block reference for an example.';
+
+/** The tags Markdoc adds on its own. The registry is the whole grammar, so they are refused. */
+const refused: Record<string, { why: string; fix: string }> = {
+  if: {
+    why: 'Content never holds logic.',
+    fix: 'Remove the {% if %} and {% /if %} lines, and keep only the content that should always show.',
+  },
+  else: {
+    why: 'Content never holds logic.',
+    fix: 'Remove the {% else /%} line, and keep only the content that should always show.',
+  },
+  partial: {
+    why: 'A page holds all of its own content.',
+    fix: 'Remove the tag, and write the content into this page.',
+  },
+  slot: {
+    why: 'No block has slots.',
+    fix: 'Remove the {% slot %} and {% /slot %} lines, and keep the content inside the block.',
+  },
+};
+
+/** What Markdoc validates against: its own Markdown nodes, and the registry's tags and nothing else. */
+const config: Config = { nodes: Markdoc.nodes, tags: tagSchemas(registry) };
+
+const quote = (value: unknown): string => (typeof value === 'string' ? `"${value}"` : String(value));
+
+/** How to write a value of each type, for a fix line. */
+function written(tag: string, name: string): string {
+  const attribute = registry[tag]?.attributes[name];
+  if (!attribute) return `${name}="..."`;
+  if (attribute.values) return `${name}=${quote(attribute.default ?? attribute.values[0])}`;
+  if (attribute.type === 'number') return `${name}=2`;
+  if (attribute.type === 'boolean') return `${name}=true`;
+  if (attribute.type === 'url') return `${name}="/a-page/"`;
+  return `${name}="..."`;
+}
+
+const didYouMean = (name: string, candidates: readonly string[]): string => {
+  const nearest = closest(name, candidates);
+  return nearest && isNear(name, nearest) ? `Did you mean '${nearest}'? ` : '';
+};
+
+/** Markdoc's finding, as a message and a fix. Markdoc says what is wrong; this adds what to do. */
+function explain(error: ValidationError, node: Node): Pick<Found, 'message' | 'fix'> {
+  const tag = node.tag ?? '';
+  const entry = registry[tag];
+  const name = /'([^']+)'/.exec(error.message)?.[1] ?? '';
+  const attributes = Object.keys(entry?.attributes ?? {});
+
+  switch (error.id) {
+    case 'tag-undefined':
+      return {
+        message: `'${tag}' is not a tag in the registry.`,
+        fix: `${didYouMean(tag, tagNames)}Use one of: ${list(tagNames)}. Or write it as plain Markdown.`,
+      };
+
+    case 'attribute-undefined':
+      if (node.type !== 'tag') {
+        return {
+          message: `Markdown takes no attribute '${name}' here.`,
+          fix: `Remove ${name} from the {% ... %} at the end of the line.`,
+        };
+      }
+      if (name === 'class' || name === 'id') {
+        return {
+          message: `${name === 'id' ? 'An id' : 'A class'} can't be set on '${tag}'.`,
+          fix:
+            `Remove it. Styling comes from the block's own attributes` +
+            (attributes.length ? `: ${list(attributes)}.` : ', and this block has none.'),
+        };
+      }
+      return {
+        message: `'${tag}' has no attribute '${name}'.`,
+        fix: attributes.length
+          ? `${didYouMean(name, attributes)}Remove it, or use one of: ${list(attributes)}.`
+          : `Remove it. '${tag}' takes no attributes.`,
+      };
+
+    case 'attribute-value-invalid': {
+      const attribute = entry?.attributes[name];
+      if (attribute?.values) {
+        return {
+          message: error.message,
+          fix: `Set ${name} to one of: ${attribute.values.map(quote).join(', ')}.`,
+        };
+      }
+      if (attribute?.type === 'url') return { message: error.message, fix: `Use ${urlRule}.` };
+      if (tag === 'icon') {
+        const nearest = /Did you mean '([^']+)'/.exec(error.message)?.[1] ?? 'check';
+        return { message: error.message, fix: `Write name="${nearest}", or the name of another ${iconSetName} icon.` };
+      }
+      return { message: error.message, fix: `Change the value of ${name}. ${reference}` };
+    }
+
+    case 'attribute-type-invalid': {
+      const type = entry?.attributes[name]?.type;
+      const bare = type === 'number' || type === 'boolean';
+      return {
+        message: `Attribute '${name}' of '${tag}' must be ${type === 'number' ? 'a number' : type === 'boolean' ? 'true or false' : 'text'}.`,
+        fix: `Write it ${bare ? 'without quotes' : 'in double quotes'}: ${written(tag, name)}.`,
+      };
+    }
+
+    case 'attribute-missing-required':
+      return {
+        message: `'${tag}' needs the attribute '${name}'.`,
+        fix: `Add ${written(tag, name)} to the opening tag. ${entry?.attributes[name]?.description ?? ''}`.trim(),
+      };
+
+    case 'tag-placement-invalid':
+      return {
+        message: `'${tag}' must have its opening and closing tags on their own lines.`,
+        fix:
+          entry?.children === 'none'
+            ? `Put {% ${tag} ... /%} on a line of its own, with a blank line before and after.`
+            : `Put {% ${tag} %} on one line, the content on the next lines, and {% /${tag} %} on its own line.`,
+      };
+
+    case 'tag-selfclosing-has-children':
+      return {
+        message: `'${tag}' takes no content.`,
+        fix: `Write it as {% ${tag} ... /%}, and remove {% /${tag} %} and what is between them.`,
+      };
+
+    case 'missing-closing':
+      if (node.type !== 'tag') break;
+      return entry?.children === 'none'
+        ? {
+            message: `'${tag}' is not closed.`,
+            fix: `'${tag}' takes no content. End the tag with a slash: {% ${tag} ... /%}.`,
+          }
+        : {
+            message: `'${tag}' is not closed.`,
+            fix: `Add {% /${tag} %} on its own line after the content.`,
+          };
+
+    case 'missing-opening':
+      return {
+        message: `'${tag}' is closed here, but it was never opened.`,
+        fix: `Remove {% /${tag} %}, or add {% ${tag} %} on its own line before the content.`,
+      };
+
+    case 'parse-error':
+      return {
+        message: `A tag here is not written correctly. ${error.message}`,
+        fix: 'Write a tag as {% name attribute="value" %}, with {% and %} on the same line, and a closing tag for every opening one.',
+      };
+
+    case 'child-invalid':
+      return {
+        message: error.message,
+        fix: `Move it out of '${tag || node.type}', or write it another way. ${reference}`,
+      };
+
+    case 'table-syntax':
+      return {
+        message: 'A table holds only lists and --- lines.',
+        fix: 'Write each row as a list with one item per cell, and put --- on a line between rows.',
+      };
+  }
+
+  return { message: error.message, fix: `Fix the Markdoc on this line. ${reference}` };
+}
+
+const isText = (value: unknown): value is string => typeof value === 'string' && value.trim() !== '';
+
+/** Finds every problem in one page. `file` is only the label in the result. */
+export function checkPage(source: string, file: string): Problem[] {
+  const lines = source.split('\n');
+  const found: Found[] = [];
+  const error = (line: number, message: string, fix: string): void => {
+    found.push({ level: 'error', line, message, fix });
+  };
+
+  const document = Markdoc.parse(source);
+
+  /** Markdoc counts lines from 0 and a file counts from 1. */
+  const lineOf = (node: Node): number => (node.location?.start.line ?? node.lines[0] ?? 0) + 1;
+
+  /**
+   * The line that holds `text`, inside the lines a node covers. Markdoc gives
+   * a piece of a paragraph the paragraph's first line, which can be lines away.
+   */
+  const lineWith = (node: Node, text: string): number => {
+    const first = node.lines[0] ?? 0;
+    const last = node.lines.at(-1) ?? first + 1;
+    for (let index = first; index < last; index++) {
+      if (lines[index]?.includes(text)) return index + 1;
+    }
+    return lineOf(node);
+  };
+
+  // Front matter.
+  const raw = document.attributes.frontmatter as string | undefined;
+  if (raw === undefined) {
+    error(
+      1,
+      'The page has no front matter.',
+      `Start the file with three lines: ---, then ${frontmatterFields.title.example}, then ---. Add ${frontmatterFields.description.example} too.`,
+    );
+  } else {
+    // The front matter starts on line 2, after the opening ---.
+    const keyLine = (key: string): number => {
+      const index = raw.split('\n').findIndex((line) => new RegExp(`^${key}\\s*:`).test(line));
+      return index === -1 ? 1 : index + 2;
+    };
+    let data: unknown;
+    try {
+      data = parseYaml(raw) ?? {};
+    } catch (problem) {
+      const at = problem instanceof YAMLParseError ? (problem.linePos?.[0].line ?? 1) : 1;
+      error(
+        at + 1,
+        `The front matter is not valid YAML: ${problem instanceof Error ? (problem.message.split('\n')[0] ?? '') : String(problem)}`,
+        'Write each field as name: value on its own line, between the two --- lines. Put a value that holds a colon in double quotes.',
+      );
+    }
+    if (data !== undefined) {
+      const fields = Object.keys(frontmatterFields);
+      const result = z.strictObject(frontmatterShape(() => z.string())).safeParse(data);
+      for (const issue of result.success ? [] : result.error.issues) {
+        if (issue.code === 'unrecognized_keys') {
+          for (const key of issue.keys) {
+            error(
+              keyLine(key),
+              `Front matter has no field '${key}'.`,
+              `${didYouMean(key, fields)}Remove it. The fields are: ${list(fields)}.`,
+            );
+          }
+          continue;
+        }
+        const key = String(issue.path[0] ?? '');
+        const field = frontmatterFields[key as keyof typeof frontmatterFields];
+        if (!field) {
+          error(1, `Front matter: ${issue.message}`, 'Write the front matter as name: value lines.');
+        } else if (typeof data === 'object' && data !== null && key in data) {
+          error(keyLine(key), `Front matter field '${key}' must be ${field.kind}.`, `Write it like this: ${field.example}`);
+        } else {
+          error(1, `Front matter needs '${key}'.`, `Add a line between the --- lines, like this: ${field.example}`);
+        }
+      }
+    }
+  }
+
+  // The body.
+  const headings: Node[] = [];
+
+  const visit = (node: Node, parents: Node[]): void => {
+    const tag = node.type === 'tag' ? (node.tag ?? '') : '';
+    let skipMarkdoc = false;
+
+    if (node.type === 'fence') {
+      // Markdoc runs tags inside a code block, so an example would render as a real block.
+      const holdsTag = [...node.walk()].some((inside) => inside.type === 'tag');
+      const unclosed = node.errors.some(({ id }) => id === 'missing-closing');
+      if (holdsTag || unclosed) {
+        error(
+          lineOf(node),
+          'This code block holds a Markdoc tag, which would render as a real block.',
+          'Add {% process=false %} after the language on the opening line, such as ```markdoc {% process=false %}.',
+        );
+        return;
+      }
+    }
+
+    const refusal = refused[tag];
+    if (refusal) {
+      error(lineOf(node), `The '${tag}' tag is not allowed. ${refusal.why}`, refusal.fix);
+      skipMarkdoc = true;
+    }
+
+    if (!skipMarkdoc) {
+      // Variables and functions, as a value or in the text.
+      const values = node.type === 'text' ? [node.attributes.content] : Object.values(node.attributes);
+      for (const value of values.flatMap((each) => [...Markdoc.Ast.getAstValues(each)])) {
+        if (Markdoc.Ast.isVariable(value)) {
+          const name = `$${value.path.join('.')}`;
+          error(lineWith(node, name), `Variables are not allowed. Found ${name}.`, `Write the value out in place of ${name}.`);
+        } else if (Markdoc.Ast.isFunction(value)) {
+          const name = `${value.name}(`;
+          error(lineWith(node, name), `Functions are not allowed. Found ${name}).`, `Write the result out in place of ${name}...).`);
+        }
+      }
+
+      // A class or an id on Markdown. On a tag, Markdoc reports it as an unknown attribute.
+      const styled = node.annotations.some(({ type, name }) => type === 'class' || name === 'id' || name === 'class');
+      if (node.type !== 'tag' && styled) {
+        error(
+          lineOf(node),
+          `A class or an id can't be set on Markdown.`,
+          'Remove the {% ... %} at the end of the line. Headings get an id on their own, and styling comes from blocks.',
+        );
+      }
+
+      if (node.type === 'heading' && node.attributes.level === 1) headings.push(node);
+
+      // A tag that isn't finished stays in the page as text.
+      if (node.type === 'text' && typeof node.attributes.content === 'string' && /\{%|%\}/.test(node.attributes.content)) {
+        error(
+          lineWith(node, node.attributes.content.includes('{%') ? '{%' : '%}'),
+          'A tag on this line is not complete, so it would show as text.',
+          'Write the whole tag on one line, from {% to %}. To show a tag as an example, put it in backticks.',
+        );
+      }
+
+      const { alt, decorative } = node.attributes;
+      if (tag === 'media' && !isText(alt) && decorative !== true && !Markdoc.Ast.isAst(alt)) {
+        error(
+          lineOf(node),
+          `'media' needs alt text.`,
+          'Add alt="..." saying what it shows. For a picture that adds nothing to the meaning, add decorative=true.',
+        );
+      }
+      if (node.type === 'image' && !isText(node.attributes.alt)) {
+        error(
+          lineWith(node, '!['),
+          'The image has no alt text.',
+          'Say what it shows between the square brackets: ![Two people repairing a bicycle](./photo.jpg).',
+        );
+      }
+
+      const all = Markdoc.validator(node, { ...config, validation: { parents } }) as ValidationError[];
+      const has = (id: string): boolean => all.some((each) => each.id === id);
+      const errors = all.filter(
+        ({ id }) =>
+          // One problem for one mistake: a value of the wrong type is also outside the allowed values,
+          // and a tag that isn't closed swallows what follows it.
+          !(id === 'attribute-value-invalid' && has('attribute-type-invalid')) &&
+          !(id === 'tag-selfclosing-has-children' && has('missing-closing')),
+      );
+      for (const each of errors) {
+        if (each.level !== 'critical' && each.level !== 'error' && each.level !== 'warning') continue;
+        // Markdoc's own line when it gives one. A tag inside a paragraph is found by its text.
+        const own = each.location?.start.line;
+        const line = own !== undefined ? own + 1 : node.inline ? lineWith(node, `{% ${tag}`) : lineOf(node);
+        found.push({ level: each.level === 'warning' ? 'warn' : 'error', line, ...explain(each, node) });
+      }
+    }
+
+    for (const child of [...Object.values(node.slots), ...node.children]) visit(child, [...parents, node]);
+  };
+  visit(document, []);
+
+  const [first, ...others] = headings;
+  if (!first) {
+    error(
+      // The line after the closing --- of the front matter.
+      raw === undefined ? 1 : raw.split('\n').length + 3,
+      `The page has no '# ' heading.`,
+      `Add the page's title as a '# ' heading on the first line after the front matter.`,
+    );
+  }
+  for (const heading of others) {
+    error(
+      lineOf(heading),
+      `The page has more than one '# ' heading.`,
+      `Change this one to '## '. A page has one '# ' heading, its title, on line ${first ? lineOf(first) : 1}.`,
+    );
+  }
+
+  return found
+    .sort((a, b) => a.line - b.line)
+    .map((problem) => ({ level: problem.level, file, line: problem.line, message: problem.message, fix: problem.fix }));
+}

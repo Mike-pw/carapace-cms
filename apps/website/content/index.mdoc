@@ -1,8 +1,160 @@
 ---
 title: Carapace, the AI-native CMS
-description: No server. No database. No admin. Just git, your agents, and guardrails.
+description: Build and run a website by asking Claude. Content is Markdoc in git, Astro builds plain HTML, and guardrails check every change. No server, no database, no admin.
 ---
 
-# Carapace
+{% section tone="accent" %}
+# Your website, run by asking Claude
 
-The AI-native CMS. No server. No database. No admin.
+Carapace is a CMS with no server, no database and no admin screen. Your content is files in git. You ask Claude for a change, guardrails check it, and you see a preview before it goes live.
+
+{% stack direction="row" gap="sm" %}
+[Get started](/get-started/)
+
+[How it works](/docs/how-it-works/)
+
+[See on GitHub](https://github.com/Mike-pw/carapace-cms)
+{% /stack %}
+{% /section %}
+
+{% section tone="plain" %}
+## How a change happens
+
+You describe what you want in plain words. Everything after that is checked by a machine, not by trust.
+
+{% grid columns=4 %}
+{% card %}
+{% icon name="message-square" /%}
+
+### 1. Ask
+
+"Add a pricing page with three plans." Claude reads the site's rules and the block reference first.
+{% /card %}
+
+{% card %}
+{% icon name="file-pen-line" /%}
+
+### 2. Edit
+
+Claude writes Markdoc files on a branch. Pages are made from a fixed set of blocks, never raw HTML.
+{% /card %}
+
+{% card %}
+{% icon name="shield-check" /%}
+
+### 3. Check
+
+The build refuses any tag, attribute or link outside the allow-list, with the file and the fix.
+{% /card %}
+
+{% card %}
+{% icon name="rocket" /%}
+
+### 4. Preview and ship
+
+Your host builds a preview link. You look, then merge. Undo is one `git revert`.
+{% /card %}
+{% /grid %}
+{% /section %}
+
+{% section tone="accent" %}
+## What you don't run
+
+The parts that make a CMS slow, expensive or easy to break are simply not there.
+
+{% grid columns=3 %}
+{% card %}
+{% icon name="server-off" /%}
+
+### No server
+
+A visitor gets plain HTML from a CDN. Nothing to patch, scale or keep awake.
+{% /card %}
+
+{% card %}
+{% icon name="database" /%}
+
+### No database
+
+Git is the database. Drafts are branches, history is commits, and backups are every clone.
+{% /card %}
+
+{% card %}
+{% icon name="lock" /%}
+
+### No admin to break into
+
+There is no login page and no plugin store. Content can't run code, and the browser enforces a strict CSP.
+{% /card %}
+{% /grid %}
+{% /section %}
+
+{% section tone="plain" %}
+## Built on Astro, held to one set of rules
+
+Carapace is one Astro integration. A single block registry is the whole grammar. The Markdoc schema, the block reference and the instructions your agent reads are all generated from it, so they can't drift apart.
+
+{% grid columns=2 %}
+{% card href="/docs/blocks/" %}
+### Blocks
+
+Sections, grids, cards, callouts, media, forms and more. Every attribute and value is listed.
+{% /card %}
+
+{% card href="/docs/security-model/" %}
+### Security model
+
+Why content can't run code, how links are checked, and what the browser enforces.
+{% /card %}
+
+{% card href="/docs/existing-astro-sites/" %}
+### Already on Astro?
+
+Add the integration to the site you have and move pages over one at a time.
+{% /card %}
+
+{% card href="/docs/moving-from-another-cms/" %}
+### Moving from another CMS
+
+Export, convert to Markdoc, check, and keep your URLs.
+{% /card %}
+{% /grid %}
+{% /section %}
+
+{% section tone="plain" %}
+## Is it a fit?
+
+{% grid columns=2 %}
+{% card %}
+### Good fit
+
+- Marketing sites, docs, blogs and small business sites
+- Teams who already use Claude or another coding agent
+- Sites where a preview and a review before publishing matter
+{% /card %}
+
+{% card %}
+### Not a fit yet
+
+- Shops, member areas and anything with logins
+- Editors who want a visual page builder
+- Sites with thousands of pages changed every hour
+{% /card %}
+{% /grid %}
+
+{% callout type="note" %}
+**Status.** Carapace v2 is in development, and this site is its first real user. The block registry, the blocks, routing from `content/` and `carapace check` are built. The check on the built HTML and the CSP are next. See the [blog](/blog/) for progress.
+{% /callout %}
+{% /section %}
+
+{% section tone="accent" %}
+## Try it on your own site
+
+Deploy the starter to Cloudflare in a few minutes, then make your first change by asking Claude.
+
+{% stack direction="row" gap="sm" %}
+[Get started](/get-started/)
+
+[Read the docs](/docs/)
+{% /stack %}
+{% /section %}

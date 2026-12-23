@@ -1,6 +1,6 @@
 import { component, nodes, type ResolvedAstroMarkdocConfig } from '@astrojs/markdoc/config';
 import { registry } from '../registry/index.js';
-import { tagSchemas } from './schema.js';
+import { markdocOwnTags, tagSchemas } from './schema.js';
 
 /** `callout` renders with `components/Callout.astro`. A test checks every tag has its file. */
 export const componentFile = (tag: string): string =>
@@ -8,7 +8,7 @@ export const componentFile = (tag: string): string =>
 
 /**
  * The Carapace preset for Markdoc: every block in the registry as a tag, each
- * rendered by its Astro component.
+ * rendered by its Astro component. `table` is the one Markdoc renders itself.
  *
  * ```js
  * // markdoc.config.mjs
@@ -26,7 +26,9 @@ export default function carapaceMarkdoc(): ResolvedAstroMarkdocConfig {
     tags: Object.fromEntries(
       Object.entries(tagSchemas(registry)).map(([name, schema]) => [
         name,
-        { ...schema, render: component(`@carapace-cms/astro/components/${componentFile(name)}`) },
+        name in markdocOwnTags
+          ? schema
+          : { ...schema, render: component(`@carapace-cms/astro/components/${componentFile(name)}`) },
       ]),
     ),
   };
