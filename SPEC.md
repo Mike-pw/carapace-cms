@@ -868,7 +868,7 @@ A minimal Astro 7 + Markdoc project with one `callout` block, built by hand.
 - **Few questions, asked together**, in place of one at a time.
 - **Guidelines first.** One screen of `AGENTS.md` and short guides it points to, in place of a library of skills an agent has to trigger (see “Agent layer”).
 - **Lists of things get a folder and a schema** (see “Lists of things”).
-- **The starter repo may be changed by pull request**, for Mike to merge, like this one.
+- **The template repo, `Mike-pw/carapace-starter`, may be changed by pull request**, for Mike to merge, like this one. That is the source people copy from. A site made from it is its owner’s own repository, on their own account, and nothing of Carapace’s ever has access to it.
 - **The v0.2 order**, as in the roadmap row above.
 
 **Proposed, waiting on Mike.** These follow from the decisions above but go past what he said. Each is written into the spec as if agreed, so it can be read in place. Merging the pull request that added this list agrees to them, and striking one out here is how to say no.
