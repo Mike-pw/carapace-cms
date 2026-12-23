@@ -30,6 +30,8 @@ export default defineConfig({
 
 `markdoc.config.mjs` and `src/content.config.ts` stay the two lines they always were. They read the list from here.
 
+Adding a plugin is a change to code. Content can't add a plugin or turn one off, and `astro.config.mjs` is a protected file, so a change to it needs a person's review.
+
 Plugins run in the order they are listed. A preset is a list of plugins, so a list can sit inside the list.
 
 ## Writing a plugin
@@ -123,6 +125,15 @@ The site has these parts.
 
 The check runs twice. Before the build it gets the content, and `site.built` is undefined. After the build it runs again with `site.built` set, and returns what is wrong with the built pages. Pages on the legacy list are left out of `site.built`.
 
+## Examples have to work
+
+The examples are what the docs teach an agent, so a broken example teaches broken pages. Carapace checks them when it reads the config.
+
+- **A block's `example`** has to pass `carapace check` as a page of its own, and use the block.
+- **A field's `example`** has to be a line the field takes. `weight: heavy` fails for a field of type `number`.
+
+Carapace's own blocks and fields are held to the same in its tests.
+
 ## What stops the build before it starts
 
 These are config errors. Each one names the plugins involved.
@@ -131,6 +142,7 @@ These are config errors. Each one names the plugins involved.
 - **Two plugins add the same front matter field,** or a plugin adds one Carapace has.
 - **A block has no component,** or its component file isn't there.
 - **A field has no type or no example.**
+- **An example doesn't work.**
 - **A plugin has no name,** or two plugins share one.
 
 {% callout type="note" %}

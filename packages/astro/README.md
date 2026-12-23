@@ -79,6 +79,7 @@ export default function reviews() {
 - A field's `type` is `string`, `number`, `boolean`, `date` or `url`. Add `required: true` or `values: [...]` when it needs them.
 - `check` runs before the build with the content (`site.pages`), and again after it with the built pages (`site.built.pages`).
 - Two plugins that register the same tag, or add the same field, are a config error. So is a tag or a field Carapace already has.
+- Every example has to work. A block's `example` has to pass `carapace check` as a page of its own, and a field's `example` has to be a line the field takes. One that doesn't is a config error, because the examples are what the docs teach.
 - Carapace's own blocks and checks run through the same hooks, first.
 
 The types are exported: `CarapacePlugin`, `Field`, `Block`, `Site` and `Problem`.
