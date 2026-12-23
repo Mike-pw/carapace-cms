@@ -43,6 +43,7 @@
   },
   "devDependencies": {
     "@astrojs/markdoc": "^2.1.7",
+    "@markdoc/markdoc": "^0.7.0",
     "@types/node": "^24.19.5",
     "astro": "^7.5.3",
     "typescript": "^5.9.3",

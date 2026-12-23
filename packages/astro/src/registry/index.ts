@@ -1,0 +1,304 @@
+import type { Registry } from './types.js';
+
+export type {
+  AttributeType,
+  AttributeValue,
+  Registry,
+  RegistryAttribute,
+  RegistryEntry,
+} from './types.js';
+
+const blocks = (children: readonly string[]): string => children.filter(Boolean).join('\n\n');
+
+/** Attribute values are plain text, so Markdown characters in them are escaped. */
+const text = (value: unknown): string => String(value ?? '').replace(/[\\`*_[\]<>]/g, '\\$&');
+
+const link = (label: unknown, url: unknown): string => {
+  const target = String(url);
+  return `[${text(label)}](${/[\s()]/.test(target) ? `<${target}>` : target})`;
+};
+
+const listItem = (child: string): string => `- ${child.replace(/\n(?=[^\n])/g, '\n  ')}`;
+
+const quote = (markdown: string): string => markdown.replace(/^/gm, '> ').replace(/ +$/gm, '');
+
+const calloutLabels: Record<string, string> = { note: 'Note', tip: 'Tip', warning: 'Warning' };
+
+/** The core set: 8 blocks and 3 semantic tags. Everything else is an add-on. */
+export const registry: Registry = {
+  section: {
+    description: 'A full-width band of the page.',
+    useWhen: 'A page has distinct parts and one needs its own background or breathing room.',
+    attributes: {
+      tone: {
+        type: 'string',
+        description: 'The background of the band.',
+        required: false,
+        values: ['plain', 'accent'],
+        default: 'plain',
+      },
+    },
+    children: 'flow',
+    example: `{% section tone="accent" %}
+## Opening hours
+
+We are open Monday to Friday, 9 to 5.
+{% /section %}
+`,
+    markdown: (_, children) => blocks(children),
+    behaviour: null,
+  },
+
+  grid: {
+    description: 'Columns of equal or spanned items.',
+    useWhen: 'Several items of the same kind sit side by side, such as plans, features or people.',
+    attributes: {
+      columns: {
+        type: 'number',
+        description: 'How many columns on a wide screen.',
+        required: false,
+        values: [2, 3, 4],
+        default: 3,
+      },
+    },
+    children: 'flow',
+    example: `{% grid columns=2 %}
+{% card %}
+**Starter.** For one site.
+{% /card %}
+
+{% card %}
+**Team.** For a few people.
+{% /card %}
+{% /grid %}
+`,
+    markdown: (_, children) => children.filter(Boolean).map(listItem).join('\n'),
+    behaviour: null,
+  },
+
+  stack: {
+    description: 'Items in a row or column, with even spacing.',
+    useWhen: 'A few unlike items belong together in a line. For matching items in columns, use grid.',
+    attributes: {
+      direction: {
+        type: 'string',
+        description: 'Which way the items run.',
+        required: false,
+        values: ['column', 'row'],
+        default: 'column',
+      },
+      gap: {
+        type: 'string',
+        description: 'The space between items.',
+        required: false,
+        values: ['sm', 'md', 'lg'],
+        default: 'md',
+      },
+    },
+    children: 'flow',
+    example: `{% stack direction="row" gap="lg" %}
+[See the plans](/pricing/)
+
+[Talk to us](/contact/)
+{% /stack %}
+`,
+    markdown: (_, children) => blocks(children),
+    behaviour: null,
+  },
+
+  card: {
+    description: 'A bordered box for one idea: title, text, optional link.',
+    useWhen: 'One idea should stand apart from the text around it. Put several in a grid.',
+    attributes: {
+      href: {
+        type: 'url',
+        description: 'Where the card goes when clicked.',
+        required: false,
+      },
+      tone: {
+        type: 'string',
+        description: 'Use accent to make one card stand out from the others.',
+        required: false,
+        values: ['plain', 'accent'],
+        default: 'plain',
+      },
+      span: {
+        type: 'number',
+        description: 'How many grid columns the card takes up. Only matters inside a grid.',
+        required: false,
+        values: [1, 2, 3, 4],
+        default: 1,
+      },
+    },
+    children: 'flow',
+    example: `{% card href="/pricing/" tone="accent" %}
+### Pricing
+
+Simple plans for small sites.
+{% /card %}
+`,
+    markdown: ({ href }, children) =>
+      blocks(href === undefined ? children : [...children, link(href, href)]),
+    behaviour: null,
+  },
+
+  media: {
+    description: 'An image, video, audio clip or embed, by reference.',
+    useWhen: 'The page shows a picture, plays something or embeds a page. Wrap it in figure for a caption.',
+    attributes: {
+      src: {
+        type: 'url',
+        description: 'The file next to the page, or the address on the video, audio or embed host.',
+        required: true,
+      },
+      type: {
+        type: 'string',
+        description: 'What the source is.',
+        required: false,
+        values: ['image', 'video', 'audio', 'embed'],
+        default: 'image',
+      },
+      alt: {
+        type: 'string',
+        description: 'What it shows, for people who cannot see it. Needed unless decorative is true.',
+        required: false,
+      },
+      decorative: {
+        type: 'boolean',
+        description: 'True for an image that adds nothing to the meaning. Then leave alt out.',
+        required: false,
+        default: false,
+      },
+    },
+    children: 'none',
+    example: `{% media src="./workshop.jpg" alt="Two people repairing a bicycle" /%}
+`,
+    markdown: ({ src, type, alt, decorative }) => {
+      if (decorative === true) return '';
+      return type === 'image' ? `!${link(alt, src)}` : link(alt ?? src, src);
+    },
+    behaviour: null,
+  },
+
+  callout: {
+    description: 'A note, warning or tip.',
+    useWhen: 'The reader must not miss one short point. Use sparingly, or none of them stand out.',
+    attributes: {
+      type: {
+        type: 'string',
+        description: 'What kind of point it is.',
+        required: false,
+        values: ['note', 'tip', 'warning'],
+        default: 'note',
+      },
+    },
+    children: 'flow',
+    example: `{% callout type="warning" %}
+We are closed on public holidays.
+{% /callout %}
+`,
+    markdown: ({ type }, children) =>
+      quote(blocks([`**${calloutLabels[String(type)] ?? 'Note'}**`, ...children])),
+    behaviour: null,
+  },
+
+  icon: {
+    description: 'An icon from the set.',
+    useWhen: 'A small symbol helps people scan, such as next to a feature. Never as the only label.',
+    attributes: {
+      name: {
+        type: 'string',
+        description: 'The name of the icon in the set.',
+        required: true,
+      },
+      label: {
+        type: 'string',
+        description: 'What it means, when the text next to it does not say. Leave out if decorative.',
+        required: false,
+      },
+    },
+    children: 'none',
+    example: `{% icon name="check" label="Included" /%}
+`,
+    markdown: ({ label }) => text(label),
+    behaviour: null,
+  },
+
+  form: {
+    description: 'A contact or signup form, posting to the endpoint in the site config.',
+    useWhen: 'Visitors should send a message or join a list from the page itself.',
+    attributes: {
+      type: {
+        type: 'string',
+        description: 'contact asks for name, email and message. signup asks for email only.',
+        required: true,
+        values: ['contact', 'signup'],
+      },
+      submit: {
+        type: 'string',
+        description: 'The words on the button.',
+        required: false,
+        default: 'Send',
+      },
+    },
+    children: 'flow',
+    example: `{% form type="contact" submit="Send message" %}
+We reply within two working days.
+{% /form %}
+`,
+    markdown: ({ type }, children) =>
+      blocks([...children, `*This page has a ${type === 'signup' ? 'signup' : 'contact'} form.*`]),
+    behaviour: null,
+  },
+
+  figure: {
+    description: 'A picture, quote or table with a caption.',
+    useWhen: 'Something needs a caption or credit that stays attached to it.',
+    attributes: {
+      caption: {
+        type: 'string',
+        description: 'The caption. Adds to the alt text, never repeats it.',
+        required: true,
+      },
+    },
+    children: 'flow',
+    example: `{% figure caption="Our workshop in 2026." %}
+{% media src="./workshop.jpg" alt="Two people repairing a bicycle" /%}
+{% /figure %}
+`,
+    markdown: ({ caption }, children) => blocks([...children, `*${text(caption)}*`]),
+    behaviour: null,
+  },
+
+  details: {
+    description: 'Text that opens when the reader clicks its summary.',
+    useWhen: 'Only some readers need the detail, such as an answer in a list of questions.',
+    attributes: {
+      summary: {
+        type: 'string',
+        description: 'The line that is always visible.',
+        required: true,
+      },
+    },
+    children: 'flow',
+    example: `{% details summary="Can I change my booking?" %}
+Yes, up to a day before.
+{% /details %}
+`,
+    markdown: ({ summary }, children) => blocks([`**${text(summary)}**`, ...children]),
+    behaviour: null,
+  },
+
+  aside: {
+    description: 'Related content that is not part of the main text.',
+    useWhen: 'Background or a side story the page still makes sense without. For a warning or tip, use callout.',
+    attributes: {},
+    children: 'flow',
+    example: `{% aside %}
+The shop opened in 1987 in a converted stable.
+{% /aside %}
+`,
+    markdown: (_, children) => blocks(children),
+    behaviour: null,
+  },
+};
