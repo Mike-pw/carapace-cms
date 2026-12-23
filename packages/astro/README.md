@@ -31,7 +31,7 @@ export const collections = { pages: pages() };
 
 ```text
 # .carapace-version
-0.0.0
+0.1.0
 ```
 
 The last one holds the installed version of this package, the one the content is written for. `check` names the right value when the file is missing (see "The version file" below). The two middle files are the same on every site: options and plugins go in `carapace({ ... })` and nowhere else.
