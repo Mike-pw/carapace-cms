@@ -4,7 +4,7 @@ import { registry, type RegistryAttribute, type RegistryEntry } from '../src/reg
 
 const coreSet = [
   'section', 'grid', 'stack', 'card', 'media', 'callout', 'icon', 'form',
-  'figure', 'details', 'aside',
+  'figure', 'details', 'aside', 'table',
 ];
 
 const entry = (name: string): RegistryEntry => {
@@ -111,6 +111,12 @@ describe('as Markdown', () => {
       '[A tour](https://example.com/v)',
     );
     expect(markdown({ src: './a.jpg', type: 'image', decorative: true }, [])).toBe('');
+  });
+
+  test('a table is a pipe table, from one row per child and one line per cell', () => {
+    expect(entry('table').markdown({}, ['Day\nHours', 'Monday to Friday\n9 to 5', 'A | B\n10 to 2'])).toBe(
+      '| Day | Hours |\n| --- | --- |\n| Monday to Friday | 9 to 5 |\n| A \\| B | 10 to 2 |',
+    );
   });
 
   test('the rest keep their content and their words', () => {

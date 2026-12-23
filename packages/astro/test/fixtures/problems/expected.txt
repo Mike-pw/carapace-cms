@@ -1,0 +1,16 @@
+content/index.mdoc:1  error  Front matter needs 'description'.
+  fix: Add a line between the --- lines, like this: description: When the shop is open, and when it is closed.
+
+content/index.mdoc:7  error  'gallery' is not a tag in the registry.
+  fix: Use one of: section, grid, stack, card, media, callout, icon, form, figure, details, aside, table. Or write it as plain Markdown.
+
+content/index.mdoc:11  error  'card' has no attribute 'colour'.
+  fix: Remove it, or use one of: href, tone, span.
+
+content/index.mdoc:15  error  Attribute 'type' must match one of ["note","tip","warning"]. Got 'danger' instead.
+  fix: Set type to one of: "note", "tip", "warning".
+
+content/index.mdoc:19  error  The page has more than one '# ' heading.
+  fix: Change this one to '## '. A page has one '# ' heading, its title, on line 5.
+
+5 errors in 1 page. 1 page checked.
