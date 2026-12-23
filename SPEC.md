@@ -459,12 +459,14 @@ Links pre-fill but never start a session; the person presses Enter. The setup pr
 - **`public/_headers` are applied**: CSP, HSTS, `nosniff` and the referrer policy are on the live site, the 404 page returns 404, and `_headers` itself isn’t served.
 - **Claude in Chrome follows the short prompt well.** It opened the form in a new tab, didn’t pick between two Cloudflare accounts on its own, read the starter’s code and said what it found, listed the steps, and stopped before Deploy. It quotes the starter’s README to the person, so the README is onboarding copy.
 - **Claude needs its GitHub App on the new repo before it can push.** In the first guided run it built the whole page and only then found the push refused. Someone whose app covers only selected repos gets a prompt to add the new one. The access step now comes first in three places: the setup prompt, the placeholder page and the `build-site` skill.
+- **The whole path produced a real page.** From one sentence, Claude built a homepage with a drawn SVG, pushed a branch, and the person merged pull request #1. Cloudflare rebuilt and the page went live, with the SVG served through Astro’s image pipeline and the CSP intact.
+- **Preview links need a `previews` block in `wrangler.jsonc`.** Cloudflare builds branches with `npx wrangler preview`, which fails without it, so the first pull request had a failed check and no preview. With `"previews": {}` added, the check passes and Cloudflare’s bot comments on the pull request with a preview address (`<id>-<name>.<account>.workers.dev`) that carries the same headers. The starter now has the block.
+- **Nothing stopped a merge with a failed check.** Branch protection with required checks is still not set by anything in this path.
 - **A person with more than one Cloudflare account** has to pick one first. A new user won’t see that screen.
 
 Still open:
 
 - A brand-new Cloudflare account: the sign-up and connect-GitHub screens, and that the token defaults to “create new”.
-- Whether a pull request gets a preview link from Cloudflare, and where it appears.
 - Whether the skill’s dry-run push is refused in a cloud session without write access, as it should be.
 - Whether the line breaks in the setup prompt survive the `claude.ai/new?q=` link.
 - Whether choosing “Only select repositories” for Cloudflare’s GitHub app stops it creating the new repo. Claude suggested that choice unprompted.
