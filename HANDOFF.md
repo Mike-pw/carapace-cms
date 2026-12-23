@@ -38,7 +38,7 @@ Carapace is an AI-native CMS: no server, no database, no admin. Content is Markd
 
 ## Where things stand (2026-12-23)
 
-**v0.1 is built** (steps 1 to 9, pull requests #2 to #18). The goal held: a page that uses a tag or attribute outside the registry fails `carapace check` and the build with the file, the exact line and a fix line, and a page inside the registry builds to plain HTML. `@carapace-cms/astro` is still `0.0.0` and not on npm. The starter people deploy is still the hand-written test starter, and moves onto the package in v0.2. Step 9's pull request lists everything that turned out different from the spec. Each of those is already written into the spec.
+**v0.1 is built** (steps 1 to 9, pull requests #2 to #18). The goal held: a page that uses a tag or attribute outside the registry fails `carapace check` and the build with the file, the exact line and a fix line, and a page inside the registry builds to plain HTML. `@carapace-cms/astro` is `0.1.0` (pull request #19) and not on npm. The starter people deploy is still the hand-written test starter, and moves onto the package in v0.2. Step 9's pull request lists everything that turned out different from the spec. Each of those is already written into the spec.
 
 **Built and passing**
 
@@ -72,7 +72,7 @@ Carapace is an AI-native CMS: no server, no database, no admin. Content is Markd
 - **Two built-in checks** in `src/check/builtin.ts`. `carapace:format` reports an unformatted page at the first line that differs, with `Run carapace format.`, or the guard's own message when formatting would change the page. `carapace:version` fails when `.carapace-version` is missing or holds no version. Both run before the build only, so the build refuses what they refuse.
 - **The guard catches more than the three cases found first.** The formatter also drops the backslash in `\-`, `\*`, `\_` and `\[`. Comparing the trees catches all of them, so the rule held as written.
 - **One refusal is said once.** A tag shown as text with a backslash (`\{% card %}`) was already refused by the content check as a tag left in the text, with the same backticks fix, so `carapace:format` leaves it to that check. `carapace format` still names it.
-- **Every site in the tests has a `.carapace-version`** holding `0.0.0`, and so does `apps/website`. `test/format.test.ts` formats every fixture page and every website page twice. The embeds fixture's page and the smoke site's page were the only ones that changed: their long `media` tags now wrap one attribute to a line.
+- **Every site in the tests has a `.carapace-version`** holding the package's version (`0.1.0` since #19), and so does `apps/website`. `test/format.test.ts` formats every fixture page and every website page twice. The embeds fixture's page and the smoke site's page were the only ones that changed: their long `media` tags now wrap one attribute to a line.
 - **Not built:** comparing `.carapace-version` with the installed package. That is `carapace upgrade` and "migrations pending", in v0.2.
 
 **Step 9, in pull request #18** (2026-12-23). v0.1 closed out.
@@ -82,7 +82,7 @@ Carapace is an AI-native CMS: no server, no database, no admin. Content is Markd
 - **No source maps in the package.** They pointed at `src/`, which doesn't ship, and every site build printed 13 Vite warnings about it. `packages/astro/tsconfig.json` sets `sourceMap: false`.
 - The two READMEs, the spec's roadmap row and the website's status lines say v0.1 is built.
 
-**Next:** v0.2, and only with Mike (see "After v0.1" in the plan). Open for him: whether the package version moves to `0.1.0` now, and the items under "Waiting on Mike".
+**Next:** v0.2, and only with Mike (see "After v0.1" in the plan). Open for him: the items under "Waiting on Mike". The package version moved to `0.1.0` in #19 (Mike, 2026-12-23). Nothing is published or tagged.
 
 **The wording changed in pull request #14** (2026-12-23). The fields between a page's `---` lines are "metadata" in the docs and the check's messages, where they were "front matter". The code keeps `frontmatter` in its names. The hosting doc gained "Keeping previews private".
 
