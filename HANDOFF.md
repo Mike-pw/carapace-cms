@@ -34,6 +34,7 @@ Carapace is an AI-native CMS: no server, no database, no admin. Content is Markd
 - **Not tied to a vendor** (2026-12-23): every path works without Claude. A paid Claude plan is needed only for the guided install (Claude in Chrome) and for changing the site by asking Claude (Claude Code on the web). The site says so wherever it names a plan, and `/docs/any-agent/` has the other paths. Guides for the other main coding tools come in v0.3, each tested end to end.
 - **Building and changing happen through an agent**, Claude on the web first: skills committed in `.claude/skills/`, `CLAUDE.md` imports `AGENTS.md`, a `SessionStart` hook runs `npm install`, branch protection on `main` is required (the person turns it on: Claude in Chrome, `npx carapace harden` or the manual import; Claude on the web can’t, because its GitHub app has Administration as read only), and an independent agent in GitHub Actions checks every PR's preview with Chrome DevTools MCP.
 - **Hosts are options:** Cloudflare Workers with static assets by default (not Pages: the Deploy button only supports Workers; previews, real headers), GitHub Pages as the no-extra-account option (public repos only on the free plan).
+- **Decided after v0.1 (2026-12-23):** one package, no `core` split yet; the `Accept: text/markdown` Worker is a per-host add-on; the starter's source moves into a folder of this repo, copied out to `carapace-starter` on release; the website stays here for now; front doors are built easy to hard, the browser path before `npm create carapace`; Mike owns the npm names; v1 is retired after the domain moves. The spec has each one.
 - **Separate from Performant.** This is Mike's personal project: personal repo, no links to Performant or its repos.
 
 ## Where things stand (2026-12-23)
@@ -242,8 +243,8 @@ What #11 added, each tested on the preview Worker on 2026-12-23:
 
 Mike's steps:
 
-1. In Workers & Pages, create a Worker by importing the `Mike-pw/carapace-cms` repository. Name it `carapace-website`. Leave the root directory empty. Build command `pnpm build`. Deploy command `npx wrangler deploy --cwd apps/website`. Preview command `npx wrangler preview --cwd apps/website`. These are untested until the first build runs. The deploy command passed a dry run from the repo root.
-2. Open the Worker's `workers.dev` address and check the site.
+1. In Workers & Pages, create a Worker by importing the `Mike-pw/carapace-cms` repository. Name it `carapace-website`. Leave the root directory empty. Build command `pnpm build`. Deploy command `npx wrangler deploy --cwd apps/website`. Preview command `npx wrangler preview --cwd apps/website`. Run on 2026-12-23 in a fresh clone the way Workers Builds does (Node from `.node-version`, pnpm 11.13.1 from `packageManager` through Corepack, `pnpm install --frozen-lockfile`, `pnpm build`, then the deploy command with `--dry-run`): all passed. The real first build hasn't run yet.
+2. Open the Worker's `workers.dev` address and check it with `node apps/website/scripts/verify-deploy.mjs <address>`. It checks the 38 v1 addresses (frozen in `scripts/v1-addresses.json`), every page in the sitemap, the files for search engines, the 404 page and the headers.
 3. In the zone's DNS records, delete the record that points carapace-cms.com at Pages. In the Pages project, remove carapace-cms.com from its custom domains. Cloudflare won't add a domain to a Worker while Pages holds it.
 4. In the Worker, under Settings and then Domains & Routes, add carapace-cms.com as a custom domain.
 
@@ -251,11 +252,22 @@ The site is down between steps 3 and 4, about a minute. To go back, remove the d
 
 After the move:
 
+- Run `node apps/website/scripts/verify-deploy.mjs https://carapace-cms.com --live`. With `--live` it also fails if the domain sends `noindex`.
 - Submit `https://carapace-cms.com/sitemap-index.xml` in Search Console. The old `/sitemap.xml` redirects to it.
 - Leave Cloudflare Web Analytics' automatic setup and Rocket Loader off for the zone. Both add a script to each page, and the Content Security Policy blocks it.
 - Deleting the `carapace-v2-preview` Worker is Mike's call.
 
 Not carried over from v1: site search, the contact form, share images, and the `.md` copy of each page (`/blog/what-is-carapace/index.md` now returns 404). The `.md` copies come back with the `aeo` plugin in v0.2.
+
+## Retiring v1
+
+Once carapace-cms.com has run on v2 for a while. Each item needs Mike's go-ahead before anything is deleted. Found on 2026-12-23, read-only.
+
+- **Cloudflare:** the Pages project `carapace` (serves carapace-cms.com until the move), the Workers `carapace-isr`, `carapace-image-upload`, `carapace-mcp-remote`, `carapace-scheduler` and `carapace-preview` (none has a route or custom domain on carapace-cms.com, so they don't affect the move), the KV namespaces `carapace-OAUTH_KV` and `carapace-OAUTH_KV_preview`, and the R2 bucket `carapace`. Look at what the R2 bucket holds before deleting it.
+- **npm:** `carapace-cms` (1.x, latest 1.25.0) and `create-carapace` (0.1.0). Deprecate, don't unpublish. Deprecate `create-carapace` for `<1` only, so the v2 version isn't marked.
+- **GitHub:** archive `carapace`, `carapace-content` and `carapace-starter-content`. Delete the test repos `carapace-test` and `carapace-test-claude`.
+- **Elsewhere:** the old `carapace` MCP server in Mike's Claude settings, and `~/carapace-v1-secrets/`.
+- Not v1, and not to touch: the other Workers and Pages projects on the account.
 
 ## Waiting on Mike
 
@@ -265,11 +277,11 @@ These don't block v0.1.
 2. Deleting the test repos `carapace-test` and `carapace-test-claude` (needs `gh auth refresh -h github.com -s delete_repo`) and their Cloudflare sites.
 3. Connecting the repo to Cloudflare's builds for `apps/website`, in the Cloudflare dashboard, so each pull request gets a preview link. Until then the preview is deployed by hand.
 4. The draft blog post in pull request #1. A tidied copy is in the website draft as `content/blog/how-carapace-is-built.mdoc`.
-5. One open design question: whether to split an engine-independent `@carapace-cms/core` out of `@carapace-cms/astro` (default: no, one package until there is a second engine).
-6. One proposal in the spec to confirm or change. `Accept: text/markdown` would be a small add-on per host (for example `@carapace-cms/cloudflare`), not part of the core, since Cloudflare's own feature needs a Pro plan.
-7. Moving carapace-cms.com to the v2 site. Three steps in the Cloudflare dashboard, after a go-live pull request with redirects for the 24 old addresses, a 404 page, sitemap, robots.txt and llms.txt, and with the preview bar and `noindex` off.
+5. ~~Whether to split `@carapace-cms/core` out.~~ Decided 2026-12-23: no, one package until there is a second engine.
+6. ~~The `Accept: text/markdown` proposal.~~ Decided 2026-12-23: yes, as written. `Accept: text/markdown` would be a small add-on per host (for example `@carapace-cms/cloudflare`), not part of the core, since Cloudflare's own feature needs a Pro plan.
+7. Moving carapace-cms.com to the v2 site (Mike, 2026-12-23: go ahead once things are stable). See "Going live" above. Three steps in the Cloudflare dashboard, after a go-live pull request with redirects for the 24 old addresses, a 404 page, sitemap, robots.txt and llms.txt, and with the preview bar and `noindex` off.
 8. Removing the old `carapace` MCP server from his Claude settings once v1's server is retired.
-9. Two repo questions for v0.2 (Mike asked 2026-12-23, and the layout stays as it is for now). Whether the starter's source lives in a folder of this repo, built in CI against the package and copied out to `carapace-starter` on release. And whether the website moves to its own repo made from the starter once the package is on npm, so it has the same shape a user's site has. Not checked yet: whether the Deploy to Cloudflare button can point at a folder of a repo.
+9. ~~Two repo questions for v0.2.~~ Decided 2026-12-23: the starter's source moves into a folder of this repo; the website stays here for now. The original question: (Mike asked 2026-12-23, and the layout stays as it is for now). Whether the starter's source lives in a folder of this repo, built in CI against the package and copied out to `carapace-starter` on release. And whether the website moves to its own repo made from the starter once the package is on npm, so it has the same shape a user's site has. Not checked yet: whether the Deploy to Cloudflare button can point at a folder of a repo.
 
 ## How Mike works
 
