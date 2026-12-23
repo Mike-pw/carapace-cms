@@ -73,14 +73,13 @@ content/contact.mdoc:8  error  The site has no form named 'contcat'. Its forms a
 **What you see.**
 
 ```text
-media embeds come only from www.youtube-nocookie.com and player.vimeo.com, over https.
+content/video.mdoc:8  error  An embed comes only from www.youtube-nocookie.com and player.vimeo.com, over https. Got 'https://www.loom.com/embed/0281766fa2d04bb788eaf19e65135184'.
+  fix: Use an address on one of those hosts. To allow another host, the site owner adds it to the embed list in astro.config.mjs: carapace({ embeds: ['...'] }).
 ```
 
 **What to do.** Use the host's embed address, not the page address. For YouTube, use the privacy-enhanced embed code (`https://www.youtube-nocookie.com/embed/...`). For Vimeo, use `https://player.vimeo.com/video/...`. Hosts must match exactly, so `youtube.com` or `youtube-nocookie.com` without `www.` are refused.
 
-{% callout type="note" %}
-Planned for v0.1. Adding other embed hosts in config. Until then, only these two work.
-{% /callout %}
+For another host, the site owner adds it to the embed list in `astro.config.mjs`, as `carapace({ embeds: ['player.vimeo.com', 'www.loom.com'] })`. The list replaces the default, so keep any default host the site still uses. Each entry is one exact host.
 
 ## An icon name isn't found
 
