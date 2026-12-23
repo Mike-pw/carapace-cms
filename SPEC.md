@@ -33,6 +33,7 @@ Every one of these is a check in the recommended preset. **Carapace’s answer i
 6. **Agents and humans alike.** Anything a person can’t follow by reading the files is too clever. Agent instructions are generated from the same source the checks enforce, so they never drift.
 7. **Every feature rides an existing primitive** (from Carapace v1): git, the static build, a plugin or the host. Never a new subsystem.
 8. **A solid, simple start beats solving everything.** Ship the core, then grow.
+9. **The safe way is the default, never a wall** (Mike, 2026-12-23: no trade-off that makes something obvious and simple impossible). The strict part is content, which can never hold code. The site around it is an Astro site, and anything Astro can do stays possible: a page of the site’s own, an endpoint, an adapter, another integration. Stepping off the checked path is a visible choice. `check` names it, it goes on the statement on the pull request, and Carapace’s promise stops covering that piece and nothing else. A design that would close off something simple in Astro is the wrong design.
 
 ## Built on Astro
 
