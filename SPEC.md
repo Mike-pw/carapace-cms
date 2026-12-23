@@ -159,10 +159,17 @@ image: ./pricing.png
 Every plan includes the same checks.
 
 {% grid columns=3 %}
-{% card href="/start" %}**Starter.** For one site.{% /card %}
-{% card href="/team" %}**Team.** For a few people.{% /card %}
+{% card href="/start" %}
+**Starter.** For one site.
+{% /card %}
+
+{% card href="/team" %}
+**Team.** For a few people.
+{% /card %}
 {% /grid %}
 ```
+
+**Block tags go on their own lines.** Markdoc reads `{% card %}text{% /card %}` on one line as inline text inside a paragraph, which would put a block element inside a `<p>` (found 2026-12-22). `check` rejects that form, with a fix line that says to put the opening and closing tags on their own lines. `icon` is the exception, since it belongs inside text.
 
 **Allow-list, enforced twice**
 
@@ -621,6 +628,7 @@ A minimal Astro 7 + Markdoc project with one `callout` block, built by hand.
 **Decided 2026-12-22**
 
 - **Package names:** the `@carapace-cms/*` scope (see Naming). `inspect` ships as `@carapace-cms/inspect`, so Playwright stays out of normal installs.
+- **Licence:** MIT, the same as Astro and v1.
 - **Language:** TypeScript, compiled to JS before publish. Matches v1, so reused pieces copy over as they are.
 - **Repo:** one monorepo (`carapace-cms`, pnpm workspaces) holding the packages (`packages/`) and the Carapace website (`apps/website`), which uses the local packages directly. A CI job runs `npm pack` on the packages, copies the starter into a temporary folder, installs those packed files into it, builds it, and runs `check`, so the real install path is tested on every change.
 - **Content format:** Markdoc (`.mdoc`) only; no plain `.md` content files.
@@ -633,5 +641,4 @@ A minimal Astro 7 + Markdoc project with one `callout` block, built by hand.
 
 - ~~How does a non-developer reach the agent?~~ Decided: Claude on the web (see Agent layer). Still true on every path: `check` failures must read in plain words when an agent relays them, and the preview link is the non-developer’s main way to see a change.
 
-- Licence: v1 is already MIT, the same as Astro, so both options are MIT.
 - Measure it: run the same 10 site tasks with an agent on Carapace and on a plain Astro or Next starter, and compare tool calls, tokens, time and failures.

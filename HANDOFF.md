@@ -37,9 +37,11 @@ Carapace is an AI-native CMS: no server, no database, no admin. Content is Markd
 - Nothing from v1 is left on `main` or in the local folder. v1 is tag `v1` and branch `v1.x`, matching `carapace-cms@1.25.0` on npm. Its secrets files are in `~/carapace-v1-secrets/`, outside any repo.
 - The getting-started flow was run end to end once (spec, Getting started). It uses a hand-written test starter at `github.com/Mike-pw/carapace-starter` and a preview page at carapace-cms.com/get-started/.
 
+- Steps 1 and 2 of the plan are merged (pull requests #2 and #3). `pnpm test` builds the fixture site in `packages/astro/test/fixtures/basic/` and tests the block registry in `packages/astro/src/registry/`. The registry is data only: nothing renders yet. **Step 3 is next**, on the branch `step-3-schema-and-components`, which already holds these spec and handoff updates.
+
 **Not built**
 
-- Everything Carapace is for: the block registry, the blocks, the allow-list, `check`, the plugin interface, formatting, upgrades, the preset, the generated agent files, `inspect`. The test starter enforces nothing. In testing, one plain request produced 8 new components and a merge with a failed build.
+- Most of what Carapace is for: rendering the blocks, the allow-list, `check`, the plugin interface, formatting, upgrades, the preset, the generated agent files, `inspect`. The test starter enforces nothing. In testing, one plain request produced 8 new components and a merge with a failed build.
 
 **Research already done** (read before building the matching part)
 
@@ -70,11 +72,11 @@ Carapace is an AI-native CMS: no server, no database, no admin. Content is Markd
 
 The goal of v0.1 is one sentence. A page that uses a tag or attribute outside the registry fails `carapace check` with the file, the exact line and a fix line, and a page inside the registry builds to plain HTML.
 
-**Step 1. Tests and a fixture site.**
+**Step 1. Tests and a fixture site. (Done, #2)**
 Add `vitest` to `packages/astro` and a root `pnpm test` script. Add `packages/astro/test/fixtures/basic/`, a tiny Astro site with `content/index.mdoc` (front matter with `title` and `description`, a heading, a paragraph). Add one test that builds the fixture with Astro's programmatic `build()` and asserts `dist/index.html` exists. Add `pnpm test` to CI.
 Done when: `pnpm test` runs one passing test locally and in CI.
 
-**Step 2. The block registry, as data.**
+**Step 2. The block registry, as data. (Done, #3)**
 In `packages/astro/src/registry/`, define the TypeScript type for a registry entry (spec, "Components and behaviours") with these fields: `description`, `useWhen`, `attributes` (each with a type, allowed values, required or not), `children`, `example`, `markdown` (how the block reads as Markdown, a function), `behaviour` (always `null` in v0.1). Write entries for the 8 blocks (`section`, `grid`, `stack`, `card`, `media`, `callout`, `icon`, `form`) and 3 tags (`figure`, `details`, `aside`). Keep attributes few. Where the spec doesn't name an attribute, choose the smallest sensible set and list your choices in the pull request for Mike.
 Done when: unit tests check that every entry has every field, and that every `example` uses only its own declared attributes.
 
@@ -88,7 +90,7 @@ Done when: the fixture has no `src/pages/`, builds `/` and `/about/`, a draft pa
 
 **Step 5. `carapace check`, content rules.**
 Add a `carapace` bin to `packages/astro` with one command, `check`. It reads every `.mdoc` file, validates front matter against the schema and the body against the Markdoc schema, and prints every problem in one run. Each problem has a level, file, line, message and a fix line an agent can act on (spec, "Plugin interface", the `check` return shape). The line must be the tag's own line: the proof of concept showed Markdoc reporting one line early, so write a test for that case first. Exit code 1 on any error. Add `--json`.
-Done when: a fixture with five different problems (unknown tag, unknown attribute, bad attribute value, missing `description`, two `# ` headings) produces exactly five reported problems with correct lines, checked by a test against an expected-output file.
+Done when: a fixture with five different problems (unknown tag, unknown attribute, bad attribute value, missing `description`, two `# ` headings) produces exactly five reported problems with correct lines, checked by a test against an expected-output file. Two more rules each have their own test: a block tag written on one line is rejected (spec, "Block tags go on their own lines"), and `media` needs `alt` or `decorative=true`.
 
 **Step 6. The built-HTML check.**
 In `astro:build:done`, read every HTML file in the output and fail on anything outside the allow-list: `script` (except what Astro's own CSP hashing produced), `style` elements, `iframe`, `on*` attributes, inline `style` attributes, `javascript:` and `data:` URLs in links. Report the page and the element. This is the second enforcement of the allow-list, for anything that got past the Markdoc schema (spec, "Allow-list, enforced twice").
@@ -115,6 +117,9 @@ Done when: Mike has a pull request that says what v0.1 does, with the command ou
 - **pnpm blocks install scripts** by default, and the spec forbids `postinstall` anyway.
 - **`.astro` files in a package** aren't compiled by `tsc`. Ship the source files.
 - **Markdoc line numbers** can be one early. Test against the tag's own line.
+- **One-line block tags parse as inline.** `{% card %}text{% /card %}` on one line ends up inside a paragraph. Write fixtures with the tags on their own lines.
+- **`pnpm build`, `pnpm test` and `pnpm test:install` all delete `packages/astro/dist`.** Don't run them at the same time in one checkout. Use separate copies.
+- **A fixture must not have its own `package.json`**, or it can't import `@carapace-cms/astro`.
 - **`Markdoc.format`** on a hand-written file changes more than you'd expect the first time (a blank line, renumbered lists). It is stable after that.
 - **CSP:** the starter sets `build.inlineStylesheets: 'never'` so no inline `<style>` is produced. A policy in a `<meta>` tag and one in a header both apply, and a resource must pass both.
 - **Cloudflare previews** need `"previews": {}` in `wrangler.jsonc`.
