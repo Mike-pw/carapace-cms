@@ -3,6 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { AstroIntegration } from 'astro';
 import { legacyNote, reportBuilt, withoutPolicy } from './check/html.js';
+import { exampleProblems } from './check/examples.js';
 import { check, checkBuilt, report, withoutRepeats, type Problem } from './check/index.js';
 import { frameSrc } from './embeds.js';
 import { legacyFiles } from './legacy.js';
@@ -51,6 +52,11 @@ const ownDirectives = ['frame-src', 'object-src', 'base-uri'];
  */
 export default function carapace(options: CarapaceOptions = {}): AstroIntegration & { settings: Settings } {
   const settings = settingsFrom(options);
+  // A plugin's examples are what the docs teach, so one that doesn't work is a config error.
+  const wrong = exampleProblems(settings);
+  if (wrong.length > 0) {
+    throw new Error(`${wrong.join('\n')}\nFix the example in the plugin, or take the plugin out of carapace({ plugins: [...] }).`);
+  }
   shareSettings(settings);
   let root = process.cwd();
   let base = '/';

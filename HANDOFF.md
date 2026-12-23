@@ -62,11 +62,11 @@ Carapace is an AI-native CMS: no server, no database, no admin. Content is Markd
 - **Carapace's own rules are three built-in plugins** that run first: `carapace:blocks` (`src/blocks.ts`), and `carapace:content` and `carapace:allow-list` (`src/check/builtin.ts`). The check on the built pages returns the same problem shape as every other check now.
 - **`check` runs twice**, before the build on the content and after it on the built pages (`site.built`). A problem said the first time isn't printed again.
 - The fixture is `test/fixtures/plugin/`: one field (`owner`), one block (`pullquote`) and one check, all three seen in a real build. `test/fixtures/plugin-error/` has a plugin whose check stops the build. `pnpm test:install` builds a site with a plugin from the packed package.
-- The spec left four things open (how the list reaches the other config files, what a field looks like, what a block needs, what `check` gets). Each is written into the spec under "Plugin interface", for Mike to confirm or change.
+- The spec left four things open (how the list reaches the other config files, what a field looks like, what a block needs, what `check` gets). Mike confirmed all four on 2026-12-23. His additions are in the step 7 follow-up: a plugin's examples have to work (`packages/astro/src/check/examples.ts`, a config error), Carapace's own examples are tested the same way, and `astro.config.mjs` stays a protected file because adding a plugin is code.
 
 **Step 8 is next.** Its findings so far are under the step, in the plan below.
 
-**One branch is waiting for step 7 to merge.** `metadata-wording` is pushed, with no pull request yet. It sits on top of step 7 and says "metadata" where the docs and the check's messages said "front matter", and adds "Keeping previews private" to the hosting doc. All four commands pass on it. Open its pull request against `main` once #13 is merged. If `main` has moved, merge `main` into it first, never force push.
+**The wording changed in pull request #14** (2026-12-23). The fields between a page's `---` lines are "metadata" in the docs and the check's messages, where they were "front matter". The code keeps `frontmatter` in its names. The hosting doc gained "Keeping previews private".
 
 **Not built**
 
@@ -250,9 +250,7 @@ These don't block v0.1.
 6. One proposal in the spec to confirm or change. `Accept: text/markdown` would be a small add-on per host (for example `@carapace-cms/cloudflare`), not part of the core, since Cloudflare's own feature needs a Pro plan.
 7. Moving carapace-cms.com to the v2 site. Three steps in the Cloudflare dashboard, after a go-live pull request with redirects for the 24 old addresses, a 404 page, sitemap, robots.txt and llms.txt, and with the preview bar and `noindex` off.
 8. Removing the old `carapace` MCP server from his Claude settings once v1's server is retired.
-9. Step 7's four choices, in the spec under "Plugin interface": one plugin list in `carapace({ plugins })`, fields as `{ type, description, example }` and not zod types, a block as a registry entry plus `component`, and `check(site)` running twice.
-10. One more proposal in the spec: an optional `canonical` metadata field from the seo plugin, for a page republished from somewhere else.
-11. Wording, to confirm. The fields between a page's `---` lines are called "metadata" in the docs and the check's messages, where they were "front matter" (Mike's lean, 2026-12-23). The code keeps `frontmatter` in its names. Done in the pull request after step 7, which also adds "Keeping previews private" to the hosting doc.
+9. Two repo questions for v0.2 (Mike asked 2026-12-23, and the layout stays as it is for now). Whether the starter's source lives in a folder of this repo, built in CI against the package and copied out to `carapace-starter` on release. And whether the website moves to its own repo made from the starter once the package is on npm, so it has the same shape a user's site has. Not checked yet: whether the Deploy to Cloudflare button can point at a folder of a repo.
 
 ## How Mike works
 
