@@ -8,7 +8,7 @@ description: Problems you can hit with a Carapace site today, what you see when 
 These are real problems that come up in Carapace v2 today. Each one says what you see and what to do. If you work through Claude, you can paste the message to it and ask it to fix the page.
 
 {% callout type="note" %}
-Planned for v0.1. Today the build stops on the first problem it finds. `carapace check` will report every problem at once, each with the file, the exact line and a fix line.
+The build stops on the first problem it finds. Run `carapace check` to see every problem at once, each with the file, the exact line and a fix line.
 {% /callout %}
 
 ## A block shows up inside a paragraph
@@ -20,7 +20,7 @@ Planned for v0.1. Today the build stops on the first problem it finds. `carapace
 **What to do.** Put the opening tag, the content and the closing tag each on its own line. The `icon` block is the one exception, since it belongs inside a line of text.
 
 {% callout type="note" %}
-Planned for v0.1. Today nothing stops a block written on one line. `check` will reject it with a fix line.
+The build and `carapace check` both refuse a block written on one line, and `check` says how to write it.
 {% /callout %}
 
 ## The build stops on a front matter field

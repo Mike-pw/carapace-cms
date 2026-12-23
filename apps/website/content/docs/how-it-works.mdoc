@@ -19,7 +19,7 @@ Astro is the engine. Carapace is one Astro integration on top of it, and everyth
 - **Agent layer.** AGENTS.md, skills and a block reference, generated from the same source the checks use.
 
 {% callout type="note" %}
-Planned. The plugin interface and `check` are part of v0.1 and not built yet. The recommended preset and the theme are v0.2. The agent layer is v0.3.
+Partly built. `carapace check` works today. The plugin interface is part of v0.1 and not built yet. The recommended preset and the theme are v0.2. The agent layer is v0.3.
 {% /callout %}
 
 The starter template, [carapace-starter](https://github.com/Mike-pw/carapace-starter), is what you deploy. It will hold only what is your own (the config, tokens, content and generated agent files). The rules live in the npm packages, so `npm update` brings new checks to every site.
@@ -49,7 +49,7 @@ Anything that isn't in the registry fails. That includes Markdoc features that w
 Links and sources are checked at both points too. They must be a site path, a relative path or an http(s) address.
 
 {% callout type="note" %}
-Planned for v0.1. Today the build stops on the first problem Markdoc finds. `carapace check`, which reports every problem at once with a fix line for each, and the check on the built HTML are steps 5 and 6.
+Partly built. The build stops on the first problem Markdoc finds, and `carapace check` reports every problem at once with a fix line for each. The check on the built HTML is step 6 of v0.1.
 {% /callout %}
 
 ## The build

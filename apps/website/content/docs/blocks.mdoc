@@ -5,7 +5,7 @@ description: Every Carapace block, its attributes and the values each one takes,
 
 # Blocks
 
-Pages are Markdown plus these 11 blocks. Nothing else is accepted. An unknown tag, attribute or value stops the build with the file and what to change.
+Pages are Markdown plus these 12 blocks. Nothing else is accepted. An unknown tag, attribute or value stops the build with the file and what to change.
 
 {% callout type="note" %}
 This page is generated from the block registry, the same source the Markdoc schema comes from. If it says an attribute exists, the build accepts it.
@@ -182,4 +182,25 @@ Holds Markdown and other blocks.
 {% aside %}
 The shop opened in 1987 in a converted stable.
 {% /aside %}
+```
+
+## table
+
+Rows and columns of data, with a header row. Every item has the same fields, such as prices or opening hours. Not for layout: use grid for that.
+
+No attributes.
+
+Holds Markdown and other blocks.
+
+```markdoc {% process=false %}
+{% table %}
+- Day
+- Hours
+---
+- Monday to Friday
+- 9 to 5
+---
+- Saturday
+- 10 to 2
+{% /table %}
 ```
