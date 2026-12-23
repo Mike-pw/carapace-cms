@@ -347,7 +347,24 @@ The first thing the test’s owner asked for was a game. The starter had no answ
 | `scrollspy`, `back-to-top`, `code-copy` | Site furniture |
 | `marquee`, `image-compare`, `search`, `contact-form` | Heavier pieces, as add-ons |
 
-An agent reaches for these first. Using one adds no new script, so it needs no yes from anyone: it is content, checked like content. A custom behaviour is for what they can’t do, because people can ask for anything, and the first test’s owner asked for a game. Read against that test, and not yet tried: the quiz, the recipe filters, the oz/ml switch and the snow switch are these pieces put together, and the candy canes need no script (CSS can follow the scroll position in the browsers that support it, and they stand still in the rest). The planner’s sums, the shopping list’s adding up and the game are custom. Which pieces ship in the package and which as add-ons is settled in the step.
+**A small set, and no bloat** (Mike, 2026-12-23). The built-in pieces are primitives, not features. Each does one general thing and knows nothing about recipes, menus or prices, so the same few serve a quote form, a quiz, a packing list or a price table. They fall into three jobs:
+
+| Job | Pieces | New |
+| --- | --- | --- |
+| Hold something the visitor sets | `toggle` (on or off), `select-group` (one of several), a number (a field, a stepper or a slider) | The number |
+| Work something out from it | Sums: add, subtract, multiply, divide, round, and adding up a list | Sums |
+| Show the result | Text that carries a value, show or hide on a condition, `filter`, `counter`, `reveal` | |
+
+**Sums are one primitive, not four.** A value has a name and a formula over other named values, written the way a spreadsheet cell is: `guests * (hours + 1)`. This replaces the earlier “no formulas in content”. A formula is arithmetic and nothing else. It has numbers, the four operations, brackets, comparisons, a few functions (round up or down, the smaller or larger of two, the total or count of a list) and the names of other values. It can’t loop, call anything, touch the page or reach the network, and it is read by a small parser in the package, never by `eval`. So it keeps the promise content makes: the worst a wrong or poisoned formula can do is show a wrong number, the same class of harm as a wrong word.
+
+- **`check` reads every formula at build**: one that doesn’t parse, names a value that isn’t there, or goes round in a circle fails with the line and a fix, like any other content.
+- **The build works the result out once**, from the starting values, and writes it into the page. With scripts off the page shows that answer, and with them on it follows the visitor.
+- **Adding up a list** is the same primitive: the total of a field across the entries the visitor picked, grouped by a key where that is wanted. The first test’s shopping list (the same ingredient from three recipes, added together) is that, and so is an order total.
+- **Numbers are shown the way the visitor’s language writes them**, with a unit and a plural form that come from content.
+
+**The rule for adding a primitive, or a block.** It has to have shown up in a real build, and the pieces that exist must not be able to make it when put together. One general piece is preferred to several narrow ones, and a narrow one (a “recipe scaler”) is never added. Everything is unstyled apart from the tokens, takes its words from content, and has no opinion about what the site is for.
+
+An agent reaches for these first. Using one adds no new script, so it needs no yes from anyone: it is content, checked like content. A custom behaviour is for what they can’t do, because people can ask for anything, and the first test’s owner asked for a game. Read against that test, and not yet tried: the quiz, the recipe filters, the oz/ml switch and the snow switch are the pieces from v1 put together, the party planner and the shopping list are those plus the number and sums, and the candy canes need no script (CSS can follow the scroll position in the browsers that support it, and they stand still in the rest). Only the game is custom. Which pieces ship in the package and which as add-ons is settled in the step.
 
 The rules for a custom behaviour:
 
@@ -360,7 +377,6 @@ The rules for a custom behaviour:
 - **Loaded only where used.** A page gets the scripts of the behaviours on it and no others. The test sent one 16 KB file to every page, 6 KB of it code that only the shopping list page uses.
 - **A budget on the whole page**, compressed: HTML, CSS and script. `check` warns past one line and refuses past a second. Starting values for script, to tune on real sites: a warning at 25 KB a page and a refusal at 50 KB. The test’s heaviest page carried 10 KB of script, and its heaviest HTML was 37 KB because of the recipes in it, which a limit on script alone would miss.
 - **Styles go in the behaviour’s stylesheet**, which joins the site’s one CSS file. No `<style>` in a component and no inline styles, as everywhere else.
-- **No formulas in content.** A calculator is its own behaviour with its words in content. A general one that reads formulas from a content file puts logic in content, and needs an interpreter because `eval` is out.
 - **Third-party or custom apps** go in a sandboxed iframe through `media` (embed), never on the page itself.
 
 **Hard checks, not a second opinion** (Mike, 2026-12-23). What guards a script is automatic and runs on every change, so nobody has to think about it. No step depends on a person reading code, or on a second agent’s opinion of the first one’s work. Three layers, each of which fails the change with a fix line the agent can act on in its own loop, before the person sees anything:
@@ -890,6 +906,7 @@ A minimal Astro 7 + Markdoc project with one `callout` block, built by hand.
 - **Behaviours are built in v0.2, and an agent may add one.** The person’s Merge is the yes. It is consent and not a review, so `check` writes what the script can do on the pull request (see “Behaviours”).
 - **Built-in behaviours first**, carried over from v1’s small scripts, so most requests need no new script at all.
 - **Hard checks, not a second opinion.** What guards a script is lint, the browser’s policy and a run in a real browser in CI. Not a person reading code, and not one agent reviewing another.
+- **A small set of primitives, and no bloat.** Sums are one of them. A new piece has to have shown up in a real build and not be makeable from the ones that exist.
 - **The chat that sets a site up builds it too, when it can push.** It asks what the site is for and offers a few example kinds of site. The button on the placeholder page is the fallback (see “Getting started”).
 - **Few questions, asked together**, in place of one at a time.
 - **Guidelines first.** One screen of `AGENTS.md` and short guides it points to, in place of a library of skills an agent has to trigger (see “Agent layer”).
@@ -902,7 +919,7 @@ A minimal Astro 7 + Markdoc project with one `callout` block, built by hand.
 1. **An agent may add a block too**, not only a behaviour. A block is HTML with no script, so it is the smaller risk, and it gets the same statement on the pull request.
 2. **`SITE.md`**, a file of the site’s own for notes to the next agent, so nothing has a reason to edit `AGENTS.md`.
 3. **The script budget’s starting values**, a warning at 25 KB a page and a refusal at 50 KB, compressed. They are the test agent’s suggestion, not a measurement.
-4. **No general calculator.** Formulas stay out of content.
+4. ~~No general calculator.~~ Withdrawn on 2026-12-23. Mike asked for sums as a primitive, and a formula that is arithmetic alone keeps the safety model (see “Sums are one primitive”).
 5. **One version number for every Carapace package**, `create-carapace` included. `create-carapace` would go from v1’s `0.1.0` to `0.2.0` with the rest, not to a new major. It keeps versions consistent, which is what Mike asked for, and it changes the 2026-12-23 decision that the installer gets a new major version.
 6. **Betas under `next` until `0.2.0`**, as under “Publishing”.
 7. **An interim way to add something interactive in today’s starter**, as a guide, with the same rules behaviours will have. It lets the next test run measure the design before it is built into the package.
