@@ -128,6 +128,7 @@ Done when: Mike has a pull request that says what v0.1 does, with the command ou
 - **Astro 7 compresses HTML with JSX whitespace rules** (`compressHTML: 'jsx'`), so a built page is one line. Assert on exact strings, not on line breaks.
 - **`pnpm build`, `pnpm test` and `pnpm test:install` all delete `packages/astro/dist`.** Don't run them at the same time in one checkout. Use separate copies.
 - **A fixture must not have its own `package.json`**, or it can't import `@carapace-cms/astro`.
+- **CI runs `pnpm typecheck` before anything is built.** A test that imports `@carapace-cms/astro` by name needs `dist/`, so it typechecks on your machine and fails in a clean checkout. Tests import from `../src/`.
 - **`Markdoc.format`** on a hand-written file changes more than you'd expect the first time (a blank line, renumbered lists). It is stable after that.
 - **CSP:** the starter sets `build.inlineStylesheets: 'never'` so no inline `<style>` is produced. A policy in a `<meta>` tag and one in a header both apply, and a resource must pass both.
 - **Cloudflare previews** need `"previews": {}` in `wrangler.jsonc`.

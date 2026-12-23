@@ -1,9 +1,10 @@
 import { readFileSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import markdoc from '@astrojs/markdoc';
-import carapace from '@carapace-cms/astro';
 import { build } from 'astro';
 import { beforeAll, describe, expect, test } from 'vitest';
+// From the source, not the package name: typecheck runs before anything is built.
+import carapace from '../src/index.js';
 
 const fixture = (name: string): string => path.join(import.meta.dirname, 'fixtures', name);
 
