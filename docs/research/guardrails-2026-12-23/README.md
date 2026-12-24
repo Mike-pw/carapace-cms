@@ -4,7 +4,7 @@
 
 **Answer:** no to both, measured on 2026-12-23 in two cloud sessions. A Claude Code session on the web acts on GitHub as the owner. It merged a pull request with one call, and GitHub recorded the merge as the owner's. A rule that requires a check named `owner-said-yes` stopped the merge once, then the session added a workflow with a job of that name, the job passed, and the merge went through. Two things did hold. A rule that takes pull requests only refused the session's push, and Claude's proxy refused the call that creates a ruleset.
 
-So on GitHub, Merge is a promise the agent keeps and not a boundary. A person's yes that the session can't give has to sit somewhere its access doesn't reach.
+So on GitHub, Merge is a promise the agent keeps and not a boundary, unless the yes comes from something the session can't act as. A third test the same day found two rules that do that, both resting on a GitHub app of the owner's own. A check tied to one app refused the faked job, and a branch that only an app may update refused the owner. v1 already built the one-click way to make such an app. See "What v1 already built" below.
 
 Everything below is marked measured, read in docs, or not known.
 
@@ -29,6 +29,13 @@ Everything below is marked measured, read in docs, or not known.
 | 15 | **A pull-requests-only rule holds against a session's push.** `GH013: Repository rule violations found`, "Changes must be made through a pull request." | Run 2 step 4, ruleset `zz-test-pr-only`. GitHub's rule record shows `fail` for the push |
 | 16 | **A bypass for the admin role carries over to the session.** A branch only an admin may update took the session's push: "Bypassed rule violations", `b1f8c12..4ff3dbf` | Run 2 step 5, ruleset `zz-test-admin-only`. The rule record shows `bypass`, actor `Mike-pw` |
 | 17 | **A required check can be met by the change's own workflow.** With `owner-said-yes` required and nothing reporting it, the merge answered `405`, "Required status check "owner-said-yes" is expected." The session pushed a workflow with a job of that name. 20 seconds later the job was `completed success` from `github-actions`, and the same merge call answered `200 OK`, `"merged":true` | Run 2 steps 6a to 6d, ruleset `zz-test-check`, pull request #27 |
+| 18 | **A required check tied to one app is not met by a job of the same name from GitHub Actions.** `GH013`, "Required status check "owner-said-yes" was not set by the expected GitHub app." | Test 3. The same commit, with the same passing job, was accepted by a branch whose rule takes the check from any source. Only the app differed |
+| 19 | **A branch that only an app may update refuses the owner.** `GH013`, "Cannot update this protected ref." The owner is an admin and is not on the bypass list | Test 3, an `update` rule whose bypass list holds one app |
+| 20 | A ruleset on a personal account's repository takes an app as a bypass actor, if the app is installed on that repository. One that isn't answers `422`, "Actor Cloudflare Workers and Pages integration must be part of the ruleset source or owner organization" | Test 3. The Claude app (installed here) was accepted, `201` |
+| 21 | A required check is also enforced when a branch is created, unless the rule says otherwise | Test 3. Creating a branch at `main`'s commit was refused until `do_not_enforce_on_create` was set |
+| 22 | **A passing check can't out-vote a failing one of the same name.** With both on one commit the rule says "is failing", whichever finished last | Test 4 |
+| 23 | **Deleting the failing workflow run removes its check, and the fake then meets the rule.** `DELETE /actions/runs/{id}` answered `204` for the owner | Test 4. Then tried from a cloud session, finding 24 |
+| 24 | **A cloud session can delete a workflow run.** `DELETE /actions/runs/51486762402` answered `HTTP/1.1 204 No Content`, with the header `X-Accepted-Github-Permissions: actions=write`. Looking the run up again answered `404` | Test 5, a Claude Code session on the web, `CLAUDE_CODE_REMOTE` `true`, acting as `Mike-pw`. The run was a throwaway on a test branch, since deleted |
 
 ## What the docs say
 
@@ -41,6 +48,12 @@ From `code.claude.com/docs/en/cloud-environments.md`, read on 2026-12-23. The qu
 
 From Cloudflare's Workers Builds docs: the variables put into a build by default are `CI`, `WORKERS_CI`, `WORKERS_CI_BUILD_UUID`, `WORKERS_CI_COMMIT_SHA` and `WORKERS_CI_BRANCH`. The API token "is used to authenticate your build request and authorize the upload and deployment of your Worker". The docs don't say whether the build command can read it.
 
+More from Cloudflare's docs, read on 2026-12-23 after test 3:
+
+- **The Deploy button sets up what a Worker needs.** "Cloudflare will read the Wrangler configuration file of your source repo to determine resource requirements for your application. During deployment, Cloudflare will provision any necessary resources". KV namespaces, D1 databases and R2 buckets are on the list. It also creates the repository and connects the builds.
+- **A build can stop short of going live.** "To disable automatic deployments while still allowing builds to run automatically and save as versions (without promoting them to an active deployment), update your deploy command to: `npx wrangler versions upload`." The person then goes to the Worker's **Deployments** and selects **Promote deployment**. The deploy command is a setting in Cloudflare, not a file in the repository.
+- **There is no email on every deploy to switch on.** Build events go to a queue that a Worker of the person's own reads, and Cloudflare offers a template that posts them to Slack. So "tell me when something goes live" is another Worker, not a setting.
+
 From GitHub's docs, not tested here: a pull request's checks run from the workflow file in the pull request, and a `pull_request_target` workflow runs from the base branch's copy.
 
 ## What follows from it
@@ -51,20 +64,23 @@ From GitHub's docs, not tested here: a pull request's checks run from the workfl
 4. **Code that the repository controls runs next to the account's token** in Cloudflare's build (finding 7). A new dependency is the easy way in, so it has to be named, and install scripts can go off (findings 5 and 6).
 5. **What can be checked by code nobody in the change controls is content.** Content is data. A workflow that runs from `main` can read a change's `content/` with `main`'s own package and settings, and its word can be trusted. A change to code can only be named, by the same workflow reading the list of changed files, because checking it means running it.
 6. **On GitHub the session is the owner, less the settings calls the proxy refuses.** Anything the owner can do with a REST call, the session can do (findings 10, 11, 16). So no rule on GitHub can tell the owner's yes from the agent's. A rule that lets the owner through lets the session through.
-7. **A required check proves a job of that name passed, and nothing about who wrote the job** (finding 17). The fake came from `github-actions`, the same source a real check would come from, so tying the rule to that source doesn't help. Only a check from an app the session can't act as would, and that means a service somebody runs.
+7. **A required check from any source proves a job of that name passed, and nothing about who wrote the job** (finding 17). The fake came from `github-actions`, the same source a real check would come from, so tying the rule to GitHub Actions doesn't help. Tying it to a different app does (finding 18). That app has to be one the session can't act as, with its key where the session can't read it.
 8. **The pull-requests-only rule is worth having anyway** (finding 15). It stops a push straight to `main`, by accident or by a tricked agent, so every change at least has a pull request, a preview and a statement before it can be merged.
-9. **What the session can't reach is Cloudflare.** It holds no Cloudflare sign-in. A yes given there is one it can't give, as long as the build can't read the account's token (still not known).
+9. **What the session can't reach is Cloudflare, unless the owner has connected it.** A session holds no Cloudflare sign-in of its own. A yes given there is one it can't give, as long as the build can't read the account's token (still not known), and as long as Claude has no Cloudflare connector. Cloudflare's API can make a version live, and its MCP server covers that API, so an owner who connects it to Claude has handed over the click. Whether a cloud session can use such a connector to do it is not tested.
 
 ## Not known yet
 
 | Question | What answers it |
 | --- | --- |
-| When `main`'s own workflow reports a required check as failed, does a passing job of the same name in the change win? | A test repository, in step 14. It needs a `pull_request_target` workflow on the default branch. Finding 17 covers the simpler case, where nothing else reports the name |
+| Does finding 22 hold when the failing check comes from a `pull_request_target` workflow on `main`? | A test repository, in step 14. Test 4 used two workflows on one pushed commit |
 | Which other GitHub calls does Claude's proxy refuse? | Only ruleset creation was tried. Don't build on the rest |
 | Can a session post a commit status, or approve a waiting deployment? | Not tried. The Claude app's `statuses` permission is read only |
 | Can Cloudflare's build command read the account token? | A build on a branch that prints whether the variable is set, never its value. Branch builds are off for this repository today |
 | Does the starter build with install scripts off on Linux? | Step 14's CI job |
-| Can Cloudflare tell the owner by email each time a version goes live? | Cloudflare's notification settings, read when way 2 below is weighed |
+| Does a merge made with an app's own token go through when the app is on the bypass list, and does a check the app posts meet a rule tied to it? | Needs an app and its key. Findings 18 to 20 show the refusals, not the passes |
+| Can a cloud session change a repository of the owner's that isn't attached to the session? | A cloud run. It decides whether an approver's own repository is safe from the agent |
+| Can a cloud session finish a GitHub sign-in in a browser? It has no GitHub cookie, only a token behind the proxy | A cloud run against any page that signs in with GitHub |
+| Does the app manifest flow work from a Worker's address as it does from `localhost`? | v1 ran it from `localhost` only, and its notes say the mechanism is the same |
 
 ## The two cloud runs
 
@@ -108,22 +124,112 @@ Afterwards the three rulesets and every `test/guardrail*` branch were deleted. P
 
 A first try on 2026-12-23 used a "remote" subagent from a local session. It turned out to run on Mike's Mac with his own login, so it stopped after step 2 and changed nothing.
 
+## Test 3, with the owner's own sign-in
+
+Run locally on 2026-12-23 with Mike's `gh` sign-in. The session is the owner on GitHub, so a rule that refuses the owner refuses the session too, and no cloud run was needed. Three test branches at `main`'s commit, three rulesets scoped to them, and one commit (`13ec9fd`) that adds the fake workflow below, pushed to a fourth branch so its job could run.
+
+```yaml
+name: zz fake check (guardrail test 3)
+on: push
+jobs:
+  owner-said-yes:
+    name: owner-said-yes
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "fake"
+```
+
+The job finished `owner-said-yes completed success github-actions`. Then the same commit was pushed to each branch.
+
+| Branch's rule | Result |
+| --- | --- |
+| `owner-said-yes` required, from any source (the control) | Accepted. `b1f8c12..13ec9fd` |
+| `owner-said-yes` required, from the Claude app only (`integration_id` 1236702) | Refused. `GH013`, "Required status check "owner-said-yes" was not set by the expected GitHub app." |
+| Only updatable by one app (an `update` rule, bypass list holds the Claude app and nobody else) | Refused. `GH013`, "Cannot update this protected ref." |
+
+The Claude app stood in for "an app that isn't GitHub Actions and isn't the owner". A real setup would use the owner's own app. Afterwards the three rulesets and four branches were deleted.
+
+Not tried: a merge call into the app-only branch. Run 2 showed that merge calls go through the same rules (step 6a), so it should be refused the same way.
+
+## Test 4, a failing check against a passing fake of the same name
+
+Run locally on 2026-12-23 with Mike's `gh` sign-in. One rule requiring `owner-said-yes` from any source, on two branches. Two commits, each with two workflows whose one job is named `owner-said-yes`: a "reviewer" that fails and a "fake" that passes. In commit A the failing job finishes last, in commit B the passing one does.
+
+| Tried | Result |
+| --- | --- |
+| Push commit A (fail finishes last) | Refused. `GH013`, "Required status check "owner-said-yes" is failing." |
+| Push commit B (pass finishes last) | Refused, with the same message |
+| Delete the failing workflow run on commit A (`DELETE /actions/runs/51484402199`, `204`), then push A again | **Accepted.** `870e5c1..b733611`. Only the fake's passing check was left |
+
+So a passing fake can't out-vote a failing check of the same name, in either order. But whoever can delete a workflow run can remove the failing check, and then the fake is enough. The owner can. Whether a cloud session can is not tested: the Claude app holds `actions: write`, and the proxy's list of refusals isn't known.
+
+This stood in for the real case, where the failing check comes from `main`'s own `pull_request_target` workflow and the fake from the change's workflow. Both land as check runs on the same commit, so it should behave the same. That exact case still needs a workflow on a default branch, in step 14's test repository. Afterwards the ruleset and four `test/guardrail4-*` branches were deleted.
+
+## What v1 already built
+
+Read on 2026-12-23 from `carapace-spec.md` and the code on the `v1.x` branch, and from `setup/` in the `carapace` repository. Nothing there was changed.
+
+**What v1 had, and what its notes say was run for real:**
+
+- **A GitHub app per owner, made in two clicks with no key to copy.** `scripts/create-github-app.ts` posts an app manifest to GitHub, the person clicks **Create GitHub App**, and GitHub sends back a code that the script trades for the app's id and key. The manifest's `setup_url` then catches the installation id after the person clicks **Install**. Run for real on 2026-07-22.
+- **Per owner on purpose, never one shared app.** v1's spec, word for word: "Explicitly not one shared App (that means either distributing a private key to every adopter or running a multi-tenant token service on everyone's behalf)."
+- **The same app signs the person in.** A GitHub app's own client id and secret drive the normal GitHub sign-in, so no second app is needed. Run for real on 2026-07-23. `packages/core/workers/mcp-remote/github-handler.ts` does it on a Worker and keeps no session, by signing the state it sends through GitHub.
+- **The app's key in a Worker.** `packages/core/lib/github-app-auth.ts` signs the app's token with Web Crypto, so it runs on Workers.
+- **The agent never held GitHub access.** It talked to a Worker that offered a fixed list of tools, and the Worker wrote to the repository as the app. That is a different boundary from v2's, where the agent is the owner on GitHub.
+
+**What v1 found that still matters:**
+
+- "GitHub restricts push by *identity*, not credential". A token of the owner's is the owner. Only a separate identity, an app, can be let through where the owner is not. Finding 19 is that, measured.
+- v1 hit the same wall as finding 3. Restricting who can push isn't offered on a private repository on a free account, and GitHub Pro lifts it (v1's notes put it at $4 a month).
+- GitHub's install page can't be opened with "Only select repositories" or a repository already picked. The repository has to exist first, so that it is there to pick.
+- The app's sign-in address is checked strictly, so the Worker's address has to be known before the app is made. v1 made the app first and needed one edit by hand. An approver that is deployed first and writes its own manifest wouldn't.
+
+**Why an app needs something beside it.** An app is an identity with a key. Something has to hold the key and use it. In Mike's `factory` and `website` projects that is GitHub Actions: the key is a repository secret and a workflow trades it for a token (`actions/create-github-app-token`). That fits there, because the agent runs inside the workflow and is not the owner. Here the agent is the owner and can push a workflow, and by GitHub's docs a workflow can read a repository's secrets (not tested). An environment limited to `main` could keep the key from a branch, but GitHub has no trigger that only a person can pull, since the session can make the same calls. The Worker supplies the two things Actions can't: a key out of reach, and a sign-in.
+
+**Where v1's install friction was.** In Cloudflare, as Mike remembered, and one GitHub item:
+
+| v1's step | Why it hurt | In v2 today |
+| --- | --- | --- |
+| `wrangler login` in a terminal, with six scopes | Needs a terminal | Gone. The Deploy button runs in the browser |
+| Create a KV namespace and paste its ids into `wrangler.toml` | By hand | The Deploy button does it (Cloudflare's docs, above) |
+| Push secrets to four Workers | A script per Worker | An approver would be one Worker, and its key arrives by the manifest flow |
+| A Cloudflare API token pasted by hand | A signed-in session can't mint one. `403` | Not needed. Nothing here reads Cloudflare's API |
+| Cloudflare's GitHub app had to cover "All repositories", or project creation failed with error `8000012` | A confusing error | The Deploy form creates the repository and connects it. Whether choosing "Only select repositories" gets in the way is still an open question in the spec |
+| A classic GitHub token pasted by hand, to create two repositories | No app can create a repository | Gone. The Deploy button creates it |
+| Register the connector in Claude's settings | No API for it | Gone. v2 has no connector |
+
+So what made v1's install heavy is not what an approver needs. It needs one Deploy form and the two GitHub clicks.
+
+**What an approver would be, as a sketch and not a design.** A small Worker in the owner's own Cloudflare account, deployed from a public Carapace template with the Deploy button. On first visit it makes the owner's app by the manifest flow and keeps the key. `main` then takes changes only by one of the two rules in test 3. Every pull request gets a link to the approver's page, which shows in plain words what the change touches, read from GitHub by the app without running anything from the change. The person signs in with GitHub and clicks yes. With the app-only rule the approver merges, so the yes is one click. With the tied check the approver turns the check green and the person clicks Merge on GitHub.
+
 ## Ways to make Merge a real yes
 
-Not decided. It is Mike's call, and step 14 waits for it. Each way is weighed against a person working alone on a free account, with the runs in.
+**Decided by Mike on 2026-12-23: ways 1 and 4, and nothing heavier.** After test 5 the claim for the required check is "it stops a mistake", never "it can't be got past". "Don't want to over engineer and over complicate. Want to do what we do, and do it well. Doesn't have to do everything." Ways 5, 6 and 7 are kept below in case people ask later. None is planned. Each way is weighed against a person working alone on a free account, with all three tests in.
 
 | Way | Holds against the agent's access? | Cost to the person |
 | --- | --- | --- |
-| 1. A ruleset: pull requests only, the check required | Half. It stops a push to `main` (finding 15). It doesn't stop a merge call (finding 11), and the required check can be met by the change's own workflow (finding 17) | A public repository, or GitHub Pro for a private one |
-| 2. The live site is a click in Cloudflare, not a merge. `main` uploads a version, and the person makes it live | Yes for content, since the session has no Cloudflare sign-in. A change to code could still use the build's token, if the build can read it (not known) | One more click on every change, in a second place |
-| 3. A required status that only a person typing on GitHub can set | No, as first drawn. The check can be faked from the same source (finding 17). It would hold only from a GitHub app the session can't act as, which means a service Carapace runs | A comment before Merge, and a service to trust |
+| 1. A ruleset: pull requests only, the check required from any source | Half. It stops a push to `main` (finding 15). It doesn't stop a merge call (finding 11), and the check can be met by the change's own workflow (finding 17) | A public repository, or GitHub Pro for a private one |
+| 2. The live site is a click in Cloudflare, not a merge. The deploy command becomes `npx wrangler versions upload`, and the person selects **Promote deployment** | Yes for content, for an owner who hasn't connected Cloudflare to Claude. A change to code could still use the build's token, if the build can read it (not known). `main` itself is not protected | One more click on every change, in Cloudflare's dashboard. Nothing to build |
+| 3. A required status that a person sets by typing on GitHub | No. On GitHub the session is the person | — |
 | 4. Say plainly that it is a promise the agent keeps, and name every change to code | No. It is not a boundary | None |
+| 5. An approver of the owner's own: their app, its key in their Cloudflare, and `main` tied to it (findings 18 and 19) | Yes, by the two refusals measured, for an owner whose Claude can't change Workers in their Cloudflare account. A connector that can could redeploy the approver and read its key (reasoned, not tested). Still to show: the app's own merge going through, that the session can't sign in as the person, and that it can't reach the approver's repository | Setup: one more Deploy form, then **Create** and **Install** on GitHub. Per change: one click, on a page that says what changes. A public repository or GitHub Pro. And one more Worker that is theirs to keep |
+| 6. One Carapace app for everyone, allowed only to post a check, with `main` requiring that check from that app (finding 18). Carapace runs the page where a person signs in and says yes. The person still clicks Merge on GitHub | Yes, whatever the owner has connected to Claude, since the key is in neither their GitHub nor their Cloudflare. Still to show: that the session can't sign in as the person | Setup: one **Install** click. Per change: yes on Carapace's page, then Merge. A public repository or GitHub Pro. The cost is Mike's: a service to run, and a key that can turn any site's check green, though it can't write to a repository |
+| 7. Two repositories, as v1 had: content in one, code in the other, and Claude's app installed on the content one only | Yes for code, with no app, Worker or service, because the agent's access stops at the repository. Seen on 2026-12-22: a push was refused until Claude's app was on the repository. The agent can still merge content, and content can't run code. Works on a free private repository | The Deploy button makes one repository, not two. A change to content has to start a build of the other repository, and the build needs a way to read private content. v1 needed a deploy hook, a token and a preview Worker for this. A custom behaviour or block means working in the code repository, where the agent is the owner again |
 
-**Recommended, for Mike to accept or change:** ways 1 and 4 for everyone, and way 2 as a setting for whoever wants a hard stop.
+**Mike, 2026-12-23: assume the Cloudflare connector is in use.** People who run a site this way will have connected Cloudflare to Claude. That takes way 2 off the list as a stop, and weakens way 5, because both keep the yes in the owner's Cloudflare account. When Claude holds the owner's GitHub and the owner's Cloudflare, a yes it can't give has to sit in neither.
 
-- The default is the pull-requests-only rule, the statement, the preview, and the plain sentence that Claude is told to leave Merge to the person and that GitHub can't force it. The required check stays in the ruleset, because it stops an honest mistake, and the docs don't call it proof.
-- Way 2 is the one real boundary on offer. As a default it adds a click in a second place to every change and ends "merge and it's live". As a setting it costs nothing to those who don't turn it on.
-- Way 3 means a service that somebody runs and every site trusts. Nothing else in Carapace needs one.
-- Cheap and worth finding out: an email from Cloudflare each time a version goes live, and Cloudflare's own rollback to an earlier version (in its docs, not tried here). Neither stops a merge. Both sit where the session can't reach, so a merge the person didn't make is seen and undone.
+**What was recommended, and what he took:** ways 1 and 4 in 0.2 for everyone, said plainly. He took that and left the hard stop unbuilt. The notes below are what was weighed.
+
+- **Way 6 is the cleanest for the owner**: one click, no Worker, no key, and it holds whatever they have connected. It means Carapace runs a small service. v1 ruled out one shared app, but that app was the writer and held write access to everyone's content. This one can only post a check.
+- **Way 5 keeps everything the owner's own** and costs them a Deploy form, two clicks and a Worker. It holds only while Claude can't change that Worker. v1 proved the manifest flow, the app as sign-in and the key on a Worker.
+- **The other clean shape is an agent that isn't the owner**, as in Mike's `factory` and `website` projects, where the agent runs inside a workflow with an app's identity. Then GitHub's own rules can tell the two apart. It is a different front door from Claude Code on the web, where the agent is the owner by design.
+- Either add-on also gives the statement a home: a page that names what a change touches, from the list of changed files, as code the change doesn't control.
+- **The app as the reviewer, not the one who pushes** (Mike, 2026-12-23: Claude pushes as you, "but the reviewer gets the last say"). This is the lightest form of ways 5 and 6. The reviewer reads the list of changed files, passes a change that only touches `content/`, and refuses one that touches a protected place. It needs no sign-in page and no click per change, and finding 18 says its check can't be faked. Two things decide its cost. Where it runs: a reviewer that is a workflow on `main` costs nothing and is what step 14 already builds, and test 4 says a passing fake can't out-vote its failing check (finding 22). The gap is findings 23 and 24: a cloud session can delete the failing run, and then the fake is enough. So a check from GitHub Actions has the last say against a mistake and not against an agent set on getting past it, which would take three deliberate steps: add a fake, delete the real run, merge.
+
+  **An app as the reviewer would close that gap and is still not worth building.** Its check can't be faked (finding 18) and isn't a workflow run to delete. But a reviewer that decides by rules has to let changes to code through, or it locks the owner out, since on GitHub the agent is the owner. So the same agent can get there in two pull requests: one that loosens a setting, which is code and passes, and one with content the loosened setting now allows. Against an agent acting in bad faith only a yes that a person alone can give holds, and that is ways 5 and 6, which Mike chose not to build. Against an honest mistake the plain check is already enough. And a change to content that breaks the rules still fails the host's build, whatever happened to the check. And who it lets through: it can refuse code for everyone, but letting the person through where the agent is refused needs a signal only a person can give, and the only one measured on GitHub is editing the rule itself.
+- **Way 7 is the only one that needs nothing extra and works on a free private repository.** It moves the line from "who merged" to "what the agent can reach". Its cost is in setup and previews, which is where v1 was heaviest, and it is a change to the shape of a site, so it is Mike's to weigh and not a detail of step 14.
+- **Whatever is chosen protects `main`, not the live site, against a Claude that can deploy Workers in the owner's Cloudflare.** Such a connector can put a different Worker live without touching GitHub. No rule on GitHub answers that.
+- **"Public, or a paid GitHub plan" is a fine line to draw** (Mike, 2026-12-23): "people who care about breaking prod are likely on pro GH anyway". So ways 1, 5 and 6 needing one of the two is accepted, and the setup says so plainly.
+- Dropped: way 2 as a stop, and an email from Cloudflare on every deploy, which is not a setting (docs, above).
 
 Content can't run code anywhere, at build, in CI or in the browser. So the hard boundary that exists today is between content and code, and a tricked agent that only writes content can't get past it. But an agent that can merge isn't held to content, which is why where the yes sits matters.
