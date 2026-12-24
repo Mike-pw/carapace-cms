@@ -5,7 +5,7 @@ description: Carapace is free and MIT licensed. A paid Claude plan makes setup a
 
 # Pricing
 
-Carapace is free and MIT licensed. No tiers, no seats, no feature gates. There is nothing to sign up for, because Carapace has no server and no account of its own.
+Carapace is free and MIT licensed. No tiers, no seats, no feature gates. There is nothing to sign up for, because Carapace has no server and no account of its own. One optional service is planned beside it, the Carapace guard, and it is at the end of this page.
 
 What you pay for is around it. Here's the honest list.
 
@@ -62,6 +62,15 @@ Your site starts on a free address from your host. A custom domain is optional, 
 
 - **The independent check on every pull request**, a second agent that reviews each preview, needs an Anthropic API key as a repo secret. Without it, the checks still run.
 - **Forms** need an endpoint to post to. Carapace v0.1 ships no form backend.
+
+## The Carapace guard, planned
+
+Not built yet. The guard is an optional GitHub app that reviews every change before it lands. A change that only touches content passes on its own. Anything else is held until you sign in and say yes. It needs branch protection, so a public repository or a paid GitHub plan.
+
+- **Free protects.** The guard's protection is free on every site, with no limit on how many.
+- **Pro adds flexibility.** Planned extras for agencies and small teams: your own rules for which folders are open and which are held, more people who can say yes, and a message when a change is waiting. It will be priced by the number of sites. No price is set.
+
+The guard's code is open source too, so you can run your own copy. If Pro is something you'd use, [tell us in an issue](https://github.com/Mike-pw/carapace-cms/issues/new?title=Guard+Pro%3A+I%27d+want+this). Say how many sites you look after and what you'd want it to do. Nothing in Pro gets built until people ask for it.
 
 {% callout type="note" %}
 Carapace v2 is in development and not ready to install yet. The list above is what the getting-started path is designed to need.
