@@ -1,0 +1,62 @@
+---
+title: Eleven kids' games, built by asking
+description: A friend took the Carapace starter and asked an agent for games for his kids. What he made, what I checked on it, and what the site did not have.
+date: 2026-12-24
+---
+
+# Eleven kids' games, built by asking
+
+I shared Carapace with a friend while it was still early. I expected a small business site to come back. He sent me [Just PLAY](https://kidgames.brodierobins4.workers.dev/), eleven browser games for kids aged 6 to 12, with a page for their parents.
+
+The site says why it exists. It "was started by a parent who was tired of games that show more adverts than play". I didn't plan for this use, and it's the best thing anyone has made with Carapace so far.
+
+{% figure caption="The home page of Just PLAY on 24 December 2026." %}
+{% media
+   src="./just-play-home.jpg"
+   alt="A grid of eleven game cards with cartoon pictures, among them a frog on a lily pad, a rocket and a chess knight" /%}
+{% /figure %}
+
+## What he made
+
+- **Eleven games.** They run from a frog that hops across lily pads to chess against the computer. Number Orchard asks for apples that add up, with sums to 10, 20 and 100 and times tables.
+- **A page for grown-ups.** It lists what the site leaves out, which is adverts, anything to buy, accounts, tracking and links to other websites.
+- **It installs like an app.** After the first visit the games work without internet, and scores stay on the device.
+
+{% figure caption="Puddle Hopper. Tap a lily pad or use the arrow keys." %}
+{% media
+   src="./just-play-puddle-hopper.jpg"
+   alt="A cartoon frog on a river bank, facing rows of lily pads on blue water" /%}
+{% /figure %}
+
+{% figure caption="Number Orchard, on sums to 10." %}
+{% media
+   src="./just-play-number-orchard.jpg"
+   alt="An apple tree with eight numbered apples under the words Make 5" /%}
+{% /figure %}
+
+## What I checked
+
+Anyone can write "no tracking" on a page, so I looked. On 24 December 2026 I opened the home page and one game in a clean browser.
+
+- **Every request went to the site's own address.** There were 6 on the home page and 8 on the game.
+- **The home page set no cookie.** Nothing was kept in the browser's storage except the games' own files, which are what make them work offline.
+- **The home page links to no other site.**
+- **The site's security header refuses anything from elsewhere.** It tells the browser to load scripts, styles, fonts and pictures only from the site's own address, and to connect nowhere else. An advert or a tracker served from another address would not load.
+
+## What kept it clean, and what the site did not have
+
+This part matters more than the praise.
+
+He built on the test starter. It ships that security header and a short sheet of rules for the agent. It does not yet have the build check from the Carapace package, which reads every built page and fails the build on a script or a style that shouldn't be there. That arrives with v0.2. It doesn't have the guard either, which isn't built.
+
+So the header did the work here, and the header is a file in the repo. The starter ships it with scripts switched off entirely. Games need scripts, so on his site it now allows scripts from the site's own address and nothing wider. That is the right change. It is also a change to a guardrail, and it's exactly the kind the guard will hold until the owner says yes.
+
+## What I take from it
+
+I had been writing Carapace for people with a business to look after. This is the other half. Someone had an idea in the evening, asked for it, and sent their kids a link.
+
+There is one limit. A Carapace site has no server behind it, so everything runs in the browser. That rules out accounts, shared scores and anything that needs a database. Inside that limit you can ask for almost anything.
+
+Games, calculators and small tools are all the same request, something interactive on a page. Today an agent has to find its own way there, and his did. In v0.2 that request gets one clear way to do it and a check behind it, so the next person doesn't depend on their agent guessing well.
+
+If you make something with Carapace, [open an issue](https://github.com/Mike-pw/carapace-cms/issues/new) and show me. To start your own, see [Get started](/get-started/).
