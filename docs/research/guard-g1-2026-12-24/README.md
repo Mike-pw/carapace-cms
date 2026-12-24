@@ -146,6 +146,10 @@ Each of these is for Mike to agree before step G2 is built (HANDOFF rule 5).
 7. **A passkey for the yes is the one lock that would hold**, since an agent can't touch a fingerprint sensor. It means storing one public key per owner. It is worth building only together with a look at whether the rule itself can be removed in the browser without a password, which was not measured. Recommended: not in the first version.
 8. **A cloud session's own network settings stand in front of the yes page.** That is a second lock we did not build. The guide for agents should say that the yes is the person's, so a session doesn't ask for the address to be allowed.
 
+### Decided by Mike, 2026-12-24
+
+Points 6 and 7. "A determined owner is not the threat": the guard protects the owner from the agent and not from themselves, and the docs say so. "We don't need to over complicate." The line for agents goes on the yes page. No captcha, passkey or code by email is built. Mike raised email verification, and it is recorded beside the passkey as a later option: it needs the owner's address and a fourth permission, and an agent in the owner's browser can usually open the inbox too. Points 1 to 5 and 8 are taken into step G2 as written.
+
 ## Seen on the way
 
 - The old test repository's setup script still runs `npm install`, which rewrote `package-lock.json` in a cloud session before it had done anything. Step 10 fixed that in the starter. One session put the file back by itself.

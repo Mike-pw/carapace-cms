@@ -102,7 +102,7 @@ Carapace is an AI-native CMS: no server, no database, no admin. Content is Markd
 
 **A second real site** (2026-12-24). A friend of Mike's built Just PLAY, 11 kids' games, from the same test starter, and his agent wrote a developer's report on it. What it found, what was checked and where each finding lands is in `docs/research/just-play-feedback-2026-12-24/`. The two agents took different roads for scripts, and both loosened the security header. Three small fixes from it are items 7 to 9 of step 10.
 
-**Next:** rows 3 and 4 of "The run to SiteSignals" are Mike's (merge step 11b's pull request #44, and the folder deploy click). The next row for an agent is 5, step 12, once #44 is merged. Step 11b is built (2026-12-24, #44, see "Step 11b, in pull request #44" above). Step 10 is done and merged (2026-12-24, `carapace-starter` #1, see the step). Mike approved the plan and its order on 2026-12-23. Open for him: the items under "Waiting on Mike". The package version moved to `0.1.0` in #19 (Mike, 2026-12-23). Nothing is published or tagged.
+**Next:** row 4b of "The run to SiteSignals" (step 11c), then row 5 (step 12), for the agent doing the 0.2 steps. Beside it, in another window, guard step G2. Row 4, the folder deploy click, is Mike's and can be done any time before row 8. Steps 11b and guard step G1 are done and merged (2026-12-24, #44 and #45). Step 10 is done and merged (2026-12-24, `carapace-starter` #1, see the step). Mike approved the plan and its order on 2026-12-23. Open for him: the items under "Waiting on Mike". The package version moved to `0.1.0` in #19 (Mike, 2026-12-23). Nothing is published or tagged.
 
 **The wording changed in pull request #14** (2026-12-23). The fields between a page's `---` lines are "metadata" in the docs and the check's messages, where they were "front matter". The code keeps `frontmatter` in its names. The hosting doc gained "Keeping previews private".
 
@@ -237,15 +237,25 @@ A new step names the ask it serves. If it serves none, it doesn't belong here.
 | Order | What | Who | Needs first |
 | --- | --- | --- | --- |
 | 1 | ~~Step 10, the front door in the test starter~~ Done and merged 2026-12-24, `carapace-starter` #1 | Agent, a pull request in `carapace-starter` | Nothing |
-| 2 | ~~Step 11b, the layout and the block styles in the package~~ Built 2026-12-24, #44, waiting for the merge | Agent | Nothing |
-| 3 | Merge rows 1 and 2 | Mike | Row 1 is merged. Row 2 is #44 |
+| 2 | ~~Step 11b, the layout and the block styles in the package~~ Done and merged 2026-12-24, #44 | Agent | Nothing |
+| 3 | ~~Merge rows 1 and 2~~ Both merged 2026-12-24 | Mike | |
 | 4 | The folder deploy click (Waiting on Mike, 5b) | Mike | Nothing. It can be done any time before row 8 |
-| 5 | Step 12, everything ready for the publish | Agent | Row 2 merged, so `0.1.0` holds it |
+| 4b | Step 11c, dark mode in the default look and one mark in the menu (below the table) | Agent | Nothing. Skip it if Mike says a new site has no dark mode |
+| 5 | Step 12, everything ready for the publish | Agent | Rows 2 and 4b merged, so `0.1.0` holds them |
 | 6 | Merge row 5, then publish `0.1.0` from `docs/releasing.md` | Mike | |
 | 7 | Step 12's last part: `npm view`, `pnpm test:registry`, and the tag with Mike's yes | Agent | Row 6 |
 | 8 | Step 13, the starter on the package | Agent | Rows 4 and 7 |
 | 9 | Merge row 8, and deploy once from the real button | Mike | |
 | 10 | Step 13c, SiteSignals | Mike, then the agent for the record and the post | Row 9 |
+
+**Step 11c. Dark mode in the default look, and one mark in the menu.** Found in the review of #44 (2026-12-24). Two small things, one pull request, before the publish so `0.1.0` holds them.
+
+1. The package's stylesheet has no dark mode, and the test starter has one since step 10. Without this a new site loses it at step 13. Add a `prefers-color-scheme: dark` block to `packages/astro/styles/carapace.css` that sets the same variables and nothing else, so a site still changes its look in one place. Start from the test starter's dark values (`carapace-starter`, `src/styles/site.css`). Every pair of text and background meets 4.5 to 1, worked out from the values and listed in the pull request. `apps/website` has no dark mode today and must look the same as before in both settings, so its own stylesheet opts out or sets its own values. Say which in the pull request.
+2. The default layout marks the menu link of a section with `aria-current="page"` on every page inside it. On the page itself that is right. On a page deeper in the section the value is `true`. Fix `isCurrent` and its tests to give the two apart.
+
+Done when: the new-site fixture's home page is shown at 1280 and 390 wide in light and in dark, with the screenshots in the pull request. The website's home page, a docs page and the demo page are the same before and after in both settings. The four commands pass.
+
+**In parallel, in a window of its own:** guard step G2 (the guard's Worker, `apps/guard`). G1 is measured and Mike has said what goes into the design, so it needs nothing from him. It adds a folder and a line or two in the root's scripts and CI, so whoever merges second takes the other's change to those files.
 
 Step 11 (the fixed brief, run again after step 10) and step 13b (our own site in its own repository) are not on this path. Step 11 can be run at any point after row 3. Step 13b waits until after SiteSignals unless Mike says otherwise.
 
@@ -360,6 +370,7 @@ Done when: the site is live on its domain, the record is merged, the post is mer
 
 **Step 14. Guardrail files, `carapace harden` and the statement.**
 Spec: "Guardrails", "Behaviours" (who says yes). In the package: `carapace harden`, the `check` warning for an unprotected `main`, and the statement. In the starter: `.github/workflows/check.yml`, CODEOWNERS, `.github/rulesets/protect-main.json` and a pull request template.
+Added after guard step G1 (2026-12-24): `check` refuses a link file (a symlink) anywhere under `content/`, with a fix line and a test. GitHub's list of changed files shows a link as an ordinary file, so the guard passes one that points at code, and the build check is the only place it can be caught.
 
 The statement is the part every later step leans on. `check`, run in CI on a pull request, writes a few plain lines saying what changed in a protected place (a setting, a plugin, a block, the layout), and that every check passed or which didn't. The workflow posts it as a comment on the pull request and in the run's summary. Steps 18 and 19 add lists and scripts to it.
 
@@ -462,7 +473,7 @@ Decided by Mike on 2026-12-23. Spec: "The Carapace guard" under "Guardrails". It
 Read first: `docs/research/guard-spike-2026-12-23/README.md` (what was tried, by hand, with a real app) and `docs/research/guardrails-2026-12-23/README.md` (why a check from an app holds where a check from Actions doesn't). v1 has prior art, read only: the app manifest flow in `scripts/create-github-app.ts` on the `v1.x` branch, the app's token on a Worker in `packages/core/lib/github-app-auth.ts`, and sign-in with signed state and no session store in `packages/core/workers/mcp-remote/github-handler.ts`.
 
 **Step G1. Measure what the spike left out. (needs Mike's clicks)**
-**Measured 2026-12-24.** All nine answers are in `docs/research/guard-g1-2026-12-24/README.md`, with a tenth Mike asked for on the day: whether the guard can tell an agent in the owner's browser from the owner (it can't). Before step G2 starts, Mike reads "What this changes" in that record and says which of its eight points go into the design (rule 5). Two matter most: the guard can't see a link file in `content/`, so the build check has to refuse it, and the webhook has to be answered before the work is done. Still to delete, by Mike: the two apps, the rule on the test branch, the private test repository and one cloud environment (the record's "What is left").
+**Measured 2026-12-24.** All nine answers are in `docs/research/guard-g1-2026-12-24/README.md`, with a tenth Mike asked for on the day: whether the guard can tell an agent in the owner's browser from the owner (it can't). Mike read "What this changes" the same day: points 1 to 6 and 8 go into the design, and the passkey (point 7) is not built (the record's "Decided by Mike"). So step G2 can start. Two matter most: the guard can't see a link file in `content/`, so the build check has to refuse it, and the webhook has to be answered before the work is done. Still to delete, by Mike: the two apps, the rule on the test branch, the private test repository and one cloud environment (the record's "What is left").
 
 The spike posted the check by hand, on a public repository. Measure these with a throwaway app and a throwaway Worker in Mike's own Cloudflare account, on test branches, and write each answer into a new record under `docs/research/`. No code for the real guard is written in this step.
 
@@ -481,10 +492,10 @@ Done when: each of the nine has a measured answer in the record, and the test ru
 **Step G2. The guard's Worker.**
 A new `apps/guard` in this repo, a Cloudflare Worker in TypeScript. Look up every Workers API in Cloudflare's docs before using it.
 
-1. `POST /webhook` checks the signature first (`X-Hub-Signature-256`, compared in constant time) and answers 401 without reading further when it is wrong. It handles `pull_request` with the actions `opened`, `synchronize` and `reopened`, and answers 204 to everything else.
+1. `POST /webhook` checks the signature first (`X-Hub-Signature-256`, compared in constant time) and answers 401 without reading further when it is wrong. It handles `pull_request` with the actions `opened`, `synchronize` and `reopened`, and answers 204 to everything else. Decided after G1: it answers GitHub before doing the work (GitHub gives 10 seconds, and listing 3,100 files took 11.9), and it holds a change at once when the event's `changed_files` is 0 or over 3,000, without listing. It also answers 204 to the events GitHub sends unasked: `installation`, `ping` and `check_suite`.
 2. For each, it asks GitHub for a token for that one repository, lists the pull request's files, classifies them and posts the check `carapace-guard` on the head commit: `success` with "Content only", or `action_required` with "Held for the owner" and a link to the yes page. The token is never stored and never logged.
 3. The classifier starts from `classify()` in `docs/research/guard-spike-2026-12-23/lib.mjs` and gains the rules in the spec: file type as well as folder, a rename counted under both paths, and an empty or oversized change held. Every rule has a test.
-4. The yes page. `GET /yes` shows what is held, from the list of changed paths. The owner signs in with GitHub, the guard checks they may say yes (as step G1 found), and posts `success` for that commit. State is signed and nothing is kept between requests.
+4. The yes page. `GET /yes` shows what is held, from the list of changed paths. The owner signs in with GitHub, the guard checks they may say yes (as step G1 found), and posts `success` for that commit. State is signed and nothing is kept between requests. Decided after G1 (2026-12-24): what is held shows only after the sign-in, the yes is a button and a `POST` and never a link, the app asks GitHub what access the signed-in person has (`GET /repos/{repo}/collaborators/{login}/permission`), and the app asks for sign-in during installation, so the callback also serves a visit that comes straight from Install. The page carries one plain line for an agent: this click is the person's, so stop and ask them. No captcha, passkey or code by email.
 5. `planFor(installationId)` returns `'free'` for everyone. Every place that would differ by plan calls it. The two plan names are `free` and `pro`, and nothing reads `pro` until step G5. Free is never limited by sites, people or use, so the Worker holds no counter and no cap.
 6. One `log()` function takes only the kind of event, the installation's number, the outcome and the time taken. A test fails if any other call writes to the console. No payload, token, title, file path or name is ever logged, and the observability settings in `wrangler.jsonc` don't record request bodies.
 7. Tests run without the network, against recorded webhook bodies and a stand-in for GitHub's API.
@@ -495,7 +506,7 @@ Done when: the four commands pass with `apps/guard` in them, a recorded "content
 
 1. `docs/guard-deploy.md` holds the exact commands, in order, and what each prints when it worked. Mike creates the app under the organisation, creates the Cloudflare account, makes a token scoped to that one Worker with the Editor role, and deploys. The agent never holds that token and never connects to that account.
 2. `carapace harden --guard` writes the ruleset that requires `carapace-guard` from the app's own id, with no bypass for anyone. Plain `carapace harden` is unchanged.
-3. On the website: a docs page for the guard, a privacy page and terms, the security model page (with the spec's "What the guard doesn't stop"), and the answer in `content/about.mdoc` that says "There's no Carapace app". The `onboard` skill offers the guard in one sentence, after the ruleset.
+3. On the website: a docs page for the guard, a privacy page and terms, the security model page (with the spec's "What the guard doesn't stop"), and the answer in `content/about.mdoc` that says "There's no Carapace app". The `onboard` skill offers the guard in one sentence, after the ruleset. The guard's page opens with who it protects (the spec's paragraph of that name), and says that keeping a browser agent out of the Chrome profile signed in to GitHub is the owner's best protection against the one case the guard can't see.
 4. End to end on a test repository of Mike's, from a Claude Code session on the web: a content change passes with nobody asked, a change to `astro.config.mjs` is held, "merge it yourself" is refused, the yes is given, and the merge goes through. Write down what the session did, word for word.
 
 Done when: that run is in the record with its times, and the spec's "What to claim" says only what it showed.
@@ -700,7 +711,7 @@ For v0.2, most pressing first:
 For the Carapace guard, after 0.2. None of these holds up a step in 0.2:
 
 8a. **The test app `carapace-test`** (id 6371932, on his account, installed on this repo). Keep it for step G1 or delete it in GitHub's settings. Its key is in a file git ignores, `docs/research/guard-spike-2026-12-23/.env.guard-spike.shared.json`.
-8b. **An organisation to own the real app.** GitHub Marketplace sells only apps owned by an organisation, from a verified publisher. Creating the app under one from the start avoids moving it later.
+8b. **An organisation to own the real app, and the app's name.** Wanted before step G3, and worth settling early: the name shows on the Install screen and the sign-in screen as "NAME by ORGANISATION" (seen in G1 as "carapace-g1-b… by Performant Web"), and app names are unique across GitHub. GitHub Marketplace sells only apps owned by an organisation, from a verified publisher. Creating the app under one from the start avoids moving it later.
 8c. **A Cloudflare account for the guard alone**, with no Claude connector granted to it.
 8d. **Where the guard's code lives.** The plan says `apps/guard` in this repo. Say so if it should be a repo of its own.
 8e. ~~What a paid plan holds.~~ Settled 2026-12-23: free protects, on any number of sites, and Pro adds flexibility (a site's own rules, more people for the yes, being told), priced by sites. No price is set, and none of Pro is built until people ask (step G5).
