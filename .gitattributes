@@ -1,0 +1,2 @@
+# GitHub reads .mdoc as Roff, the manual page format. These are Markdoc pages.
+*.mdoc linguist-language=Markdown

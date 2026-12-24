@@ -11,11 +11,10 @@ import { formatPage } from '../src/format.js';
 import { packageVersion, versionFile } from '../src/version.js';
 
 const fixtures = path.join(import.meta.dirname, 'fixtures');
-const website = path.join(import.meta.dirname, '../../../apps/website');
 const bin = path.join(import.meta.dirname, '../bin/carapace.js');
 
-/** Every page of every fixture, and of the website, as its path from the repo's packages/astro folder. */
-const allPages = [...readdirSync(fixtures).map((name) => path.join(fixtures, name)), website].flatMap((root) =>
+/** Every page of every fixture, as its path from the repo's packages/astro folder. */
+const allPages = readdirSync(fixtures).map((name) => path.join(fixtures, name)).flatMap((root) =>
   readdirSync(path.join(root, 'content'), { recursive: true, encoding: 'utf8' })
     .filter((file) => file.endsWith('.mdoc'))
     .map((file) => path.join(root, 'content', file)),
@@ -47,8 +46,8 @@ async function carapace(...args: string[]): Promise<{ code: number; stdout: stri
 
 describe('formatting', () => {
   test('finds every page', () => {
-    // 33 on the website, and the fixtures' own.
-    expect(allPages.length).toBeGreaterThan(40);
+    // The fixtures' own. The website's pages are checked by CI's `website` job, in its own repo.
+    expect(allPages.length).toBeGreaterThan(20);
   });
 
   test.each(allPages.map((file) => [path.relative(path.join(import.meta.dirname, '../../..'), file), file]))(
