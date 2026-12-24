@@ -514,6 +514,12 @@ A new `apps/guard` in this repo, a Cloudflare Worker in TypeScript. Look up ever
 
 Done when: the four commands pass with `apps/guard` in them, a recorded "content only" event produces a `success` call and a recorded "touches `astro.config.mjs`" event produces `action_required`, a body with a wrong signature gets 401, and the logging test passes. Nothing is deployed in this step.
 
+**Built 2026-12-24.** `apps/guard`, 101 tests with no network, against seven webhook bodies recorded in step G1. It bundles to 25 KiB with no bindings (`wrangler deploy --dry-run`, which uploads nothing). Nothing is deployed and no app is created. Three things it found, for Mike to weigh before G3:
+
+1. `content/site.json` (the menu and the footer) is held, because the rule passes only `.mdoc` pages and images. So a change to the menu needs the owner's yes. That is the rule as written, and it is the safe side.
+2. There is no way to ask the guard to look again. If GitHub is down when a pull request opens, no check is posted and nothing merges until a new commit is pushed. Handling GitHub's "Re-run" (`check_run` with `rerequested`) would fix it, and it means the app also subscribes to that event.
+3. A webhook delivery's id is too long for a JavaScript number, so anything that reads one keeps it as text.
+
 **Step G3. Turning it on. (Mike creates and deploys)**
 
 1. `docs/guard-deploy.md` holds the exact commands, in order, and what each prints when it worked. Mike creates the app under the organisation, creates the Cloudflare account, makes a token scoped to that one Worker with the Editor role, and deploys. The agent never holds that token and never connects to that account.
@@ -727,7 +733,7 @@ For v0.2, most pressing first:
 For the Carapace guard, after 0.2. None of these holds up a step in 0.2:
 
 8a. **The test app `carapace-test`** (id 6371932, on his account, installed on this repo). Keep it for step G1 or delete it in GitHub's settings. Its key is in a file git ignores, `docs/research/guard-spike-2026-12-23/.env.guard-spike.shared.json`.
-8b. **An organisation to own the real app, and the app's name.** Wanted before step G3, and worth settling early: the name shows on the Install screen and the sign-in screen as "NAME by ORGANISATION" (seen in G1 as "carapace-g1-b… by Performant Web"), and app names are unique across GitHub. GitHub Marketplace sells only apps owned by an organisation, from a verified publisher. Creating the app under one from the start avoids moving it later.
+8b. **An organisation to own the real app, and the app's name.** Wanted before step G3, and worth settling early: the name shows on the Install screen and the sign-in screen as "NAME by ORGANISATION" (seen in G1 as "carapace-g1-b… by Performant Web"), and app names are unique across GitHub. GitHub Marketplace sells only apps owned by an organisation, from a verified publisher. Creating the app under one from the start avoids moving it later. **The organisation is settled** (Mike, 2026-12-24): Performant-Web. "IF I ever make a company and make money it will be Performant Web, then my suite of products and tools". So one publisher holds Carapace and whatever comes beside it, and the screens read "NAME by Performant Web". **The name is settled too** (Mike, 2026-12-24): try "Carapace" first, and "Carapace Guard" if GitHub refuses it. It probably will: a GitHub account named `carapace` exists, and an app can't take another account's name. `github.com/apps/carapace-guard` answered 404 the same day, and no account has that name.
 8c. **A Cloudflare account for the guard alone**, with no Claude connector granted to it.
 8d. **Where the guard's code lives.** The plan says `apps/guard` in this repo. Say so if it should be a repo of its own.
 8e. ~~What a paid plan holds.~~ Settled 2026-12-23: free protects, on any number of sites, and Pro adds flexibility (a site's own rules, more people for the yes, being told), priced by sites. No price is set, and none of Pro is built until people ask (step G5).

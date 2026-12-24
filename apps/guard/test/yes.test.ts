@@ -1,0 +1,218 @@
+import { describe, expect, it } from 'vitest';
+import { AGENT_LINE } from '../src/pages.js';
+import { ORIGIN, fixture, send, webhook, world, type World } from './helpers.js';
+
+const code = fixture('pull_request.opened.code');
+const SHA = JSON.parse(code).pull_request.head.sha as string;
+const NEWER = 'f'.repeat(40);
+
+/** A world where pull request 2 has just been held, and the link from its check. */
+async function heldWorld(over: Partial<World> = {}): Promise<{ w: World; yesUrl: string }> {
+  const w = world({ files: { 2: [{ filename: 'astro.config.mjs' }, { filename: 'content/a.mdoc' }] }, pulls: { 2: { sha: SHA, changed_files: 2, state: 'open' } }, ...over });
+  await send(w, webhook('pull_request', code));
+  return { w, yesUrl: w.checks[0].details_url };
+}
+
+const get = (url: string): Request => new Request(url);
+const stateOf = (yesUrl: string): string => new URL(yesUrl).searchParams.get('t')!;
+const callback = (yesUrl: string, signInCode = 'sign-in-code'): Request => get(`${ORIGIN}/callback?code=${signInCode}&state=${stateOf(yesUrl)}`);
+const grantOf = (html: string): string => html.match(/name="grant" value="([^"]+)"/)![1]!;
+const approve = (grant: string, headers: Record<string, string> = { Origin: ORIGIN }): Request =>
+  new Request(`${ORIGIN}/approve`, { method: 'POST', body: new URLSearchParams({ grant }), headers });
+
+describe('the yes page', () => {
+  it('says a change is waiting and offers the sign-in, and shows nothing about the change', async () => {
+    const { w, yesUrl } = await heldWorld();
+    const { res } = await send(w, get(yesUrl));
+    const html = await res.text();
+    expect(res.status).toBe(200);
+    expect(html).toContain('https://github.com/login/oauth/authorize?client_id=Iv-client-id');
+    expect(html).toContain(`state=${stateOf(yesUrl)}`);
+    expect(html).not.toContain('astro.config.mjs');
+    expect(html).not.toContain('octo-site');
+    expect(html).not.toContain('<form');
+  });
+
+  it('carries the line for an agent, and a policy that allows no script', async () => {
+    const { w, yesUrl } = await heldWorld();
+    const { res } = await send(w, get(yesUrl));
+    expect(res.headers.get('Content-Security-Policy')).toBe("default-src 'none'; style-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'");
+    expect(res.headers.get('Cache-Control')).toBe('no-store');
+    const html = await res.text();
+    expect(html).toContain(AGENT_LINE.replace(/’/g, '’'));
+    expect(html).not.toContain('<script');
+    expect(html).not.toContain('style=');
+  });
+
+  it.each([
+    ['no value', `${ORIGIN}/yes`],
+    ['a made-up value', `${ORIGIN}/yes?t=${'A'.repeat(120)}`],
+    ['a value that is not base64', `${ORIGIN}/yes?t=%3Cscript%3E`],
+  ])('answers 400 to a link with %s', async (_what, url) => {
+    const { res } = await send(world(), get(url));
+    expect(res.status).toBe(400);
+  });
+
+  it('answers 400 to a link changed by one character', async () => {
+    const { w, yesUrl } = await heldWorld();
+    const sealed = stateOf(yesUrl);
+    const changed = sealed.slice(0, 20) + (sealed[20] === 'A' ? 'B' : 'A') + sealed.slice(21);
+    const { res } = await send(w, get(`${ORIGIN}/yes?t=${changed}`));
+    expect(res.status).toBe(400);
+  });
+});
+
+describe('after the sign-in', () => {
+  it('shows the owner what is held, and the button', async () => {
+    const { w, yesUrl } = await heldWorld();
+    const { res } = await send(w, callback(yesUrl));
+    const html = await res.text();
+    expect(res.status).toBe(200);
+    expect(html).toContain('<code>astro.config.mjs</code>');
+    expect(html).not.toContain('content/a.mdoc');
+    expect(html).toContain('<form method="post" action="/approve">');
+    expect(html).toContain(SHA.slice(0, 7));
+    // Asked as the app, with nothing of the person's but their name.
+    expect(w.calls.some((call) => call.url.endsWith('/collaborators/octo-owner/permission'))).toBe(true);
+  });
+
+  it('posts nothing until the button is pressed', async () => {
+    const { w, yesUrl } = await heldWorld();
+    await send(w, callback(yesUrl));
+    expect(w.checks).toHaveLength(1);
+  });
+
+  it.each([
+    ['read', 403],
+    ['none', 403],
+  ])('refuses someone whose access is %s', async (access, status) => {
+    const { w, yesUrl } = await heldWorld({ access: { visitor: access }, codes: { 'visitor-code': 'visitor' } });
+    const { res } = await send(w, callback(yesUrl, 'visitor-code'));
+    const html = await res.text();
+    expect(res.status).toBe(status);
+    expect(html).not.toContain('astro.config.mjs');
+    expect(html).not.toContain('name="grant"');
+  });
+
+  it('lets someone with write access say yes', async () => {
+    const { w, yesUrl } = await heldWorld({ access: { editor: 'write' }, codes: { 'editor-code': 'editor' } });
+    const { res } = await send(w, callback(yesUrl, 'editor-code'));
+    expect(res.status).toBe(200);
+  });
+
+  it('answers 400 when the sign-in code is wrong or missing', async () => {
+    const { w, yesUrl } = await heldWorld();
+    expect((await send(w, callback(yesUrl, 'made-up'))).res.status).toBe(400);
+    expect((await send(w, get(`${ORIGIN}/callback?state=${stateOf(yesUrl)}`))).res.status).toBe(400);
+  });
+
+  it('answers 409 when a newer commit was pushed after the link was made', async () => {
+    const { w, yesUrl } = await heldWorld();
+    w.pulls[2] = { sha: NEWER, changed_files: 2, state: 'open' };
+    const { res } = await send(w, callback(yesUrl));
+    expect(res.status).toBe(409);
+    expect(await res.text()).not.toContain('name="grant"');
+  });
+
+  it('answers 409 when the pull request was closed', async () => {
+    const { w, yesUrl } = await heldWorld();
+    w.pulls[2] = { sha: SHA, changed_files: 2, state: 'closed' };
+    expect((await send(w, callback(yesUrl))).res.status).toBe(409);
+  });
+
+  it('escapes a path that looks like HTML', async () => {
+    const { w, yesUrl } = await heldWorld({ files: { 2: [{ filename: 'x/<img src=x onerror=alert(1)>.js' }] }, pulls: { 2: { sha: SHA, changed_files: 1, state: 'open' } } });
+    const html = await (await send(w, callback(yesUrl))).res.text();
+    expect(html).not.toContain('<img');
+    expect(html).toContain('&lt;img src=x onerror=alert(1)&gt;.js');
+  });
+});
+
+describe('straight after Install', () => {
+  it('shows what to do next, signs nobody in and calls nobody', async () => {
+    const w = world();
+    const { res } = await send(w, get(`${ORIGIN}/callback?code=sign-in-code&installation_id=3003&setup_action=install`));
+    expect(res.status).toBe(200);
+    expect(await res.text()).toContain('carapace harden --guard');
+    expect(w.calls).toEqual([]);
+  });
+});
+
+describe('the yes', () => {
+  it('turns the check to success for that commit', async () => {
+    const { w, yesUrl } = await heldWorld();
+    const grant = grantOf(await (await send(w, callback(yesUrl))).res.text());
+    const { res } = await send(w, approve(grant));
+    expect(res.status).toBe(200);
+    expect(w.checks).toHaveLength(2);
+    expect(w.checks[1]).toMatchObject({ name: 'carapace-guard', head_sha: SHA, conclusion: 'success', output: { title: 'The owner said yes' } });
+  });
+
+  it('can’t be given by opening an address', async () => {
+    const { w, yesUrl } = await heldWorld();
+    const grant = grantOf(await (await send(w, callback(yesUrl))).res.text());
+    const { res } = await send(w, get(`${ORIGIN}/approve?grant=${grant}`));
+    expect(res.status).toBe(404);
+    expect(w.checks).toHaveLength(1);
+  });
+
+  it('can’t be given with the link from the check, only with what the signed-in page holds', async () => {
+    const { w, yesUrl } = await heldWorld();
+    const { res } = await send(w, approve(stateOf(yesUrl)));
+    expect(res.status).toBe(400);
+    expect(w.checks).toHaveLength(1);
+  });
+
+  it('is refused from another site', async () => {
+    const { w, yesUrl } = await heldWorld();
+    const grant = grantOf(await (await send(w, callback(yesUrl))).res.text());
+    const { res } = await send(w, approve(grant, { Origin: 'https://evil.example' }));
+    expect(res.status).toBe(403);
+    expect(w.checks).toHaveLength(1);
+  });
+
+  it('runs out after ten minutes', async () => {
+    const { w, yesUrl } = await heldWorld();
+    const start = Date.now();
+    const grant = grantOf(await (await send(w, callback(yesUrl), () => start)).res.text());
+    expect((await send(w, approve(grant), () => start + 9 * 60 * 1000)).res.status).toBe(200);
+    const { w: w2, yesUrl: yesUrl2 } = await heldWorld();
+    const grant2 = grantOf(await (await send(w2, callback(yesUrl2), () => start)).res.text());
+    expect((await send(w2, approve(grant2), () => start + 11 * 60 * 1000)).res.status).toBe(400);
+    expect(w2.checks).toHaveLength(1);
+  });
+
+  it('no longer fits once a newer commit is pushed', async () => {
+    const { w, yesUrl } = await heldWorld();
+    const grant = grantOf(await (await send(w, callback(yesUrl))).res.text());
+    w.pulls[2] = { sha: NEWER, changed_files: 2, state: 'open' };
+    const { res } = await send(w, approve(grant));
+    expect(res.status).toBe(409);
+    expect(w.checks).toHaveLength(1);
+  });
+
+  it('answers 400 to a made-up or empty form', async () => {
+    const w = world();
+    expect((await send(w, approve('made-up'))).res.status).toBe(400);
+    expect((await send(w, new Request(`${ORIGIN}/approve`, { method: 'POST', headers: { Origin: ORIGIN } }))).res.status).toBe(400);
+    expect(w.checks).toEqual([]);
+  });
+});
+
+describe('the rest of the Worker', () => {
+  it('serves one stylesheet, a front page, and 404 for anything else', async () => {
+    const w = world();
+    expect((await send(w, get(`${ORIGIN}/style.css`))).res.headers.get('Content-Type')).toBe('text/css; charset=utf-8');
+    expect((await send(w, get(`${ORIGIN}/`))).res.status).toBe(200);
+    expect((await send(w, get(`${ORIGIN}/admin`))).res.status).toBe(404);
+    expect((await send(w, get(`${ORIGIN}/webhook`))).res.status).toBe(404);
+  });
+
+  it('answers 502 with a plain page when GitHub is down during the yes', async () => {
+    const { w, yesUrl } = await heldWorld();
+    w.down = true;
+    const { res } = await send(w, callback(yesUrl));
+    expect(res.status).toBe(502);
+    expect(await res.text()).toContain('Nothing was changed');
+  });
+});

@@ -1,0 +1,101 @@
+// GitHub's webhook. The signature is checked before the body is parsed.
+// GitHub is answered first and the work is done after, because it waits ten
+// seconds and listing a very large change takes longer (step G1).
+import { classify, explain, verdictFromCount, type Verdict } from './classify.js';
+import type { Context, Deps, Env } from './env.js';
+import { listFiles, postCheck, repositoryToken } from './github.js';
+import { log, type Outcome } from './log.js';
+import { planFor } from './plan.js';
+import { seal, webhookSignatureIsGood } from './seal.js';
+
+const ACTIONS = ['opened', 'synchronize', 'reopened'];
+
+/** What a held check's link carries, sealed. Short keys keep the link short. */
+export interface Held {
+  /** The repository, as `owner/name`. */
+  r: string;
+  /** The repository's number. */
+  i: number;
+  /** The pull request's number. */
+  n: number;
+  /** The commit the check is on. A yes is for this commit and no other. */
+  s: string;
+  /** The installation's number. */
+  a: number;
+}
+
+export function readHeld(value: Record<string, unknown> | null): Held | null {
+  if (!value) return null;
+  const { r, i, n, s, a } = value;
+  if (typeof r !== 'string' || typeof i !== 'number' || typeof n !== 'number' || typeof s !== 'string' || typeof a !== 'number') return null;
+  if (!/^[^/\s]+\/[^/\s]+$/.test(r) || !/^[0-9a-f]{40,64}$/.test(s)) return null;
+  return { r, i, n, s, a };
+}
+
+const outcomeOf = (verdict: Verdict): Outcome =>
+  verdict.pass ? 'passed' : verdict.why === 'empty' ? 'held-empty' : verdict.why === 'too-big' ? 'held-too-big' : 'held';
+
+/** Classifies one pull request's newest commit and posts the check on it. */
+async function review(env: Env, deps: Deps, origin: string, held: Held, changedFiles: number, startedAt: number): Promise<void> {
+  const plan = planFor(held.a);
+  try {
+    const token = await repositoryToken(env, deps, held.a, held.i);
+    // An empty change and one too big to list are held at once, without listing.
+    const verdict = verdictFromCount(changedFiles) ?? classify(await listFiles(deps, token, held.r, held.n), changedFiles, plan);
+    if (verdict.pass) {
+      await postCheck(deps, token, held.r, held.s, { conclusion: 'success', title: 'Content only', summary: explain(verdict) });
+    } else {
+      const yesUrl = `${origin}/yes?t=${await seal(env, held)}`;
+      await postCheck(deps, token, held.r, held.s, {
+        conclusion: 'action_required',
+        title: 'Held for the owner',
+        summary: `${explain(verdict)} It waits for the site's owner to say yes.\n\n[Open the page to say yes](${yesUrl})`,
+        detailsUrl: yesUrl,
+      });
+    }
+    log('webhook.pull_request', held.a, outcomeOf(verdict), deps.now() - startedAt);
+  } catch {
+    // No check is posted, so the rule on the branch stays unmet and nothing merges.
+    log('webhook.pull_request', held.a, 'github-failed', deps.now() - startedAt);
+  }
+}
+
+export async function handleWebhook(request: Request, env: Env, ctx: Context, deps: Deps): Promise<Response> {
+  const startedAt = deps.now();
+  const body = await request.arrayBuffer();
+  if (!(await webhookSignatureIsGood(env.WEBHOOK_SECRET, request.headers.get('X-Hub-Signature-256'), body))) {
+    log('webhook', null, 'bad-signature', deps.now() - startedAt);
+    return new Response('Bad signature.\n', { status: 401 });
+  }
+
+  let payload: Record<string, any>;
+  try {
+    payload = JSON.parse(new TextDecoder().decode(body));
+  } catch {
+    log('webhook', null, 'not-json', deps.now() - startedAt);
+    return new Response('Not JSON.\n', { status: 400 });
+  }
+  const installation = typeof payload?.installation?.id === 'number' ? payload.installation.id : null;
+
+  // GitHub also sends events the app never asked for: installation, ping and check_suite (step G1).
+  if (request.headers.get('X-GitHub-Event') !== 'pull_request' || !ACTIONS.includes(payload?.action)) {
+    log('webhook', installation, 'ignored', deps.now() - startedAt);
+    return new Response(null, { status: 204 });
+  }
+
+  const held = readHeld({
+    r: payload.repository?.full_name,
+    i: payload.repository?.id,
+    n: payload.pull_request?.number,
+    s: payload.pull_request?.head?.sha,
+    a: installation,
+  });
+  const changedFiles = payload.pull_request?.changed_files;
+  if (!held || typeof changedFiles !== 'number') {
+    log('webhook', installation, 'ignored', deps.now() - startedAt);
+    return new Response(null, { status: 204 });
+  }
+
+  ctx.waitUntil(review(env, deps, new URL(request.url).origin, held, changedFiles, startedAt));
+  return new Response('Accepted.\n', { status: 202 });
+}

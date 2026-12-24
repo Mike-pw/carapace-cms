@@ -8,11 +8,11 @@
   },
   "scripts": {
     "build": "pnpm --filter \"./packages/*\" build && pnpm --filter website build",
-    "typecheck": "pnpm --filter \"./packages/*\" typecheck",
+    "typecheck": "pnpm --filter \"./packages/*\" --filter guard typecheck",
     "dev": "pnpm --filter \"./packages/*\" build && pnpm --filter website dev",
     "test:install": "node scripts/pack-smoke.mjs",
     "test:registry": "node scripts/registry-smoke.mjs",
-    "test": "pnpm --filter \"./packages/*\" test"
+    "test": "pnpm --filter \"./packages/*\" --filter guard test"
   },
   "devDependencies": {
     "typescript": "^5.9.3"

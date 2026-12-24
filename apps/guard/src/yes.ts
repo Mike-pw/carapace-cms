@@ -1,0 +1,158 @@
+// The owner's yes. A held check links to /yes. The owner signs in with
+// GitHub, sees what is held, and presses one button. The check then passes
+// for that one commit. Nothing is kept between the requests: what is held
+// travels in the link, sealed.
+//
+// Who this protects: the owner, from the agent. It doesn't protect an owner
+// from themselves. So the yes is one sign-in and one button, with no captcha,
+// no second sign-in and nothing that needs a person's address (the spec,
+// "Who the guard protects, and from what").
+import { classify, explain, type Verdict } from './classify.js';
+import type { Deps, Env } from './env.js';
+import { accessOf, listFiles, loginFromCode, postCheck, pullNow, repositoryToken, signInUrl, type Access } from './github.js';
+import { log } from './log.js';
+import { AGENT_LINE, escapeHtml, page } from './pages.js';
+import { planFor, type Plan } from './plan.js';
+import { seal, unseal } from './seal.js';
+import { readHeld, type Held } from './webhook.js';
+
+/** How long the page with the button stays good. */
+const YES_GOOD_FOR_MS = 10 * 60 * 1000;
+/** The most paths the page lists. */
+const SHOWN_AT_MOST = 100;
+
+/** Who may say yes. On the free plan: anyone who can write to the repository. Pro adds more people, by folder (step G5). */
+export function maySayYes(access: Access, _plan: Plan): boolean {
+  return access === 'admin' || access === 'write';
+}
+
+const agents = `<p class="agents">${escapeHtml(AGENT_LINE)}</p>`;
+const again = '<p>Open the link from the check on the pull request again.</p>';
+
+/** `GET /yes?t=…`. Says a change is waiting and offers the sign-in. It shows nothing about the change. */
+export async function handleYes(url: URL, env: Env, deps: Deps): Promise<Response> {
+  const startedAt = deps.now();
+  const sealed = url.searchParams.get('t');
+  const held = readHeld(await unseal(env, deps, sealed));
+  if (!held) {
+    log('yes.page', null, 'bad-link', deps.now() - startedAt);
+    return page('This link doesn’t work', again, 400);
+  }
+  log('yes.page', held.a, 'shown', deps.now() - startedAt);
+  return page(
+    'A change is waiting for your yes',
+    `<p>A change to your site touches something outside its content, so it is held until the site’s owner says yes.</p>
+<p><a class="button" href="${escapeHtml(signInUrl(env, url.origin, sealed ?? ''))}">Sign in with GitHub to see it</a></p>
+<p class="small">Signing in tells Carapace Guard who you are, so it can ask GitHub whether you may say yes for this site. It keeps nothing afterwards.</p>
+${agents}`,
+  );
+}
+
+function heldList(verdict: Verdict): string {
+  if (verdict.pass) return '<p>GitHub now lists only content files for this change. Saying yes lets it through as it is.</p>';
+  if (verdict.why !== 'outside-content') return `<p>${escapeHtml(explain(verdict))}</p>`;
+  const shown = verdict.held.slice(0, SHOWN_AT_MOST);
+  const more = verdict.held.length - shown.length;
+  return `<p>It changes ${verdict.held.length === 1 ? 'this file' : `these ${verdict.held.length} files`} outside the site’s content:</p>
+<ul>${shown.map((path) => `<li><code>${escapeHtml(path)}</code></li>`).join('')}</ul>${more > 0 ? `<p>And ${more} more.</p>` : ''}`;
+}
+
+/**
+ * `GET /callback`. GitHub sends the browser here after a sign-in, with the
+ * link's sealed value back as `state`. It also sends people here straight
+ * after Install, with no `state`, because the app asks for sign-in during
+ * installation (step G1).
+ */
+export async function handleCallback(url: URL, env: Env, deps: Deps): Promise<Response> {
+  const startedAt = deps.now();
+  const state = url.searchParams.get('state');
+  if (!state) {
+    const installation = Number(url.searchParams.get('installation_id'));
+    log('install.callback', Number.isInteger(installation) && installation > 0 ? installation : null, 'installed', deps.now() - startedAt);
+    return page(
+      'Carapace Guard is installed',
+      `<p>It does nothing until your site’s <code>main</code> branch asks for its check. In your site’s folder, run:</p>
+<p><code>npx carapace harden --guard</code></p>
+<p>From then on, a change that only touches content passes by itself, and anything else waits for your yes.</p>
+<p class="small">You can close this tab.</p>`,
+    );
+  }
+
+  const held = readHeld(await unseal(env, deps, state));
+  if (!held) {
+    log('yes.callback', null, 'bad-link', deps.now() - startedAt);
+    return page('This link doesn’t work', again, 400);
+  }
+  const code = url.searchParams.get('code');
+  const login = code ? await loginFromCode(env, deps, code) : null;
+  if (!login) {
+    log('yes.callback', held.a, 'no-sign-in', deps.now() - startedAt);
+    return page('The sign-in didn’t finish', again, 400);
+  }
+
+  const plan = planFor(held.a);
+  const token = await repositoryToken(env, deps, held.a, held.i);
+  if (!maySayYes(await accessOf(deps, token, held.r, login), plan)) {
+    log('yes.callback', held.a, 'may-not', deps.now() - startedAt);
+    return page('You can’t say yes for this site', '<p>Only someone who can change the site’s repository can. Ask its owner.</p>', 403);
+  }
+
+  const now = await pullNow(deps, token, held.r, held.n);
+  if (now.sha !== held.s || !now.open) {
+    log('yes.callback', held.a, 'stale-commit', deps.now() - startedAt);
+    return page('This change has moved on', '<p>It was changed again or closed after this link was made. Open the link from the newest check on the pull request.</p>', 409);
+  }
+  const verdict = classify(await listFiles(deps, token, held.r, held.n), now.changedFiles, plan);
+  const grant = await seal(env, { ...held, yes: true, exp: deps.now() + YES_GOOD_FOR_MS });
+
+  log('yes.callback', held.a, 'may', deps.now() - startedAt);
+  return page(
+    'Say yes to this change?',
+    `<p>Pull request ${escapeHtml(held.n)} in <code>${escapeHtml(held.r)}</code>, commit <code>${escapeHtml(held.s.slice(0, 7))}</code>.</p>
+${heldList(verdict)}
+<form method="post" action="/approve">
+<input type="hidden" name="grant" value="${escapeHtml(grant)}">
+<button class="button" type="submit">Yes, let this change through</button>
+</form>
+<p class="small">Your yes is for this commit only. If the change is edited afterwards, it is held again. To say no, close this tab.</p>
+${agents}`,
+  );
+}
+
+/** `POST /approve`. The button. A yes is never a link, so opening an address can't give one. */
+export async function handleApprove(request: Request, env: Env, deps: Deps): Promise<Response> {
+  const startedAt = deps.now();
+  const url = new URL(request.url);
+  // A form on another site can't press the button: a browser says where a POST came from.
+  const origin = request.headers.get('Origin');
+  if (origin !== null && origin !== url.origin) {
+    log('yes.approve', null, 'bad-link', deps.now() - startedAt);
+    return page('This yes didn’t come from this page', again, 403);
+  }
+  let grantText: unknown = null;
+  try {
+    grantText = (await request.formData()).get('grant');
+  } catch {
+    // Not a form. Handled as a bad link below.
+  }
+  const grant = await unseal(env, deps, grantText);
+  const held = readHeld(grant);
+  if (!held || grant?.yes !== true || typeof grant.exp !== 'number') {
+    log('yes.approve', null, 'bad-link', deps.now() - startedAt);
+    return page('This yes has run out', again, 400);
+  }
+
+  const token = await repositoryToken(env, deps, held.a, held.i);
+  const now = await pullNow(deps, token, held.r, held.n);
+  if (now.sha !== held.s || !now.open) {
+    log('yes.approve', held.a, 'stale-commit', deps.now() - startedAt);
+    return page('This change has moved on', '<p>It was changed again or closed after the page was opened, so this yes no longer fits it. Open the link from the newest check.</p>', 409);
+  }
+  await postCheck(deps, token, held.r, held.s, {
+    conclusion: 'success',
+    title: 'The owner said yes',
+    summary: 'This change touches something outside the site’s content. It was held, and the owner signed in and said yes to this commit.',
+  });
+  log('yes.approve', held.a, 'yes', deps.now() - startedAt);
+  return page('Done', `<p>The check on commit <code>${escapeHtml(held.s.slice(0, 7))}</code> now passes. You can close this tab and merge on GitHub.</p>`);
+}

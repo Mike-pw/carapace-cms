@@ -1,0 +1,161 @@
+// Every call the guard makes to GitHub. A token is asked for per event, for
+// one repository, and dropped when the event is done. Nothing here logs.
+import { LISTED_AT_MOST, type ChangedFile } from './classify.js';
+import type { Deps, Env } from './env.js';
+import { appJwt } from './seal.js';
+
+const API = 'https://api.github.com';
+const USER_AGENT = 'carapace-guard';
+export const CHECK_NAME = 'carapace-guard';
+
+/** A call GitHub refused. `what` is one of this file's own short words, never GitHub's text. */
+export class GitHubFailed extends Error {
+  constructor(readonly what: 'token' | 'files' | 'check' | 'pull' | 'permission' | 'sign-in', readonly status: number) {
+    super(`${what} ${status}`);
+  }
+}
+
+interface Answer {
+  status: number;
+  ok: boolean;
+  json: unknown;
+}
+
+async function call(deps: Deps, pathname: string, token: string, init: { method?: string; body?: unknown } = {}): Promise<Answer> {
+  const res = await deps.fetch(`${API}${pathname}`, {
+    method: init.method ?? 'GET',
+    headers: {
+      Authorization: `Bearer ${token}`,
+      Accept: 'application/vnd.github+json',
+      'X-GitHub-Api-Version': '2022-11-28',
+      'User-Agent': USER_AGENT,
+      ...(init.body === undefined ? {} : { 'Content-Type': 'application/json' }),
+    },
+    ...(init.body === undefined ? {} : { body: JSON.stringify(init.body) }),
+  });
+  // GitHub being down is not the same as a wrong code: one is a 502, the other a 400.
+  if (res.status >= 500) throw new GitHubFailed('sign-in', res.status);
+  let json: unknown = null;
+  try {
+    json = await res.json();
+  } catch {
+    // Not JSON, or no body. The status is what the caller reads.
+  }
+  return { status: res.status, ok: res.ok, json };
+}
+
+const field = (value: unknown, key: string): unknown => (typeof value === 'object' && value !== null ? (value as Record<string, unknown>)[key] : undefined);
+
+/** `owner/name`, each part made safe for an address. */
+const repoPath = (repo: string): string => repo.split('/').map(encodeURIComponent).join('/');
+
+/** A token for one repository of one installation, good for an hour and holding only the app's own permissions. */
+export async function repositoryToken(env: Env, deps: Deps, installationId: number, repositoryId: number): Promise<string> {
+  const res = await call(deps, `/app/installations/${installationId}/access_tokens`, await appJwt(env, deps), {
+    method: 'POST',
+    body: { repository_ids: [repositoryId] },
+  });
+  const token = field(res.json, 'token');
+  if (!res.ok || typeof token !== 'string') throw new GitHubFailed('token', res.status);
+  return token;
+}
+
+/** Every file GitHub will list for a pull request: the path, and the old path of a renamed file. */
+export async function listFiles(deps: Deps, token: string, repo: string, number: number): Promise<ChangedFile[]> {
+  const files: ChangedFile[] = [];
+  for (let page = 1; page <= LISTED_AT_MOST / 100; page++) {
+    const res = await call(deps, `/repos/${repoPath(repo)}/pulls/${number}/files?per_page=100&page=${page}`, token);
+    if (!res.ok || !Array.isArray(res.json)) throw new GitHubFailed('files', res.status);
+    for (const entry of res.json) {
+      const filename = field(entry, 'filename');
+      const previous = field(entry, 'previous_filename');
+      if (typeof filename !== 'string') throw new GitHubFailed('files', res.status);
+      files.push(typeof previous === 'string' ? { filename, previous } : { filename });
+    }
+    if (res.json.length < 100) break;
+  }
+  return files;
+}
+
+export interface Check {
+  conclusion: 'success' | 'action_required';
+  title: string;
+  summary: string;
+  /** Where GitHub's own "Resolve" button and the check's link go. */
+  detailsUrl?: string;
+}
+
+/** Posts the guard's verdict on one commit. Only the app can post a check under its name. */
+export async function postCheck(deps: Deps, token: string, repo: string, sha: string, check: Check): Promise<void> {
+  const res = await call(deps, `/repos/${repoPath(repo)}/check-runs`, token, {
+    method: 'POST',
+    body: {
+      name: CHECK_NAME,
+      head_sha: sha,
+      status: 'completed',
+      conclusion: check.conclusion,
+      ...(check.detailsUrl ? { details_url: check.detailsUrl } : {}),
+      output: { title: check.title, summary: check.summary },
+    },
+  });
+  if (!res.ok) throw new GitHubFailed('check', res.status);
+}
+
+/** The pull request as it is now: its newest commit, how many files it changes, and whether it is still open. */
+export async function pullNow(deps: Deps, token: string, repo: string, number: number): Promise<{ sha: string; changedFiles: number; open: boolean }> {
+  const res = await call(deps, `/repos/${repoPath(repo)}/pulls/${number}`, token);
+  const sha = field(field(res.json, 'head'), 'sha');
+  const changedFiles = field(res.json, 'changed_files');
+  if (!res.ok || typeof sha !== 'string' || typeof changedFiles !== 'number') throw new GitHubFailed('pull', res.status);
+  return { sha, changedFiles, open: field(res.json, 'state') === 'open' };
+}
+
+export type Access = 'admin' | 'write' | 'read' | 'none';
+
+/**
+ * What access a person has to a repository, asked as the app. It needs none
+ * of the person's own tokens and no permission beyond the three the app holds
+ * (measured in step G1).
+ */
+export async function accessOf(deps: Deps, token: string, repo: string, login: string): Promise<Access> {
+  const res = await call(deps, `/repos/${repoPath(repo)}/collaborators/${encodeURIComponent(login)}/permission`, token);
+  const permission = field(res.json, 'permission');
+  if (!res.ok) throw new GitHubFailed('permission', res.status);
+  return permission === 'admin' || permission === 'write' || permission === 'read' ? permission : 'none';
+}
+
+/**
+ * Who signed in. The code from GitHub is swapped for the person's token, the
+ * token is used once to ask their login, and then it is dropped. Null when
+ * the sign-in didn't finish.
+ */
+export async function loginFromCode(env: Env, deps: Deps, code: string): Promise<string | null> {
+  const res = await deps.fetch('https://github.com/login/oauth/access_token', {
+    method: 'POST',
+    headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'User-Agent': USER_AGENT },
+    body: JSON.stringify({ client_id: env.CLIENT_ID, client_secret: env.CLIENT_SECRET, code }),
+  });
+  // GitHub being down is not the same as a wrong code: one is a 502, the other a 400.
+  if (res.status >= 500) throw new GitHubFailed('sign-in', res.status);
+  let json: unknown = null;
+  try {
+    json = await res.json();
+  } catch {
+    return null;
+  }
+  const token = field(json, 'access_token');
+  if (typeof token !== 'string') return null;
+  const me = await call(deps, '/user', token);
+  if (me.status >= 500) throw new GitHubFailed('sign-in', me.status);
+  const login = field(me.json, 'login');
+  return me.ok && typeof login === 'string' ? login : null;
+}
+
+/** The address that starts the sign-in on GitHub. `state` comes back unchanged to /callback. */
+export function signInUrl(env: Env, origin: string, state: string): string {
+  const url = new URL('https://github.com/login/oauth/authorize');
+  url.searchParams.set('client_id', env.CLIENT_ID);
+  url.searchParams.set('redirect_uri', `${origin}/callback`);
+  url.searchParams.set('state', state);
+  return url.toString();
+}
