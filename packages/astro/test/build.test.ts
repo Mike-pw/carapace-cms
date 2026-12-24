@@ -1,6 +1,6 @@
 import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync, rmSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { promisify } from 'node:util';
@@ -87,7 +87,7 @@ describe('the basic fixture', () => {
 
   test('the default layout sets the title and description from metadata', () => {
     expect(built('about/index.html')).toMatch(
-      /^<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>About<\/title><meta name="description" content="Who runs the workshop.">.*<\/head><body><main><h1 id="about">/,
+      /^<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>About<\/title><meta name="description" content="Who runs the workshop.">.*<\/head><body class="page-about"><a class="skip" href="#content">Skip to content<\/a><main id="content" class="wrap prose"><h1 id="about">/,
     );
   });
 
@@ -255,6 +255,119 @@ describe('a layout with a script and a style of its own', () => {
   test('content/404.mdoc builds 404.html, the file a host serves for an address with no page', () => {
     expect(readFileSync(path.join(root, 'dist/404.html'), 'utf8')).toContain('<h1 id="page-not-found">Page not found</h1>');
     expect(existsSync(path.join(root, 'dist/404/index.html'))).toBe(false);
+  });
+});
+
+describe('a site with nothing of its own but content', () => {
+  const root = fixture('site');
+  const built = (file: string): string => readFileSync(path.join(root, 'dist', file), 'utf8');
+  const addresses = ['index.html', 'repairs/index.html', 'prices/index.html', 'about/index.html', 'contact/index.html'];
+  const menu =
+    '<nav class="site-nav" aria-label="Main"><ul><li><a href="/">Home</a></li><li><a href="/repairs/" aria-current="page">Repairs</a></li>' +
+    '<li><a href="/prices/">Prices</a></li><li><a href="/about/">About</a></li><li><a href="/contact/">Contact</a></li></ul></nav>';
+  const credit = '<p class="footer-small">Built with <a href="https://carapace-cms.com">Carapace</a></p>';
+
+  beforeAll(async () => {
+    const result = await build(root);
+    if (!result.ok) throw new Error(result.output);
+  }, 60_000);
+
+  test('has no layout and no stylesheet: content/, and the config files every site has', () => {
+    expect(readdirSync(path.join(root, 'src'))).toEqual(['content.config.ts']);
+  });
+
+  test('builds five pages, each with the skip link, the name, the menu and the footer', () => {
+    for (const address of addresses) {
+      const html = built(address);
+      expect(html).toContain('<a class="skip" href="#content">Skip to content</a>');
+      expect(html).toContain('<a class="brand" href="/" aria-label="Riverside Bikes, home">Riverside Bikes</a>');
+      expect(html).toContain('<nav class="site-nav" aria-label="Main">');
+      expect(html).toContain('<main id="content" class="wrap prose">');
+      expect(html).toContain('<footer class="site-footer">');
+    }
+  });
+
+  test('the menu marks the page being shown, and no other', () => {
+    expect(built('repairs/index.html')).toContain(menu);
+    expect(built('index.html')).toContain('<li><a href="/" aria-current="page">Home</a></li>');
+    expect(built('index.html').match(/aria-current/g)).toHaveLength(1);
+  });
+
+  test('the title carries the site’s name, except on the home page', () => {
+    expect(built('repairs/index.html')).toContain('<title>Repairs | Riverside Bikes</title>');
+    expect(built('index.html')).toContain('<title>Riverside Bikes</title>');
+  });
+
+  test('the footer has the name, the line from site.json, the menu again and the link to Carapace', () => {
+    expect(built('about/index.html')).toContain(
+      '<footer class="site-footer"><div class="wrap footer-inner"><div><p class="footer-brand">Riverside Bikes</p>' +
+        `<p class="footer-tag">Open Tuesday to Saturday, 9 to 5.</p>${credit}</div>` +
+        '<nav aria-label="Footer"><ul class="footer-links"><li><a href="/">Home</a></li>',
+    );
+  });
+
+  test('the home page has cards in a grid and a callout', () => {
+    const html = built('index.html');
+    expect(html).toContain('<div class="grid grid-3"><a class="card card-plain card-span-1" href="/repairs/">');
+    expect(html).toContain('<aside class="callout callout-warning"><p>We are closed on public holidays.</p></aside>');
+  });
+
+  test('every page links one stylesheet, a file, and it styles the frame and the blocks', () => {
+    const sheets = new Set(addresses.map((address) => /<link rel="stylesheet" href="(\/_astro\/[\w.-]+\.css)">/.exec(built(address))?.[1]));
+    expect(sheets.size).toBe(1);
+    const css = built([...sheets][0] ?? '');
+    for (const selector of ['.site-header', '.site-nav', '.site-footer', '.grid-3', '.card', '.callout-warning', '.stack-row', '.media', '.form', 'details', 'table']) {
+      expect(css, selector).toContain(selector);
+    }
+    for (const address of addresses) {
+      expect(built(address)).not.toContain('<style');
+      expect(built(address)).not.toContain(' style=');
+      expect(built(address)).not.toContain('data-astro');
+    }
+  });
+
+  test('with "credit": false in site.json the same site builds without the link, and keeps the rest of the footer', { timeout: 60_000 }, async () => {
+    // A copy next to the fixtures, so the fixture itself is never changed.
+    const copy = path.join(import.meta.dirname, 'fixtures-tmp/site-no-credit');
+    rmSync(copy, { recursive: true, force: true });
+    mkdirSync(path.dirname(copy), { recursive: true });
+    cpSync(root, copy, { recursive: true, filter: (source) => !/[\\/](dist|\.astro|node_modules)$/.test(source) });
+    try {
+      const file = path.join(copy, 'content/site.json');
+      writeFileSync(file, JSON.stringify({ ...JSON.parse(readFileSync(file, 'utf8')), credit: false }));
+      const result = await build(copy);
+      expect(result.ok, result.output).toBe(true);
+      const html = readFileSync(path.join(copy, 'dist/index.html'), 'utf8');
+      expect(html).not.toContain('carapace-cms.com');
+      expect(html).not.toContain('Built with');
+      expect(html).toContain('<p class="footer-tag">Open Tuesday to Saturday, 9 to 5.</p></div>');
+    } finally {
+      rmSync(path.dirname(copy), { recursive: true, force: true });
+    }
+  });
+});
+
+describe('a site with a stylesheet of its own', () => {
+  const root = fixture('own-styles');
+
+  beforeAll(async () => {
+    const result = await build(root);
+    if (!result.ok) throw new Error(result.output);
+  }, 60_000);
+
+  test('src/styles/custom.css is in the same file as Carapace’s styles, after them, so what it sets wins', () => {
+    const html = readFileSync(path.join(root, 'dist/index.html'), 'utf8');
+    const sheets = [...html.matchAll(/<link rel="stylesheet" href="(\/_astro\/[\w.-]+\.css)">/g)].map((match) => match[1] ?? '');
+    expect(sheets).toHaveLength(1);
+    const css = readFileSync(path.join(root, 'dist', sheets[0] ?? ''), 'utf8');
+    expect(css.indexOf('--accent:#2f5bd3')).toBeGreaterThan(-1);
+    expect(css.indexOf('--accent:#b00020')).toBeGreaterThan(css.indexOf('--accent:#2f5bd3'));
+  });
+
+  test('a site with no file at content/site.json still builds: the basic fixture has no header', () => {
+    const html = readFileSync(path.join(fixture('basic'), 'dist/index.html'), 'utf8');
+    expect(html).not.toContain('<header');
+    expect(html).toContain('<main id="content" class="wrap prose">');
   });
 });
 

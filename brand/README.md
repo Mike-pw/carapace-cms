@@ -74,7 +74,8 @@ The header mark is one path with no fonts, filters, images or script, about
 ## Colours
 
 No colours were added or changed. These are the values already in
-`apps/website/src/styles/site.css`.
+`apps/website/src/styles/custom.css`, and Carapace's own defaults in
+`packages/astro/styles/carapace.css`.
 
 | Name | Hex | Role in the logo |
 |---|---|---|

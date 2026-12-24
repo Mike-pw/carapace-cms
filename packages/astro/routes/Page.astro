@@ -1,6 +1,8 @@
 ---
 // Every page in content/, at the address its folder gives it:
 // content/about.mdoc is /about/, content/guides/index.mdoc is /guides/.
+// First, so a stylesheet the layout imports comes after Carapace's and the site's own.
+import 'virtual:carapace/styles';
 import { getCollection, render } from 'astro:content';
 import Layout from 'virtual:carapace/layout';
 import { showDrafts } from 'virtual:carapace/settings';

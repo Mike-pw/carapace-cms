@@ -1,12 +1,4 @@
 {
-  "header": [
-    { "label": "Docs", "href": "/docs/" },
-    { "label": "Demo", "href": "/demo/" },
-    { "label": "Blog", "href": "/blog/" },
-    { "label": "Compare", "href": "/compare/" },
-    { "label": "Pricing", "href": "/pricing/" },
-    { "label": "About", "href": "/about/" }
-  ],
   "docs": [
     { "label": "Overview", "href": "/docs/" },
     { "label": "How it works", "href": "/docs/how-it-works/" },

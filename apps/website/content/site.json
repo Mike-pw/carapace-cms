@@ -1,0 +1,11 @@
+{
+  "name": "Carapace",
+  "nav": [
+    { "label": "Docs", "href": "/docs/" },
+    { "label": "Demo", "href": "/demo/" },
+    { "label": "Blog", "href": "/blog/" },
+    { "label": "Compare", "href": "/compare/" },
+    { "label": "Pricing", "href": "/pricing/" },
+    { "label": "About", "href": "/about/" }
+  ]
+}

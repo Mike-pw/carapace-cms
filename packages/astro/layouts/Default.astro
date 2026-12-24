@@ -1,19 +1,72 @@
 ---
 // The layout a page gets until the site names its own: carapace({ layout }).
 // It receives the page entry and its headings, and the page's content as the slot.
+//
+// It draws a skip link, a header with the site's name and menu, the page, and a footer.
+// The name, the menu and the footer's line come from content/site.json. A site's own layout
+// can wrap this one and fill its named slots: `head`, `brand`, `header-end`, `main` and `footer`.
+import site from 'virtual:carapace/site';
+import { creditLink, isCurrent, siteDetails } from '../dist/site.js';
+
 const { page } = Astro.props;
 const { title, description, seoTitle, noindex } = page.data;
+const { name, nav, footer, credit } = siteDetails(site);
+const path = Astro.url.pathname;
+const home = page.id === 'index';
+// A class for the part of the site the page is in: page-home, page-about, page-docs.
+const section = home ? 'home' : page.id.split('/')[0];
 ---
 <!doctype html>
 <html lang="en">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>{seoTitle ?? title}</title>
+    <title>{seoTitle ?? (home || !name || title === name ? title : `${title} | ${name}`)}</title>
     <meta name="description" content={description} />
     {noindex && <meta name="robots" content="noindex" />}
+    <slot name="head" />
   </head>
-  <body>
-    <main><slot /></main>
+  <body class={`page-${section}`}>
+    <a class="skip" href="#content">Skip to content</a>
+    {(name || nav.length > 0 || Astro.slots.has('brand') || Astro.slots.has('header-end')) && (
+      <header class="site-header">
+        <div class="wrap header-inner">
+          {(name || Astro.slots.has('brand')) && (
+            <a class="brand" href="/" aria-label={name ? `${name}, home` : undefined}><slot name="brand">{name}</slot></a>
+          )}
+          {nav.length > 0 && (
+            <nav class="site-nav" aria-label="Main">
+              <ul>
+                {nav.map((item) => (
+                  <li><a href={item.href} aria-current={isCurrent(item.href, path) ? 'page' : undefined}>{item.label}</a></li>
+                ))}
+              </ul>
+            </nav>
+          )}
+          <slot name="header-end" />
+        </div>
+      </header>
+    )}
+    <slot name="main"><main id="content" class="wrap prose"><slot /></main></slot>
+    <slot name="footer">
+      {(name || footer || nav.length > 0 || credit) && (
+        <footer class="site-footer">
+          <div class="wrap footer-inner">
+            <div>
+              {name && <p class="footer-brand">{name}</p>}
+              {footer && <p class="footer-tag">{footer}</p>}
+              {credit && <p class="footer-small">Built with <a href={creditLink}>Carapace</a></p>}
+            </div>
+            {nav.length > 0 && (
+              <nav aria-label="Footer">
+                <ul class="footer-links">
+                  {nav.map((item) => <li><a href={item.href}>{item.label}</a></li>)}
+                </ul>
+              </nav>
+            )}
+          </div>
+        </footer>
+      )}
+    </slot>
   </body>
 </html>

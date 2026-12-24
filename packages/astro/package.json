@@ -36,14 +36,16 @@
     },
     "./components/*.astro": "./components/*.astro",
     "./routes/*.astro": "./routes/*.astro",
-    "./layouts/*.astro": "./layouts/*.astro"
+    "./layouts/*.astro": "./layouts/*.astro",
+    "./styles/*.css": "./styles/*.css"
   },
   "files": [
     "bin",
     "dist",
     "components",
     "routes",
-    "layouts"
+    "layouts",
+    "styles"
   ],
   "publishConfig": {
     "access": "public"

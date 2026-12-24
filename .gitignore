@@ -8,3 +8,4 @@ dist
 .DS_Store
 .playwright-mcp
 .wrangler
+fixtures-tmp

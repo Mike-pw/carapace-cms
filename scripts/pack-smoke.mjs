@@ -25,16 +25,16 @@ for (const name of packages) {
 const files = readdirSync(tarballs).filter((f) => f.endsWith('.tgz'));
 if (files.length !== packages.length) throw new Error(`Expected ${packages.length} tarballs, got ${files.length}`);
 
-// `tsc` doesn't compile .astro files, so they ship as source. Every one of
-// them has to be in the tarball.
-const sources = ['components', 'routes', 'layouts'].flatMap((folder) =>
+// `tsc` doesn't compile .astro files or the stylesheet, so they ship as source.
+// Every one of them has to be in the tarball.
+const sources = ['components', 'routes', 'layouts', 'styles'].flatMap((folder) =>
   readdirSync(path.join(root, 'packages/astro', folder)).map((file) => `${folder}/${file}`),
 );
 const packed = execFileSync('tar', ['-tzf', path.join(tarballs, files[0])], { encoding: 'utf8' }).split('\n');
 
 // Nothing from this repo but the package itself reaches a site: no research notes, tests,
 // fixtures or website. Each entry's top folder or file has to be one of these.
-const allowedFolders = ['bin', 'dist', 'components', 'routes', 'layouts'];
+const allowedFolders = ['bin', 'dist', 'components', 'routes', 'layouts', 'styles'];
 const allowedFiles = ['README.md', 'LICENSE', 'package.json'];
 const outside = (entries) =>
   entries
@@ -54,8 +54,8 @@ const absent = allowedFiles.filter((file) => !packed.includes(`package/${file}`)
 if (absent.length > 0) throw new Error(`The tarball is missing ${absent.join(', ')}.`);
 console.log(`\nTarball holds only ${[...allowedFolders, ...allowedFiles].join(', ')}.`);
 const missing = sources.filter((file) => !packed.includes(`package/${file}`));
-if (missing.length > 0) throw new Error(`The tarball is missing .astro files: ${missing.join(', ')}`);
-console.log(`\nTarball holds all ${sources.length} .astro files.`);
+if (missing.length > 0) throw new Error(`The tarball is missing source files: ${missing.join(', ')}`);
+console.log(`\nTarball holds all ${sources.length} .astro files and stylesheets.`);
 
 const site = path.join(work, 'site');
 const write = (file, contents) => {
@@ -116,6 +116,10 @@ export const collections = { pages: pages() };
 `,
 );
 write('src/blocks/Badge.astro', '---\nconst { label } = Astro.props;\n---\n<p class="badge">{label}</p>\n');
+// What the default layout draws the header and the footer from.
+write('content/site.json', JSON.stringify({ name: 'Smoke site', nav: [{ label: 'Home', href: '/' }] }, null, 2));
+// The site's own stylesheet, which loads after the package's.
+write('src/styles/custom.css', ':root {\n  --accent: #b00020;\n}\n');
 write(
   'content/index.mdoc',
   `---
@@ -191,6 +195,10 @@ const blocks = [
   '<svg class="icon icon-check"',
   '<form class="form form-signup" method="post" action="https://forms.example.com/signup">',
   '<title>Pack smoke</title>',
+  // The default layout, with the name and the menu from content/site.json.
+  '<a class="brand" href="/" aria-label="Smoke site, home">Smoke site</a>',
+  '<li><a href="/" aria-current="page">Home</a></li>',
+  '<p class="footer-small">Built with <a href="https://carapace-cms.com">Carapace</a></p>',
   // The plugin's block, with the plugin's own component.
   '<p class="badge">From a plugin</p>',
   // The embed list in the config reaches the page, and the policy is written from it.
@@ -204,9 +212,17 @@ if (!/<img src="\/_astro\/workshop\.[\w-]+\.webp" alt="A picture next to the pag
 for (const block of blocks) {
   if (!html.includes(block)) throw new Error(`The built page is missing a block. Expected ${block} in:\n${html}`);
 }
+// The package's stylesheet is one file on the page, with the site's own after it.
+const sheets = [...html.matchAll(/<link rel="stylesheet" href="(\/_astro\/[\w.-]+\.css)">/g)].map((match) => match[1]);
+if (sheets.length !== 1) throw new Error(`The built page should link one stylesheet. It links ${sheets.length}:\n${html}`);
+const css = readFileSync(path.join(site, 'dist', sheets[0]), 'utf8');
+const theirs = css.indexOf('--accent:#b00020');
+if (!css.includes('.callout-warning') || theirs < 0 || theirs < css.indexOf('--accent:#2f5bd3')) {
+  throw new Error(`The stylesheet should hold the blocks' styles, then the site's own custom.css:\n${css.slice(0, 600)}`);
+}
 if (html.includes('data-astro') || html.includes('<article')) {
   throw new Error(`The built page has a generated attribute or an <article>:\n${html}`);
 }
 
 rmSync(work, { recursive: true, force: true });
-console.log('\nInstall path OK: packed packages installed, `carapace check` ran, and a fresh site with no page files built a page with five blocks, one block from a plugin and a Content Security Policy.');
+console.log('\nInstall path OK: packed packages installed, `carapace check` ran, and a fresh site with no page files built a page with the default layout, one stylesheet, five blocks, one block from a plugin and a Content Security Policy.');

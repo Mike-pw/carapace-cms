@@ -7,6 +7,7 @@ import { exampleProblems } from './check/examples.js';
 import { check, checkBuilt, report, withoutRepeats, type Problem } from './check/index.js';
 import { frameSrc } from './embeds.js';
 import { legacyFiles } from './legacy.js';
+import { siteFile } from './site.js';
 import {
   checkResultVariable,
   integrationName,
@@ -26,6 +27,7 @@ export type {
 } from './registry/index.js';
 
 export type { CarapaceOptions, Settings } from './settings.js';
+export type { SiteDetails } from './site.js';
 export type { Problem } from './check/index.js';
 export type { Block, BuiltPage, CarapacePlugin, Field, FieldType, Plugins, Site, SitePage } from './plugin.js';
 
@@ -34,6 +36,14 @@ const settingsModule = 'virtual:carapace/settings';
 /** The layout the page route renders in. */
 const layoutModule = 'virtual:carapace/layout';
 const defaultLayout = '@carapace-cms/astro/layouts/Default.astro';
+/** What the default layout reads: the site's `content/site.json`, or nothing when there is none. */
+const siteModule = 'virtual:carapace/site';
+/** The stylesheets of a page in `content/`: Carapace's, then the site's own. */
+const stylesModule = 'virtual:carapace/styles';
+/** Carapace's stylesheet: the page frame and the blocks. This file is `dist/index.js`, next to `styles/`. */
+const ownStyles = fileURLToPath(new URL('../styles/carapace.css', import.meta.url));
+/** The site's own stylesheet, from its root. It loads after Carapace's when the file is there. */
+export const siteStyles = 'src/styles/custom.css';
 
 /** The directives Carapace writes itself. A site that sets one too would end up with two. */
 const ownDirectives = ['frame-src', 'object-src', 'base-uri'];
@@ -94,6 +104,14 @@ export default function carapace(options: CarapaceOptions = {}): AstroIntegratio
             `export const showDrafts = ${JSON.stringify(command === 'dev')};`,
           ].join('\n'),
           [layoutModule]: `export { default } from ${JSON.stringify(layout)};`,
+          // Through Vite, so a change to the file shows in dev without a restart.
+          [siteModule]: existsSync(path.resolve(root, siteFile))
+            ? `export { default } from ${JSON.stringify(path.resolve(root, siteFile))};`
+            : 'export default undefined;',
+          // The order is the cascade: what the site sets wins over Carapace's defaults.
+          [stylesModule]: [ownStyles, ...(existsSync(path.resolve(root, siteStyles)) ? [path.resolve(root, siteStyles)] : [])]
+            .map((file) => `import ${JSON.stringify(file)};`)
+            .join('\n'),
         };
 
         const csp = config.security.csp;

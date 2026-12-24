@@ -1,0 +1,4 @@
+/* The site's own stylesheet. It loads after Carapace's, so what it sets wins. */
+:root {
+  --accent: #b00020;
+}
