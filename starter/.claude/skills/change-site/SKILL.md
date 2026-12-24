@@ -27,7 +27,18 @@ Follow "What is where, and whose it is" and "Writing pages" in `AGENTS.md`. `doc
 
 Run `npm run check`. It checks the pages, builds the site and checks what was built. Fix anything it names and run it again.
 
-## 5. Hand over
+## 5. Look at it
+
+Once the preview is up, open it and look before you hand over. The check can't see how a page looks.
+
+1. At phone width (390 px) and at desktop width (1280 px).
+2. In light and in dark. Your browser's developer tools can switch between them.
+3. Every page you made or changed, to the bottom. Nothing runs past the edge of the screen, and no text is hard to read.
+4. Read the browser console. It should be empty.
+
+If you can't open a browser, say so in the hand-over, and say which of these nobody has looked at.
+
+## 6. Hand over
 
 Follow "Before you say you're done" in `AGENTS.md`. Then tell them:
 
@@ -36,4 +47,4 @@ Follow "Before you say you're done" in `AGENTS.md`. Then tell them:
 
 ## Done when
 
-`npm run check` passes, the pull request is open, and the person has the preview address and knows their next click.
+`npm run check` passes, the pull request is open, you have looked at the preview or said that you couldn't, and the person has the preview address and knows their next click.

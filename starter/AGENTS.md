@@ -8,10 +8,10 @@ Don't edit this file. Notes about this one site go in `SITE.md`. Read it before 
 
 | Path | Whose | Rule |
 | --- | --- | --- |
-| `content/*.mdoc` | The site's | Pages. Edit and add freely. `content/about.mdoc` becomes `/about/`. |
+| `content/*.mdoc` | The site's | Pages. Edit and add freely. `content/about.mdoc` becomes `/about/`. Images and `.json` data sit next to the page that uses them. |
 | `content/site.json` | The site's | `name`, `nav` (each a `label` and an `href`), `footer` (one line of text, optional) and the `setup` flag. |
-| Images and `.json` data in `content/` | The site's | Next to the page that uses them. |
 | `src/styles/custom.css`, `src/assets/` | The site's | Colours, fonts and any extra styling go in `custom.css` and nowhere else. A font file or a picture the stylesheet uses goes in `src/assets/`. |
+| `src/layouts/Site.astro` | The site's | The frame around every page: a logo, extra tags in the head, a footer with links. Read `docs/agents/layout.md` first. |
 | `SITE.md` | The site's | What the next agent needs to know about this site. Keep it short. |
 | Everything else | Carapace's | An update replaces these files. Leave them alone. If a request truly needs a change there, say so in one sentence before you make it. |
 
