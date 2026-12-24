@@ -1,19 +1,17 @@
 ---
-title: Get started
+title: Set up with Claude
 description: Set up a Carapace website with Claude in two steps. You sign in and approve each step, and Claude does the rest.
 ---
 
-# Get started
+# Set up with Claude
 
 Claude sets up your website with you. You sign in and approve each step, and Claude does the rest. In our last run the setup took about 5 minutes, and a five-page site took about 17 more.
 
-{% callout type="note" %}
-The starter you deploy is built on the Carapace package from npm, on Astro 7. Every page is checked before it goes live, and `npm update` brings new checks to your site.
-{% /callout %}
+Rather not have an AI in your browser? [Set it up by hand](/get-started/by-hand/) and get the same site.
 
 ## Before you start
 
-This is the guided path, where Claude does the clicking. It needs four things.
+It needs four things.
 
 {% grid columns=2 %}
 {% card %}
@@ -35,10 +33,6 @@ This is the guided path, where Claude does the clicking. It needs four things.
 
 No GitHub or Cloudflare account yet? You can make them along the way.
 
-{% callout type="tip" %}
-**No Claude plan, or a different AI tool?** You can still install. Use the [Deploy to Cloudflare](#rather-do-it-yourself) button below, which needs no AI at all. Then change your site by hand or with any coding agent. See [Any agent, or none](/docs/any-agent/).
-{% /callout %}
-
 ## Step 1. Add Claude to Chrome
 
 Click "Add to Chrome" on the Chrome Web Store, then sign in. Already have it? Skip this step.
@@ -58,7 +52,7 @@ This opens Claude with a short message already written. Press Enter to start. Cl
 - **What stays with you.** Every password and code. Never give one to Claude.
 - **Stay and watch.** An AI can make mistakes. To stop it, close the tab.
 
-This step is optional. The [Deploy to Cloudflare button](#rather-do-it-yourself) below sets up the same site by hand, with no AI. Claude in Chrome is Anthropic's product, and Carapace never sees your accounts.
+This step is optional. The [by hand path](/get-started/by-hand/) sets up the same site by hand, with no AI. Claude in Chrome is Anthropic's product, and Carapace never sees your accounts.
 {% /callout %}
 
 Claude puts the site online first. Then it asks what your site is for and builds it in the same chat, when it is able to save changes to your new site. When it isn't, it helps you give it access on GitHub, or points you to the **Build it with Claude** button on your new site.
@@ -91,22 +85,3 @@ I'll choose "Only select repositories" and pick the new site's repository. Then 
 7. Show me a preview before anything goes live. I'll click Merge myself.
 ```
 {% /details %}
-
-## What you end up with
-
-- **A live website** at its own address, on your Cloudflare account. Free to run.
-- **Your own copy of the site** in your GitHub account. Carapace never has access to it.
-- **A way to change it by asking.** Claude makes each change as a pull request with a preview link, and leaves the Merge click to you.
-- **Strict security from the first page**, with no JavaScript sent to visitors.
-
-## Rather do it yourself?
-
-Cloudflare creates your site and its repository in one form. Change the name if you like, click Deploy and leave the rest as it is. Then open your new site and follow the steps on it.
-
-{% stack direction="row" gap="sm" %}
-[Deploy to Cloudflare](https://deploy.workers.cloudflare.com/?url=https://github.com/Mike-pw/carapace-cms/tree/main/starter)
-{% /stack %}
-
-Then change the site with any coding agent, or by hand. [Any agent, or none](/docs/any-agent/) has the steps.
-
-Already have an Astro site? See [Existing Astro sites](/docs/existing-astro-sites/).
