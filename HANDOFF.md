@@ -409,13 +409,22 @@ Fixed in #56, package `0.1.3` (published 2026-12-24, and `starter/` takes `^0.1.
 - **"The check builds the site"** read as if `dist/` was refreshed. `AGENTS.md` now says it builds in a temporary folder.
 
 Open, for Mike to say which change the plan:
-- **No sitemap, canonical link, share image tag or structured data**, and no place of the site's own to add them. The agent called it the biggest gap for this site. It is step 15 and the rest of the preset. The question is whether step 15 moves ahead of step 14.
+- ~~**No sitemap, canonical link, share image tag or structured data**~~, and no place of the site's own to add them. The agent called it the biggest gap for this site. Now step 13d, ahead of step 14. Part 1 is built.
 - **The check hook never ran.** The agent wrote every page with shell commands, and the hook listens for Edit and Write. It ran `check` itself six times, so nothing was missed, but the hook is not the net it was meant to be.
 - **It looked at one width, 1076 px, in dark only, and never read the console.** The table fault is one a look at 390 px would have shown. The build skill doesn't ask for that look.
 - **No block for** tabs, a diagram or a picture made of a question, an answer and a chart. Tabs are a behaviour (step 19).
 - **The footer is one plain line**, so a link had to go on the home page (step 16).
 - **A page made from data at build time** (its Capabilities page is a snapshot that will drift). That is step 18.
 - **`public/` has no owner the agent could use** for an icon or a share image. `AGENTS.md` still says leave it alone.
+
+**Step 13d. Found and shared. (Mike, 2026-12-24: "we were supposed to have auto generated OG images, llms.txt JSON LD". Moved ahead of step 14 after the SiteSignals run)**
+Spec: "Found and shared, from the build", "Structured data is written by the build", "Share images from one template". Three parts, one pull request each. Each only adds, so each can go out as a `0.1.x` (see "Releases"). If a part needs a new check, that part waits for `0.2.0-beta` and the pull request says so.
+
+1. **Sitemap, `robots.txt`, canonical link and share tags. (Built 2026-12-24, `0.1.4`)** The address is `"url"` in `content/site.json`. This takes the sitemap, `robots.txt` and canonical link out of step 15, which keeps redirects, the address list and the link check.
+2. **Structured data, `llms.txt`, `llms-full.txt` and a `.md` copy of each page.** JSON-LD from `site.json` and the page's metadata, written by the build. No check for a missing field in a `0.1.x`: a field that isn't there is left out.
+3. **The share image**, one per page from one template, and `og:image` with it. Find out first what draws it at build time with no browser, and what that adds to the install.
+
+After each part: the starter moves to the new version, and its `AGENTS.md` says what the site sets (`url` after part 1).
 
 **Step 14. Guardrail files, `carapace harden` and the statement.**
 Spec: "Guardrails", "Behaviours" (who says yes). In the package: `carapace harden`, the `check` warning for an unprotected `main`, and the statement. In the starter: `.github/workflows/check.yml`, CODEOWNERS, `.github/rulesets/protect-main.json` and a pull request template.

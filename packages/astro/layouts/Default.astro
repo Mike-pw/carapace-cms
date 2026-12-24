@@ -15,6 +15,13 @@ const path = Astro.url.pathname;
 const home = page.id === 'index';
 // A class for the part of the site the page is in: page-home, page-about, page-docs.
 const section = home ? 'home' : page.id.split('/')[0];
+
+// What a site's own layout put in the head. Read first, so a tag it wrote isn't written twice.
+const head = Astro.slots.has('head') ? await Astro.slots.render('head') : '';
+const theirs = (tag: string): boolean => head.includes(tag);
+// The one address search engines should list for this page. It needs the site's address:
+// `site` in the Astro config, or "url" in content/site.json. A page that says noindex has none.
+const canonical = Astro.site && !noindex ? new URL(path, Astro.site).href : undefined;
 ---
 <!doctype html>
 <html lang="en">
@@ -24,7 +31,15 @@ const section = home ? 'home' : page.id.split('/')[0];
     <title>{seoTitle ?? (home || !name || title === name ? title : `${title} | ${name}`)}</title>
     <meta name="description" content={description} />
     {noindex && <meta name="robots" content="noindex" />}
-    <slot name="head" />
+    {canonical && !theirs('rel="canonical"') && <link rel="canonical" href={canonical} />}
+    {/* What a link to this page shows when it is shared. */}
+    {!theirs('property="og:title"') && <meta property="og:title" content={seoTitle ?? title} />}
+    {!theirs('property="og:description"') && <meta property="og:description" content={description} />}
+    {!theirs('property="og:type"') && <meta property="og:type" content="website" />}
+    {canonical && !theirs('property="og:url"') && <meta property="og:url" content={canonical} />}
+    {name && !theirs('property="og:site_name"') && <meta property="og:site_name" content={name} />}
+    {!theirs('name="twitter:card"') && <meta name="twitter:card" content="summary" />}
+    <Fragment set:html={head} />
   </head>
   <body class={`page-${section}`}>
     <a class="skip" href="#content">Skip to content</a>

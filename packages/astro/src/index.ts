@@ -6,6 +6,7 @@ import { legacyNote, reportBuilt, withoutPolicy } from './check/html.js';
 import { exampleProblems } from './check/examples.js';
 import { check, checkBuilt, report, withoutRepeats, type Problem } from './check/index.js';
 import { frameSrc } from './embeds.js';
+import { siteUrl, writeFound } from './found.js';
 import { legacyFiles } from './legacy.js';
 import { siteFile } from './site.js';
 import {
@@ -72,6 +73,10 @@ export default function carapace(options: CarapaceOptions = {}): AstroIntegratio
   shareSettings(settings);
   let root = process.cwd();
   let base = '/';
+  /** The site's address: `site` in the Astro config, or `url` in content/site.json. */
+  let site: string | undefined;
+  /** The sitemap another integration writes, when the site has one: @astrojs/sitemap's file. */
+  let theirSitemap: string | undefined;
   let building = false;
   /** The routes whose page file is on the legacy list, by their pattern. */
   let legacyRoutes: string[] = [];
@@ -134,7 +139,10 @@ export default function carapace(options: CarapaceOptions = {}): AstroIntegratio
           entrypoint: '@carapace-cms/astro/routes/Page.astro',
           prerender: true,
         });
+        // The address a site sets in content/site.json, when the config has none. Astro then knows it too.
+        site = config.site ?? siteUrl(root);
         updateConfig({
+          ...(config.site ? {} : site ? { site } : {}),
           // No <style> elements in a page, so the policy needs no style hashes.
           build: { inlineStylesheets: 'never' },
           security: {
@@ -163,6 +171,8 @@ export default function carapace(options: CarapaceOptions = {}): AstroIntegratio
       // whose metadata is wrong.
       'astro:config:done': ({ config, logger }) => {
         base = config.base;
+        site = config.site ?? site;
+        theirSitemap = config.integrations.some(({ name }) => name === '@astrojs/sitemap') ? 'sitemap-index.xml' : undefined;
         // `carapace check` has just run the content check itself.
         if (!building || resultFile) return;
         const result = check(root, settings);
@@ -209,6 +219,11 @@ export default function carapace(options: CarapaceOptions = {}): AstroIntegratio
         if (result.problems.length > 0) logger.warn(reportBuilt(result));
         else if (result.legacy.length > 0) logger.warn(legacyNote(result.legacy));
         logger.info(`The built HTML of ${result.pages} ${result.pages === 1 ? 'page' : 'pages'} is inside the allow-list.`);
+
+        // For search engines, once the pages are known to be good.
+        const found = writeFound(out, site, base, theirSitemap);
+        if (found.listed > 0) logger.info(`sitemap.xml lists ${found.listed} ${found.listed === 1 ? 'page' : 'pages'}, and robots.txt points to it.`);
+        else if (!found.sitemap) logger.info(`No sitemap: the site's address isn't set. Add "url": "https://..." to ${siteFile}.`);
       },
     },
   };
