@@ -401,7 +401,7 @@ Done when: the site is live on its domain, the record is merged, the post is mer
 
 **What the SiteSignals agent said (2026-12-24, before the record is written).** Its build: 8 pages, 6 runs of `npm run check` with 1 that found a problem, 3 builds, about 8.5 minutes by its own timestamps. It changed nothing outside `content/`, `custom.css` and `SITE.md`. Its full answers are in the session transcript and go into the record (item 5 above).
 
-Fixed in the pull request after #55, package `0.1.3`:
+Fixed in #56, package `0.1.3` (published 2026-12-24, and `starter/` takes `^0.1.3` from the pull request after it):
 - **A wide table ran past the page**, at phone and desktop width. Measured: 1021 px in a 704 px column. Now code and links in a cell may break, and under 48rem the table scrolls by itself.
 - **A band's first heading left 85 px above it** where the band's padding is 32. Now the first and last child of a band add no space.
 - **The formatter was a surprise.** A hand-written table fails as "not in canonical form", and nothing in the starter named the formatter or gave it a script. Now `npm run format` exists and `AGENTS.md` and the build skill say when to run it.
