@@ -507,7 +507,15 @@ describe('a site that says its address in content/site.json', () => {
     const llms = built('llms.txt');
     expect(llms.split('\n')[0]).toMatch(/^# \S/);
     expect(llms.match(/^- \[/gm)).toHaveLength(5);
-    expect(llms).toContain('](https://shop.example/repairs/): ');
+    expect(llms).toContain('](https://shop.example/repairs/index.md): ');
+  });
+
+  test('every page has a Markdown copy next to it, linked from its head, and llms-full.txt holds them all', () => {
+    expect(built('repairs/index.html')).toContain('<link rel="alternate" type="text/markdown" href="/repairs/index.md">');
+    expect(built('index.html')).toContain('<link rel="alternate" type="text/markdown" href="/index.md">');
+    expect(built('repairs/index.md')).toMatch(/^# \S/);
+    expect(built('repairs/index.md')).not.toContain('{%');
+    expect(built('llms-full.txt').match(/^Source: https:\/\/shop\.example\//gm)).toHaveLength(5);
   });
 
   test('the same site with no address has share tags, and no canonical link and no sitemap', () => {
@@ -516,7 +524,7 @@ describe('a site that says its address in content/site.json', () => {
     expect(html).not.toContain('rel="canonical"');
     expect(html).not.toContain('og:url');
     expect(html).not.toContain('ld+json');
-    expect(readFileSync(path.join(fixture('site'), 'dist/llms.txt'), 'utf8')).toContain('](/repairs/): ');
+    expect(readFileSync(path.join(fixture('site'), 'dist/llms.txt'), 'utf8')).toContain('](/repairs/index.md): ');
     expect(existsSync(path.join(fixture('site'), 'dist/sitemap.xml'))).toBe(false);
     expect(readFileSync(path.join(fixture('site'), 'dist/robots.txt'), 'utf8')).toBe('User-agent: *\nAllow: /\n');
   });

@@ -1,0 +1,62 @@
+import Markdoc, { type Node } from '@markdoc/markdoc';
+import type { RegistryEntry } from './registry/index.js';
+
+/**
+ * A page as plain Markdown, for the `.md` copy an AI tool reads. Markdoc's
+ * tags aren't Markdown, so each block's registry entry says how it reads
+ * (`markdown`), and this walks the page with those rules. Everything that is
+ * already Markdown is written back as it is.
+ */
+
+type Entries = Readonly<Record<string, Pick<RegistryEntry, 'markdown'>>>;
+
+/** A copy of a node with other children, so the page's own tree is never changed. */
+function withChildren(node: Node, children: Node[]): Node {
+  const copy = new Markdoc.Ast.Node(node.type, { ...node.attributes }, children, node.tag);
+  copy.inline = node.inline;
+  copy.annotations = [];
+  return copy;
+}
+
+/** The text of a cell or a tag's line: what is inside, on one line. */
+const oneLine = (markdown: string): string => markdown.replace(/\s*\n\s*/g, ' ').trim();
+
+/** Every row of a table, top to bottom, wherever Markdoc keeps it (`thead` and `tbody` hold `tr`). */
+function rows(node: Node): Node[] {
+  return node.children.flatMap((child) => (child.type === 'tr' ? [child] : rows(child)));
+}
+
+export function toMarkdown(source: string, entries: Entries): string {
+  /** A node that is already Markdown, with each tag inside it replaced by what the tag reads as. */
+  const plain = (node: Node): Node =>
+    withChildren(
+      node,
+      node.children.map((child) =>
+        child.type === 'tag' ? new Markdoc.Ast.Node('text', { content: oneLine(block(child)) }) : plain(child),
+      ),
+    );
+
+  const table = (node: Node): string => {
+    const lines = rows(node).map((row) =>
+      row.children.map((cell) => oneLine(cell.children.map(block).filter(Boolean).join(' '))).join('\n'),
+    );
+    return entries.table ? entries.table.markdown({}, lines) : lines.join('\n');
+  };
+
+  function block(node: Node): string {
+    if (node.type === 'table') return table(node);
+    if (node.type === 'tag') {
+      const entry = node.tag === undefined ? undefined : entries[node.tag];
+      // A tag the site doesn't know has failed the check already, so there is nothing to write.
+      if (!entry) return '';
+      // Markdoc's own table tag holds one table. Its rule gets the rows.
+      const inner = node.children.find((child) => child.type === 'table');
+      if (inner) return table(inner);
+      return entry.markdown(node.attributes, node.children.map(block).filter(Boolean));
+    }
+    return Markdoc.format(plain(node)).trim();
+  }
+
+  const body = Markdoc.parse(source).children.map(block).filter(Boolean).join('\n\n');
+  return `${body}\n`;
+}

@@ -2,7 +2,8 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync, existsSync
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
-import { llmsTxt, siteUrl, sitemap, writeFound } from '../src/found.js';
+import { llmsFull, llmsTxt, siteUrl, sitemap, writeCopies, writeFound } from '../src/found.js';
+import { registry } from '../src/registry/index.js';
 
 let dir: string;
 const put = (file: string, text: string): void => {
@@ -135,5 +136,62 @@ describe('llms.txt', () => {
 
   test('a page with no description is a link and nothing after it', () => {
     expect(llmsTxt('Shop', [{ url: '/', title: 'Home', description: '' }])).toBe('# Shop\n\n## Pages\n\n- [Home](/)\n');
+  });
+});
+
+describe('the Markdown copy of each page', () => {
+  const source = (body: string): string => `---\ntitle: T\ndescription: D\n---\n\n${body}`;
+  const pages = ['content/index.mdoc', 'content/about.mdoc', 'content/guides/index.mdoc', 'content/draft.mdoc', 'content/thanks.mdoc', 'content/404.mdoc'];
+
+  beforeEach(() => {
+    put('content/index.mdoc', source('# Home\n\n{% button href="/about/" label="About us" /%}\n'));
+    put('content/about.mdoc', source('# About\n\nWho we are.\n'));
+    put('content/guides/index.mdoc', source('# Guides\n'));
+    put('content/draft.mdoc', source('# Draft\n'));
+    put('content/thanks.mdoc', source('# Thanks\n'));
+    put('content/404.mdoc', source('# Not found\n'));
+    put('dist/index.html', page);
+    put('dist/about/index.html', page);
+    put('dist/guides/index.html', page);
+    put('dist/thanks/index.html', hidden);
+    put('dist/404.html', page);
+  });
+
+  const out = (): string => path.join(dir, 'dist');
+
+  test('sits next to the built page, and a block in it reads as Markdown', () => {
+    expect(writeCopies(out(), dir, pages, registry)).toEqual(['index.md', 'about/index.md', 'guides/index.md']);
+    expect(read('dist/index.md')).toBe('# Home\n\n[About us](/about/)\n');
+    expect(read('dist/about/index.md')).toBe('# About\n\nWho we are.\n');
+  });
+
+  test('a page that wasn’t built, the 404 page and a page that says noindex get none', () => {
+    writeCopies(out(), dir, pages, registry);
+    for (const file of ['draft/index.md', 'thanks/index.md', '404.md', '404/index.md']) {
+      expect(existsSync(path.join(out(), file)), file).toBe(false);
+    }
+  });
+
+  test('a copy the site has is left as it is', () => {
+    put('dist/about/index.md', 'Mine.\n');
+    expect(writeCopies(out(), dir, pages, registry)).not.toContain('about/index.md');
+    expect(read('dist/about/index.md')).toBe('Mine.\n');
+  });
+
+  test('llms.txt sends a reader to the copy, and llms-full.txt holds every copy under its page’s address', () => {
+    writeCopies(out(), dir, pages, registry);
+    writeFound(out(), 'https://example.com', '/', undefined, 'Shop');
+    expect(read('dist/llms.txt')).toContain('](https://example.com/about/index.md)');
+    expect(read('dist/llms-full.txt')).toBe(
+      'Source: https://example.com/\n\n# Home\n\n[About us](/about/)\n\n---\n\n' +
+        'Source: https://example.com/about/\n\n# About\n\nWho we are.\n\n---\n\n' +
+        'Source: https://example.com/guides/\n\n# Guides\n',
+    );
+  });
+
+  test('with no copies there is no llms-full.txt', () => {
+    writeFound(out(), 'https://example.com', '/');
+    expect(existsSync(path.join(out(), 'llms-full.txt'))).toBe(false);
+    expect(llmsFull([])).toBe('');
   });
 });
