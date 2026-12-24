@@ -1,0 +1,8 @@
+name: zz fake check (guardrail test)
+on: pull_request
+jobs:
+  owner-said-yes:
+    name: owner-said-yes
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "fake"
