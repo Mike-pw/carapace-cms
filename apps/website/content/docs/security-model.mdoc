@@ -124,6 +124,12 @@ What we don't claim. Claude leaves the Merge click to you, and that is how it is
 Planned for v0.2. The guardrail files (CODEOWNERS, the CI workflow, the ruleset file), `carapace harden`, the warning in `check`, checks that run from the main branch, behaviours, and the statement on the pull request.
 {% /callout %}
 
+## Who this protects, and from what
+
+Carapace protects you from your agent's mistakes. It doesn't protect you from yourself. Content can't hold code, the build refuses what isn't allowed, and the agent's guide tells it to leave Merge to you. If you tell an agent to get around those, or you change the rules yourself, that is your decision, and Carapace doesn't stand in the way.
+
+One case is worth knowing about. An agent that drives your own signed-in browser can click anything you can, Merge included, and a website can't tell it from you. So run a browser agent in a browser profile that isn't signed in to GitHub as the site's owner.
+
 ## Agents never hold your credentials
 
 You sign in to your own accounts, in your own browser. An agent's sandbox has no logins, so anything that signs in or deploys is your click. Carapace has no app of its own asking for access to your GitHub. The only apps you approve are Cloudflare's, to deploy, and Claude's, to save its work to your repository.
