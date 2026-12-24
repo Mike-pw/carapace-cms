@@ -1,0 +1,15 @@
+---
+// The page every piece of content sits in. Carapace's own layout draws the header, the menu
+// and the footer. This file adds the site's icon, and the "build your site" box that shows
+// until content/site.json says "setup": false.
+import Default from '@carapace-cms/astro/layouts/Default.astro';
+import site from '../../content/site.json';
+import Setup from '../setup/Setup.astro';
+
+const { page } = Astro.props;
+---
+<Default page={page}>
+  <link slot="head" rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  <slot />
+  {site.setup && <Setup />}
+</Default>

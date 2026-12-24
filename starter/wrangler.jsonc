@@ -1,0 +1,12 @@
+{
+  // Static site only: no Worker code, just the built files in dist/.
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "my-site",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./dist",
+    "not_found_handling": "404-page"
+  },
+  // Needed for preview links on pull requests (Cloudflare runs `wrangler preview`).
+  "previews": {}
+}

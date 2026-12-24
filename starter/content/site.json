@@ -1,0 +1,5 @@
+{
+  "name": "My new site",
+  "setup": true,
+  "nav": [{ "label": "Home", "href": "/" }]
+}
