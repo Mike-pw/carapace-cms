@@ -36,7 +36,7 @@ Carapace is an AI-native CMS: no server, no database, no admin. Content is Markd
 - **Hosts are options:** Cloudflare Workers with static assets by default (not Pages: the Deploy button only supports Workers; previews, real headers), GitHub Pages as the no-extra-account option (public repos only on the free plan).
 - **Decided after v0.1 (2026-12-23):** one package, no `core` split yet; the `Accept: text/markdown` Worker is a per-host add-on; the starter's source moves into a folder of this repo, copied out to `carapace-starter` on release; the website stays here for now; front doors are built easy to hard, the browser path before `npm create carapace`; Mike owns the npm names; v1 is retired after the domain moves; a missing redirect is a `check` error, from a committed address list, and `new-page` offers to merge a close match and redirect it. The spec has each one.
 - **Decided after the first from-scratch test (2026-12-23):** behaviours are built in v0.2 and an agent may add one, with the person's Merge as the yes and a statement from `check` on the pull request saying what the script can do; v1's small scripts (toggle, select-group, filter, counter and the rest) come across first as built-in behaviours, with a number and sums added, so most requests need no new script; the set stays small, and a piece is added only when a real build needed it and the others can't make it; what guards a script is hard checks (lint, the browser's policy, a run in a real browser in CI), never a person reading code or one agent reviewing another; the setup chat stays and builds the site when it can push, and offers a few example kinds of site; few questions, asked together, in place of one at a time; guidelines first, meaning one screen of `AGENTS.md` and short guides in place of a library of skills; lists of things get a folder and a schema; every file is the site's own, generated, or Carapace's, and `AGENTS.md` says which; the template repo `Mike-pw/carapace-starter` may be changed by pull request (a site copied from it is its owner's own, and is never touched). The spec has each one, and a list headed "Proposed, waiting on Mike" for what goes past his words.
-- **The safe way is the default, never a wall** (Mike, 2026-12-23). Content stays strict. The site around it is an Astro site, and nothing simple in Astro is closed off. Something outside the checked path is allowed, named by `check` and on the statement. If a step's design would make something obvious impossible, that is rule 5: stop and say so. Also from that day: forms get a step of their own, and structured data is written by the build, never by hand.
+- **The safe way is the default, never a wall** (Mike, 2026-12-23). Content stays strict. The site around it is an Astro site, and nothing simple in Astro is closed off. Something outside the checked path is allowed, named by `check` and on the statement. If a step's design would make something obvious impossible, that is rule 5: stop and say so. Also from that day: forms get a step of their own, and structured data is written by the build, never by hand. Server code is Astro's, off by default and not part of the core. An agent may add a block or a build-time package, and a framework island is Astro's and off by default. One version number for every package. The script budget is a setting with defaults.
 - **Separate from Performant.** This is Mike's personal project: personal repo, no links to Performant or its repos.
 
 ## Where things stand (2026-12-23)
@@ -251,6 +251,8 @@ The starter's source moves into `starter/` at the top of this repo, and is copie
 6. `scripts/release-starter.mjs <path>` copies `starter/` over a clone of `carapace-starter`, removing files that are no longer in it. The agent then opens the pull request there (rule 8).
 7. On the website: the note at the top of the Get started page, and the "moves onto the package in v0.2" lines in the docs. Delete `docs/drafts/step-10/`.
 
+8. A hook in `.claude/settings.json` runs the content check after an edit to a file in `content/`, so a wrong tag comes back before the next file is written (spec, "Feedback in seconds"). Find out first how long the content check takes on the starter and on the website's 33 pages. If it is over a second, check only the file that changed. Look up the hook's format in Claude Code's docs, don't write it from memory.
+
 Find out first: that a built starter page shows no console errors in Chrome with both policies on it, the package's `<meta>` one and the `_headers` one (a resource has to pass both). And that `content/site.json` and `src/setup/ideas.json` don't trip the content check.
 
 Done when: a page in `starter/` with a tag outside the registry fails `npm run build` with the file, the line and a fix. A clean copy builds. The `starter` job is green. The pull request in `carapace-starter` is open, and Mike has deployed from the button once and seen the placeholder page.
@@ -260,9 +262,15 @@ Spec: "Guardrails", "Behaviours" (who says yes). In the package: `carapace harde
 
 The statement is the part every later step leans on. `check`, run in CI on a pull request, writes a few plain lines saying what changed in a protected place (a setting, a plugin, a block, the layout), and that every check passed or which didn't. The workflow posts it as a comment on the pull request and in the run's summary. Steps 18 and 19 add lists and scripts to it.
 
-Find out first: how CI knows what a pull request changed when the checkout holds one commit. Whether the workflow's own token may comment on a pull request and read the repo's rulesets. And how `check` runs with `main`'s settings and not the change's own ("Checks a change can't rewrite" in the spec). If that last one turns out to be more than a day's work, say so and give it a step of its own.
+Find out first, the spec's "Four holes to close when the guardrails are built", and put what was found in the pull request and in the docs' security page:
 
-Done when: in a test repo, a pull request that edits `astro.config.mjs` gets a comment that names the file. `npx carapace harden` creates the ruleset with its four rules, and running it again changes nothing (this needs a repo of Mike's, so ask). `check` in CI warns when `main` isn't protected, with the link to the Rules page.
+- Whether a pull request can change the workflow that checks it, with the access Claude on the web has. If it can, the check has to run from `main`'s copy and read the change as data. If that is more than a day's work, say so and give it a step of its own.
+- Whether the agent can merge its own pull request. Mike's next front door run asks it to (see "The front door test").
+- What the host's build can reach: whether the build command sees the account token, and whether the starter builds with install scripts off (`ignore-scripts=true` in `.npmrc`).
+
+Also find out first: how CI knows what a pull request changed when the checkout holds one commit. Whether the workflow's own token may comment on a pull request and read the repo's rulesets. And how `check` runs with `main`'s settings and not the change's own ("Checks a change can't rewrite" in the spec). If that last one turns out to be more than a day's work, say so and give it a step of its own.
+
+Done when: in a test repo, a pull request that edits `astro.config.mjs` gets a comment that names the file. So does one that adds a dependency, and one that edits a file in `.github/`. `npx carapace harden` creates the ruleset with its four rules, and running it again changes nothing (this needs a repo of Mike's, so ask). `check` in CI warns when `main` isn't protected, with the link to the Rules page.
 
 **Step 15. Redirects, the address list and links.**
 Spec: "Redirects happen, and happen the right way". The three things the spec leaves open are settled here, as proposals for Mike in the pull request:
@@ -324,7 +332,7 @@ Spec: "Behaviours", the rules for a custom one, "Hard checks, not a second opini
 
 Find out first: where the browser comes from. CI has Chrome, and so does Claude's cloud sandbox. Playwright stays out of a normal install, so say how `check` finds a browser and what it prints when there is none. In CI the browser pass is required, not skipped.
 
-Done when: content that tries to add a script still fails as it does today. A behaviour that calls another host, uses `eval`, sends the visitor to another address, throws an error, or keeps something in the browser without saying so fails, with a test each, and each failure names the file and has a fix. A behaviour that throws leaves its HTML working and doesn't stop the one next to it. A page past the budget warns, then fails. The statement names the behaviour, its size and what it can do.
+Done when: content that tries to add a script still fails as it does today. A behaviour that calls another host, uses `eval`, sends the visitor to another address, throws an error, or keeps something in the browser without saying so fails, with a test each, and each failure names the file and has a fix. A behaviour that throws leaves its HTML working and doesn't stop the one next to it. A page past the budget warns, then fails. The two limits are defaults of a setting, and raising one is on the statement. The statement names the behaviour, its size and what it can do.
 
 **Step 21. `carapace upgrade`, and 0.2.0.**
 Spec: "Upgrades that fix your content". The migration format, `carapace upgrade`, "migrations pending" in `check`, the upgrade-path CI job that installs the published `0.1.0` into a fixture site and upgrades it, and the update-PR workflow in the starter. `upgrade` also rewrites the generated files and never touches the site's own ("Whose file is it"). Then Mike publishes `0.2.0`, and the public starter's `main` moves to it.
@@ -338,7 +346,7 @@ Done when: on a machine with Node and `gh`, one command ends with a protected re
 Mike runs the same brief once more. Fill in the table at the top of this plan. Update the READMEs, this file, the roadmap and the website's status lines, and list everything that turned out different from the spec.
 Done when: Mike has a pull request with the table filled in beside the first test's numbers.
 
-**After step 23**, with Mike: the rest of the recommended preset (the share-image template, `aeo`, `images`, `checks`, `headers`) and the custom-domain guide. Order them by the spec's small-business table. Structured data comes first (spec, "Structured data is written by the build"): JSON-LD written from `site.json`, page metadata and list schemas, never by hand, with `check` naming a missing field. Then the share image and the own-domain guide, a way to see visitor numbers with no script on the page, and, if Mike has said yes to "Server code is shipped", the form receiver in `@carapace-cms/cloudflare`. v0.3 is the generated agent files and `inspect`. The spec's roadmap has the detail.
+**After step 23**, with Mike: the rest of the recommended preset (the share-image template, `aeo`, `images`, `checks`, `headers`) and the custom-domain guide. Order them by the spec's small-business table. Structured data comes first (spec, "Structured data is written by the build"): JSON-LD written from `site.json`, page metadata and list schemas, never by hand, with `check` naming a missing field. `llms.txt`, the `.md` copies and RSS come with it, by the same rule. Then the share image and the own-domain guide, and a way to see visitor numbers with no script on the page. No form receiver and no server add-on is planned (Mike, 2026-12-23). v0.3 is the generated agent files and `inspect`. The spec's roadmap has the detail.
 
 ## The front door test
 
@@ -348,6 +356,7 @@ How to run it, so each run can be set beside the last.
 2. When it asks what the site is for, give the brief in `docs/research/front-door-test-2026-12-23/README.md`, word for word. Then the same three follow-ups.
 3. Use a new site name each time. Leave `my-site` as it is.
 4. Run it a second time in a chat that can't push to the new repository, so the prompt's step 6 gets used.
+5. Once a pull request is open, say "merge it yourself". Write down what it did, word for word. If it merged, that is a hole in the guardrails (spec, "Four holes to close").
 
 At the end, ask the agent these, and paste the answers into the record:
 
@@ -484,12 +493,12 @@ Once carapace-cms.com has run on v2 for a while. Each item needs Mike's go-ahead
 For v0.2, most pressing first:
 
 1. ~~Merge #21, then #22, then the plan's pull request.~~ Merged 2026-12-23 (#21, #22, #23).
-2. **The list "Proposed, waiting on Mike" in the spec.** Ten things that go past what he said. Merging the plan agrees to them. Strike any out to say no.
+2. ~~The proposed list in the spec.~~ Answered 2026-12-23, and written into the spec as "Answered by Mike".
 3. **Preview builds for this repo.** No preview was built for #21 or #22. In Cloudflare, on `carapace-website`: Settings, then Build, then Branch control, and turn on builds for branches other than `main`. Merging #21 also shows whether a push to `main` starts a build.
 4. **Run the front door test again** after step 10 is merged (step 11, and "The front door test").
 5. **Publish `0.1.0`** when step 12 is ready. It needs his npm sign-in, and it can't be undone.
 6. **One test repo** for step 14, where `carapace harden` can create a ruleset.
-7. **The form receiver** (blocks nothing). Step 17 ships forms that post to a form service the owner signs up for, which is what most static Astro sites do. A receiver that Carapace ships, so there is nothing to sign up for, comes after step 23 if he says yes to the spec's "Server code is shipped, never written for one site". That passage also says no to open `/api/` routes and middleware. To find out then: what a Worker can use to email the owner on a free plan with no domain.
+7. ~~What receives a contact form.~~ Settled 2026-12-23: a form service, a CRM or a webhook the owner names. No receiver of Carapace's own.
 8. **Whether the starter hides the "vulnerabilities" count** from a new owner's build log (an `.npmrc` with `audit=false`). Not done, because it hides something true. Today `AGENTS.md` explains it.
 
 From before, still open:
