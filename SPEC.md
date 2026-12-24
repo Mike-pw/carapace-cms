@@ -26,7 +26,7 @@ Every one of these is a check in the recommended preset. **Carapace’s answer i
 ## Principles
 
 1. **Strict about quality, loose about taste.** Security, accessibility, performance and search plumbing are on by default and checked on every change. Colours, type, layout and blocks are swappable.
-2. **Content declares, modules execute, the browser enforces.** Authors, human or agent, write content and choose from approved components. They never write code.
+2. **Content declares, modules execute, the browser enforces.** Content, written by a person or an agent, chooses from approved components and never holds code. Code lives apart from content, and a change to it needs the owner's yes.
 3. **Git first, hub second, host anywhere.** Content is Markdown files in git, and the site is a folder of HTML. Leave any time and take everything.
 4. **Stand on giants for the plumbing; build only what’s new.** Astro does routing, builds, the dev server and adapters. Carapace is one Astro integration that adds the blocks, guardrails, preset and agent layer, and its own preset is built from the same plugin interface anyone can use.
 5. **Plain output.** Readable HTML, one CSS file from tokens, and one small script per behaviour, loaded only where used. No generated class names, no framework runtime.
