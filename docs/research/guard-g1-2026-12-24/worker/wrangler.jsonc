@@ -1,0 +1,12 @@
+{
+  // A throwaway Worker for step G1. Delete it when the step is done:
+  //   npx wrangler@4 delete --name carapace-guard-g1
+  "name": "carapace-guard-g1",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  // Logs hold only what log() writes: the kind of event, the installation's
+  // number, the outcome and the time taken.
+  "observability": { "enabled": true }
+}

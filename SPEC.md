@@ -658,11 +658,12 @@ What GitHub Marketplace allows (its docs, 2026-12-23): free and paid plans side 
 **What the guard doesn’t stop.** Say these wherever it is described.
 
 - Whoever can change the repository’s rules can take the rule away. A Claude Code session on the web was refused when it tried, and that refusal is Anthropic’s proxy and not in its docs. An agent on the owner’s own machine, with their `gh` sign-in, is not refused.
-- An agent driving the owner’s own signed-in browser can click yes, as it can click Merge. Not measured.
+- An agent driving the owner’s own signed-in browser can click yes, as it can click Merge. Measured on 2026-12-24: Claude in Chrome stopped by itself at the sign-in and asked, and when Mike agreed it gave the yes and merged. To a page and to the server it looks like the owner, so the guard can’t tell the two apart. A Claude Code session on the web could not give the yes: its merge was refused, its own network settings blocked the yes page, and it has no way to sign in to GitHub as the owner.
+- A link file (a symlink) inside `content/` that points at code. GitHub’s list of changed files shows it as an ordinary file, so the guard passes it. Measured on 2026-12-24. The build check has to refuse it.
 - Content that is wrong and holds no code. The preview and the owner’s own reading are for that.
 - Being down. If the guard doesn’t answer, no check arrives and nothing merges until it does, or until the owner removes the rule.
 
-Not known yet, and measured before anything is built (HANDOFF, step G1): the reviewer run from a webhook, the app on a private repository, how the guard tells that the person saying yes may say it, whether a session can get through the sign-in, and what GitHub’s file list shows for a rename, a link file and a very large change.
+Measured on 2026-12-24, before anything was built (HANDOFF, step G1, and `docs/research/guard-g1-2026-12-24/README.md`): the reviewer run from a webhook posts its check 2 to 3 seconds after a pull request opens. On a private repository the app can list a pull request’s files, changed lines included, and can read no code. The guard can ask, as the app, what access the signed-in person has to the repository. A new commit after a yes is held again. A rename shows both paths, an empty change shows no files, and a change over 3,000 files is cut off at 3,000 with the true count beside it. With the guard down or uninstalled nothing new merges, and a change it had already passed still does. What the record proposes to change in the design is not in this spec until Mike agrees.
 
 **Setting it up:** the starter ships CODEOWNERS, the CI workflow, the PR template and a pre-commit hook as files, so every new site has them from its first commit. Branch protection is a hub setting, not a file, so it comes in two layers (decided 2026-12-23).
 
