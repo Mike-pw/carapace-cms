@@ -903,7 +903,7 @@ What the Claude Code link can carry (Anthropic’s docs, “Pre-fill sessions”
 - **The starter had no answer for “make it fun”**, which was the owner’s first request. The agent added about 1,490 lines outside `content/`, loosened the security policy by one directive and changed three files an update would replace. Behaviours, lists and “whose file is it” in this spec come from that.
 - **The setup had a detour and a dead end**, both from the prompt. The prompt above is the fix.
 - **`AGENTS.md` did the work, not the skills.** “Guidelines first” comes from that.
-- **The preview address changed with every push**, and Cloudflare’s comment marked a per-branch address as unavailable. To find out: whether a setting gives a branch one address that stays.
+- **The preview address changed with every push**, and Cloudflare’s comment marked a per-branch address as unavailable. Found on 2026-12-24: the branch has an address that stays, `https://<branch>-<site>.<account>.workers.dev`, with no setting needed, and the comment leaves it out. The agent’s guide now gives that one when it opens and shows the newest change. A branch with a `/` in its name is still to measure.
 - **Two things on day one look like faults and aren’t:** a failed “Uploading template” row, and “6 vulnerabilities” in the build log, which come from packages Astro uses to build.
 
 **What the first test runs showed** (minimal starter at `github.com/Mike-pw/carapace-starter`, two runs on 2026-12-22, the second guided by Claude in Chrome from the Get started page).
