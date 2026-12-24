@@ -1,0 +1,102 @@
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync, existsSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { afterEach, beforeEach, describe, expect, test } from 'vitest';
+import { siteUrl, sitemap, writeFound } from '../src/found.js';
+
+let dir: string;
+const put = (file: string, text: string): void => {
+  mkdirSync(path.dirname(path.join(dir, file)), { recursive: true });
+  writeFileSync(path.join(dir, file), text);
+};
+const read = (file: string): string => readFileSync(path.join(dir, file), 'utf8');
+const page = '<!doctype html><html><head><title>x</title></head><body></body></html>';
+const hidden = '<!doctype html><html><head><meta name="robots" content="noindex"></head><body></body></html>';
+
+beforeEach(() => {
+  dir = mkdtempSync(path.join(tmpdir(), 'carapace-found-'));
+});
+afterEach(() => rmSync(dir, { recursive: true, force: true }));
+
+describe('the address in content/site.json', () => {
+  const withUrl = (url: unknown): string | undefined => {
+    put('content/site.json', JSON.stringify({ name: 'Shop', url }));
+    return siteUrl(dir);
+  };
+
+  test('is the site’s address, without a last slash', () => {
+    expect(withUrl('https://example.com')).toBe('https://example.com');
+    expect(withUrl('https://example.com/')).toBe('https://example.com');
+  });
+
+  test('is nothing when the file or the key isn’t there', () => {
+    expect(siteUrl(dir)).toBeUndefined();
+    put('content/site.json', JSON.stringify({ name: 'Shop' }));
+    expect(siteUrl(dir)).toBeUndefined();
+  });
+
+  test.each([
+    [42, '"url" must be the site\'s address, such as "url": "https://example.com".'],
+    ['example.com', '"url" must be the site\'s whole address, such as "url": "https://example.com". Got "example.com" instead.'],
+    ['ftp://example.com', '"url" must start with https://, such as "url": "https://example.com". Got "ftp://example.com" instead.'],
+    ['https://example.com/shop/', '"url" is the site\'s address with nothing after it, such as "url": "https://example.com". Got "https://example.com/shop/" instead.'],
+  ])('%s is refused, in plain words', (url, message) => {
+    expect(() => withUrl(url)).toThrow(`content/site.json: ${message}`);
+  });
+});
+
+describe('sitemap.xml and robots.txt', () => {
+  beforeEach(() => {
+    put('index.html', page);
+    put('about/index.html', page);
+    put('thanks/index.html', hidden);
+    put('404.html', page);
+  });
+
+  test('the sitemap lists every page but the 404 page and a page that says noindex', () => {
+    expect(writeFound(dir, 'https://example.com', '/')).toEqual({ sitemap: 'sitemap.xml', listed: 2, robots: 'written' });
+    expect(read('sitemap.xml')).toBe(sitemap(['https://example.com/', 'https://example.com/about/']));
+    expect(read('robots.txt')).toBe('User-agent: *\nAllow: /\n\nSitemap: https://example.com/sitemap.xml\n');
+  });
+
+  test('a base path is in every address', () => {
+    writeFound(dir, 'https://example.com', '/shop/');
+    expect(read('sitemap.xml')).toContain('<loc>https://example.com/shop/about/</loc>');
+    expect(read('robots.txt')).toContain('Sitemap: https://example.com/shop/sitemap.xml');
+  });
+
+  test('with no address there is no sitemap, and robots.txt still lets everyone in', () => {
+    expect(writeFound(dir, undefined, '/')).toEqual({ sitemap: undefined, listed: 0, robots: 'written' });
+    expect(existsSync(path.join(dir, 'sitemap.xml'))).toBe(false);
+    expect(read('robots.txt')).toBe('User-agent: *\nAllow: /\n');
+  });
+
+  test('a robots.txt the site has keeps its words and gains the Sitemap line', () => {
+    put('robots.txt', 'User-agent: *\nDisallow: /private/\n');
+    expect(writeFound(dir, 'https://example.com', '/').robots).toBe('pointed');
+    expect(read('robots.txt')).toBe('User-agent: *\nDisallow: /private/\n\nSitemap: https://example.com/sitemap.xml\n');
+  });
+
+  test('a robots.txt that already names a sitemap is left as it is', () => {
+    const theirs = 'User-agent: *\nAllow: /\n\nSitemap: https://example.com/other.xml\n';
+    put('robots.txt', theirs);
+    expect(writeFound(dir, 'https://example.com', '/').robots).toBe('left');
+    expect(read('robots.txt')).toBe(theirs);
+  });
+
+  test('a sitemap the site has is left as it is', () => {
+    put('sitemap.xml', '<mine/>');
+    expect(writeFound(dir, 'https://example.com', '/')).toEqual({ sitemap: 'sitemap.xml', listed: 0, robots: 'written' });
+    expect(read('sitemap.xml')).toBe('<mine/>');
+  });
+
+  test('when another integration writes the sitemap, none is written and robots.txt points to that one', () => {
+    expect(writeFound(dir, 'https://example.com', '/', 'sitemap-index.xml')).toEqual({ sitemap: 'sitemap-index.xml', listed: 0, robots: 'written' });
+    expect(existsSync(path.join(dir, 'sitemap.xml'))).toBe(false);
+    expect(read('robots.txt')).toContain('Sitemap: https://example.com/sitemap-index.xml');
+  });
+
+  test('an address with & in it is written so the file stays valid', () => {
+    expect(sitemap(['https://example.com/?a=1&b=2'])).toContain('<loc>https://example.com/?a=1&amp;b=2</loc>');
+  });
+});

@@ -68,7 +68,7 @@ The name and the menu come from `content/site.json`:
 }
 ```
 
-Every key is optional. `footer` is one line of text in the footer. The footer ends with a small "Built with Carapace" link, and `"credit": false` leaves it out. A value of the wrong kind stops the build and names the field.
+Every key is optional. `url` is the site's address (see "Being found and shared"). `footer` is one line of text in the footer. The footer ends with a small "Built with Carapace" link, and `"credit": false` leaves it out. A value of the wrong kind stops the build and names the field.
 
 Every page in `content/` links one stylesheet, a file, never a `<style>` element. It holds Carapace's styles for the page frame and the blocks, then the site's own `src/styles/custom.css` when that file is there. So a site changes its look in `custom.css` and nowhere else. Colours, fonts, corner radius and spacing are CSS custom properties, listed with what each one colours at the top of `styles/carapace.css` in this package:
 
@@ -108,6 +108,31 @@ const { page } = Astro.props;
 ```
 
 A hand-written page in `src/pages/` doesn't get the stylesheet on its own. It can import `@carapace-cms/astro/styles/carapace.css`.
+
+## Being found and shared
+
+The build writes what a search engine and a shared link need, from the pages it made. Nobody keeps any of it by hand.
+
+- **Share tags, on every page.** `og:title` and `og:description` from the page's `title` and `description`, `og:type`, the site's name, and `twitter:card`.
+- **A canonical link**, the one address search engines should list for the page, with `og:url` beside it.
+- **`sitemap.xml`**, listing every built page except the 404 page and a page with `noindex: true`.
+- **`robots.txt`**, which lets every crawler in and points to the sitemap.
+
+The last three need the site's address. Set it once, in `content/site.json`:
+
+```json
+{ "name": "Riverside Bikes", "url": "https://riversidebikes.example" }
+```
+
+`site` in `astro.config.mjs` does the same, and wins when both are set. With no address the build says so, and writes the share tags and a `robots.txt` with no sitemap line.
+
+It only adds:
+
+- A `sitemap.xml` in `public/`, or `@astrojs/sitemap` in the config, is used as it is.
+- A `robots.txt` in `public/` keeps its words. If it names no sitemap, the build adds that one line.
+- A tag the site's own layout writes into the `head` slot is not written twice.
+
+A layout that replaces the default one, and a hand-written page in `src/pages/`, write their own head. The sitemap still lists their pages.
 
 ## Options
 

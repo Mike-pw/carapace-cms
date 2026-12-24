@@ -28,6 +28,16 @@ The catch:
 Preview links need a `"previews": {}` block in `wrangler.jsonc`. The starter has it. Without it, the preview build fails and the pull request gets no link.
 {% /callout %}
 
+## Being found
+
+The build writes a sitemap, a `robots.txt` that points to it, and a canonical link on every page. All three need your site's address, so tell your agent the address once you have a domain. It goes in `content/site.json`:
+
+```json
+{ "name": "Riverside Bikes", "url": "https://riversidebikes.example" }
+```
+
+Every page also gets the tags a shared link reads: its title, its description and the site's name. Those need no address. This needs version 0.1.4 of the package.
+
 ## Visitor counts
 
 Cloudflare Web Analytics is free and sets no cookie. Carapace has it off until you turn it on.
