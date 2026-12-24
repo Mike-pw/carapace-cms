@@ -1,6 +1,6 @@
 # @carapace-cms/astro
 
-The Carapace integration for Astro 7. Version 0.1: pages in Markdoc, 12 blocks, `carapace check`, `carapace format`, a strict Content Security Policy and plugins. It is not published to npm yet.
+The Carapace integration for Astro 7. Version 0.1: pages in Markdoc, 12 blocks, `carapace check`, `carapace format`, a strict Content Security Policy and plugins.
 
 ## A site
 
