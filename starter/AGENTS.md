@@ -33,6 +33,14 @@ It can't see these, so they are yours:
 
 This site sends no script to visitors. A quiz, a calculator, a filter or a game needs one. Before you write any, tell the person it adds code that runs in their visitors' browsers, then follow `docs/agents/interactive.md`.
 
+## Visitor counts
+
+Off until the person asks for them. Don't offer it during the first build. When they ask how many people visit:
+
+1. The token comes from Cloudflare: **Web Analytics**, add this site, choose the **JS snippet** (not the automatic setup, which this site's security policy blocks). The snippet holds a 32-character token, and it is public. If you are working in the person's browser, ask first, then do those clicks yourself and read the token off the page. If you aren't, tell them the clicks and have them paste the token to you. Never ask for a Cloudflare password or API key.
+2. In `astro.config.mjs`, add it to the options: `carapace({ layout: './src/layouts/Site.astro', analytics: { cloudflare: '<token>' } })`. This is the one change to that file that needs no warning. Change nothing else in it.
+3. Never add an analytics script any other way. The browser will refuse it.
+
 ## Before you say you're done
 
 1. Run `npm run check`. It must print no errors. It checks the pages, then builds the site and checks what was built. If you can't run it, say so before you change anything.

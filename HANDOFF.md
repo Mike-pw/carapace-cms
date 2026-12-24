@@ -487,7 +487,7 @@ Found out first, in Chrome on a built site with a made-up token: the loader runs
 
 Still to do:
 1. **A real token on carapace-cms.com**, then a look at a deployed page for a report Cloudflare accepts and a clean console. Needs Mike's token (Waiting on Mike, 5f).
-2. **The starter.** After `0.1.2` is published, move `starter/` to it and add the one line to its docs, the way #53 did for `0.1.1`. Before that the setting would be ignored without a word.
+2. ~~**The starter.**~~ Done 2026-12-24, in the pull request after #54: `0.1.2` is published (72 files), `starter/` takes `^0.1.2`, and `starter/AGENTS.md` has a "Visitor counts" section. It is never offered during the first build, so the install has no new step.
 3. **`check` can't see Cloudflare's automatic setup**, since it is added at the edge. The docs say to pick the JS snippet.
 4. **Later steps:** the statement names the provider and host (step 14). The browser check allows that one host (step 20). When `connect-src 'none'` arrives with behaviours (step 19), this host is allowed when the setting is on.
 
