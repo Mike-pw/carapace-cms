@@ -51,11 +51,55 @@ Closed on public holidays.
 {% /callout %}
 ```
 
+## The page around it
+
+Carapace draws the page a piece of content sits in: a skip link, a header with the site's name and menu, and a footer. The menu marks the page being shown. A site needs no layout and no CSS of its own.
+
+The name and the menu come from `content/site.json`:
+
+```json
+{
+  "name": "Riverside Bikes",
+  "nav": [
+    { "label": "Home", "href": "/" },
+    { "label": "Repairs", "href": "/repairs/" }
+  ],
+  "footer": "Open Tuesday to Saturday, 9 to 5."
+}
+```
+
+Every key is optional. `footer` is one line of text in the footer. The footer ends with a small "Built with Carapace" link, and `"credit": false` leaves it out. A value of the wrong kind stops the build and names the field.
+
+Every page in `content/` links one stylesheet, a file, never a `<style>` element. It holds Carapace's styles for the page frame and the blocks, then the site's own `src/styles/custom.css` when that file is there. So a site changes its look in `custom.css` and nowhere else. Colours, fonts, corner radius and spacing are CSS custom properties, listed with what each one colours at the top of `styles/carapace.css` in this package:
+
+```css
+/* src/styles/custom.css */
+:root {
+  --accent: #b00020;
+  --font-heading: Georgia, serif;
+}
+```
+
+A site that wants more than that names its own layout in `carapace({ layout })`. It can replace the default one, or wrap it and fill its named slots: `head`, `brand`, `header-end`, `main` and `footer`.
+
+```astro
+---
+import Default from '@carapace-cms/astro/layouts/Default.astro';
+const { page } = Astro.props;
+---
+<Default page={page}>
+  <link slot="head" rel="icon" href="/favicon.svg" />
+  <slot />
+</Default>
+```
+
+A hand-written page in `src/pages/` doesn't get the stylesheet on its own. It can import `@carapace-cms/astro/styles/carapace.css`.
+
 ## Options
 
 ```js
 carapace({
-  // The layout every page renders in. Leave it out for Carapace's plain one.
+  // The layout every page renders in. Leave it out for Carapace's own (see "The page around it").
   layout: './src/layouts/Page.astro',
   // The site's forms, by name. A page picks one with {% form name="contact" %}.
   forms: { contact: { endpoint: 'https://forms.example.com/contact' } },

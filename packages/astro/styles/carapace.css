@@ -1,55 +1,55 @@
 /*
- * The carapace-cms.com theme. Tokens first, then the page frame, then one
- * rule set per Carapace block (by its class names), then the pages.
+ * Carapace's stylesheet: the page frame the default layout draws, and one rule set per block
+ * (by its class names). Every page in content/ gets it, as one file. It is Carapace's, so an
+ * update replaces it. A site changes its look in src/styles/custom.css, which loads after this
+ * file: set any of the custom properties below there, or add rules of its own.
  * Global CSS only: Carapace blocks never use Astro's scoped styles.
  */
 
-/*
- * Manrope, the face of the wordmark and the headings. One variable file, weights 200 to 800,
- * Latin only, kept in the repo (SIL Open Font License, see src/assets/fonts/). Body text stays
- * on the system fonts. Loaded here and not with Astro's <Font /> component, which writes a
- * <style> element into the page and so fails Carapace's own check.
- */
-@font-face {
-  font-family: 'Manrope';
-  font-style: normal;
-  font-weight: 200 800;
-  font-display: swap;
-  src: url('../assets/fonts/manrope-latin-wght-normal.woff2') format('woff2');
-  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
-    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
-}
-
 :root {
-  --ink: #0d1b2a;
-  --ink-2: #1b2b3c;
-  --text: #1c2733;
-  --muted: #5a6877;
-  --line: #e3e8ee;
-  --paper: #ffffff;
-  --paper-2: #f6f8fa;
-  --accent: #ff7a59;
-  --accent-ink: #c2410c;
-  --accent-soft: #fff1ec;
+  /* Colours. */
+  --paper: #ffffff; /* the page */
+  --paper-2: #f6f8fa; /* quiet boxes and bands, and the menu link of the page being shown */
+  --line: #e3e8ee; /* borders */
+  --line-strong: #cfd8e2; /* borders that have to show: form fields, table heads, a card under the pointer */
+  --text: #1c2733; /* body text */
+  --muted: #5a6877; /* small print */
+  --ink: #0d1b2a; /* headings, the site's name, and the dark bands: the footer, code, an accent card */
+  --on-ink: #ffffff; /* headings on a dark band */
+  --on-ink-soft: #dbe3ea; /* links on a dark band */
+  --on-ink-muted: #b8c4d0; /* text on a dark band */
+  --on-ink-faint: #7f8fa0; /* small print on a dark band */
+  --code-text: #e7edf3; /* the words in a code block */
+  --accent: #2f5bd3; /* buttons and the focus ring */
+  --on-accent: #ffffff; /* the words on a button */
+  --accent-ink: #2f5bd3; /* links, and small marks in the accent colour */
+  --accent-soft: #eef3ff; /* a pale wash of the accent colour */
+  --note: #2f5bd3; /* the three callouts: the edge, the fill and the border of each */
+  --note-soft: #eef3ff;
+  --note-line: #cfdcfb;
   --tip: #0f766e;
   --tip-soft: #ecfdf8;
+  --tip-line: #c4ede2;
   --warn: #b45309;
   --warn-soft: #fff8eb;
-  --note: #2f5bd3;
-  --note-soft: #eef3ff;
+  --warn-line: #f6dfb5;
+  --shadow: 0 1px 2px rgb(13 27 42 / 6%), 0 8px 24px rgb(13 27 42 / 6%); /* under a card that is a link */
 
-  --font-heading: 'Manrope', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  /* Fonts. */
   --font: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --font-heading: var(--font);
   --mono: ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, monospace;
 
+  /* Corners. */
   --radius: 14px;
   --radius-sm: 8px;
+
+  /* Spacing and widths. */
   --gap-sm: 0.5rem;
   --gap-md: 1rem;
   --gap-lg: 2rem;
-  --measure: 44rem;
-  --wide: 72rem;
-  --shadow: 0 1px 2px rgb(13 27 42 / 6%), 0 8px 24px rgb(13 27 42 / 6%);
+  --measure: 44rem; /* a column of text */
+  --wide: 72rem; /* the header and the footer */
 }
 
 *,
@@ -151,7 +151,7 @@ pre {
   font-size: 0.88rem;
   line-height: 1.6;
   background: var(--ink);
-  color: #e7edf3;
+  color: var(--code-text);
   border-radius: var(--radius-sm);
   padding: 1.1rem 1.25rem;
   overflow-x: auto;
@@ -203,7 +203,7 @@ hr {
   position: sticky;
   top: 0;
   z-index: 5;
-  background: rgb(255 255 255 / 92%);
+  background: color-mix(in srgb, var(--paper) 92%, transparent);
   backdrop-filter: saturate(1.6) blur(10px);
   border-bottom: 1px solid var(--line);
 }
@@ -225,11 +225,6 @@ hr {
   font-size: 1.25rem;
   letter-spacing: -0.035em;
   text-decoration: none;
-}
-
-/* The mark is ink on the white header. Coral on white is 2.57 to 1, too faint for a mark. */
-.brand svg {
-  color: var(--ink);
 }
 
 .site-nav ul {
@@ -260,27 +255,23 @@ hr {
   background: var(--paper-2);
 }
 
-.header-actions {
-  margin-left: auto;
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
+/* A menu too long for the screen wraps under the name, and the header then scrolls away with the page. */
+.header-inner,
+.site-nav ul {
+  flex-wrap: wrap;
 }
 
-.header-github {
-  color: var(--muted);
-  display: inline-flex;
-  padding: 0.35rem;
-  border-radius: 999px;
+.header-inner {
+  row-gap: 0;
 }
 
-.header-github:hover {
-  color: var(--ink);
+@media (max-width: 52rem) {
+  .site-header {
+    position: static;
+  }
 }
 
-.button,
-.page-home .section-accent .stack-row > p > a,
-.cta .stack-row > p > a {
+.button {
   display: inline-flex;
   align-items: center;
   gap: 0.5rem;
@@ -291,15 +282,12 @@ hr {
   line-height: 1.2;
   text-decoration: none;
   transition: transform 120ms ease, background 120ms ease;
-}
-
-.button {
   background: var(--accent);
-  color: var(--ink);
+  color: var(--on-accent);
 }
 
 .button:hover {
-  background: #ff8f73;
+  background: color-mix(in srgb, var(--accent) 85%, var(--paper));
 }
 
 .button-small {
@@ -310,7 +298,7 @@ hr {
 .site-footer {
   margin-top: 6rem;
   background: var(--ink);
-  color: #b8c4d0;
+  color: var(--on-ink-muted);
   padding: 3.5rem 0;
   font-size: 0.95rem;
 }
@@ -323,7 +311,7 @@ hr {
 }
 
 .footer-brand {
-  color: #fff;
+  color: var(--on-ink);
   font-family: var(--font-heading);
   font-weight: 800;
   letter-spacing: -0.035em;
@@ -336,7 +324,7 @@ hr {
 }
 
 .footer-small {
-  color: #7f8fa0;
+  color: var(--on-ink-faint);
   font-size: 0.85rem;
   margin: 0;
 }
@@ -355,13 +343,17 @@ hr {
 }
 
 .footer-links a {
-  color: #dbe3ea;
+  color: var(--on-ink-soft);
   text-decoration: none;
 }
 
 .footer-links a:hover {
-  color: #fff;
+  color: var(--on-ink);
   text-decoration: underline;
+}
+
+.footer-small a {
+  color: inherit;
 }
 
 /* ---------- Reading pages ---------- */
@@ -371,125 +363,8 @@ hr {
   padding-top: 2.5rem;
 }
 
-.prose > h1:first-child,
-.prose > .post-meta + h1 {
+.prose > h1:first-child {
   margin-top: 0.2em;
-}
-
-.post-meta {
-  color: var(--muted);
-  font-size: 0.92rem;
-  margin: 0;
-}
-
-.post-meta a {
-  color: var(--muted);
-}
-
-.docs-shell {
-  display: grid;
-  grid-template-columns: 14rem minmax(0, 1fr) 13rem;
-  gap: 3rem;
-  align-items: start;
-}
-
-.docs-shell .prose {
-  max-width: var(--measure);
-}
-
-.docs-nav,
-.toc {
-  position: sticky;
-  top: 5.5rem;
-  padding-top: 2.6rem;
-  font-size: 0.93rem;
-}
-
-.docs-nav-title {
-  font-size: 0.75rem;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--muted);
-  margin: 0 0 0.6rem;
-}
-
-.docs-nav ul,
-.toc ul {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-
-.docs-nav li + li,
-.toc li + li {
-  margin-top: 0.1rem;
-}
-
-.docs-nav a {
-  display: block;
-  padding: 0.35rem 0.7rem;
-  border-radius: var(--radius-sm);
-  color: var(--text);
-  text-decoration: none;
-}
-
-.docs-nav a:hover {
-  background: var(--paper-2);
-}
-
-.docs-nav a[aria-current='page'] {
-  background: var(--accent-soft);
-  color: var(--accent-ink);
-  font-weight: 600;
-}
-
-.toc a {
-  display: block;
-  padding: 0.25rem 0 0.25rem 0.8rem;
-  border-left: 2px solid var(--line);
-  color: var(--muted);
-  text-decoration: none;
-}
-
-.toc a:hover {
-  color: var(--ink);
-  border-color: var(--accent);
-}
-
-@media (max-width: 68rem) {
-  .docs-shell {
-    grid-template-columns: 13rem minmax(0, 1fr);
-  }
-
-  .toc {
-    display: none;
-  }
-}
-
-@media (max-width: 52rem) {
-  .site-nav {
-    display: none;
-  }
-
-  .docs-shell {
-    display: block;
-  }
-
-  .docs-nav {
-    position: static;
-    padding-top: 1.5rem;
-  }
-
-  .docs-nav ul {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.25rem;
-  }
-
-  .docs-nav li + li {
-    margin: 0;
-  }
 }
 
 /* ---------- Carapace blocks ---------- */
@@ -620,7 +495,7 @@ a.card {
 }
 
 a.card:hover {
-  border-color: #cfd8e2;
+  border-color: var(--line-strong);
   box-shadow: var(--shadow);
   transform: translateY(-2px);
 }
@@ -639,11 +514,16 @@ a.card h3::after {
 .card-accent,
 .card-accent h2,
 .card-accent h3 {
-  color: #fff;
+  color: var(--on-ink);
 }
 
 .card-accent p {
-  color: #b8c4d0;
+  color: var(--on-ink-muted);
+}
+
+a.card-accent h2::after,
+a.card-accent h3::after {
+  color: var(--on-ink);
 }
 
 .card .icon {
@@ -652,7 +532,7 @@ a.card h3::after {
 }
 
 .card-accent .icon {
-  color: var(--accent);
+  color: var(--on-ink);
 }
 
 /* media */
@@ -687,19 +567,19 @@ a.card h3::after {
 
 .callout-note {
   background: var(--note-soft);
-  border-color: #cfdcfb;
+  border-color: var(--note-line);
   border-left-color: var(--note);
 }
 
 .callout-tip {
   background: var(--tip-soft);
-  border-color: #c4ede2;
+  border-color: var(--tip-line);
   border-left-color: var(--tip);
 }
 
 .callout-warning {
   background: var(--warn-soft);
-  border-color: #f6dfb5;
+  border-color: var(--warn-line);
   border-left-color: var(--warn);
 }
 
@@ -730,7 +610,7 @@ a.card h3::after {
   font: inherit;
   font-weight: 400;
   padding: 0.65rem 0.8rem;
-  border: 1px solid #cfd8e2;
+  border: 1px solid var(--line-strong);
   border-radius: var(--radius-sm);
 }
 
@@ -746,7 +626,7 @@ a.card h3::after {
   border-radius: 999px;
   padding: 0.75rem 1.3rem;
   background: var(--accent);
-  color: var(--ink);
+  color: var(--on-accent);
   cursor: pointer;
 }
 
@@ -788,145 +668,7 @@ aside:not(.callout) {
   font-size: 0.97rem;
 }
 
-/* ---------- Home ---------- */
-
-.home > .section {
-  padding-inline: max(1.25rem, calc((100% - var(--wide)) / 2));
-}
-
-.home > .section > :first-child {
-  margin-top: 0;
-}
-
-.home > .section > :last-child {
-  margin-bottom: 0;
-}
-
-.home h2 {
-  margin-top: 0;
-  max-width: 34rem;
-}
-
-.home > .section > p {
-  max-width: 40rem;
-  color: var(--muted);
-  font-size: 1.1rem;
-}
-
-/* The hero: the first band on the page. */
-.home > .section-accent:first-child {
-  background:
-    radial-gradient(60rem 30rem at 85% -10%, rgb(255 122 89 / 22%), transparent 60%),
-    radial-gradient(40rem 25rem at -10% 110%, rgb(47 91 211 / 25%), transparent 60%),
-    var(--ink);
-  color: #c9d4de;
-  padding-top: 6.5rem;
-  padding-bottom: 6.5rem;
-}
-
-.home > .section-accent:first-child h1 {
-  color: #fff;
-  font-size: clamp(2.6rem, 7vw, 4.6rem);
-  max-width: 13ch;
-  text-wrap: balance;
-  margin-bottom: 0.35em;
-}
-
-.home > .section-accent:first-child > p {
-  color: #c9d4de;
-  font-size: clamp(1.1rem, 2vw, 1.3rem);
-  max-width: 38rem;
-}
-
-.home > .section-accent:first-child .stack {
-  margin-top: 2.2rem;
-}
-
-.page-home .section-accent .stack-row > p > a,
-.cta .stack-row > p > a {
-  background: rgb(255 255 255 / 8%);
-  color: #fff;
-  border: 1px solid rgb(255 255 255 / 22%);
-}
-
-.page-home .section-accent .stack-row > p:first-child > a,
-.cta .stack-row > p:first-child > a {
-  background: var(--accent);
-  color: var(--ink);
-  border-color: var(--accent);
-}
-
-.page-home .section-accent .stack-row > p > a:hover {
-  transform: translateY(-1px);
-}
-
-.page-home .section-accent .stack-row > p:first-child > a::after {
-  content: '→';
-}
-
-.home > .section-plain + .section-plain {
-  border-top: 1px solid var(--line);
-}
-
-/* Later accent bands: the light grey ones, then the closing call to action. */
-.home > .section-accent:not(:first-child) {
-  background: var(--paper-2);
-}
-
-.home > .section-accent:last-child {
-  background: var(--ink);
-  color: #c9d4de;
-  text-align: center;
-}
-
-.home > .section-accent:last-child h2 {
-  color: #fff;
-  margin-inline: auto;
-}
-
-.home > .section-accent:last-child > p {
-  color: #c9d4de;
-  margin-inline: auto;
-}
-
-.home > .section-accent:last-child .stack-row {
-  justify-content: center;
-}
-
-.home > .section-accent:last-child .stack-row > p > a {
-  background: rgb(255 255 255 / 8%);
-  color: #fff;
-  border: 1px solid rgb(255 255 255 / 22%);
-}
-
-.home > .section-accent:last-child .stack-row > p:first-child > a {
-  background: var(--accent);
-  color: var(--ink);
-  border-color: var(--accent);
-}
-
-.home .grid {
-  margin-top: 2rem;
-}
-
-/* A row of links in a reading page is a row of buttons. */
-.prose .stack-row > p > a {
-  display: inline-flex;
-  align-items: center;
-  padding: 0.7rem 1.2rem;
-  border-radius: 999px;
-  font-weight: 650;
-  text-decoration: none;
-  background: var(--paper-2);
-  color: var(--ink);
-  border: 1px solid var(--line);
-}
-
-.prose .stack-row > p:first-child > a {
-  background: var(--accent);
-  border-color: var(--accent);
-}
-
+/* A card in a column of text: tighter, with its icon beside the words. */
 .prose .card strong {
   color: var(--ink);
 }
@@ -940,22 +682,7 @@ aside:not(.callout) {
   margin: 0;
 }
 
-.home .callout {
-  max-width: 46rem;
-}
-
-/* The home page ends on a dark band, so the footer follows it directly. */
-.page-home .site-footer {
-  margin-top: 0;
-  border-top: 1px solid rgb(255 255 255 / 8%);
-}
-
 @media (max-width: 40rem) {
-  .home > .section-accent:first-child {
-    padding-top: 3.5rem;
-    padding-bottom: 3.5rem;
-  }
-
   .section {
     padding: 3rem 0;
   }
@@ -980,23 +707,5 @@ td {
 th {
   color: var(--ink);
   font-weight: 650;
-  border-bottom: 2px solid #cfd8e2;
-}
-
-/* The demo page shows grids, so it gets more room than a page of text. */
-.prose-wide {
-  max-width: 58rem;
-}
-
-.prose-wide > p,
-.prose-wide > .callout {
-  max-width: var(--measure);
-}
-
-details > pre:last-child {
-  margin-bottom: 0.7rem;
-}
-
-.prose-wide > details {
-  margin-top: 0.9rem;
+  border-bottom: 2px solid var(--line-strong);
 }

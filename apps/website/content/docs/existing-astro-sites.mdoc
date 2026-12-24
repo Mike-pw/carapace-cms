@@ -102,7 +102,7 @@ We repair bicycles.
 
 ## Options
 
-- **`layout`** wraps every content page in your own layout instead of Carapace's plain one, such as `carapace({ layout: './src/layouts/Page.astro' })`. The layout gets the page entry and its headings as props, and the page as its slot.
+- **`layout`** wraps every content page in your own layout instead of Carapace's default one, such as `carapace({ layout: './src/layouts/Page.astro' })`. The layout gets the page entry and its headings as props, and the page as its slot.
 - **`forms`** names each form and its endpoint, such as `carapace({ forms: { contact: { endpoint: 'https://...' } } })`. Pages pick a form by name. See [Security model](/docs/security-model/).
 - **`embeds`** sets the hosts an embed may come from, such as `carapace({ embeds: ['player.vimeo.com', 'www.loom.com'] })`. It replaces the default list, and the Content Security Policy follows it.
 - **`legacy`** lists hand-written pages that aren't inside the rules yet, such as `carapace({ legacy: ['src/pages/old/**'] })`. See [The legacy list](#the-legacy-list).

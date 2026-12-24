@@ -1,0 +1,11 @@
+{
+  "name": "Riverside Bikes",
+  "nav": [
+    { "label": "Home", "href": "/" },
+    { "label": "Repairs", "href": "/repairs/" },
+    { "label": "Prices", "href": "/prices/" },
+    { "label": "About", "href": "/about/" },
+    { "label": "Contact", "href": "/contact/" }
+  ],
+  "footer": "Open Tuesday to Saturday, 9 to 5."
+}

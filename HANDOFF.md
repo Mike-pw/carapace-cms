@@ -89,11 +89,20 @@ Carapace is an AI-native CMS: no server, no database, no admin. Content is Markd
 - The two READMEs, the spec's roadmap row and the website's status lines say v0.1 is built.
 - **The brand kit is in `brand/`** (2026-12-23): the mark, wordmark, lockups, avatars, favicon files and share image, with a README that says where each goes. The website uses it: the small mark in the header, the favicon files and the share image in `apps/website/public/`, and Manrope for headings and the name, loaded from one file in `apps/website/src/assets/fonts/` by an `@font-face` rule in `site.css`. `brand/source/build.py` draws the files and is kept for the record. Nothing runs it.
 
+**Step 11b, in pull request #44** (2026-12-24). The default layout and the block styles are in the package.
+
+- **`packages/astro/styles/carapace.css`** (711 lines) holds the page frame and the 12 blocks, taken from the website's stylesheet. Every colour, font, corner and gap is a custom property at its top, with a comment that says what it colours. The defaults are the website's look without the coral and Manrope: the accent is the blue `#2f5bd3`, and headings use the system font. There is no dark mode yet (see "Waiting on Mike", 5e).
+- **Carapace's page route imports the stylesheet**, through `virtual:carapace/styles`: the package's file, then the site's `src/styles/custom.css` when it is there. So every page in `content/` links one CSS file, with the site's own rules last. A hand-written page in `src/pages/` gets nothing unless it imports `@carapace-cms/astro/styles/carapace.css`.
+- **`layouts/Default.astro`** draws a skip link, a header with the name and the menu, the mark on the current page or its section, and a footer with the name, the `footer` line, the menu again and the credit. It reads `name`, `nav`, `footer` and `credit` from `content/site.json` (`src/site.ts`, with plain-word errors for a value of the wrong kind). A site with no file gets no header. It has five named slots (`head`, `brand`, `header-end`, `main`, `footer`), so a site's layout can wrap it.
+- **`apps/website` is on both.** `src/styles/site.css` (1,002 lines) became `src/styles/custom.css` (384 lines), and `src/layouts/Page.astro` went from 131 lines to 117. The menu moved from `src/data/nav.json` to `content/site.json`. 19 of 20 screenshots match the old site pixel for pixel. The one change: the Docs menu link is now marked on every docs page, where it was marked on `/docs/` only. Page titles now end `| Carapace` where they ended `· Carapace`.
+- **The tarball may hold `styles`** as well as the folders step 9 listed, and `pnpm test:install` checks that the built page links one stylesheet with the site's own rules after the package's.
+- **Fixtures:** `test/fixtures/site/` (five pages, nothing of its own but content) and `test/fixtures/own-styles/` (a `custom.css` that changes one colour).
+
 **The first from-scratch test** (2026-12-23). Mike set up a site from the Get started prompt and asked for five pages about Christmas cocktails with interactive parts and a game. It worked, in about 5 minutes of setup and 17 of building, and the result was good. The test starter doesn't use the package, so nothing was enforced: the agent added about 1,490 lines outside `content/`, changed three starter-owned files, loosened the security policy by one directive, and put the widgets' wording in scripts. The record, the numbers and the agent's own review are in `docs/research/front-door-test-2026-12-23/`. The v0.2 plan below comes from it.
 
 **A second real site** (2026-12-24). A friend of Mike's built Just PLAY, 11 kids' games, from the same test starter, and his agent wrote a developer's report on it. What it found, what was checked and where each finding lands is in `docs/research/just-play-feedback-2026-12-24/`. The two agents took different roads for scripts, and both loosened the security header. Three small fixes from it are items 7 to 9 of step 10.
 
-**Next:** row 2 of "The run to SiteSignals", which is step 11b. Step 10 is done and merged (2026-12-24, `carapace-starter` #1, see the step). Mike approved the plan and its order on 2026-12-23. Open for him: the items under "Waiting on Mike". The package version moved to `0.1.0` in #19 (Mike, 2026-12-23). Nothing is published or tagged.
+**Next:** rows 3 and 4 of "The run to SiteSignals" are Mike's (merge step 11b's pull request #44, and the folder deploy click). The next row for an agent is 5, step 12, once #44 is merged. Step 11b is built (2026-12-24, #44, see "Step 11b, in pull request #44" above). Step 10 is done and merged (2026-12-24, `carapace-starter` #1, see the step). Mike approved the plan and its order on 2026-12-23. Open for him: the items under "Waiting on Mike". The package version moved to `0.1.0` in #19 (Mike, 2026-12-23). Nothing is published or tagged.
 
 **The wording changed in pull request #14** (2026-12-23). The fields between a page's `---` lines are "metadata" in the docs and the check's messages, where they were "front matter". The code keeps `frontmatter` in its names. The hosting doc gained "Keeping previews private".
 
@@ -211,7 +220,7 @@ Approved by Mike on 2026-12-23, with its order. Read `docs/research/front-door-t
 | --- | --- | --- | --- |
 | Add or change a page | The 12 blocks | `check`, and the check on built pages | Built. In the starter from step 13 |
 | Add an image or a video | `media`, and the embed list | Yes, except a script inside an SVG | Step 14 |
-| Change the look | None. The agent edits the starter's stylesheet | None | Step 11b (`custom.css`), then step 16 (tokens, and a contrast check) |
+| Change the look | On the package, `src/styles/custom.css` sets Carapace's custom properties (step 11b). In the test starter, none | None | Step 11b (`custom.css`), then step 16 (tokens, and a contrast check) |
 | Change the menu, the footer or the business's details | `site.json` in the test starter | None | Steps 11b and 13, then step 16 (schemas) |
 | Add a contact form | The `form` block, with an endpoint | Partly | Step 17 |
 | Add a list of things | A guide, drafted for step 10 | None | Step 10, then step 18 |
@@ -228,8 +237,8 @@ A new step names the ask it serves. If it serves none, it doesn't belong here.
 | Order | What | Who | Needs first |
 | --- | --- | --- | --- |
 | 1 | ~~Step 10, the front door in the test starter~~ Done and merged 2026-12-24, `carapace-starter` #1 | Agent, a pull request in `carapace-starter` | Nothing |
-| 2 | Step 11b, the layout and the block styles in the package | Agent | Nothing |
-| 3 | Merge rows 1 and 2 | Mike | Row 1 is merged. Row 2 is still to do |
+| 2 | ~~Step 11b, the layout and the block styles in the package~~ Built 2026-12-24, #44, waiting for the merge | Agent | Nothing |
+| 3 | Merge rows 1 and 2 | Mike | Row 1 is merged. Row 2 is #44 |
 | 4 | The folder deploy click (Waiting on Mike, 5b) | Mike | Nothing. It can be done any time before row 8 |
 | 5 | Step 12, everything ready for the publish | Agent | Row 2 merged, so `0.1.0` holds it |
 | 6 | Merge row 5, then publish `0.1.0` from `docs/releasing.md` | Mike | |
@@ -276,7 +285,7 @@ Done when: the record is merged, and Mike has said which of its findings change 
 
 ### Part 2. On the package
 
-**Step 11b. The default layout and the block styles, in the package.**
+**Step 11b. The default layout and the block styles, in the package. (Done, #44)**
 Spec: "Three places, one source" (in "Decided 2026-12-23, after v0.1"). Today the styles of the 12 blocks are in `apps/website/src/styles/site.css` and nowhere else, and the package's `layouts/Default.astro` is 19 lines with no menu and no footer. Both move into the package, so the starter and our own site get them from one place. This comes before the publish, so `0.1.0` holds them.
 
 1. The package ships one stylesheet for the 12 blocks and the page frame. Start from the website's. Colours, fonts, corner radius and spacing are CSS custom properties with defaults, so a site changes its look in its own stylesheet and nowhere else. No `tokens.json` yet. That is step 16.
@@ -285,6 +294,8 @@ Spec: "Three places, one source" (in "Decided 2026-12-23, after v0.1"). Today th
 4. A new fixture site with no CSS and no layout of its own builds five pages with a menu, a footer, cards in a grid and a callout.
 
 Find out first: how an Astro 7 integration adds a stylesheet to every page as a file. A `<style>` element fails the built-HTML check, and the policy is `style-src 'self'` (see the trap about Astro's `<Font />` component). Look it up in the Astro Docs MCP server, and build it once before moving any CSS.
+
+Found (2026-12-24, Astro 7.5.3). `injectScript('page-ssr', "import '…css'")` is what Astro's docs give for this, and it does not reach a page from an injected route: the hand-written pages of the `legacy` fixture got the link and the pages from `content/` did not. An `import` of the stylesheet at the top of `routes/Page.astro` does: one file under `/_astro/`, on every page from `content/` and no other, no `<style>` element, and a stylesheet the site's layout imports lands after it in the same file. That is what is built.
 
 Done when: the fixture builds with no CSS of its own. The website's home page, a docs page and the demo page look the same before and after at 1280 and 390 wide, with the screenshots in the pull request. The four commands pass.
 
@@ -555,6 +566,9 @@ At the end, ask the agent these, and paste the answers into the record:
 - **`pnpm` links a package's `bin` at install**, before anything is built. So `bin/carapace.js` is a committed file that imports `dist/cli.js`.
 - **`astro/zod` types can't be named across files.** A function that returns a zod object from another module fails declaration emit (TS2742). `frontmatter.ts` returns the plain fields, and each caller wraps them in `z.strictObject`.
 - **CSP:** the starter sets `build.inlineStylesheets: 'never'` so no inline `<style>` is produced. A policy in a `<meta>` tag and one in a header both apply, and a resource must pass both.
+- **`injectScript('page-ssr')` does not reach a page from an injected route** (measured 2026-12-24). Carapace's stylesheet is imported by `routes/Page.astro` for that reason. Keep that import first in the file, or a stylesheet the layout imports ends up before it.
+- **`src/styles/custom.css` and `content/site.json` are looked for when the config is set up.** Adding either file while `astro dev` runs needs a restart. A change to a file that was already there shows at once.
+- **The default layout imports compiled code** (`../dist/site.js`), like the block components. Build the package before a site that uses it.
 - **Astro's `<Font />` component fails the built-HTML check** (measured 2026-12-23). It writes a `<style>` element into every page, and the build stops with "A `<style>` element is in the page". Put the font file in the repo and write the `@font-face` rule in the stylesheet. A `<link rel="preload" as="font">` passes.
 - **A script file in `public/` fails the build on the package** (measured 2026-12-23). `<script type="module" src="/behaviours/x.js">` gives "This script is not in the page's Content Security Policy, so a browser would refuse to run it", with the fix: a plain `<script>` in an Astro component, with no attributes, so Astro bundles it and adds its hash. The test starter's guide for widgets uses `public/`, so it changes in step 13.
 - **Cloudflare previews** need `"previews": {}` in `wrangler.jsonc`.
@@ -676,7 +690,7 @@ For v0.2, most pressing first:
 5b. **One deploy from a folder** (step 13). A throwaway run of the Deploy button against a folder of this repo, to see that Cloudflare copies only the folder. It is ready (2026-12-23): the branch `deploy-folder-test` holds a copy of the test starter in `deploy-test/`, and the address is `https://deploy.workers.cloudflare.com/?url=https://github.com/Mike-pw/carapace-cms/tree/deploy-folder-test/deploy-test`. Mike clicks it and says what repository it made. The agent then checks that the new repository holds only the folder's files and that its build passed, writes the result under step 13, and deletes the branch. The new repository and its Worker are Mike's to remove.
 5c. **The `carapace-website` repo** (step 13b). Make it, or say the agent may. Then point the Cloudflare Worker `carapace-website` at its builds.
 5d. **Archiving `carapace-starter`** once a deploy from the folder has worked. GitHub's "create from template" link goes with it, since only a whole repository can be a template. Nothing uses that link today. If people on other hosts ask for it, the fix is to keep `carapace-starter` as a copy that a script writes from `starter/` at each release and nobody edits by hand.
-5e. **How a new site looks before its owner changes anything.** Step 11b's defaults start from our site's look without the logo, the coral and Manrope. Say so if a new site should start somewhere else. The test starter after step 10 does have the coral and Manrope, because that step asked for "the look of carapace-cms.com", and its dark mode has two colours the agent picked (the border `#2f4154` and the link `#ff9d85`). Step 13 replaces all of it with the package's defaults, so this holds only until then.
+5e. **How a new site looks before its owner changes anything.** Step 11b's defaults start from our site's look without the logo, the coral and Manrope. Say so if a new site should start somewhere else. The test starter after step 10 does have the coral and Manrope, because that step asked for "the look of carapace-cms.com", and its dark mode has two colours the agent picked (the border `#2f4154` and the link `#ff9d85`). Step 13 replaces all of it with the package's defaults, so this holds only until then. Built in step 11b: the accent is the blue `#2f5bd3` (the website's own "note" colour), headings use the system font, the footer is the dark band, and there is no dark mode, because the website's stylesheet has none. The test starter has one today, so a site loses it at step 13 unless dark values are added to `carapace.css` first. Say so if they should be.
 6. **One test repo** for step 14, where `carapace harden` can create a ruleset.
 7. ~~What receives a contact form.~~ Settled 2026-12-23: a form service, a CRM or a webhook the owner names. No receiver of Carapace's own.
 8. **Whether the starter hides the "vulnerabilities" count** from a new owner's build log (an `.npmrc` with `audit=false`). Not done, because it hides something true. Today `AGENTS.md` explains it.
