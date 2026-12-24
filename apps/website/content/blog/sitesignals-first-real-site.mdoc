@@ -1,0 +1,73 @@
+---
+title: A marketing site in 8 minutes, and the 12 it was broken
+description: I built the SiteSignals website on Carapace by asking an agent. The times, what the checks caught, the bug that went live, and what we fixed the same day.
+date: 2026-12-24
+draft: true
+---
+
+# A marketing site in 8 minutes, and the 12 it was broken
+
+SiteSignals is a small tool of mine that lets an AI assistant read Google Search Console. It needed a website. I built one on Carapace by asking an agent, and timed it, as the first real business site on the package.
+
+The short version is that the build was fast and I never had to step in. Then a broken table went live for 12 minutes. Both halves are worth telling.
+
+## The times
+
+The agent kept the clock. Its times for commits and builds are to the second, and its times for my messages are to the minute.
+
+| What                                              | Time                 |
+| ------------------------------------------------- | -------------------- |
+| Setup, from my first message to a live site       | About 6 minutes      |
+| The build, from my "yes" to a preview             | 8 minutes 26 seconds |
+| Fixing the table, from my screenshot to a preview | About 2 minutes      |
+| A content update, from my note to a pull request  | About 5 minutes      |
+
+Between setup and the build there were 19 more minutes. The agent read my plan and my copy, asked one question, and summed up what it would do. Some of that time was me reading.
+
+## What I did
+
+- **Before the build** I answered five questions on three cards, such as the site's name and whether the repository is public. Then I said yes to deploy.
+- **During the build** I did nothing. One go-ahead, then a preview.
+- **After it** I reported one bug, asked for three additions, and clicked Merge three times.
+
+## What it made
+
+Seven pages, about 8,000 words of source. Most of that is one page listing all 21 tools in 23 tables. It took 6 commits across 3 pull requests. Five preview builds ran, each in 24 to 34 seconds, and all passed.
+
+The agent changed nothing outside the site's own files in the first build. That is the part I care about most. The first site I tested, the day before, needed three of Carapace's own files changed to get its widgets working. This one needed none.
+
+## What the checks caught
+
+One thing. A table I would call valid was not laid out the way Carapace's formatter writes it, on two pages. The error said to run the formatter. The starter never said the formatter existed, so the agent guessed the command, and guessed right.
+
+Nine of the ten check runs were clean.
+
+## What went wrong
+
+**A table ran past the edge of the page, and it went live.** The agent saw it and patched it in the site's stylesheet. The patch misbehaved. I merged at 13:29, saw it, and sent two screenshots. A fix was on a preview 2 minutes later, and I merged that at 13:41. So the site had a broken table for about 12 minutes.
+
+There were two faults there. The first was ours, since Carapace's stylesheet let a wide table overflow. The second was the agent's patch for it.
+
+**Nobody looked at a phone.** The agent opened the preview at one width, in dark mode, and never read the browser console. A look at phone width would have caught the table. The checks can't see how a page looks, and nothing told the agent to look.
+
+**Search engines had nothing to read.** There was no sitemap, no canonical link, no share image and no structured data, and the agent could see no place of its own to add them. It called this the biggest gap for a marketing site, and it was right.
+
+**The rules told the agent to leave alone the one file that would have helped.** The site's layout file was built to hold a logo, extra head tags and a footer with links. The starter's own table listed it as Carapace's. The agent found the file, read the table, and kept its hands off.
+
+## What we fixed the same day
+
+- **The table and a spacing fault**, in the package. A wide table now fits on a desktop and scrolls by itself on a phone.
+- **The formatter** has a command in the starter, and the instructions say when to run it.
+- **The build writes what search engines and shared links read**: a sitemap, `robots.txt`, a canonical link, share tags, a share image drawn for every page, structured data, `llms.txt` and a Markdown copy of each page. A site sets its address once and writes none of it by hand.
+- **The layout file is the site's**, with a short guide.
+- **The agent is told to look**: phone and desktop width, light and dark, every page to the bottom, and the console.
+
+## What it liked
+
+I asked. It said the check gives the file, the line and the fix in about two seconds. It said the thirteen blocks were documented well enough that it "never guessed one". And it said the table of whose file is whose settled every question about what it could touch, which is true, including the one time that table was wrong.
+
+## What I take from it
+
+A content site now builds without touching anything of Carapace's, in minutes, with me out of the loop. That worked.
+
+What didn't work was everything the checks can't see. A page can pass every rule and still look broken on a phone. So the next piece of work is the one the plan already had further down: a check that opens the built pages in a real browser and fails on a page that overflows.
