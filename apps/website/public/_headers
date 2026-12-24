@@ -12,6 +12,10 @@
 /_astro/*
   Cache-Control: public, max-age=31536000, immutable
 
+# A stylesheet says it is UTF-8, so an arrow or a quote mark in it is never read as three wrong letters.
+/_astro/*.css
+  Content-Type: text/css; charset=utf-8
+
 # The workers.dev address is for checking a deploy. Search engines index carapace-cms.com only.
 https://:worker.:account.workers.dev/*
   X-Robots-Tag: noindex

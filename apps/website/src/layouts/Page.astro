@@ -16,7 +16,7 @@ const path = Astro.url.pathname;
 const section = page.id === 'index' ? 'home' : page.id.split('/')[0];
 const isDoc = section === 'docs';
 const isPost = section === 'blog' && page.id !== 'blog/index' && page.id !== 'blog';
-const toc = isDoc ? headings.filter((h) => h.depth === 2) : [];
+const toc = isDoc || isPost ? headings.filter((h) => h.depth === 2) : [];
 const day = (d) => d.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
 // The one address search engines should list for this page.
 const canonical = new URL(path, Astro.site).href;
@@ -83,14 +83,30 @@ const shareImage = new URL('/share-image-1200x630.png', Astro.site).href;
             </nav>
           ) : <div class="toc"></div>}
         </div>
+      ) : isPost ? (
+        <div class="wrap post-shell">
+          <main id="content" class="prose">
+            {date && (
+              <p class="post-meta">
+                <a href="/blog/">Blog</a> · <time datetime={date.toISOString().slice(0, 10)}>{day(date)}</time>
+                {updated && <> · Updated <time datetime={updated.toISOString().slice(0, 10)}>{day(updated)}</time></>}
+              </p>
+            )}
+            <slot />
+          </main>
+          {toc.length > 1 && (
+            <nav class="toc" aria-label="On this page">
+              <p class="docs-nav-title">On this page</p>
+              <ul>
+                {toc.map((h) => (
+                  <li><a href={`#${h.slug}`}>{h.text}</a></li>
+                ))}
+              </ul>
+            </nav>
+          )}
+        </div>
       ) : (
         <main id="content" class={section === 'home' ? 'home' : section === 'demo' ? 'wrap prose prose-wide' : 'wrap prose'}>
-          {isPost && date && (
-            <p class="post-meta">
-              <a href="/blog/">Blog</a> · <time datetime={date.toISOString().slice(0, 10)}>{day(date)}</time>
-              {updated && <> · Updated <time datetime={updated.toISOString().slice(0, 10)}>{day(updated)}</time></>}
-            </p>
-          )}
           <slot />
         </main>
       )

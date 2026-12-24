@@ -143,6 +143,19 @@ a.card-accent h3::after {
   max-width: var(--measure);
 }
 
+/* A post: the words in a column 768px wide, and the list of its headings beside it. */
+.post-shell {
+  display: grid;
+  grid-template-columns: minmax(0, 48rem) 13rem;
+  justify-content: space-between;
+  gap: 3rem;
+  align-items: start;
+}
+
+.post-shell .prose {
+  max-width: 48rem;
+}
+
 .docs-nav,
 .toc {
   position: sticky;
@@ -210,6 +223,11 @@ a.card-accent h3::after {
 
   .toc {
     display: none;
+  }
+
+  .post-shell {
+    grid-template-columns: minmax(0, 48rem);
+    justify-content: start;
   }
 }
 
