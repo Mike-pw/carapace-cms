@@ -4,7 +4,7 @@ Mike publishes. An agent gets everything ready and stops. A published version ca
 
 There are two ways, and which one depends on whether the package is on npm yet.
 
-- **The first release, `0.1.0`:** Mike's own `pnpm publish`, with his npm sign-in. npm's trusted publishing can't do it, because the package has to exist before a publisher can be set on it.
+- **The first release, `0.1.0`:** Mike's own `pnpm publish`, with his npm sign-in. Done on 2026-12-24, and what it printed is in the steps below. npm's trusted publishing can't do it, because the package has to exist before a publisher can be set on it.
 - **Every release after it:** the `Release` workflow in GitHub Actions, started by hand. No npm token is stored anywhere.
 
 ## What npm's trusted publishing needs
@@ -24,7 +24,7 @@ Looked up on 2026-12-24 in npm's docs ([trusted publishers](https://docs.npmjs.c
 
 Run these in order, from the top of the repo unless a line says otherwise. Stop at the first one that prints something else.
 
-One thing first: the `carapace-cms` organisation on npm has to exist with you in it, and your npm account needs two-factor sign-in on. This could not be checked from here, because the machine was not signed in to npm.
+One thing first: your npm account needs two-factor sign-in on. No organisation is needed. The npm account is itself named `carapace-cms`, and an account owns the scope with its own name, so `@carapace-cms/astro` is its to publish (found 2026-12-24).
 
 1. Be on `main`, up to date and clean.
 
@@ -81,7 +81,7 @@ One thing first: the `carapace-cms` organisation on npm has to exist with you in
    pnpm publish
    ```
 
-   npm asks for your two-factor code. Nobody has run this command for this package yet, so its exact last line is not recorded here. Step 7 is the proof.
+   npm prints a link and opens the browser, where you touch your security key. The account has keys and no code app, so no code is typed. The last line is `✅ Published package @carapace-cms/astro@0.1.0` (2026-12-24).
 
    Use `pnpm publish` and not `npm publish`. pnpm puts the `LICENSE` from the top of the repo into the package. npm, run from `packages/astro`, leaves it out (70 files against 69, measured 2026-12-24).
 
@@ -91,7 +91,7 @@ One thing first: the `carapace-cms` organisation on npm has to exist with you in
    npm view @carapace-cms/astro version
    ```
 
-   It prints `0.1.0`. Give it a minute if it prints `E404`.
+   It prints `0.1.0`. A brand-new name printed `E404` for about 3 minutes after the publish (2026-12-24), while the profile page on npmjs.com showed it at once. So wait and run it again.
 
 8. The published package builds a fresh site.
 
