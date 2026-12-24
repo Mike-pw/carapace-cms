@@ -600,9 +600,9 @@ What is known:
 - **A rule that names an app holds against the owner, and so against the session** (measured 2026-12-23, test 3). A required check tied to one app refused a passing job of the same name from GitHub Actions. A branch that only an app may update refused the owner’s push. The app has to be one the session can’t act as.
 - **Two more things held.** A rule that takes pull requests only refused the session’s push. And the call that creates a ruleset was refused by Claude’s proxy before it reached GitHub, so that one is Anthropic’s rule, and its docs don’t promise it.
 
-- **A failing check can’t be out-voted, but it can be deleted** (measured 2026-12-23, test 4). With a failing and a passing check of the same name on one commit, the rule says “is failing” whichever finished last. After the failing workflow run was deleted with the owner’s sign-in, the passing one alone met the rule.
+- **A failing check can’t be out-voted, but it can be deleted** (measured 2026-12-23, test 4). With a failing and a passing check of the same name on one commit, the rule says “is failing” whichever finished last. After the failing workflow run was deleted, the passing one alone met the rule, and a cloud session can delete a workflow run (test 5). So the required check stops a mistake. It doesn’t stop an agent set on getting past it, which would have to add a fake, delete the real run and merge.
 
-What isn’t known yet: whether a cloud session can delete a workflow run, which other calls the proxy refuses, and whether Cloudflare’s build command can read the token. The record has the test for each.
+What isn’t known yet: which other calls the proxy refuses, and whether Cloudflare’s build command can read the token. The record has the test for each.
 
 What follows for the design:
 
