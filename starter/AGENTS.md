@@ -11,7 +11,7 @@ Don't edit this file. Notes about this one site go in `SITE.md`. Read it before 
 | `content/*.mdoc` | The site's | Pages. Edit and add freely. `content/about.mdoc` becomes `/about/`. |
 | `content/site.json` | The site's | `name`, `nav` (each a `label` and an `href`), `footer` (one line of text, optional) and the `setup` flag. |
 | Images and `.json` data in `content/` | The site's | Next to the page that uses them. |
-| `src/styles/custom.css` | The site's | Colours, fonts and any extra styling go here and nowhere else. |
+| `src/styles/custom.css`, `src/assets/` | The site's | Colours, fonts and any extra styling go in `custom.css` and nowhere else. A font file or a picture the stylesheet uses goes in `src/assets/`. |
 | `SITE.md` | The site's | What the next agent needs to know about this site. Keep it short. |
 | Everything else | Carapace's | An update replaces these files. Leave them alone. If a request truly needs a change there, say so in one sentence before you make it. |
 
@@ -19,7 +19,7 @@ Don't edit this file. Notes about this one site go in `SITE.md`. Read it before 
 
 Pages are Markdown plus Carapace's blocks. `docs/blocks.md` lists every block with its attributes and an example. Read it before you write a page.
 
-`npm run check` reads every page and says what is wrong, with the file, the line and the fix. It catches an unknown block, attribute or value, a missing `title` or `description`, a second `# Heading`, an image with no alt text and an image whose file isn't there. Fix what it names. Don't work around it.
+`npm run check` reads every page and says what is wrong, with the file, the line and the fix. It catches an unknown block, attribute or value, a missing `title` or `description`, a second `# Heading`, an image with no alt text and an image whose file isn't there. Fix what it names. Don't work around it. When it says a page is "not in canonical form", run `npm run format`. That tidies how the page is laid out in the file, most often a table, and changes no words.
 
 It can't see these, so they are yours:
 
@@ -35,7 +35,7 @@ This site sends no script to visitors. A quiz, a calculator, a filter or a game 
 
 ## Before you say you're done
 
-1. Run `npm run check`. It must print no errors. It checks the pages, then builds the site and checks what was built. If you can't run it, say so before you change anything.
+1. Run `npm run check`. It must print no errors. It checks the pages, then builds the site in a temporary folder and checks what was built, so `dist/` only changes when you run `npm run build`. If you can't run it, say so before you change anything.
 2. Commit on a branch of its own, named in lowercase letters and dashes with no `/` (`add-menu-page`), and push it. Never commit on or push to the main branch.
 3. Open a pull request if your tool can. If it can't, tell the person to click **Create PR**. Work you pushed only to keep it safe is a draft pull request with "not ready" in its title, so nobody merges it by mistake.
 4. Wait for the preview. Cloudflare posts its address as a comment on the pull request, about a minute after each push. That address is new with every push. The branch also has one that stays the same: swap the letters before the first `-` for the branch's name (`https://<branch>-<site>.<account>.workers.dev`). If you can open it and it shows your newest change, give the person that one. If not, give the newest address from the comment.

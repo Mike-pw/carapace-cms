@@ -42,7 +42,7 @@ Do not ask about tone when their words already show it. Do not ask about anythin
 4. For colours and fonts, change the values in `src/styles/custom.css`, in its light block and its dark block, keeping 4.5:1 contrast for body text. Any other styling goes in that file too.
 5. If they asked for something interactive, follow `docs/agents/interactive.md`.
 6. Set `"setup": false` in `content/site.json`. That removes the "Next: build your site" box.
-7. Run `npm run check` as you go, after each page or two. It names what is wrong with the file, the line and the fix.
+7. Run `npm run check` as you go, after each page or two. It names what is wrong with the file, the line and the fix. If it says a page is "not in canonical form", run `npm run format` and check again.
 8. Write what the next agent needs to know about this site in `SITE.md`, in a few lines.
 
 Follow every rule in `AGENTS.md`. Facts come only from the person. Anything missing becomes an open question, not placeholder text.

@@ -399,6 +399,24 @@ Mike's own project (2026-12-24): a marketing site for SiteSignals, a small MCP s
 
 Done when: the site is live on its domain, the record is merged, the post is merged, and Mike has said which findings change the plan.
 
+**What the SiteSignals agent said (2026-12-24, before the record is written).** Its build: 8 pages, 6 runs of `npm run check` with 1 that found a problem, 3 builds, about 8.5 minutes by its own timestamps. It changed nothing outside `content/`, `custom.css` and `SITE.md`. Its full answers are in the session transcript and go into the record (item 5 above).
+
+Fixed in the pull request after #55, package `0.1.3`:
+- **A wide table ran past the page**, at phone and desktop width. Measured: 1021 px in a 704 px column. Now code and links in a cell may break, and under 48rem the table scrolls by itself.
+- **A band's first heading left 85 px above it** where the band's padding is 32. Now the first and last child of a band add no space.
+- **The formatter was a surprise.** A hand-written table fails as "not in canonical form", and nothing in the starter named the formatter or gave it a script. Now `npm run format` exists and `AGENTS.md` and the build skill say when to run it.
+- **A font file had no home of the site's own.** `AGENTS.md` now gives the site `src/assets/` beside `custom.css`. Mike agrees by merging. Step 21 (`carapace upgrade`) must leave that folder alone.
+- **"The check builds the site"** read as if `dist/` was refreshed. `AGENTS.md` now says it builds in a temporary folder.
+
+Open, for Mike to say which change the plan:
+- **No sitemap, canonical link, share image tag or structured data**, and no place of the site's own to add them. The agent called it the biggest gap for this site. It is step 15 and the rest of the preset. The question is whether step 15 moves ahead of step 14.
+- **The check hook never ran.** The agent wrote every page with shell commands, and the hook listens for Edit and Write. It ran `check` itself six times, so nothing was missed, but the hook is not the net it was meant to be.
+- **It looked at one width, 1076 px, in dark only, and never read the console.** The table fault is one a look at 390 px would have shown. The build skill doesn't ask for that look.
+- **No block for** tabs, a diagram or a picture made of a question, an answer and a chart. Tabs are a behaviour (step 19).
+- **The footer is one plain line**, so a link had to go on the home page (step 16).
+- **A page made from data at build time** (its Capabilities page is a snapshot that will drift). That is step 18.
+- **`public/` has no owner the agent could use** for an icon or a share image. `AGENTS.md` still says leave it alone.
+
 **Step 14. Guardrail files, `carapace harden` and the statement.**
 Spec: "Guardrails", "Behaviours" (who says yes). In the package: `carapace harden`, the `check` warning for an unprotected `main`, and the statement. In the starter: `.github/workflows/check.yml`, CODEOWNERS, `.github/rulesets/protect-main.json` and a pull request template.
 Added after guard step G1 (2026-12-24): `check` refuses a link file (a symlink) anywhere under `content/`, with a fix line and a test. GitHub's list of changed files shows a link as an ordinary file, so the guard passes one that points at code, and the build check is the only place it can be caught.

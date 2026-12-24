@@ -8,6 +8,7 @@
     "dev": "astro dev",
     "build": "astro build",
     "check": "carapace check",
+    "format": "carapace format",
     "preview": "astro preview",
     "deploy": "wrangler deploy"
   },
