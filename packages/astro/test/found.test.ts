@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync, existsSync
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
-import { siteUrl, sitemap, writeFound } from '../src/found.js';
+import { llmsTxt, siteUrl, sitemap, writeFound } from '../src/found.js';
 
 let dir: string;
 const put = (file: string, text: string): void => {
@@ -54,7 +54,7 @@ describe('sitemap.xml and robots.txt', () => {
   });
 
   test('the sitemap lists every page but the 404 page and a page that says noindex', () => {
-    expect(writeFound(dir, 'https://example.com', '/')).toEqual({ sitemap: 'sitemap.xml', listed: 2, robots: 'written' });
+    expect(writeFound(dir, 'https://example.com', '/')).toEqual({ sitemap: 'sitemap.xml', listed: 2, robots: 'written', llms: true });
     expect(read('sitemap.xml')).toBe(sitemap(['https://example.com/', 'https://example.com/about/']));
     expect(read('robots.txt')).toBe('User-agent: *\nAllow: /\n\nSitemap: https://example.com/sitemap.xml\n');
   });
@@ -66,7 +66,7 @@ describe('sitemap.xml and robots.txt', () => {
   });
 
   test('with no address there is no sitemap, and robots.txt still lets everyone in', () => {
-    expect(writeFound(dir, undefined, '/')).toEqual({ sitemap: undefined, listed: 0, robots: 'written' });
+    expect(writeFound(dir, undefined, '/')).toEqual({ sitemap: undefined, listed: 0, robots: 'written', llms: true });
     expect(existsSync(path.join(dir, 'sitemap.xml'))).toBe(false);
     expect(read('robots.txt')).toBe('User-agent: *\nAllow: /\n');
   });
@@ -86,17 +86,54 @@ describe('sitemap.xml and robots.txt', () => {
 
   test('a sitemap the site has is left as it is', () => {
     put('sitemap.xml', '<mine/>');
-    expect(writeFound(dir, 'https://example.com', '/')).toEqual({ sitemap: 'sitemap.xml', listed: 0, robots: 'written' });
+    expect(writeFound(dir, 'https://example.com', '/')).toEqual({ sitemap: 'sitemap.xml', listed: 0, robots: 'written', llms: true });
     expect(read('sitemap.xml')).toBe('<mine/>');
   });
 
   test('when another integration writes the sitemap, none is written and robots.txt points to that one', () => {
-    expect(writeFound(dir, 'https://example.com', '/', 'sitemap-index.xml')).toEqual({ sitemap: 'sitemap-index.xml', listed: 0, robots: 'written' });
+    expect(writeFound(dir, 'https://example.com', '/', 'sitemap-index.xml')).toEqual({ sitemap: 'sitemap-index.xml', listed: 0, robots: 'written', llms: true });
     expect(existsSync(path.join(dir, 'sitemap.xml'))).toBe(false);
     expect(read('robots.txt')).toContain('Sitemap: https://example.com/sitemap-index.xml');
   });
 
   test('an address with & in it is written so the file stays valid', () => {
     expect(sitemap(['https://example.com/?a=1&b=2'])).toContain('<loc>https://example.com/?a=1&amp;b=2</loc>');
+  });
+});
+
+describe('llms.txt', () => {
+  const full = (title: string, description: string, extra = ''): string =>
+    `<!doctype html><html><head><title>${title} | Shop</title><meta name="description" content="${description}"><meta property="og:title" content="${title}">${extra}</head><body></body></html>`;
+
+  beforeEach(() => {
+    put('index.html', full('Riverside Bikes', 'Repairs &amp; sales by the river.'));
+    put('about/index.html', full('About [us]', 'Who runs the &quot;workshop&quot;.'));
+    put('thanks/index.html', full('Thanks', 'Hidden.', '<meta name="robots" content="noindex">'));
+    put('404.html', full('Not found', 'No page here.'));
+  });
+
+  test('lists every page with its title and description, under the site’s name and the home page’s line', () => {
+    expect(writeFound(dir, 'https://example.com', '/', undefined, 'Shop').llms).toBe(true);
+    expect(read('llms.txt')).toBe(
+      '# Shop\n\n> Repairs & sales by the river.\n\n## Pages\n\n' +
+        '- [Riverside Bikes](https://example.com/): Repairs & sales by the river.\n' +
+        '- [About \\[us\\]](https://example.com/about/): Who runs the "workshop".\n',
+    );
+  });
+
+  test('with no address the links are paths, and with no name the heading is the home page’s title', () => {
+    writeFound(dir, undefined, '/');
+    expect(read('llms.txt')).toContain('# Riverside Bikes\n');
+    expect(read('llms.txt')).toContain('- [About \\[us\\]](/about/): ');
+  });
+
+  test('an llms.txt the site has is left as it is', () => {
+    put('llms.txt', '# Mine\n');
+    expect(writeFound(dir, 'https://example.com', '/').llms).toBe(false);
+    expect(read('llms.txt')).toBe('# Mine\n');
+  });
+
+  test('a page with no description is a link and nothing after it', () => {
+    expect(llmsTxt('Shop', [{ url: '/', title: 'Home', description: '' }])).toBe('# Shop\n\n## Pages\n\n- [Home](/)\n');
   });
 });

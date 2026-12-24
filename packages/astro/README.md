@@ -117,20 +117,23 @@ The build writes what a search engine and a shared link need, from the pages it 
 - **A canonical link**, the one address search engines should list for the page, with `og:url` beside it.
 - **`sitemap.xml`**, listing every built page except the 404 page and a page with `noindex: true`.
 - **`robots.txt`**, which lets every crawler in and points to the sitemap.
+- **Structured data**, one JSON-LD block in each page's head: the site, the page as part of it, and the way down to the page from the home page. It comes from the page's `title` and `description` and the site's name, so it can't say something the page doesn't.
+- **`llms.txt`**, the pages as a short Markdown list with each one's title and description, for an AI tool that reads the site.
 
-The last three need the site's address. Set it once, in `content/site.json`:
+The canonical link, the sitemap and the structured data need the site's address. Set it once, in `content/site.json`:
 
 ```json
 { "name": "Riverside Bikes", "url": "https://riversidebikes.example" }
 ```
 
-`site` in `astro.config.mjs` does the same, and wins when both are set. With no address the build says so, and writes the share tags and a `robots.txt` with no sitemap line.
+`site` in `astro.config.mjs` does the same, and wins when both are set. With no address the build says so, and writes the share tags, a `robots.txt` with no sitemap line, and an `llms.txt` whose links are paths.
 
 It only adds:
 
 - A `sitemap.xml` in `public/`, or `@astrojs/sitemap` in the config, is used as it is.
 - A `robots.txt` in `public/` keeps its words. If it names no sitemap, the build adds that one line.
-- A tag the site's own layout writes into the `head` slot is not written twice.
+- A tag the site's own layout writes into the `head` slot is not written twice. That goes for a JSON-LD block too.
+- An `llms.txt` in `public/` is used as it is.
 
 A layout that replaces the default one, and a hand-written page in `src/pages/`, write their own head. The sitemap still lists their pages.
 

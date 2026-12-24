@@ -5,8 +5,10 @@
 // It draws a skip link, a header with the site's name and menu, the page, and a footer.
 // The name, the menu and the footer's line come from content/site.json. A site's own layout
 // can wrap this one and fill its named slots: `head`, `brand`, `header-end`, `main` and `footer`.
+import { getCollection } from 'astro:content';
 import site from 'virtual:carapace/site';
 import { creditLink, isCurrent, siteDetails } from '../dist/site.js';
+import { crumbs, dataBlock, structuredData } from '../dist/structured.js';
 
 const { page } = Astro.props;
 const { title, description, seoTitle, noindex } = page.data;
@@ -22,6 +24,19 @@ const theirs = (tag: string): boolean => head.includes(tag);
 // The one address search engines should list for this page. It needs the site's address:
 // `site` in the Astro config, or "url" in content/site.json. A page that says noindex has none.
 const canonical = Astro.site && !noindex ? new URL(path, Astro.site).href : undefined;
+// What the page is, for search engines and AI tools, from the fields that draw it.
+const all = canonical && !theirs('application/ld+json') ? await getCollection('pages', ({ data }) => !data.draft) : undefined;
+const data =
+  canonical && all
+    ? structuredData({
+        site: new URL(import.meta.env.BASE_URL.replace(/\/?$/, '/'), Astro.site).href,
+        name,
+        title,
+        description,
+        url: canonical,
+        crumbs: crumbs(page.id, all.map((entry) => ({ id: entry.id, title: entry.data.title })), name || 'Home'),
+      })
+    : undefined;
 ---
 <!doctype html>
 <html lang="en">
@@ -39,6 +54,7 @@ const canonical = Astro.site && !noindex ? new URL(path, Astro.site).href : unde
     {canonical && !theirs('property="og:url"') && <meta property="og:url" content={canonical} />}
     {name && !theirs('property="og:site_name"') && <meta property="og:site_name" content={name} />}
     {!theirs('name="twitter:card"') && <meta name="twitter:card" content="summary" />}
+    {data && <script type="application/ld+json" set:html={dataBlock(data)} />}
     <Fragment set:html={head} />
   </head>
   <body class={`page-${section}`}>

@@ -492,11 +492,31 @@ describe('a site that says its address in content/site.json', () => {
     expect(built('robots.txt')).toBe('User-agent: *\nAllow: /\n\nSitemap: https://shop.example/sitemap.xml\n');
   });
 
+  test('every page says what it is in a data block: the site, the page, and the way down to it', () => {
+    const block = /<script type="application\/ld\+json">([^<]*)<\/script>/.exec(built('repairs/index.html'))?.[1] ?? '';
+    const graph = (JSON.parse(block) as { '@graph': Record<string, unknown>[] })['@graph'];
+    expect(graph.map((item) => item['@type'])).toEqual(['WebSite', 'WebPage', 'BreadcrumbList']);
+    expect(graph[0]).toMatchObject({ url: 'https://shop.example/' });
+    expect(graph[1]).toMatchObject({ url: 'https://shop.example/repairs/', isPartOf: { '@id': 'https://shop.example/#website' } });
+    // The home page has no way down.
+    expect(built('index.html').match(/"@type":"BreadcrumbList"/g)).toBeNull();
+    expect(built('index.html')).toContain('application/ld+json');
+  });
+
+  test('llms.txt lists the five pages by their whole addresses', () => {
+    const llms = built('llms.txt');
+    expect(llms.split('\n')[0]).toMatch(/^# \S/);
+    expect(llms.match(/^- \[/gm)).toHaveLength(5);
+    expect(llms).toContain('](https://shop.example/repairs/): ');
+  });
+
   test('the same site with no address has share tags, and no canonical link and no sitemap', () => {
     const html = readFileSync(path.join(fixture('site'), 'dist/index.html'), 'utf8');
     expect(html).toContain('<meta property="og:title"');
     expect(html).not.toContain('rel="canonical"');
     expect(html).not.toContain('og:url');
+    expect(html).not.toContain('ld+json');
+    expect(readFileSync(path.join(fixture('site'), 'dist/llms.txt'), 'utf8')).toContain('](/repairs/): ');
     expect(existsSync(path.join(fixture('site'), 'dist/sitemap.xml'))).toBe(false);
     expect(readFileSync(path.join(fixture('site'), 'dist/robots.txt'), 'utf8')).toBe('User-agent: *\nAllow: /\n');
   });
