@@ -184,9 +184,9 @@ The goal of v0.2 is one sentence. Someone starts a site from nothing on the Get 
 
 Approved by Mike on 2026-12-23, with its order. Read `docs/research/front-door-test-2026-12-23/README.md` before step 10. It is why each step is here.
 
-**How it is measured.** The same brief is run again at steps 11 and 23, and the same table is filled in.
+**How it is measured.** The same brief is run again at step 11, after steps 13 and 19, and at step 22, and the same table is filled in each time (Mike, 2026-12-23). Step 13 is the first run with the package in the starter, and step 19 the first with built-in behaviours, so those two say whether the plan is working before it ends.
 
-| Measure | First test | Aim by step 23 |
+| Measure | First test | Aim by step 22 |
 | --- | --- | --- |
 | Setup, from opening the Deploy form to a live placeholder | About 5 minutes | About 3. Cloudflare's first build alone took 1 minute 13 seconds, so about 2 is the floor |
 | Build, from the brief to a preview link | About 17 minutes | Under half, so about 8. An estimate until step 11 gives a second number |
@@ -254,6 +254,8 @@ The starter's source moves into `starter/` at the top of this repo, and is copie
 8. A hook in `.claude/settings.json` runs the content check after an edit to a file in `content/`, so a wrong tag comes back before the next file is written (spec, "Feedback in seconds"). Find out first how long the content check takes on the starter and on the website's 33 pages. If it is over a second, check only the file that changed. Look up the hook's format in Claude Code's docs, don't write it from memory.
 
 Find out first: that a built starter page shows no console errors in Chrome with both policies on it, the package's `<meta>` one and the `_headers` one (a resource has to pass both). And that `content/site.json` and `src/setup/ideas.json` don't trip the content check.
+
+After it is merged, Mike runs the brief again ("The front door test"), and the agent writes the record with the same table. This is the first run with Carapace's checks in the loop, so say plainly whether they sped the agent up or slowed it down.
 
 Done when: a page in `starter/` with a tag outside the registry fails `npm run build` with the file, the line and a fix. A clean copy builds. The `starter` job is green. The pull request in `carapace-starter` is open, and Mike has deployed from the button once and seen the placeholder page.
 
@@ -327,6 +329,8 @@ Find out first: everything in the spec's "To find out before building" list, sin
 
 Done when: that fixture works in Chrome with the real header and the `<meta>` policy both on the page, and the console is clean. It works with scripts off. Each script is on the pages that use it and no others. No word a visitor sees is in a script. A formula that doesn't parse, names a value that isn't there, or goes round in a circle fails `check` with its line and a fix, with a test each. The planner shows its starting answer with scripts off. Using a built-in adds nothing to the statement, because nothing new runs.
 
+After step 19 is merged, Mike runs the brief again, and the agent writes the record. If the build time hasn't come down by about a third from the first test, stop and tell Mike before step 20 (rule 5).
+
 **Step 20. Custom behaviours and the browser check.**
 Spec: "Behaviours", the rules for a custom one, "Hard checks, not a second opinion", "Error boundaries" and "Who says yes". The `behaviours/` folder in a site, the lint rules, the budget, and the run in a real browser, which is the guard: it fails on a request to another host, on sending the visitor somewhere they didn't click, on any console or uncaught error, on a breach of the policy, on sideways overflow at phone width, and when the page with scripts off is missing its content. It also fills in and sends each form on the fixture, against a stand-in receiver. Every failure has a fix line. The fixture is the first test's game, plus one site behaviour.
 
@@ -338,15 +342,11 @@ Done when: content that tries to add a script still fails as it does today. A be
 Spec: "Upgrades that fix your content". The migration format, `carapace upgrade`, "migrations pending" in `check`, the upgrade-path CI job that installs the published `0.1.0` into a fixture site and upgrades it, and the update-PR workflow in the starter. `upgrade` also rewrites the generated files and never touches the site's own ("Whose file is it"). Then Mike publishes `0.2.0`, and the public starter's `main` moves to it.
 Done when: a fixture site made on `0.1.0` comes out of `carapace upgrade` passing `check`, with a diff that holds only what the migrations changed. `my-site` is not that fixture. Leave it alone.
 
-**Step 22. `npm create carapace`.**
-Spec: "Two front doors" and the notes under it. Find out first whether a new repo can be connected to Cloudflare's builds without the dashboard. The answer decides the order the command works in.
-Done when: on a machine with Node and `gh`, one command ends with a protected repo, a live address and the next thing to say to an agent. Without `gh` it says what to install. `npm create carapace` no longer runs v1's installer.
-
-**Step 23. Run the brief again, and close out.**
+**Step 22. Run the brief again, and close out.**
 Mike runs the same brief once more. Fill in the table at the top of this plan. Update the READMEs, this file, the roadmap and the website's status lines, and list everything that turned out different from the spec.
 Done when: Mike has a pull request with the table filled in beside the first test's numbers.
 
-**After step 23**, with Mike: the rest of the recommended preset (the share-image template, `aeo`, `images`, `checks`, `headers`) and the custom-domain guide. Order them by the spec's small-business table. Structured data comes first (spec, "Structured data is written by the build"): JSON-LD written from `site.json`, page metadata and list schemas, never by hand, with `check` naming a missing field. `llms.txt`, the `.md` copies and RSS come with it, by the same rule. Then the share image and the own-domain guide, and a way to see visitor numbers with no script on the page. No form receiver and no server add-on is planned (Mike, 2026-12-23). v0.3 is the generated agent files and `inspect`. The spec's roadmap has the detail.
+**After step 22**, with Mike: the rest of the recommended preset (the share-image template, `aeo`, `images`, `checks`, `headers`) and the custom-domain guide. Order them by the spec's small-business table. Structured data comes first (spec, "Structured data is written by the build"): JSON-LD written from `site.json`, page metadata and list schemas, never by hand, with `check` naming a missing field. `llms.txt`, the `.md` copies and RSS come with it, by the same rule. Then the share image and the own-domain guide, and a way to see visitor numbers with no script on the page. No form receiver and no server add-on is planned (Mike, 2026-12-23). `npm create carapace` comes after these too (Mike, 2026-12-23: it serves developers, and the people Carapace is for come in through the browser). Its notes: spec, "Two front doors". Find out first whether a new repo can be connected to Cloudflare's builds without the dashboard. Done when one command, on a machine with Node and `gh`, ends with a protected repo, a live address and the next thing to say to an agent, and no longer runs v1's installer. v0.3 is the generated agent files and `inspect`. The spec's roadmap has the detail.
 
 ## The front door test
 
