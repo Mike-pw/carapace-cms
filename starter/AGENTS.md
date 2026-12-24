@@ -57,3 +57,4 @@ This site sends no script to visitors. A quiz, a calculator, a filter or a game 
 | A change to a site that is already built | `.claude/skills/change-site/SKILL.md` |
 | To know which blocks a page can use | `docs/blocks.md` |
 | Something interactive | `docs/agents/interactive.md` |
+| To know how many people visit | `docs/agents/analytics.md` |
