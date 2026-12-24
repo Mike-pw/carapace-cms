@@ -37,7 +37,7 @@ Carapace is an AI-native CMS: no server, no database, no admin. Content is Markd
 - **Decided after v0.1 (2026-12-23):** one package, no `core` split yet; the `Accept: text/markdown` Worker is a per-host add-on; the starter's source moves into a folder of this repo, copied out to `carapace-starter` on release; the website stays here for now; front doors are built easy to hard, the browser path before `npm create carapace`; Mike owns the npm names; v1 is retired after the domain moves; a missing redirect is a `check` error, from a committed address list, and `new-page` offers to merge a close match and redirect it. The spec has each one.
 - **Decided after the first from-scratch test (2026-12-23):** behaviours are built in v0.2 and an agent may add one, with the person's Merge as the yes and a statement from `check` on the pull request saying what the script can do; v1's small scripts (toggle, select-group, filter, counter and the rest) come across first as built-in behaviours, with a number and sums added, so most requests need no new script; the set stays small, and a piece is added only when a real build needed it and the others can't make it; what guards a script is hard checks (lint, the browser's policy, a run in a real browser in CI), never a person reading code or one agent reviewing another; the setup chat stays and builds the site when it can push, and offers a few example kinds of site; few questions, asked together, in place of one at a time; guidelines first, meaning one screen of `AGENTS.md` and short guides in place of a library of skills; lists of things get a folder and a schema; every file is the site's own, generated, or Carapace's, and `AGENTS.md` says which; the template repo `Mike-pw/carapace-starter` may be changed by pull request (a site copied from it is its owner's own, and is never touched). The spec has each one, and a list headed "Proposed, waiting on Mike" for what goes past his words.
 - **The safe way is the default, never a wall** (Mike, 2026-12-23). Content stays strict. The site around it is an Astro site, and nothing simple in Astro is closed off. Something outside the checked path is allowed, named by `check` and on the statement. If a step's design would make something obvious impossible, that is rule 5: stop and say so. Also from that day: forms get a step of their own, and structured data is written by the build, never by hand. Server code is Astro's, off by default and not part of the core. An agent may add a block or a build-time package, and a framework island is Astro's and off by default. One version number for every package. The script budget is a setting with defaults.
-- **The Carapace guard comes after 0.2, as an option** (Mike, 2026-12-23): one shared GitHub app as the reviewer, free first and built so paid users can come later, with nothing sensitive in logs. Its Worker's code is open source and free, like the package and the starter. Self-hosting gets a docs guide and nothing more. 0.2 itself is unchanged, and no app is built in it. Spec, "The Carapace guard". Plan, "After v0.2: the Carapace guard".
+- **The Carapace guard comes after 0.2, as an option** (Mike, 2026-12-23): one shared GitHub app as the reviewer, with nothing sensitive in logs. Free protects, on any number of sites. Pro adds flexibility later and is priced by sites ("Carapace always protects, and the extras are the money"). Steps G1 and G2 can run beside 0.2 ("let's fold it into the plan and get this going"). Its Worker's code is open source and free, like the package and the starter. Self-hosting gets a docs guide and nothing more. 0.2 itself is unchanged, and no app is built in it. Spec, "The Carapace guard". Plan, "After v0.2: the Carapace guard".
 - **Separate from Performant.** This is Mike's personal project: personal repo, no links to Performant or its repos.
 
 ## Where things stand (2026-12-23)
@@ -357,7 +357,7 @@ Done when: Mike has a pull request with the table filled in beside the first tes
 
 ## After v0.2: the Carapace guard
 
-Decided by Mike on 2026-12-23. Spec: "The Carapace guard" under "Guardrails". It is an option and never the default, and nothing here starts before step 22 is done unless Mike says so. The steps are lettered so they don't push the numbers above around. Rules 1 to 11 hold.
+Decided by Mike on 2026-12-23. Spec: "The Carapace guard" under "Guardrails". It is an option and never the default. Mike, 2026-12-23: "let's fold it into the plan and get this going". So steps G1 and G2 can run beside the 0.2 steps, in a window of their own, because neither touches the package or the starter. Step G3 needs step 14's `carapace harden`, and G4 needs G3. 0.2 doesn't wait for any of them, and the guard is no part of the 0.2 release. The steps are lettered so they don't push the numbers above around. Rules 1 to 11 hold.
 
 Read first: `docs/research/guard-spike-2026-12-23/README.md` (what was tried, by hand, with a real app) and `docs/research/guardrails-2026-12-23/README.md` (why a check from an app holds where a check from Actions doesn't). v1 has prior art, read only: the app manifest flow in `scripts/create-github-app.ts` on the `v1.x` branch, the app's token on a Worker in `packages/core/lib/github-app-auth.ts`, and sign-in with signed state and no session store in `packages/core/workers/mcp-remote/github-handler.ts`.
 
@@ -383,7 +383,7 @@ A new `apps/guard` in this repo, a Cloudflare Worker in TypeScript. Look up ever
 2. For each, it asks GitHub for a token for that one repository, lists the pull request's files, classifies them and posts the check `carapace-guard` on the head commit: `success` with "Content only", or `action_required` with "Held for the owner" and a link to the yes page. The token is never stored and never logged.
 3. The classifier starts from `classify()` in `docs/research/guard-spike-2026-12-23/lib.mjs` and gains the rules in the spec: file type as well as folder, a rename counted under both paths, and an empty or oversized change held. Every rule has a test.
 4. The yes page. `GET /yes` shows what is held, from the list of changed paths. The owner signs in with GitHub, the guard checks they may say yes (as step G1 found), and posts `success` for that commit. State is signed and nothing is kept between requests.
-5. `planFor(installationId)` returns `'free'` for everyone. Every place that would differ by plan calls it.
+5. `planFor(installationId)` returns `'free'` for everyone. Every place that would differ by plan calls it. The two plan names are `free` and `pro`, and nothing reads `pro` until step G5. Free is never limited by sites, people or use, so the Worker holds no counter and no cap.
 6. One `log()` function takes only the kind of event, the installation's number, the outcome and the time taken. A test fails if any other call writes to the console. No payload, token, title, file path or name is ever logged, and the observability settings in `wrangler.jsonc` don't record request bodies.
 7. Tests run without the network, against recorded webhook bodies and a stand-in for GitHub's API.
 
@@ -402,6 +402,13 @@ Done when: that run is in the record with its times, and the spec's "What to cla
 One docs page, and no installer (Mike, 2026-12-23: "we provide the guide for how to self host, and call it a day"). By hand: create a GitHub app with the three permissions and the webhook address, deploy `apps/guard` to your own Cloudflare account with `wrangler`, set its secrets with `wrangler secret put`, install the app, and run `carapace harden --guard` with your app's id. It says plainly that you update your own copy, and that the key is yours to keep safe.
 
 Done when: someone who hasn't seen the guide gets from nothing to a held pull request by following it, and the time it took is on the page.
+
+**Step G5. Pro. (not started until people ask)**
+Spec: "Free protects, Pro adds flexibility". Don't start this until Mike says so. His measure is the number of "Guard Pro: I'd want this" issues that come in through the pricing page's link, and what people write in them. Pro is three extras, each its own pull request: a site's own rules above a floor that no plan can open, more people for the yes with roles by folder, and a message when a change is held. It is priced by sites.
+
+Find out first, when it starts: how the guard reads a rules file from a site's `main` (GitHub's single-file permission or `contents: read`, and what each one shows the person on the Install screen). What a `marketplace_purchase` event holds for a purchase, a change and a cancellation, and whether a per-unit plan's unit can be a site (the docs read on 2026-12-23 name only users and seats, so Mike's "$10 a site, $50 for any number" may have to be flat plans). What an organisation needs to become a verified publisher, and how long it takes.
+
+Its done-when lines are written when it starts.
 
 ## The front door test
 
@@ -580,8 +587,11 @@ For the Carapace guard, after 0.2. None of these holds up a step in 0.2:
 8b. **An organisation to own the real app.** GitHub Marketplace sells only apps owned by an organisation, from a verified publisher. Creating the app under one from the start avoids moving it later.
 8c. **A Cloudflare account for the guard alone**, with no Claude connector granted to it.
 8d. **Where the guard's code lives.** The plan says `apps/guard` in this repo. Say so if it should be a repo of its own.
-8e. **What a paid plan holds.** Not decided, and nothing waits on it. His idea: free gives protection, paid gives flexibility. The spec has what GitHub Marketplace allows.
+8e. ~~What a paid plan holds.~~ Settled 2026-12-23: free protects, on any number of sites, and Pro adds flexibility (a site's own rules, more people for the yes, being told), priced by sites. No price is set, and none of Pro is built until people ask (step G5).
 8f. **A privacy page and terms**, written before the first outside install and read by a lawyer before anyone is charged.
+8g. **Starting step G1.** It needs his clicks: a throwaway app, and a throwaway Worker in his own Cloudflare account. Step G2 needs nothing from him until it is ready to read.
+8h. **Whether Pro's own code is open.** The spec recommends yes. Nothing waits on it until step G5.
+8i. **The "Guard Pro" issues.** The pricing page links to a pre-filled issue. Counting them is how demand is measured, so they are worth a look now and then.
 
 From before, still open:
 
