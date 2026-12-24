@@ -1,6 +1,9 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { address, builtPages } from './check/html.js';
+import { contentFolder } from './folders.js';
+import { toMarkdown } from './markdown.js';
+import type { Registry } from './registry/index.js';
 import { siteFile } from './site.js';
 
 /**
@@ -85,8 +88,43 @@ function meta(html: string, key: string): string | undefined {
   return content ? plain(content[1] ?? content[2] ?? '') : undefined;
 }
 
+/** `about/index.html` has its Markdown copy at `about/index.md`. */
+export const copyOf = (file: string): string => file.replace(/\.html$/, '.md');
+
+/**
+ * Writes a Markdown copy of each page in `content/` next to the built page:
+ * `/about/` has `/about/index.md`. An AI tool reads that in place of the
+ * HTML. `pages` is every page file from the site's root (`content/about.mdoc`),
+ * and `registry` holds how each block reads as Markdown.
+ *
+ * A page that wasn't built (a draft) gets no copy, and neither does one that
+ * says `noindex`. A copy the site has is left as it is. Returns the copies it
+ * wrote, as files of the built site.
+ */
+export function writeCopies(dir: string, root: string, pages: readonly string[], registry: Registry): string[] {
+  const written: string[] = [];
+  for (const page of pages) {
+    const slug = page.slice(contentFolder.length + 1).replace(/\.mdoc$/, '').replace(/(^|\/)index$/, '');
+    const html = slug === '404' ? '404.html' : `${slug ? `${slug}/` : ''}index.html`;
+    const built = path.join(dir, html);
+    const copy = path.join(dir, copyOf(html));
+    if (html === '404.html' || !existsSync(built) || existsSync(copy) || noindex(readFileSync(built, 'utf8'))) continue;
+    writeFileSync(copy, toMarkdown(readFileSync(path.join(root, page), 'utf8'), registry));
+    written.push(copyOf(html));
+  }
+  return written;
+}
+
+/**
+ * `llms-full.txt`: every Markdown copy in one file, each under the address it
+ * came from, for an AI tool that wants the whole site in one read.
+ */
+export function llmsFull(copies: readonly { url: string; markdown: string }[]): string {
+  return copies.map(({ url, markdown }) => `Source: ${url}\n\n${markdown.trim()}\n`).join('\n---\n\n');
+}
+
 export interface Listed {
-  /** The page's whole address when the site's address is known, and its path when it isn't. */
+  /** The page's whole address when the site's address is known, and its path when it isn't. Its Markdown copy, when it has one. */
   url: string;
   title: string;
   description: string;
@@ -158,11 +196,24 @@ export function writeFound(dir: string, site: string | undefined, base: string, 
     const path = `${base.replace(/\/$/, '')}${address(file)}`;
     return site ? new URL(path, site).href : path;
   };
+  /** The same for any file of the built site, such as a page's Markdown copy. */
+  const fileAt = (file: string): string => {
+    const path = `${base.replace(/\/$/, '')}/${file}`;
+    return site ? new URL(path, site).href : path;
+  };
+  const copied = pages.filter(({ file }) => existsSync(at(copyOf(file))));
+  if (!existsSync(at('llms-full.txt')) && copied.length > 0) {
+    writeFileSync(
+      at('llms-full.txt'),
+      llmsFull(copied.map(({ file }) => ({ url: where(file), markdown: readFileSync(at(copyOf(file)), 'utf8') }))),
+    );
+  }
 
   const llms = !existsSync(at('llms.txt')) && pages.length > 0;
   if (llms) {
     const listed = pages.map(({ file, html }) => ({
-      url: where(file),
+      // An AI tool is sent to the Markdown copy when the page has one.
+      url: existsSync(at(copyOf(file))) ? fileAt(copyOf(file)) : where(file),
       // The title a shared link gets is the page's own, without the site's name after it.
       title: meta(html, 'og:title') ?? plain(/<title>([^<]*)<\/title>/i.exec(html)?.[1] ?? '') ?? address(file),
       description: meta(html, 'description') ?? '',

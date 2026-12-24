@@ -426,7 +426,7 @@ Spec: "Found and shared, from the build", "Structured data is written by the bui
 
 1. **Sitemap, `robots.txt`, canonical link and share tags. (Built 2026-12-24, `0.1.4`)** The address is `"url"` in `content/site.json`. This takes the sitemap, `robots.txt` and canonical link out of step 15, which keeps redirects, the address list and the link check.
 2. **Structured data and `llms.txt`. (Built 2026-12-24, also `0.1.4`)** One JSON-LD block a page: the site, the page, and the way down to it. `llms.txt` lists the pages with their titles and descriptions. No check for a missing field in a `0.1.x`. `Organization` and `LocalBusiness` wait for the business details (step 16).
-2b. **A `.md` copy of each page, and `llms-full.txt`.** Every block's registry entry already has a `markdown` rule, and nothing walks a page with them yet. Write that walker, then the copy at the page's address plus `index.md`, the `<link rel="alternate" type="text/markdown">` in the head, and `llms.txt` pointing to the copies. Find out first how an inline tag such as `icon` comes out inside a paragraph, and what a table's rule is handed.
+2b. **A `.md` copy of each page, and `llms-full.txt`. (Built 2026-12-24, also `0.1.4`)** `src/markdown.ts` walks a page with the registry's `markdown` rules. A tag inside a sentence is replaced where it stands, and a table's rule is handed one string a row with a line a cell. The copy is at the page's address plus `index.md`.
 3. **The share image**, one per page from one template, and `og:image` with it. Find out first what draws it at build time with no browser, and what that adds to the install.
 
 After each part: the starter moves to the new version, and its `AGENTS.md` says what the site sets (`url` after part 1).

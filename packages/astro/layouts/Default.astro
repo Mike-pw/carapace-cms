@@ -54,6 +54,8 @@ const data =
     {canonical && !theirs('property="og:url"') && <meta property="og:url" content={canonical} />}
     {name && !theirs('property="og:site_name"') && <meta property="og:site_name" content={name} />}
     {!theirs('name="twitter:card"') && <meta name="twitter:card" content="summary" />}
+    {/* The page as Markdown, which the build writes next to it, for an AI tool that reads the site. */}
+    {!noindex && page.id !== '404' && !theirs('type="text/markdown"') && <link rel="alternate" type="text/markdown" href={`${path.replace(/\/?$/, '/')}index.md`} />}
     {data && <script type="application/ld+json" set:html={dataBlock(data)} />}
     <Fragment set:html={head} />
   </head>

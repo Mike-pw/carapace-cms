@@ -118,7 +118,8 @@ The build writes what a search engine and a shared link need, from the pages it 
 - **`sitemap.xml`**, listing every built page except the 404 page and a page with `noindex: true`.
 - **`robots.txt`**, which lets every crawler in and points to the sitemap.
 - **Structured data**, one JSON-LD block in each page's head: the site, the page as part of it, and the way down to the page from the home page. It comes from the page's `title` and `description` and the site's name, so it can't say something the page doesn't.
-- **`llms.txt`**, the pages as a short Markdown list with each one's title and description, for an AI tool that reads the site.
+- **A Markdown copy of each page**, next to it: `/about/` has `/about/index.md`, and the page's head links to it. An AI tool reads that in place of the HTML. Each block is written the way its registry entry's `markdown` rule says, so a card is a heading and a paragraph and a button is a link.
+- **`llms.txt`**, the pages as a short Markdown list with each one's title and description, linking to the copies. And **`llms-full.txt`**, every copy in one file.
 
 The canonical link, the sitemap and the structured data need the site's address. Set it once, in `content/site.json`:
 
@@ -133,9 +134,9 @@ It only adds:
 - A `sitemap.xml` in `public/`, or `@astrojs/sitemap` in the config, is used as it is.
 - A `robots.txt` in `public/` keeps its words. If it names no sitemap, the build adds that one line.
 - A tag the site's own layout writes into the `head` slot is not written twice. That goes for a JSON-LD block too.
-- An `llms.txt` in `public/` is used as it is.
+- An `llms.txt`, an `llms-full.txt` or a page's `.md` copy that the site has is used as it is.
 
-A layout that replaces the default one, and a hand-written page in `src/pages/`, write their own head. The sitemap still lists their pages.
+A layout that replaces the default one, and a hand-written page in `src/pages/`, write their own head. The sitemap and `llms.txt` still list their pages. A hand-written page has no Markdown copy, because there is no content file to make it from. A picture in a copy keeps the address it has in the content file (`./photo.jpg`), which is not where the built picture is.
 
 ## Options
 
