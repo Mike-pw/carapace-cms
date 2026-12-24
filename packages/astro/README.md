@@ -150,6 +150,6 @@ Rewrites every page in `content/` with `Markdoc.format`, so a later change, a mi
 
 ## The version file
 
-Every site commits a `.carapace-version` file at its root, holding the Carapace version its content was last migrated to, such as `0.1.0`. `check` and the build fail without it. Migrations, which use it, come in v0.2.
+Every site commits a `.carapace-version` file at its root, holding the Carapace version its content was last migrated to, such as `0.1.0`. `check` and the build fail without it. Migrations, which use it, are designed and not built yet.
 
 See [SPEC.md](../../SPEC.md) for the design.
