@@ -268,7 +268,7 @@ Read `docs/research/guardrails-2026-12-23/README.md` first. It holds what was me
 
 Find out first, in the test repo, and write each answer into the record and the docs' security page:
 
-- Whether a passing job of the same name in the change wins when `main`'s own run of the required check fails. The simpler case is measured: with nothing else reporting the name, the change's own job met the rule and the merge went through.
+- Whether a passing job of the same name in the change wins when `main`'s own run of the required check fails. This one decides more than it looks: if `main`'s failing check can't be out-voted, the workflow on `main` is a reviewer with the last say on what a change may touch, at no cost. If it can, say so and stop there. An app as the reviewer is in the record and is not planned. The simpler case is measured: with nothing else reporting the name, the change's own job met the rule and the merge went through.
 - Whether the starter builds with install scripts off on Linux (`ignore-scripts=true` in `.npmrc`). It does on macOS.
 - Whether Cloudflare's build command can read the account token. Print whether the variable is set, never its value.
 
