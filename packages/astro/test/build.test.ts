@@ -445,6 +445,63 @@ test('the integration refuses an analytics token that is not Cloudflare\u2019s',
   expect(carapace({ analytics: {} }).settings.analytics).toEqual({});
 });
 
+describe('a site that says its address in content/site.json', () => {
+  const copy = path.join(import.meta.dirname, 'fixtures-tmp-found/site');
+  const built = (file: string): string => readFileSync(path.join(copy, 'dist', file), 'utf8');
+  let result: { ok: boolean; output: string };
+
+  beforeAll(async () => {
+    // A copy next to the fixtures, so the fixture itself is never changed.
+    rmSync(path.dirname(copy), { recursive: true, force: true });
+    mkdirSync(path.dirname(copy), { recursive: true });
+    cpSync(fixture('site'), copy, { recursive: true, filter: (source) => !/[\\/](dist|\.astro|node_modules)$/.test(source) });
+    const file = path.join(copy, 'content/site.json');
+    writeFileSync(file, JSON.stringify({ ...JSON.parse(readFileSync(file, 'utf8')), url: 'https://shop.example' }));
+    result = await build(copy);
+    return () => rmSync(path.dirname(copy), { recursive: true, force: true });
+  }, 60_000);
+
+  test('builds, and says how many pages the sitemap lists', () => {
+    expect(result.ok, result.output).toBe(true);
+    expect(result.output).toContain('sitemap.xml lists 5 pages, and robots.txt points to it.');
+  });
+
+  test('every page names its own address as the canonical one, and for a shared link', () => {
+    expect(built('index.html')).toContain('<link rel="canonical" href="https://shop.example/">');
+    expect(built('repairs/index.html')).toContain('<link rel="canonical" href="https://shop.example/repairs/">');
+    expect(built('repairs/index.html')).toContain('<meta property="og:url" content="https://shop.example/repairs/">');
+  });
+
+  test('a shared link gets the page’s title and description, and the site’s name', () => {
+    const html = built('repairs/index.html');
+    const title = /<title>([^<]*)<\/title>/.exec(html)?.[1] ?? '';
+    const description = /<meta name="description" content="([^"]*)">/.exec(html)?.[1];
+    expect(html).toContain(`<meta property="og:title" content="${title.split(' | ')[0]}">`);
+    expect(html).toContain(`<meta property="og:description" content="${description}">`);
+    expect(html).toContain('<meta property="og:type" content="website">');
+    expect(html).toContain(`<meta property="og:site_name" content="${title.split(' | ')[1]}">`);
+    expect(html).toContain('<meta name="twitter:card" content="summary">');
+  });
+
+  test('sitemap.xml holds the five pages, and robots.txt points to it', () => {
+    const sitemap = built('sitemap.xml');
+    for (const address of ['/', '/repairs/', '/prices/', '/about/', '/contact/']) {
+      expect(sitemap).toContain(`<loc>https://shop.example${address}</loc>`);
+    }
+    expect(sitemap.match(/<loc>/g)).toHaveLength(5);
+    expect(built('robots.txt')).toBe('User-agent: *\nAllow: /\n\nSitemap: https://shop.example/sitemap.xml\n');
+  });
+
+  test('the same site with no address has share tags, and no canonical link and no sitemap', () => {
+    const html = readFileSync(path.join(fixture('site'), 'dist/index.html'), 'utf8');
+    expect(html).toContain('<meta property="og:title"');
+    expect(html).not.toContain('rel="canonical"');
+    expect(html).not.toContain('og:url');
+    expect(existsSync(path.join(fixture('site'), 'dist/sitemap.xml'))).toBe(false);
+    expect(readFileSync(path.join(fixture('site'), 'dist/robots.txt'), 'utf8')).toBe('User-agent: *\nAllow: /\n');
+  });
+});
+
 describe('analytics', () => {
   const token = '0123456789abcdef0123456789abcdef';
   const copy = path.join(import.meta.dirname, 'fixtures-tmp-analytics/site');
