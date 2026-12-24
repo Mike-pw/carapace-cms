@@ -98,6 +98,8 @@ Most parts already exist, well tested. Carapace composes, configures and enforce
 | Browser and docs for agents | Chrome DevTools MCP, Astro Docs MCP |
 | Interactivity | Islands: any npm library |
 
+One limit on fonts, measured 2026-12-23 on the website. Astro’s `<Font />` component writes a `<style>` element into the page, and the built-HTML check refuses a `<style>` element, so a site that uses it fails its build. A font file in the repo with an `@font-face` rule in the site’s stylesheet passes, and so does a `<link rel="preload">` for it. That is how the website loads its heading font. Whether the check should let Astro’s own font styles through is not decided.
+
 **What’s genuinely new, the 20%:**
 
 1. **One contract for content:** a single registry generates the Markdoc schema, the validator, the agent docs and the preview gallery, so the instructions agents read come from the same source the build enforces.
