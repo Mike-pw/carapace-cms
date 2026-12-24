@@ -115,13 +115,14 @@ The build writes what a search engine and a shared link need, from the pages it 
 
 - **Share tags, on every page.** `og:title` and `og:description` from the page's `title` and `description`, `og:type`, the site's name, and `twitter:card`.
 - **A canonical link**, the one address search engines should list for the page, with `og:url` beside it.
+- **A share image**, the picture a shared link shows, drawn for every page: the site's name, the page's title and its description, under a bar in the site's `--accent` colour from `custom.css`. It is a 1200 by 630 PNG in `_share/`, with `og:image` and the large card set in the page's head.
 - **`sitemap.xml`**, listing every built page except the 404 page and a page with `noindex: true`.
 - **`robots.txt`**, which lets every crawler in and points to the sitemap.
 - **Structured data**, one JSON-LD block in each page's head: the site, the page as part of it, and the way down to the page from the home page. It comes from the page's `title` and `description` and the site's name, so it can't say something the page doesn't.
 - **A Markdown copy of each page**, next to it: `/about/` has `/about/index.md`, and the page's head links to it. An AI tool reads that in place of the HTML. Each block is written the way its registry entry's `markdown` rule says, so a card is a heading and a paragraph and a button is a link.
 - **`llms.txt`**, the pages as a short Markdown list with each one's title and description, linking to the copies. And **`llms-full.txt`**, every copy in one file.
 
-The canonical link, the sitemap and the structured data need the site's address. Set it once, in `content/site.json`:
+The canonical link, the share image, the sitemap and the structured data need the site's address. Set it once, in `content/site.json`:
 
 ```json
 { "name": "Riverside Bikes", "url": "https://riversidebikes.example" }
@@ -135,6 +136,9 @@ It only adds:
 - A `robots.txt` in `public/` keeps its words. If it names no sitemap, the build adds that one line.
 - A tag the site's own layout writes into the `head` slot is not written twice. That goes for a JSON-LD block too.
 - An `llms.txt`, an `llms-full.txt` or a page's `.md` copy that the site has is used as it is.
+- A page that already names an `og:image`, from the layout's `head` slot or its own head, gets no picture.
+
+The share image is drawn with no browser. The words become shapes, from a font this package ships (Manrope, under the SIL Open Font License), so the picture is the same on every machine. `sharp`, which Astro installs for its own images, writes the PNG. A title in a script that font doesn't hold, such as Chinese or Arabic, gets no picture, not a row of boxes.
 
 A layout that replaces the default one, and a hand-written page in `src/pages/`, write their own head. The sitemap and `llms.txt` still list their pages. A hand-written page has no Markdown copy, because there is no content file to make it from. A picture in a copy keeps the address it has in the content file (`./photo.jpg`), which is not where the built picture is.
 

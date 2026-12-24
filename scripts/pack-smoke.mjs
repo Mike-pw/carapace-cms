@@ -36,7 +36,7 @@ const packed = execFileSync('tar', ['-tzf', path.join(tarballs, files[0])], { en
 
 // Nothing from this repo but the package itself reaches a site: no research notes, tests,
 // fixtures or website. Each entry's top folder or file has to be one of these.
-const allowedFolders = ['bin', 'dist', 'components', 'routes', 'layouts', 'styles'];
+const allowedFolders = ['bin', 'dist', 'components', 'routes', 'layouts', 'styles', 'fonts'];
 const allowedFiles = ['README.md', 'LICENSE', 'package.json'];
 const outside = (entries) =>
   entries

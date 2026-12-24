@@ -45,7 +45,8 @@
     "components",
     "routes",
     "layouts",
-    "styles"
+    "styles",
+    "fonts"
   ],
   "publishConfig": {
     "access": "public"
@@ -74,6 +75,7 @@
     "@iconify-json/lucide": "^1.2.168",
     "@iconify/utils": "^3.1.8",
     "@markdoc/markdoc": "^0.7.0",
+    "opentype.js": "^2.0.2",
     "parse5": "^8.1.1",
     "yaml": "^2.9.1"
   }
