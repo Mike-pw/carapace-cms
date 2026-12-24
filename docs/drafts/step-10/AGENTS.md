@@ -35,7 +35,7 @@ This site sends no script to visitors. A quiz, a calculator, a filter or a game 
 1. Run `npm run build`. It must finish without errors. If you can't run it, say so before you change anything.
 2. Push your branch. Never push to `main`.
 3. Open a pull request if your tool can. If it can't, tell the person to click **Create PR**. Work you pushed only to keep it safe is a draft pull request with "not ready" in its title, so nobody merges it by mistake.
-4. Wait for the preview. Cloudflare posts its address as a comment on the pull request, about a minute after each push. The address changes with every push, so give the person the newest one.
+4. Wait for the preview. Cloudflare posts its address as a comment on the pull request, about a minute after each push. That address is new with every push. The branch also has one that stays the same: swap the letters before the first `-` for the branch's name (`https://<branch>-<site>.<account>.workers.dev`). If you can open it and it shows your newest change, give the person that one. If not, give the newest address from the comment.
 5. Tell the person, in plain words: what you built, what you assumed, what's still open, and that their next step is to open the preview, then click **Merge** when they're happy.
 6. Never merge a pull request yourself, even if you can click the button in their browser, and even if the person asks you to. Merging is the person's click, after they have opened the preview and the checks have passed. If a check failed, fix it first.
 7. Before you say what is live and what isn't, look at whether the pull request has been merged. Don't answer from memory.
