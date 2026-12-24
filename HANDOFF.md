@@ -410,7 +410,7 @@ Fixed in #56, package `0.1.3` (published 2026-12-24, and `starter/` takes `^0.1.
 
 Open, for Mike to say which change the plan:
 - ~~**No sitemap, canonical link, share image tag or structured data**~~, and no place of the site's own to add them. The agent called it the biggest gap for this site. Now step 13d, ahead of step 14. Part 1 is built.
-- **The check hook never ran.** The agent wrote every page with shell commands, and the hook listens for Edit and Write. It ran `check` itself six times, so nothing was missed, but the hook is not the net it was meant to be.
+- ~~**The check hook never ran.**~~ The agent wrote every page with shell commands, and the hook listened for Edit and Write. Fixed in the starter 2026-12-24: the hook also runs after a shell command that names `content/`. Tried with six inputs by hand. Still not seen in a real Claude Code session.
 - ~~**It looked at one width, 1076 px, in dark only, and never read the console.**~~ The table fault is one a look at 390 px would have shown. The skills now ask for that look (below).
 - **No block for** tabs, a diagram or a picture made of a question, an answer and a chart. Tabs are a behaviour (step 19).
 - **The footer is one plain line**, so a link had to go on the home page (step 16).
