@@ -1,0 +1,66 @@
+name: Release
+
+# Publishes @carapace-cms/astro to npm with npm's trusted publishing: npm trusts this file in
+# this repo, so no token is stored anywhere. Mike starts it by hand, from the Actions tab.
+# Nothing else starts it. docs/releasing.md has the steps, and what npm has to be told first.
+on:
+  workflow_dispatch:
+
+permissions:
+  id-token: write # what npm's trusted publishing reads
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: Publish @carapace-cms/astro
+    # `main` for a release, `next` for a beta.
+    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/next'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+          registry-url: https://registry.npmjs.org
+      - name: npm is 11.5.1 or later, which trusted publishing needs
+        run: |
+          echo "npm $(npm --version)"
+          node -e "const [a, b, c] = process.argv[1].split('.').map(Number); if (a < 11 || (a === 11 && (b < 5 || (b === 5 && c < 1)))) process.exit(1)" "$(npm --version)"
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+      - run: pnpm build
+      - run: pnpm test
+      - run: pnpm test:install
+      - name: The version is not on npm yet, and its npm tag
+        id: version
+        working-directory: packages/astro
+        run: |
+          version="$(node -p "require('./package.json').version")"
+          if [ -n "$(npm view "@carapace-cms/astro@$version" version 2>/dev/null)" ]; then
+            echo "$version is already on npm. Change the version in packages/astro/package.json first."
+            exit 1
+          fi
+          # A version with a hyphen (0.2.0-beta.1) is a beta and goes out under `next`.
+          case "$version" in *-*) tag=next ;; *) tag=latest ;; esac
+          echo "Publishing $version under the npm tag $tag"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+      # pnpm makes the tarball, the same one `pnpm test:install` has just tested. It adds the
+      # LICENSE from the top of the repo, which `npm publish` from the folder leaves out.
+      - name: Pack
+        working-directory: packages/astro
+        run: pnpm pack --pack-destination "$RUNNER_TEMP/release"
+      - name: Publish
+        run: npm publish "$RUNNER_TEMP"/release/*.tgz --access public --tag "${{ steps.version.outputs.tag }}"
+      - name: The published package builds a fresh site
+        run: |
+          for try in 1 2 3 4 5; do
+            if pnpm test:registry; then exit 0; fi
+            echo "Try $try failed. The registry can take a minute to show a new version."
+            sleep 30
+          done
+          exit 1

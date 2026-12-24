@@ -102,7 +102,7 @@ Carapace is an AI-native CMS: no server, no database, no admin. Content is Markd
 
 **A second real site** (2026-12-24). A friend of Mike's built Just PLAY, 11 kids' games, from the same test starter, and his agent wrote a developer's report on it. What it found, what was checked and where each finding lands is in `docs/research/just-play-feedback-2026-12-24/`. The two agents took different roads for scripts, and both loosened the security header. Three small fixes from it are items 7 to 9 of step 10.
 
-**Next:** row 5 of "The run to SiteSignals" (step 12), once step 11c's pull request #47 is merged, for the agent doing the 0.2 steps. Step 11c is built (2026-12-24, #47). Beside it, in another window, guard step G2. Row 4, the folder deploy click, is Mike's and can be done any time before row 8. Steps 11b and guard step G1 are done and merged (2026-12-24, #44 and #45). Step 10 is done and merged (2026-12-24, `carapace-starter` #1, see the step). Mike approved the plan and its order on 2026-12-23. Open for him: the items under "Waiting on Mike". The package version moved to `0.1.0` in #19 (Mike, 2026-12-23). Nothing is published or tagged.
+**Next:** the next moves in the run are Mike's: merge #47 (step 11c), then #48 (step 12, which sits on top of it), then publish `0.1.0` by following `docs/releasing.md`. After that an agent does row 7. Steps 11c and 12 are built (2026-12-24, #47 and #48). Beside it, in another window, guard step G2. Row 4, the folder deploy click, is Mike's and can be done any time before row 8. Steps 11b and guard step G1 are done and merged (2026-12-24, #44 and #45). Step 10 is done and merged (2026-12-24, `carapace-starter` #1, see the step). Mike approved the plan and its order on 2026-12-23. Open for him: the items under "Waiting on Mike". The package version moved to `0.1.0` in #19 (Mike, 2026-12-23). Nothing is published or tagged.
 
 **The wording changed in pull request #14** (2026-12-23). The fields between a page's `---` lines are "metadata" in the docs and the check's messages, where they were "front matter". The code keeps `frontmatter` in its names. The hosting doc gained "Keeping previews private".
 
@@ -241,7 +241,7 @@ A new step names the ask it serves. If it serves none, it doesn't belong here.
 | 3 | ~~Merge rows 1 and 2~~ Both merged 2026-12-24 | Mike | |
 | 4 | The folder deploy click (Waiting on Mike, 5b) | Mike | Nothing. It can be done any time before row 8 |
 | 4b | ~~Step 11c, dark mode in the default look and one mark in the menu (below the table)~~ Built 2026-12-24, #47, waiting for the merge | Agent | Nothing. Skip it if Mike says a new site has no dark mode |
-| 5 | Step 12, everything ready for the publish | Agent | Rows 2 and 4b merged, so `0.1.0` holds them |
+| 5 | ~~Step 12, everything ready for the publish~~ Built 2026-12-24, #48, waiting for the merge | Agent | Rows 2 and 4b merged, so `0.1.0` holds them |
 | 6 | Merge row 5, then publish `0.1.0` from `docs/releasing.md` | Mike | |
 | 7 | Step 12's last part: `npm view`, `pnpm test:registry`, and the tag with Mike's yes | Agent | Row 6 |
 | 8 | Step 13, the starter on the package | Agent | Rows 4 and 7 |
@@ -317,7 +317,7 @@ Found (2026-12-24, Astro 7.5.3). `injectScript('page-ssr', "import '…css'")` i
 
 Done when: the fixture builds with no CSS of its own. The website's home page, a docs page and the demo page look the same before and after at 1280 and 390 wide, with the screenshots in the pull request. The four commands pass.
 
-**Step 12. Publish `@carapace-cms/astro` 0.1.0. (Mike publishes)**
+**Step 12. Publish `@carapace-cms/astro` 0.1.0. (Mike publishes. Ready in #48)**
 Get it ready, in one pull request:
 
 1. `pnpm build`, then `pnpm publish --dry-run --no-git-checks` in `packages/astro`. Paste the file list. It has to match the list `pnpm test:install` allows.
@@ -327,6 +327,10 @@ Get it ready, in one pull request:
 5. Add `docs/releasing.md`: the exact commands for Mike, in order, and what each prints when it worked.
 
 Find out first: what npm's trusted publishing needs today (the npm version, the workflow's permissions, and whether the package has to exist before a publisher can be set on it). The spec says releases come from GitHub Actions with no stored token. If the package has to exist first, this first publish is Mike's own `npm publish` with his sign-in, and a release workflow that Mike starts by hand comes in the same pull request for every later release.
+
+Found (2026-12-24, npm's docs): npm 11.5.1 or later and Node 22.14.0 or later, `id-token: write` in the workflow, a GitHub-hosted runner, and **the package has to exist first**. So `0.1.0` is Mike's own `pnpm publish`, and `.github/workflows/release.yml`, started by hand, does every release after it. A new trusted publisher expires unless it publishes within 2 days, so it is set just before the first release that uses it. `docs/releasing.md` has all of it, with the commands in order.
+
+Ready (2026-12-24, #48): the dry run passes and its 70 files are inside the list `pnpm test:install` allows. The README's one relative link is a full address. `npm view @carapace-cms/astro` answers `E404`, so the name is free. `pnpm test:registry` is there and fails in one line until the version is on npm. Still to do after Mike publishes: `npm view @carapace-cms/astro version`, `pnpm test:registry`, and the tag.
 
 Then Mike publishes. After it: `npm view @carapace-cms/astro version` prints `0.1.0`, `pnpm test:registry` passes, and with his yes the commit gets the tag `v0.1.0`.
 Done when: those three, with the output in the pull request. A published version can't be taken back and its number can't be used again, so nothing in this step is run without Mike.
@@ -568,6 +572,9 @@ At the end, ask the agent these, and paste the answers into the record:
 - **The embed list matches exact hosts.** `youtube-nocookie.com` and `www.youtube-nocookie.com` are two different entries. Nobody has checked the two default hosts against a live embed yet. Step 6 does, in its test.
 - **`@astrojs/markdoc` loads `markdoc.config.mjs` twice**, once in Node and once through Vite. Anything the preset imports has to load both ways. It reads its config from that file and nowhere else.
 - **astro-icon finds icon sets by reading the site's own `package.json`.** A test fixture has none, and a site would have to list `@iconify-json/lucide` itself. So Carapace ships Lucide and renders it with `@iconify/utils` directly.
+- **Publish with pnpm, never with `npm publish` from `packages/astro`** (measured 2026-12-24). pnpm puts the `LICENSE` from the top of the repo into the tarball. npm leaves it out: 70 files against 69. The release workflow packs with pnpm and hands the tarball to `npm publish`, because trusted publishing is npm's.
+- **`packages/astro` builds before every pack** (`prepack`). So `pnpm pack`, `pnpm publish` and its dry run all delete and rebuild `dist`. Don't run one beside a test run.
+- **The site both smoke tests build is in `scripts/smoke-site.mjs`.** Its body is not indented, because its template strings hold page text that has to start at column 0.
 - **pnpm holds back packages published in the last day** (`minimumReleaseAge`). `pnpm add` then offers to write an exception into `pnpm-workspace.yaml`. Don't keep it: ask for the previous version instead.
 - **Block components import compiled code** (`../dist/icons.js`, `../dist/embeds.js`). Build the package before building a site that uses it. `pnpm test` does.
 - **`astro dev` adds `data-astro-source-file` and `data-astro-source-loc`** to every element a component renders. They are Astro's, for the dev toolbar, and never reach a build. The allow-list check in dev (step 6) has to expect them.
@@ -707,7 +714,7 @@ For v0.2, most pressing first:
    **It doesn't** (measured 2026-12-24). The Worker has had one build, `252bf528` on 2026-12-23 at 19:05 UTC, and it carries no commit, so it was started by hand. 17 pull requests have merged since, and none started a build or left a Cloudflare check on its commit. Until later that day the live site was still that build, without the brand kit (#35) or the blog post from #39. Mike then asked for a rebuild, and `main` at `48a83e1` was deployed by hand with `npx wrangler@4 deploy` from `apps/website` (version `94269fdd`). `verify-deploy.mjs --live` passed after it and the custom domain was untouched. The push trigger is still not fixed, so the next merge needs the same by hand until it is. To look at, in Cloudflare on `carapace-website`, under Settings then Builds: that the repository is connected, that the production branch is `main`, and that builds for it are on. On GitHub, that the Cloudflare app can reach this repository. Then start a build by hand, and merge something small to see that the next push builds.
 4. **Run the front door test again** (step 11, and "The front door test"). Step 10 is merged, so it can be run now. Merge `carapace-starter` #2 first, since it changes one sentence on the page the test starts from.
 4a. **The picture branch in the starter.** `step-10-screenshots` holds the four screenshots shown in `carapace-starter` #1. Deleting it breaks those pictures in the pull request and nothing else.
-5. **Publish `0.1.0`** when step 12 is ready. It needs his npm sign-in, and it can't be undone.
+5. **Publish `0.1.0`**, by following "The first release, by hand" in `docs/releasing.md` once #47 and #48 are merged. It needs his npm sign-in, and it can't be undone. The `carapace-cms` organisation on npm has to exist with him in it. That was not checked, because the machine was not signed in to npm.
 5a. **What `0.1.0` holds.** The plan now puts step 11b (the default layout and the block styles) in before the publish, because nothing is published yet. Say so if `0.1.0` should go out as it is, with those following as `0.2.0-beta.1`.
 5b. **One deploy from a folder** (step 13). A throwaway run of the Deploy button against a folder of this repo, to see that Cloudflare copies only the folder. It is ready (2026-12-23): the branch `deploy-folder-test` holds a copy of the test starter in `deploy-test/`, and the address is `https://deploy.workers.cloudflare.com/?url=https://github.com/Mike-pw/carapace-cms/tree/deploy-folder-test/deploy-test`. Mike clicks it and says what repository it made. The agent then checks that the new repository holds only the folder's files and that its build passed, writes the result under step 13, and deletes the branch. The new repository and its Worker are Mike's to remove.
 5c. **The `carapace-website` repo** (step 13b). Make it, or say the agent may. Then point the Cloudflare Worker `carapace-website` at its builds.
