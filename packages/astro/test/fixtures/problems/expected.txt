@@ -2,7 +2,7 @@ content/index.mdoc:1  error  The metadata needs 'description'.
   fix: Add a line between the --- lines, like this: description: When the shop is open, and when it is closed.
 
 content/index.mdoc:7  error  'gallery' is not a tag in the registry.
-  fix: Use one of: section, grid, stack, card, media, callout, icon, form, figure, details, aside, table. Or write it as plain Markdown.
+  fix: Use one of: section, grid, stack, card, media, callout, button, icon, form, figure, details, aside, table. Or write it as plain Markdown.
 
 content/index.mdoc:11  error  'card' has no attribute 'colour'.
   fix: Remove it, or use one of: href, tone, span.

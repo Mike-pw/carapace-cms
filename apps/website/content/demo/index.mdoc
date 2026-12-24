@@ -183,6 +183,26 @@ A note, warning or tip.
 ```
 {% /details %}
 
+## button
+
+A link drawn as a button.
+
+{% stack direction="row" gap="sm" %}
+{% button href="/get-started/" label="Get started" /%}
+
+{% button href="/docs/" label="Read the docs" tone="plain" /%}
+{% /stack %}
+
+{% details summary="Show the Markdoc" %}
+```markdoc {% process=false %}
+{% stack direction="row" gap="sm" %}
+{% button href="/get-started/" label="Get started" /%}
+
+{% button href="/docs/" label="Read the docs" tone="plain" /%}
+{% /stack %}
+```
+{% /details %}
+
 ## icon
 
 An icon from the Lucide set.

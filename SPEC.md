@@ -288,7 +288,7 @@ Added with the confirmation (2026-12-23):
 - **An enum is `values`.** A `string` or `number` field with `values: [...]` takes only those. There is no separate type for it, the same as a block’s attributes.
 - **Every example has to work.** An example is what the generated docs teach an agent, so a broken one teaches broken pages (the lesson from `media`, whose first example wouldn’t build). A block’s example has to pass `check` as a page of its own, and a field’s example has to be a line the field takes. Carapace’s own examples are held to this in its tests. A plugin’s are held to it when the config is read, as a config error that names the plugin, because Carapace can’t run a plugin’s tests for it.
 
-Carapace’s own rules go through the same hooks, as built-in plugins that run first: `carapace:blocks` (the 12 blocks, as `components`), `carapace:content` (the check on each page), `carapace:format` and `carapace:version` (step 8, see Upgrades) and `carapace:allow-list` (the check on the built HTML, and the legacy list’s warnings). So the check on the built pages now returns the same shape as every other check: `{ level, file, line, message, fix }`, with the element at the start of the message. In `carapace check --json`, `built.problems` changed to match.
+Carapace’s own rules go through the same hooks, as built-in plugins that run first: `carapace:blocks` (the 13 blocks, as `components`), `carapace:content` (the check on each page), `carapace:format` and `carapace:version` (step 8, see Upgrades) and `carapace:allow-list` (the check on the built HTML, and the legacy list’s warnings). So the check on the built pages now returns the same shape as every other check: `{ level, file, line, message, fix }`, with the element at the start of the message. In `carapace check --json`, `built.problems` changed to match.
 
 Config errors, each naming the plugins involved: two plugins that register the same tag, a plugin that registers one of Carapace’s own tags or one Markdoc keeps (`if`, `else`, `partial`, `slot`), two plugins that add the same metadata field or one Carapace has, a block with no component or whose file isn’t there, a field with no type or no example, a plugin with no name, two plugins with one name, and a name that starts with `carapace:`.
 
@@ -309,7 +309,7 @@ card: {
 
 In Astro, each block is its registry entry plus one Astro component. The Markdoc tag schema is generated from the entry, so the allowed attributes, values and defaults are written once. The component is the entry’s `render`: one hand-written `.astro` file per block in the package’s `components/` folder, shipped as source, and a test fails when the entries and the files don’t match. Class names follow the block and its values (`callout callout-warning`, `grid grid-3`, `card card-accent card-span-2`). The three semantic tags render as the bare element. Block styles come from tokens as global CSS, never Astro’s scoped styles, so the output has no generated attributes.
 
-**The core set: 8 tags**
+**The core set: 9 tags**
 
 | Tag | For |
 | --- | --- |
@@ -319,6 +319,7 @@ In Astro, each block is its registry entry plus one Astro component. The Markdoc
 | `card` | One idea in a box |
 | `media` | Image, video, audio or embed, by reference only |
 | `callout` | A note, warning or tip |
+| `button` | A link drawn as a button, for the one thing a page wants people to do (added 2026-12-24) |
 | `icon` | An icon from the Lucide set |
 | `form` | A contact or signup form, posting to an endpoint named in the site config |
 
@@ -326,7 +327,7 @@ Plus 4 semantic tags, for elements Markdown lacks: `figure`, `details`, `aside` 
 
 Everything else is a behaviour or an add-on plugin. The small interactive pieces most sites ask for (show and hide, pick one of several, filter a list, count up) are built-in behaviours (see “Behaviours”). Heavier ones (a carousel, a marquee, image compare, search) are add-on plugins.
 
-**Asked for in the first from-scratch test** (2026-12-23): a hero, a button link, a row of figures and numbered steps, plus a footer with navigation and a mark on the current page’s menu link. With none of them the agent wrote 223 lines of its own CSS. The theme step in v0.2 decides which become blocks and which are a style of a block that exists, and the layout gets the footer and the current-page mark. The core set stays small on purpose, so each addition has to earn its place by showing up in a real build.
+**Asked for in the first from-scratch test** (2026-12-23): a hero, a button link, a row of figures and numbered steps, plus a footer with navigation and a mark on the current page’s menu link. With none of them the agent wrote 223 lines of its own CSS. The theme step in v0.2 decides which become blocks and which are a style of a block that exists, and the layout gets the footer and the current-page mark. The core set stays small on purpose, so each addition has to earn its place by showing up in a real build. **`button` earned its place on 2026-12-24** (Mike: “let's fix it right”). It was asked for in the first test, and again in the cold trial of the starter, where the agent wanted a call to action in the brand colour and had no way to write one. It is a block and not a style of a row of links, so it is in the block list an agent reads, `check` validates its address, and it works on its own, in a card or in a row. It takes `href`, `label` and `tone` (`accent`, or `plain` for a quieter second one), and as Markdown it is a plain link.
 
 **Icons, forms and embeds** (decided 2026-12-23).
 

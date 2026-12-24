@@ -171,14 +171,16 @@ describe('the url type', () => {
     expect(urls).toEqual([
       ['card', 'href'],
       ['media', 'src'],
+      ['button', 'href'],
     ]);
 
     for (const [name, attribute] of urls) {
       for (const value of ['javascript:alert(1)', 'data:text/html,hello']) {
-        expect(problems(`{% ${name} ${attribute}="${value}" /%}\n`), `${name} ${attribute}`).toEqual([
+        // toContain: a block with another required attribute also says that one is missing.
+        expect(problems(`{% ${name} ${attribute}="${value}" /%}\n`), `${name} ${attribute}`).toContain(
           `attribute-value-invalid: Attribute '${attribute}' must be a site path (/about/), ` +
             `a relative path (./photo.jpg) or an http(s) address. Got '${value}' instead.`,
-        ]);
+        );
       }
     }
   });

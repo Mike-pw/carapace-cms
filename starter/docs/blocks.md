@@ -1,6 +1,6 @@
 # Blocks
 
-Pages are Markdown plus these 12 blocks: section, grid, stack, card, media, callout, icon, form, figure, details, aside, table. Nothing else is accepted. An unknown tag, attribute or value fails `npm run check` with the file, the line and what to change.
+Pages are Markdown plus these 13 blocks: section, grid, stack, card, media, callout, button, icon, form, figure, details, aside, table. Nothing else is accepted. An unknown tag, attribute or value fails `npm run check` with the file, the line and what to change.
 
 Put a block tag on its own line, with a blank line before and after its content. `icon` is the one exception, because it sits inside a line of text.
 
@@ -52,10 +52,10 @@ Items in a row or column, with even spacing. A few unlike items belong together 
 Holds Markdown and other blocks.
 
 ```markdoc
-{% stack direction="row" gap="lg" %}
-[See the plans](/pricing/)
+{% stack direction="row" gap="sm" %}
+{% button href="/pricing/" label="See the plans" /%}
 
-[Talk to us](/contact/)
+{% button href="/contact/" label="Talk to us" tone="plain" /%}
 {% /stack %}
 ```
 
@@ -104,6 +104,20 @@ Holds Markdown and other blocks.
 {% callout type="warning" %}
 We are closed on public holidays.
 {% /callout %}
+```
+
+## button
+
+A link drawn as a button. The page has one thing it wants people to do, such as Get started or Book a table. One or two on a page. Any other link is a Markdown link.
+
+- `href` (url, required). Where the button goes.
+- `label` (string, required). The words on the button. Say what happens, such as Book a table.
+- `tone` (string, optional). Use plain for a second, quieter button beside the main one. One of `"accent"`, `"plain"`. Default `"accent"`.
+
+Self-closing. It takes no content.
+
+```markdoc
+{% button href="/pricing/" label="See the plans" /%}
 ```
 
 ## icon

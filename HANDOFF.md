@@ -10,7 +10,7 @@ Carapace is an AI-native CMS: no server, no database, no admin. Content is Markd
 
 - **Built on Astro 7** (not 6: 7 is current and `@astrojs/markdoc` 2.x requires it) as one integration plus a starter, not a custom core and not Next.js.
 - **Content is Markdoc only** (`.mdoc`, no plain `.md`): Markdown for prose, Markdoc tags for blocks. No raw HTML in content. It lives in a top-level `content/` folder, not `src/content/`.
-- **The core set is 8 blocks plus 4 semantic tags:** `section`, `grid`, `stack`, `card`, `media`, `callout`, `icon`, `form`, plus `figure`, `details`, `aside`, `table`. Everything else is an add-on. (`table` joined on 2026-12-23. Its registry entry lands in step 5.)
+- **The core set is 9 blocks plus 4 semantic tags:** `section`, `grid`, `stack`, `card`, `media`, `callout`, `button` (added 2026-12-24, in `0.1.1`), `icon`, `form`, plus `figure`, `details`, `aside`, `table`. Everything else is an add-on. (`table` joined on 2026-12-23. Its registry entry lands in step 5.)
 - **The registry is the whole grammar** (2026-12-23). Anything not in it fails validation. No `if` or `else`, no variables, no functions, no `partial` in v0.1, no `class` or `id` annotations. `table` stays, because Markdoc has no pipe tables.
 - **Iframes** (2026-12-23) are rejected unless `sandbox` and `title` are set, `loading="lazy"`, and the `src` host is on the embed list. The list holds exact hosts, and an entry never covers its subdomains. It defaults to `www.youtube-nocookie.com` and `player.vimeo.com`, can be set in config, and is the one source for the CSP `frame-src`. A wildcard entry (`*.example.com`) can come later, written out explicitly.
 - **Icons are Lucide**, inline SVG at build time, only the icons used, no JS. An unknown name fails with the closest match (2026-12-23).
@@ -269,7 +269,7 @@ Step 11 (the fixed brief, run again after step 10) and step 13b (our own site in
 
 Until the website's push trigger is fixed (Waiting on Mike, item 3), a merge that changes `apps/website` is not live until someone runs `pnpm build` and then `npx wrangler@4 deploy` in `apps/website`. That is Mike's to ask for. An agent doing a step does not deploy.
 
-**Releases.** `0.1.0` is published in step 12, with step 11b in it (changed 2026-12-23. It was to go out as it is. Nothing is published yet, and the starter and our own site both need the layout and the styles from npm). Work after it goes out as `0.2.0-beta.N` under the `next` tag, never as `0.1.x`: a site made from the starter takes `^0.1.0`, and a new check arriving in a patch could fail its next build before `carapace upgrade` exists. `starter/` on `main` stays on `0.1.0` until step 21, because `main` is what the Deploy button copies. A beta is tested from a `next` branch of this repo (the button's address takes `tree/next/starter`).
+**Releases.** `0.1.0` is published in step 12, with step 11b in it (changed 2026-12-23. It was to go out as it is. Nothing is published yet, and the starter and our own site both need the layout and the styles from npm). Work after it goes out as `0.2.0-beta.N` under the `next` tag, never as `0.1.x`: a site made from the starter takes `^0.1.0`, and a new check arriving in a patch could fail its next build before `carapace upgrade` exists. One exception, proposed with the `button` block (2026-12-24, for Mike to agree by merging it): a `0.1.x` may add something and take nothing away. A new block or a new style can't fail a page that passed, so `0.1.1` holds `button` and no new check. `starter/` on `main` stays on `0.1.0` until step 21, because `main` is what the Deploy button copies. A beta is tested from a `next` branch of this repo (the button's address takes `tree/next/starter`).
 
 ### Part 1. The front door, with no package needed
 
@@ -366,7 +366,7 @@ Done when: a page in `starter/` with a tag outside the registry fails `npm run b
 
 **A cold trial, the same day.** A fresh agent built a five-page site in a copy of `starter/`, from the starter's own files and nothing else. All five pages passed `check` first time, and each of four errors it provoked on purpose was fixed first try from its fix line. Its verdict: "The checks sped me up", and the time went on what the instructions left out. Fixed in this step: the skill's first check now tells a refused push from a missing remote, the agent is told to make a branch and how to name it, the colour comments in `custom.css` say where each colour really shows, and the contrast rule names links and button words. Left for the package, each a line for a later step:
 
-- **No block makes a button.** `.button` is in the stylesheet and nothing but a form's submit uses it, so a marketing page has no call to action in the brand colour. The `stack` example reads like a row of buttons and renders two plain links.
+- ~~**No block makes a button.**~~ Fixed 2026-12-24: the `button` block, in `0.1.1`. The `stack` example now holds two of them.
 - **`--accent-soft` is set and never used**, and `tone="accent"` on a section or a card is not the accent colour.
 - **The `card` example uses `###`** under a page's `#`, which teaches a skipped heading level.
 - **`check` could catch four more things**, all mechanical: a link to a page that isn't there, a `#` link, a description of the wrong length, and a skipped heading level.

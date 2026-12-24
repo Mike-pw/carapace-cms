@@ -330,6 +330,41 @@ hr {
   font-size: 0.92rem;
 }
 
+/* button: a link drawn as a button. Plain is the quieter one beside it. */
+.button-plain {
+  background: none;
+  color: var(--ink);
+  box-shadow: inset 0 0 0 2px var(--line-strong);
+}
+
+.button-plain:hover {
+  background: var(--paper-2);
+}
+
+/* On its own in a page it takes a paragraph's space. In a stack, the stack sets the gaps. */
+.prose > .button,
+.section > .button,
+.card > .button {
+  margin: 0 0 1.2em;
+}
+
+/* Straight under a card's heading it needs a little air. */
+.card > :is(h2, h3) + .button,
+.card > :is(h2, h3) + .stack {
+  margin-top: 0.75rem;
+}
+
+/* On a dark band the plain one takes the band's own text colour. */
+.card-accent .button-plain {
+  color: var(--on-ink);
+  box-shadow: inset 0 0 0 2px var(--on-ink-faint);
+}
+
+.card-accent .button-plain:hover {
+  background: none;
+  box-shadow: inset 0 0 0 2px var(--on-ink);
+}
+
 .site-footer {
   margin-top: 6rem;
   background: var(--band);

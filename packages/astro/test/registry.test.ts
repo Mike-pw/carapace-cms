@@ -3,7 +3,7 @@ import { describe, expect, test } from 'vitest';
 import { registry, type RegistryAttribute, type RegistryEntry } from '../src/registry/index.js';
 
 const coreSet = [
-  'section', 'grid', 'stack', 'card', 'media', 'callout', 'icon', 'form',
+  'section', 'grid', 'stack', 'card', 'media', 'callout', 'button', 'icon', 'form',
   'figure', 'details', 'aside', 'table',
 ];
 
@@ -130,5 +130,21 @@ describe('as Markdown', () => {
     expect(entry('form').markdown({ type: 'signup' }, ['Join us.'])).toBe(
       'Join us.\n\n*This page has a signup form.*',
     );
+  });
+});
+
+describe('button', () => {
+  test('reads as a plain link in Markdown', () => {
+    expect(entry('button').markdown({ href: '/pricing/', label: 'See the plans', tone: 'accent' }, [])).toBe(
+      '[See the plans](/pricing/)',
+    );
+  });
+
+  test('needs an address and words, and has two tones', () => {
+    const { href, label, tone } = entry('button').attributes;
+    expect([href?.required, label?.required, tone?.required]).toEqual([true, true, false]);
+    expect(href?.type).toBe('url');
+    expect(tone?.values).toEqual(['accent', 'plain']);
+    expect(tone?.default).toBe('accent');
   });
 });

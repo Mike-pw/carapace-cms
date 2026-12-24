@@ -29,7 +29,7 @@ afterEach(() => void carapace());
 describe('every example works', () => {
   test('each of Carapace’s own blocks has an example that passes the check, and each field one the field takes', () => {
     expect(exampleProblems(settingsFrom(), true)).toEqual([]);
-    // All 12 blocks were looked at: a registry with one broken example says so.
+    // All 13 blocks were looked at: a registry with one broken example says so.
     const broken = { ...settingsFrom(), registry: { ...registry, card: { ...registry.card!, example: '{% card tone="loud" %}\nText.\n{% /card %}' } } };
     expect(exampleProblems(broken, true)).toEqual([
       `The example of the tag 'card' from Carapace doesn't pass the check. Attribute 'tone' must match one of ["plain","accent"]. Got 'loud' instead. ` +
