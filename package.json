@@ -11,6 +11,7 @@
     "typecheck": "pnpm --filter \"./packages/*\" typecheck",
     "dev": "pnpm --filter \"./packages/*\" build && pnpm --filter website dev",
     "test:install": "node scripts/pack-smoke.mjs",
+    "test:registry": "node scripts/registry-smoke.mjs",
     "test": "pnpm --filter \"./packages/*\" test"
   },
   "devDependencies": {
