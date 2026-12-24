@@ -187,7 +187,7 @@ So what made v1's install heavy is not what an approver needs. It needs one Depl
 
 ## Ways to make Merge a real yes
 
-Not decided. It is Mike's call, and step 14 waits for it. Each way is weighed against a person working alone on a free account, with all three tests in.
+**Decided by Mike on 2026-12-23: ways 1 and 4, and nothing heavier.** "Don't want to over engineer and over complicate. Want to do what we do, and do it well. Doesn't have to do everything." Ways 5, 6 and 7 are kept below in case people ask later. None is planned. Each way is weighed against a person working alone on a free account, with all three tests in.
 
 | Way | Holds against the agent's access? | Cost to the person |
 | --- | --- | --- |
@@ -201,7 +201,7 @@ Not decided. It is Mike's call, and step 14 waits for it. Each way is weighed ag
 
 **Mike, 2026-12-23: assume the Cloudflare connector is in use.** People who run a site this way will have connected Cloudflare to Claude. That takes way 2 off the list as a stop, and weakens way 5, because both keep the yes in the owner's Cloudflare account. When Claude holds the owner's GitHub and the owner's Cloudflare, a yes it can't give has to sit in neither.
 
-**Recommended, for Mike to accept or change:** ways 1 and 4 in 0.2 for everyone, said plainly. A hard stop is an add-on after 0.2, and which one is his call.
+**What was recommended, and what he took:** ways 1 and 4 in 0.2 for everyone, said plainly. He took that and left the hard stop unbuilt. The notes below are what was weighed.
 
 - **Way 6 is the cleanest for the owner**: one click, no Worker, no key, and it holds whatever they have connected. It means Carapace runs a small service. v1 ruled out one shared app, but that app was the writer and held write access to everyone's content. This one can only post a check.
 - **Way 5 keeps everything the owner's own** and costs them a Deploy form, two clicks and a Worker. It holds only while Claude can't change that Worker. v1 proved the manifest flow, the app as sign-in and the key on a Worker.
