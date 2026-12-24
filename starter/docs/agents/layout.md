@@ -1,0 +1,68 @@
+# The frame around every page
+
+`src/layouts/Site.astro` is this site's. Every page is drawn inside it. Change it when the person wants a logo, a footer with links, or an extra tag in the head of every page.
+
+It wraps Carapace's own layout, which draws the header, the menu and the footer, and it fills that layout's named slots. Keep it that way. Don't replace the frame, and don't copy Carapace's layout into this file.
+
+## Before you change it
+
+- **Most things don't need it.** The site's name, menu and footer line are in `content/site.json`. Colours and fonts are in `src/styles/custom.css`. The sitemap, the canonical link and the tags a shared link reads are written by the build.
+- **Keep what is there:** the icon line, the `<slot />`, and the `{site.setup && <Setup />}` line.
+- **One frame for the whole site.** A single page can't pick a different one.
+
+## The slots
+
+| Slot | What goes in it |
+| --- | --- |
+| `head` | Extra tags in the head of every page: an icon, a share image tag, a font preload. |
+| `brand` | What the header shows in place of the site's name: a logo, with the name beside it or as its `alt`. |
+| `header-end` | Something at the right end of the header, such as one button. |
+| `footer` | A whole footer, in place of Carapace's. |
+
+## Examples
+
+A logo. Put the file in `src/assets/` and give it its real width and height:
+
+```astro
+---
+import logo from '../assets/logo.svg';
+---
+<Default page={page}>
+  <img slot="brand" src={logo.src} width="120" height="28" alt={site.name} />
+  ...
+</Default>
+```
+
+A share image, for every page. The file goes in `public/` and the address is whole:
+
+```astro
+<Fragment slot="head">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  <meta property="og:image" content="https://example.com/share.png" />
+</Fragment>
+```
+
+A footer with links. These class names are Carapace's, so it looks like the one it replaces:
+
+```astro
+<footer slot="footer" class="site-footer">
+  <div class="wrap footer-inner">
+    <p class="footer-brand">{site.name}</p>
+    <ul class="footer-links">
+      <li><a href="/contact/">Contact</a></li>
+      <li><a href="https://example.com">Made by Example</a></li>
+    </ul>
+  </div>
+</footer>
+```
+
+## What the build refuses here
+
+The same things it refuses in a page, because the frame is on every page.
+
+- **No `<style>` and no `style=`.** Styling goes in `src/styles/custom.css`.
+- **No `<script>`**, unless you are following `docs/agents/interactive.md`.
+- **No script, font or picture loaded from another site.**
+- **Words a visitor reads** belong in `content/`, not here. A link label in a footer is fine.
+
+Run `npm run check` after every change to this file. It builds the site and checks every page, so a mistake here shows up at once.

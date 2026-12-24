@@ -40,7 +40,7 @@ Do not ask about tone when their words already show it. Do not ask about anythin
 2. Read `docs/blocks.md`. Then rewrite `content/index.mdoc` as the real home page.
 3. Add one `.mdoc` file per extra page in `content/`, each with `title` and `description`.
 4. For colours and fonts, change the values in `src/styles/custom.css`, in its light block and its dark block, keeping 4.5:1 contrast for body text. Any other styling goes in that file too.
-5. If they asked for something interactive, follow `docs/agents/interactive.md`.
+5. If they asked for something interactive, follow `docs/agents/interactive.md`. For a logo, a footer with links or an extra tag in the head, follow `docs/agents/layout.md`.
 6. Set `"setup": false` in `content/site.json`. That removes the "Next: build your site" box.
 7. Run `npm run check` as you go, after each page or two. It names what is wrong with the file, the line and the fix. If it says a page is "not in canonical form", run `npm run format` and check again.
 8. Write what the next agent needs to know about this site in `SITE.md`, in a few lines.
@@ -51,7 +51,18 @@ Follow every rule in `AGENTS.md`. Facts come only from the person. Anything miss
 
 Run `npm run check`. It checks the pages, builds the site and checks what was built. Fix anything it names and run it again.
 
-## 6. Hand over
+## 6. Look at it
+
+Once the preview is up, open it and look before you hand over. The check can't see how a page looks.
+
+1. At phone width (390 px) and at desktop width (1280 px).
+2. In light and in dark. Your browser's developer tools can switch between them.
+3. Every page you made or changed, to the bottom. Nothing runs past the edge of the screen, and no text is hard to read.
+4. Read the browser console. It should be empty.
+
+If you can't open a browser, say so in the hand-over, and say which of these nobody has looked at.
+
+## 7. Hand over
 
 Follow "Before you say you're done" in `AGENTS.md`. Then tell them:
 
@@ -61,4 +72,4 @@ Follow "Before you say you're done" in `AGENTS.md`. Then tell them:
 
 ## Done when
 
-`npm run check` passes, `setup` is `false`, the pull request is open, and the person has the preview address and knows their next click.
+`npm run check` passes, `setup` is `false`, the pull request is open, you have looked at the preview or said that you couldn't, and the person has the preview address and knows their next click.
