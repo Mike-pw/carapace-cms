@@ -576,7 +576,7 @@ The aim is that a request never needs a change to a file of the second or third 
 
 ## Guardrails
 
-In their own repo, nothing stops the owner from changing the rules: it’s their site and it’s open source. The guardrails stop accidents, and stop agents and authors acting outside their role. You can always change the rules, but never by accident, and never through an agent without a human saying yes.
+In their own repo, nothing stops the owner from changing the rules: it’s their site and it’s open source. The guardrails stop accidents, and stop agents and authors acting outside their role. You can always change the rules, but never by accident, and never through an agent without a human saying yes. Where that yes can be forced and where it can only be asked for was measured on 2026-12-23, and is under “Holes to close” below.
 
 - **Roles by folder.** `content/` is open to agents and authors. `carapace.config.js`, `plugins/`, `behaviours/` and `tokens.json` are protected by CODEOWNERS: a change there can be proposed, by an agent too, but needs a person’s yes to merge.
 - **The statement on the pull request** (decided 2026-12-23). For most owners that yes is consent, not review: they can’t read the code, and in the first test the owner never opened the pull request. So `check` in CI writes a short statement on every pull request that touches a protected place, in plain words and from what it measured: what was added (a script, a list, a plugin, a setting), what a script can and can’t do, how big it is, and whether every check passed. The agent that made the change doesn’t write it, because a tricked agent could write anything. The example is under “Behaviours”.
@@ -594,7 +594,12 @@ What is known:
 - **“Require one approval” can’t work for a person on their own.** The first test’s pull request was opened as the owner, through the Claude app, and GitHub doesn’t let an author approve their own pull request. Review by CODEOWNERS has the same problem.
 - **Code the repository controls runs beside the account’s token** in Cloudflare’s build. A new dependency is the easy way in. The test starter builds and deploys with install scripts off, and only 2 of its 249 packages have one.
 
-What isn’t known yet: whether a cloud session can call merge, whether a required check can be faked by a workflow with a job of the same name, and whether Cloudflare’s build command can read the token. The record has the test for each.
+- **A cloud session can merge, and GitHub records it as the owner’s click** (measured 2026-12-23, two runs). The session acts as the owner, so one REST call merged a test pull request, and the merge event carries the owner’s name and no app.
+- **A required check can be met by the change’s own workflow.** With a check named `owner-said-yes` required and nothing reporting it, the merge was refused. The session pushed a workflow with a job of that name, the job passed 20 seconds later, and the merge went through. The fake came from `github-actions`, the same source a real check comes from.
+- **A bypass for the admin role carries over to the session.** A branch only an admin may update took its push.
+- **Two things held.** A rule that takes pull requests only refused the session’s push. And the call that creates a ruleset was refused by Claude’s proxy before it reached GitHub, so that one is Anthropic’s rule, and its docs don’t promise it.
+
+What isn’t known yet: whether a passing job in the change wins over a failing check of the same name from `main`’s own workflow, which other calls the proxy refuses, and whether Cloudflare’s build command can read the token. The record has the test for each.
 
 What follows for the design:
 
@@ -602,13 +607,14 @@ What follows for the design:
 2. **Protected places, in full.** `astro.config.mjs`, `package.json`, the lockfile, `.github/`, `plugins/`, `behaviours/`, the site’s own blocks and layout, `tokens.json` and a form’s destination. A new dependency is named. `content/` stays open.
 3. **Install scripts are off in the starter**, once Linux is confirmed.
 4. **The person is told what private costs.** On a free account a private repository has no Merge gate at all, only the host’s build. The setup prompt asks “private or public” today without saying so.
-5. **How Merge becomes a real yes is open**, and waits for the merge test. The record lists four ways and what each costs. What holds today without any of them is the line between content and code: content can’t run code at build, in CI or in the browser, so a tricked agent that writes only content can’t get past it.
+5. **On GitHub, Merge is a promise the agent keeps and not a boundary.** No rule there can tell the owner’s yes from the session’s, because the session is the owner. The pull-requests-only rule is still worth having: it stops a push straight to `main`, so every change has a pull request, a preview and a statement before anyone can merge it. The required check stops an honest mistake and proves nothing against an agent that means to get past it.
+6. **A yes the session can’t give has to sit where its access doesn’t reach**, and that is Cloudflare. How far to go is Mike’s to decide, and step 14 waits for it. The record lists four ways with what each costs, and recommends the rule and the plain statement for everyone, with “a version goes live by a click in Cloudflare” as a setting for whoever wants a hard stop. What holds today without any of them is the line between content and code: content can’t run code at build, in CI or in the browser. An agent that can merge isn’t held to content, which is why this matters.
 
 **Setting it up:** the starter ships CODEOWNERS, the CI workflow, the PR template and a pre-commit hook as files, so every new site has them from its first commit. Branch protection is a hub setting, not a file, so it comes in two layers (decided 2026-12-23).
 
 **Layer 1, the build gate. On from the first deploy, with nothing to set up.** The host’s build runs the same checks as `check`: Markdoc validation, and the built-HTML check from `astro:build:done`. A change that breaks the rules fails the deploy, and the live site stays on the last good version, even on a repo with no protection at all. It does not stop a push straight to `main`, a merge before the person has seen the preview, or a change that loosens a rule in the same commit. Layer 2 does.
 
-**Layer 2, the ruleset. The person turns it on, and nothing automated can.** GitHub applies no settings from files in a repo, a template copy brings no rulesets, and a workflow’s own token can’t change repo settings. Claude on the web can’t either: its GitHub app has Administration as read only (checked 2026-12-23 against the permissions table in Anthropic’s GitHub Actions docs).
+**Layer 2, the ruleset. The person turns it on, and nothing automated can.** GitHub applies no settings from files in a repo, a template copy brings no rulesets, and a workflow’s own token can’t change repo settings. Claude on the web can’t either: its GitHub app has Administration as read only (checked 2026-12-23 against the permissions table in Anthropic’s GitHub Actions docs), and in the merge test the call that creates a ruleset was refused by Claude’s proxy.
 
 1. The starter ships the ruleset as JSON, `.github/rulesets/protect-main.json`: pull requests only with 0 required approvals (so a person working alone can merge), the `check` job required, no force push, no deletion.
 2. The `onboard` skill asks for it in the first session and offers whichever path the person has, then waits until it is done:
@@ -617,7 +623,13 @@ What follows for the design:
    - **By hand.** Settings → Rules → Rulesets → New ruleset → Import a ruleset → pick the file → Create (the steps in GitHub’s docs).
 3. Until it is on, `check` in CI warns “main isn’t protected” with the link to the repo’s Rules page, and the placeholder page lists it as a step. It is a warning and not a failure, so a new site still deploys. Seen in testing (2026-12-22): without protection, a pull request with a failed build was merged.
 
-**What to claim.** The docs say that Claude on the web can’t change repo rules, so the agent that edits content can’t remove its own guardrails. The claim stops there, and until the merge test is run it does not include “only a person can merge”. Claude in Chrome and Claude Code with `gh` act as the person, so they can turn a ruleset off as easily as on.
+**What to claim** (rewritten 2026-12-23 after the merge test). Three things, and no more:
+
+- An agent in a Claude Code session on the web can’t push straight to a branch that takes pull requests only. Measured on a test branch.
+- It couldn’t change the repository’s rules when tried. That refusal is Anthropic’s proxy, so say “when tested” and not “can’t”.
+- Claude is told to leave Merge to the person, and it does. GitHub can’t force that for a person working alone, since the session acts as them. Never write “only a person can merge”, “your Merge is the only way to live” or “the check can’t be bypassed”.
+
+Claude in Chrome and Claude Code with `gh` act as the person too, so they can turn a ruleset off as easily as on.
 
 Still to check when building: the Import button on a brand-new free account (the API call is confirmed, the button is from GitHub’s docs). Private repos are measured (2026-12-23): on a free account GitHub refuses both rulesets and branch protection, so the skill has to say so.
 
@@ -822,6 +834,8 @@ I'll choose "Only select repositories" and pick the new site's repository. Then 
 Why Claude guides instead of a plain Deploy button: Cloudflare’s flow ends on the build log with no obvious way back, and Claude knows when the build finishes, what the repo is called and what comes next. The plain **Deploy to Cloudflare** button stays on the page for people who’d rather do it by hand.
 
 Links pre-fill but never start a session; the person presses Enter. The setup prompt opens regular Claude chat (`claude.ai/new?q=…`, which Anthropic doesn’t document), because that is where Claude in Chrome works. The build link on the placeholder page opens Claude Code on the web, where the repo is cloned and work can be pushed. It is the fallback now, and the next step for someone who used the plain Deploy button.
+
+What the Claude Code link can carry (Anthropic’s docs, “Pre-fill sessions”, read 2026-12-23): `prompt` (or `q`), `prompt_url` for a long prompt fetched from an address that allows it, `repositories` (or `repo`) and `environment`. So a link can open Claude Code on the person’s own site with a prompt ready, and they press send. Who can use it: Claude Code on the web comes with the paid plans, and so does Claude in Chrome. The free plan has neither. Its GitHub connector reads a repository and can’t change one. Mike asked on 2026-12-23 whether the main button should open Claude Code. Not decided, and listed under “Waiting on Mike” in the handoff.
 
 **The placeholder page** (the starter’s first page, revised 2026-12-23). It no longer asks the person to finish a sentence in an empty box. It shows a few example kinds of site as buttons, each opening Claude with the sentence already finished (“My site is for: a local business…”), and one for “something else”. The same list is what the agent offers in chat, from one file in the starter, so the two can’t drift. It also has the GitHub access link for someone who needs it, a line for an agent that already has the repository (“follow the build-site instructions”), and the same look as carapace-cms.com. Other apps get “copy the prompt” (ChatGPT’s `?q=` and Cursor’s `cursor.com/link/prompt?text=` pre-fill a prompt but not a repo; no link format was found for Codex cloud).
 

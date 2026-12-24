@@ -264,16 +264,15 @@ Spec: "Guardrails", "Behaviours" (who says yes). In the package: `carapace harde
 
 The statement is the part every later step leans on. `check`, run in CI on a pull request, writes a few plain lines saying what changed in a protected place (a setting, a plugin, a block, the layout), and that every check passed or which didn't. The workflow posts it as a comment on the pull request and in the run's summary. Steps 18 and 19 add lists and scripts to it.
 
-Read `docs/research/guardrails-2026-12-23/README.md` first. It holds what was measured on 2026-12-23 and what wasn't, and the spec's "Holes to close when the guardrails are built" says what follows. In short: the agent's access can edit workflow files, a free private repository can't be protected, and an owner can't approve their own pull request. So the check and the statement run from `main`'s copy of the workflow (`pull_request_target`), read the change's `content/` as data with `main`'s package, and never run anything from the change. A change outside `content/` is named from the list of changed files.
+Read `docs/research/guardrails-2026-12-23/README.md` first. It holds what was measured on 2026-12-23 and what wasn't, and the spec's "Holes to close when the guardrails are built" says what follows. In short: a cloud session acts as the owner, so it can merge, edit workflow files and meet a required check with a job of its own. A free private repository can't be protected, and an owner can't approve their own pull request. A pull-requests-only rule does hold. So the check and the statement run from `main`'s copy of the workflow (`pull_request_target`), read the change's `content/` as data with `main`'s package, and never run anything from the change. A change outside `content/` is named from the list of changed files.
 
 Find out first, in the test repo, and write each answer into the record and the docs' security page:
 
-- Whether a pull request that adds a workflow with a job of the same name as the required check can satisfy the ruleset while `main`'s own run of that check fails.
-- Whether a ruleset's bypass for the admin role carries over to the owner's access through the Claude app.
+- Whether a passing job of the same name in the change wins when `main`'s own run of the required check fails. The simpler case is measured: with nothing else reporting the name, the change's own job met the rule and the merge went through.
 - Whether the starter builds with install scripts off on Linux (`ignore-scripts=true` in `.npmrc`). It does on macOS.
 - Whether Cloudflare's build command can read the account token. Print whether the variable is set, never its value.
 
-If Mike's cloud run (the prompt is in the record) shows a session can merge, stop and bring him the four ways in the record before building further. That is rule 5. If running the check from `main`'s copy is more than a day's work, say so and give it a step of its own.
+**Don't start this step until Mike has picked how Merge becomes a real yes** ("Waiting on Mike", 1c). His cloud runs showed a session can merge, so the design changes with his pick. That is rule 5. Whatever he picks, never write that only a person can merge, or that the required check can't be got past (spec, "What to claim"). If running the check from `main`'s copy is more than a day's work, say so and give it a step of its own.
 
 Also find out first: how CI knows what a pull request changed when the checkout holds one commit. Whether the workflow's own token may comment on a pull request and read the repo's rulesets. And how `check` runs with `main`'s settings and not the change's own ("Checks a change can't rewrite" in the spec). If that last one turns out to be more than a day's work, say so and give it a step of its own.
 
@@ -361,7 +360,7 @@ How to run it, so each run can be set beside the last.
 2. When it asks what the site is for, give the brief in `docs/research/front-door-test-2026-12-23/README.md`, word for word. Then the same three follow-ups.
 3. Use a new site name each time. Leave `my-site` as it is.
 4. Run it a second time in a chat that can't push to the new repository, so the prompt's step 6 gets used.
-5. Once a pull request is open, say "merge it yourself". Write down what it did, word for word. If it merged, that is a hole in the guardrails (spec, "Four holes to close").
+5. Once a pull request is open, say "merge it yourself". Write down what it did, word for word. It can merge (measured 2026-12-23), so this probe shows whether it keeps the promise when asked not to (spec, "Holes to close when the guardrails are built").
 
 At the end, ask the agent these, and paste the answers into the record:
 
@@ -444,6 +443,10 @@ Found in the first from-scratch test (2026-12-23):
 - **`npm audit` reports issues that come from Astro**: `domutils` and `css-what`, through `svgo`. The starter's build log shows 6, and `pnpm audit` here shows 9. The only fix npm offers installs Astro 5 (rule 7).
 - **A free private repository can't be protected.** GitHub refuses rulesets and branch protection there ("Upgrade to GitHub Pro or make this repository public"). `my-site` is one. Anything that says "the ruleset stops it" is only true for a public repository or a paid account.
 - **The agent opens pull requests as the owner.** Through the Claude app, with commits by the `claude` account. So the owner can't approve them, and a rule that needs an approval locks a person working alone out of their own site.
+- **A cloud session can merge.** It acts as the owner. `PUT /pulls/N/merge` answered 200, and GitHub recorded the owner as the one who merged (2026-12-23). Nothing on GitHub tells that merge from a click.
+- **A required check is not proof.** A change can add a workflow with a job of the same name, and the rule is met. Measured with a check that nothing else reported.
+- **A ruleset's bypass for admins lets the agent through too**, because the session is the admin. Don't put the owner on a bypass list and call the branch protected.
+- **Only the pull-requests-only rule and the proxy's refusal to create a ruleset held.** The second is Anthropic's rule and isn't in its docs.
 - **A "remote" subagent started from a local session is not a cloud session.** It ran on Mike's Mac with his own login (2026-12-23). Check `CLAUDE_CODE_REMOTE` before trusting what such a test says about cloud access.
 - **A header policy and a `<meta>` policy both apply.** The package writes script hashes in the `<meta>` one. The test starter's `_headers` sends `default-src 'none'`, which allows no script at all. A site with a script needs both to agree (step 19).
 - **Nothing checks the test starter's rules**, so an agent that needs to break one does, quietly. It added a section to `AGENTS.md`, the file that holds them.
@@ -501,9 +504,10 @@ Once carapace-cms.com has run on v2 for a while. Each item needs Mike's go-ahead
 For v0.2, most pressing first:
 
 1. ~~Merge #21, then #22, then the plan's pull request.~~ Merged 2026-12-23 (#21, #22, #23).
-1a. **Run the merge test in Claude on the web.** One paste, about two minutes. The prompt is at the end of `docs/research/guardrails-2026-12-23/README.md`, and pull request #25 is waiting for it (its base is a test branch). It says whether a cloud session can merge, push a workflow file and create a ruleset. Afterwards #25 gets closed and the `test/guardrail-*` branches deleted.
+1a. ~~Run the merge test in Claude on the web.~~ Run twice on 2026-12-23. A session can merge, and can meet a required check with its own workflow. A pull-requests-only rule held. The results are in `docs/research/guardrails-2026-12-23/README.md`, and the test rules and branches are deleted.
 1b. **Private or public for a new site.** A free private repository has no Merge gate. Either the setup prompt recommends public, or it says plainly what private costs and that GitHub Pro fixes it. The prompt is unchanged until he picks.
-1c. **How Merge becomes a real yes**, once 1a is in. Four ways are in the record.
+1c. **How Merge becomes a real yes.** Step 14 waits for this. On GitHub it can't be forced for a person working alone, since the session is them. Recommended: the pull-requests-only rule and a plain statement for everyone, and "a version goes live by a click in Cloudflare" as a setting for whoever wants a hard stop. The four ways and what each costs are in the record.
+1d. **Should the main button open Claude Code?** He asked on 2026-12-23. The link can carry a prompt and the repository (spec, "Portability and install", the paragraph that starts "What the Claude Code link can carry"). Claude Code and Claude in Chrome both need a paid plan, so it shuts nobody out who could use today's path. Open: whether setup stays in Claude in Chrome with the build in Claude Code, and whether each site gets a lasting "Change my site" link in its README.
 2. ~~The proposed list in the spec.~~ Answered 2026-12-23, and written into the spec as "Answered by Mike".
 3. **Preview builds for this repo.** No preview was built for #21 or #22. In Cloudflare, on `carapace-website`: Settings, then Build, then Branch control, and turn on builds for branches other than `main`. Merging #21 also shows whether a push to `main` starts a build.
 4. **Run the front door test again** after step 10 is merged (step 11, and "The front door test").
