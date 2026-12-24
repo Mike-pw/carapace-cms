@@ -137,6 +137,8 @@ Astro is the engine; Carapace is the core on top. Everything else plugs into Car
 
 The **starter template** (the `starter/` folder of this repo from step 13, with a Deploy to Cloudflare button that points at the folder; until then the test repo `carapace-starter`; `npm create carapace` copies the same folder from a terminal, see “Two front doors”) is the thinnest site that works: a few config files, a placeholder page, the agent and host files and a stylesheet of the owner’s own. The blocks, the checks, the default layout and the block styles live in versioned packages, not the template, so `npm update` brings new checks and fixes to every site.
 
+The default layout's footer ends with a small “Built with Carapace” link. It is on by default and one field in `site.json` turns it off (`"credit": false`). It is never required and never a paid extra (Mike, 2026-12-24: “optional, we don't need to break our rules”). The pricing page says no feature gates, and this would be one. Just PLAY, a kids' site that promises no links to other websites, is the case for turning it off.
+
 ## Content and rendering
 
 **Content model**
