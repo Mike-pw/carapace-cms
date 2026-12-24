@@ -8,7 +8,9 @@ This is a spike. It is not part of the package and nothing in the plan depends o
 
 ## What it tries
 
-1. **The setup flow, both ways.** `create-app.mjs` makes an app by GitHub's app manifest flow, as v1 did. Without a flag the app is private, the per-owner kind. With `--shared` it is public, the kind anyone could install. Either way it is two clicks: **Create GitHub App**, then **Install** on one repository.
+1. **The setup flow, both ways.** `create-app.mjs` makes an app by GitHub's app manifest flow, as v1 did.
+   - **Per-owner** (no flag, a private app). The owner does both clicks: **Create GitHub App**, then **Install** on one repository. And the app then needs somewhere of theirs to run.
+   - **Shared** (`--shared`, a public app). **Create** happens once, by Carapace, and is not part of anyone's install. An owner's whole setup is the **Install** click on an app that already exists. Running the script with `--shared` plays Carapace's part, and the install page it opens afterwards is what an owner would see.
 2. **The least access that works.** The app asks for `checks: write` and `pull_requests: read`, and nothing else. It can see what a pull request changes. It can't read or write the repository's code.
 3. **The rule.** `review.mjs` posts a check named `carapace-guard`. It passes a change whose files are all under the open folders, and holds any other change, naming the files. `approve.mjs` stands in for the page where the owner signs in and says yes.
 4. **Whether `main` can be tied to it.** A ruleset that requires `carapace-guard` from this app only. Test 3 in the guardrails record showed the refusal side with another app. This shows the passing side.
@@ -21,7 +23,7 @@ Node 24, no dependencies.
 node selftest.mjs                       # the token's signature and the rule, no GitHub
 node create-app.mjs --dry-run           # print the manifest
 node create-app.mjs                     # per-owner app: browser, Create, Install
-node create-app.mjs --shared            # shared app: the same two clicks
+node create-app.mjs --shared            # shared app: Create is Carapace's one-time step, Install is the owner's
 node review.mjs OWNER/REPO 12           # post the verdict on pull request 12
 node approve.mjs OWNER/REPO 12          # the owner's yes
 ```
