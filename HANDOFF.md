@@ -268,7 +268,7 @@ Read `docs/research/guardrails-2026-12-23/README.md` first. It holds what was me
 
 Find out first, in the test repo, and write each answer into the record and the docs' security page:
 
-- Whether a passing job of the same name in the change wins when `main`'s own run of the required check fails. This one decides more than it looks: if `main`'s failing check can't be out-voted, the workflow on `main` is a reviewer with the last say on what a change may touch, at no cost. If it can, say so and stop there. An app as the reviewer is in the record and is not planned. The simpler case is measured: with nothing else reporting the name, the change's own job met the rule and the merge went through.
+- Whether `main`'s failing check holds against the change. Half is measured (2026-12-23, test 4 in the record): a passing job of the same name can't out-vote a failing one. But deleting the failing workflow run removes its check, and then the fake is enough. So find out two things. That the first half holds with a real `pull_request_target` workflow on `main`. And whether a cloud session can delete a workflow run, which needs one paste from Mike. If it can't, the workflow on `main` is a reviewer with the last say on content, on plain branch protection. If it can, say so in the docs and stop there. An app as the reviewer is in the record and is not planned. The simpler case is measured: with nothing else reporting the name, the change's own job met the rule and the merge went through.
 - Whether the starter builds with install scripts off on Linux (`ignore-scripts=true` in `.npmrc`). It does on macOS.
 - Whether Cloudflare's build command can read the account token. Print whether the variable is set, never its value.
 
@@ -444,6 +444,7 @@ Found in the first from-scratch test (2026-12-23):
 - **A free private repository can't be protected.** GitHub refuses rulesets and branch protection there ("Upgrade to GitHub Pro or make this repository public"). `my-site` is one. Anything that says "the ruleset stops it" is only true for a public repository or a paid account.
 - **The agent opens pull requests as the owner.** Through the Claude app, with commits by the `claude` account. So the owner can't approve them, and a rule that needs an approval locks a person working alone out of their own site.
 - **A cloud session can merge.** It acts as the owner. `PUT /pulls/N/merge` answered 200, and GitHub recorded the owner as the one who merged (2026-12-23). Nothing on GitHub tells that merge from a click.
+- **A failing check can't be out-voted by a passing one of the same name, but it can be deleted.** Whoever can delete a workflow run removes the check with it (2026-12-23).
 - **A required check from any source is not proof.** A change can add a workflow with a job of the same name, and the rule is met. A check tied to one app is different: the same job from GitHub Actions was refused (2026-12-23).
 - **In zsh, `$SHA:refs/heads/x` loses its first two characters after the name.** `:r` is a modifier. Write `"${SHA}:refs/heads/x"`.
 - **A required check is enforced when a branch is created too.** Set `do_not_enforce_on_create` in a test ruleset, or the branch can't be made.

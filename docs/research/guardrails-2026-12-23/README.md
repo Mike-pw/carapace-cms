@@ -33,6 +33,8 @@ Everything below is marked measured, read in docs, or not known.
 | 19 | **A branch that only an app may update refuses the owner.** `GH013`, "Cannot update this protected ref." The owner is an admin and is not on the bypass list | Test 3, an `update` rule whose bypass list holds one app |
 | 20 | A ruleset on a personal account's repository takes an app as a bypass actor, if the app is installed on that repository. One that isn't answers `422`, "Actor Cloudflare Workers and Pages integration must be part of the ruleset source or owner organization" | Test 3. The Claude app (installed here) was accepted, `201` |
 | 21 | A required check is also enforced when a branch is created, unless the rule says otherwise | Test 3. Creating a branch at `main`'s commit was refused until `do_not_enforce_on_create` was set |
+| 22 | **A passing check can't out-vote a failing one of the same name.** With both on one commit the rule says "is failing", whichever finished last | Test 4 |
+| 23 | **Deleting the failing workflow run removes its check, and the fake then meets the rule.** `DELETE /actions/runs/{id}` answered `204` for the owner | Test 4. Not tried from a cloud session |
 
 ## What the docs say
 
@@ -69,7 +71,8 @@ From GitHub's docs, not tested here: a pull request's checks run from the workfl
 
 | Question | What answers it |
 | --- | --- |
-| When `main`'s own workflow reports a required check as failed, does a passing job of the same name in the change win? | A test repository, in step 14. It needs a `pull_request_target` workflow on the default branch. Finding 17 covers the simpler case, where nothing else reports the name |
+| Can a cloud session delete a workflow run? If it can, it can remove a failing check and let a fake through (finding 23) | One cloud run: `gh api -X DELETE repos/OWNER/REPO/actions/runs/ID` on a throwaway run |
+| Does finding 22 hold when the failing check comes from a `pull_request_target` workflow on `main`? | A test repository, in step 14. Test 4 used two workflows on one pushed commit |
 | Which other GitHub calls does Claude's proxy refuse? | Only ruleset creation was tried. Don't build on the rest |
 | Can a session post a commit status, or approve a waiting deployment? | Not tried. The Claude app's `statuses` permission is read only |
 | Can Cloudflare's build command read the account token? | A build on a branch that prints whether the variable is set, never its value. Branch builds are off for this repository today |
@@ -148,6 +151,20 @@ The Claude app stood in for "an app that isn't GitHub Actions and isn't the owne
 
 Not tried: a merge call into the app-only branch. Run 2 showed that merge calls go through the same rules (step 6a), so it should be refused the same way.
 
+## Test 4, a failing check against a passing fake of the same name
+
+Run locally on 2026-12-23 with Mike's `gh` sign-in. One rule requiring `owner-said-yes` from any source, on two branches. Two commits, each with two workflows whose one job is named `owner-said-yes`: a "reviewer" that fails and a "fake" that passes. In commit A the failing job finishes last, in commit B the passing one does.
+
+| Tried | Result |
+| --- | --- |
+| Push commit A (fail finishes last) | Refused. `GH013`, "Required status check "owner-said-yes" is failing." |
+| Push commit B (pass finishes last) | Refused, with the same message |
+| Delete the failing workflow run on commit A (`DELETE /actions/runs/51484402199`, `204`), then push A again | **Accepted.** `870e5c1..b733611`. Only the fake's passing check was left |
+
+So a passing fake can't out-vote a failing check of the same name, in either order. But whoever can delete a workflow run can remove the failing check, and then the fake is enough. The owner can. Whether a cloud session can is not tested: the Claude app holds `actions: write`, and the proxy's list of refusals isn't known.
+
+This stood in for the real case, where the failing check comes from `main`'s own `pull_request_target` workflow and the fake from the change's workflow. Both land as check runs on the same commit, so it should behave the same. That exact case still needs a workflow on a default branch, in step 14's test repository. Afterwards the ruleset and four `test/guardrail4-*` branches were deleted.
+
 ## What v1 already built
 
 Read on 2026-12-23 from `carapace-spec.md` and the code on the `v1.x` branch, and from `setup/` in the `carapace` repository. Nothing there was changed.
@@ -207,7 +224,7 @@ So what made v1's install heavy is not what an approver needs. It needs one Depl
 - **Way 5 keeps everything the owner's own** and costs them a Deploy form, two clicks and a Worker. It holds only while Claude can't change that Worker. v1 proved the manifest flow, the app as sign-in and the key on a Worker.
 - **The other clean shape is an agent that isn't the owner**, as in Mike's `factory` and `website` projects, where the agent runs inside a workflow with an app's identity. Then GitHub's own rules can tell the two apart. It is a different front door from Claude Code on the web, where the agent is the owner by design.
 - Either add-on also gives the statement a home: a page that names what a change touches, from the list of changed files, as code the change doesn't control.
-- **The app as the reviewer, not the one who pushes** (Mike, 2026-12-23: Claude pushes as you, "but the reviewer gets the last say"). This is the lightest form of ways 5 and 6. The reviewer reads the list of changed files, passes a change that only touches `content/`, and refuses one that touches a protected place. It needs no sign-in page and no click per change, and finding 18 says its check can't be faked. Two things decide its cost. Where it runs: a reviewer that is a workflow on `main` costs nothing and is what step 14 already builds, but its check comes from GitHub Actions, the same source as a fake, so it holds only if a failing check from `main` beats a passing one of the same name from the change (step 14's first "find out first"). If it doesn't, the reviewer has to be an app with its key out of reach, which is a service. And who it lets through: it can refuse code for everyone, but letting the person through where the agent is refused needs a signal only a person can give, and the only one measured on GitHub is editing the rule itself.
+- **The app as the reviewer, not the one who pushes** (Mike, 2026-12-23: Claude pushes as you, "but the reviewer gets the last say"). This is the lightest form of ways 5 and 6. The reviewer reads the list of changed files, passes a change that only touches `content/`, and refuses one that touches a protected place. It needs no sign-in page and no click per change, and finding 18 says its check can't be faked. Two things decide its cost. Where it runs: a reviewer that is a workflow on `main` costs nothing and is what step 14 already builds, and test 4 says a passing fake can't out-vote its failing check (finding 22). The gap is finding 23: the failing run can be deleted by someone with the right to, and then the fake is enough. If a cloud session can't delete a run, the workflow on `main` is a reviewer with the last say, on plain branch protection. If it can, only an app with its key out of reach closes that, which is a service. And who it lets through: it can refuse code for everyone, but letting the person through where the agent is refused needs a signal only a person can give, and the only one measured on GitHub is editing the rule itself.
 - **Way 7 is the only one that needs nothing extra and works on a free private repository.** It moves the line from "who merged" to "what the agent can reach". Its cost is in setup and previews, which is where v1 was heaviest, and it is a change to the shape of a site, so it is Mike's to weigh and not a detail of step 14.
 - **Whatever is chosen protects `main`, not the live site, against a Claude that can deploy Workers in the owner's Cloudflare.** Such a connector can put a different Worker live without touching GitHub. No rule on GitHub answers that.
 - **"Public, or a paid GitHub plan" is a fine line to draw** (Mike, 2026-12-23): "people who care about breaking prod are likely on pro GH anyway". So ways 1, 5 and 6 needing one of the two is accepted, and the setup says so plainly.
