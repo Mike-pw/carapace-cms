@@ -1,0 +1,27 @@
+---
+// The box on a new site that opens Claude with the first message already written.
+// It shows while content/site.json has "setup": true.
+import ideas from './ideas.json';
+import { getRepoSlug } from '../lib/repo';
+import './setup.css';
+
+const repo = getRepoSlug();
+const prompt = 'Build my website. Follow the build-site skill in this repo. My site is for: ';
+// One address per idea in ideas.json, with the sentence already finished.
+// encodeURIComponent, not URLSearchParams: spaces as %20 rather than +.
+const claudeUrl = (what: string) =>
+  `https://claude.ai/code?prompt=${encodeURIComponent(prompt + what)}` + (repo ? `&repositories=${repo}` : '');
+---
+<section class="setup" aria-labelledby="setup-heading">
+  <h2 id="setup-heading">Next: build your site with Claude</h2>
+  <p class="setup-small">Already working with an AI agent that has this repository? Tell it to follow the build-site instructions.</p>
+  <p>Pick what your site is for. Claude opens with a message already written{repo ? <> and your site selected</> : <>. Choose this site's repository from the list</>}. Press Enter, answer its questions, and it builds your pages and shows you a preview.</p>
+  <ul class="setup-ideas">
+    {ideas.map((idea) => (
+      <li><a class={idea.for ? 'button' : 'button setup-quiet'} href={claudeUrl(idea.for)}>{idea.label}</a></li>
+    ))}
+  </ul>
+  <p class="setup-small">With “Something else”, finish the sentence yourself before you press Enter.</p>
+  <p class="setup-small"><strong>Only if Claude says it can't save changes:</strong> open <a href="https://github.com/apps/claude/installations/new">Claude's page on GitHub</a>, choose “Only select repositories”, and pick {repo ? <code>{repo}</code> : <>this site's repository</>}. That app is made by Anthropic, the company that makes Claude. It isn't part of Carapace.</p>
+  <p class="setup-small">Using another AI tool? Open this site's repository in it and say: “{prompt}…”</p>
+</section>

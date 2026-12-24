@@ -1,0 +1,12 @@
+---
+// The page a visitor gets for an address that isn't there. It is the one page not in content/,
+// because the host looks for it at /404.html.
+import Site from '../layouts/Site.astro';
+import 'virtual:carapace/styles';
+
+const page = { id: '404', data: { title: 'Page not found', description: "This page doesn't exist.", noindex: true } };
+---
+<Site page={page}>
+  <h1>Page not found</h1>
+  <p>That page doesn't exist. <a href="/">Go to the home page</a>.</p>
+</Site>

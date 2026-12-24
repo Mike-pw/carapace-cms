@@ -41,3 +41,32 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm test:install
+
+  starter:
+    name: The starter builds, on the published package and on this repo's
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      # What Cloudflare does for someone who clicks Deploy: npm, and the package from the registry.
+      - name: The starter as it is deployed
+        working-directory: starter
+        run: |
+          npm ci --no-audit --no-fund
+          npm run build
+          npx carapace check
+      # The same again on this repo's package, so the next release can't break the starter unseen.
+      - run: pnpm install --frozen-lockfile
+      - name: Pack this repo's package
+        run: pnpm --filter @carapace-cms/astro pack --pack-destination "$RUNNER_TEMP/pack"
+      - name: The starter on this repo's package
+        working-directory: starter
+        run: |
+          npm install --no-save --no-audit --no-fund "$RUNNER_TEMP"/pack/*.tgz
+          npm run build
+          npx carapace check
+

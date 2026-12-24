@@ -1,0 +1,67 @@
+# Something interactive
+
+For a quiz, a calculator, a filter, a game, or an effect on every page. This is a stopgap until Carapace ships behaviours, and it follows the same rules they will have, so the site moves over cleanly.
+
+Tell the person first: this adds code that runs in their visitors' browsers.
+
+## The rules
+
+1. **The page works without the script.** Build the widget's HTML in a component, `src/behaviours/<Name>.astro`, so it is on the page before any script runs. The script adds to it.
+2. **The script is a plain `<script>` in that component, with no attributes.** Astro bundles it, and the build writes its hash into the page's security policy, so it runs and nothing else does. Longer code goes in `.ts` files in `src/behaviours/` that the script imports. No `is:inline`, no script file in `public/`, no script in a page, ever. Each of those fails the build.
+3. **Every word a visitor sees is in `content/`.** The page passes wording to the tag, or the component reads a `.json` file in `content/`. A script holds no sentences. For "1 guest, 2 guests", pass both forms from content.
+4. **A list of things** (recipes, events, products) is one `.json` file in `content/`. The component renders every entry as HTML at build.
+5. **No calls to other sites.** No `fetch`, no script or font from another address.
+6. **Browser storage** (`localStorage`) only for the visitor's own choices, such as a score or a setting. Some browsers block it, so catch the error and carry on without it. Say so in the pull request.
+7. **Styles go in `src/styles/custom.css`**, and every class starts with the widget's name (`quiz-option`, not `option`), so two widgets can't restyle each other. No `<style>` in a component and no `style=` attributes: both fail the build. A script may set a style on an element.
+8. **Keep it small.** Past 25 KB of script on one page, compressed, stop and ask.
+
+## The files you may change for this
+
+| File | Change |
+| --- | --- |
+| `src/behaviours/<Name>.astro` | New. The widget's HTML and its `<script>`. |
+| `src/behaviours/*.ts` | New. Code the script imports. |
+| `astro.config.mjs` | The widget's tag, as a block in `plugins`. See below. Nothing else in that file. |
+
+A page can use a tag only when Carapace knows it. Add the widget as a block, in `astro.config.mjs`:
+
+```js
+const widgets = {
+  name: 'widgets',
+  components: {
+    quiz: {
+      description: 'A short quiz with a score.',
+      useWhen: 'A page asks the visitor a few questions.',
+      attributes: {
+        questions: { type: 'string', description: 'The .json file with the questions, next to the page.', required: true },
+      },
+      children: 'none',
+      example: '{% quiz questions="./quiz.json" /%}',
+      markdown: () => 'A quiz. It needs a browser.',
+      behaviour: null,
+      component: './src/behaviours/Quiz.astro',
+    },
+  },
+};
+
+// then, in the list of integrations:
+carapace({ layout: './src/layouts/Site.astro', plugins: [widgets] })
+```
+
+`children` is `'none'` for a tag that closes itself, or `'flow'` for one that holds Markdown. An attribute's `type` is `string`, `number`, `boolean` or `url`. The `example` has to pass the check as a page of its own, so make it real. From then on `npm run check` checks the tag like any other block: a wrong attribute is an error with a fix.
+
+An effect on every page (snow, a scroll effect) is the one case that needs `src/layouts/Site.astro`: add its component after `<slot />` and nothing else.
+
+Leave `public/_headers` alone. The policy for scripts is in each page, written by the build.
+
+## Bigger than a widget
+
+A game with levels, a tool with several screens, or anything that wants sound, offline use, installing as an app or a background worker is more than a widget. Stop and tell the person what it needs before you build it.
+
+## Try it in a browser
+
+`npm run check` first. It does not run your script, so a pass says nothing about whether the widget works. Then `npm run build` and serve the built site with `npx wrangler dev`, which sends the headers in `public/_headers`. Open every page that has a widget and use it, at a computer's width and a phone's, with the phone upright and on its side. Every button must be easy to tap, and the console must stay empty. If you can't open a browser, say so plainly, and say the widget is untested.
+
+## Done when
+
+`npm run check` passes, each widget shows its content with scripts turned off, you have used each widget in a browser with an empty console or said that you couldn't, `SITE.md` lists each widget with its tag and the page it is on, and the pull request says in its first line that it adds code that runs in visitors' browsers.

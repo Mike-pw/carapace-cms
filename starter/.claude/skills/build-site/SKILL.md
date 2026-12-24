@@ -11,11 +11,13 @@ The person is probably not a developer. Keep every message short and plain.
 
 Before anything else, run `git push --dry-run origin HEAD:refs/heads/access-check`. Nothing is pushed.
 
-If it is refused, stop and say only this:
+If it is refused because you aren't allowed (a 403, or "permission denied"), stop and say only this:
 
 > Before I build, GitHub needs to let me save changes to your site. Open https://github.com/apps/claude/installations/new, choose "Only select repositories", pick this site's repository, and tell me when it's done.
 
-Then run the check again. Do not build until it passes.
+Then run the check again. Do not build until it passes. If it fails another way, such as no `origin` to push to, tell the person what it printed and ask before you go on.
+
+Then make a new branch for your work, named in lowercase letters and dashes, such as `build-site`. No `/` in the name.
 
 ## 2. Find out what the site is for
 
@@ -35,18 +37,19 @@ Do not ask about tone when their words already show it. Do not ask about anythin
 ## 4. Build
 
 1. Set `name`, `nav` and, if they want one, `footer` in `content/site.json`.
-2. Rewrite `content/index.mdoc` as the real home page.
+2. Read `docs/blocks.md`. Then rewrite `content/index.mdoc` as the real home page.
 3. Add one `.mdoc` file per extra page in `content/`, each with `title` and `description`.
-4. For colours, change the values in `src/styles/site.css`, in light and dark mode, keeping 4.5:1 contrast for body text. Any other styling goes in `src/styles/custom.css`.
+4. For colours and fonts, change the values in `src/styles/custom.css`, in its light block and its dark block, keeping 4.5:1 contrast for body text. Any other styling goes in that file too.
 5. If they asked for something interactive, follow `docs/agents/interactive.md`.
 6. Set `"setup": false` in `content/site.json`. That removes the "Next: build your site" box.
-7. Write what the next agent needs to know about this site in `SITE.md`, in a few lines.
+7. Run `npm run check` as you go, after each page or two. It names what is wrong with the file, the line and the fix.
+8. Write what the next agent needs to know about this site in `SITE.md`, in a few lines.
 
 Follow every rule in `AGENTS.md`. Facts come only from the person. Anything missing becomes an open question, not placeholder text.
 
-## 5. Check the build
+## 5. Check
 
-Run `npm run build`. Fix anything that fails and run it again.
+Run `npm run check`. It checks the pages, builds the site and checks what was built. Fix anything it names and run it again.
 
 ## 6. Hand over
 
@@ -58,4 +61,4 @@ Follow "Before you say you're done" in `AGENTS.md`. Then tell them:
 
 ## Done when
 
-`npm run build` passes, `setup` is `false`, the pull request is open, and the person has the preview address and knows their next click.
+`npm run check` passes, `setup` is `false`, the pull request is open, and the person has the preview address and knows their next click.
