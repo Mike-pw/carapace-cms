@@ -478,6 +478,19 @@ Done when: that fixture works in Chrome with the real header and the `<meta>` po
 
 After step 19 is merged, Mike runs the brief again, and the agent writes the record. If the build time hasn't come down by about a third from the first test, stop and tell Mike before step 20 (rule 5).
 
+**Step 19b. Analytics, off by default. (Built 2026-12-24, in #54, ahead of its place because Mike asked for it now)**
+Spec: "Analytics, off by default". Cloudflare can add its Web Analytics script to every page at the edge. The page's policy blocks that script, which Mike called "kind of a good thing". So analytics is a setting, `carapace({ analytics: { cloudflare: '<token>' } })`, off unless set, and nothing else gets an analytics script onto a page.
+
+As built: `components/Analytics.astro` holds a small loader, and `routes/Page.astro` adds it to every page in `content/` when the setting is on and the command is `build`. The token must be 32 characters of 0 to 9 and a to f, or the config fails with where to find it. It goes out as `0.1.2`, under the exception in "Releases": it adds a setting, takes nothing away and brings no new check.
+
+Found out first, in Chrome on a built site with a made-up token: the loader runs under the page's policy, the beacon loads, reads the token and posts to `cloudflareinsights.com/cdn-cgi/rum`. No cookie, nothing kept in the browser. Today's policy has no `connect-src`, so nothing else needed allowing.
+
+Still to do:
+1. **A real token on carapace-cms.com**, then a look at a deployed page for a report Cloudflare accepts and a clean console. Needs Mike's token (Waiting on Mike, 5f).
+2. **The starter.** After `0.1.2` is published, move `starter/` to it and add the one line to its docs, the way #53 did for `0.1.1`. Before that the setting would be ignored without a word.
+3. **`check` can't see Cloudflare's automatic setup**, since it is added at the edge. The docs say to pick the JS snippet.
+4. **Later steps:** the statement names the provider and host (step 14). The browser check allows that one host (step 20). When `connect-src 'none'` arrives with behaviours (step 19), this host is allowed when the setting is on.
+
 **Step 20. Custom behaviours and the browser check.**
 Spec: "Behaviours", the rules for a custom one, "Hard checks, not a second opinion", "Error boundaries" and "Who says yes". The `behaviours/` folder in a site, the lint rules, the budget, and the run in a real browser, which is the guard: it fails on a request to another host, on sending the visitor somewhere they didn't click, on any console or uncaught error, on a breach of the policy, on sideways overflow at phone width, and when the page with scripts off is missing its content. It also fills in and sends each form on the fixture, against a stand-in receiver. Every failure has a fix line. The fixture is the first test's game, plus one site behaviour.
 
@@ -745,6 +758,7 @@ For v0.2, most pressing first:
 5c. **The `carapace-website` repo** (step 13b). Make it, or say the agent may. Then point the Cloudflare Worker `carapace-website` at its builds.
 5d. **Archiving `carapace-starter`** once a deploy from the folder has worked. GitHub's "create from template" link goes with it, since only a whole repository can be a template. Nothing uses that link today. If people on other hosts ask for it, the fix is to keep `carapace-starter` as a copy that a script writes from `starter/` at each release and nobody edits by hand.
 5e. **How a new site looks before its owner changes anything.** Step 11b's defaults start from our site's look without the logo, the coral and Manrope. Say so if a new site should start somewhere else. The test starter after step 10 does have the coral and Manrope, because that step asked for "the look of carapace-cms.com", and its dark mode has two colours the agent picked (the border `#2f4154` and the link `#ff9d85`). Step 13 replaces all of it with the package's defaults, so this holds only until then. Built in step 11b: the accent is the blue `#2f5bd3` (the website's own "note" colour), headings use the system font, the footer is the dark band, and there is no dark mode, because the website's stylesheet has none. Step 11c added a dark look (#47): the test starter's dark values, with a light blue `#8fb0ff` where it had coral.
+5f. **A Cloudflare Web Analytics token for carapace-cms.com.** In Cloudflare: Web Analytics, add the site with the JS snippet (not the automatic setup, which the page's policy blocks), and give the agent the 32-character token from the snippet. It is public. Then publish `0.1.2` (`docs/releasing.md`, "A small release by hand") so the starter can have the setting too.
 6. **One test repo** for step 14, where `carapace harden` can create a ruleset.
 7. ~~What receives a contact form.~~ Settled 2026-12-23: a form service, a CRM or a webhook the owner names. No receiver of Carapace's own.
 8. **Whether the starter hides the "vulnerabilities" count** from a new owner's build log (an `.npmrc` with `audit=false`). Not done, because it hides something true. Today `AGENTS.md` explains it.

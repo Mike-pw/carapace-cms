@@ -5,7 +5,8 @@
 import 'virtual:carapace/styles';
 import { getCollection, render } from 'astro:content';
 import Layout from 'virtual:carapace/layout';
-import { showDrafts } from 'virtual:carapace/settings';
+import { analytics, showDrafts } from 'virtual:carapace/settings';
+import Analytics from '../components/Analytics.astro';
 
 export async function getStaticPaths() {
   const pages = await getCollection('pages', ({ data }) => showDrafts || !data.draft);
@@ -21,4 +22,4 @@ const { Content, headings } = await render(page);
 // Blocks that load a file next to the page (media) need to know where the page is.
 Astro.locals.carapacePage = page.filePath;
 ---
-<Layout page={page} headings={headings}><Content /></Layout>
+<Layout page={page} headings={headings}><Content />{analytics && <Analytics />}</Layout>

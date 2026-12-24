@@ -437,6 +437,63 @@ test('the integration refuses a form endpoint that is not a safe address', () =>
   );
 });
 
+test('the integration refuses an analytics token that is not Cloudflare\u2019s', () => {
+  expect(() => carapace({ analytics: { cloudflare: 'UA-12345' } })).toThrow(
+    "analytics.cloudflare must be the token from Cloudflare's Web Analytics snippet: 32 characters, 0 to 9 and a to f. Got 'UA-12345' instead.",
+  );
+  expect(carapace().settings.analytics).toEqual({});
+  expect(carapace({ analytics: {} }).settings.analytics).toEqual({});
+});
+
+describe('analytics', () => {
+  const token = '0123456789abcdef0123456789abcdef';
+  const copy = path.join(import.meta.dirname, 'fixtures-tmp-analytics/site');
+  const pages = ['index.html', 'repairs/index.html', 'prices/index.html', 'about/index.html', 'contact/index.html'];
+  const built = (file: string): string => readFileSync(path.join(copy, 'dist', file), 'utf8');
+  let result: { ok: boolean; output: string };
+
+  beforeAll(async () => {
+    // A copy next to the fixtures, so the fixture itself is never changed.
+    rmSync(path.dirname(copy), { recursive: true, force: true });
+    mkdirSync(path.dirname(copy), { recursive: true });
+    cpSync(fixture('site'), copy, { recursive: true, filter: (source) => !/[\\/](dist|\.astro|node_modules)$/.test(source) });
+    const config = path.join(copy, 'astro.config.mjs');
+    writeFileSync(config, readFileSync(config, 'utf8').replace('carapace()', `carapace({ analytics: { cloudflare: '${token}' } })`));
+    result = await build(copy);
+    return () => rmSync(path.dirname(copy), { recursive: true, force: true });
+  }, 60_000);
+
+  test('off unless set: the plain site has no analytics script and names no other host in a script', () => {
+    for (const file of pages) {
+      const html = readFileSync(path.join(fixture('site'), 'dist', file), 'utf8');
+      expect(html).not.toContain('cloudflareinsights');
+      expect(html).not.toContain('<script');
+    }
+  });
+
+  test('set, every page holds one loader with the token, and the build still passes the allow-list', () => {
+    expect(result.ok, result.output).toBe(true);
+    expect(result.output).toContain('is inside the allow-list');
+    for (const file of pages) {
+      const html = built(file);
+      const scripts = html.match(/<script[^>]*>[^]*?<\/script>/g) ?? [];
+      expect(scripts).toHaveLength(1);
+      expect(scripts[0]).toContain('https://static.cloudflareinsights.com/beacon.min.js');
+      expect(scripts[0]).toContain(token);
+      // The loader is the page's own script: no tag in the built page loads from another host.
+      expect(html).not.toMatch(/<script[^>]*\ssrc=/);
+    }
+  });
+
+  test('the page\u2019s policy holds the hash of the loader, so a browser runs it', () => {
+    const html = built('index.html');
+    const body = /<script[^>]*>([^]*?)<\/script>/.exec(html)?.[1] ?? '';
+    const hash = createHash('sha256').update(body).digest('base64');
+    expect(html).toContain(`'sha256-${hash}'`);
+    expect(html).toContain("'strict-dynamic'");
+  });
+});
+
 test('a layout that adds what the allow-list refuses fails the build, naming the page', { timeout: 60_000 }, async () => {
   const output = await failure('unsafe-layout');
   expect(output).toContain('The built pages have problems, so the build failed.');

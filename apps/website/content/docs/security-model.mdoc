@@ -93,6 +93,12 @@ A hash-based policy lists a fingerprint of every script a page may run. Kept by 
 
 If something on a page isn't covered, such as a script pasted into a layout, the build fails and says where. You find out before the page is live, not from a visitor's broken page.
 
+### Analytics goes through the build too
+
+Cloudflare can add its Web Analytics script to a page by itself, after the build. On a Carapace site the browser refuses that script, because the policy has no hash for it. We think that is right. A script nobody put in the site's config shouldn't run.
+
+To count visitors, set `analytics: { cloudflare: '<token>' }` in `carapace()` in `astro.config.mjs`. The build then writes a small loader into each page, with its hash in the policy, and the loader brings in Cloudflare's script. It is off until you set it. [Hosting](/docs/hosting/#visitor-counts) has the steps.
+
 {% callout type="note" %}
 In v0.1 the policy is a `meta` tag in each page. Sending it as a real header through the host adapter, with Trusted Types and violation reports, comes later.
 {% /callout %}

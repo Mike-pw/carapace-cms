@@ -128,8 +128,21 @@ carapace({
   // The site's plugins, in the order they run. This is the only place they
   // are listed. A list can hold lists, so a preset goes in as it is.
   plugins: [reviews()],
+  // Visitor counts, off unless set. The token from Cloudflare's Web Analytics snippet.
+  analytics: { cloudflare: '0123456789abcdef0123456789abcdef' },
 });
 ```
+
+## Analytics
+
+Off unless the site sets it. With `analytics: { cloudflare: '<token>' }`, every page in `content/` loads Cloudflare Web Analytics, on the built site and never in `dev`.
+
+1. In Cloudflare, open Web Analytics and add the site. Pick the JS snippet, not the automatic setup.
+2. Copy the token from the snippet, 32 characters, into `astro.config.mjs`. The token is public. Every visitor's browser sees it.
+
+Cloudflare's automatic setup doesn't work on a Carapace site, and that is on purpose. It adds a script after the build, the page's policy has no hash for it, and the browser refuses it. The setting works because the build writes a small loader, Astro puts its hash in the policy, and the loader brings in the beacon. So an analytics script is on a page only when the site's config asked for it.
+
+A hand-written page in `src/pages/` can add `<Analytics />` from `@carapace-cms/astro/components/Analytics.astro`. It loads nothing when the setting is off.
 
 ## Plugins
 
