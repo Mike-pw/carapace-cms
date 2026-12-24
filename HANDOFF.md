@@ -288,6 +288,18 @@ Mike, 2026-12-23: "I'm fine if we make a new carapace-website that is exactly th
 
 Done when: carapace-cms.com is built from `carapace-website` and `verify-deploy` passes. `apps/website` is gone from this repo. CI is green in both repos, the `website` job included.
 
+**Step 13c. The first real site on the package: SiteSignals, timed, then a blog post. (Mike runs it)**
+Mike's own project (2026-12-24): a marketing site for SiteSignals, a small MCP server of his that runs on Workers. "I'm going to put it on Cloudflare with a domain so want to do a full test of how long it took to build and get it published with domain", and "a solid blog post about it". "No rush", so it waits for step 13 and is built once, on the package with the build check on. It needs step 13 and not step 13b. It is beside the fixed brief that step 13 already asks for, not in place of it: the brief gives a number to compare with the first test, and this gives a real site.
+
+1. Ready before the clock starts: the domain in Mike's Cloudflare account, since a nameserver change can take hours and that wait is not Carapace's. And one page of facts about SiteSignals for the agent: what it does, how to install it, the price, the repository link. The starter's rule is never to invent a fact, so anything missing stops the build.
+2. A fresh repository from the Deploy button, not the test repo `my-site`, so the run starts where a stranger would.
+3. Mike notes four times. The Deploy click to live on the free address. His first message to the agent to the first preview link. His Merge click to live. Adding the domain to live on it. He also keeps every message he sent and anything he had to do by hand.
+4. At the end he asks the agent the questions under "The front door test".
+5. The agent's part comes after: `docs/research/sitesignals-run-<date>/README.md`, with the four times, the first test's numbers beside them, what the checks caught, and what still went wrong. Each of those becomes a line in a later step or a small fix now.
+6. Then the blog post, written from that record. Every number in it is one Mike measured, the screenshots are taken from the live site, and what went wrong is said as plainly as what went right. No quote and no figure that is not in the record.
+
+Done when: the site is live on its domain, the record is merged, the post is merged, and Mike has said which findings change the plan.
+
 **Step 14. Guardrail files, `carapace harden` and the statement.**
 Spec: "Guardrails", "Behaviours" (who says yes). In the package: `carapace harden`, the `check` warning for an unprotected `main`, and the statement. In the starter: `.github/workflows/check.yml`, CODEOWNERS, `.github/rulesets/protect-main.json` and a pull request template.
 
