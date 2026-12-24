@@ -1,1 +1,8 @@
-{ "name": "Own styles", "nav": [{ "label": "Home", "href": "/" }], "credit": false }
+{
+  "name": "Own styles",
+  "nav": [
+    { "label": "Home", "href": "/" },
+    { "label": "Guides", "href": "/guides/" }
+  ],
+  "credit": false
+}

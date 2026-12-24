@@ -364,6 +364,24 @@ describe('a site with a stylesheet of its own', () => {
     expect(css.indexOf('--accent:#b00020')).toBeGreaterThan(css.indexOf('--accent:#2f5bd3'));
   });
 
+  test('the menu link of a section says "page" on the page it leads to and "true" on a page deeper in it', () => {
+    expect(readFileSync(path.join(root, 'dist/guides/index.html'), 'utf8')).toContain(
+      '<li><a href="/">Home</a></li><li><a href="/guides/" aria-current="page">Guides</a></li>',
+    );
+    expect(readFileSync(path.join(root, 'dist/guides/setup/index.html'), 'utf8')).toContain(
+      '<li><a href="/">Home</a></li><li><a href="/guides/" aria-current="true">Guides</a></li>',
+    );
+  });
+
+  test('the dark look sets the colours again and nothing else: no rule in the block but :root', () => {
+    const html = readFileSync(path.join(root, 'dist/index.html'), 'utf8');
+    const sheet = /<link rel="stylesheet" href="(\/_astro\/[\w.-]+\.css)">/.exec(html)?.[1] ?? '';
+    const css = readFileSync(path.join(root, 'dist', sheet), 'utf8');
+    const dark = /@media \(prefers-color-scheme: ?dark\)\{(.*?\})\}/.exec(css)?.[1] ?? '';
+    expect(dark).toMatch(/^:root\{(--[\w-]+:[^;{}]+;?)+\}$/);
+    expect(dark).toContain('--paper:#0d1b2a');
+  });
+
   test('a site with no file at content/site.json still builds: the basic fixture has no header', () => {
     const html = readFileSync(path.join(fixture('basic'), 'dist/index.html'), 'utf8');
     expect(html).not.toContain('<header');
