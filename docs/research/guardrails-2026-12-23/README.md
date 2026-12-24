@@ -36,6 +36,7 @@ Everything below is marked measured, read in docs, or not known.
 | 22 | **A passing check can't out-vote a failing one of the same name.** With both on one commit the rule says "is failing", whichever finished last | Test 4 |
 | 23 | **Deleting the failing workflow run removes its check, and the fake then meets the rule.** `DELETE /actions/runs/{id}` answered `204` for the owner | Test 4. Then tried from a cloud session, finding 24 |
 | 24 | **A cloud session can delete a workflow run.** `DELETE /actions/runs/51486762402` answered `HTTP/1.1 204 No Content`, with the header `X-Accepted-Github-Permissions: actions=write`. Looking the run up again answered `404` | Test 5, a Claude Code session on the web, `CLAUDE_CODE_REMOTE` `true`, acting as `Mike-pw`. The run was a throwaway on a test branch, since deleted |
+| 25 | **The check doesn't read an SVG file.** An image in `content/` that held a `<script>` passed the content check ("No problems in 34 pages") and the build ("The built HTML of 34 pages is inside the allow-list"), and came out in `dist/_astro/` twice, unchanged | A throwaway page on `apps/website`, built with `pnpm build`, then deleted. Its `<img>` pointed at `/_astro/zz-svg-test.BKXCzRBP_n9TFH.svg`. The check on the built site reads `.html` files only. Not opened in a browser |
 
 ## What the docs say
 
@@ -80,6 +81,7 @@ From GitHub's docs, not tested here: a pull request's checks run from the workfl
 | Does a merge made with an app's own token go through when the app is on the bypass list, and does a check the app posts meet a rule tied to it? | Needs an app and its key. Findings 18 to 20 show the refusals, not the passes |
 | Can a cloud session change a repository of the owner's that isn't attached to the session? | A cloud run. It decides whether an approver's own repository is safe from the agent |
 | Can a cloud session finish a GitHub sign-in in a browser? It has no GitHub cookie, only a token behind the proxy | A cloud run against any page that signs in with GitHub |
+| Does a browser run the script in an SVG opened at its own address on a Carapace site? Which other file types does the build copy out of `content/` unchanged? | Step 14. A preview build with the file from finding 25, opened directly. The website's header for those files is `frame-ancestors 'none'` and nothing about scripts |
 | Does the app manifest flow work from a Worker's address as it does from `localhost`? | v1 ran it from `localhost` only, and its notes say the mechanism is the same |
 
 ## The two cloud runs
@@ -233,3 +235,5 @@ So what made v1's install heavy is not what an approver needs. It needs one Depl
 - Dropped: way 2 as a stop, and an email from Cloudflare on every deploy, which is not a setting (docs, above).
 
 Content can't run code anywhere, at build, in CI or in the browser. So the hard boundary that exists today is between content and code, and a tricked agent that only writes content can't get past it. But an agent that can merge isn't held to content, which is why where the yes sits matters.
+
+**Changed later on 2026-12-23.** Mike tried the reviewer app by hand (`docs/research/guard-spike-2026-12-23/README.md`) and chose it for after 0.2, as an option: one shared app whose check passes a change that only touches content and holds anything else for the owner's yes. That is the form the paragraph on the reviewer says is needed, a yes a person gives, and not the rules-only reviewer it argues against. 0.2 is unchanged. Finding 25 also puts one gap in the sentence above: an SVG file beside a page is content that can hold a script.
