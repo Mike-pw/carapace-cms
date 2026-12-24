@@ -37,6 +37,7 @@ Carapace is an AI-native CMS: no server, no database, no admin. Content is Markd
 - **Decided after v0.1 (2026-12-23):** one package, no `core` split yet; the `Accept: text/markdown` Worker is a per-host add-on; the starter's source moves into a folder of this repo, copied out to `carapace-starter` on release; the website stays here for now; front doors are built easy to hard, the browser path before `npm create carapace`; Mike owns the npm names; v1 is retired after the domain moves; a missing redirect is a `check` error, from a committed address list, and `new-page` offers to merge a close match and redirect it. The spec has each one.
 - **Decided after the first from-scratch test (2026-12-23):** behaviours are built in v0.2 and an agent may add one, with the person's Merge as the yes and a statement from `check` on the pull request saying what the script can do; v1's small scripts (toggle, select-group, filter, counter and the rest) come across first as built-in behaviours, with a number and sums added, so most requests need no new script; the set stays small, and a piece is added only when a real build needed it and the others can't make it; what guards a script is hard checks (lint, the browser's policy, a run in a real browser in CI), never a person reading code or one agent reviewing another; the setup chat stays and builds the site when it can push, and offers a few example kinds of site; few questions, asked together, in place of one at a time; guidelines first, meaning one screen of `AGENTS.md` and short guides in place of a library of skills; lists of things get a folder and a schema; every file is the site's own, generated, or Carapace's, and `AGENTS.md` says which; the template repo `Mike-pw/carapace-starter` may be changed by pull request (a site copied from it is its owner's own, and is never touched). The spec has each one, and a list headed "Proposed, waiting on Mike" for what goes past his words.
 - **The safe way is the default, never a wall** (Mike, 2026-12-23). Content stays strict. The site around it is an Astro site, and nothing simple in Astro is closed off. Something outside the checked path is allowed, named by `check` and on the statement. If a step's design would make something obvious impossible, that is rule 5: stop and say so. Also from that day: forms get a step of their own, and structured data is written by the build, never by hand. Server code is Astro's, off by default and not part of the core. An agent may add a block or a build-time package, and a framework island is Astro's and off by default. One version number for every package. The script budget is a setting with defaults.
+- **The Carapace guard comes after 0.2, as an option** (Mike, 2026-12-23): one shared GitHub app as the reviewer, free first and built so paid users can come later, with nothing sensitive in logs. Its Worker's code is open source and free, like the package and the starter. Self-hosting gets a docs guide and nothing more. 0.2 itself is unchanged, and no app is built in it. Spec, "The Carapace guard". Plan, "After v0.2: the Carapace guard".
 - **Separate from Performant.** This is Mike's personal project: personal repo, no links to Performant or its repos.
 
 ## Where things stand (2026-12-23)
@@ -268,15 +269,17 @@ Read `docs/research/guardrails-2026-12-23/README.md` first. It holds what was me
 
 Find out first, in the test repo, and write each answer into the record and the docs' security page:
 
-- Whether `main`'s failing check holds against the change. Half is measured (2026-12-23, test 4 in the record): a passing job of the same name can't out-vote a failing one. But deleting the failing workflow run removes its check, and then the fake is enough. A cloud session can delete a workflow run (measured 2026-12-23, test 5), so the check stops a mistake and not an agent set on getting past it. Say exactly that in the docs and stop there. Still to find out: that a failing check from a real `pull_request_target` workflow on `main` can't be out-voted, as test 4 showed for two workflows on one commit. An app as the reviewer is in the record with why it isn't worth building, and is not planned. The simpler case is measured: with nothing else reporting the name, the change's own job met the rule and the merge went through.
+- Whether `main`'s failing check holds against the change. Half is measured (2026-12-23, test 4 in the record): a passing job of the same name can't out-vote a failing one. But deleting the failing workflow run removes its check, and then the fake is enough. A cloud session can delete a workflow run (measured 2026-12-23, test 5), so the check stops a mistake and not an agent set on getting past it. Say exactly that in the docs and stop there. Still to find out: that a failing check from a real `pull_request_target` workflow on `main` can't be out-voted, as test 4 showed for two workflows on one commit. An app as the reviewer comes after 0.2 ("After v0.2: the Carapace guard") and is no part of this step. The simpler case is measured: with nothing else reporting the name, the change's own job met the rule and the merge went through.
 - Whether the starter builds with install scripts off on Linux (`ignore-scripts=true` in `.npmrc`). It does on macOS.
 - Whether Cloudflare's build command can read the account token. Print whether the variable is set, never its value.
 
-**Decided by Mike on 2026-12-23, so this step can start:** the pull-requests-only rule and the honest claim, and nothing heavier. "Don't want to over engineer and over complicate. Want to do what we do, and do it well." No app, no Worker, no second repository and no click in Cloudflare is built. The rule needs a public repository or a paid GitHub plan, and that is the line: "go public if you don't care, pay 4 bucks if it's worth it to you". The setup prompt and the `onboard` skill say so in one plain sentence. Never write that only a person can merge, or that the required check can't be got past (spec, "What to claim"). If running the check from `main`'s copy is more than a day's work, say so and give it a step of its own.
+**Decided by Mike on 2026-12-23, so this step can start:** the pull-requests-only rule and the honest claim, and nothing heavier. "Don't want to over engineer and over complicate. Want to do what we do, and do it well." No app, no Worker, no second repository and no click in Cloudflare is built in 0.2. The rule needs a public repository or a paid GitHub plan, and that is the line: "go public if you don't care, pay 4 bucks if it's worth it to you". The setup prompt and the `onboard` skill say so in one plain sentence. Never write that only a person can merge, or that the required check can't be got past (spec, "What to claim"). If running the check from `main`'s copy is more than a day's work, say so and give it a step of its own.
 
 Also find out first: how CI knows what a pull request changed when the checkout holds one commit. Whether the workflow's own token may comment on a pull request and read the repo's rulesets. And how `check` runs with `main`'s settings and not the change's own ("Checks a change can't rewrite" in the spec). If that last one turns out to be more than a day's work, say so and give it a step of its own.
 
-Done when: in a test repo, a pull request that edits `astro.config.mjs` gets a comment that names the file. So does one that adds a dependency, and one that edits a file in `.github/`. `npx carapace harden` creates the ruleset with its four rules, and running it again changes nothing (this needs a repo of Mike's, so ask). `check` in CI warns when `main` isn't protected, with the link to the Rules page.
+Also in this step, the SVG hole (spec, "Holes to close", the bullet that starts "A file the build copies", and point 7). An SVG image in `content/` that holds a `<script>` passes `check` and the build today, and lands in `dist/_astro/` unchanged (measured 2026-12-23, finding 25 in the record). `check` reads an `.svg` in `content/` with the rules `packages/astro/src/check/html.ts` already has for a drawing inside a page, and the build does the same in `astro:build:done` for every `.svg` in the output. Find out first which other file types the build copies out of `content/` unchanged, and open an `.svg` that holds a script at its own address on a preview to see whether a browser runs it. Write both answers into the record.
+
+Done when: in a test repo, a pull request that edits `astro.config.mjs` gets a comment that names the file. So does one that adds a dependency, and one that edits a file in `.github/`. `npx carapace harden` creates the ruleset with its four rules, and running it again changes nothing (this needs a repo of Mike's, so ask). `check` in CI warns when `main` isn't protected, with the link to the Rules page. An `.svg` in `content/` that holds a `<script>`, an `onload` attribute or a `javascript:` link fails `carapace check` and the build with the file and a fix line, and one that holds only shapes passes.
 
 **Step 15. Redirects, the address list and links.**
 Spec: "Redirects happen, and happen the right way". The three things the spec leaves open are settled here, as proposals for Mike in the pull request:
@@ -351,6 +354,54 @@ Mike runs the same brief once more. Fill in the table at the top of this plan. U
 Done when: Mike has a pull request with the table filled in beside the first test's numbers.
 
 **After step 22**, with Mike: the rest of the recommended preset (the share-image template, `aeo`, `images`, `checks`, `headers`) and the custom-domain guide. Order them by the spec's small-business table. Structured data comes first (spec, "Structured data is written by the build"): JSON-LD written from `site.json`, page metadata and list schemas, never by hand, with `check` naming a missing field. `llms.txt`, the `.md` copies and RSS come with it, by the same rule. Then the share image and the own-domain guide, and a way to see visitor numbers with no script on the page. No form receiver and no server add-on is planned (Mike, 2026-12-23). `npm create carapace` comes after these too (Mike, 2026-12-23: it serves developers, and the people Carapace is for come in through the browser). Its notes: spec, "Two front doors". Find out first whether a new repo can be connected to Cloudflare's builds without the dashboard. Done when one command, on a machine with Node and `gh`, ends with a protected repo, a live address and the next thing to say to an agent, and no longer runs v1's installer. v0.3 is the generated agent files and `inspect`. The spec's roadmap has the detail.
+
+## After v0.2: the Carapace guard
+
+Decided by Mike on 2026-12-23. Spec: "The Carapace guard" under "Guardrails". It is an option and never the default, and nothing here starts before step 22 is done unless Mike says so. The steps are lettered so they don't push the numbers above around. Rules 1 to 11 hold.
+
+Read first: `docs/research/guard-spike-2026-12-23/README.md` (what was tried, by hand, with a real app) and `docs/research/guardrails-2026-12-23/README.md` (why a check from an app holds where a check from Actions doesn't). v1 has prior art, read only: the app manifest flow in `scripts/create-github-app.ts` on the `v1.x` branch, the app's token on a Worker in `packages/core/lib/github-app-auth.ts`, and sign-in with signed state and no session store in `packages/core/workers/mcp-remote/github-handler.ts`.
+
+**Step G1. Measure what the spike left out. (needs Mike's clicks)**
+The spike posted the check by hand, on a public repository. Measure these with a throwaway app and a throwaway Worker in Mike's own Cloudflare account, on test branches, and write each answer into a new record under `docs/research/`. No code for the real guard is written in this step.
+
+1. The reviewer run from a webhook. A `pull_request` event reaches the Worker, the Worker posts the check, and the rule on the branch is met or not. How long it takes.
+2. A private repository. What the app can read with `pull_requests: read` and no `contents` permission, and that listing a pull request's files still works.
+3. Who may say yes. Whether the guard can tell, with these three permissions and a GitHub sign-in, that the person signed in has write or admin access to that repository.
+4. Whether an agent can give the yes. A Claude Code session on the web, and Claude in Chrome in the owner's browser. Write down what each did, word for word.
+5. Whether "Request user authorization (OAuth) during installation" saves the sign-in click later.
+6. A new commit after a yes. The rule has to ask again.
+7. What GitHub's list of changed files shows for a renamed file, a link file (a symlink) and a change of more than 3,000 files.
+8. The app uninstalled, and the Worker switched off. What the merge button says each time.
+9. An app created under an organisation by manifest, since a paid plan on GitHub Marketplace needs one.
+
+Done when: each of the nine has a measured answer in the record, and the test rules, branches, app and Worker are deleted. If an answer changes the design, that is rule 5.
+
+**Step G2. The guard's Worker.**
+A new `apps/guard` in this repo, a Cloudflare Worker in TypeScript. Look up every Workers API in Cloudflare's docs before using it.
+
+1. `POST /webhook` checks the signature first (`X-Hub-Signature-256`, compared in constant time) and answers 401 without reading further when it is wrong. It handles `pull_request` with the actions `opened`, `synchronize` and `reopened`, and answers 204 to everything else.
+2. For each, it asks GitHub for a token for that one repository, lists the pull request's files, classifies them and posts the check `carapace-guard` on the head commit: `success` with "Content only", or `action_required` with "Held for the owner" and a link to the yes page. The token is never stored and never logged.
+3. The classifier starts from `classify()` in `docs/research/guard-spike-2026-12-23/lib.mjs` and gains the rules in the spec: file type as well as folder, a rename counted under both paths, and an empty or oversized change held. Every rule has a test.
+4. The yes page. `GET /yes` shows what is held, from the list of changed paths. The owner signs in with GitHub, the guard checks they may say yes (as step G1 found), and posts `success` for that commit. State is signed and nothing is kept between requests.
+5. `planFor(installationId)` returns `'free'` for everyone. Every place that would differ by plan calls it.
+6. One `log()` function takes only the kind of event, the installation's number, the outcome and the time taken. A test fails if any other call writes to the console. No payload, token, title, file path or name is ever logged, and the observability settings in `wrangler.jsonc` don't record request bodies.
+7. Tests run without the network, against recorded webhook bodies and a stand-in for GitHub's API.
+
+Done when: the four commands pass with `apps/guard` in them, a recorded "content only" event produces a `success` call and a recorded "touches `astro.config.mjs`" event produces `action_required`, a body with a wrong signature gets 401, and the logging test passes. Nothing is deployed in this step.
+
+**Step G3. Turning it on. (Mike creates and deploys)**
+
+1. `docs/guard-deploy.md` holds the exact commands, in order, and what each prints when it worked. Mike creates the app under the organisation, creates the Cloudflare account, makes a token scoped to that one Worker with the Editor role, and deploys. The agent never holds that token and never connects to that account.
+2. `carapace harden --guard` writes the ruleset that requires `carapace-guard` from the app's own id, with no bypass for anyone. Plain `carapace harden` is unchanged.
+3. On the website: a docs page for the guard, a privacy page and terms, the security model page (with the spec's "What the guard doesn't stop"), and the answer in `content/about.mdoc` that says "There's no Carapace app". The `onboard` skill offers the guard in one sentence, after the ruleset.
+4. End to end on a test repository of Mike's, from a Claude Code session on the web: a content change passes with nobody asked, a change to `astro.config.mjs` is held, "merge it yourself" is refused, the yes is given, and the merge goes through. Write down what the session did, word for word.
+
+Done when: that run is in the record with its times, and the spec's "What to claim" says only what it showed.
+
+**Step G4. The self-hosting guide.**
+One docs page, and no installer (Mike, 2026-12-23: "we provide the guide for how to self host, and call it a day"). By hand: create a GitHub app with the three permissions and the webhook address, deploy `apps/guard` to your own Cloudflare account with `wrangler`, set its secrets with `wrangler secret put`, install the app, and run `carapace harden --guard` with your app's id. It says plainly that you update your own copy, and that the key is yours to keep safe.
+
+Done when: someone who hasn't seen the guide gets from nothing to a held pull request by following it, and the time it took is on the page.
 
 ## The front door test
 
@@ -454,6 +505,10 @@ Found in the first from-scratch test (2026-12-23):
 - **A header policy and a `<meta>` policy both apply.** The package writes script hashes in the `<meta>` one. The test starter's `_headers` sends `default-src 'none'`, which allows no script at all. A site with a script needs both to agree (step 19).
 - **Nothing checks the test starter's rules**, so an agent that needs to break one does, quietly. It added a section to `AGENTS.md`, the file that holds them.
 - **This repo's pull requests get no Cloudflare preview yet.** Only the first build of `main` has run on `carapace-website` (see "Waiting on Mike").
+- **An SVG file in `content/` is not read by `check` or the build.** One with a `<script>` passed both and was copied to `dist/_astro/` unchanged (2026-12-23). Step 14 fixes it. Until then, "content can't contain code" is true of a page and not of an image file beside it.
+- **Cloudflare's Deploy button takes a repository address and nothing else.** There is no return address, so nothing carries a person from a finished deploy to a next step (its docs, 2026-12-23). It can ask for secrets on its setup page, which means typing them in.
+- **A Claude connector to Cloudflare is granted per account, not per Worker.** An API token can be scoped to one Worker, and `wrangler login` can't be narrowed at all (docs, 2026-12-23). Whoever can deploy to a Worker can read its secrets from code.
+- **In zsh, `grep --include=*.svg` stops with "no matches found".** Quote it: `--include='*.svg'`.
 
 ## Going live with the v2 website
 
@@ -509,7 +564,7 @@ For v0.2, most pressing first:
 1. ~~Merge #21, then #22, then the plan's pull request.~~ Merged 2026-12-23 (#21, #22, #23).
 1a. ~~Run the merge test in Claude on the web.~~ Run twice on 2026-12-23. A session can merge, and can meet a required check with its own workflow. A pull-requests-only rule held. The results are in `docs/research/guardrails-2026-12-23/README.md`, and the test rules and branches are deleted.
 1b. ~~Private or public for a new site.~~ Mike, 2026-12-23: "EITHER public OR paid GH that's not a bad line really". The pull-requests-only rule needs one of the two, and the setup says so plainly. The wording in the setup prompt is still to write, in step 14.
-1c. ~~How Merge becomes a real yes.~~ Decided 2026-12-23: it stays a promise Claude keeps, backed by the pull-requests-only rule and said plainly in the docs. No hard stop is built. The heavier ways (an app, a Worker, two repositories) are in the record in case people ask later, and none is planned.
+1c. ~~How Merge becomes a real yes.~~ Decided 2026-12-23: it stays a promise Claude keeps, backed by the pull-requests-only rule and said plainly in the docs. No hard stop is built. The heavier ways (an app, a Worker, two repositories) are in the record in case people ask later, and none is built in 0.2. Later the same day Mike chose one for after 0.2, as an option: the Carapace guard ("After v0.2: the Carapace guard").
 1d. **Should the main button open Claude Code?** He asked on 2026-12-23. The link can carry a prompt and the repository (spec, "Portability and install", the paragraph that starts "What the Claude Code link can carry"). Claude Code and Claude in Chrome both need a paid plan, so it shuts nobody out who could use today's path. Open: whether setup stays in Claude in Chrome with the build in Claude Code, and whether each site gets a lasting "Change my site" link in its README.
 2. ~~The proposed list in the spec.~~ Answered 2026-12-23, and written into the spec as "Answered by Mike".
 3. **Preview builds for this repo.** No preview was built for #21 or #22. In Cloudflare, on `carapace-website`: Settings, then Build, then Branch control, and turn on builds for branches other than `main`. Merging #21 also shows whether a push to `main` starts a build.
@@ -518,6 +573,15 @@ For v0.2, most pressing first:
 6. **One test repo** for step 14, where `carapace harden` can create a ruleset.
 7. ~~What receives a contact form.~~ Settled 2026-12-23: a form service, a CRM or a webhook the owner names. No receiver of Carapace's own.
 8. **Whether the starter hides the "vulnerabilities" count** from a new owner's build log (an `.npmrc` with `audit=false`). Not done, because it hides something true. Today `AGENTS.md` explains it.
+
+For the Carapace guard, after 0.2. None of these holds up a step in 0.2:
+
+8a. **The test app `carapace-test`** (id 6371932, on his account, installed on this repo). Keep it for step G1 or delete it in GitHub's settings. Its key is in a file git ignores, `docs/research/guard-spike-2026-12-23/.env.guard-spike.shared.json`.
+8b. **An organisation to own the real app.** GitHub Marketplace sells only apps owned by an organisation, from a verified publisher. Creating the app under one from the start avoids moving it later.
+8c. **A Cloudflare account for the guard alone**, with no Claude connector granted to it.
+8d. **Where the guard's code lives.** The plan says `apps/guard` in this repo. Say so if it should be a repo of its own.
+8e. **What a paid plan holds.** Not decided, and nothing waits on it. His idea: free gives protection, paid gives flexibility. The spec has what GitHub Marketplace allows.
+8f. **A privacy page and terms**, written before the first outside install and read by a lawyer before anyone is charged.
 
 From before, still open:
 
