@@ -14,7 +14,7 @@
   },
   "dependencies": {
     "@astrojs/markdoc": "^2.1.7",
-    "@carapace-cms/astro": "^0.1.4",
+    "@carapace-cms/astro": "^0.1.5",
     "astro": "^7.5.3"
   },
   "devDependencies": {
