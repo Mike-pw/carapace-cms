@@ -1,7 +1,7 @@
 <p>
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="brand/lockup/horizontal-coral-white.svg">
-    <img src="brand/lockup/horizontal-ink.svg" alt="Carapace" width="218" height="42">
+    <source media="(prefers-color-scheme: dark)" srcset=".github/assets/logo-dark.svg">
+    <img src=".github/assets/logo-light.svg" alt="Carapace" width="218" height="42">
   </picture>
 </p>
 
@@ -23,7 +23,6 @@ Content is Markdoc in git, Astro builds plain HTML, and guardrails (a content gr
 | `packages/astro` | `@carapace-cms/astro`, the integration and the `carapace` command ([README](packages/astro/README.md)) |
 | `starter` | The site the Deploy to Cloudflare button copies |
 | `apps/guard` | The guard, a Worker that checks pull requests |
-| `brand` | The logo, favicon, avatars and share image, with notes on where each file goes ([README](brand/README.md)) |
 | `scripts/pack-smoke.mjs` | Packs the packages and builds a fresh site from the tarballs, to test the real install path |
 
 ## Working in this repo
@@ -35,7 +34,7 @@ pnpm test           # builds the package, runs its tests
 pnpm test:install   # pack, install into a fresh site, check and build it
 ```
 
-The website, carapace-cms.com, is in its own repo, [carapace-website](https://github.com/Mike-pw/carapace-website). It installs the package from npm like any other site. CI here also builds it against this repo's unpublished package, so a change can't break the real site unseen.
+The website, carapace-cms.com, is in its own repo, [carapace-website](https://github.com/Mike-pw/carapace-website). It installs the package from npm like any other site, and holds the brand kit (the logo, favicon, avatars and share image). CI here also builds it against this repo's unpublished package, so a change can't break the real site unseen.
 
 Requires Node 22.23.4 or later.
 
