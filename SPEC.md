@@ -580,17 +580,29 @@ In their own repo, nothing stops the owner from changing the rules: it’s their
 
 - **Roles by folder.** `content/` is open to agents and authors. `carapace.config.js`, `plugins/`, `behaviours/` and `tokens.json` are protected by CODEOWNERS: a change there can be proposed, by an agent too, but needs a person’s yes to merge.
 - **The statement on the pull request** (decided 2026-12-23). For most owners that yes is consent, not review: they can’t read the code, and in the first test the owner never opened the pull request. So `check` in CI writes a short statement on every pull request that touches a protected place, in plain words and from what it measured: what was added (a script, a list, a plugin, a setting), what a script can and can’t do, how big it is, and whether every check passed. The agent that made the change doesn’t write it, because a tricked agent could write anything. The example is under “Behaviours”.
-- **Checks a change can’t rewrite.** CI runs `check` with the main branch’s config and plugins, not the change’s own, so a change that disables a check is still judged by the old rules.
+- **Checks a change can’t rewrite.** CI runs `check` with the main branch’s config and plugins, not the change’s own, so a change that disables a check is still judged by the old rules. The workflow that does this has to be `main`’s copy too (see “Holes to close” below).
 - **New blocks pass the same bar.** A registered component’s rendered HTML goes through the same HTML, accessibility and no-script checks as content, and its behaviour JS through the lint rules.
 - **Turning things off is loud.** Disabling a preset plugin is allowed, but every `check` run prints `seo: disabled`, and so does the PR.
 - **Agents are told, and checked.** AGENTS.md names the protected folders and says whose each file is; the protected folders, the statement and base-branch checks catch it if an agent ignores that.
 
-**Four holes to close when the guardrails are built** (found 2026-12-23, reading the plan against Mike’s ask for a correct boundary between agents and people). None is measured yet. Each is a “find out first” in the guardrails step, and each gets a line in the docs saying what was found.
+**Holes to close when the guardrails are built** (found 2026-12-23, reading the plan against Mike’s ask for a correct boundary between agents and people. The record, with what was measured and how, is `docs/research/guardrails-2026-12-23/README.md`).
 
-1. **Can a change rewrite the workflow that checks it?** GitHub runs a pull request’s checks from the workflow file in the pull request. If an agent’s access can edit `.github/workflows/`, a change could make `check` pass by emptying it. The fix to try is a check that runs from `main`’s copy of the workflow and reads the change as data.
-2. **Can the agent merge its own pull request?** The ruleset asks for 0 approvals so a person working alone can merge. If the agent’s access can call merge, then Merge is not the person’s yes. To be tried in the next front door run by asking it to.
-3. **What can code that runs at build reach?** A new dependency can run a script on install, and the host’s build holds a token for the owner’s account. So `package.json`, the lockfile and `.github/` are protected places, a new dependency is named on the statement, and install scripts are off in the starter if Astro builds without them.
-4. **Protected places, in full.** `astro.config.mjs`, `package.json`, the lockfile, `.github/`, `plugins/`, `behaviours/`, the site’s own blocks and layout, `tokens.json` and a form’s destination. `content/` stays open.
+What is known:
+
+- **The agent’s access can edit workflow files.** The Claude GitHub app holds `workflows: write`. GitHub runs a pull request’s checks from the workflow file in the pull request, so a check that lives only there can be emptied by the change it judges.
+- **A private repository on a free GitHub account can’t be protected.** Rulesets and branch protection both answer “Upgrade to GitHub Pro or make this repository public” (measured on the first test’s site). With no ruleset a cloud session can push to `main`, since Claude’s proxy doesn’t limit which branch a push updates.
+- **“Require one approval” can’t work for a person on their own.** The first test’s pull request was opened as the owner, through the Claude app, and GitHub doesn’t let an author approve their own pull request. Review by CODEOWNERS has the same problem.
+- **Code the repository controls runs beside the account’s token** in Cloudflare’s build. A new dependency is the easy way in. The test starter builds and deploys with install scripts off, and only 2 of its 249 packages have one.
+
+What isn’t known yet: whether a cloud session can call merge, whether a required check can be faked by a workflow with a job of the same name, and whether Cloudflare’s build command can read the token. The record has the test for each.
+
+What follows for the design:
+
+1. **Content is checked by code the change doesn’t control. Code is named.** A workflow that runs from `main`’s own copy reads a change’s `content/` with `main`’s package and settings, so its word on content can be trusted. Checking a change to code means running that code, so the same workflow only names it, from the list of changed files, without running anything from the change. This replaces “CI runs `check` with the main branch’s config”, which isn’t enough when the workflow doing it is the change’s own.
+2. **Protected places, in full.** `astro.config.mjs`, `package.json`, the lockfile, `.github/`, `plugins/`, `behaviours/`, the site’s own blocks and layout, `tokens.json` and a form’s destination. A new dependency is named. `content/` stays open.
+3. **Install scripts are off in the starter**, once Linux is confirmed.
+4. **The person is told what private costs.** On a free account a private repository has no Merge gate at all, only the host’s build. The setup prompt asks “private or public” today without saying so.
+5. **How Merge becomes a real yes is open**, and waits for the merge test. The record lists four ways and what each costs. What holds today without any of them is the line between content and code: content can’t run code at build, in CI or in the browser, so a tricked agent that writes only content can’t get past it.
 
 **Setting it up:** the starter ships CODEOWNERS, the CI workflow, the PR template and a pre-commit hook as files, so every new site has them from its first commit. Branch protection is a hub setting, not a file, so it comes in two layers (decided 2026-12-23).
 
@@ -605,9 +617,9 @@ In their own repo, nothing stops the owner from changing the rules: it’s their
    - **By hand.** Settings → Rules → Rulesets → New ruleset → Import a ruleset → pick the file → Create (the steps in GitHub’s docs).
 3. Until it is on, `check` in CI warns “main isn’t protected” with the link to the repo’s Rules page, and the placeholder page lists it as a step. It is a warning and not a failure, so a new site still deploys. Seen in testing (2026-12-22): without protection, a pull request with a failed build was merged.
 
-**What to claim.** The docs say that Claude on the web can’t change repo rules, so the agent that edits content can’t remove its own guardrails. The claim stops there. Claude in Chrome and Claude Code with `gh` act as the person, so they can turn a ruleset off as easily as on.
+**What to claim.** The docs say that Claude on the web can’t change repo rules, so the agent that edits content can’t remove its own guardrails. The claim stops there, and until the merge test is run it does not include “only a person can merge”. Claude in Chrome and Claude Code with `gh` act as the person, so they can turn a ruleset off as easily as on.
 
-Still to check when building: the Import button on a brand-new free account (the API call is confirmed, the button is from GitHub’s docs), and private repos, where GitHub may limit rulesets on free accounts. The skill says plainly what applies.
+Still to check when building: the Import button on a brand-new free account (the API call is confirmed, the button is from GitHub’s docs). Private repos are measured (2026-12-23): on a free account GitHub refuses both rulesets and branch protection, so the skill has to say so.
 
 **Not chosen, and why:**
 
@@ -964,7 +976,7 @@ Supporting points, true but not headline: plain output (readable HTML and token 
 **Trade-offs to say out loud.** Marketing names these rather than hiding them:
 
 - You own less code than with a template. The core is a dependency; you customise through tokens, plugins and your own blocks, not by editing the core. That suits people who want a site kept right, not people who want to rewrite everything.
-- Protected folders depend on the hub’s branch protection, which the person turns on (a few clicks, or one command) and which GitHub may limit on private repos for free accounts. Without it, the host’s build still refuses a change that breaks the rules, the pre-commit hook and CI still run every check, and `check` warns.
+- Protected folders depend on the hub’s branch protection, which the person turns on (a few clicks, or one command) and which GitHub refuses on a private repo for a free account (measured 2026-12-23). Without it, the host’s build still refuses a change that breaks the rules, the pre-commit hook and CI still run every check, and `check` warns.
 - AstroDeck’s build-a-site workflow is further along today; Carapace’s is new.
 - Getting started needs a GitHub account and, on the main path, a Cloudflare account, with a permission screen for each of Cloudflare and Claude. GitHub Pages avoids the Cloudflare account but is free only for public repos. Only the optional terminal path needs Node.
 - Working through Claude on the web needs a Claude plan that includes Claude Code (Pro or above), and merging happens on GitHub. The independent PR check needs an API key.

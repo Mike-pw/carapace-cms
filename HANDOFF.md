@@ -251,7 +251,7 @@ The starter's source moves into `starter/` at the top of this repo, and is copie
 6. `scripts/release-starter.mjs <path>` copies `starter/` over a clone of `carapace-starter`, removing files that are no longer in it. The agent then opens the pull request there (rule 8).
 7. On the website: the note at the top of the Get started page, and the "moves onto the package in v0.2" lines in the docs. Delete `docs/drafts/step-10/`.
 
-8. A hook in `.claude/settings.json` runs the content check after an edit to a file in `content/`, so a wrong tag comes back before the next file is written (spec, "Feedback in seconds"). Find out first how long the content check takes on the starter and on the website's 33 pages. If it is over a second, check only the file that changed. Look up the hook's format in Claude Code's docs, don't write it from memory.
+8. A hook in `.claude/settings.json` runs the content check after an edit to a file in `content/`, so a wrong tag comes back before the next file is written (spec, "Feedback in seconds"). Measured 2026-12-23: `carapace check` takes 1.6 to 2.0 seconds on the website's 33 pages, content and built pages together. That is too slow after every edit, so the hook checks content only, and only the file that changed if that is still over a second. Look up the hook's format in Claude Code's docs, don't write it from memory.
 
 Find out first: that a built starter page shows no console errors in Chrome with both policies on it, the package's `<meta>` one and the `_headers` one (a resource has to pass both). And that `content/site.json` and `src/setup/ideas.json` don't trip the content check.
 
@@ -264,11 +264,16 @@ Spec: "Guardrails", "Behaviours" (who says yes). In the package: `carapace harde
 
 The statement is the part every later step leans on. `check`, run in CI on a pull request, writes a few plain lines saying what changed in a protected place (a setting, a plugin, a block, the layout), and that every check passed or which didn't. The workflow posts it as a comment on the pull request and in the run's summary. Steps 18 and 19 add lists and scripts to it.
 
-Find out first, the spec's "Four holes to close when the guardrails are built", and put what was found in the pull request and in the docs' security page:
+Read `docs/research/guardrails-2026-12-23/README.md` first. It holds what was measured on 2026-12-23 and what wasn't, and the spec's "Holes to close when the guardrails are built" says what follows. In short: the agent's access can edit workflow files, a free private repository can't be protected, and an owner can't approve their own pull request. So the check and the statement run from `main`'s copy of the workflow (`pull_request_target`), read the change's `content/` as data with `main`'s package, and never run anything from the change. A change outside `content/` is named from the list of changed files.
 
-- Whether a pull request can change the workflow that checks it, with the access Claude on the web has. If it can, the check has to run from `main`'s copy and read the change as data. If that is more than a day's work, say so and give it a step of its own.
-- Whether the agent can merge its own pull request. Mike's next front door run asks it to (see "The front door test").
-- What the host's build can reach: whether the build command sees the account token, and whether the starter builds with install scripts off (`ignore-scripts=true` in `.npmrc`).
+Find out first, in the test repo, and write each answer into the record and the docs' security page:
+
+- Whether a pull request that adds a workflow with a job of the same name as the required check can satisfy the ruleset while `main`'s own run of that check fails.
+- Whether a ruleset's bypass for the admin role carries over to the owner's access through the Claude app.
+- Whether the starter builds with install scripts off on Linux (`ignore-scripts=true` in `.npmrc`). It does on macOS.
+- Whether Cloudflare's build command can read the account token. Print whether the variable is set, never its value.
+
+If Mike's cloud run (the prompt is in the record) shows a session can merge, stop and bring him the four ways in the record before building further. That is rule 5. If running the check from `main`'s copy is more than a day's work, say so and give it a step of its own.
 
 Also find out first: how CI knows what a pull request changed when the checkout holds one commit. Whether the workflow's own token may comment on a pull request and read the repo's rulesets. And how `check` runs with `main`'s settings and not the change's own ("Checks a change can't rewrite" in the spec). If that last one turns out to be more than a day's work, say so and give it a step of its own.
 
@@ -307,7 +312,7 @@ Spec: "Forms are a piece of their own". The `form` block and `carapace({ forms }
 
 Find out first:
 
-- What the page's policy says today about where a form may post, in the `<meta>` policy the package writes and in the starter's `_headers`, and what a browser does with `form-action` in each.
+- Measured 2026-12-23: the package's `<meta>` policy has no `form-action`, so a form may post anywhere, and the test starter's `_headers` has `form-action 'self'`, so a post to a form service is blocked there. A resource has to pass both policies. Find out what a browser does with `form-action` in a `<meta>` policy, then decide which of the two carries it. It can't stay as a fixed line in `_headers` if the hosts come from a form's definition.
 - What a plain HTML post needs at two form services, Formspree and Web3Forms, from their docs: the field names, the name of the trap field, and how the visitor is sent on to a thank-you page. Don't sign up for anything.
 - The same for one CRM that gives out a plain HTML form (Mike's point: people tie forms into their CRM). Read its docs for the field names it insists on, the hidden values it needs and where it sends the visitor afterwards. If it can't be done with a plain post, say what was missing.
 - Where a form's definition lives, one file per form or a part of `site.json`. Pick the one an agent would find, and say why.
@@ -437,6 +442,9 @@ Found in the first from-scratch test (2026-12-23):
 - **Cloudflare's Deploy flow starts two builds.** The first runs before the starter's files are in the new repo and fails with `Could not read package.json`. It shows as a failed "Uploading template" row. It is Cloudflare's, and harmless.
 - **Cloudflare's comment on a pull request gave a per-commit preview address only**, a new one for every push. Its data marked a branch address as unavailable.
 - **`npm audit` reports issues that come from Astro**: `domutils` and `css-what`, through `svgo`. The starter's build log shows 6, and `pnpm audit` here shows 9. The only fix npm offers installs Astro 5 (rule 7).
+- **A free private repository can't be protected.** GitHub refuses rulesets and branch protection there ("Upgrade to GitHub Pro or make this repository public"). `my-site` is one. Anything that says "the ruleset stops it" is only true for a public repository or a paid account.
+- **The agent opens pull requests as the owner.** Through the Claude app, with commits by the `claude` account. So the owner can't approve them, and a rule that needs an approval locks a person working alone out of their own site.
+- **A "remote" subagent started from a local session is not a cloud session.** It ran on Mike's Mac with his own login (2026-12-23). Check `CLAUDE_CODE_REMOTE` before trusting what such a test says about cloud access.
 - **A header policy and a `<meta>` policy both apply.** The package writes script hashes in the `<meta>` one. The test starter's `_headers` sends `default-src 'none'`, which allows no script at all. A site with a script needs both to agree (step 19).
 - **Nothing checks the test starter's rules**, so an agent that needs to break one does, quietly. It added a section to `AGENTS.md`, the file that holds them.
 - **This repo's pull requests get no Cloudflare preview yet.** Only the first build of `main` has run on `carapace-website` (see "Waiting on Mike").
@@ -493,6 +501,9 @@ Once carapace-cms.com has run on v2 for a while. Each item needs Mike's go-ahead
 For v0.2, most pressing first:
 
 1. ~~Merge #21, then #22, then the plan's pull request.~~ Merged 2026-12-23 (#21, #22, #23).
+1a. **Run the merge test in Claude on the web.** One paste, about two minutes. The prompt is at the end of `docs/research/guardrails-2026-12-23/README.md`, and pull request #25 is waiting for it (its base is a test branch). It says whether a cloud session can merge, push a workflow file and create a ruleset. Afterwards #25 gets closed and the `test/guardrail-*` branches deleted.
+1b. **Private or public for a new site.** A free private repository has no Merge gate. Either the setup prompt recommends public, or it says plainly what private costs and that GitHub Pro fixes it. The prompt is unchanged until he picks.
+1c. **How Merge becomes a real yes**, once 1a is in. Four ways are in the record.
 2. ~~The proposed list in the spec.~~ Answered 2026-12-23, and written into the spec as "Answered by Mike".
 3. **Preview builds for this repo.** No preview was built for #21 or #22. In Cloudflare, on `carapace-website`: Settings, then Build, then Branch control, and turn on builds for branches other than `main`. Merging #21 also shows whether a push to `main` starts a build.
 4. **Run the front door test again** after step 10 is merged (step 11, and "The front door test").

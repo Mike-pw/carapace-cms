@@ -101,16 +101,18 @@ For anything else, an agent can write a behaviour for you, and your Merge is the
 
 The limits are worth knowing. A script hash in the policy stops code that the build didn't make. It doesn't stop a script an agent was tricked into writing, which is what the one folder, the statement and the limits are for. And a script that passes every rule can still change what its own page shows and where it sends a visitor. A Carapace site has no logins and holds no visitor data, which limits the harm.
 
-The rules themselves are protected. `content/` is open to agents and authors. The config, `plugins/`, `behaviours/` and `tokens.json` are protected with CODEOWNERS, so a change there can be proposed, by an agent too, but needs a person's yes to merge. Checks run with the main branch's config, so a change that switches a check off is still judged by the old rules. Switching off a preset plugin is allowed, but every check run says so out loud.
+The rules themselves are protected. `content/` is open to agents and authors. The config, `plugins/`, `behaviours/` and `tokens.json` are protected places. A change there can be proposed, by an agent too, and it is named on the pull request so your yes is given knowing it. Content is checked by the main branch's own copy of the checks, so a change that switches a check off is still judged by the old rules. Switching off a preset plugin is allowed, but every check run says so out loud.
 
 These rules rest on two layers.
 
 1. **The build gate.** Your host's build runs the same checks, so a change that breaks the rules fails the deploy and the live site stays on the last good version. This needs no setup.
-1. **Branch protection on `main`.** A GitHub ruleset requires a pull request and a passing check, and refuses a force push. This is what stops a push straight to `main`, and a change that loosens a rule in the same commit.
+1. **Branch protection on `main`.** A GitHub ruleset requires a pull request and a passing check, and refuses a force push. This is what stops a push straight to `main`, and a change that loosens a rule in the same commit. GitHub offers it on a public repository, and on a private one only with a paid account. A private repository on a free account has the build gate alone.
 
 You turn the second layer on yourself, because nothing in a repository can. The starter ships the ruleset as a file. Claude in Chrome can import it for you while you watch, `npx carapace harden` applies it with your own `gh` sign-in, or you can import it by hand on your repository's Rules page. Until it is on, `check` warns with the link.
 
 Claude on the web can't change your repository's rules. Its GitHub app can read those settings and can't write them. So the agent that edits your content can't remove its own guardrails. A tool that acts as you, such as Claude in Chrome, has your rights, which is why it asks first.
+
+What we don't claim yet. Claude leaves the Merge click to you, and that is how it is built to work. Whether GitHub alone can stop an agent from merging its own pull request, for a person working alone, is being tested for v0.2. The line that holds today is the one between content and code: content can't run code at build, in a check or in a visitor's browser.
 
 {% callout type="note" %}
 Planned for v0.2. The guardrail files (CODEOWNERS, the CI workflow, the ruleset file), `carapace harden`, the warning in `check`, checks that run from the main branch, behaviours, and the statement on the pull request.
