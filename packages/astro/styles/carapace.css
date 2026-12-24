@@ -450,6 +450,15 @@ hr {
   margin: 0 0 1.5rem;
 }
 
+/* The band's own padding is the space at its edges, so its first and last child add none. */
+.section > :first-child {
+  margin-top: 0;
+}
+
+.section > :last-child {
+  margin-bottom: 0;
+}
+
 .section-accent {
   background: var(--paper-2);
 }
@@ -778,4 +787,18 @@ th {
   color: var(--ink);
   font-weight: 650;
   border-bottom: 2px solid var(--line-strong);
+}
+
+/* A long address or piece of code in a cell may break anywhere, so one cell can't push the table past the page. */
+table :is(code, a) {
+  overflow-wrap: anywhere;
+}
+
+/* On a narrow screen a table too wide for the page scrolls sideways by itself, and the page doesn't. */
+@media (max-width: 48rem) {
+  table {
+    display: block;
+    max-width: 100%;
+    overflow-x: auto;
+  }
 }
