@@ -789,8 +789,10 @@ th {
   border-bottom: 2px solid var(--line-strong);
 }
 
-/* A long address or piece of code in a cell may break anywhere, so one cell can't push the table past the page. */
-table :is(code, a) {
+/* A long address or piece of code in a table's last column may break anywhere, so it can't push the
+   table past the page. Only the last column: where every column may break, a column of names is
+   squeezed to a few letters beside a column of sentences. */
+table :is(td, th):last-child :is(code, a) {
   overflow-wrap: anywhere;
 }
 
