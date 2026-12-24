@@ -283,9 +283,10 @@ Mike, 2026-12-23: "I'm fine if we make a new carapace-website that is exactly th
 3. Its CI runs `npm ci`, `npm run build` and `npx carapace check`. It also fails when a file that both it and the starter hold has drifted from the starter's copy: the agent files and the config files, from one list kept in `starter/`. Say in the pull request which files are on the list.
 4. Mike points the Cloudflare Worker `carapace-website` at the new repo's builds. Then `scripts/verify-deploy.mjs` is run against the live site.
 5. In this repo: `apps/website` and its CI steps go. `pnpm build` builds the packages only, and the `starter` job is what builds a real site. The README's layout table, rule 3's commands and the traps that name `apps/website` are brought up to date. `brand/` stays here, and the website keeps its own copies of the files it serves.
-6. From then on a docs change is a pull request in `carapace-website`, and the docs describe what is published. A step that changes what the docs say opens that pull request after its release.
+6. CI in this repo gets a `website` job beside the `starter` one: check out `carapace-website` (it is public, so no token), install the packed local package over the published one, then build it and run `carapace check`. So a change to the package still builds our real site before it is released. When a change is meant to break the site, the pull request says so and the fix in `carapace-website` follows the release.
+7. From then on a docs change is a pull request in `carapace-website`, and the docs describe what is published. A step that changes what the docs say opens that pull request after its release.
 
-Done when: carapace-cms.com is built from `carapace-website` and `verify-deploy` passes. `apps/website` is gone from this repo. CI is green in both repos.
+Done when: carapace-cms.com is built from `carapace-website` and `verify-deploy` passes. `apps/website` is gone from this repo. CI is green in both repos, the `website` job included.
 
 **Step 14. Guardrail files, `carapace harden` and the statement.**
 Spec: "Guardrails", "Behaviours" (who says yes). In the package: `carapace harden`, the `check` warning for an unprotected `main`, and the statement. In the starter: `.github/workflows/check.yml`, CODEOWNERS, `.github/rulesets/protect-main.json` and a pull request template.
@@ -608,7 +609,7 @@ For v0.2, most pressing first:
 5a. **What `0.1.0` holds.** The plan now puts step 11b (the default layout and the block styles) in before the publish, because nothing is published yet. Say so if `0.1.0` should go out as it is, with those following as `0.2.0-beta.1`.
 5b. **One deploy from a folder** (step 13). A throwaway run of the Deploy button against a folder of this repo, to see that Cloudflare copies only the folder.
 5c. **The `carapace-website` repo** (step 13b). Make it, or say the agent may. Then point the Cloudflare Worker `carapace-website` at its builds.
-5d. **Archiving `carapace-starter`** once a deploy from the folder has worked. GitHub's "create from template" link goes with it, since only a whole repository can be a template.
+5d. **Archiving `carapace-starter`** once a deploy from the folder has worked. GitHub's "create from template" link goes with it, since only a whole repository can be a template. Nothing uses that link today. If people on other hosts ask for it, the fix is to keep `carapace-starter` as a copy that a script writes from `starter/` at each release and nobody edits by hand.
 5e. **How a new site looks before its owner changes anything.** Step 11b's defaults start from our site's look without the logo, the coral and Manrope. Say so if a new site should start somewhere else.
 6. **One test repo** for step 14, where `carapace harden` can create a ruleset.
 7. ~~What receives a contact form.~~ Settled 2026-12-23: a form service, a CRM or a webhook the owner names. No receiver of Carapace's own.
