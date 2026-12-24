@@ -45,6 +45,16 @@ export function siteUrl(root: string): string | undefined {
   return parsed.origin;
 }
 
+/** The site's name from `content/site.json`, or an empty string. */
+export function siteName(root: string): string {
+  try {
+    const raw = JSON.parse(readFileSync(path.resolve(root, siteFile), 'utf8')) as { name?: unknown };
+    return typeof raw.name === 'string' ? raw.name : '';
+  } catch {
+    return '';
+  }
+}
+
 /** True when the page asks search engines to leave it out. */
 const noindex = (html: string): boolean => /<meta\s[^>]*name=["']?robots["']?[^>]*content=["'][^"']*noindex/i.test(html);
 
@@ -57,6 +67,49 @@ export function sitemap(addresses: readonly string[]): string {
   return ['<?xml version="1.0" encoding="UTF-8"?>', '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">', ...lines, '</urlset>', ''].join('\n');
 }
 
+/** A value out of the built HTML, as the text it stands for. */
+const plain = (text: string): string =>
+  text
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&#(?:39|x27);/gi, "'")
+    .replace(/&amp;/g, '&')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+/** The `content` of the first `<meta>` in the page whose `name` or `property` is this. */
+function meta(html: string, key: string): string | undefined {
+  const tag = new RegExp(`<meta\\s[^>]*(?:name|property)=["']${key}["'][^>]*>`, 'i').exec(html)?.[0];
+  const content = tag && /content=(?:"([^"]*)"|'([^']*)')/i.exec(tag);
+  return content ? plain(content[1] ?? content[2] ?? '') : undefined;
+}
+
+export interface Listed {
+  /** The page's whole address when the site's address is known, and its path when it isn't. */
+  url: string;
+  title: string;
+  description: string;
+}
+
+/**
+ * `llms.txt`: the site's pages as a short Markdown list, for an AI tool that
+ * reads the site (llmstxt.org). The first line is the site's name, the quote
+ * under it is what the home page says about itself, and each page is a link
+ * with its description.
+ */
+export function llmsTxt(name: string, pages: readonly Listed[]): string {
+  const [home, ...rest] = pages;
+  const heading = name || home?.title || 'This site';
+  const lines = [`# ${heading}`, ''];
+  if (home?.description) lines.push(`> ${home.description}`, '');
+  lines.push('## Pages', '');
+  for (const { url, title, description } of home ? [home, ...rest] : rest) {
+    lines.push(`- [${title.replace(/[[\]]/g, '\\$&')}](${url})${description ? `: ${description}` : ''}`);
+  }
+  return `${lines.join('\n')}\n`;
+}
+
 /** The names a sitemap already in the built site can have: the site's own file, or `@astrojs/sitemap`'s. */
 const sitemapFiles = ['sitemap.xml', 'sitemap-index.xml'];
 
@@ -67,6 +120,8 @@ export interface Found {
   listed: number;
   /** What happened to `robots.txt`. */
   robots: 'written' | 'pointed' | 'left';
+  /** True when this build wrote `llms.txt`. A file the site has is left as it is. */
+  llms: boolean;
 }
 
 /**
@@ -80,20 +135,43 @@ export interface Found {
  * `theirs` names a sitemap that another integration writes (`@astrojs/sitemap`
  * writes `sitemap-index.xml`), so this one writes none and `robots.txt` points to that.
  *
- * Left out of the sitemap: the page for a missing address (`404.html`) and
- * any page that says `noindex`.
+ * It also writes `llms.txt`, the same pages as a Markdown list with each
+ * one's title and description, unless the site has that file. `siteName` is
+ * its first line.
+ *
+ * Left out of both: the page for a missing address (`404.html`) and any page
+ * that says `noindex`.
  */
-export function writeFound(dir: string, site: string | undefined, base: string, theirs?: string): Found {
+export function writeFound(dir: string, site: string | undefined, base: string, theirs?: string, siteName = ''): Found {
   const at = (file: string): string => path.join(dir, file);
   const whole = (file: string): string => new URL(`${base.replace(/\/$/, '')}/${file}`, site).href;
 
   // `theirs` is the sitemap another integration is about to write, when it runs after this one.
   let name = theirs ?? sitemapFiles.find((file) => existsSync(at(file)));
   let listed = 0;
+  // The pages a search engine or an AI tool should know: not the 404 page, and none that says noindex.
+  const pages = builtPages(dir)
+    .filter((file) => file !== '404.html')
+    .map((file) => ({ file, html: readFileSync(at(file), 'utf8') }))
+    .filter(({ html }) => !noindex(html));
+  const where = (file: string): string => {
+    const path = `${base.replace(/\/$/, '')}${address(file)}`;
+    return site ? new URL(path, site).href : path;
+  };
+
+  const llms = !existsSync(at('llms.txt')) && pages.length > 0;
+  if (llms) {
+    const listed = pages.map(({ file, html }) => ({
+      url: where(file),
+      // The title a shared link gets is the page's own, without the site's name after it.
+      title: meta(html, 'og:title') ?? plain(/<title>([^<]*)<\/title>/i.exec(html)?.[1] ?? '') ?? address(file),
+      description: meta(html, 'description') ?? '',
+    }));
+    writeFileSync(at('llms.txt'), llmsTxt(siteName, listed));
+  }
+
   if (!name && site) {
-    const addresses = builtPages(dir)
-      .filter((file) => file !== '404.html' && !noindex(readFileSync(at(file), 'utf8')))
-      .map((file) => new URL(`${base.replace(/\/$/, '')}${address(file)}`, site).href);
+    const addresses = pages.map(({ file }) => where(file));
     if (addresses.length > 0) {
       name = sitemapFiles[0];
       listed = addresses.length;
@@ -104,12 +182,12 @@ export function writeFound(dir: string, site: string | undefined, base: string, 
   const line = name && site ? `Sitemap: ${whole(name)}\n` : '';
   if (!existsSync(at('robots.txt'))) {
     writeFileSync(at('robots.txt'), `User-agent: *\nAllow: /\n${line && `\n${line}`}`);
-    return { sitemap: name, listed, robots: 'written' };
+    return { sitemap: name, listed, robots: 'written', llms };
   }
   const robots = readFileSync(at('robots.txt'), 'utf8');
   if (line && !/^\s*sitemap\s*:/im.test(robots)) {
     writeFileSync(at('robots.txt'), `${robots.replace(/\s*$/, '')}\n\n${line}`);
-    return { sitemap: name, listed, robots: 'pointed' };
+    return { sitemap: name, listed, robots: 'pointed', llms };
   }
-  return { sitemap: name, listed, robots: 'left' };
+  return { sitemap: name, listed, robots: 'left', llms };
 }

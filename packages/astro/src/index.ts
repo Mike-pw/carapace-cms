@@ -6,7 +6,7 @@ import { legacyNote, reportBuilt, withoutPolicy } from './check/html.js';
 import { exampleProblems } from './check/examples.js';
 import { check, checkBuilt, report, withoutRepeats, type Problem } from './check/index.js';
 import { frameSrc } from './embeds.js';
-import { siteUrl, writeFound } from './found.js';
+import { siteName, siteUrl, writeFound } from './found.js';
 import { legacyFiles } from './legacy.js';
 import { siteFile } from './site.js';
 import {
@@ -221,7 +221,7 @@ export default function carapace(options: CarapaceOptions = {}): AstroIntegratio
         logger.info(`The built HTML of ${result.pages} ${result.pages === 1 ? 'page' : 'pages'} is inside the allow-list.`);
 
         // For search engines, once the pages are known to be good.
-        const found = writeFound(out, site, base, theirSitemap);
+        const found = writeFound(out, site, base, theirSitemap, siteName(root));
         if (found.listed > 0) logger.info(`sitemap.xml lists ${found.listed} ${found.listed === 1 ? 'page' : 'pages'}, and robots.txt points to it.`);
         else if (!found.sitemap) logger.info(`No sitemap: the site's address isn't set. Add "url": "https://..." to ${siteFile}.`);
       },
