@@ -217,7 +217,9 @@ describe('the preset', () => {
       });
       expect(existsSync(path.join(components, componentFile(name))), name).toBe(true);
     }
-    expect(readdirSync(components).sort()).toEqual(withComponent.map(componentFile).sort());
+    // One file here is not a block: the analytics loader, which the page route adds and content can't name.
+    const notBlocks = ['Analytics.astro'];
+    expect(readdirSync(components).sort()).toEqual([...withComponent.map(componentFile), ...notBlocks].sort());
   });
 
   test('leaves table to Markdoc, which builds the rows and cells itself', () => {

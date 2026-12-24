@@ -1,0 +1,21 @@
+---
+// Cloudflare Web Analytics, when the site set carapace({ analytics: { cloudflare } }).
+// The page route adds this to every page in content/, whatever the layout.
+//
+// Astro bundles the script below and puts its hash in the page's policy, and
+// 'strict-dynamic' lets a script the policy trusts load one more. That is the
+// only way the beacon gets onto a page: the tag Cloudflare can add by itself
+// has no hash, so the policy refuses it.
+---
+<script>
+  import { cloudflare } from 'virtual:carapace/analytics';
+
+  // No token, no beacon: a page that uses this component on a site with analytics off loads nothing.
+  if (cloudflare) {
+    const beacon = document.createElement('script');
+    beacon.defer = true;
+    beacon.src = 'https://static.cloudflareinsights.com/beacon.min.js';
+    beacon.dataset.cfBeacon = JSON.stringify({ token: cloudflare });
+    document.head.append(beacon);
+  }
+</script>

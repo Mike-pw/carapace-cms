@@ -44,6 +44,15 @@ export interface CarapaceOptions {
    * are a config error.
    */
   plugins?: Plugins;
+  /**
+   * Visitor counts, off unless set. `{ cloudflare: '<token>' }` loads
+   * Cloudflare Web Analytics on every page in `content/`. The token is the
+   * one in the snippet Cloudflare shows under Web Analytics, and it is public:
+   * every visitor's browser sees it. Nothing else can put an analytics script
+   * on a page, because the page's Content Security Policy refuses a script
+   * the build didn't write.
+   */
+  analytics?: { cloudflare?: string };
 }
 
 /** The options, checked, with the defaults filled in. What `check` and the build both read. */
@@ -51,6 +60,8 @@ export interface Settings extends Resolved {
   forms: Readonly<Record<string, { endpoint: string }>>;
   embeds: readonly string[];
   legacy: readonly string[];
+  /** The analytics the site asked for. Empty when it asked for none. */
+  analytics: { cloudflare?: string };
 }
 
 export function settingsFrom(options: CarapaceOptions = {}): Settings {
@@ -60,13 +71,24 @@ export function settingsFrom(options: CarapaceOptions = {}): Settings {
       throw new Error(`The endpoint of form '${name}' must be ${urlRule}. Got '${endpoint}' instead.`);
     }
   }
+  const token = options.analytics?.cloudflare;
+  if (token !== undefined && !cloudflareToken.test(token)) {
+    throw new Error(
+      `analytics.cloudflare must be the token from Cloudflare's Web Analytics snippet: 32 characters, 0 to 9 and a to f. ` +
+        `Got '${token}' instead. In Cloudflare, open Web Analytics, pick the site, and copy the token from the snippet.`,
+    );
+  }
   return {
     forms,
+    analytics: token === undefined ? {} : { cloudflare: token },
     embeds: embedList(options.embeds),
     legacy: legacyList(options.legacy),
     ...resolvePlugins(options.plugins, ownBlocks),
   };
 }
+
+/** What a Cloudflare Web Analytics token looks like. */
+const cloudflareToken = /^[0-9a-f]{32}$/;
 
 const shared = Symbol.for('@carapace-cms/astro:settings');
 

@@ -28,6 +28,20 @@ The catch:
 Preview links need a `"previews": {}` block in `wrangler.jsonc`. The starter has it. Without it, the preview build fails and the pull request gets no link.
 {% /callout %}
 
+## Visitor counts
+
+Cloudflare Web Analytics is free and sets no cookie. Carapace has it off until you turn it on.
+
+1. In Cloudflare, open **Web Analytics** and add your site. Choose the **JS snippet**, not the automatic setup.
+1. Copy the token from the snippet. It is 32 characters, and it is public.
+1. Ask your agent to set it, or add it yourself in `astro.config.mjs`:
+
+```js
+carapace({ analytics: { cloudflare: 'your-token-here' } })
+```
+
+The automatic setup doesn't work on a Carapace site. It adds a script the build never saw, and the page's policy refuses it. See [the security model](/docs/security-model/#analytics-goes-through-the-build-too). This needs version 0.1.2 of the package.
+
 ## Keeping previews private
 
 A preview address is public. Search engines are asked to skip it, but anyone who has the address can read the page. To ask for a sign-in first, turn on Cloudflare Access for previews.

@@ -40,6 +40,8 @@ const defaultLayout = '@carapace-cms/astro/layouts/Default.astro';
 const siteModule = 'virtual:carapace/site';
 /** The stylesheets of a page in `content/`: Carapace's, then the site's own. */
 const stylesModule = 'virtual:carapace/styles';
+/** What the analytics loader reads: the site's token, or nothing. Its own module, so no other setting reaches a browser. */
+const analyticsModule = 'virtual:carapace/analytics';
 /** Carapace's stylesheet: the page frame and the blocks. This file is `dist/index.js`, next to `styles/`. */
 const ownStyles = fileURLToPath(new URL('../styles/carapace.css', import.meta.url));
 /** The site's own stylesheet, from its root. It loads after Carapace's when the file is there. */
@@ -102,7 +104,10 @@ export default function carapace(options: CarapaceOptions = {}): AstroIntegratio
             `export const embeds = ${JSON.stringify(settings.embeds)};`,
             // Drafts render in dev and never in build.
             `export const showDrafts = ${JSON.stringify(command === 'dev')};`,
+            // Counted on the built site only, so a visit in dev is never one.
+            `export const analytics = ${JSON.stringify(command === 'build' && settings.analytics.cloudflare !== undefined)};`,
           ].join('\n'),
+          [analyticsModule]: `export const cloudflare = ${JSON.stringify(settings.analytics.cloudflare ?? '')};`,
           [layoutModule]: `export { default } from ${JSON.stringify(layout)};`,
           // Through Vite, so a change to the file shows in dev without a restart.
           [siteModule]: existsSync(path.resolve(root, siteFile))
