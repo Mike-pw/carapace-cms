@@ -144,6 +144,12 @@ The default.
 **Warning.** Something that can go wrong.
 {% /callout %}`,
 
+  button: `{% stack direction="row" gap="sm" %}
+{% button href="/get-started/" label="Get started" /%}
+
+{% button href="/docs/" label="Read the docs" tone="plain" /%}
+{% /stack %}`,
+
   icon: `Free delivery {% icon name="check" label="Included" /%} and no setup fee {% icon name="check" label="Included" /%}
 
 {% icon name="rocket" /%} {% icon name="shield-check" /%} {% icon name="git-branch" /%} {% icon name="heart" /%}`,

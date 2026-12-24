@@ -5,7 +5,7 @@ description: Every Carapace block, its attributes and the values each one takes,
 
 # Blocks
 
-Pages are Markdown plus these 12 blocks. Nothing else is accepted. An unknown tag, attribute or value stops the build with the file and what to change. See every block rendered on the [demo page](/demo/).
+Pages are Markdown plus these 13 blocks. Nothing else is accepted. An unknown tag, attribute or value stops the build with the file and what to change. See every block rendered on the [demo page](/demo/).
 
 {% callout type="note" %}
 This page is generated from the block registry, the same source the Markdoc schema comes from. If it says an attribute exists, the build accepts it.
@@ -59,10 +59,10 @@ Items in a row or column, with even spacing. A few unlike items belong together 
 Holds Markdown and other blocks.
 
 ```markdoc {% process=false %}
-{% stack direction="row" gap="lg" %}
-[See the plans](/pricing/)
+{% stack direction="row" gap="sm" %}
+{% button href="/pricing/" label="See the plans" /%}
 
-[Talk to us](/contact/)
+{% button href="/contact/" label="Talk to us" tone="plain" /%}
 {% /stack %}
 ```
 
@@ -111,6 +111,20 @@ Holds Markdown and other blocks.
 {% callout type="warning" %}
 We are closed on public holidays.
 {% /callout %}
+```
+
+## button
+
+A link drawn as a button. The page has one thing it wants people to do, such as Get started or Book a table. One or two on a page. Any other link is a Markdown link.
+
+- `href` (url, required). Where the button goes.
+- `label` (string, required). The words on the button. Say what happens, such as Book a table.
+- `tone` (string, optional). Use plain for a second, quieter button beside the main one. One of `"accent"`, `"plain"`. Default `"accent"`.
+
+Self-closing. It takes no content.
+
+```markdoc {% process=false %}
+{% button href="/pricing/" label="See the plans" /%}
 ```
 
 ## icon

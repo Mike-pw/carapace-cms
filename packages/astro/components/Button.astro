@@ -1,0 +1,5 @@
+---
+// Props come from the block registry, through the Markdoc schema, with defaults filled in.
+const { href, label, tone } = Astro.props;
+---
+<a class={`button button-${tone}`} href={href}>{label}</a>

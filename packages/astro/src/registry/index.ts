@@ -24,7 +24,7 @@ const quote = (markdown: string): string => markdown.replace(/^/gm, '> ').replac
 
 const calloutLabels: Record<string, string> = { note: 'Note', tip: 'Tip', warning: 'Warning' };
 
-/** The core set: 8 blocks and the 4 semantic tags. It is the whole grammar: a tag that isn't here fails. Everything else is an add-on. */
+/** The core set: 9 blocks and the 4 semantic tags. It is the whole grammar: a tag that isn't here fails. Everything else is an add-on. */
 export const registry: Registry = {
   section: {
     description: 'A full-width band of the page.',
@@ -96,10 +96,10 @@ We are open Monday to Friday, 9 to 5.
       },
     },
     children: 'flow',
-    example: `{% stack direction="row" gap="lg" %}
-[See the plans](/pricing/)
+    example: `{% stack direction="row" gap="sm" %}
+{% button href="/pricing/" label="See the plans" /%}
 
-[Talk to us](/contact/)
+{% button href="/contact/" label="Talk to us" tone="plain" /%}
 {% /stack %}
 `,
     markdown: (_, children) => blocks(children),
@@ -202,6 +202,34 @@ We are closed on public holidays.
     behaviour: null,
   },
 
+  button: {
+    description: 'A link drawn as a button.',
+    useWhen: 'The page has one thing it wants people to do, such as Get started or Book a table. One or two on a page. Any other link is a Markdown link.',
+    attributes: {
+      href: {
+        type: 'url',
+        description: 'Where the button goes.',
+        required: true,
+      },
+      label: {
+        type: 'string',
+        description: 'The words on the button. Say what happens, such as Book a table.',
+        required: true,
+      },
+      tone: {
+        type: 'string',
+        description: 'Use plain for a second, quieter button beside the main one.',
+        required: false,
+        values: ['accent', 'plain'],
+        default: 'accent',
+      },
+    },
+    children: 'none',
+    example: `{% button href="/pricing/" label="See the plans" /%}
+`,
+    markdown: ({ href, label }) => link(label, href),
+    behaviour: null,
+  },
   icon: {
     description: 'An icon from the Lucide set.',
     useWhen: 'A small symbol helps people scan, such as next to a feature. Never as the only label.',
