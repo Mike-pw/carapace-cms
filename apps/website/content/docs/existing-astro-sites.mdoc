@@ -51,12 +51,12 @@ The aim is a list that shrinks to nothing. Two limits keep it honest.
 - The `@astrojs/markdoc` integration, version 2.
 
 {% callout type="warning" %}
-`@carapace-cms/astro` isn't released yet. v0.1 is still being built, so the setup below is what the test site in the repository uses today, and it may change before release.
+`@carapace-cms/astro` is on npm, in its first version. Install it beside `astro` and `@astrojs/markdoc` with `npm install @carapace-cms/astro`. The setup below is what the starter and this site use, and it may still change before 1.0.
 {% /callout %}
 
 ## The setup today
 
-Three files. The first adds both integrations.
+Four small files. The first adds both integrations.
 
 ```js
 // astro.config.mjs
@@ -84,6 +84,8 @@ The third defines the `pages` collection, with the metadata rules. Astro reads c
 import { pages } from '@carapace-cms/astro/content';
 export const collections = { pages: pages() };
 ```
+
+The fourth is a file named `.carapace-version` at the site's root. It holds the version of `@carapace-cms/astro` you installed, such as `0.1.1`, and nothing else. `check` and the build stop without it, and tell you what to write.
 
 Then add a `content/` folder at the site's root, next to `src/`, with a page in it.
 

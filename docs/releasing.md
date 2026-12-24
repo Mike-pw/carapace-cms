@@ -91,7 +91,9 @@ One thing first: your npm account needs two-factor sign-in on. No organisation i
    npm view @carapace-cms/astro version
    ```
 
-   It prints `0.1.0`. A brand-new name printed `E404` for about 3 minutes after the publish (2026-12-24), while the profile page on npmjs.com showed it at once. So wait and run it again.
+   It prints `0.1.0`. A brand-new name printed `E404` for about 3 minutes after the publish (2026-12-24), while the profile page on npmjs.com showed it at once. So wait and run it again. The second release, `0.1.1`, took about 90 seconds to show.
+
+   npm also lists a version named `0.0.0-stage` on the package, with the description "Temporary package placeholder for staged publishing". npm made it at the moment of the first publish. It is 2 files, nobody's range picks it, and it is not ours to remove.
 
 8. The published package builds a fresh site.
 
@@ -109,6 +111,10 @@ One thing first: your npm account needs two-factor sign-in on. No organisation i
    ```
 
    It prints `* [new tag]         v0.1.0 -> v0.1.0`. An agent runs this only with your yes.
+
+## A small release by hand
+
+`0.1.1` went out the same way as the first one (2026-12-24): the pull request that changes the version is merged, then steps 1, 2 and 5 to 8 above with the new number. It is fine for a release now and then. The workflow below is for when releases are regular, and it needs the trusted publisher set first.
 
 ## Every later release, from GitHub Actions
 
