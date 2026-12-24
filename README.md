@@ -1,3 +1,10 @@
+<p>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="brand/lockup/horizontal-coral-white.svg">
+    <img src="brand/lockup/horizontal-ink.svg" alt="Carapace" width="218" height="42">
+  </picture>
+</p>
+
 # Carapace
 
 **The AI-native CMS. No server. No database. No admin.** Just git, your agents, and guardrails.
@@ -15,6 +22,7 @@ Content is Markdoc in git, Astro builds plain HTML, and guardrails (a content gr
 | --- | --- |
 | `packages/astro` | `@carapace-cms/astro`, the integration and the `carapace` command ([README](packages/astro/README.md)) |
 | `apps/website` | carapace-cms.com, built with Carapace |
+| `brand` | The logo, favicon, avatars and share image, with notes on where each file goes ([README](brand/README.md)) |
 | `scripts/pack-smoke.mjs` | Packs the packages and builds a fresh site from the tarballs, to test the real install path |
 
 ## Working in this repo
