@@ -7,7 +7,9 @@ import { exampleProblems } from './check/examples.js';
 import { check, checkBuilt, pageFiles, report, withoutRepeats, type Problem } from './check/index.js';
 import { frameSrc } from './embeds.js';
 import { siteName, siteUrl, writeCopies, writeFound } from './found.js';
+import { siteStylesFile } from './folders.js';
 import { legacyFiles } from './legacy.js';
+import { writeShareImages } from './share.js';
 import { siteFile } from './site.js';
 import {
   checkResultVariable,
@@ -46,7 +48,7 @@ const analyticsModule = 'virtual:carapace/analytics';
 /** Carapace's stylesheet: the page frame and the blocks. This file is `dist/index.js`, next to `styles/`. */
 const ownStyles = fileURLToPath(new URL('../styles/carapace.css', import.meta.url));
 /** The site's own stylesheet, from its root. It loads after Carapace's when the file is there. */
-export const siteStyles = 'src/styles/custom.css';
+export const siteStyles = siteStylesFile;
 
 /** The directives Carapace writes itself. A site that sets one too would end up with two. */
 const ownDirectives = ['frame-src', 'object-src', 'base-uri'];
@@ -193,7 +195,7 @@ export default function carapace(options: CarapaceOptions = {}): AstroIntegratio
       },
 
       // The second look, at the pages a browser will get.
-      'astro:build:done': ({ dir, assets, logger }) => {
+      'astro:build:done': async ({ dir, assets, logger }) => {
         const out = fileURLToPath(dir);
         const legacy = new Set(
           legacyRoutes
@@ -219,6 +221,11 @@ export default function carapace(options: CarapaceOptions = {}): AstroIntegratio
         if (result.problems.length > 0) logger.warn(reportBuilt(result));
         else if (result.legacy.length > 0) logger.warn(legacyNote(result.legacy));
         logger.info(`The built HTML of ${result.pages} ${result.pages === 1 ? 'page' : 'pages'} is inside the allow-list.`);
+
+        // The picture a shared link shows, for every page that names none.
+        const shared = await writeShareImages(out, root, site, base, siteName(root));
+        if (shared.drawn > 0) logger.info(`Drew ${shared.drawn} share ${shared.drawn === 1 ? 'image' : 'images'}.`);
+        else if (shared.why) logger.info(shared.why);
 
         // For search engines and AI tools, once the pages are known to be good.
         writeCopies(out, root, pageFiles(root), settings.registry);

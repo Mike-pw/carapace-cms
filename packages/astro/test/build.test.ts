@@ -480,7 +480,8 @@ describe('a site that says its address in content/site.json', () => {
     expect(html).toContain(`<meta property="og:description" content="${description}">`);
     expect(html).toContain('<meta property="og:type" content="website">');
     expect(html).toContain(`<meta property="og:site_name" content="${title.split(' | ')[1]}">`);
-    expect(html).toContain('<meta name="twitter:card" content="summary">');
+    // The big card, because the build drew a picture for the page.
+    expect(html).toContain('<meta name="twitter:card" content="summary_large_image">');
   });
 
   test('sitemap.xml holds the five pages, and robots.txt points to it', () => {
@@ -518,11 +519,28 @@ describe('a site that says its address in content/site.json', () => {
     expect(built('llms-full.txt').match(/^Source: https:\/\/shop\.example\//gm)).toHaveLength(5);
   });
 
+  test('every page gets a share image the build drew, 1200 by 630, and the tags for it', () => {
+    expect(result.output).toContain('Drew 5 share images.');
+    const picture = readFileSync(path.join(copy, 'dist/_share/repairs.png'));
+    // A PNG says its size in its first chunk: width at byte 16, height at byte 20.
+    expect(picture.subarray(1, 4).toString()).toBe('PNG');
+    expect([picture.readUInt32BE(16), picture.readUInt32BE(20)]).toEqual([1200, 630]);
+    expect(existsSync(path.join(copy, 'dist/_share/index.png'))).toBe(true);
+    const html = built('repairs/index.html');
+    expect(html).toContain('<meta property="og:image" content="https://shop.example/_share/repairs.png">');
+    expect(html).toContain('<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">');
+    expect(html).toContain('<meta name="twitter:card" content="summary_large_image">');
+    expect(html).not.toContain('content="summary"');
+  });
+
   test('the same site with no address has share tags, and no canonical link and no sitemap', () => {
     const html = readFileSync(path.join(fixture('site'), 'dist/index.html'), 'utf8');
     expect(html).toContain('<meta property="og:title"');
     expect(html).not.toContain('rel="canonical"');
     expect(html).not.toContain('og:url');
+    expect(html).not.toContain('og:image');
+    expect(html).toContain('<meta name="twitter:card" content="summary">');
+    expect(existsSync(path.join(fixture('site'), 'dist/_share'))).toBe(false);
     expect(html).not.toContain('ld+json');
     expect(readFileSync(path.join(fixture('site'), 'dist/llms.txt'), 'utf8')).toContain('](/repairs/index.md): ');
     expect(existsSync(path.join(fixture('site'), 'dist/sitemap.xml'))).toBe(false);
