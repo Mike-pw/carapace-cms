@@ -63,7 +63,7 @@ From GitHub's docs, not tested here: a pull request's checks run from the workfl
 6. **On GitHub the session is the owner, less the settings calls the proxy refuses.** Anything the owner can do with a REST call, the session can do (findings 10, 11, 16). So no rule on GitHub can tell the owner's yes from the agent's. A rule that lets the owner through lets the session through.
 7. **A required check from any source proves a job of that name passed, and nothing about who wrote the job** (finding 17). The fake came from `github-actions`, the same source a real check would come from, so tying the rule to GitHub Actions doesn't help. Tying it to a different app does (finding 18). That app has to be one the session can't act as, with its key where the session can't read it.
 8. **The pull-requests-only rule is worth having anyway** (finding 15). It stops a push straight to `main`, by accident or by a tricked agent, so every change at least has a pull request, a preview and a statement before it can be merged.
-9. **What the session can't reach is Cloudflare.** It holds no Cloudflare sign-in. A yes given there is one it can't give, as long as the build can't read the account's token (still not known).
+9. **What the session can't reach is Cloudflare, unless the owner has connected it.** A session holds no Cloudflare sign-in of its own. A yes given there is one it can't give, as long as the build can't read the account's token (still not known), and as long as Claude has no Cloudflare connector. Cloudflare's API can make a version live, and its MCP server covers that API, so an owner who connects it to Claude has handed over the click. Whether a cloud session can use such a connector to do it is not tested.
 
 ## Not known yet
 
@@ -167,6 +167,8 @@ Read on 2026-12-23 from `carapace-spec.md` and the code on the `v1.x` branch, an
 - GitHub's install page can't be opened with "Only select repositories" or a repository already picked. The repository has to exist first, so that it is there to pick.
 - The app's sign-in address is checked strictly, so the Worker's address has to be known before the app is made. v1 made the app first and needed one edit by hand. An approver that is deployed first and writes its own manifest wouldn't.
 
+**Why an app needs something beside it.** An app is an identity with a key. Something has to hold the key and use it. In Mike's `factory` and `website` projects that is GitHub Actions: the key is a repository secret and a workflow trades it for a token (`actions/create-github-app-token`). That fits there, because the agent runs inside the workflow and is not the owner. Here the agent is the owner and can push a workflow, and by GitHub's docs a workflow can read a repository's secrets (not tested). An environment limited to `main` could keep the key from a branch, but GitHub has no trigger that only a person can pull, since the session can make the same calls. The Worker supplies the two things Actions can't: a key out of reach, and a sign-in.
+
 **Where v1's install friction was.** In Cloudflare, as Mike remembered, and one GitHub item:
 
 | v1's step | Why it hurt | In v2 today |
@@ -190,7 +192,7 @@ Not decided. It is Mike's call, and step 14 waits for it. Each way is weighed ag
 | Way | Holds against the agent's access? | Cost to the person |
 | --- | --- | --- |
 | 1. A ruleset: pull requests only, the check required from any source | Half. It stops a push to `main` (finding 15). It doesn't stop a merge call (finding 11), and the check can be met by the change's own workflow (finding 17) | A public repository, or GitHub Pro for a private one |
-| 2. The live site is a click in Cloudflare, not a merge. The deploy command becomes `npx wrangler versions upload`, and the person selects **Promote deployment** | Yes for content, since the session has no Cloudflare sign-in. A change to code could still use the build's token, if the build can read it (not known). `main` itself is not protected | One more click on every change, in Cloudflare's dashboard. Nothing to build |
+| 2. The live site is a click in Cloudflare, not a merge. The deploy command becomes `npx wrangler versions upload`, and the person selects **Promote deployment** | Yes for content, for an owner who hasn't connected Cloudflare to Claude. A change to code could still use the build's token, if the build can read it (not known). `main` itself is not protected | One more click on every change, in Cloudflare's dashboard. Nothing to build |
 | 3. A required status that a person sets by typing on GitHub | No. On GitHub the session is the person | — |
 | 4. Say plainly that it is a promise the agent keeps, and name every change to code | No. It is not a boundary | None |
 | 5. An approver of the owner's own: their app, its key in their Cloudflare, and `main` tied to it (findings 18 and 19) | Yes, by the two refusals measured. Still to show: the app's own merge going through, that the session can't sign in as the person, and that it can't reach the approver's repository | Setup: one more Deploy form, then **Create** and **Install** on GitHub. Per change: one click, on a page that says what changes. A public repository or GitHub Pro. And one more Worker that is theirs to keep |
