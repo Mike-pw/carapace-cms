@@ -11,11 +11,13 @@ The person is probably not a developer. Keep every message short and plain.
 
 Before anything else, run `git push --dry-run origin HEAD:refs/heads/access-check`. Nothing is pushed.
 
-If it is refused, stop and say only this:
+If it is refused because you aren't allowed (a 403, or "permission denied"), stop and say only this:
 
 > Before I build, GitHub needs to let me save changes to your site. Open https://github.com/apps/claude/installations/new, choose "Only select repositories", pick this site's repository, and tell me when it's done.
 
-Then run the check again. Do not build until it passes.
+Then run the check again. Do not build until it passes. If it fails another way, such as no `origin` to push to, tell the person what it printed and ask before you go on.
+
+Then make a new branch for your work, named in lowercase letters and dashes, such as `build-site`. No `/` in the name.
 
 ## 2. Find out what the site is for
 

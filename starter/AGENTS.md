@@ -26,8 +26,8 @@ It can't see these, so they are yours:
 1. **Honest content.** Never invent testimonials, reviews, customer names, statistics, prices, awards, team members or contact details. If you don't have a fact, ask, or leave it out and list it as an open question.
 2. **Real links.** Every link goes to a page that exists. No placeholder links (`#`). A link to a heading on a page, such as `/menu/#drinks`, is fine.
 3. **No HTML in a page.** It isn't an error. It shows up as text on the page.
-4. **Headings in order** (`##` then `###`), and a `description` of 50 to 160 characters.
-5. **Contrast.** When you change a colour, body text needs at least 4.5:1 against its background, in light and dark. A colour set in `custom.css` holds in both, so set its dark value too, in the dark block of that file.
+4. **Headings in order** (`##` then `###`, inside a card too), and a `description` of 50 to 160 characters.
+5. **Contrast.** When you change a colour, text needs at least 4.5:1 against its background, in light and dark: links on the page, and the words on a button. A colour set in `custom.css` holds in both, so set its dark value too, in the dark block of that file.
 
 ## Something interactive
 
@@ -36,7 +36,7 @@ This site sends no script to visitors. A quiz, a calculator, a filter or a game 
 ## Before you say you're done
 
 1. Run `npm run check`. It must print no errors. It checks the pages, then builds the site and checks what was built. If you can't run it, say so before you change anything.
-2. Push your branch. Never push to `main`.
+2. Commit on a branch of its own, named in lowercase letters and dashes with no `/` (`add-menu-page`), and push it. Never commit on or push to the main branch.
 3. Open a pull request if your tool can. If it can't, tell the person to click **Create PR**. Work you pushed only to keep it safe is a draft pull request with "not ready" in its title, so nobody merges it by mistake.
 4. Wait for the preview. Cloudflare posts its address as a comment on the pull request, about a minute after each push. That address is new with every push. The branch also has one that stays the same: swap the letters before the first `-` for the branch's name (`https://<branch>-<site>.<account>.workers.dev`). If you can open it and it shows your newest change, give the person that one. If not, give the newest address from the comment.
 5. Tell the person, in plain words: what you built, what you assumed, what's still open, and that their next step is to open the preview, then click **Merge** when they're happy.

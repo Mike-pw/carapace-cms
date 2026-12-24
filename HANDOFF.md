@@ -364,6 +364,14 @@ Done when: a page in `starter/` with a tag outside the registry fails `npm run b
 5. **Item 8, the hook.** `carapace check --no-build` takes 0.3 seconds on the starter, so the hook runs it whole after an edit in `content/`, and hands its report to Claude with exit code 2 (Claude Code's hooks docs, read 2026-12-24). Not seen running in a real session yet. The docs don't say whether a project's hooks run in a cloud session, though the starter's SessionStart hook does.
 6. **The "create from template" link** in the hosting docs is replaced by "copy the starter folder", since a folder can't be a template.
 
+**A cold trial, the same day.** A fresh agent built a five-page site in a copy of `starter/`, from the starter's own files and nothing else. All five pages passed `check` first time, and each of four errors it provoked on purpose was fixed first try from its fix line. Its verdict: "The checks sped me up", and the time went on what the instructions left out. Fixed in this step: the skill's first check now tells a refused push from a missing remote, the agent is told to make a branch and how to name it, the colour comments in `custom.css` say where each colour really shows, and the contrast rule names links and button words. Left for the package, each a line for a later step:
+
+- **No block makes a button.** `.button` is in the stylesheet and nothing but a form's submit uses it, so a marketing page has no call to action in the brand colour. The `stack` example reads like a row of buttons and renders two plain links.
+- **`--accent-soft` is set and never used**, and `tone="accent"` on a section or a card is not the accent colour.
+- **The `card` example uses `###`** under a page's `#`, which teaches a skipped heading level.
+- **`check` could catch four more things**, all mechanical: a link to a page that isn't there, a `#` link, a description of the wrong length, and a skipped heading level.
+- **"not a tag in the registry"** is jargon for the reader, and the fix line doesn't name `docs/blocks.md`.
+
 **What a site made between steps 10 and 13 has to change** to get the checks: add `@carapace-cms/astro` to `package.json`, replace `astro.config.mjs`, `markdoc.config.mjs` and `src/content.config.ts` with the starter's, add `.carapace-version`, delete `src/layouts/Base.astro`, `src/pages/[...slug].astro` and `src/styles/site.css`, take `public/_headers` from the starter, and move any colours it changed in `site.css` into `custom.css`. A widget's tag moves from `markdoc.config.mjs` to a block in `plugins`, and its script file in `public/` becomes a `<script>` in its component. Nobody is asked to do this by hand: `carapace upgrade` (step 21) is where it belongs, and the two sites built on the test starter keep working as they are.
 
 **Step 13b. Our own site, in a repo of its own, made from the starter. (needs Mike)**

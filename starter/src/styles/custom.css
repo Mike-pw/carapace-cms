@@ -17,19 +17,17 @@
 }
 
 :root {
-  --accent: #ff7a59; /* buttons and the focus ring */
-  --on-accent: #0d1b2a; /* the words on a button */
-  --accent-ink: #c2410c; /* links */
-  --accent-soft: #fff1ec; /* a pale wash of the accent colour */
+  --accent: #ff7a59; /* a form's button, the ring round whatever has the keyboard's focus, and the edge of a quote */
+  --on-accent: #0d1b2a; /* the words on that button. They need 4.5:1 against --accent */
+  --accent-ink: #c2410c; /* links. They need 4.5:1 against the page */
   --font-heading: 'Manrope', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; /* headings and the site's name */
 }
 
-/* The same four colours for a visitor whose device is set to dark. Change a colour above, and change it here too. */
+/* The same three colours for a visitor whose device is set to dark. Change a colour above, and change it here too. */
 @media (prefers-color-scheme: dark) {
   :root {
     --accent: #ff7a59;
     --on-accent: #0d1b2a;
     --accent-ink: #ff9d85;
-    --accent-soft: #3a2018;
   }
 }
