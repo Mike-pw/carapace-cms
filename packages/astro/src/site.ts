@@ -47,11 +47,13 @@ export function siteDetails(raw: unknown): SiteDetails {
 const bare = (path: string): string => (path === '/' ? path : path.replace(/\/$/, ''));
 
 /**
- * Whether a menu link is the page being shown, or the section it is in:
- * `/docs/` is marked on `/docs/blocks/` too. The home link is marked on the home page only.
+ * The `aria-current` value of a menu link: `page` on the page it leads to, `true` on a page
+ * deeper in its section (`/docs/` on `/docs/blocks/`), and nothing anywhere else. The home link
+ * is marked on the home page only.
  */
-export function isCurrent(href: string, path: string): boolean {
+export function isCurrent(href: string, path: string): 'page' | 'true' | undefined {
   const link = bare(href);
   const here = bare(path);
-  return link === here || (link !== '/' && here.startsWith(`${link}/`));
+  if (link === here) return 'page';
+  return link !== '/' && here.startsWith(`${link}/`) ? 'true' : undefined;
 }

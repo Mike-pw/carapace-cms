@@ -27,6 +27,39 @@
   --accent-ink: #c2410c;
   --accent-soft: #fff1ec;
   --font-heading: 'Manrope', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  color-scheme: light;
+}
+
+/*
+ * This site has one look, the light one. Carapace's stylesheet sets these colours again for a
+ * device set to dark, so they are set back here: its light values, and the brand's above.
+ */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper: #ffffff;
+    --paper-2: #f6f8fa;
+    --line: #e3e8ee;
+    --line-strong: #cfd8e2;
+    --text: #1c2733;
+    --muted: #5a6877;
+    --ink: #0d1b2a;
+    --band: #0d1b2a;
+    --on-ink-faint: #7f8fa0;
+    --accent: #ff7a59;
+    --on-accent: #0d1b2a;
+    --accent-ink: #c2410c;
+    --accent-soft: #fff1ec;
+    --note: #2f5bd3;
+    --note-soft: #eef3ff;
+    --note-line: #cfdcfb;
+    --tip: #0f766e;
+    --tip-soft: #ecfdf8;
+    --tip-line: #c4ede2;
+    --warn: #b45309;
+    --warn-soft: #fff8eb;
+    --warn-line: #f6dfb5;
+    --shadow: 0 1px 2px rgb(13 27 42 / 6%), 0 8px 24px rgb(13 27 42 / 6%);
+  }
 }
 
 .button:hover {

@@ -80,6 +80,20 @@ Every page in `content/` links one stylesheet, a file, never a `<style>` element
 }
 ```
 
+The stylesheet has a dark look, for a visitor whose device is set to dark. It is one `@media (prefers-color-scheme: dark)` block that sets the colours again and nothing else. A colour set in `custom.css` as above holds in both settings, so a site that changes a colour sets a dark value for it too, or checks that the one value reads well on both backgrounds:
+
+```css
+@media (prefers-color-scheme: dark) {
+  :root {
+    --accent: #ff8a9c;
+  }
+}
+```
+
+A site with one look sets every colour of that block back to its light value in a block like it, and adds `color-scheme: light` to `:root`.
+
+In the menu, the link of the page being shown has `aria-current="page"`. On a page deeper in a section the section's link has `aria-current="true"`.
+
 A site that wants more than that names its own layout in `carapace({ layout })`. It can replace the default one, or wrap it and fill its named slots: `head`, `brand`, `header-end`, `main` and `footer`.
 
 ```astro

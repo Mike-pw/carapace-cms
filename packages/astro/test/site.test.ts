@@ -26,18 +26,19 @@ describe('what the default layout reads from content/site.json', () => {
 
 describe('which menu link is marked', () => {
   test('the page itself, with or without its last slash', () => {
-    expect(isCurrent('/about/', '/about/')).toBe(true);
-    expect(isCurrent('/about', '/about/')).toBe(true);
-    expect(isCurrent('/about/', '/about')).toBe(true);
+    expect(isCurrent('/about/', '/about/')).toBe('page');
+    expect(isCurrent('/about', '/about/')).toBe('page');
+    expect(isCurrent('/about/', '/about')).toBe('page');
   });
 
-  test('the section a page is in', () => {
-    expect(isCurrent('/docs/', '/docs/blocks/')).toBe(true);
-    expect(isCurrent('/doc/', '/docs/blocks/')).toBe(false);
+  test('the section a page is in, with a value of its own', () => {
+    expect(isCurrent('/docs/', '/docs/blocks/')).toBe('true');
+    expect(isCurrent('/docs', '/docs/blocks/deeper/')).toBe('true');
+    expect(isCurrent('/doc/', '/docs/blocks/')).toBeUndefined();
   });
 
   test('the home link on the home page only', () => {
-    expect(isCurrent('/', '/')).toBe(true);
-    expect(isCurrent('/', '/about/')).toBe(false);
+    expect(isCurrent('/', '/')).toBe('page');
+    expect(isCurrent('/', '/about/')).toBeUndefined();
   });
 });

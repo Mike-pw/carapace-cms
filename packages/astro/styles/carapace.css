@@ -3,6 +3,8 @@
  * (by its class names). Every page in content/ gets it, as one file. It is Carapace's, so an
  * update replaces it. A site changes its look in src/styles/custom.css, which loads after this
  * file: set any of the custom properties below there, or add rules of its own.
+ * The dark look is the second block below. It sets the same colours again and nothing else, so
+ * a site that changes a colour sets it for dark too, in a block like it in custom.css.
  * Global CSS only: Carapace blocks never use Astro's scoped styles.
  */
 
@@ -14,7 +16,8 @@
   --line-strong: #cfd8e2; /* borders that have to show: form fields, table heads, a card under the pointer */
   --text: #1c2733; /* body text */
   --muted: #5a6877; /* small print */
-  --ink: #0d1b2a; /* headings, the site's name, and the dark bands: the footer, code, an accent card */
+  --ink: #0d1b2a; /* headings and the site's name */
+  --band: var(--ink); /* the dark bands: the footer, code, an accent card */
   --on-ink: #ffffff; /* headings on a dark band */
   --on-ink-soft: #dbe3ea; /* links on a dark band */
   --on-ink-muted: #b8c4d0; /* text on a dark band */
@@ -50,6 +53,38 @@
   --gap-lg: 2rem;
   --measure: 44rem; /* a column of text */
   --wide: 72rem; /* the header and the footer */
+
+  /* Form fields and scrollbars follow the visitor's setting too. */
+  color-scheme: light dark;
+}
+
+/* The same colours for a visitor whose device is set to dark. Fonts, corners and spacing stay. */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper: #0d1b2a;
+    --paper-2: #1b2b3c;
+    --line: #2f4154;
+    --line-strong: #5f758a;
+    --text: #e7edf3;
+    --muted: #b8c4d0;
+    --ink: #ffffff;
+    --band: #1b2b3c;
+    --on-ink-faint: #9aa9b8;
+    --accent: #8fb0ff;
+    --on-accent: #0d1b2a;
+    --accent-ink: #9dbaff;
+    --accent-soft: #16294a;
+    --note: #8fb0ff;
+    --note-soft: #14274a;
+    --note-line: #2c4680;
+    --tip: #5fd4c4;
+    --tip-soft: #0f2e30;
+    --tip-line: #1f5250;
+    --warn: #f2b25c;
+    --warn-soft: #33260f;
+    --warn-line: #5e461d;
+    --shadow: 0 1px 2px rgb(0 0 0 / 30%), 0 8px 24px rgb(0 0 0 / 30%);
+  }
 }
 
 *,
@@ -150,7 +185,7 @@ pre {
   font-family: var(--mono);
   font-size: 0.88rem;
   line-height: 1.6;
-  background: var(--ink);
+  background: var(--band);
   color: var(--code-text);
   border-radius: var(--radius-sm);
   padding: 1.1rem 1.25rem;
@@ -250,7 +285,7 @@ hr {
 }
 
 .site-nav a:hover,
-.site-nav a[aria-current='page'] {
+.site-nav a[aria-current] {
   color: var(--ink);
   background: var(--paper-2);
 }
@@ -297,7 +332,7 @@ hr {
 
 .site-footer {
   margin-top: 6rem;
-  background: var(--ink);
+  background: var(--band);
   color: var(--on-ink-muted);
   padding: 3.5rem 0;
   font-size: 0.95rem;
@@ -507,8 +542,8 @@ a.card h3::after {
 }
 
 .card-accent {
-  background: var(--ink);
-  border-color: var(--ink);
+  background: var(--band);
+  border-color: var(--band);
 }
 
 .card-accent,
