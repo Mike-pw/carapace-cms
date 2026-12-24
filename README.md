@@ -21,7 +21,8 @@ Content is Markdoc in git, Astro builds plain HTML, and guardrails (a content gr
 | Path | What |
 | --- | --- |
 | `packages/astro` | `@carapace-cms/astro`, the integration and the `carapace` command ([README](packages/astro/README.md)) |
-| `apps/website` | carapace-cms.com, built with Carapace |
+| `starter` | The site the Deploy to Cloudflare button copies |
+| `apps/guard` | The guard, a Worker that checks pull requests |
 | `brand` | The logo, favicon, avatars and share image, with notes on where each file goes ([README](brand/README.md)) |
 | `scripts/pack-smoke.mjs` | Packs the packages and builds a fresh site from the tarballs, to test the real install path |
 
@@ -29,13 +30,12 @@ Content is Markdoc in git, Astro builds plain HTML, and guardrails (a content gr
 
 ```bash
 pnpm install
-pnpm build          # packages, then the website
-pnpm dev            # website dev server
+pnpm build          # the packages
 pnpm test           # builds the package, runs its tests
 pnpm test:install   # pack, install into a fresh site, check and build it
 ```
 
-In `apps/website`, `pnpm exec carapace check` checks the website the way CI does, and `pnpm exec carapace format` formats its pages.
+The website, carapace-cms.com, is in its own repo, [carapace-website](https://github.com/Mike-pw/carapace-website). It installs the package from npm like any other site. CI here also builds it against this repo's unpublished package, so a change can't break the real site unseen.
 
 Requires Node 22.23.4 or later.
 

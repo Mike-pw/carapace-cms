@@ -11,7 +11,7 @@ concurrency:
 
 jobs:
   build:
-    name: Build packages and website
+    name: Build and test the packages
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -24,10 +24,6 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm build
       - run: pnpm test
-      # Plain `carapace check`, never --no-build: the content, then a build and the built pages.
-      - name: carapace check on the website
-        run: pnpm exec carapace check
-        working-directory: apps/website
 
   install-path:
     name: Packed packages build a fresh site
@@ -70,3 +66,30 @@ jobs:
           npm run build
           npx carapace check
 
+
+  website:
+    name: Our website builds on this repo's package
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Pack this repo's package
+        run: pnpm --filter @carapace-cms/astro pack --pack-destination "$RUNNER_TEMP/pack"
+      # carapace-cms.com lives in its own repo. It is public, so no token is needed.
+      - uses: actions/checkout@v4
+        with:
+          repository: Mike-pw/carapace-website
+          path: website
+      # Plain `carapace check`, never --no-build: the content, then a build and the built pages.
+      - name: The website on this repo's package
+        working-directory: website
+        run: |
+          npm ci --no-audit --no-fund
+          npm install --no-save --no-audit --no-fund "$RUNNER_TEMP"/pack/*.tgz
+          npm run build
+          npx carapace check

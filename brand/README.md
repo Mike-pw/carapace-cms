@@ -74,7 +74,7 @@ The header mark is one path with no fonts, filters, images or script, about
 ## Colours
 
 No colours were added or changed. These are the values already in
-`apps/website/src/styles/custom.css`, and Carapace's own defaults in
+`src/styles/custom.css` in the website's repo, `carapace-website`, and Carapace's own defaults in
 `packages/astro/styles/carapace.css`.
 
 | Name | Hex | Role in the logo |
@@ -122,7 +122,7 @@ The logo files use Manrope only as outlines, so they need no font file.
 
 The website sets its headings and the name in the header and footer in
 Manrope too (Mike, 2026-12-23). It loads one file, the Latin variable font
-with weights 200 to 800, 24 KB, kept in `apps/website/src/assets/fonts/`
+with weights 200 to 800, 24 KB, kept in `src/assets/fonts/` in `carapace-website`
 beside its licence. Body text stays on the system sans-serif stack.
 
 Manrope is by Mikhail Sharanda and is published under the SIL Open Font

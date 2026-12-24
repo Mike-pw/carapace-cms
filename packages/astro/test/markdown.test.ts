@@ -61,7 +61,7 @@ const tagsLeft = (markdown: string): string[] =>
     .filter((line) => /\{%|%\}/.test(line));
 
 describe('every page we have', () => {
-  const folders = ['../../apps/website/content', '../../starter/content', 'test/fixtures/site/content', 'test/fixtures/basic/content'];
+  const folders = ['../../starter/content', 'test/fixtures/site/content', 'test/fixtures/basic/content'];
   const files = folders.flatMap((folder) => {
     const from = path.join(import.meta.dirname, '..', folder);
     return readdirSync(from, { recursive: true, encoding: 'utf8' })
@@ -70,7 +70,7 @@ describe('every page we have', () => {
   });
 
   test('there are pages to try', () => {
-    expect(files.length).toBeGreaterThan(40);
+    expect(files.length).toBeGreaterThan(8);
   });
 
   test.each(files.map((file) => [path.relative(path.join(import.meta.dirname, '../../..'), file), file]))(
