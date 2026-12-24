@@ -502,6 +502,12 @@ A new `apps/guard` in this repo, a Cloudflare Worker in TypeScript. Look up ever
 
 Done when: the four commands pass with `apps/guard` in them, a recorded "content only" event produces a `success` call and a recorded "touches `astro.config.mjs`" event produces `action_required`, a body with a wrong signature gets 401, and the logging test passes. Nothing is deployed in this step.
 
+**Built 2026-12-24.** `apps/guard`, 101 tests with no network, against seven webhook bodies recorded in step G1. It bundles to 25 KiB with no bindings (`wrangler deploy --dry-run`, which uploads nothing). Nothing is deployed and no app is created. Three things it found, for Mike to weigh before G3:
+
+1. `content/site.json` (the menu and the footer) is held, because the rule passes only `.mdoc` pages and images. So a change to the menu needs the owner's yes. That is the rule as written, and it is the safe side.
+2. There is no way to ask the guard to look again. If GitHub is down when a pull request opens, no check is posted and nothing merges until a new commit is pushed. Handling GitHub's "Re-run" (`check_run` with `rerequested`) would fix it, and it means the app also subscribes to that event.
+3. A webhook delivery's id is too long for a JavaScript number, so anything that reads one keeps it as text.
+
 **Step G3. Turning it on. (Mike creates and deploys)**
 
 1. `docs/guard-deploy.md` holds the exact commands, in order, and what each prints when it worked. Mike creates the app under the organisation, creates the Cloudflare account, makes a token scoped to that one Worker with the Editor role, and deploys. The agent never holds that token and never connects to that account.

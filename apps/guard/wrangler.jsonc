@@ -1,0 +1,21 @@
+{
+  // The Carapace guard. Deployed by its owner, by hand, to a Cloudflare account
+  // that holds nothing else and has no agent connected to it (docs/guard-deploy.md, step G3).
+  "name": "carapace-guard",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  "observability": {
+    // The only lines kept are the ones log() writes: the kind of event, the
+    // installation's number, the outcome and the time taken.
+    "logs": {
+      "enabled": true,
+      // Off, because an invocation log holds the request's address, and the
+      // addresses of /yes and /callback carry a sealed token and a sign-in code.
+      "invocation_logs": false
+    },
+    "redact_query_string": true,
+    "traces": { "enabled": false }
+  }
+}

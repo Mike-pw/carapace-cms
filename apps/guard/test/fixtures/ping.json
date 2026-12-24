@@ -1,0 +1,23 @@
+{
+ "zen": "Favor focus over features.",
+ "hook_id": 729339783,
+ "hook": {
+  "type": "App",
+  "id": 729339783,
+  "name": "web",
+  "active": true,
+  "events": [
+   "pull_request"
+  ],
+  "config": {
+   "content_type": "json",
+   "secret": "********",
+   "url": "https://guard.example/webhook",
+   "insecure_ssl": "0"
+  },
+  "updated_at": "2026-12-24T14:58:25Z",
+  "created_at": "2026-12-24T14:58:25Z",
+  "app_id": 4004,
+  "deliveries_url": "https://api.github.com/app/hook/deliveries"
+ }
+}
