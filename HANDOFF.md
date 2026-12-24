@@ -223,6 +223,25 @@ Approved by Mike on 2026-12-23, with its order. Read `docs/research/front-door-t
 
 A new step names the ask it serves. If it serves none, it doesn't belong here.
 
+**The run to SiteSignals** (Mike, 2026-12-24: "finish off the remaining steps before we launch and test the SiteSignals run"). Four build steps stand between today and step 13c, and Mike's own part comes between them. Do one row at a time, and stop at each row that is Mike's.
+
+| Order | What | Who | Needs first |
+| --- | --- | --- | --- |
+| 1 | Step 10, the front door in the test starter | Agent, a pull request in `carapace-starter` | Nothing |
+| 2 | Step 11b, the layout and the block styles in the package | Agent | Nothing. It can run beside row 1, since they are different repositories |
+| 3 | Merge rows 1 and 2 | Mike | |
+| 4 | The folder deploy click (Waiting on Mike, 5b) | Mike | Nothing. It can be done any time before row 8 |
+| 5 | Step 12, everything ready for the publish | Agent | Row 2 merged, so `0.1.0` holds it |
+| 6 | Merge row 5, then publish `0.1.0` from `docs/releasing.md` | Mike | |
+| 7 | Step 12's last part: `npm view`, `pnpm test:registry`, and the tag with Mike's yes | Agent | Row 6 |
+| 8 | Step 13, the starter on the package | Agent | Rows 4 and 7 |
+| 9 | Merge row 8, and deploy once from the real button | Mike | |
+| 10 | Step 13c, SiteSignals | Mike, then the agent for the record and the post | Row 9 |
+
+Step 11 (the fixed brief, run again after step 10) and step 13b (our own site in its own repository) are not on this path. Step 11 can be run at any point after row 3. Step 13b waits until after SiteSignals unless Mike says otherwise.
+
+Until the website's push trigger is fixed (Waiting on Mike, item 3), a merge that changes `apps/website` is not live until someone runs `pnpm build` and then `npx wrangler@4 deploy` in `apps/website`. That is Mike's to ask for. An agent doing a step does not deploy.
+
 **Releases.** `0.1.0` is published in step 12, with step 11b in it (changed 2026-12-23. It was to go out as it is. Nothing is published yet, and the starter and our own site both need the layout and the styles from npm). Work after it goes out as `0.2.0-beta.N` under the `next` tag, never as `0.1.x`: a site made from the starter takes `^0.1.0`, and a new check arriving in a patch could fail its next build before `carapace upgrade` exists. `starter/` on `main` stays on `0.1.0` until step 21, because `main` is what the Deploy button copies. A beta is tested from a `next` branch of this repo (the button's address takes `tree/next/starter`).
 
 ### Part 1. The front door, with no package needed
@@ -292,7 +311,7 @@ The starter's source moves into `starter/` at the top of this repo, and the Depl
 7. On the website: the note at the top of the Get started page, and the "moves onto the package in v0.2" lines in the docs. Delete `docs/drafts/step-10/`.
 
 8. A hook in `.claude/settings.json` runs the content check after an edit to a file in `content/`, so a wrong tag comes back before the next file is written (spec, "Feedback in seconds"). Measured 2026-12-23: `carapace check` takes 1.6 to 2.0 seconds on the website's 33 pages, content and built pages together. That is too slow after every edit, so the hook checks content only, and only the file that changed if that is still over a second. Look up the hook's format in Claude Code's docs, don't write it from memory.
-9. Rewrite `docs/agents/interactive.md` for the package. Step 10's guide puts a widget's script in `public/behaviours/` and loads it with `src`. On the package that fails the build (measured 2026-12-23 on the website: "This script is not in the page's Content Security Policy", on every page). The road from here on is a plain `<script>` with no attributes in the widget's own Astro component, which Astro bundles and the policy hashes, and no edit to `_headers`. Build one widget in `starter/` that way as the test, and say in the pull request what a site made between steps 10 and 13 has to change.
+9. Bring `docs/agents/interactive.md` over for the package. Since 2026-12-24 step 10's guide already uses the package's road, a plain `<script>` with no attributes in the widget's own Astro component, so the scripts themselves don't move. What changes: no edit to `public/_headers` for a script, since the package's build writes each script's hash into the page's policy. The line about `astro.config.mjs` goes, since an inline script from a component is allowed there. "Try it in a browser" names `npm run check` first. A script file in `public/` still fails the build (measured 2026-12-23 on the website: "This script is not in the page's Content Security Policy", on every page), so keep that rule. Build one widget in `starter/` as the test, and say in the pull request what a site made between steps 10 and 13 has to change.
 
 Find out first: that a built starter page shows no console errors in Chrome with both policies on it, the package's `<meta>` one and the `_headers` one (a resource has to pass both). And that `content/site.json` and `src/setup/ideas.json` don't trip the content check. And first of all, that the Deploy button works on a folder: put a throwaway copy of the test starter in a folder on a branch of this repo, and have Mike deploy from `tree/<branch>/<folder>` once. Cloudflare's docs say the folder becomes the root of the new repository and has to hold the whole app with its dependencies (read 2026-12-23). If it doesn't work, stop (rule 5): the fallback is the old plan, a script that copies `starter/` out to `carapace-starter`.
 
@@ -650,7 +669,7 @@ For v0.2, most pressing first:
 4. **Run the front door test again** after step 10 is merged (step 11, and "The front door test").
 5. **Publish `0.1.0`** when step 12 is ready. It needs his npm sign-in, and it can't be undone.
 5a. **What `0.1.0` holds.** The plan now puts step 11b (the default layout and the block styles) in before the publish, because nothing is published yet. Say so if `0.1.0` should go out as it is, with those following as `0.2.0-beta.1`.
-5b. **One deploy from a folder** (step 13). A throwaway run of the Deploy button against a folder of this repo, to see that Cloudflare copies only the folder.
+5b. **One deploy from a folder** (step 13). A throwaway run of the Deploy button against a folder of this repo, to see that Cloudflare copies only the folder. It is ready (2026-12-23): the branch `deploy-folder-test` holds a copy of the test starter in `deploy-test/`, and the address is `https://deploy.workers.cloudflare.com/?url=https://github.com/Mike-pw/carapace-cms/tree/deploy-folder-test/deploy-test`. Mike clicks it and says what repository it made. The agent then checks that the new repository holds only the folder's files and that its build passed, writes the result under step 13, and deletes the branch. The new repository and its Worker are Mike's to remove.
 5c. **The `carapace-website` repo** (step 13b). Make it, or say the agent may. Then point the Cloudflare Worker `carapace-website` at its builds.
 5d. **Archiving `carapace-starter`** once a deploy from the folder has worked. GitHub's "create from template" link goes with it, since only a whole repository can be a template. Nothing uses that link today. If people on other hosts ask for it, the fix is to keep `carapace-starter` as a copy that a script writes from `starter/` at each release and nobody edits by hand.
 5e. **How a new site looks before its owner changes anything.** Step 11b's defaults start from our site's look without the logo, the coral and Manrope. Say so if a new site should start somewhere else.
