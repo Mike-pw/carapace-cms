@@ -60,13 +60,16 @@ function heldList(verdict: Verdict): string {
 /**
  * `GET /callback`. GitHub sends the browser here after a sign-in, with the
  * link's sealed value back as `state`. It also sends people here straight
- * after Install, with no `state`, because the app asks for sign-in during
- * installation (step G1).
+ * after Install, because the app asks for sign-in during installation
+ * (step G1). That visit carries `setup_action`, and its `state` is absent or
+ * is a value of GitHub's own that this guard never sealed (seen 2026-12-24
+ * with the real app). A `state` this guard did seal always wins.
  */
 export async function handleCallback(url: URL, env: Env, deps: Deps): Promise<Response> {
   const startedAt = deps.now();
   const state = url.searchParams.get('state');
-  if (!state) {
+  const held = state ? readHeld(await unseal(env, deps, state)) : null;
+  if (!held && (!state || url.searchParams.has('setup_action'))) {
     const installation = Number(url.searchParams.get('installation_id'));
     log('install.callback', Number.isInteger(installation) && installation > 0 ? installation : null, 'installed', deps.now() - startedAt);
     return page(
@@ -78,7 +81,6 @@ export async function handleCallback(url: URL, env: Env, deps: Deps): Promise<Re
     );
   }
 
-  const held = readHeld(await unseal(env, deps, state));
   if (!held) {
     log('yes.callback', null, 'bad-link', deps.now() - startedAt);
     return page('This link doesn’t work', again, 400);
