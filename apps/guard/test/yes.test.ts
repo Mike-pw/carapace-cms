@@ -187,6 +187,30 @@ describe('the yes', () => {
     expect(w.checks).toHaveLength(1);
   });
 
+  it('goes through from its own page when the browser sends Origin: null', async () => {
+    // What Chrome sent from the guard's own form on 2026-12-24.
+    const { w, yesUrl } = await heldWorld();
+    const grant = grantOf(await (await send(w, callback(yesUrl))).res.text());
+    const { res } = await send(w, approve(grant, { Origin: 'null', 'Sec-Fetch-Site': 'same-origin' }));
+    expect(res.status).toBe(200);
+    expect(w.checks).toHaveLength(2);
+  });
+
+  it('is refused from another site that hides its origin', async () => {
+    const { w, yesUrl } = await heldWorld();
+    const grant = grantOf(await (await send(w, callback(yesUrl))).res.text());
+    const hidden: Record<string, string>[] = [{ Origin: 'null', 'Sec-Fetch-Site': 'cross-site' }, { Origin: 'null' }, { Origin: ORIGIN, 'Sec-Fetch-Site': 'same-site' }];
+    for (const headers of hidden) {
+      expect((await send(w, approve(grant, headers))).res.status).toBe(403);
+    }
+    expect(w.checks).toHaveLength(1);
+  });
+
+  it('serves its pages with a referrer policy that keeps Origin on its own form', async () => {
+    const { res } = await send(world(), get(`${ORIGIN}/`));
+    expect(res.headers.get('Referrer-Policy')).toBe('same-origin');
+  });
+
   it('runs out after ten minutes', async () => {
     const { w, yesUrl } = await heldWorld();
     const start = Date.now();
