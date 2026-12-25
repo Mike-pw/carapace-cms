@@ -11,9 +11,15 @@ The person is probably not a developer. Keep every message short and plain.
 
 Run `git push --dry-run origin HEAD:refs/heads/access-check`. Nothing is pushed.
 
-If it is refused because you aren't allowed (a 403, or "permission denied"), stop and say only this:
+If it is refused because you aren't allowed (a 403, or "permission denied"), or you have no way to push at all, stop and say only one of these two messages.
+
+If you are Claude:
 
 > Before I change anything, GitHub needs to let me save changes to your site. Open https://github.com/apps/claude/installations/new, choose "Only select repositories", pick this site's repository, and tell me when it's done.
+
+If you are any other tool, don't send them to that page. It gives access to Claude and to nothing else. Say this, with your own product's name, and add where in your product that setting is if you know:
+
+> Before I change anything, I need permission to save changes to your site. Give my GitHub connection write access to this site's repository, and tell me when it's done.
 
 ## 2. Understand the change
 
