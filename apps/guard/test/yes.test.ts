@@ -161,7 +161,7 @@ describe('the yes', () => {
     const { res } = await send(w, approve(grant));
     expect(res.status).toBe(200);
     expect(w.checks).toHaveLength(2);
-    expect(w.checks[1]).toMatchObject({ name: 'carapace-guard', head_sha: SHA, conclusion: 'success', output: { title: 'The owner said yes' } });
+    expect(w.checks[1]).toMatchObject({ name: 'carapace-guard', head_sha: SHA, conclusion: 'success', output: { title: 'Approved by the owner' } });
   });
 
   it('can’t be given by opening an address', async () => {

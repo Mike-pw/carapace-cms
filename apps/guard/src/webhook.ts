@@ -49,7 +49,7 @@ async function review(env: Env, deps: Deps, origin: string, held: Held, changedF
       await postCheck(deps, token, held.r, held.s, {
         conclusion: 'action_required',
         title: 'Held for the owner',
-        summary: `${explain(verdict)} It waits for the site's owner to say yes.\n\n[Open the page to say yes](${yesUrl})`,
+        summary: `${explain(verdict)} It waits for the site's owner to approve it.\n\n[Open the page to approve](${yesUrl})`,
         detailsUrl: yesUrl,
       });
     }
