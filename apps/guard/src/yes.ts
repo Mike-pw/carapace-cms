@@ -126,8 +126,14 @@ export async function handleApprove(request: Request, env: Env, deps: Deps): Pro
   const startedAt = deps.now();
   const url = new URL(request.url);
   // A form on another site can't press the button: a browser says where a POST came from.
+  // `Sec-Fetch-Site` is read first, because `Origin` alone isn't enough: a page
+  // served with `Referrer-Policy: no-referrer` makes a browser send `Origin: null`
+  // from its own form (seen 2026-12-24 with the real app, where the owner's own
+  // button was refused). Without `Sec-Fetch-Site`, `Origin` has to match.
+  const site = request.headers.get('Sec-Fetch-Site');
   const origin = request.headers.get('Origin');
-  if (origin !== null && origin !== url.origin) {
+  const fromHere = site !== null ? site === 'same-origin' : origin === null || origin === url.origin;
+  if (!fromHere) {
     log('yes.approve', null, 'bad-link', deps.now() - startedAt);
     return page('This yes didn’t come from this page', again, 403);
   }

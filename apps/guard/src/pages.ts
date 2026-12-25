@@ -6,7 +6,9 @@ export const escapeHtml = (value: unknown): string =>
 const HEADERS = {
   'Content-Security-Policy': "default-src 'none'; style-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
   'Cache-Control': 'no-store',
-  'Referrer-Policy': 'no-referrer',
+  // Nothing is told to another site. To this one, the page's address is sent,
+  // and with it a real `Origin` on the button's POST. `no-referrer` made it `null`.
+  'Referrer-Policy': 'same-origin',
   'X-Content-Type-Options': 'nosniff',
 };
 
