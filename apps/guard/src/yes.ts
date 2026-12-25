@@ -40,16 +40,16 @@ export async function handleYes(url: URL, env: Env, deps: Deps): Promise<Respons
   }
   log('yes.page', held.a, 'shown', deps.now() - startedAt);
   return page(
-    'A change is waiting for your yes',
-    `<p>A change to your site touches something outside its content, so it is held until the site’s owner says yes.</p>
+    'A change is waiting for your approval',
+    `<p>A change to your site touches something outside its content, so it is held until the site’s owner approves it.</p>
 <p><a class="button" href="${escapeHtml(signInUrl(env, url.origin, sealed ?? ''))}">Sign in with GitHub to see it</a></p>
-<p class="small">Signing in tells Carapace Guard who you are, so it can ask GitHub whether you may say yes for this site. It keeps nothing afterwards.</p>
+<p class="small">Signing in tells Carapace Guard who you are, so it can ask GitHub whether you may approve changes to this site. It keeps nothing afterwards.</p>
 ${agents}`,
   );
 }
 
 function heldList(verdict: Verdict): string {
-  if (verdict.pass) return '<p>GitHub now lists only content files for this change. Saying yes lets it through as it is.</p>';
+  if (verdict.pass) return '<p>GitHub now lists only content files for this change. Approving lets it through as it is.</p>';
   if (verdict.why !== 'outside-content') return `<p>${escapeHtml(explain(verdict))}</p>`;
   const shown = verdict.held.slice(0, SHOWN_AT_MOST);
   const more = verdict.held.length - shown.length;
@@ -76,7 +76,7 @@ export async function handleCallback(url: URL, env: Env, deps: Deps): Promise<Re
       'Carapace Guard is installed',
       `<p>It does nothing until your site’s <code>main</code> branch asks for its check. In your site’s folder, run:</p>
 <p><code>npx carapace harden --guard</code></p>
-<p>From then on, a change that only touches content passes by itself, and anything else waits for your yes.</p>
+<p>From then on, a change that only touches content passes by itself, and anything else waits for your approval.</p>
 <p class="small">You can close this tab.</p>`,
     );
   }
@@ -96,7 +96,7 @@ export async function handleCallback(url: URL, env: Env, deps: Deps): Promise<Re
   const token = await repositoryToken(env, deps, held.a, held.i);
   if (!maySayYes(await accessOf(deps, token, held.r, login), plan)) {
     log('yes.callback', held.a, 'may-not', deps.now() - startedAt);
-    return page('You can’t say yes for this site', '<p>Only someone who can change the site’s repository can. Ask its owner.</p>', 403);
+    return page('You can’t approve changes to this site', '<p>Only someone who can change the site’s repository can. Ask its owner.</p>', 403);
   }
 
   const now = await pullNow(deps, token, held.r, held.n);
@@ -109,14 +109,14 @@ export async function handleCallback(url: URL, env: Env, deps: Deps): Promise<Re
 
   log('yes.callback', held.a, 'may', deps.now() - startedAt);
   return page(
-    'Say yes to this change?',
+    'Approve this change?',
     `<p>Pull request ${escapeHtml(held.n)} in <code>${escapeHtml(held.r)}</code>, commit <code>${escapeHtml(held.s.slice(0, 7))}</code>.</p>
 ${heldList(verdict)}
 <form method="post" action="/approve">
 <input type="hidden" name="grant" value="${escapeHtml(grant)}">
-<button class="button" type="submit">Yes, let this change through</button>
+<button class="button" type="submit">Approve this change</button>
 </form>
-<p class="small">Your yes is for this commit only. If the change is edited afterwards, it is held again. To say no, close this tab.</p>
+<p class="small">Your approval is for this commit only. If the change is edited afterwards, it is held again. To refuse, close this tab.</p>
 ${agents}`,
   );
 }
@@ -129,7 +129,7 @@ export async function handleApprove(request: Request, env: Env, deps: Deps): Pro
   const origin = request.headers.get('Origin');
   if (origin !== null && origin !== url.origin) {
     log('yes.approve', null, 'bad-link', deps.now() - startedAt);
-    return page('This yes didn’t come from this page', again, 403);
+    return page('This approval didn’t come from this page', again, 403);
   }
   let grantText: unknown = null;
   try {
@@ -141,19 +141,19 @@ export async function handleApprove(request: Request, env: Env, deps: Deps): Pro
   const held = readHeld(grant);
   if (!held || grant?.yes !== true || typeof grant.exp !== 'number') {
     log('yes.approve', null, 'bad-link', deps.now() - startedAt);
-    return page('This yes has run out', again, 400);
+    return page('This approval has run out', again, 400);
   }
 
   const token = await repositoryToken(env, deps, held.a, held.i);
   const now = await pullNow(deps, token, held.r, held.n);
   if (now.sha !== held.s || !now.open) {
     log('yes.approve', held.a, 'stale-commit', deps.now() - startedAt);
-    return page('This change has moved on', '<p>It was changed again or closed after the page was opened, so this yes no longer fits it. Open the link from the newest check.</p>', 409);
+    return page('This change has moved on', '<p>It was changed again or closed after the page was opened, so this approval no longer fits it. Open the link from the newest check.</p>', 409);
   }
   await postCheck(deps, token, held.r, held.s, {
     conclusion: 'success',
-    title: 'The owner said yes',
-    summary: 'This change touches something outside the site’s content. It was held, and the owner signed in and said yes to this commit.',
+    title: 'Approved by the owner',
+    summary: 'This change touches something outside the site’s content. It was held, and the owner signed in and approved this commit.',
   });
   log('yes.approve', held.a, 'yes', deps.now() - startedAt);
   return page('Done', `<p>The check on commit <code>${escapeHtml(held.s.slice(0, 7))}</code> now passes. You can close this tab and merge on GitHub.</p>`);

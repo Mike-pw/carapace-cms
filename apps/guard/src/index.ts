@@ -14,7 +14,7 @@ export async function handle(request: Request, env: Env, ctx: Context, deps: Dep
   const route = `${request.method} ${url.pathname}`;
   try {
     if (route === 'GET /') {
-      return page('A reviewer for your site', '<p>Carapace Guard lets a change through by itself when it only touches your site’s content, and holds anything else until you say yes.</p><p><a href="https://carapace-cms.com">carapace-cms.com</a></p>');
+      return page('A reviewer for your site', '<p>Carapace Guard lets a change through by itself when it only touches your site’s content, and holds anything else until you approve it.</p><p><a href="https://carapace-cms.com">carapace-cms.com</a></p>');
     }
     if (route === 'GET /style.css') return stylesheet();
     if (SECRETS.some((name) => !env[name])) {
