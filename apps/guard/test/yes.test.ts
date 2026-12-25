@@ -136,6 +136,22 @@ describe('straight after Install', () => {
     expect(await res.text()).toContain('carapace harden --guard');
     expect(w.calls).toEqual([]);
   });
+
+  it('shows the same page when GitHub adds a state of its own', async () => {
+    const w = world();
+    const { res } = await send(w, get(`${ORIGIN}/callback?code=sign-in-code&installation_id=3003&setup_action=install&state=not-ours`));
+    expect(res.status).toBe(200);
+    expect(await res.text()).toContain('carapace harden --guard');
+    expect(w.calls).toEqual([]);
+  });
+
+  it('still refuses a state it did not seal on a visit that is not an install', async () => {
+    const w = world();
+    const { res } = await send(w, get(`${ORIGIN}/callback?code=sign-in-code&state=not-ours`));
+    expect(res.status).toBe(400);
+    expect(await res.text()).toContain('This link doesn’t work');
+    expect(w.calls).toEqual([]);
+  });
 });
 
 describe('the yes', () => {

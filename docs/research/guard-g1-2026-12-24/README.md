@@ -82,6 +82,7 @@ One earlier session was attached to `carapace-cms` by mistake and read this proj
 It saves one screen on the owner's first yes.
 
 - **With it (app A).** The install button read "Install & Authorize", and the page said "Next: you'll be redirected to" the Worker's `/callback`. GitHub sent `code`, `installation_id` and `setup_action=install`, and the code signed Mike in. At his first yes, GitHub went straight from the guard's link to the yes page with no screen between. It sent `code`, `iss` and `state`.
+  - **Added 2026-12-24, with the real app (Carapace Guard).** The same install visit also carried a `state` with a value, which the guard had not sealed, and the guard showed "This link doesn't work". How Mike reached the Install page was not recorded, so where that `state` came from is not known. The guard now treats a visit with `setup_action` as an install unless the `state` is one it sealed.
 - **Without it (app B).** The first sign-in stopped on a screen headed "wants access to your GitHub account", listing "Verify your GitHub identity", "Know which resources you can access" and "Act on your behalf", with an **Authorize** button.
 
 With it on, GitHub ignores the app's Setup URL and sends the person to the callback address. So the page after Install is the guard's callback, and it has to handle a visit with no held change.
