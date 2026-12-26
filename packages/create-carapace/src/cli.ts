@@ -4,7 +4,7 @@ import { emitKeypressEvents } from 'node:readline';
 import { createInterface } from 'node:readline/promises';
 import { create, type Options, type Paint, type Ran, type World } from './create.js';
 
-const usage = `npm create carapace [name] [-- --quick] [--public | --private] [--no-guard] [--yes]
+const usage = `npm create carapace [name] [-- --local] [--public | --private] [--no-guard] [--yes]
 
   Makes a Carapace website: a folder with the site in it, its repository on
   GitHub with the rules on, and Cloudflare open at the page that puts it live.
@@ -16,8 +16,8 @@ const usage = `npm create carapace [name] [-- --quick] [--public | --private] [-
   --public      A public repository. GitHub's rules are free on one.
   --private     A private repository. The rules need a paid GitHub plan.
   --no-guard    Don't install Carapace Guard.
-  --quick       Take the default options: a public repository, with Carapace
-                Guard. It still asks for a name and offers what is missing.
+  --local       Local only: the site's folder and nothing else. No GitHub,
+                no rules, no hosting. Those are yours to set up.
   --yes         Ask nothing and take every default. For an agent or a script:
                 it installs nothing and signs in to nothing, and says what is
                 missing instead.
@@ -116,7 +116,7 @@ async function main(args: string[]): Promise<number> {
     if (arg === '--yes' || arg === '-y') options.yes = true;
     else if (arg === '--public' || arg === '--private') options.visibility = arg === '--public' ? 'public' : 'private';
     else if (arg === '--no-guard') options.guard = false;
-    else if (arg === '--quick') options.quick = true;
+    else if (arg === '--local') options.local = true;
     else if (!arg.startsWith('-') && options.name === undefined) options.name = arg;
     else {
       process.stderr.write(`npm create carapace takes no option '${arg}'.\n\n${usage}`);

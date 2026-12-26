@@ -108,8 +108,8 @@ describe('npm create carapace', () => {
     ]);
     expect(w.opened).toEqual([cloudflarePage]);
     expect(w.text()).toContain('Pick my-bakery from the list, then click Next.');
-    expect(w.text()).toContain('Leave every setting as it is, and click Deploy.');
-    expect(w.text()).toContain('If Cloudflare asks which account to continue with, pick your own.');
+    expect(w.text()).toContain('Change nothing. Click Deploy.');
+    expect(w.text()).toContain('Asked which account? Pick your own.');
     expect(w.text()).toContain('Open someone/my-bakery. Read AGENTS.md first');
   });
 
@@ -139,7 +139,7 @@ describe('npm create carapace', () => {
     const result = await create({ name: 'my-site', yes: false }, w.it);
     expect(result).toEqual({ ok: true, folder: path.join(w.cwd, 'my-bakery'), repo: 'someone/my-bakery' });
     expect(w.text()).toContain('You already have a repository named my-site on GitHub.');
-    expect(w.asked).toEqual(['Another name: ']);
+    expect(w.asked[0]).toBe('Another name: ');
     expect(existsSync(path.join(w.cwd, 'my-site'))).toBe(false);
     expect(w.ran.some((line) => line.startsWith('gh repo create my-site'))).toBe(false);
   });
@@ -151,35 +151,55 @@ describe('npm create carapace', () => {
     expect(existsSync(path.join(w.cwd, 'my-bakery'))).toBe(false);
   });
 
-  test('it opens with the tagline and one choice: quick or manual', async () => {
+  test('it opens with the tagline and one choice: full or local only', async () => {
     const w = world();
     await create(named, w.it);
     expect(w.said[1]).toBe('Carapace: Talk to an agent. Get a website');
-    expect(w.picked).toEqual(['Choose installation type: Quick install (default options) | Manual install']);
+    expect(w.picked).toEqual(['Choose installation type: Full install (GitHub, rules, Cloudflare) | Local only (just the files)']);
     expect(w.ran).toContain('gh repo create my-bakery --public --source . --remote origin --push');
     expect(w.ran).toContain('npx carapace harden');
-  });
-
-  test('manual asks for the repository type and Carapace Guard, each as a list', async () => {
-    const w = world({ picks: [1] });
-    await create(named, w.it);
-    expect(w.picked).toEqual([
-      'Choose installation type: Quick install (default options) | Manual install',
-      'Select repository type: Public (recommended) | Private (paid)',
-      'Carapace Guard: Install Carapace Guard (recommended) | Skip installation (reduced protection)',
-    ]);
     expect(w.text()).toContain('Carapace Guard enforces the rules. Without it the rules are merely suggestions to your agent.');
     expect(w.text()).not.toContain('The Carapace Guard');
   });
 
-  test('--quick and a full set of options ask about nothing but the name', async () => {
-    const quick = world();
-    await create({ ...named, quick: true }, quick.it);
-    expect(quick.picked).toEqual([]);
-    const told = world();
-    await create({ ...named, visibility: 'private', guard: false }, told.it);
-    expect(told.picked).toEqual([]);
-    expect(told.ran).toContain('gh repo create my-bakery --private --source . --remote origin --push');
+  test('local only makes the folder and stops: no git, no GitHub, no rules, no browser', async () => {
+    const w = world({ picks: [1], missing: ['git', 'gh'], signedIn: false });
+    const result = await create(named, w.it);
+    expect(result).toEqual({ ok: true, folder: path.join(w.cwd, 'my-bakery') });
+    expect(w.ran).toEqual(['npm install --no-audit --no-fund']);
+    expect(w.asked).toEqual([]);
+    expect(w.opened).toEqual([]);
+    expect(existsSync(path.join(w.cwd, 'my-bakery', '.gitignore'))).toBe(true);
+    expect(w.text()).toContain('It isn’t on GitHub or online yet, and it has no rules on.');
+    expect(w.text()).toContain('npm run dev');
+  });
+
+  test('--local asks for nothing but a name', async () => {
+    const w = world({ answers: ['my-bakery'] });
+    const result = await create({ yes: false, local: true }, w.it);
+    expect(result.ok).toBe(true);
+    expect(w.picked).toEqual([]);
+    expect(w.asked).toEqual(['A name for your site, such as my-bakery: ']);
+  });
+
+  test('no browser opens until the person presses Enter, and they are told what to click first', async () => {
+    const w = world();
+    const order: string[] = [];
+    const { ask, open, show } = w.it;
+    w.it.ask = async (question) => (order.push(`ask ${question}`), ask(question));
+    w.it.open = (url) => (order.push('open cloudflare'), open(url));
+    w.it.show = async (command, args, cwd) => (command === 'npx' && order.push('harden'), show(command, args, cwd));
+    await create(named, w.it);
+    expect(order).toEqual(['ask Press Enter to open it ', 'harden', 'ask Press Enter to open Cloudflare ', 'open cloudflare', 'ask Press Enter when it says your site is deployed ']);
+    const said = w.text();
+    expect(said.indexOf('Choose Only select repositories and pick my-bakery.')).toBeGreaterThan(-1);
+    expect(said.indexOf('Click Continue with GitHub.')).toBeLessThan(said.indexOf('If the browser didn’t open'));
+  });
+
+  test('without the guard there is no install page to wait for', async () => {
+    const w = world();
+    await create({ ...named, guard: false, visibility: 'public' }, w.it);
+    expect(w.asked).toEqual(['Press Enter to open Cloudflare ', 'Press Enter when it says your site is deployed ']);
   });
 
   test('every step has a heading, in order', async () => {
@@ -208,12 +228,12 @@ describe('npm create carapace', () => {
     expect(painted.said.map(strip)).toEqual(plain.said);
   });
 
-  test('private and no guard are what the person said', async () => {
-    const w = world({ picks: [1, 1, 1] });
-    await create(named, w.it);
+  test('private and no guard are what the command line said, and nothing more is asked', async () => {
+    const w = world();
+    await create({ ...named, visibility: 'private', guard: false }, w.it);
+    expect(w.picked).toEqual([]);
     expect(w.ran).toContain('gh repo create my-bakery --private --source . --remote origin --push');
     expect(w.ran).toContain('npx carapace harden --no-guard');
-    expect(w.text()).toContain('These rules require either a public GitHub repository, or a paid GitHub plan.');
   });
 
   test('a commit gets GitHub’s own private address when git has none', async () => {

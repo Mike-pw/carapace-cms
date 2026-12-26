@@ -18,25 +18,25 @@ It also uses [git](https://git-scm.com/downloads) and GitHub's own command-line 
 
 ## What it does
 
-1. Asks for the installation type, quick or manual, and a name. Quick takes the defaults: a public repository, with Carapace Guard. Manual asks about both. The name is checked against your GitHub account before anything is made.
+1. Asks for the installation type and a name. Full install is everything below: a public repository, with Carapace Guard. Local only makes the folder and stops, with no GitHub, no rules and no hosting. The name is checked against your GitHub account before anything is made.
 2. Makes the site in a folder of that name and installs what it is built with.
 3. Makes the repository on GitHub, with your own `gh` sign-in.
 4. Turns the rules on with the site's own `npx carapace harden`. With the guard, it opens the app's install page and carries on when you have clicked Install.
-5. Opens Cloudflare at the page where you connect the repository, and says what to click there.
+5. Opens Cloudflare at the page where you connect the repository, after it has said what to click there and you have pressed Enter. No page opens by itself.
 
 It ends with what to say to your coding agent. You don't have to work in the folder it made.
 
 ## Options
 
 ```sh
-npm create carapace my-site -- --quick
+npm create carapace my-site -- --local
 npm create carapace my-site -- --private --no-guard
 npm create carapace my-site -- --yes
 ```
 
 - `--public`, `--private`: the repository. GitHub's rules are free on a public one and need a paid plan on a private one.
 - `--no-guard`: don't install Carapace Guard.
-- `--quick`: take the default options without being asked.
+- `--local`: local only. The site's folder and nothing else.
 - `--yes`: ask nothing and take every default. For an agent or a script. It installs nothing and signs in to nothing, and says what is missing.
 
 ## What it holds and sends
