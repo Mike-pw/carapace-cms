@@ -948,6 +948,16 @@ Still to write: a guide for adding a custom domain and DNS on Cloudflare. It is 
 
 **Two front doors, both ending protected** (decided 2026-12-23; this replaces “no Carapace installer” from 2026-12-22).
 
+**Changed by Mike on 2026-12-26: the terminal path leads.** “We are GitHub, and Cloudflare by default, and the CLI makes this fast, smooth and painless.” “`npx carapace harden` should just be part of `npx create carapace`.” “A single terminal command is still pretty non-dev friendly.” What follows from it, and it overrides the text below where they differ:
+
+- **`npm create carapace` is the first thing on Get started**, under a short “Required” list: Node, a terminal, a GitHub account, a Cloudflare account, each linked to the vendor’s own page. The prompt for coding agents stays at the top and stays open to any agent, with no “open in” button for one vendor.
+- **The command is one process, start to finish:** copy the starter, install, make the repository on GitHub with the person’s own `gh` sign-in, run `carapace harden` (the rule on `main`, and the shared Carapace Guard by default, with the Install click in the middle), then open Cloudflare so the person connects the repository.
+- **The guard is optional and the shared app is the default.** The command says what the guard is in two lines and asks once. No is a full answer.
+- **Why the button no longer leads.** With the button first, the protection is a later step that a person can skip without knowing it exists. The button also drops `.github/workflows/` (measured 2026-12-26), so a site made from it has no check on its pull requests. The button stays on the page as the way to see a site in a minute, and it says what it leaves out.
+- **Another git host or web host is “after the fact”.** The first run is GitHub and Cloudflare. The docs for moving stay, lower down.
+- **The repository is made with `gh`, then connected in Cloudflare’s dashboard** (Workers & Pages, Create, GitHub, pick the repository, Save and Deploy). The 2026-12-23 note below said the button would have to come first because it makes its own copy. It doesn’t have to: Cloudflare’s dashboard imports a repository that already exists (their docs, read 2026-12-26, not yet run).
+
+
 1. **The browser path, which is the Get started page.** Nothing is installed. Cloudflare’s button creates the repo and the hosting, Claude asks the questions, and the `onboard` skill gets the ruleset turned on.
 2. **The terminal path, `npm create carapace` (after 0.2.0, moved 2026-12-23).** For people with Node and `gh`. It uses the person’s own `gh` sign-in and never an OAuth app of its own, so there is no new app to trust and nothing of Carapace’s holds a token. It creates the repo from the starter (the `starter/` folder of this repo, since 2026-12-23), applies the ruleset that came with the copy (the same call as `carapace harden`), sets up hosting and prints the next step. Without `gh` it says to install it, or prints the manual steps. This is what gives the terminal path a reason to exist: one command that ends fully hardened.
 

@@ -105,6 +105,7 @@ Carapace is an AI-native CMS: no server, no database, no admin. Content is Markd
 
 **Next (written 2026-12-25):** Read this paragraph and the list under it first. They are newer than everything below.
 
+- **THE CLI LEADS (Mike, 2026-12-26).** `npm create carapace` is the first thing on Get started: one command that copies the starter, makes the GitHub repository, runs `carapace harden` with the shared guard by default, and opens Cloudflare. GitHub and Cloudflare are the defaults, and another host is "after the fact". The Deploy button no longer leads, because a person can skip the protection without knowing it exists, and the button drops `.github/workflows/`. It is step 14f, below step 14, and it is the next thing to build once #103 is released. The open-source question came up the same day: the agent's advice was to keep the guard's code open, since the pitch is that anyone can check what it reads, and to hold back the paid features if anything. Mike has not decided.
 - **`carapace harden` turns the guard on by default** (Mike, 2026-12-26: "I want the guard to be optional but our shared app should be the default"). With no option it turns on the rule on `main` and the guard's rule, opens the app's install page when the app isn't there, and carries on when GitHub takes the rule. `--no-guard` and `--guard` give one rule each. Measured first: GitHub refuses a rule naming an app that isn't installed (`422`, "Invalid integration ids"), and the owner's `gh` sign-in can't list installations (`403`). Run for real on `guard-test`, where the app is installed. **Not run: the wait itself, on a repository without the app. That is Mike's to try, on a site of his, after the release.** It needs a release and a guard deploy (the page after Install now says "Go back to your terminal"). Where older text in this file says `harden --guard`, plain `harden` now does that too.
 - **A HOLE, FOUND 2026-12-25, MIKE DECIDES. A held change's preview build runs with the Cloudflare token.** Measured on `guard-test` (#9, closed): a pull request the guard was holding changed the `build` script, Cloudflare built the preview anyway, and the build saw `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` as set. Only yes or no was printed, and the token was not used. Cloudflare's docs say the token it makes by default may edit Workers scripts, KV and R2 across the account, and routes on every zone. So a change the guard is holding can run code that may deploy, to this site or to another Worker in the account, before the owner approves anything. The guard holds the merge. It doesn't hold the preview build. The record is "The preview build and the host's token" in `docs/research/guardrails-2026-12-23/README.md`. The choices are "Waiting on Mike" item 18. The website's guard page and security model say this plainly from carapace-website #21. Don't write "nothing reaches the live site until you merge" anywhere.
 - **Merged on 2026-12-25 since the list below was written:** step 14d (#97, the warning for an unprotected `main`), `SECURITY.md` (#98), the privacy page with `security@performantweb.com` as the address (website #17, #18, #20), and the guard's docs page at `/docs/guard/` with the security model's "What holds the rules" (website #19). Mike said `0.1.6` was published, but the registry still showed `0.1.5` as latest at the time of writing, so check `npm view @carapace-cms/astro version` before the starter's pull request.
@@ -507,6 +508,35 @@ Also find out first: how CI knows what a pull request changed when the checkout 
 Also in this step, the SVG hole (spec, "Holes to close", the bullet that starts "A file the build copies", and point 7). An SVG image in `content/` that holds a `<script>` passes `check` and the build today, and lands in `dist/_astro/` unchanged (measured 2026-12-23, finding 25 in the record). `check` reads an `.svg` in `content/` with the rules `packages/astro/src/check/html.ts` already has for a drawing inside a page, and the build does the same in `astro:build:done` for every `.svg` in the output. Find out first which other file types the build copies out of `content/` unchanged, and open an `.svg` that holds a script at its own address on a preview to see whether a browser runs it. Write both answers into the record.
 
 Done when: in a test repo, a pull request that edits `astro.config.mjs` gets a comment that names the file. So does one that adds a dependency, and one that edits a file in `.github/`. `npx carapace harden` creates the ruleset with its four rules, and running it again changes nothing (this needs a repo of Mike's, so ask). `check` in CI warns when `main` isn't protected, with the link to the Rules page. An `.svg` in `content/` that holds a `<script>`, an `onload` attribute or a `javascript:` link fails `carapace check` and the build with the file and a fix line, and one that holds only shapes passes.
+
+**Step 14f. `npm create carapace`, the one command. (Decided by Mike 2026-12-26. Not started. It goes before step 15)**
+
+Spec: "Two front doors", the paragraph "Changed by Mike on 2026-12-26". Memory: `cli-leads-the-install`. v1 built an installer of this name, so read `carapace-spec.md` on the `v1.x` branch, item 19, before designing anything: it found that the friction was on Cloudflare's side and not GitHub's, and that Cloudflare's GitHub app has to cover the new repository.
+
+What it is: a new package in `packages/create-carapace`, published as `create-carapace` (the name is Mike's, v1's is deprecated at `0.1.0`). It stays thin. It holds no logic the package doesn't: it calls `carapace harden` and never writes a ruleset itself.
+
+What it does, in order, saying each step in one plain line before it does it:
+
+1. **Checks what is required** and stops with a plain line and a link for the first thing missing: Node at the version in `starter/.node-version` or later, git, and `gh` installed and signed in (`gh auth status`).
+2. **Asks three things:** the site's name (it becomes the folder, the repository and the Worker's name, so lowercase letters, numbers and dashes), public or private (say that the rules need public or a paid GitHub plan), and whether to add the Carapace Guard (two lines on what it is, default yes).
+3. **Copies the starter** into the folder, from the `starter/` folder of this repo at the tag of the package's own version, sets `name` in `wrangler.jsonc` and `package.json`, and runs `npm install`.
+4. **Makes the repository** with `git init`, one commit, and `gh repo create <name> --public|--private --source . --push`.
+5. **Runs `npx carapace harden`**, or `--no-guard` if they said no. With the guard it opens the install page and waits (built in #103).
+6. **Opens Cloudflare** at `https://dash.cloudflare.com/?to=/:account/workers-and-pages/create` and says the four clicks: GitHub, pick the repository, leave every field as it is, Save and Deploy.
+7. **Ends with** the folder, the repository's address, and the prompt to give an agent.
+
+Find out first, and write each answer into the record:
+
+- How the starter is fetched without a dependency that drags in a lot. Astro's own installer does it with `--template Mike-pw/carapace-cms/starter` (run 2026-12-25). Whether `.github/workflows/check.yml` arrives that way.
+- Whether `gh repo create --source . --push` may push a workflow file with gh's default scopes, or needs `gh auth refresh -s workflow`. If it needs it, the command says so before step 4.
+- Whether Cloudflare's import page can be opened with the repository already chosen, and what it shows when Cloudflare's GitHub app doesn't cover the new repository (v1 found error `8000012` and the fix "All repositories").
+- Whether the Worker's name has to match `name` in `wrangler.jsonc` (Cloudflare's docs say the build fails if it doesn't).
+- What `npm create carapace` does on Windows.
+- Whether the starter's copy can be tested in `pnpm test:install` without the network.
+
+Done when: on a clean machine with the four required things, one command and the clicks it names end with a live site, a repository with both rules on and the guard installed, and a pull request from an agent that shows a preview, the statement and the guard's check. Mike runs that last part. Then Get started is rewritten around it (website), and the Deploy button moves down the page with a line on what it leaves out.
+
+Not in this step: any other git host or web host, a hosted installer, and a sign-in of Carapace's own.
 
 **Step 15. Redirects, the address list and links.**
 Spec: "Redirects happen, and happen the right way". The three things the spec leaves open are settled here, as proposals for Mike in the pull request:
