@@ -74,8 +74,9 @@ export async function handleCallback(url: URL, env: Env, deps: Deps): Promise<Re
     log('install.callback', Number.isInteger(installation) && installation > 0 ? installation : null, 'installed', deps.now() - startedAt);
     return page(
       'Carapace Guard is installed',
-      `<p>It does nothing until your site’s <code>main</code> branch asks for its check. In your site’s folder, run:</p>
-<p><code>npx carapace harden --guard</code></p>
+      `<p>Go back to your terminal. If <code>npx carapace harden</code> is running there, it carries on by itself.</p>
+<p>If it isn’t, the guard does nothing yet. In your site’s folder, run:</p>
+<p><code>npx carapace harden</code></p>
 <p>From then on, a change that only touches content passes by itself, and anything else waits for your approval.</p>
 <p class="small">You can close this tab.</p>`,
     );
