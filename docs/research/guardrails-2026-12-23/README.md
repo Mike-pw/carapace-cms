@@ -76,7 +76,7 @@ From GitHub's docs, not tested here: a pull request's checks run from the workfl
 | Does finding 22 hold when the failing check comes from a `pull_request_target` workflow on `main`? | A test repository, in step 14. Test 4 used two workflows on one pushed commit |
 | Which other GitHub calls does Claude's proxy refuse? | Only ruleset creation was tried. Don't build on the rest |
 | Can a session post a commit status, or approve a waiting deployment? | Not tried. The Claude app's `statuses` permission is read only |
-| Can Cloudflare's build command read the account token? | A build on a branch that prints whether the variable is set, never its value. Branch builds are off for this repository today |
+| ~~Can Cloudflare's build command read the account token?~~ Answered 2026-12-25, in "The preview build and the host's token" at the end of this file: yes | A build on a branch that prints whether the variable is set, never its value. Branch builds are off for this repository today |
 | Does the starter build with install scripts off on Linux? | Step 14's CI job |
 | Does a merge made with an app's own token go through when the app is on the bypass list, and does a check the app posts meet a rule tied to it? | Needs an app and its key. Findings 18 to 20 show the refusals, not the passes |
 | Can a cloud session change a repository of the owner's that isn't attached to the session? | A cloud run. It decides whether an approver's own repository is safe from the agent |
@@ -352,6 +352,34 @@ What `check` does with it: in GitHub Actions only, it takes the default branch f
 Run for real with the built command and CI's variables set by hand: `guard-test` gave no warning, and `carapace-cms` gave the warning with `https://github.com/Mike-pw/carapace-cms/settings/rules`.
 
 Not measured: a private repository, where the run's token is what makes the two addresses readable. And a real workflow run, which waits for the starter's `check.yml`.
+
+## The preview build and the host's token (2026-12-25)
+
+The question from step 14: can Cloudflare's build command read the account token?
+
+**What was done.** On `guard-test`, with the guard installed and its rule on, a draft pull request (#9) added `scripts/measure-build-env.mjs` and put it in front of `astro build` in `package.json`. The script prints the names of the environment variables that look like a credential or come from Cloudflare, and "set=yes" or "set=no" for each. It never prints a value. The pull request was closed without merging and its branch deleted.
+
+**What happened.**
+
+| Seen | Result |
+| --- | --- |
+| The guard's check on the pull request | Held (`action_required`), as it should be: the change is outside `content/` |
+| Cloudflare's preview build | Ran anyway, and passed. Build `a87f9aad`, command `npm run build`, then `npx wrangler preview` |
+| `CLOUDFLARE_API_TOKEN` in the build | set |
+| `CLOUDFLARE_ACCOUNT_ID` in the build | set |
+| Others set | `CLOUDFLARE_API_BASE_URL`, `CLOUDFLARE_CI_MATCH_WORKER_TAG`, `CLOUDFLARE_CI_OVERRIDE_WORKER_NAME`, `WORKERS_CI`, `WORKERS_CI_BRANCH`, `WORKERS_CI_BUILD_UUID`, `WORKERS_CI_COMMIT_SHA`, and five `WRANGLER_` ones |
+
+**What it means.** The build command is `npm run build`, and `package.json` belongs to the change. So a change the guard is holding runs its own code in the preview build, with the token in reach, before the owner has approved anything. The guard holds the merge into `main`. It doesn't hold the preview build.
+
+**From Cloudflare's docs, read and not measured** (Workers Builds, "Configuration" and "Build branches", 2026-12-25).
+
+- The token Cloudflare makes by default has: Account Settings read, Workers Scripts edit, Workers KV Storage edit, Workers R2 Storage edit, Workers Routes edit for all zones on the account, User Details read and Memberships read. It is reused for the account's later builds.
+- "Currently, only user tokens are supported" for builds. A token narrowed to named Workers is an account-owned token, so it can't be the build's token today.
+- Preview builds can be turned off for a Worker: Settings, then Build, then Branch control, then "Enable Preview Builds".
+
+**Not measured.** What the token can really do. That means using a credential of Mike's, which is his to allow. Whether another host puts a deploy credential into a pull request's build. Whether a build that runs with install scripts on gives a new dependency the same reach (the log shows npm naming two packages with install scripts "not yet covered by allowScripts").
+
+**Left behind.** A preview named `test/14-build-env` of the `guard-test` Worker, at Cloudflare. It holds the same pages as the site.
 
 ## The starter's check workflow, run for real (2026-12-25)
 
