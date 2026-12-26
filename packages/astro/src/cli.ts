@@ -7,6 +7,7 @@ import { promisify } from 'node:util';
 import { reportBuilt, type BuiltResult } from './check/html.js';
 import { check, pageFiles, report, withoutRepeats } from './check/index.js';
 import { formatPage } from './format.js';
+import { harden } from './harden.js';
 import { loadSettings } from './load-settings.js';
 import { checkResultVariable } from './settings.js';
 import { changedFiles, statement } from './statement.js';
@@ -37,6 +38,22 @@ carapace format [--root <folder>]
   formatting would change what it says, or when Markdoc can't read it, and
   the command says why, with a fix.
 
+  --root <folder>  The site's root. The default is the current folder.
+
+carapace harden [--guard] [--repo <owner/name>] [--root <folder>]
+
+  Turns on the rules that protect the site's main branch on GitHub, with
+  your own gh sign-in. Run it yourself: an agent on the web can't change a
+  repository's rules. Running it again changes nothing.
+
+  With no option: every change arrives as a pull request, its check has to
+  pass, and the branch can't be rewritten or deleted. It stops a mistake.
+
+  --guard          Require the Carapace Guard app's check as well. A change
+                   to anything but content then waits until you sign in and
+                   approve it, and nobody can merge round it.
+  --app-id <id>    With --guard, for your own copy of the guard: its app id.
+  --repo <owner/name>  The repository. The default is this folder's.
   --root <folder>  The site's root. The default is the current folder.
 `;
 
@@ -143,6 +160,30 @@ async function main(args: string[]): Promise<number> {
       process.stderr.write(`${error instanceof Error ? error.message : String(error)}\n`);
       return 1;
     }
+  }
+  if (command === 'harden') {
+    let root = process.cwd();
+    let guard = false;
+    let repo: string | undefined;
+    let appId: number | undefined;
+    for (let index = 0; index < rest.length; index++) {
+      const arg = rest[index];
+      if (arg === '--guard') guard = true;
+      else if (arg === '--root' && rest[index + 1]) root = path.resolve(rest[++index] ?? '');
+      else if (arg === '--repo' && /^[\w.-]+\/[\w.-]+$/.test(rest[index + 1] ?? '')) repo = rest[++index];
+      else if (arg === '--app-id' && /^[1-9]\d*$/.test(rest[index + 1] ?? '')) appId = Number(rest[++index]);
+      else {
+        process.stderr.write(`carapace harden takes no option '${arg}', or its value is missing or not in the right form.\n\n${usage}`);
+        return 1;
+      }
+    }
+    if (appId !== undefined && !guard) {
+      process.stderr.write(`carapace harden takes --app-id only with --guard.\n\n${usage}`);
+      return 1;
+    }
+    const result = await harden({ root, guard, ...(repo ? { repo } : {}), ...(appId ? { appId } : {}) });
+    (result.ok ? process.stdout : process.stderr).write(`${result.lines.join('\n')}\n`);
+    return result.ok ? 0 : 1;
   }
   if (command !== 'check') {
     process.stderr.write(`carapace has no command '${command}'.\n\n${usage}`);
