@@ -44,6 +44,7 @@ function world(setup: Setup = {}) {
   const answers = [...(setup.answers ?? [])];
   const said: string[] = [];
   const asked: string[] = [];
+  const raw: string[] = [];
   const reached: string[] = [];
   const copied: string[] = [];
   const answersWith = [...(setup.answersWith ?? [])];
@@ -80,9 +81,13 @@ function world(setup: Setup = {}) {
       if (result.code === 0 && [command, ...args].join(' ').startsWith('gh auth refresh')) scopes += ", 'workflow'";
       return result.code;
     },
-    say: (line) => void said.push(line),
+    // The two-space indent under a heading is layout, kept in `raw` and left out of `said`.
+    say: (line) => {
+      raw.push(line);
+      said.push(line.replace(/^ {2}/, ''));
+    },
     ask: async (question) => {
-      asked.push(question);
+      asked.push(question.trimStart());
       return answers.shift() ?? '';
     },
     pick: async (question, choices) => {
@@ -109,7 +114,7 @@ function world(setup: Setup = {}) {
     template: template(),
     cwd,
   };
-  return { it, said, asked, picked, ran, opened, reached, copied, slept: () => slept, cwd, text: () => said.join('\n') };
+  return { it, said, raw, asked, picked, ran, opened, reached, copied, slept: () => slept, cwd, text: () => said.join('\n') };
 }
 
 const named: Options = { name: 'my-bakery', yes: false };
@@ -222,7 +227,7 @@ describe('npm create carapace', () => {
     const w = world({ guardMissing: true });
     const order: string[] = [];
     const { ask, open } = w.it;
-    w.it.ask = async (question) => (order.push(`ask ${question}`), ask(question));
+    w.it.ask = async (question) => (order.push(`ask ${question.trimStart()}`), ask(question));
     w.it.open = (url) => (order.push(`open ${url}`), open(url));
     const result = await create(named, w.it);
     expect(result.ok).toBe(true);
@@ -320,6 +325,24 @@ describe('npm create carapace', () => {
     const quiet = world();
     await create({ name: 'my-bakery', yes: true }, quiet.it);
     expect(quiet.copied).toEqual([]);
+  });
+
+  test('headings sit at the left edge, and everything under one is indented', async () => {
+    const w = world();
+    await create(named, w.it);
+    for (const line of w.raw) {
+      if (line === '') continue;
+      const heading = /^(Carapace: Talk|Checking your computer|Step \d of 4|Done)/.test(line);
+      expect(line.startsWith('  '), line).toBe(!heading);
+    }
+  });
+
+  test('npm’s own lines stay out of sight unless the install fails', async () => {
+    const w = world({ fails: ['npm install'] });
+    const result = await create(named, w.it);
+    expect(result.ok).toBe(false);
+    expect(w.text()).toContain('npm said no');
+    expect(w.text()).toContain('fix: In ');
   });
 
   test('every step has a heading, in order', async () => {

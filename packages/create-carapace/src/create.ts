@@ -114,13 +114,20 @@ export interface Result {
 }
 
 export async function create(options: Options, world: World): Promise<Result> {
-  const { ask, run, show } = world;
+  const { run, show } = world;
   const paint = world.paint ?? ((_kind: Paint, text: string): string => text);
   // A line that starts "fix:" is what to do next, so it stands out from what went wrong above it.
-  const say = (line: string): void => world.say(line.startsWith('fix: ') ? `${paint('wrong', 'fix:')} ${line.slice(5)}` : line);
-  const step = (title: string): void => {
+  // Headings sit at the left edge and everything under one is indented, so the parts can be told apart at a glance.
+  const say = (line: string): void => world.say(line === '' ? '' : `  ${line.startsWith('fix: ') ? `${paint('wrong', 'fix:')} ${line.slice(5)}` : line}`);
+  const ask = (question: string): Promise<string> => world.ask(`  ${question}`);
+  /** A pause the person ends: a blank line sets it apart from what is above. */
+  const press = async (what: string): Promise<void> => {
     say('');
-    say(paint('step', title));
+    await ask(what);
+  };
+  const step = (title: string): void => {
+    world.say('');
+    world.say(paint('step', title));
   };
   const done = (line: string): void => say(`${paint('done', '✓')} ${line}`);
   const wrong = (line: string): void => say(`${paint('wrong', '✗')} ${line}`);
@@ -132,7 +139,7 @@ export async function create(options: Options, world: World): Promise<Result> {
   };
 
   say('');
-  say(paint('title', 'Carapace: Talk to an agent. Get a website'));
+  world.say(paint('title', 'Carapace: Talk to an agent. Get a website'));
 
   // Full or local only. Asked unless the command line already said.
   let local = options.local;
@@ -227,8 +234,11 @@ export async function create(options: Options, world: World): Promise<Result> {
     // The first "name" in each file is the site's own.
     writeFileSync(at, readFileSync(at, 'utf8').replace(/"name":\s*"[^"]*"/, `"name": "${name}"`));
   }
-  say('Installing what the site is built with. This takes a minute.');
-  if ((await show('npm', ['install', '--no-audit', '--no-fund'], folder)) !== 0) {
+  say('Installing what the site is built with. This takes a minute ...');
+  // Quietly: npm's own lines mean nothing to the person unless it fails.
+  const installed = await run('npm', ['install', '--no-audit', '--no-fund'], folder);
+  if (installed.code !== 0) {
+    for (const line of installed.out.trim().split('\n').slice(-5)) say(paint('quiet', `  ${line}`));
     wrong('The install didn’t finish.');
     say(`fix: In ${folder}, run npm install.${local ? '' : ' When it works, delete the folder and run this again, or carry on by hand with gh repo create.'}`);
     return { ok: false, folder };
@@ -291,8 +301,7 @@ export async function create(options: Options, world: World): Promise<Result> {
     say(`  1. Choose ${paint('copy', 'Only select repositories')} and pick ${paint('copy', name)}.`);
     say(`  2. Click ${paint('copy', 'Install')}.`);
     say('  3. Return to this terminal. It carries on by itself.');
-    say('');
-    await ask('Press Enter to open it ');
+    await press('Press Enter to open it ');
     await world.open(guardPage);
     say(paint('quiet', `If the browser didn’t open: ${guardPage}`));
     say(paint('quiet', 'Waiting for the install ... Ctrl+C stops it, and nothing is half done.'));
@@ -329,7 +338,7 @@ export async function create(options: Options, world: World): Promise<Result> {
   say(paint('quiet', `${name} not in the list? At https://github.com/settings/installations, click Configure beside Cloudflare Workers and Pages and add it.`));
   if (options.yes) say(paint('quiet', `The page: ${cloudflarePage}`));
   else {
-    await ask('Press Enter to open Cloudflare ');
+    await press('Press Enter to open Cloudflare ');
     await world.open(cloudflarePage);
     say(paint('quiet', `If the browser didn’t open: ${cloudflarePage}`));
     say('');
@@ -380,7 +389,7 @@ export async function create(options: Options, world: World): Promise<Result> {
   for (const line of prompt) say(paint('copy', `  ${line}`));
   say('');
   if (!options.yes) {
-    await ask('Press Enter to copy it ');
+    await press('Press Enter to copy it ');
     if (await world.copy(prompt.join('\n'))) done('Copied. Paste it into your agent, and finish the last line.');
     else say(paint('quiet', 'This terminal has no clipboard to copy to. Select the three lines above.'));
     say('');

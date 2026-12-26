@@ -70,9 +70,9 @@ function pick(question: string, choices: string[]): Promise<number> {
   let at = 0;
   const draw = (again: boolean): void => {
     if (again) stdout.write(`\u001b[${choices.length}A`);
-    choices.forEach((choice, index) => stdout.write(`\u001b[2K${index === at ? `${paint('step', '❯')} ${paint('step', choice)}` : `  ${choice}`}\n`));
+    choices.forEach((choice, index) => stdout.write(`\u001b[2K  ${index === at ? `${paint('step', '❯')} ${paint('step', choice)}` : `  ${choice}`}\n`));
   };
-  stdout.write(`${paint('title', question)} ${paint('quiet', '(arrow keys, then Enter)')}\n`);
+  stdout.write(`  ${paint('title', question)} ${paint('quiet', '(arrow keys, then Enter)')}\n`);
   draw(false);
   return new Promise((chosen) => {
     emitKeypressEvents(stdin);
@@ -96,7 +96,7 @@ function pick(question: string, choices: string[]): Promise<number> {
       else if (key.name === 'return') {
         end();
         // The list folds down to the one line that was chosen.
-        stdout.write(`\u001b[${choices.length + 1}A\u001b[0J${paint('done', '✓')} ${question}: ${choices[at]}\n`);
+        stdout.write(`\u001b[${choices.length + 1}A\u001b[0J  ${paint('done', '✓')} ${choices[at]}\n`);
         chosen(at);
         return;
       } else return;
@@ -154,7 +154,13 @@ async function main(args: string[]): Promise<number> {
       if (options.yes) return '';
       const lines = createInterface({ input: process.stdin, output: process.stdout });
       try {
-        return (await lines.question(paint('title', question))).trim();
+        // The indent stays outside the colour, so the prompt lines up with the text above it.
+        return (await lines.question(question.replace(/^(\s*)(.*)$/, (_all, indent: string, words: string) => indent + paint('title', words)))).trim();
+      } catch {
+        // Ctrl+C at a question: leave quietly, the way a terminal program is expected to.
+        lines.close();
+        process.stdout.write('\n');
+        process.exit(130);
       } finally {
         lines.close();
       }
