@@ -270,3 +270,21 @@ Not refused, and this differs from the rule for a drawing inside a page: a `<sty
 **How often it is wrong about a real file.** The check was run over 5,993 `.svg` files already on the machine (the ones in `node_modules`, in v1's folder, and the ones that ship with the installed apps). It refused 3, all for the same reason: a picture stored inside the drawing as a `data:` address in `<image>`. The 27 `.svg` files of the starter and the website all pass.
 
 **The link file.** `check` refuses a link (a symlink) anywhere under `content/`, to a file or to a folder, with the file and a fix line. Node's recursive folder read lists a link and doesn't follow it, so a linked folder is named once and not walked.
+
+## Step 14b, found out first (2026-12-25)
+
+Nothing is built. Two of the step's questions are answered, and one answer puts the step's design in question.
+
+**The starter builds on Linux with install scripts off.** Measured in a draft pull request on this repo (#89, closed, never merged), on `ubuntu-latest`: `npm ci --ignore-scripts`, then `npm run build` built 2 pages, then `npx carapace check` said no problems. The lockfile marks 3 packages as having an install script (`esbuild`, `fsevents`, `workerd`).
+
+**A check "from `main`'s copy" has two problems the plan didn't know about.**
+
+1. *The workflow has to be on the default branch.* On `Mike-pw/guard-test` a branch `test/14b-base` held a workflow on `pull_request_target`, and a draft pull request (#5) was opened against that branch. The workflow never ran, and GitHub didn't list it as a workflow at all. The pull request's own workflow, on `pull_request`, with a job named `check`, ran and passed in 2 seconds. GitHub's docs say the same: the workflow "is taken from the base repository's default branch". So this can't be tried on a side branch. It needs a workflow file on `main` of a test repo.
+2. *GitHub now blocks the event on public repositories unless the owner allows it.* GitHub's changelog of 2026-11-02 says that from 2026-12-02 it blocks `pull_request_target` "by default in all public repositories", unless an Actions event policy allows it, and that private repositories aren't affected. Read, not measured: test 1 would have failed either way, so it doesn't show the block. Where the owner allows it, and what a blocked run looks like, are not known.
+
+Put beside what was already known, this is the bind. A free private repository can't have a ruleset. A public one, since this month, doesn't run `pull_request_target` until its owner changes a setting. So for the owner this is built for, "the check runs from `main`'s copy" would mean one more setting to find, on top of the ruleset, before anything protects them.
+
+Not measured, because test 1 never got that far: whether the workflow's token may comment and read the rules, and how CI lists a change's files. The test branches and the pull request on `guard-test` are deleted and closed.
+
+Sources: https://github.blog/changelog/2026-11-02-pull_request_target-blocked-by-default-december-2/ and https://docs.github.com/en/actions/reference/security/securely-using-pull_request_target
+
