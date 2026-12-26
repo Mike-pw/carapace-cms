@@ -27,6 +27,10 @@ interface Setup {
   platform?: NodeJS.Platform;
   node?: string;
   gitEmail?: string;
+  /** What is chosen from each list, in order, counted from 0. The first choice when left out. */
+  picks?: number[];
+  /** Names the person already has a repository under on GitHub. */
+  taken?: string[];
 }
 
 function world(setup: Setup = {}) {
@@ -34,6 +38,8 @@ function world(setup: Setup = {}) {
   const answers = [...(setup.answers ?? [])];
   const said: string[] = [];
   const asked: string[] = [];
+  const picked: string[] = [];
+  const picks = [...(setup.picks ?? [])];
   const ran: string[] = [];
   const opened: string[] = [];
   let signedIn = setup.signedIn ?? true;
@@ -46,6 +52,7 @@ function world(setup: Setup = {}) {
     if (missing.has(command)) return { code: null, out: '' };
     if (failing(line)) return { code: 1, out: `${command} said no` };
     if (line === 'gh auth status') return signedIn ? { code: 0, out: `Logged in. Token scopes: ${scopes}` } : { code: 1, out: 'You are not logged in' };
+    if (line.startsWith('gh api repos/someone/')) return { code: (setup.taken ?? []).includes(args[1]?.split('/').at(-1) ?? '') ? 0 : 1, out: '' };
     if (line.startsWith('gh api user')) return { code: 0, out: 'someone 4242\n' };
     if (line === 'git config user.email') return { code: 0, out: setup.gitEmail ?? '' };
     if (line.startsWith('gh repo view')) return { code: 0, out: 'someone/my-bakery\n' };
@@ -66,13 +73,17 @@ function world(setup: Setup = {}) {
       asked.push(question);
       return answers.shift() ?? '';
     },
+    pick: async (question, choices) => {
+      picked.push(`${question}: ${choices.join(' | ')}`);
+      return picks.shift() ?? 0;
+    },
     open: (url) => void opened.push(url),
     platform: setup.platform ?? 'darwin',
     node: setup.node ?? '24.1.0',
     template: template(),
     cwd,
   };
-  return { it, said, asked, ran, opened, cwd, text: () => said.join('\n') };
+  return { it, said, asked, picked, ran, opened, cwd, text: () => said.join('\n') };
 }
 
 const named: Options = { name: 'my-bakery', yes: false };
@@ -121,12 +132,86 @@ describe('npm create carapace', () => {
     expect(w.text()).toContain('There is already a folder named taken here.');
   });
 
+  test('a name the person already has a repository under is asked again, before anything is made', async () => {
+    const w = world({ answers: ['my-bakery'], taken: ['my-site'] });
+    const result = await create({ name: 'my-site', yes: false }, w.it);
+    expect(result).toEqual({ ok: true, folder: path.join(w.cwd, 'my-bakery'), repo: 'someone/my-bakery' });
+    expect(w.text()).toContain('You already have a repository named my-site on GitHub.');
+    expect(w.asked).toEqual(['Another name: ']);
+    expect(existsSync(path.join(w.cwd, 'my-site'))).toBe(false);
+    expect(w.ran.some((line) => line.startsWith('gh repo create my-site'))).toBe(false);
+  });
+
+  test('--yes with a name that is taken on GitHub stops, and makes nothing', async () => {
+    const w = world({ taken: ['my-bakery'] });
+    expect((await create({ name: 'my-bakery', yes: true }, w.it)).ok).toBe(false);
+    expect(w.text()).toContain('You already have a repository named my-bakery on GitHub.');
+    expect(existsSync(path.join(w.cwd, 'my-bakery'))).toBe(false);
+  });
+
+  test('it opens with the tagline and one choice: quick or manual', async () => {
+    const w = world();
+    await create(named, w.it);
+    expect(w.said[1]).toBe('Carapace: Talk to an agent. Get a website');
+    expect(w.picked).toEqual(['Choose installation type: Quick install (default options) | Manual install']);
+    expect(w.ran).toContain('gh repo create my-bakery --public --source . --remote origin --push');
+    expect(w.ran).toContain('npx carapace harden');
+  });
+
+  test('manual asks for the repository type and Carapace Guard, each as a list', async () => {
+    const w = world({ picks: [1] });
+    await create(named, w.it);
+    expect(w.picked).toEqual([
+      'Choose installation type: Quick install (default options) | Manual install',
+      'Select repository type: Public (recommended) | Private (paid)',
+      'Carapace Guard: Install Carapace Guard (recommended) | Skip installation (reduced protection)',
+    ]);
+    expect(w.text()).toContain('Carapace Guard enforces the rules. Without it the rules are merely suggestions to your agent.');
+    expect(w.text()).not.toContain('The Carapace Guard');
+  });
+
+  test('--quick and a full set of options ask about nothing but the name', async () => {
+    const quick = world();
+    await create({ ...named, quick: true }, quick.it);
+    expect(quick.picked).toEqual([]);
+    const told = world();
+    await create({ ...named, visibility: 'private', guard: false }, told.it);
+    expect(told.picked).toEqual([]);
+    expect(told.ran).toContain('gh repo create my-bakery --private --source . --remote origin --push');
+  });
+
+  test('every step has a heading, in order', async () => {
+    const w = world();
+    await create(named, w.it);
+    expect(w.said.filter((line) => /^(Checking|Step \d|Done)/.test(line))).toEqual([
+      'Checking your computer',
+      'Step 1 of 4: Making your site',
+      'Step 2 of 4: Putting it on GitHub',
+      'Step 3 of 4: Turning on the rules',
+      'Step 4 of 4: Going live on Cloudflare',
+      'Done',
+    ]);
+    expect(w.text()).toContain('✓ Signed in to GitHub as someone');
+  });
+
+  test('colour goes through paint, and plain text is the same words', async () => {
+    const plain = world();
+    await create(named, plain.it);
+    const painted = world();
+    painted.it.paint = (kind, text) => `<${kind}>${text}</${kind}>`;
+    await create(named, painted.it);
+    expect(painted.said).toContain('<title>Carapace: Talk to an agent. Get a website</title>');
+    expect(painted.said).toContain('<step>Step 1 of 4: Making your site</step>');
+    const strip = (line: string): string => line.replace(/<\/?[a-z]+>/g, '').replaceAll(painted.cwd, plain.cwd);
+    expect(painted.said.map(strip)).toEqual(plain.said);
+  });
+
   test('private and no guard are what the person said', async () => {
-    const w = world({ answers: ['n', 'n'] });
+    const w = world({ picks: [1, 1, 1] });
     await create(named, w.it);
     expect(w.ran).toContain('gh repo create my-bakery --private --source . --remote origin --push');
     expect(w.ran).toContain('npx carapace harden --no-guard');
-    expect(w.text()).toContain('On a private one they need a paid GitHub plan.');
+    expect(w.text()).toContain('These rules require either a public GitHub repository, or a paid GitHub plan.');
   });
 
   test('a commit gets GitHub’s own private address when git has none', async () => {
