@@ -147,7 +147,7 @@ export async function create(options: Options, world: World): Promise<Result> {
     if (options.yes || options.visibility !== undefined || options.guard !== undefined) local = false;
     else {
       say('');
-      local = (await world.pick('Choose installation type', ['Full install (GitHub, protection, Cloudflare)', 'Local only (just the files)'])) === 1;
+      local = (await world.pick('Choose installation type', ['Recommended install (GitHub, Cloudflare, full protection)', 'Manual install (just the files)'])) === 1;
     }
   }
   const visibility = options.visibility ?? 'public';

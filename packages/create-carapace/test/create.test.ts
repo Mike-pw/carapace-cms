@@ -196,7 +196,7 @@ describe('npm create carapace', () => {
     const w = world({ guardMissing: true });
     await create(named, w.it);
     expect(w.said[1]).toBe('Carapace: Talk to an agent. Get a website');
-    expect(w.picked).toEqual(['Choose installation type: Full install (GitHub, protection, Cloudflare) | Local only (just the files)']);
+    expect(w.picked).toEqual(['Choose installation type: Recommended install (GitHub, Cloudflare, full protection) | Manual install (just the files)']);
     expect(w.ran).toContain('gh repo create my-bakery --public --source . --remote origin --push');
     expect(w.ran).toContain('npx carapace harden');
     expect(w.text()).toContain('Carapace Guard enforces the rules. Without it the rules are merely suggestions to your agent.');

@@ -18,7 +18,7 @@ It also uses [git](https://git-scm.com/downloads) and GitHub's own command-line 
 
 ## What it does
 
-1. Asks for the installation type and a name. Full install is everything below: a public repository, with Carapace Guard. Local only makes the folder and stops, with no GitHub, no rules and no hosting. The name is checked against your GitHub account before anything is made.
+1. Asks for the installation type and a name. The recommended install is everything below: a public repository, with Carapace Guard. Manual install makes the folder and stops, with no GitHub, no rules and no hosting. The name is checked against your GitHub account before anything is made.
 2. Makes the site in a folder of that name and installs what it is built with.
 3. Makes the repository on GitHub, with your own `gh` sign-in.
 4. Turns protection on with the site's own `npx carapace harden`. If Carapace Guard isn't on the repository yet, it says what to click, opens the app's install page when you press Enter, and carries on when you have clicked Install.
