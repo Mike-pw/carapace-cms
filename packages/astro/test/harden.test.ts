@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { describe, expect, test } from 'vitest';
 // From the source, not the package name: typecheck runs before anything is built.
-import { checkWorkflow, guardApp, guardRule, harden, protectMain, type Gh } from '../src/harden.js';
+import { checkJob, checkWorkflow, guardApp, guardRule, harden, protectMain, type Gh } from '../src/harden.js';
 
 /** A site's folder, with the check workflow or without. */
 function site(withWorkflow = true): string {
@@ -57,10 +57,17 @@ describe('the two rulesets', () => {
 
 describe('the files for turning a rule on by hand', () => {
   // GitHub's Import a ruleset takes a JSON file. These are the same rules the command writes.
-  const drafts = path.join(import.meta.dirname, '../../../docs/drafts/step-14c');
-  test('are the rules the command writes', () => {
-    expect(JSON.parse(readFileSync(path.join(drafts, 'protect-main.json'), 'utf8'))).toEqual(protectMain);
-    expect(JSON.parse(readFileSync(path.join(drafts, 'guard.json'), 'utf8'))).toEqual(guardRule());
+  // The starter ships them, so every new site has them. The copies in docs/drafts are what the
+  // website's guard page links to, and go once it links to the starter's.
+  const repo = path.join(import.meta.dirname, '../../..');
+  test.each(['starter/.github/rulesets', 'docs/drafts/step-14c'])('in %s are the rules the command writes', (folder) => {
+    expect(JSON.parse(readFileSync(path.join(repo, folder, 'protect-main.json'), 'utf8'))).toEqual(protectMain);
+    expect(JSON.parse(readFileSync(path.join(repo, folder, 'guard.json'), 'utf8'))).toEqual(guardRule());
+  });
+  test('the starter’s workflow has the job the rule on main asks for', () => {
+    const workflow = readFileSync(path.join(repo, 'starter', checkWorkflow), 'utf8');
+    expect(workflow).toMatch(new RegExp(`^\\s+name: ${checkJob}$`, 'm'));
+    expect(workflow).toMatch(/^on: pull_request$/m);
   });
 });
 

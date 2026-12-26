@@ -353,3 +353,17 @@ Run for real with the built command and CI's variables set by hand: `guard-test`
 
 Not measured: a private repository, where the run's token is what makes the two addresses readable. And a real workflow run, which waits for the starter's `check.yml`.
 
+## The starter's check workflow, run for real (2026-12-25)
+
+On `guard-test`, a draft pull request (#10, closed, branch deleted) added the starter's `.github/workflows/check.yml` as it is and moved the site to `@carapace-cms/astro` `0.1.6` from npm.
+
+| Seen | Result |
+| --- | --- |
+| The `check` job, on `pull_request`, with install scripts off | Passed |
+| The statement | One comment from `github-actions`. It named `.github/workflows/check.yml` under "How changes are checked" and `package.json` and `package-lock.json` under "What the site installs", and said every check passed on 8 pages |
+| A second push, which added one line to a page | The same comment was changed in place. Still one comment, now with "And 1 file in `content/`" |
+| The warning for an unprotected `main` | Not shown, which is right: the guard's rule is on for that repository |
+| The guard | Held the pull request, which is right: it touches files outside `content/` |
+
+Not run for real: the warning itself inside a workflow, since that needs a repository with no rule. It was run with the built command and CI's variables set by hand (step 14d above). A pull request from a fork. A private repository.
+
