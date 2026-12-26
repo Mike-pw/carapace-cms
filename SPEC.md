@@ -628,6 +628,8 @@ What follows for the design:
 
 **The Carapace guard** (after 0.2, an option and never the default. Decided by Mike on 2026-12-23, after the spike in `docs/research/guard-spike-2026-12-23/README.md`).
 
+**Offered as recommended, never turned on for anyone** (Mike, 2026-12-25: “easy to install and an option or recommended default”). A new site is offered the guard once, in one sentence, after it is live. The owner installs the app and turns the rule on themselves, because nothing else can: the Deploy button installs no app, an agent on the web can’t write a repository’s rules, and the guard’s app holds no admin permission. The offer isn’t made until the rule, the privacy page and the terms exist (HANDOFF, “The guard as a recommended option”).
+
 A GitHub app as the reviewer. Claude still pushes as the owner, and the app has the last say on what lands. `main` requires a check named `carapace-guard` from that one app. A rule that names an app holds against the owner, and so against the session (test 3 in the record).
 
 - **The rule is the line this spec already draws, and it is fixed.** When every changed file is a content file inside `content/`, the check passes and nobody is asked. When anything else is touched, the check is held until the owner says yes. Held, not refused. The app only needs the list of changed paths, so it reads no file, and there is no setting for an agent to loosen. A content file is an `.mdoc` file or an image. A renamed file counts under its old path and its new one. An empty change is held, and so is one too big for GitHub to list in full. An `.svg` is held until `check` reads SVG files (point 7 above).
