@@ -428,3 +428,22 @@ Run for real on `guard-test`, which has the app, the guard's rule and no check w
 
 Not measured: the wait on a repository without the app, with a person clicking Install. Whether id `2740` is a real app that isn't installed or simply no app at all (GitHub's answer is the same for both). Opening the browser on Windows and Linux.
 
+## Step 14f, found out first: Cloudflare from a terminal (2026-12-26)
+
+Run with Mike's own `wrangler login`, on his main account, with his yes. One throwaway Worker, `zz-carapace-measure`, was deployed from a scratch folder and deleted afterwards (its address answers `404` again).
+
+| Tried | Result |
+| --- | --- |
+| `npx wrangler deploy` of a one-page static site | Live at its `workers.dev` address in 6 seconds |
+| `wrangler --help`, for a command that connects a repository or manages builds | None. `wrangler builds` is "Unknown argument" (wrangler 4.177.0) |
+| `GET /accounts/{id}/builds/tokens` with wrangler's sign-in | Refused. `10000`, "Authentication error" |
+| `GET /accounts/{id}/builds/repos/connections` with wrangler's sign-in | Refused, the same way |
+| `GET /accounts/{id}/workers/scripts/{name}/settings` with wrangler's sign-in | Taken. So the sign-in itself is good |
+| The scopes `wrangler whoami` lists | 31 of them. Workers, KV, routes, Pages and more. None for builds |
+
+So a terminal can put a site live, and can't connect its repository to Cloudflare's builds: that needs a token made in the dashboard with "Workers Builds Configuration: Edit" (their docs), which is the token pasting that was v1's friction. The connection stays a few clicks in Cloudflare's dashboard.
+
+What it means for `npm create carapace`: it makes the repository, then opens Cloudflare's "import a repository" page, where one flow makes the Worker, connects the repository and deploys. Deploying with wrangler first buys a live address six seconds sooner and costs a second sign-in click, and the connection clicks are still needed after it, so it is left out.
+
+One thing went wrong on the way and changed nothing: wrangler on this machine was first signed in to the guard's Cloudflare account. Only `wrangler whoami` was run there. Mike signed in to his main account before anything was deployed.
+

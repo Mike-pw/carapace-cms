@@ -1,0 +1,252 @@
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { describe, expect, test } from 'vitest';
+import { cloudflarePage, create, siteName, type Options, type Ran, type World } from '../src/create.js';
+
+/** A small stand-in for the starter. */
+function template(): string {
+  const root = mkdtempSync(path.join(tmpdir(), 'carapace-template-'));
+  mkdirSync(path.join(root, '.github/workflows'), { recursive: true });
+  writeFileSync(path.join(root, '.github/workflows/check.yml'), 'name: check\n');
+  writeFileSync(path.join(root, '_gitignore'), 'node_modules\n');
+  writeFileSync(path.join(root, 'package.json'), '{\n  "name": "my-site",\n  "dependencies": { "astro": "^7" }\n}\n');
+  writeFileSync(path.join(root, 'wrangler.jsonc'), '{\n  // The site.\n  "name": "my-site",\n  "assets": { "directory": "./dist" }\n}\n');
+  return root;
+}
+
+interface Setup {
+  /** Tools that aren't installed. */
+  missing?: string[];
+  /** Answers to the questions, in order. */
+  answers?: string[];
+  signedIn?: boolean;
+  scopes?: string;
+  /** Commands that fail, by their first words. */
+  fails?: string[];
+  platform?: NodeJS.Platform;
+  node?: string;
+  gitEmail?: string;
+}
+
+function world(setup: Setup = {}) {
+  const missing = new Set(setup.missing ?? []);
+  const answers = [...(setup.answers ?? [])];
+  const said: string[] = [];
+  const asked: string[] = [];
+  const ran: string[] = [];
+  const opened: string[] = [];
+  let signedIn = setup.signedIn ?? true;
+  let scopes = setup.scopes ?? "'gist', 'read:org', 'repo', 'workflow'";
+  const failing = (line: string): boolean => (setup.fails ?? []).some((start) => line.startsWith(start));
+  const cwd = mkdtempSync(path.join(tmpdir(), 'carapace-create-'));
+  const answer = (command: string, args: string[]): Ran => {
+    const line = [command, ...args].join(' ');
+    ran.push(line);
+    if (missing.has(command)) return { code: null, out: '' };
+    if (failing(line)) return { code: 1, out: `${command} said no` };
+    if (line === 'gh auth status') return signedIn ? { code: 0, out: `Logged in. Token scopes: ${scopes}` } : { code: 1, out: 'You are not logged in' };
+    if (line.startsWith('gh api user')) return { code: 0, out: 'someone 4242\n' };
+    if (line === 'git config user.email') return { code: 0, out: setup.gitEmail ?? '' };
+    if (line.startsWith('gh repo view')) return { code: 0, out: 'someone/my-bakery\n' };
+    return { code: 0, out: '' };
+  };
+  const it: World = {
+    run: async (command, args) => answer(command, args),
+    show: async (command, args) => {
+      const result = answer(command, args);
+      // Installing a tool makes it there. Signing in signs in.
+      if (result.code === 0 && (command === 'brew' || command === 'winget')) missing.delete(args.at(1) === '--id' ? (args[2] === 'Git.Git' ? 'git' : 'gh') : (args[1] ?? ''));
+      if (result.code === 0 && [command, ...args].join(' ').startsWith('gh auth login')) signedIn = true;
+      if (result.code === 0 && [command, ...args].join(' ').startsWith('gh auth refresh')) scopes += ", 'workflow'";
+      return result.code;
+    },
+    say: (line) => void said.push(line),
+    ask: async (question) => {
+      asked.push(question);
+      return answers.shift() ?? '';
+    },
+    open: (url) => void opened.push(url),
+    platform: setup.platform ?? 'darwin',
+    node: setup.node ?? '24.1.0',
+    template: template(),
+    cwd,
+  };
+  return { it, said, asked, ran, opened, cwd, text: () => said.join('\n') };
+}
+
+const named: Options = { name: 'my-bakery', yes: false };
+
+describe('the site’s name', () => {
+  test.each(['my-bakery', 'a', 'site2', 'a-b-c'])('%s is a name', (name) => expect(siteName.test(name)).toBe(true));
+  test.each(['My-Bakery', '-site', 'site-', 'my site', 'my_site', '', 'a'.repeat(64)])('%s is not', (name) => expect(siteName.test(name)).toBe(false));
+});
+
+describe('npm create carapace', () => {
+  test('with everything in place: the site, the repository, the rules and Cloudflare, in that order', async () => {
+    const w = world({ answers: ['', ''] });
+    const result = await create(named, w.it);
+    expect(result).toEqual({ ok: true, folder: path.join(w.cwd, 'my-bakery'), repo: 'someone/my-bakery' });
+    const steps = w.ran.filter((line) => /^(npm install|git init|git commit|gh repo create|npx carapace)/.test(line));
+    expect(steps).toEqual([
+      'npm install --no-audit --no-fund',
+      'git init --initial-branch main',
+      'git commit --message A new Carapace site',
+      'gh repo create my-bakery --public --source . --remote origin --push',
+      'npx carapace harden',
+    ]);
+    expect(w.opened).toEqual([cloudflarePage]);
+    expect(w.text()).toContain('Pick someone/my-bakery from the list.');
+    expect(w.text()).toContain('Open someone/my-bakery. Read AGENTS.md first');
+  });
+
+  test('the folder is the starter with the site’s own name in it, and its .gitignore back', async () => {
+    const w = world({ answers: ['', ''] });
+    await create(named, w.it);
+    const folder = path.join(w.cwd, 'my-bakery');
+    expect(JSON.parse(readFileSync(path.join(folder, 'package.json'), 'utf8')).name).toBe('my-bakery');
+    expect(readFileSync(path.join(folder, 'wrangler.jsonc'), 'utf8')).toContain('"name": "my-bakery"');
+    expect(readFileSync(path.join(folder, 'wrangler.jsonc'), 'utf8')).toContain('// The site.');
+    expect(existsSync(path.join(folder, '.gitignore'))).toBe(true);
+    expect(existsSync(path.join(folder, '_gitignore'))).toBe(false);
+    expect(existsSync(path.join(folder, '.github/workflows/check.yml'))).toBe(true);
+  });
+
+  test('asks for a name until it gets a good one that isn’t taken', async () => {
+    const w = world({ answers: ['My Bakery', 'taken', 'my-bakery', '', ''] });
+    mkdirSync(path.join(w.cwd, 'taken'));
+    const result = await create({ yes: false }, w.it);
+    expect(result.ok).toBe(true);
+    expect(w.text()).toContain('Use lowercase letters, numbers and dashes');
+    expect(w.text()).toContain('There is already a folder named taken here.');
+  });
+
+  test('private and no guard are what the person said', async () => {
+    const w = world({ answers: ['n', 'n'] });
+    await create(named, w.it);
+    expect(w.ran).toContain('gh repo create my-bakery --private --source . --remote origin --push');
+    expect(w.ran).toContain('npx carapace harden --no-guard');
+    expect(w.text()).toContain('On a private one they need a paid GitHub plan.');
+  });
+
+  test('a commit gets GitHub’s own private address when git has none', async () => {
+    const w = world({ answers: ['', ''] });
+    await create(named, w.it);
+    expect(w.ran).toContain('git config user.name someone');
+    expect(w.ran).toContain('git config user.email 4242+someone@users.noreply.github.com');
+  });
+
+  test('a commit keeps the address git already has', async () => {
+    const w = world({ answers: ['', ''], gitEmail: 'me@example.com\n' });
+    await create(named, w.it);
+    expect(w.ran.some((line) => line.startsWith('git config user.email '))).toBe(false);
+  });
+
+  test('an old Node stops it before anything is made', async () => {
+    const w = world({ node: '20.11.0' });
+    const result = await create(named, w.it);
+    expect(result.ok).toBe(false);
+    expect(w.text()).toContain('This needs Node 22.23.4 or later, and this is Node 20.11.0.');
+    expect(existsSync(path.join(w.cwd, 'my-bakery'))).toBe(false);
+  });
+
+  test('gh missing on a Mac with Homebrew: it says what gh is, asks, installs and carries on', async () => {
+    const w = world({ missing: ['gh'], answers: ['y', '', ''] });
+    const result = await create(named, w.it);
+    expect(result.ok).toBe(true);
+    expect(w.text()).toContain('gh is GitHub’s own command-line tool.');
+    expect(w.asked[0]).toBe('Install gh now, with brew? (Y/n) ');
+    expect(w.ran).toContain('brew install gh');
+  });
+
+  test('git missing on Windows: winget, by its exact id', async () => {
+    const w = world({ missing: ['git'], answers: ['', '', ''], platform: 'win32' });
+    await create(named, w.it);
+    expect(w.ran).toContain('winget install --id Git.Git -e --source winget');
+  });
+
+  test('a tool that installed and still can’t be found: open a new terminal', async () => {
+    const w = world({ missing: ['gh'], answers: ['y'], platform: 'win32' });
+    // winget says yes, and gh stays missing for this terminal.
+    w.it.show = async () => 0;
+    const result = await create(named, w.it);
+    expect(result.ok).toBe(false);
+    expect(w.text()).toContain('Close this terminal, open a new one, and run the same command again.');
+  });
+
+  test('no standard installer on the machine: the link, and nothing is run', async () => {
+    const w = world({ missing: ['gh', 'brew'] });
+    const result = await create(named, w.it);
+    expect(result.ok).toBe(false);
+    expect(w.text()).toContain('fix: Install it from https://cli.github.com');
+    expect(w.asked).toEqual([]);
+  });
+
+  test('saying no to an install stops it, with the link', async () => {
+    const w = world({ missing: ['git'], answers: ['n'] });
+    const result = await create(named, w.it);
+    expect(result.ok).toBe(false);
+    expect(w.ran).not.toContain('brew install git');
+    expect(w.text()).toContain('https://git-scm.com/downloads');
+  });
+
+  test('not signed in to GitHub: it offers the sign-in, with the workflow scope', async () => {
+    const w = world({ signedIn: false, answers: ['', '', ''] });
+    const result = await create(named, w.it);
+    expect(result.ok).toBe(true);
+    expect(w.ran).toContain('gh auth login --web --git-protocol https --scopes workflow');
+  });
+
+  test('signed in without the workflow scope: it asks GitHub for it before the first push', async () => {
+    const w = world({ scopes: "'gist', 'read:org', 'repo'", answers: ['', ''] });
+    const result = await create(named, w.it);
+    expect(result.ok).toBe(true);
+    expect(w.ran.indexOf('gh auth refresh --scopes workflow')).toBeLessThan(w.ran.findIndex((line) => line.startsWith('gh repo create')));
+  });
+
+  test('--yes asks nothing, takes the defaults, and opens no browser', async () => {
+    const w = world();
+    const result = await create({ name: 'my-bakery', yes: true }, w.it);
+    expect(result.ok).toBe(true);
+    expect(w.asked).toEqual([]);
+    expect(w.ran).toContain('gh repo create my-bakery --public --source . --remote origin --push');
+    expect(w.ran).toContain('npx carapace harden');
+    expect(w.opened).toEqual([]);
+    expect(w.text()).toContain(cloudflarePage);
+  });
+
+  test('--yes installs nothing and signs in to nothing: it says the command instead', async () => {
+    const missing = world({ missing: ['gh'] });
+    expect((await create({ name: 'my-bakery', yes: true }, missing.it)).ok).toBe(false);
+    expect(missing.text()).toContain('fix: Install it with: brew install gh');
+    expect(missing.ran).not.toContain('brew install gh');
+
+    const out = world({ signedIn: false });
+    expect((await create({ name: 'my-bakery', yes: true }, out.it)).ok).toBe(false);
+    expect(out.text()).toContain('fix: Run gh auth login --web --git-protocol https --scopes workflow, then run this again.');
+  });
+
+  test('--yes with no name stops and says how to give one', async () => {
+    const w = world();
+    expect((await create({ yes: true }, w.it)).ok).toBe(false);
+    expect(w.text()).toContain('npm create carapace my-site -- --yes');
+  });
+
+  test('GitHub refusing the repository stops it, and says what it said', async () => {
+    const w = world({ answers: ['', ''], fails: ['gh repo create'] });
+    const result = await create(named, w.it);
+    expect(result).toEqual({ ok: false, folder: path.join(w.cwd, 'my-bakery') });
+    expect(w.text()).toContain('GitHub didn’t make the repository: gh said no');
+    expect(w.ran.some((line) => line.startsWith('npx carapace'))).toBe(false);
+  });
+
+  test('the rules not finishing is said plainly, and the rest still happens', async () => {
+    const w = world({ answers: ['', ''], fails: ['npx carapace harden'] });
+    const result = await create(named, w.it);
+    expect(result.ok).toBe(false);
+    expect(result.repo).toBe('someone/my-bakery');
+    expect(w.text()).toContain('The rules are not all on yet.');
+    expect(w.text()).toContain('run: npx carapace harden');
+    expect(w.opened).toEqual([cloudflarePage]);
+  });
+});
