@@ -16,7 +16,7 @@ const usage = `npm create carapace [name] [-- --local] [--public | --private] [-
   --public      A public repository. GitHub's rules are free on one.
   --private     A private repository. The rules need a paid GitHub plan.
   --no-guard    Don't install Carapace Guard.
-  --local       Local only: the site's folder and nothing else. No GitHub,
+  --local       Manual install: the site's folder and nothing else. No GitHub,
                 no protection, no hosting. Those are yours to set up.
   --yes         Ask nothing and take every default. For an agent or a script:
                 it installs nothing and signs in to nothing, and says what is
@@ -169,13 +169,6 @@ async function main(args: string[]): Promise<number> {
     paint,
     copy,
     sleep: (ms) => new Promise((wake) => setTimeout(wake, ms)),
-    reach: async (url) => {
-      try {
-        return (await fetch(url, { redirect: 'follow', signal: AbortSignal.timeout(10_000) })).status;
-      } catch {
-        return null;
-      }
-    },
     open,
     platform: process.platform,
     node: process.versions.node,

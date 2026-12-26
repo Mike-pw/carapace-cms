@@ -34,8 +34,6 @@ export interface World {
   open: (url: string) => void | Promise<void>;
   /** Puts text on the clipboard. False when this machine has no way to. */
   copy: (text: string) => Promise<boolean>;
-  /** Asks a web address for its page and gives the status, such as 200, or null when nothing answered. */
-  reach: (url: string) => Promise<number | null>;
   /** Waits this many milliseconds. */
   sleep: (ms: number) => Promise<void>;
   platform: NodeJS.Platform;
@@ -109,8 +107,6 @@ export interface Result {
   folder?: string;
   /** `owner/name`, when the repository was made. */
   repo?: string;
-  /** The site's address, when the person gave it and it answered. */
-  live?: string;
 }
 
 export async function create(options: Options, world: World): Promise<Result> {
@@ -147,7 +143,7 @@ export async function create(options: Options, world: World): Promise<Result> {
     if (options.yes || options.visibility !== undefined || options.guard !== undefined) local = false;
     else {
       say('');
-      local = (await world.pick('Choose installation type', ['Full install (GitHub, protection, Cloudflare)', 'Local only (just the files)'])) === 1;
+      local = (await world.pick('Choose installation type', ['Recommended install (GitHub, Cloudflare, full protection)', 'Manual install (just the files)'])) === 1;
     }
   }
   const visibility = options.visibility ?? 'public';
@@ -327,7 +323,6 @@ export async function create(options: Options, world: World): Promise<Result> {
 
   // 6. Cloudflare. A terminal can't connect a repository to Cloudflare's builds (measured 2026-12-26), so the person does, in their browser.
   step('Step 4 of 4: Going live on Cloudflare');
-  let live = '';
   say(options.yes ? 'Open Cloudflare in a browser. What you do there:' : 'Your browser opens Cloudflare. What you do there:');
   say('');
   say(`  1. Click ${paint('copy', 'Continue with GitHub')}.`);
@@ -341,58 +336,31 @@ export async function create(options: Options, world: World): Promise<Result> {
     await press('Press Enter to open Cloudflare ');
     await world.open(cloudflarePage);
     say(paint('quiet', `If the browser didn’t open: ${cloudflarePage}`));
-    say('');
-    say('When Cloudflare says the site is deployed, it shows its address, ending in workers.dev.');
-    // Cloudflare tells GitHub nothing about a first deploy (measured 2026-12-26), so the address comes from the person.
-    for (;;) {
-      const typed = (await ask('Paste the address here, or press Enter to skip: ')).replace(/\/+$/, '');
-      if (!typed) break;
-      const address = /^https?:\/\//.test(typed) ? typed : `https://${typed}`;
-      if (!/^https?:\/\/[a-z0-9.-]+\.[a-z]{2,}(\/\S*)?$/i.test(address)) {
-        wrong('That doesn’t look like a web address. It looks like my-site.your-name.workers.dev');
-        continue;
-      }
-      // A first build takes about a minute, so a miss is tried again before it is believed.
-      let status = await world.reach(address);
-      for (let tries = 0; tries < 4 && status !== 200; tries++) {
-        await world.sleep(3000);
-        status = await world.reach(address);
-      }
-      if (status === 200) {
-        live = address;
-        done(`Your site is live at ${address}`);
-        // On the repository's front page, where the person and their agent will both look for it.
-        if ((await run('gh', ['repo', 'edit', repo, '--homepage', address])).code === 0) done('Its address is on the repository’s page on GitHub');
-      } else {
-        wrong(`${address} isn’t answering yet${status === null ? '' : ` (it said ${status})`}. The first build can take a minute or two.`);
-        say('fix: Watch the build on Cloudflare. When it is done, open the address in your browser.');
-      }
-      break;
-    }
   }
 
   // 7. What now.
   step(hardened ? 'Done' : 'Nearly done');
-  if (live) say(`Your site is live at   ${live}`);
   say(`Its repository is     https://github.com/${repo}`);
   say(`Its files are in      ${folder}`);
   say('');
-  say('Every change you merge on GitHub goes live by itself, and every pull request gets a preview link from Cloudflare.');
+  // The installer can't see Cloudflare, and the person shouldn't have to hunt for an address there. Cloudflare puts it on every pull request, where the agent reads it.
+  say('Cloudflare builds your site in about a minute. Your agent will tell you its address with your first change.');
+  say('Every change you merge on GitHub then goes live by itself, and every pull request gets a preview link.');
   say('');
   say('You don’t need to work in that folder. Give your AI coding agent the repository and this:');
   say('');
   const prompt = [
     `Open ${repo}. Read AGENTS.md first and follow the build-site instructions in it.`,
-    'Open a pull request for each change, tell me where the preview is, and leave the merge to me.',
+    'Open a pull request for each change, tell me where the preview and my live site are, and leave the merge to me.',
     'My site is for: ',
   ];
   for (const line of prompt) say(paint('copy', `  ${line}`));
-  say('');
-  if (!options.yes) {
+  if (options.yes) say('');
+  else {
     await press('Press Enter to copy it ');
     if (await world.copy(prompt.join('\n'))) done('Copied. Paste it into your agent, and finish the last line.');
     else say(paint('quiet', 'This terminal has no clipboard to copy to. Select the three lines above.'));
     say('');
   }
-  return { ok: hardened, folder, repo, ...(live ? { live } : {}) };
+  return { ok: hardened, folder, repo };
 }
