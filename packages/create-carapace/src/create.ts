@@ -277,10 +277,10 @@ export async function create(options: Options, world: World): Promise<Result> {
   // 6. Cloudflare. A terminal can't connect a repository to Cloudflare's builds (measured 2026-12-26), so the person does, in their browser.
   step('Step 4 of 4: Going live on Cloudflare');
   say(options.yes ? 'Open Cloudflare in a browser, and there:' : 'Your browser is opening Cloudflare now. There:');
-  say(`  1. Choose GitHub, and sign in if it asks. If it asks which repositories it may see, include ${repo}.`);
-  say(`  2. Pick ${repo} from the list.`);
-  say('  3. Leave every setting as it is.');
-  say('  4. Click Save and Deploy.');
+  say(paint('quiet', '  If Cloudflare asks which account to continue with, pick your own.'));
+  say(`  1. Click Continue with GitHub, and sign in if it asks. If it asks which repositories it may see, include ${repo}.`);
+  say(`  2. Pick ${name} from the list, then click Next.`);
+  say('  3. Leave every setting as it is, and click Deploy.');
   say(paint('quiet', `${options.yes ? 'The page' : 'If the browser didn’t open'}: ${cloudflarePage}`));
   if (!options.yes) await world.open(cloudflarePage);
   say('From then on, every change you merge on GitHub goes live by itself, and every pull request gets a preview.');

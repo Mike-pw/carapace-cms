@@ -22,7 +22,7 @@ It also uses [git](https://git-scm.com/downloads) and GitHub's own command-line 
 2. Makes the site in a folder of that name and installs what it is built with.
 3. Makes the repository on GitHub, with your own `gh` sign-in.
 4. Turns the rules on with the site's own `npx carapace harden`. With the guard, it opens the app's install page and carries on when you have clicked Install.
-5. Opens Cloudflare at the page where you connect the repository, and says the four clicks.
+5. Opens Cloudflare at the page where you connect the repository, and says what to click there.
 
 It ends with what to say to your coding agent. You don't have to work in the folder it made.
 

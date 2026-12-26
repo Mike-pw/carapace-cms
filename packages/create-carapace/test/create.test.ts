@@ -107,7 +107,9 @@ describe('npm create carapace', () => {
       'npx carapace harden',
     ]);
     expect(w.opened).toEqual([cloudflarePage]);
-    expect(w.text()).toContain('Pick someone/my-bakery from the list.');
+    expect(w.text()).toContain('Pick my-bakery from the list, then click Next.');
+    expect(w.text()).toContain('Leave every setting as it is, and click Deploy.');
+    expect(w.text()).toContain('If Cloudflare asks which account to continue with, pick your own.');
     expect(w.text()).toContain('Open someone/my-bakery. Read AGENTS.md first');
   });
 
