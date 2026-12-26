@@ -32,6 +32,12 @@ export interface World {
   /** Colours a piece of text for the terminal. Left out, text stays plain. */
   paint?: (kind: Paint, text: string) => string;
   open: (url: string) => void | Promise<void>;
+  /** Puts text on the clipboard. False when this machine has no way to. */
+  copy: (text: string) => Promise<boolean>;
+  /** Asks a web address for its page and gives the status, such as 200, or null when nothing answered. */
+  reach: (url: string) => Promise<number | null>;
+  /** Waits this many milliseconds. */
+  sleep: (ms: number) => Promise<void>;
   platform: NodeJS.Platform;
   /** This Node's version, such as `24.1.0`. */
   node: string;
@@ -59,6 +65,7 @@ export const siteName = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
 export const needsNode = '22.23.4';
 /** The first `@carapace-cms/astro` whose `carapace harden` turns Carapace Guard on by default and waits for its install. The starter's lockfile has to hold this or later, or a new site gets the rule on main and no guard. */
 export const needsPackage = '0.1.7';
+export const guardPage = 'https://github.com/apps/carapace-guard/installations/new';
 export const cloudflarePage = 'https://dash.cloudflare.com/?to=/:account/workers-and-pages/create';
 
 const atLeast = (have: string, need: string): boolean => {
@@ -102,16 +109,25 @@ export interface Result {
   folder?: string;
   /** `owner/name`, when the repository was made. */
   repo?: string;
+  /** The site's address, when the person gave it and it answered. */
+  live?: string;
 }
 
 export async function create(options: Options, world: World): Promise<Result> {
-  const { ask, run, show } = world;
+  const { run, show } = world;
   const paint = world.paint ?? ((_kind: Paint, text: string): string => text);
   // A line that starts "fix:" is what to do next, so it stands out from what went wrong above it.
-  const say = (line: string): void => world.say(line.startsWith('fix: ') ? `${paint('wrong', 'fix:')} ${line.slice(5)}` : line);
-  const step = (title: string): void => {
+  // Headings sit at the left edge and everything under one is indented, so the parts can be told apart at a glance.
+  const say = (line: string): void => world.say(line === '' ? '' : `  ${line.startsWith('fix: ') ? `${paint('wrong', 'fix:')} ${line.slice(5)}` : line}`);
+  const ask = (question: string): Promise<string> => world.ask(`  ${question}`);
+  /** A pause the person ends: a blank line sets it apart from what is above. */
+  const press = async (what: string): Promise<void> => {
     say('');
-    say(paint('step', title));
+    await ask(what);
+  };
+  const step = (title: string): void => {
+    world.say('');
+    world.say(paint('step', title));
   };
   const done = (line: string): void => say(`${paint('done', '✓')} ${line}`);
   const wrong = (line: string): void => say(`${paint('wrong', '✗')} ${line}`);
@@ -123,7 +139,7 @@ export async function create(options: Options, world: World): Promise<Result> {
   };
 
   say('');
-  say(paint('title', 'Carapace: Talk to an agent. Get a website'));
+  world.say(paint('title', 'Carapace: Talk to an agent. Get a website'));
 
   // Full or local only. Asked unless the command line already said.
   let local = options.local;
@@ -218,8 +234,11 @@ export async function create(options: Options, world: World): Promise<Result> {
     // The first "name" in each file is the site's own.
     writeFileSync(at, readFileSync(at, 'utf8').replace(/"name":\s*"[^"]*"/, `"name": "${name}"`));
   }
-  say('Installing what the site is built with. This takes a minute.');
-  if ((await show('npm', ['install', '--no-audit', '--no-fund'], folder)) !== 0) {
+  say('Installing what the site is built with. This takes a minute ...');
+  // Quietly: npm's own lines mean nothing to the person unless it fails.
+  const installed = await run('npm', ['install', '--no-audit', '--no-fund'], folder);
+  if (installed.code !== 0) {
+    for (const line of installed.out.trim().split('\n').slice(-5)) say(paint('quiet', `  ${line}`));
     wrong('The install didn’t finish.');
     say(`fix: In ${folder}, run npm install.${local ? '' : ' When it works, delete the folder and run this again, or carry on by hand with gh repo create.'}`);
     return { ok: false, folder };
@@ -270,25 +289,45 @@ export async function create(options: Options, world: World): Promise<Result> {
 
   // 5. The rules. This is the site's own `carapace harden`, so the installer and the site can't disagree.
   step('Step 3 of 4: Turning on protection');
-  if (guard && !options.yes) {
+  // Run quietly: what `harden` prints is written for someone who typed it, and here it would be a wall of text.
+  const harden = ['carapace', 'harden', ...(guard ? [] : ['--no-guard'])];
+  const missing = (ran: Ran): boolean => ran.code !== 0 && /isn.t installed/.test(ran.out);
+  let rules = await run('npx', harden, folder);
+  if (guard && missing(rules) && !options.yes) {
     // Nothing opens until the person says so, and they know what to click before it does.
     say('Carapace Guard enforces the rules. Without it the rules are merely suggestions to your agent.');
     say('Your browser opens its install page on GitHub. What you do there:');
     say('');
     say(`  1. Choose ${paint('copy', 'Only select repositories')} and pick ${paint('copy', name)}.`);
-    say(`  2. Click ${paint('copy', 'Install')}, then come back here.`);
-    say('');
-    say(paint('quiet', 'If the guard is already on this repository, no page opens and this carries on.'));
-    await ask('Press Enter to open it ');
-  } else say(guard ? 'With Carapace Guard.' : 'Without Carapace Guard.');
-  const hardened = (await show('npx', ['carapace', 'harden', ...(guard ? [] : ['--no-guard'])], folder)) === 0;
-  if (!hardened) {
+    say(`  2. Click ${paint('copy', 'Install')}.`);
+    say('  3. Return to this terminal. It carries on by itself.');
+    await press('Press Enter to open it ');
+    await world.open(guardPage);
+    say(paint('quiet', `If the browser didn’t open: ${guardPage}`));
+    say(paint('quiet', 'Waiting for the install ... Ctrl+C stops it, and nothing is half done.'));
+    // Five minutes, the same as `harden` gives when it waits by itself.
+    for (let tries = 0; tries < 100 && missing(rules); tries++) {
+      await world.sleep(3000);
+      rules = await run('npx', harden, folder);
+    }
+  }
+  const hardened = rules.code === 0;
+  if (hardened) {
+    done('Every change arrives as a pull request, and its check has to pass');
+    // GitHub refuses the guard's rule unless the app is on the repository, so the rule being on is the proof.
+    if (guard) done(`Carapace Guard is installed on ${name}, and holds anything but content until you approve it`);
+    done('Protection is on');
+    say(paint('quiet', `To see the rules or turn one off: https://github.com/${repo}/settings/rules`));
+  } else {
     wrong('The site and its repository are made. Protection is not all on yet.');
+    if (missing(rules)) say(`Carapace Guard isn’t installed on ${repo}. Install it at ${guardPage}`);
+    else for (const line of rules.out.trim().split('\n').slice(-3)) say(paint('quiet', `  ${line}`));
     say(`fix: In ${folder}, run: ${paint('copy', `npx carapace harden${guard ? '' : ' --no-guard'}`)}`);
-  } else done('Protection is on');
+  }
 
   // 6. Cloudflare. A terminal can't connect a repository to Cloudflare's builds (measured 2026-12-26), so the person does, in their browser.
   step('Step 4 of 4: Going live on Cloudflare');
+  let live = '';
   say(options.yes ? 'Open Cloudflare in a browser. What you do there:' : 'Your browser opens Cloudflare. What you do there:');
   say('');
   say(`  1. Click ${paint('copy', 'Continue with GitHub')}.`);
@@ -299,23 +338,61 @@ export async function create(options: Options, world: World): Promise<Result> {
   say(paint('quiet', `${name} not in the list? At https://github.com/settings/installations, click Configure beside Cloudflare Workers and Pages and add it.`));
   if (options.yes) say(paint('quiet', `The page: ${cloudflarePage}`));
   else {
-    await ask('Press Enter to open Cloudflare ');
+    await press('Press Enter to open Cloudflare ');
     await world.open(cloudflarePage);
     say(paint('quiet', `If the browser didn’t open: ${cloudflarePage}`));
-    await ask('Press Enter when it says your site is deployed ');
+    say('');
+    say('When Cloudflare says the site is deployed, it shows its address, ending in workers.dev.');
+    // Cloudflare tells GitHub nothing about a first deploy (measured 2026-12-26), so the address comes from the person.
+    for (;;) {
+      const typed = (await ask('Paste the address here, or press Enter to skip: ')).replace(/\/+$/, '');
+      if (!typed) break;
+      const address = /^https?:\/\//.test(typed) ? typed : `https://${typed}`;
+      if (!/^https?:\/\/[a-z0-9.-]+\.[a-z]{2,}(\/\S*)?$/i.test(address)) {
+        wrong('That doesn’t look like a web address. It looks like my-site.your-name.workers.dev');
+        continue;
+      }
+      // A first build takes about a minute, so a miss is tried again before it is believed.
+      let status = await world.reach(address);
+      for (let tries = 0; tries < 4 && status !== 200; tries++) {
+        await world.sleep(3000);
+        status = await world.reach(address);
+      }
+      if (status === 200) {
+        live = address;
+        done(`Your site is live at ${address}`);
+        // On the repository's front page, where the person and their agent will both look for it.
+        if ((await run('gh', ['repo', 'edit', repo, '--homepage', address])).code === 0) done('Its address is on the repository’s page on GitHub');
+      } else {
+        wrong(`${address} isn’t answering yet${status === null ? '' : ` (it said ${status})`}. The first build can take a minute or two.`);
+        say('fix: Watch the build on Cloudflare. When it is done, open the address in your browser.');
+      }
+      break;
+    }
   }
-  say('From then on, every change you merge on GitHub goes live by itself, and every pull request gets a preview.');
 
   // 7. What now.
   step(hardened ? 'Done' : 'Nearly done');
-  say(`Your site is in     ${folder}`);
-  say(`Its repository is   https://github.com/${repo}`);
+  if (live) say(`Your site is live at   ${live}`);
+  say(`Its repository is     https://github.com/${repo}`);
+  say(`Its files are in      ${folder}`);
+  say('');
+  say('Every change you merge on GitHub goes live by itself, and every pull request gets a preview link from Cloudflare.');
   say('');
   say('You don’t need to work in that folder. Give your AI coding agent the repository and this:');
   say('');
-  say(paint('copy', `  Open ${repo}. Read AGENTS.md first and follow the build-site instructions in it.`));
-  say(paint('copy', '  Open a pull request for each change, tell me where the preview is, and leave the merge to me.'));
-  say(paint('copy', '  My site is for: '));
+  const prompt = [
+    `Open ${repo}. Read AGENTS.md first and follow the build-site instructions in it.`,
+    'Open a pull request for each change, tell me where the preview is, and leave the merge to me.',
+    'My site is for: ',
+  ];
+  for (const line of prompt) say(paint('copy', `  ${line}`));
   say('');
-  return { ok: hardened, folder, repo };
+  if (!options.yes) {
+    await press('Press Enter to copy it ');
+    if (await world.copy(prompt.join('\n'))) done('Copied. Paste it into your agent, and finish the last line.');
+    else say(paint('quiet', 'This terminal has no clipboard to copy to. Select the three lines above.'));
+    say('');
+  }
+  return { ok: hardened, folder, repo, ...(live ? { live } : {}) };
 }

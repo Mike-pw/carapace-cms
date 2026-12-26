@@ -70,9 +70,9 @@ function pick(question: string, choices: string[]): Promise<number> {
   let at = 0;
   const draw = (again: boolean): void => {
     if (again) stdout.write(`\u001b[${choices.length}A`);
-    choices.forEach((choice, index) => stdout.write(`\u001b[2K${index === at ? `${paint('step', '❯')} ${paint('step', choice)}` : `  ${choice}`}\n`));
+    choices.forEach((choice, index) => stdout.write(`\u001b[2K  ${index === at ? `${paint('step', '❯')} ${paint('step', choice)}` : `  ${choice}`}\n`));
   };
-  stdout.write(`${paint('title', question)} ${paint('quiet', '(arrow keys, then Enter)')}\n`);
+  stdout.write(`  ${paint('title', question)} ${paint('quiet', '(arrow keys, then Enter)')}\n`);
   draw(false);
   return new Promise((chosen) => {
     emitKeypressEvents(stdin);
@@ -96,7 +96,7 @@ function pick(question: string, choices: string[]): Promise<number> {
       else if (key.name === 'return') {
         end();
         // The list folds down to the one line that was chosen.
-        stdout.write(`\u001b[${choices.length + 1}A\u001b[0J${paint('done', '✓')} ${question}: ${choices[at]}\n`);
+        stdout.write(`\u001b[${choices.length + 1}A\u001b[0J  ${paint('done', '✓')} ${choices[at]}\n`);
         chosen(at);
         return;
       } else return;
@@ -104,6 +104,23 @@ function pick(question: string, choices: string[]): Promise<number> {
     };
     stdin.on('keypress', onKey);
   });
+}
+
+/** The clipboard, through the program each system has for it. */
+function copy(text: string): Promise<boolean> {
+  const ways: [string, string[]][] =
+    process.platform === 'darwin' ? [['pbcopy', []]] : process.platform === 'win32' ? [['clip', []]] : [['wl-copy', []], ['xclip', ['-selection', 'clipboard']], ['xsel', ['--clipboard', '--input']]];
+  const attempt = (index: number): Promise<boolean> =>
+    new Promise((done) => {
+      const way = ways[index];
+      if (!way) return done(false);
+      const child = spawn(way[0], way[1], { stdio: ['pipe', 'ignore', 'ignore'] });
+      child.on('error', () => void attempt(index + 1).then(done));
+      child.on('close', (code) => (code === 0 ? done(true) : void attempt(index + 1).then(done)));
+      child.stdin.on('error', () => {});
+      child.stdin.end(text);
+    });
+  return attempt(0);
 }
 
 async function main(args: string[]): Promise<number> {
@@ -137,13 +154,28 @@ async function main(args: string[]): Promise<number> {
       if (options.yes) return '';
       const lines = createInterface({ input: process.stdin, output: process.stdout });
       try {
-        return (await lines.question(paint('title', question))).trim();
+        // The indent stays outside the colour, so the prompt lines up with the text above it.
+        return (await lines.question(question.replace(/^(\s*)(.*)$/, (_all, indent: string, words: string) => indent + paint('title', words)))).trim();
+      } catch {
+        // Ctrl+C at a question: leave quietly, the way a terminal program is expected to.
+        lines.close();
+        process.stdout.write('\n');
+        process.exit(130);
       } finally {
         lines.close();
       }
     },
     pick,
     paint,
+    copy,
+    sleep: (ms) => new Promise((wake) => setTimeout(wake, ms)),
+    reach: async (url) => {
+      try {
+        return (await fetch(url, { redirect: 'follow', signal: AbortSignal.timeout(10_000) })).status;
+      } catch {
+        return null;
+      }
+    },
     open,
     platform: process.platform,
     node: process.versions.node,

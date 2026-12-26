@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { describe, expect, test } from 'vitest';
-import { cloudflarePage, create, needsPackage, siteName, type Options, type Ran, type World } from '../src/create.js';
+import { cloudflarePage, create, guardPage, needsPackage, siteName, type Options, type Ran, type World } from '../src/create.js';
 
 /** A small stand-in for the starter. */
 function template(): string {
@@ -29,6 +29,12 @@ interface Setup {
   gitEmail?: string;
   /** What is chosen from each list, in order, counted from 0. The first choice when left out. */
   picks?: number[];
+  /** This machine has no clipboard program. */
+  noClipboard?: boolean;
+  /** What the site's address answers with, one per try. 200 when left out. */
+  answersWith?: (number | null)[];
+  /** Carapace Guard isn’t on the new repository until its install page has been opened. */
+  guardMissing?: boolean;
   /** Names the person already has a repository under on GitHub. */
   taken?: string[];
 }
@@ -38,11 +44,17 @@ function world(setup: Setup = {}) {
   const answers = [...(setup.answers ?? [])];
   const said: string[] = [];
   const asked: string[] = [];
+  const raw: string[] = [];
+  const reached: string[] = [];
+  const copied: string[] = [];
+  const answersWith = [...(setup.answersWith ?? [])];
   const picked: string[] = [];
   const picks = [...(setup.picks ?? [])];
   const ran: string[] = [];
   const opened: string[] = [];
   let signedIn = setup.signedIn ?? true;
+  let guardMissing = setup.guardMissing ?? false;
+  let slept = 0;
   let scopes = setup.scopes ?? "'gist', 'read:org', 'repo', 'workflow'";
   const failing = (line: string): boolean => (setup.fails ?? []).some((start) => line.startsWith(start));
   const cwd = mkdtempSync(path.join(tmpdir(), 'carapace-create-'));
@@ -51,6 +63,7 @@ function world(setup: Setup = {}) {
     ran.push(line);
     if (missing.has(command)) return { code: null, out: '' };
     if (failing(line)) return { code: 1, out: `${command} said no` };
+    if (line === 'npx carapace harden' && guardMissing) return { code: 1, out: "The Carapace Guard app isn't installed on someone/my-bakery yet.\nfix: Install it" };
     if (line === 'gh auth status') return signedIn ? { code: 0, out: `Logged in. Token scopes: ${scopes}` } : { code: 1, out: 'You are not logged in' };
     if (line.startsWith('gh api repos/someone/')) return { code: (setup.taken ?? []).includes(args[1]?.split('/').at(-1) ?? '') ? 0 : 1, out: '' };
     if (line.startsWith('gh api user')) return { code: 0, out: 'someone 4242\n' };
@@ -68,9 +81,13 @@ function world(setup: Setup = {}) {
       if (result.code === 0 && [command, ...args].join(' ').startsWith('gh auth refresh')) scopes += ", 'workflow'";
       return result.code;
     },
-    say: (line) => void said.push(line),
+    // The two-space indent under a heading is layout, kept in `raw` and left out of `said`.
+    say: (line) => {
+      raw.push(line);
+      said.push(line.replace(/^ {2}/, ''));
+    },
     ask: async (question) => {
-      asked.push(question);
+      asked.push(question.trimStart());
       return answers.shift() ?? '';
     },
     pick: async (question, choices) => {
@@ -78,12 +95,26 @@ function world(setup: Setup = {}) {
       return picks.shift() ?? 0;
     },
     open: (url) => void opened.push(url),
+    copy: async (text) => {
+      if (setup.noClipboard) return false;
+      copied.push(text);
+      return true;
+    },
+    reach: async (url) => {
+      reached.push(url);
+      return answersWith.length > 0 ? (answersWith.shift() ?? null) : 200;
+    },
+    sleep: async () => {
+      // The person clicks Install while the installer waits.
+      slept += 1;
+      if (slept === 2) guardMissing = false;
+    },
     platform: setup.platform ?? 'darwin',
     node: setup.node ?? '24.1.0',
     template: template(),
     cwd,
   };
-  return { it, said, asked, picked, ran, opened, cwd, text: () => said.join('\n') };
+  return { it, said, raw, asked, picked, ran, opened, reached, copied, slept: () => slept, cwd, text: () => said.join('\n') };
 }
 
 const named: Options = { name: 'my-bakery', yes: false };
@@ -162,7 +193,7 @@ describe('npm create carapace', () => {
   });
 
   test('it opens with the tagline and one choice: full or local only', async () => {
-    const w = world();
+    const w = world({ guardMissing: true });
     await create(named, w.it);
     expect(w.said[1]).toBe('Carapace: Talk to an agent. Get a website');
     expect(w.picked).toEqual(['Choose installation type: Full install (GitHub, protection, Cloudflare) | Local only (just the files)']);
@@ -192,24 +223,126 @@ describe('npm create carapace', () => {
     expect(w.asked).toEqual(['A name for your site, such as my-bakery: ']);
   });
 
-  test('no browser opens until the person presses Enter, and they are told what to click first', async () => {
-    const w = world();
+  test('the guard not installed yet: what to click, Enter, the install page, then it waits and carries on', async () => {
+    const w = world({ guardMissing: true });
     const order: string[] = [];
-    const { ask, open, show } = w.it;
-    w.it.ask = async (question) => (order.push(`ask ${question}`), ask(question));
-    w.it.open = (url) => (order.push('open cloudflare'), open(url));
-    w.it.show = async (command, args, cwd) => (command === 'npx' && order.push('harden'), show(command, args, cwd));
-    await create(named, w.it);
-    expect(order).toEqual(['ask Press Enter to open it ', 'harden', 'ask Press Enter to open Cloudflare ', 'open cloudflare', 'ask Press Enter when it says your site is deployed ']);
+    const { ask, open } = w.it;
+    w.it.ask = async (question) => (order.push(`ask ${question.trimStart()}`), ask(question));
+    w.it.open = (url) => (order.push(`open ${url}`), open(url));
+    const result = await create(named, w.it);
+    expect(result.ok).toBe(true);
+    expect(order).toEqual([
+      'ask Press Enter to open it ',
+      `open ${guardPage}`,
+      'ask Press Enter to open Cloudflare ',
+      `open ${cloudflarePage}`,
+      'ask Paste the address here, or press Enter to skip: ',
+      'ask Press Enter to copy it ',
+    ]);
+    expect(w.slept()).toBe(2);
+    expect(w.ran.filter((line) => line === 'npx carapace harden')).toHaveLength(3);
     const said = w.text();
-    expect(said.indexOf('Choose Only select repositories and pick my-bakery.')).toBeGreaterThan(-1);
-    expect(said.indexOf('Click Continue with GitHub.')).toBeLessThan(said.indexOf('If the browser didn’t open'));
+    expect(said).toContain('Choose Only select repositories and pick my-bakery.');
+    expect(said).toContain('Return to this terminal. It carries on by itself.');
+    expect(said.indexOf('Return to this terminal')).toBeLessThan(said.indexOf('Waiting for the install'));
+    expect(said).toContain('✓ Carapace Guard is installed on my-bakery, and holds anything but content until you approve it');
+    expect(said.indexOf('Click Continue with GitHub.')).toBeLessThan(said.indexOf(`If the browser didn’t open: ${cloudflarePage}`));
+  });
+
+  test('the guard already installed: no install page, and three short lines for what is on', async () => {
+    const w = world();
+    await create(named, w.it);
+    expect(w.opened).toEqual([cloudflarePage]);
+    expect(w.asked).toEqual(['Press Enter to open Cloudflare ', 'Paste the address here, or press Enter to skip: ', 'Press Enter to copy it ']);
+    const said = w.said.slice(w.said.indexOf('Step 3 of 4: Turning on protection'), w.said.indexOf('Step 4 of 4: Going live on Cloudflare'));
+    expect(said).toEqual([
+      'Step 3 of 4: Turning on protection',
+      '✓ Every change arrives as a pull request, and its check has to pass',
+      '✓ Carapace Guard is installed on my-bakery, and holds anything but content until you approve it',
+      '✓ Protection is on',
+      'To see the rules or turn one off: https://github.com/someone/my-bakery/settings/rules',
+      '',
+    ]);
+  });
+
+  test('--yes with the guard not installed: it says where to install it, and waits for nothing', async () => {
+    const w = world({ guardMissing: true });
+    const result = await create({ name: 'my-bakery', yes: true }, w.it);
+    expect(result.ok).toBe(false);
+    expect(w.slept()).toBe(0);
+    expect(w.text()).toContain(`Carapace Guard isn’t installed on someone/my-bakery. Install it at ${guardPage}`);
   });
 
   test('without the guard there is no install page to wait for', async () => {
-    const w = world();
+    const w = world({ guardMissing: true });
     await create({ ...named, guard: false, visibility: 'public' }, w.it);
-    expect(w.asked).toEqual(['Press Enter to open Cloudflare ', 'Press Enter when it says your site is deployed ']);
+    expect(w.ran).toContain('npx carapace harden --no-guard');
+    expect(w.opened).toEqual([cloudflarePage]);
+    expect(w.text()).not.toContain('Carapace Guard is installed');
+  });
+
+  test('the site’s address, pasted: it is checked, said, and put on the repository', async () => {
+    const w = world({ answers: ['', 'my-bakery.someone.workers.dev/'], answersWith: [null, 200] });
+    const result = await create(named, w.it);
+    expect(result.live).toBe('https://my-bakery.someone.workers.dev');
+    expect(w.reached).toEqual(['https://my-bakery.someone.workers.dev', 'https://my-bakery.someone.workers.dev']);
+    expect(w.ran).toContain('gh repo edit someone/my-bakery --homepage https://my-bakery.someone.workers.dev');
+    expect(w.text()).toContain('✓ Your site is live at https://my-bakery.someone.workers.dev');
+    expect(w.text()).toContain('Your site is live at   https://my-bakery.someone.workers.dev');
+  });
+
+  test('an address that never answers is said plainly, and the rest still ends well', async () => {
+    const w = world({ answers: ['', 'https://my-bakery.someone.workers.dev'], answersWith: [404, 404, 404, 404, 404] });
+    const result = await create(named, w.it);
+    expect(result.ok).toBe(true);
+    expect(result.live).toBeUndefined();
+    expect(w.text()).toContain('https://my-bakery.someone.workers.dev isn’t answering yet (it said 404).');
+    expect(w.ran.some((line) => line.startsWith('gh repo edit'))).toBe(false);
+  });
+
+  test('something that isn’t an address is asked again, and Enter skips', async () => {
+    const w = world({ answers: ['', 'not an address', ''] });
+    const result = await create(named, w.it);
+    expect(result.ok).toBe(true);
+    expect(w.reached).toEqual([]);
+    expect(w.text()).toContain('That doesn’t look like a web address.');
+    expect(w.text()).not.toContain('Your site is live at');
+  });
+
+  test('the prompt for the agent is copied to the clipboard on Enter, whole', async () => {
+    const w = world();
+    await create(named, w.it);
+    expect(w.copied).toEqual([
+      'Open someone/my-bakery. Read AGENTS.md first and follow the build-site instructions in it.\nOpen a pull request for each change, tell me where the preview is, and leave the merge to me.\nMy site is for: ',
+    ]);
+    expect(w.text()).toContain('✓ Copied. Paste it into your agent, and finish the last line.');
+  });
+
+  test('no clipboard on this machine: it says to select the lines, and --yes copies nothing', async () => {
+    const none = world({ noClipboard: true });
+    await create(named, none.it);
+    expect(none.text()).toContain('This terminal has no clipboard to copy to.');
+    const quiet = world();
+    await create({ name: 'my-bakery', yes: true }, quiet.it);
+    expect(quiet.copied).toEqual([]);
+  });
+
+  test('headings sit at the left edge, and everything under one is indented', async () => {
+    const w = world();
+    await create(named, w.it);
+    for (const line of w.raw) {
+      if (line === '') continue;
+      const heading = /^(Carapace: Talk|Checking your computer|Step \d of 4|Done)/.test(line);
+      expect(line.startsWith('  '), line).toBe(!heading);
+    }
+  });
+
+  test('npm’s own lines stay out of sight unless the install fails', async () => {
+    const w = world({ fails: ['npm install'] });
+    const result = await create(named, w.it);
+    expect(result.ok).toBe(false);
+    expect(w.text()).toContain('npm said no');
+    expect(w.text()).toContain('fix: In ');
   });
 
   test('every step has a heading, in order', async () => {
