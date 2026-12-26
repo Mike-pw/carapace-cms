@@ -613,7 +613,9 @@ What is known:
 
 - **A file the build copies is not read by the check** (measured 2026-12-23). A throwaway page on the website used an SVG image that held a `<script>`. The content check said “No problems in 34 pages”, the build said the built HTML was inside the allow-list, and the SVG came out in `dist/_astro/` unchanged, script and all. The check on the built site reads `.html` files only, and `svg` is on the list of image types a page may use. Shown inside a page the script doesn’t run, because a browser runs no script in an image. Opened at its own address the file is a document, and the header the website sends for it doesn’t forbid script. That last step wasn’t tried in a browser then. It was on 2026-12-25, and the script ran, with the site’s own origin. So “content can’t contain code” holds for a page and not yet for an SVG file beside it. JSON can fall into the same trap (Mike): it is data, and a value in it is only as safe as the place that uses it. That one isn’t measured.
 
-What isn’t known yet: which other calls the proxy refuses, whether Cloudflare’s build command can read the token, and which other file types the build copies out of `content/` unchanged. The record has the test for each.
+What isn’t known yet: which other calls the proxy refuses, and which other file types the build copies out of `content/` unchanged. The record has the test for each.
+
+**Measured 2026-12-25: Cloudflare’s build can read the account token, on a preview build too.** A pull request the guard was holding changed the build script, the preview was built anyway, and the build saw `CLOUDFLARE_API_TOKEN` as set. By Cloudflare’s docs that token may edit Workers scripts across the account. So the guard holds the merge and not the preview build: a held change’s code runs with a token that may deploy. What to do about it is Mike’s decision (HANDOFF, “Waiting on Mike”, item 18). Until it is decided, never claim that nothing reaches the live site before the owner’s yes.
 
 What follows for the design:
 
