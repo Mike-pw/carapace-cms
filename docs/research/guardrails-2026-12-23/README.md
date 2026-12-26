@@ -336,3 +336,20 @@ Not done: the owner's approval and the merge after it (pull request #8 is left o
 
 **A way with no terminal.** Not measured. GitHub's rules page has "Import a ruleset", which takes a JSON file (its docs). The two files are in `docs/drafts/step-14c/` and a test holds them equal to what the command writes. Whether a link can open that page with a file already chosen was not tried, because it means clicking in the owner's signed-in browser. It is one for Mike: Settings, Rules, Rulesets, New ruleset, Import a ruleset, pick the file, Create.
 
+## Step 14d, the warning for an unprotected `main` (2026-12-25)
+
+Measured first, with no sign-in, on two public repositories.
+
+| Asked | `guard-test` (the guard's rule on) | `carapace-cms` (no rules) |
+| --- | --- | --- |
+| `GET /repos/{repo}/rules/branches/main` | 200, one rule of type `required_status_checks` | 200, an empty list |
+| `GET /repos/{repo}/branches/main`, the `protected` field | `true` | `false` |
+
+A branch that doesn't exist also answers 200 on the first address. The workflow's own token can read the first (measured in step 14b) and can't read `branches/main/protection` (403), so the warning uses the two addresses above and never that one.
+
+What `check` does with it: in GitHub Actions only, it takes the default branch from the run's event file. It is quiet when a `pull_request` or `required_status_checks` rule is on, and quiet when the branch says `protected` (the older kind of protection, which the rules list doesn't hold). Rules a push gets past, such as `deletion` alone, still get the warning. It is also quiet when GitHub refuses or can't be reached.
+
+Run for real with the built command and CI's variables set by hand: `guard-test` gave no warning, and `carapace-cms` gave the warning with `https://github.com/Mike-pw/carapace-cms/settings/rules`.
+
+Not measured: a private repository, where the run's token is what makes the two addresses readable. And a real workflow run, which waits for the starter's `check.yml`.
+

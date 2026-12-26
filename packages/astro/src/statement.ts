@@ -72,6 +72,8 @@ export interface StatementInput {
   problems: readonly string[];
   /** Why the built pages weren't checked, when they weren't. */
   failure?: string;
+  /** Set when the default branch has no rule that holds it. */
+  unprotected?: { repo: string; branch: string };
 }
 
 const count = (n: number, word: string): string => `${n} ${word}${n === 1 ? '' : 's'}`;
@@ -103,7 +105,7 @@ export function touched(changed: readonly string[]): { content: number; groups: 
 }
 
 /** The statement, as Markdown, for a comment on the pull request and the run's summary. */
-export function statement({ changed, pages, errors, warnings, problems, failure }: StatementInput): string {
+export function statement({ changed, pages, errors, warnings, problems, failure, unprotected }: StatementInput): string {
   const { content, groups } = touched(changed);
   const outside = groups.reduce((sum, { files }) => sum + files.length, 0);
   const lines = ['<!-- carapace-statement -->', '### What this change touches', ''];
@@ -139,6 +141,12 @@ export function statement({ changed, pages, errors, warnings, problems, failure 
     lines.push('', '```', ...problems.slice(0, shown));
     if (problems.length > shown) lines.push(`and ${problems.length - shown} more`);
     lines.push('```');
+  }
+  if (unprotected) {
+    lines.push(
+      '',
+      `**\`${unprotected.branch.replaceAll('`', "'")}\` isn’t protected.** Anyone with access, and any agent working as them, can change the live site without a pull request. The owner turns a rule on with \`npx carapace harden\` on their own computer, or by hand on the [Rules page](https://github.com/${unprotected.repo}/settings/rules).`,
+    );
   }
   lines.push(
     '',

@@ -108,9 +108,11 @@ An icon {% icon name="check" /%} reads the icon set from the package.
 copyFileSync(path.join(root, 'packages/astro/test/fixtures/basic/content/workshop.png'), path.join(site, 'content/workshop.png'));
 run('npm', ['install', '--no-audit', '--no-fund', 'astro@^7.5.3', '@astrojs/markdoc@^2.1.7', ...packages], site);
 // The `carapace` command comes from the package's `bin`, which npm links on install.
+// In CI, `check` also asks GitHub whether main is protected. This script reads the exact output, so it runs as a person would.
+const { GITHUB_ACTIONS: _ci, ...notCi } = process.env;
 const check = () => {
   try {
-    return { code: 0, output: execFileSync('npx', ['carapace', 'check'], { cwd: site, encoding: 'utf8' }) };
+    return { code: 0, output: execFileSync('npx', ['carapace', 'check'], { cwd: site, encoding: 'utf8', env: notCi }) };
   } catch (error) {
     return { code: error.status, output: `${error.stdout}${error.stderr}` };
   }

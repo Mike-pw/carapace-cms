@@ -10,6 +10,7 @@ import { formatPage } from './format.js';
 import { harden } from './harden.js';
 import { loadSettings } from './load-settings.js';
 import { checkResultVariable } from './settings.js';
+import { unprotectedMain, unprotectedLines } from './protection.js';
 import { changedFiles, statement } from './statement.js';
 
 const usage = `carapace check [--json] [--no-build] [--root <folder>]
@@ -30,6 +31,10 @@ const usage = `carapace check [--json] [--no-build] [--root <folder>]
   --statement <file>  For CI. Where to write the statement: what the change
                       touches outside content, and what the checks found.
                       It needs --changed.
+
+  In GitHub Actions, check also warns when the repository's main branch
+  has no rule that asks for a pull request or a passing check. The warning
+  never fails the run.
 
 carapace format [--root <folder>]
 
@@ -241,15 +246,19 @@ async function main(args: string[]): Promise<number> {
   const errors = contentErrors + builtErrors;
   const allWarnings = warnings + (built?.problems.length ?? 0) - builtErrors;
 
+  // In CI only, and never a reason to fail: it is about the repository, not this change.
+  const unprotected = await unprotectedMain();
+
   if (json) {
     process.stdout.write(
-      `${JSON.stringify({ pages: result.pages, errors, warnings: allWarnings, problems: result.problems, built: built ?? null, ...(failure ? { failure } : {}) }, null, 2)}\n`,
+      `${JSON.stringify({ pages: result.pages, errors, warnings: allWarnings, problems: result.problems, built: built ?? null, ...(failure ? { failure } : {}), ...(unprotected ? { unprotected } : {}) }, null, 2)}\n`,
     );
   } else {
     process.stdout.write(report(result));
     if (built) process.stdout.write(`\n${reportBuilt(built)}`);
     else if (build && contentErrors > 0) process.stdout.write(`\nThe built pages are checked once the content has no errors.\n`);
     if (failure) process.stderr.write(`\n${failure}\n`);
+    if (unprotected) process.stdout.write(`\n${unprotectedLines(unprotected).join('\n')}\n`);
   }
   if (statementFile) {
     const line = ({ file, line: at, message }: { file: string; line: number; message: string }): string => `${file}:${at}  ${message}`;
@@ -262,6 +271,7 @@ async function main(args: string[]): Promise<number> {
         warnings: allWarnings,
         problems: [...result.problems, ...(built?.problems ?? [])].filter(({ level }) => level === 'error').map(line),
         ...(failure ? { failure: failure.split('\n')[0] ?? failure } : {}),
+        ...(unprotected ? { unprotected } : {}),
       }),
     );
   }
