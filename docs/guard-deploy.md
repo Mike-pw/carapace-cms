@@ -101,7 +101,7 @@ Run the four `curl` lines from "Deploying new code". Then install the app on one
 
 ### 6. If the app's number is not the hosted one
 
-`carapace harden --guard` writes a rule that takes the check from app `6386376`, the hosted guard. For a copy of your own, pass yours: `npx carapace harden --guard --app-id <your App ID>`.
+`carapace harden` writes a rule that takes the check from app `6386376`, the hosted guard. For a copy of your own, pass yours: `npx carapace harden --app-id <your App ID>`.
 
 ## Changing a secret
 

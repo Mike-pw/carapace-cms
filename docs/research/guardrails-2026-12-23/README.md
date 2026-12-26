@@ -410,3 +410,21 @@ The button didn't fail and showed no warning. The likely reason, read and not me
 
 Not measured: whether Astro's installer or a plain clone keeps the folder (a clone does, by how git works). Whether a workflow file at another path survives the button.
 
+## `carapace harden` with the guard by default (2026-12-26)
+
+Measured first, on `guard-test`, with Mike's own `gh` sign-in.
+
+| Asked | Answer |
+| --- | --- |
+| `GET /user/installations` | `403`, "You must authenticate with an access token authorized to a GitHub App". So the command can't ask whether the app is installed |
+| `GET /repos/{repo}/installation` | `401`. It wants the app's own token |
+| `POST /repos/{repo}/rulesets`, a switched-off rule naming app id `999999999` | `422`, "Invalid rule 'required_status_checks': Invalid parameter required_status_checks: Invalid integration ids". Nothing was created |
+| The same, naming app id `2740`, which is not installed there | The same `422`. Nothing was created |
+| The same shape naming `6386376`, the guard, which is installed there | Taken (the rule Mike imported on 2026-12-25 is this one) |
+
+So GitHub itself keeps the order right: the guard's rule can't exist on a repository before the app does. The command tries the rule, and on that `422` opens the install page and tries again every three seconds, for five minutes.
+
+Run for real on `guard-test`, which has the app, the guard's rule and no check workflow: the first run made "Carapace: protect main" with `deletion`, `non_fast_forward` and `pull_request` and no required check, and said the guard's rule was already on. The second run said both were already on. The rule the run made was deleted afterwards (id 30563101), so the repository is as it was.
+
+Not measured: the wait on a repository without the app, with a person clicking Install. Whether id `2740` is a real app that isn't installed or simply no app at all (GitHub's answer is the same for both). Opening the browser on Windows and Linux.
+
