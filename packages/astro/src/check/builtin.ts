@@ -1,5 +1,6 @@
 import { readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
+import { contentFolder } from '../folders.js';
 import { formatPage } from '../format.js';
 import { configLine, legacyFiles } from '../legacy.js';
 import { ownPrefix, type CarapacePlugin, type Site } from '../plugin.js';
@@ -7,6 +8,7 @@ import type { Settings } from '../settings.js';
 import { isVersion, packageVersion, versionFile } from '../version.js';
 import { fileReader, htmlProblems } from './html.js';
 import { checkPage, type FindFile, type Problem } from './page.js';
+import { linkProblems, svgProblems } from './svg.js';
 
 /** A file a page names, looked for from the page's own folder. */
 const findFrom =
@@ -130,6 +132,19 @@ export function ownChecks(settings: Settings): CarapacePlugin[] {
         const read = fileReader(site.built.dir, site.built.base);
         return site.built.pages.flatMap(({ html, file }) => htmlProblems(html, file, { embeds: settings.embeds, read }));
       },
+    },
+    {
+      // A link file in content/, which looks like content and can point at code.
+      name: `${ownPrefix}links`,
+      check: (site) => (site.built ? [] : linkProblems(site.root)),
+    },
+    {
+      // An SVG image is a document that can hold a script. Before the build, the ones in content/. After it, every one a browser can ask for.
+      name: `${ownPrefix}images`,
+      check: (site) =>
+        site.built
+          ? svgProblems(site.built.dir, (file) => file)
+          : svgProblems(path.join(site.root, contentFolder), (file) => `${contentFolder}/${file}`),
     },
   ];
 }
