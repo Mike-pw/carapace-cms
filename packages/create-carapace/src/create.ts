@@ -129,7 +129,7 @@ export async function create(options: Options, world: World): Promise<Result> {
     if (options.yes || options.visibility !== undefined || options.guard !== undefined) local = false;
     else {
       say('');
-      local = (await world.pick('Choose installation type', ['Full install (GitHub, rules, Cloudflare)', 'Local only (just the files)'])) === 1;
+      local = (await world.pick('Choose installation type', ['Full install (GitHub, protection, Cloudflare)', 'Local only (just the files)'])) === 1;
     }
   }
   const visibility = options.visibility ?? 'public';
@@ -232,7 +232,7 @@ export async function create(options: Options, world: World): Promise<Result> {
     say(paint('copy', '  npm run dev      ') + paint('quiet', 'see it in your browser'));
     say(paint('copy', '  npm run check    ') + paint('quiet', 'check it the way your agent will'));
     say('');
-    say('It isn’t on GitHub or online yet, and it has no rules on. Hosting it is yours to set up: https://carapace-cms.com/docs/hosting/');
+    say('It isn’t on GitHub or online yet, and it has no protection on. Hosting it is yours to set up: https://carapace-cms.com/docs/hosting/');
     say(`For the full install later, run ${paint('copy', 'npm create carapace')} again with another name.`);
     say('');
     return { ok: true, folder };
@@ -267,7 +267,7 @@ export async function create(options: Options, world: World): Promise<Result> {
   done(`https://github.com/${repo}`);
 
   // 5. The rules. This is the site's own `carapace harden`, so the installer and the site can't disagree.
-  step('Step 3 of 4: Turning on the rules');
+  step('Step 3 of 4: Turning on protection');
   if (guard && !options.yes) {
     // Nothing opens until the person says so, and they know what to click before it does.
     say('Carapace Guard enforces the rules. Without it the rules are merely suggestions to your agent.');
@@ -281,9 +281,9 @@ export async function create(options: Options, world: World): Promise<Result> {
   } else say(guard ? 'With Carapace Guard.' : 'Without Carapace Guard.');
   const hardened = (await show('npx', ['carapace', 'harden', ...(guard ? [] : ['--no-guard'])], folder)) === 0;
   if (!hardened) {
-    wrong('The site and its repository are made. The rules are not all on yet.');
+    wrong('The site and its repository are made. Protection is not all on yet.');
     say(`fix: In ${folder}, run: ${paint('copy', `npx carapace harden${guard ? '' : ' --no-guard'}`)}`);
-  } else done('The rules are on');
+  } else done('Protection is on');
 
   // 6. Cloudflare. A terminal can't connect a repository to Cloudflare's builds (measured 2026-12-26), so the person does, in their browser.
   step('Step 4 of 4: Going live on Cloudflare');

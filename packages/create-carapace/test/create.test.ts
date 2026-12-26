@@ -155,7 +155,7 @@ describe('npm create carapace', () => {
     const w = world();
     await create(named, w.it);
     expect(w.said[1]).toBe('Carapace: Talk to an agent. Get a website');
-    expect(w.picked).toEqual(['Choose installation type: Full install (GitHub, rules, Cloudflare) | Local only (just the files)']);
+    expect(w.picked).toEqual(['Choose installation type: Full install (GitHub, protection, Cloudflare) | Local only (just the files)']);
     expect(w.ran).toContain('gh repo create my-bakery --public --source . --remote origin --push');
     expect(w.ran).toContain('npx carapace harden');
     expect(w.text()).toContain('Carapace Guard enforces the rules. Without it the rules are merely suggestions to your agent.');
@@ -170,7 +170,7 @@ describe('npm create carapace', () => {
     expect(w.asked).toEqual([]);
     expect(w.opened).toEqual([]);
     expect(existsSync(path.join(w.cwd, 'my-bakery', '.gitignore'))).toBe(true);
-    expect(w.text()).toContain('It isn’t on GitHub or online yet, and it has no rules on.');
+    expect(w.text()).toContain('It isn’t on GitHub or online yet, and it has no protection on.');
     expect(w.text()).toContain('npm run dev');
   });
 
@@ -209,7 +209,7 @@ describe('npm create carapace', () => {
       'Checking your computer',
       'Step 1 of 4: Making your site',
       'Step 2 of 4: Putting it on GitHub',
-      'Step 3 of 4: Turning on the rules',
+      'Step 3 of 4: Turning on protection',
       'Step 4 of 4: Going live on Cloudflare',
       'Done',
     ]);
@@ -352,7 +352,7 @@ describe('npm create carapace', () => {
     const result = await create(named, w.it);
     expect(result.ok).toBe(false);
     expect(result.repo).toBe('someone/my-bakery');
-    expect(w.text()).toContain('The rules are not all on yet.');
+    expect(w.text()).toContain('Protection is not all on yet.');
     expect(w.text()).toContain('run: npx carapace harden');
     expect(w.opened).toEqual([cloudflarePage]);
   });
