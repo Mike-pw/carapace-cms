@@ -57,6 +57,8 @@ export interface Options {
 /** Lowercase letters, numbers and dashes: it becomes the folder, the repository and the Worker. */
 export const siteName = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
 export const needsNode = '22.23.4';
+/** The first `@carapace-cms/astro` whose `carapace harden` turns Carapace Guard on by default and waits for its install. The starter's lockfile has to hold this or later, or a new site gets the rule on main and no guard. */
+export const needsPackage = '0.1.7';
 export const cloudflarePage = 'https://dash.cloudflare.com/?to=/:account/workers-and-pages/create';
 
 const atLeast = (have: string, need: string): boolean => {

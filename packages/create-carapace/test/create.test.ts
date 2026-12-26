@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { describe, expect, test } from 'vitest';
-import { cloudflarePage, create, siteName, type Options, type Ran, type World } from '../src/create.js';
+import { cloudflarePage, create, needsPackage, siteName, type Options, type Ran, type World } from '../src/create.js';
 
 /** A small stand-in for the starter. */
 function template(): string {
@@ -91,6 +91,16 @@ const named: Options = { name: 'my-bakery', yes: false };
 describe('the site’s name', () => {
   test.each(['my-bakery', 'a', 'site2', 'a-b-c'])('%s is a name', (name) => expect(siteName.test(name)).toBe(true));
   test.each(['My-Bakery', '-site', 'site-', 'my site', 'my_site', '', 'a'.repeat(64)])('%s is not', (name) => expect(siteName.test(name)).toBe(false));
+});
+
+describe('the starter it carries', () => {
+  // Mike's run on 2026-12-26 made a site with no guard: the starter's lockfile held 0.1.6, whose harden has no guard by default.
+  test('locks a package whose harden turns Carapace Guard on', () => {
+    const lock = JSON.parse(readFileSync(path.join(import.meta.dirname, '../../../starter/package-lock.json'), 'utf8')) as { packages: Record<string, { version: string }> };
+    const have = lock.packages['node_modules/@carapace-cms/astro']?.version ?? '0';
+    const number = (version: string): number => version.split('.').reduce((sum, part) => sum * 1000 + Number.parseInt(part, 10), 0);
+    expect(number(have), `the starter locks ${have}`).toBeGreaterThanOrEqual(number(needsPackage));
+  });
 });
 
 describe('npm create carapace', () => {
