@@ -81,7 +81,7 @@ From GitHub's docs, not tested here: a pull request's checks run from the workfl
 | Does a merge made with an app's own token go through when the app is on the bypass list, and does a check the app posts meet a rule tied to it? | Needs an app and its key. Findings 18 to 20 show the refusals, not the passes |
 | Can a cloud session change a repository of the owner's that isn't attached to the session? | A cloud run. It decides whether an approver's own repository is safe from the agent |
 | Can a cloud session finish a GitHub sign-in in a browser? It has no GitHub cookie, only a token behind the proxy | A cloud run against any page that signs in with GitHub |
-| Does a browser run the script in an SVG opened at its own address on a Carapace site? Which other file types does the build copy out of `content/` unchanged? | Step 14. A preview build with the file from finding 25, opened directly. The website's header for those files is `frame-ancestors 'none'` and nothing about scripts |
+| ~~Does a browser run the script in an SVG opened at its own address on a Carapace site? Which other file types does the build copy out of `content/` unchanged?~~ Answered 2026-12-25, in "Step 14a" at the end of this file: yes, and `.webp`, `.mp4` and `.mp3` | Step 14. A preview build with the file from finding 25, opened directly. The website's header for those files is `frame-ancestors 'none'` and nothing about scripts |
 | Does the app manifest flow work from a Worker's address as it does from `localhost`? | v1 ran it from `localhost` only, and its notes say the mechanism is the same |
 
 ## The two cloud runs
@@ -237,3 +237,36 @@ So what made v1's install heavy is not what an approver needs. It needs one Depl
 Content can't run code anywhere, at build, in CI or in the browser. So the hard boundary that exists today is between content and code, and a tricked agent that only writes content can't get past it. But an agent that can merge isn't held to content, which is why where the yes sits matters.
 
 **Changed later on 2026-12-23.** Mike tried the reviewer app by hand (`docs/research/guard-spike-2026-12-23/README.md`) and chose it for after 0.2, as an option: one shared app whose check passes a change that only touches content and holds anything else for the owner's yes. That is the form the paragraph on the reviewer says is needed, a yes a person gives, and not the rules-only reviewer it argues against. 0.2 is unchanged. Finding 25 also puts one gap in the sentence above: an SVG file beside a page is content that can hold a script.
+
+## Step 14a, the SVG file and the link file (2026-12-25)
+
+Measured before any code was written, on a throwaway site beside the test fixtures (the `basic` fixture's config, one page, one file of each type in `content/`), built with `astro build` on Astro 7.5.3 and then deleted.
+
+**Which files the build copies out of `content/` unchanged.** Each output file's bytes were compared with every file in `content/`.
+
+| In `content/` | Used by the page | What the build wrote |
+| --- | --- | --- |
+| `.png`, `.jpg`, `.avif`, `.gif` | yes | A new `.webp` in `dist/_astro/`. The original is not copied |
+| `.webp` | yes | Copied, same bytes |
+| `.svg` | yes | Copied twice, same bytes |
+| `.svg` | no | Copied once, same bytes |
+| `.mp4`, `.mp3` (9,000 bytes each) | yes | Copied, same bytes |
+| `.mp4` | no | Copied, same bytes |
+| `.png` | no | Nothing |
+| `.pdf`, `.html`, `.json` | no | Nothing |
+
+So four types leave `content/` byte for byte: `.svg`, `.webp`, video and audio. Only the first is a document a browser will run a script in. An `.html` file in `content/` goes nowhere. An `.svg` that no page uses is still written to the site, so the check reads every `.svg` under `content/` and not only the ones a page names.
+
+**Whether a browser runs the script.** It does. The drawing held `<script>document.documentElement.setAttribute("data-ran","yes")</script>`. Served by `astro preview` on `localhost` as `image/svg+xml` and opened at its own address in Chrome 159, the attribute was set, and `location.origin` was the site's own. Shown in the page through `<img>` the picture drew and nothing ran. Not tried: Safari, Firefox, and a Cloudflare preview address. The page's Content Security Policy is a `<meta>` in the page, so it says nothing about a file opened on its own.
+
+**One more thing the build does, found on the way.** A local video or audio file smaller than about 4 KB is written into the page as a `data:` address and not as a file, and the built-HTML check then fails the build with "The src attribute holds a data: address". A real recording is far larger, so nobody should meet it. Not fixed.
+
+**What was built** (`packages/astro/src/check/svg.ts`). `check` reads every `.svg` under `content/`, and the build reads every `.svg` in its output, `public/` included. The file is read as XML, tag by tag, because a browser reads it as XML. Read as HTML, three things would be missed: a prefix on a name (`<x:script>`), an entity that holds markup, and a tag inside what HTML treats as text (`<textarea><script>`). A file the reader can't follow is refused: one not saved as UTF-8, one with a tag that isn't whole, one whose first element isn't `<svg>`.
+
+Refused: a `script` element under any prefix, an attribute that starts with `on`, a `javascript:` or `data:` address in an attribute that holds one (the same list as a built page), an `iframe`, `<?xml-stylesheet ?>`, and `<!ENTITY` or a DOCTYPE with `[ ]`.
+
+Not refused, and this differs from the rule for a drawing inside a page: a `<style>` element and a `style` attribute. In a page they are refused because of the page's style policy. In an image file they run nothing, and most drawing programs write them.
+
+**How often it is wrong about a real file.** The check was run over 5,993 `.svg` files already on the machine (the ones in `node_modules`, in v1's folder, and the ones that ship with the installed apps). It refused 3, all for the same reason: a picture stored inside the drawing as a `data:` address in `<image>`. The 27 `.svg` files of the starter and the website all pass.
+
+**The link file.** `check` refuses a link (a symlink) anywhere under `content/`, to a file or to a folder, with the file and a fix line. Node's recursive folder read lists a link and doesn't follow it, so a linked folder is named once and not walked.

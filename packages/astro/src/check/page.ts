@@ -41,6 +41,10 @@ const typeOfFile = (src: string): string | undefined => {
   return Object.keys(mediaFiles).find((type) => mediaFiles[type]?.includes(extension));
 };
 
+/** An HTML tag written into prose, such as `<div class="box">` or `</script>`. Not `1 < 2`, and not an address in angle brackets. */
+const htmlTag = /<\/?[a-z][a-z0-9-]*(?:\s[^<>]*)?\/?>/i;
+const short = (text: string): string => (text.length > 60 ? `${text.slice(0, 57)}...` : text);
+
 const list = (names: readonly string[]): string => names.join(', ');
 const reference = 'See the block reference for an example.';
 
@@ -393,6 +397,25 @@ export function checkPage(
           'A tag on this line is not complete, so it would show as text.',
           'Write the whole tag on one line, from {% to %}. To show a tag as an example, put it in backticks.',
         );
+      }
+
+      // HTML in a page is never read as HTML. It is shown to the visitor as text, and a script in it never runs.
+      const inCode = parents.some((parent) => parent.type === 'fence' || parent.type === 'code');
+      const html = node.type === 'text' && !inCode && typeof node.attributes.content === 'string' ? htmlTag.exec(node.attributes.content) : null;
+      if (html) {
+        const script = /^<\/?script/i.test(html[0]);
+        found.push({
+          level: 'warn',
+          line: lineWith(node, html[0]),
+          message: script
+            ? `${short(html[0])} is a script written into the page. A page never runs one, so a visitor would see it as text.`
+            : `${short(html[0])} is HTML written into the page. A page shows it as text and doesn't read it as HTML.`,
+          fix:
+            (script
+              ? 'Take it out of the page, and tell the site owner that content can’t hold a script. '
+              : 'Use a block from the block reference in its place, or plain Markdown. ') +
+            'To show these characters on purpose, put them in backticks.',
+        });
       }
 
       const { alt, decorative } = node.attributes;
