@@ -106,6 +106,23 @@ function pick(question: string, choices: string[]): Promise<number> {
   });
 }
 
+/** The clipboard, through the program each system has for it. */
+function copy(text: string): Promise<boolean> {
+  const ways: [string, string[]][] =
+    process.platform === 'darwin' ? [['pbcopy', []]] : process.platform === 'win32' ? [['clip', []]] : [['wl-copy', []], ['xclip', ['-selection', 'clipboard']], ['xsel', ['--clipboard', '--input']]];
+  const attempt = (index: number): Promise<boolean> =>
+    new Promise((done) => {
+      const way = ways[index];
+      if (!way) return done(false);
+      const child = spawn(way[0], way[1], { stdio: ['pipe', 'ignore', 'ignore'] });
+      child.on('error', () => void attempt(index + 1).then(done));
+      child.on('close', (code) => (code === 0 ? done(true) : void attempt(index + 1).then(done)));
+      child.stdin.on('error', () => {});
+      child.stdin.end(text);
+    });
+  return attempt(0);
+}
+
 async function main(args: string[]): Promise<number> {
   const options: Options = { yes: false };
   for (const arg of args) {
@@ -144,6 +161,7 @@ async function main(args: string[]): Promise<number> {
     },
     pick,
     paint,
+    copy,
     sleep: (ms) => new Promise((wake) => setTimeout(wake, ms)),
     reach: async (url) => {
       try {

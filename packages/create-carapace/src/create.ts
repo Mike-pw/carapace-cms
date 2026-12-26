@@ -32,6 +32,8 @@ export interface World {
   /** Colours a piece of text for the terminal. Left out, text stays plain. */
   paint?: (kind: Paint, text: string) => string;
   open: (url: string) => void | Promise<void>;
+  /** Puts text on the clipboard. False when this machine has no way to. */
+  copy: (text: string) => Promise<boolean>;
   /** Asks a web address for its page and gives the status, such as 200, or null when nothing answered. */
   reach: (url: string) => Promise<number | null>;
   /** Waits this many milliseconds. */
@@ -370,9 +372,18 @@ export async function create(options: Options, world: World): Promise<Result> {
   say('');
   say('You don’t need to work in that folder. Give your AI coding agent the repository and this:');
   say('');
-  say(paint('copy', `  Open ${repo}. Read AGENTS.md first and follow the build-site instructions in it.`));
-  say(paint('copy', '  Open a pull request for each change, tell me where the preview is, and leave the merge to me.'));
-  say(paint('copy', '  My site is for: '));
+  const prompt = [
+    `Open ${repo}. Read AGENTS.md first and follow the build-site instructions in it.`,
+    'Open a pull request for each change, tell me where the preview is, and leave the merge to me.',
+    'My site is for: ',
+  ];
+  for (const line of prompt) say(paint('copy', `  ${line}`));
   say('');
+  if (!options.yes) {
+    await ask('Press Enter to copy it ');
+    if (await world.copy(prompt.join('\n'))) done('Copied. Paste it into your agent, and finish the last line.');
+    else say(paint('quiet', 'This terminal has no clipboard to copy to. Select the three lines above.'));
+    say('');
+  }
   return { ok: hardened, folder, repo, ...(live ? { live } : {}) };
 }

@@ -29,6 +29,8 @@ interface Setup {
   gitEmail?: string;
   /** What is chosen from each list, in order, counted from 0. The first choice when left out. */
   picks?: number[];
+  /** This machine has no clipboard program. */
+  noClipboard?: boolean;
   /** What the site's address answers with, one per try. 200 when left out. */
   answersWith?: (number | null)[];
   /** Carapace Guard isn’t on the new repository until its install page has been opened. */
@@ -43,6 +45,7 @@ function world(setup: Setup = {}) {
   const said: string[] = [];
   const asked: string[] = [];
   const reached: string[] = [];
+  const copied: string[] = [];
   const answersWith = [...(setup.answersWith ?? [])];
   const picked: string[] = [];
   const picks = [...(setup.picks ?? [])];
@@ -87,6 +90,11 @@ function world(setup: Setup = {}) {
       return picks.shift() ?? 0;
     },
     open: (url) => void opened.push(url),
+    copy: async (text) => {
+      if (setup.noClipboard) return false;
+      copied.push(text);
+      return true;
+    },
     reach: async (url) => {
       reached.push(url);
       return answersWith.length > 0 ? (answersWith.shift() ?? null) : 200;
@@ -101,7 +109,7 @@ function world(setup: Setup = {}) {
     template: template(),
     cwd,
   };
-  return { it, said, asked, picked, ran, opened, reached, slept: () => slept, cwd, text: () => said.join('\n') };
+  return { it, said, asked, picked, ran, opened, reached, copied, slept: () => slept, cwd, text: () => said.join('\n') };
 }
 
 const named: Options = { name: 'my-bakery', yes: false };
@@ -224,6 +232,7 @@ describe('npm create carapace', () => {
       'ask Press Enter to open Cloudflare ',
       `open ${cloudflarePage}`,
       'ask Paste the address here, or press Enter to skip: ',
+      'ask Press Enter to copy it ',
     ]);
     expect(w.slept()).toBe(2);
     expect(w.ran.filter((line) => line === 'npx carapace harden')).toHaveLength(3);
@@ -239,7 +248,7 @@ describe('npm create carapace', () => {
     const w = world();
     await create(named, w.it);
     expect(w.opened).toEqual([cloudflarePage]);
-    expect(w.asked).toEqual(['Press Enter to open Cloudflare ', 'Paste the address here, or press Enter to skip: ']);
+    expect(w.asked).toEqual(['Press Enter to open Cloudflare ', 'Paste the address here, or press Enter to skip: ', 'Press Enter to copy it ']);
     const said = w.said.slice(w.said.indexOf('Step 3 of 4: Turning on protection'), w.said.indexOf('Step 4 of 4: Going live on Cloudflare'));
     expect(said).toEqual([
       'Step 3 of 4: Turning on protection',
@@ -293,6 +302,24 @@ describe('npm create carapace', () => {
     expect(w.reached).toEqual([]);
     expect(w.text()).toContain('That doesn’t look like a web address.');
     expect(w.text()).not.toContain('Your site is live at');
+  });
+
+  test('the prompt for the agent is copied to the clipboard on Enter, whole', async () => {
+    const w = world();
+    await create(named, w.it);
+    expect(w.copied).toEqual([
+      'Open someone/my-bakery. Read AGENTS.md first and follow the build-site instructions in it.\nOpen a pull request for each change, tell me where the preview is, and leave the merge to me.\nMy site is for: ',
+    ]);
+    expect(w.text()).toContain('✓ Copied. Paste it into your agent, and finish the last line.');
+  });
+
+  test('no clipboard on this machine: it says to select the lines, and --yes copies nothing', async () => {
+    const none = world({ noClipboard: true });
+    await create(named, none.it);
+    expect(none.text()).toContain('This terminal has no clipboard to copy to.');
+    const quiet = world();
+    await create({ name: 'my-bakery', yes: true }, quiet.it);
+    expect(quiet.copied).toEqual([]);
   });
 
   test('every step has a heading, in order', async () => {
