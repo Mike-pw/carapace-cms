@@ -288,3 +288,20 @@ Not measured, because test 1 never got that far: whether the workflow's token ma
 
 Sources: https://github.blog/changelog/2026-11-02-pull_request_target-blocked-by-default-december-2/ and https://docs.github.com/en/actions/reference/security/securely-using-pull_request_target
 
+## Step 14b, on plain `pull_request` (2026-12-25)
+
+After Mike chose the plain check. Measured on `Mike-pw/guard-test` with a draft pull request against `main` (#6, closed, never merged, branch deleted) whose own workflow ran on `pull_request` with `contents: read` and `pull-requests: write`.
+
+| Question | Answer |
+| --- | --- |
+| What is checked out | One commit, and it is GitHub's merge of the change into `main`, not the change's own commit. `git diff` against a parent fails, because no parent was fetched |
+| How CI knows what the change touches | `GET /repos/OWNER/REPO/pulls/N/files` with the workflow's own token. It listed the three files, each with `added` or `modified` |
+| Can the token comment | Yes, and it can edit its own comment, so one comment can be kept up to date |
+| Can the token read the rules | `GET .../rulesets` and `GET .../rules/branches/main` both answered 200. The second returned `[]`, since `main` has no rule. `GET .../branches/main/protection` answered 403 |
+
+So step 14d's warning can ask `rules/branches/main` and needs no extra permission. Not measured: a pull request from a fork, where the token is read-only and the comment will be refused. The workflow then leaves the statement in the run's summary.
+
+**What was built.** `carapace check --changed <file> --statement <file>` (`packages/astro/src/statement.ts`). The workflow that calls it is drafted in `docs/drafts/step-14b/check.yml`, and is not in the starter yet: the starter is on the published `0.1.5`, which doesn't have the two options, so the workflow would fail every pull request on a new site until a release holds them.
+
+Not run end to end on GitHub: the draft workflow with the real command. It needs a published package, or a test branch that installs a packed one.
+

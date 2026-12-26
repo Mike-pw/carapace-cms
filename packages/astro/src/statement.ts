@@ -1,0 +1,148 @@
+import { contentFolder } from './folders.js';
+
+/**
+ * The statement: a few plain lines about one change, written by `check` from
+ * what it measured, for the person who will click Merge. It names every
+ * changed file outside the site's content, by what that file decides.
+ * The agent that made the change doesn't write it.
+ */
+
+interface Place {
+  /** What the files decide, in the owner's words. */
+  name: string;
+  /** One more sentence, when the name alone doesn't say why it matters. */
+  why?: string;
+  holds: (file: string) => boolean;
+}
+
+const starts = (...folders: string[]) => (file: string): boolean => folders.some((folder) => file.startsWith(folder));
+const named = (...names: (string | RegExp)[]) => (file: string): boolean =>
+  names.some((name) => (typeof name === 'string' ? file === name : name.test(file)));
+
+/** The places a change can touch outside content, most telling first. A file goes to the first one that holds it. */
+const places: readonly Place[] = [
+  {
+    name: 'How changes are checked',
+    why: 'These files run the checks on a change like this one.',
+    holds: starts('.github/'),
+  },
+  {
+    name: 'What the site installs',
+    why: 'Code from a package runs every time the site is built.',
+    holds: named('package.json', 'package-lock.json', 'pnpm-lock.yaml', 'yarn.lock', 'bun.lock', 'bun.lockb', '.npmrc'),
+  },
+  {
+    name: 'The site’s settings',
+    why: 'They decide which rules the content is held to.',
+    holds: named(/^astro\.config\.[a-z]+$/, /^markdoc\.config\.[a-z]+$/, /^carapace\.config\.[a-z]+$/, '.carapace-version', 'tokens.json'),
+  },
+  {
+    name: 'The site’s own code',
+    why: 'The layout, a block or a script.',
+    holds: starts('src/', 'plugins/', 'behaviours/', 'scripts/'),
+  },
+  {
+    name: 'How the site is hosted',
+    holds: named(/^wrangler\.(jsonc?|toml)$/, 'netlify.toml', 'vercel.json', '.node-version', '.nvmrc', 'tsconfig.json'),
+  },
+  {
+    name: 'Files served exactly as they are',
+    why: 'Nothing checks or changes these on the way to a visitor, except an SVG image.',
+    holds: starts('public/'),
+  },
+  {
+    name: 'The instructions agents read',
+    holds: (file) => starts('.claude/', '.cursor/', '.agents/', 'docs/agents/')(file) || named('AGENTS.md', 'CLAUDE.md', 'SITE.md')(file),
+  },
+  {
+    name: 'The site’s name, address and menu',
+    holds: named(`${contentFolder}/site.json`),
+  },
+];
+const other = 'Other files';
+
+export interface StatementInput {
+  /** Every file the change touches, from the repository's root, with forward slashes. */
+  changed: readonly string[];
+  /** How many pages `check` read. */
+  pages: number;
+  errors: number;
+  warnings: number;
+  /** The first problems, as `check` prints them: `file:line  message`. */
+  problems: readonly string[];
+  /** Why the built pages weren't checked, when they weren't. */
+  failure?: string;
+}
+
+const count = (n: number, word: string): string => `${n} ${word}${n === 1 ? '' : 's'}`;
+const code = (file: string): string => `\`${file.replaceAll('`', "'")}\``;
+const shown = 8;
+
+/** The files of a change, read from a list with one path on each line. */
+export function changedFiles(text: string): string[] {
+  return [...new Set(text.split('\n').map((line) => line.trim().replace(/^\.\//, '')).filter(Boolean))].sort();
+}
+
+/** The files outside content, grouped by what they decide, and how many files are content. */
+export function touched(changed: readonly string[]): { content: number; groups: { name: string; why?: string; files: string[] }[] } {
+  const groups = new Map<string, { name: string; why?: string; files: string[] }>();
+  let content = 0;
+  for (const file of changed) {
+    const place = places.find(({ holds }) => holds(file));
+    if (!place && file.startsWith(`${contentFolder}/`)) {
+      content++;
+      continue;
+    }
+    const name = place?.name ?? other;
+    const group = groups.get(name) ?? { name, ...(place?.why ? { why: place.why } : {}), files: [] };
+    group.files.push(file);
+    groups.set(name, group);
+  }
+  const order = [...places.map(({ name }) => name), other];
+  return { content, groups: [...groups.values()].sort((a, b) => order.indexOf(a.name) - order.indexOf(b.name)) };
+}
+
+/** The statement, as Markdown, for a comment on the pull request and the run's summary. */
+export function statement({ changed, pages, errors, warnings, problems, failure }: StatementInput): string {
+  const { content, groups } = touched(changed);
+  const outside = groups.reduce((sum, { files }) => sum + files.length, 0);
+  const lines = ['<!-- carapace-statement -->', '### What this change touches', ''];
+
+  if (changed.length === 0) {
+    lines.push('No files.');
+  } else if (outside === 0) {
+    lines.push(`Only your content: ${count(content, 'file')} in \`${contentFolder}/\`.`);
+  } else {
+    lines.push(
+      `${count(outside, 'file')} outside your content. ${outside === 1 ? 'It decides' : 'They decide'} how the site is built, checked or run, so look at ${outside === 1 ? 'it' : 'them'} before you merge.`,
+      '',
+    );
+    for (const { name, why, files } of groups) {
+      const more = files.length - shown;
+      const list = files.slice(0, shown).map(code).join(', ') + (more > 0 ? ` and ${more} more` : '');
+      lines.push(`- **${name}:** ${list}${why ? `. ${why}` : ''}`);
+    }
+    if (content > 0) lines.push('', `And ${count(content, 'file')} in \`${contentFolder}/\`.`);
+  }
+
+  lines.push('', '### What the checks found', '');
+  if (errors === 0 && !failure) {
+    lines.push(`Every check passed, on ${count(pages, 'page')}${warnings > 0 ? `, with ${count(warnings, 'warning')}` : ''}.`);
+  } else {
+    lines.push(
+      errors > 0
+        ? `**${count(errors, 'error')}.** This change isn’t ready to merge.`
+        : '**The site didn’t build**, so the built pages weren’t checked. This change isn’t ready to merge.',
+    );
+  }
+  if (problems.length > 0) {
+    lines.push('', '```', ...problems.slice(0, shown));
+    if (problems.length > shown) lines.push(`and ${problems.length - shown} more`);
+    lines.push('```');
+  }
+  lines.push(
+    '',
+    'Written by `carapace check` from the files in this change, not by the agent that made it. The checks stop a mistake. They can’t stop a change to the checks themselves, which is why those files are named here.',
+  );
+  return `${lines.join('\n')}\n`;
+}
