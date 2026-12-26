@@ -109,6 +109,29 @@ describe('the command', () => {
     expect(result.code).toBe(1);
   });
 
+  test('with --changed and --statement, writes the statement for a pull request', async () => {
+    const work = mkdtempSync(path.join(tmpdir(), 'carapace-'));
+    const changed = path.join(work, 'changed.txt');
+    const out = path.join(work, 'statement.md');
+    writeFileSync(changed, 'astro.config.mjs\ncontent/index.mdoc\n');
+    const result = await carapace('check', '--no-build', '--root', fixture('basic'), '--changed', changed, '--statement', out);
+    expect(result.code).toBe(0);
+    const text = readFileSync(out, 'utf8');
+    expect(text).toContain('- **The site’s settings:** `astro.config.mjs`.');
+    expect(text).toContain('Every check passed, on ');
+
+    // A site with errors still gets its statement, and the command still fails.
+    const failing = await carapace('check', '--root', fixture('problems'), '--changed', changed, '--statement', out);
+    expect(failing.code).toBe(1);
+    expect(readFileSync(out, 'utf8')).toContain('This change isn’t ready to merge.');
+  });
+
+  test('--changed and --statement go together', async () => {
+    const result = await carapace('check', '--no-build', '--root', fixture('basic'), '--statement', path.join(tmpdir(), 'x.md'));
+    expect(result.stderr).toContain('carapace check takes --changed and --statement together.');
+    expect(result.code).toBe(1);
+  });
+
   test('refuses a command or an option it does not have', async () => {
     expect((await carapace('publish')).stderr).toContain("carapace has no command 'publish'.");
     expect((await carapace('check', '--fast')).stderr).toContain("carapace check takes no option '--fast'.");

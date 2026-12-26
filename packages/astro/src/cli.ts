@@ -9,8 +9,10 @@ import { check, pageFiles, report, withoutRepeats } from './check/index.js';
 import { formatPage } from './format.js';
 import { loadSettings } from './load-settings.js';
 import { checkResultVariable } from './settings.js';
+import { changedFiles, statement } from './statement.js';
 
 const usage = `carapace check [--json] [--no-build] [--root <folder>]
+               [--changed <file> --statement <file>]
 
   Checks every page in content/ against the block registry, the front
   matter schema and the site's settings in its Astro config. When the
@@ -22,6 +24,11 @@ const usage = `carapace check [--json] [--no-build] [--root <folder>]
   --no-build       Check the content only, for a quick look. It proves less,
                    so CI and agents run the command without it.
   --root <folder>  The site's root. The default is the current folder.
+  --changed <file>    For CI. A list of the files a pull request changes,
+                      one path on each line.
+  --statement <file>  For CI. Where to write the statement: what the change
+                      touches outside content, and what the checks found.
+                      It needs --changed.
 
 carapace format [--root <folder>]
 
@@ -145,13 +152,31 @@ async function main(args: string[]): Promise<number> {
   let json = false;
   let build = true;
   let root = process.cwd();
+  let changedFile: string | undefined;
+  let statementFile: string | undefined;
   for (let index = 0; index < rest.length; index++) {
     const arg = rest[index];
     if (arg === '--json') json = true;
+    else if (arg === '--changed' && rest[index + 1]) changedFile = path.resolve(rest[++index] ?? '');
+    else if (arg === '--statement' && rest[index + 1]) statementFile = path.resolve(rest[++index] ?? '');
     else if (arg === '--no-build') build = false;
     else if (arg === '--root' && rest[index + 1]) root = path.resolve(rest[++index] ?? '');
     else {
       process.stderr.write(`carapace check takes no option '${arg}'.\n\n${usage}`);
+      return 1;
+    }
+  }
+
+  if ((changedFile === undefined) !== (statementFile === undefined)) {
+    process.stderr.write(`carapace check takes --changed and --statement together.\n\n${usage}`);
+    return 1;
+  }
+  let changed: string[] = [];
+  if (changedFile) {
+    try {
+      changed = changedFiles(readFileSync(changedFile, 'utf8'));
+    } catch {
+      process.stderr.write(`carapace check couldn't read the list of changed files at ${changedFile}.\n`);
       return 1;
     }
   }
@@ -184,6 +209,20 @@ async function main(args: string[]): Promise<number> {
     if (built) process.stdout.write(`\n${reportBuilt(built)}`);
     else if (build && contentErrors > 0) process.stdout.write(`\nThe built pages are checked once the content has no errors.\n`);
     if (failure) process.stderr.write(`\n${failure}\n`);
+  }
+  if (statementFile) {
+    const line = ({ file, line: at, message }: { file: string; line: number; message: string }): string => `${file}:${at}  ${message}`;
+    writeFileSync(
+      statementFile,
+      statement({
+        changed,
+        pages: result.pages,
+        errors,
+        warnings: allWarnings,
+        problems: [...result.problems, ...(built?.problems ?? [])].filter(({ level }) => level === 'error').map(line),
+        ...(failure ? { failure: failure.split('\n')[0] ?? failure } : {}),
+      }),
+    );
   }
   return errors > 0 || failure ? 1 : 0;
 }
