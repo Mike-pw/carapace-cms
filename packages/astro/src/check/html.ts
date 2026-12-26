@@ -28,21 +28,21 @@ export interface HtmlOptions {
  * Attributes that hold an address. `xlink:href` arrives as `href`. The last
  * three are how an animation in a drawing sets one: `<set attributeName="href" to="...">`.
  */
-const addresses = new Set([
+export const addresses = new Set([
   ...['href', 'src', 'srcset', 'action', 'formaction', 'poster', 'data'],
   ...['ping', 'cite', 'background', 'manifest'],
   ...['to', 'from', 'values'],
 ]);
 /** Attributes that hold several addresses, and what sits between them. */
 const lists: Record<string, RegExp> = { srcset: /[\s,]+/, values: /;/ };
-const refusedSchemes = ['javascript', 'data'];
+export const refusedSchemes = ['javascript', 'data'];
 
 /**
  * The schemes in an attribute, read the way a browser reads them: spaces and
  * control characters before the address are dropped, and so are tabs and line
  * breaks inside it. So `JaVa\tScRiPt:` is `javascript`.
  */
-function schemes(name: string, value: string): string[] {
+export function schemes(name: string, value: string): string[] {
   const parts = lists[name] ? value.split(lists[name]) : [value];
   return parts.flatMap((part) => {
     const found = /^([a-z][a-z0-9+.-]*):/i.exec(part.replace(/[\t\n\r]/g, '').replace(/^[\u0000-\u0020]+/, ''));
