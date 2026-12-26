@@ -74,6 +74,7 @@ Follow "Before you say you're done" in `AGENTS.md`. Then tell them:
 
 - What pages you built.
 - Any defaults you chose and any open questions.
+- The live site's address, worked out from the preview's (`AGENTS.md`, step 4). They may never have seen it.
 - The preview address, and: "This is a pull request, a proposed change. Nothing goes live until you click **Merge** on GitHub."
 
 ## Done when
