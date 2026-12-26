@@ -305,3 +305,34 @@ So step 14d's warning can ask `rules/branches/main` and needs no extra permissio
 
 Not run end to end on GitHub: the draft workflow with the real command. It needs a published package, or a test branch that installs a packed one.
 
+## Steps 14c and 14e, `carapace harden` and the guard's rule (2026-12-25)
+
+Measured on `Mike-pw/guard-test` with Mike's own `gh` sign-in on his machine (scopes `repo` and `workflow`). The real app, "Carapace Guard", is installed there.
+
+**Creating the rules.**
+
+| What was done | What GitHub did |
+| --- | --- |
+| `POST .../rulesets` with the four rules (pull request with 0 approvals, required check `check`, no force push, no deletion) | Created, all four active |
+| The same call again | 422, "Name must be unique". So the command looks the ruleset up by name and changes it in place |
+| `POST .../rulesets` requiring `carapace-guard` from app id 6386376, no bypass | Created. GitHub reports `current_user_can_bypass: never` |
+| The same call on a repository where the app isn't installed (`carapace-cms`, by the agent's mistake, see below) | 422, "Validation Failed". Nothing was created |
+
+**Whether the guard's rule holds against the owner.** With only the guard's rule on:
+
+| The change | Result |
+| --- | --- |
+| A pull request that adds one page (#7 there) | The guard passed it, "Content only". GitHub said it was free to merge. Not merged |
+| A pull request that changes `astro.config.mjs` and adds a workflow with a passing job named `carapace-guard` (#8 there) | The guard held it. The fake job passed and didn't count. GitHub said "blocked" |
+| `gh pr merge 8` as the owner | Refused: "the base branch policy prohibits the merge" |
+| `gh pr merge 8 --admin` | Refused: "Required status check carapace-guard is action required" |
+| `git push origin main` as the owner | Refused: "Required status check carapace-guard is expected" |
+
+Not done: the owner's approval and the merge after it (pull request #8 is left open for Mike, with the rule on). And none of this was run from a Claude Code session on the web, which is the run step G3 point 4 asks for. It was run as the owner, which is what such a session acts as.
+
+**The command, run for real** (`packages/astro/src/harden.ts`): `carapace harden --guard` created the rule, and run again said "already on. Nothing changed." Plain `carapace harden` refused on a site with no `.github/workflows/check.yml`, created the four rules on one that had it, and put a ruleset back to active after it was switched off by hand. A repository that doesn't exist gave the "may not change the rules" message. The plain test ruleset is deleted. The guard's is left on for Mike's test.
+
+**A mistake made while testing, and what it changed.** The first version asked `gh` which repository to use from the folder the command was typed in, not from `--root`. Typed in this repo's folder with `--root` pointing at the test site, it sent three `POST` calls to `Mike-pw/carapace-cms`. GitHub refused all three (422) and `carapace-cms` has no rulesets, as before. `gh` now runs in the site's folder, and a test holds that.
+
+**A way with no terminal.** Not measured. GitHub's rules page has "Import a ruleset", which takes a JSON file (its docs). The two files are in `docs/drafts/step-14c/` and a test holds them equal to what the command writes. Whether a link can open that page with a file already chosen was not tried, because it means clicking in the owner's signed-in browser. It is one for Mike: Settings, Rules, Rulesets, New ruleset, Import a ruleset, pick the file, Create.
+
