@@ -89,7 +89,7 @@ An image, video, audio clip or embed, by reference. The page shows a picture, pl
 Self-closing. It takes no content.
 
 ```markdoc
-{% media src="/workshop.jpg" alt="Two people repairing a bicycle" /%}
+{% media src="./workshop.jpg" alt="Two people repairing a bicycle" /%}
 ```
 
 ## callout
@@ -159,7 +159,7 @@ Holds Markdown and other blocks.
 
 ```markdoc
 {% figure caption="Our workshop in 2026." %}
-{% media src="/workshop.jpg" alt="Two people repairing a bicycle" /%}
+{% media src="./workshop.jpg" alt="Two people repairing a bicycle" /%}
 {% /figure %}
 ```
 

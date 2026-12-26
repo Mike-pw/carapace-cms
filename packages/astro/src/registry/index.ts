@@ -171,7 +171,7 @@ Simple plans for small sites.
       },
     },
     children: 'none',
-    example: `{% media src="/workshop.jpg" alt="Two people repairing a bicycle" /%}
+    example: `{% media src="./workshop.jpg" alt="Two people repairing a bicycle" /%}
 `,
     markdown: ({ src, type, alt, decorative }) => {
       if (decorative === true) return '';
@@ -297,7 +297,7 @@ We reply within two working days.
     },
     children: 'flow',
     example: `{% figure caption="Our workshop in 2026." %}
-{% media src="/workshop.jpg" alt="Two people repairing a bicycle" /%}
+{% media src="./workshop.jpg" alt="Two people repairing a bicycle" /%}
 {% /figure %}
 `,
     markdown: ({ caption }, children) => blocks([...children, `*${text(caption)}*`]),

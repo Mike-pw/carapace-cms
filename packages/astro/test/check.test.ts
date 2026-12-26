@@ -187,6 +187,40 @@ describe('block tags go on their own lines', () => {
   });
 });
 
+describe('HTML written into a page', () => {
+  test('is a warning, because the page would show it as text', () => {
+    expect(problemsIn(page('<div class="box">Hello</div>\n'))).toEqual([
+      {
+        level: 'warn',
+        file: 'content/index.mdoc',
+        line: bodyStarts,
+        message: `<div class="box"> is HTML written into the page. A page shows it as text and doesn't read it as HTML.`,
+        fix: 'Use a block from the block reference in its place, or plain Markdown. To show these characters on purpose, put them in backticks.',
+      },
+    ]);
+  });
+
+  test('a script says it never runs, and that the owner should be told', () => {
+    const [problem, ...rest] = problemsIn(page('Text.\n\n<script src="/game.js"></script>\n'));
+    expect(rest).toEqual([]);
+    expect(problem).toMatchObject({
+      level: 'warn',
+      line: bodyStarts + 2,
+      message: '<script src="/game.js"> is a script written into the page. A page never runs one, so a visitor would see it as text.',
+    });
+    expect(problem?.fix).toContain('tell the site owner that content can’t hold a script');
+  });
+
+  test.each([
+    ['in backticks', 'Use `<b>` for bold.\n'],
+    ['in a code block', '```html\n<p>code</p>\n```\n'],
+    ['a less-than sign', 'Is 1 < 2 and 3 > 2? And a <3.\n'],
+    ['an address in angle brackets', 'See <https://example.com/>.\n'],
+  ])('%s is not HTML', (_, body) => {
+    expect(found(page(body))).toEqual([]);
+  });
+});
+
 describe('alt text', () => {
   test('media needs alt', () => {
     const [problem, ...rest] = problemsIn(page('{% media src="./a.jpg" /%}\n'));
