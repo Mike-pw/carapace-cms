@@ -395,6 +395,21 @@ On `guard-test`, a draft pull request (#10, closed, branch deleted) added the st
 
 Not run for real: the warning itself inside a workflow, since that needs a repository with no rule. It was run with the built command and CI's variables set by hand (step 14d above). A pull request from a fork. A private repository.
 
+## The Deploy button and a workflow file (2026-12-26)
+
+Mike clicked Cloudflare's Deploy button on the starter after it gained a `.github/` folder (#100). The new repository is `Mike-pw/my-site-test`, public, with one commit, "source repo import", by `cloudflare[bot]`.
+
+| In the starter | In the new repository |
+| --- | --- |
+| `.github/pull_request_template.md` | There |
+| `.github/rulesets/guard.json`, `.github/rulesets/protect-main.json` | There |
+| `.github/workflows/check.yml` | Not there. No `.github/workflows/` folder at all |
+| `docs/agents/guardrails.md`, `package.json` on `^0.1.6` | There |
+
+The button didn't fail and showed no warning. The likely reason, read and not measured: GitHub lets an app write under `.github/workflows/` only with its workflows permission, and Cloudflare's app leaves the folder out.
+
+Not measured: whether Astro's installer or a plain clone keeps the folder (a clone does, by how git works). Whether a workflow file at another path survives the button.
+
 ## `carapace harden` with the guard by default (2026-12-26)
 
 Measured first, on `guard-test`, with Mike's own `gh` sign-in.
