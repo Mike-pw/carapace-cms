@@ -164,6 +164,17 @@ describe('the yes', () => {
     expect(w.checks[1]).toMatchObject({ name: 'carapace-guard', head_sha: SHA, conclusion: 'success', output: { title: 'Approved by the owner' } });
   });
 
+  it('ends on a page with a link back to the pull request, from what the link already carried', async () => {
+    const { w, yesUrl } = await heldWorld();
+    const grant = grantOf(await (await send(w, callback(yesUrl))).res.text());
+    const { res } = await send(w, approve(grant));
+    const html = await res.text();
+    expect(html).toMatch(/<a class="button" href="https:\/\/github\.com\/octo-owner\/octo-site\/pull\/\d+">Back to the pull request<\/a>/);
+    // A link, not a redirect: the page's policy keeps its form on this site.
+    expect(res.headers.get('Location')).toBeNull();
+    expect(res.headers.get('Content-Security-Policy')).toContain("form-action 'self'");
+  });
+
   it('can’t be given by opening an address', async () => {
     const { w, yesUrl } = await heldWorld();
     const grant = grantOf(await (await send(w, callback(yesUrl))).res.text());

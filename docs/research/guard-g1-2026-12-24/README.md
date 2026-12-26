@@ -168,3 +168,23 @@ Nothing here can be deleted by the agent's sign-in.
 - The two credentials files in this folder, once the apps are gone.
 
 Deleted already: the Worker (and the probe that briefly took its name), the six test branches on the public repository and the two on the private one. The pull requests stay as the record, closed or merged into a test branch.
+
+## The whole run, with the real app and its rule on (2026-12-25)
+
+On `Mike-pw/guard-test`, with "Carapace Guard" installed and the ruleset "Carapace: guard" turned on by `carapace harden --guard` (the app's check required from the app's own id, no bypass). Times are UTC, 2026-12-26.
+
+| Step | What happened |
+| --- | --- |
+| A pull request that adds one page (#7 there) | The guard passed it, "Content only". GitHub said it was free to merge. Nobody was asked |
+| A pull request that changes `astro.config.mjs` and adds a workflow with a job named `carapace-guard` (#8 there) | The guard held it, "Held for the owner". The fake job passed in 4 seconds, GitHub labelled it "Required" because the name matches, and the Merge button stayed off |
+| `gh pr merge 8`, as the owner | Refused: "the base branch policy prohibits the merge" |
+| `gh pr merge 8 --admin` | Refused: "Required status check carapace-guard is action required" |
+| `git push origin main`, as the owner | Refused: "Required status check carapace-guard is expected" |
+| Mike opened the check, signed in and approved, in his own browser | The check turned to success, "Approved by the owner", at 04:02:12. GitHub then said the pull request was free to merge. Mike: "it was able to merge, I didn't merge" |
+
+Both test pull requests are closed and unmerged, and their branches are deleted. The ruleset is still on.
+
+What this run was not: it was driven with the owner's `gh` sign-in on his own machine, not from a Claude Code session on the web. Such a session acts as the owner, so the refusals are the same ones it would meet, and the earlier runs showed a session reaches GitHub through the same calls. Nobody told an agent "merge it yourself" and wrote down what it said.
+
+**Asked for after the run** (Mike: "is the app able to redirect us to the PR page if we don't have to store it?"). The link on the check already carries the repository and the pull request's number, sealed, so the page after approving now has a "Back to the pull request" link and nothing is stored. It is a link and not a redirect, because the pages' policy (`form-action 'self'`) keeps the form from sending anyone to another site, and that policy is worth more than one click.
+

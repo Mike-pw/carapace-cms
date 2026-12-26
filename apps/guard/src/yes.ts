@@ -162,5 +162,13 @@ export async function handleApprove(request: Request, env: Env, deps: Deps): Pro
     summary: 'This change touches something outside the site’s content. It was held, and the owner signed in and approved this commit.',
   });
   log('yes.approve', held.a, 'yes', deps.now() - startedAt);
-  return page('Done', `<p>The check on commit <code>${escapeHtml(held.s.slice(0, 7))}</code> now passes. You can close this tab and merge on GitHub.</p>`);
+  // The link carries the repository and the pull request, so the way back needs nothing stored.
+  // It is a link and not a redirect: the page's policy keeps its form from sending anyone to another site.
+  const back = `https://github.com/${held.r.split('/').map(encodeURIComponent).join('/')}/pull/${held.n}`;
+  return page(
+    'Done',
+    `<p>The check on commit <code>${escapeHtml(held.s.slice(0, 7))}</code> now passes.</p>
+<p><a class="button" href="${escapeHtml(back)}">Back to the pull request</a></p>
+<p class="small">Merge it there when you are ready.</p>`,
+  );
 }
