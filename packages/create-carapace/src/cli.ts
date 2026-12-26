@@ -145,6 +145,13 @@ async function main(args: string[]): Promise<number> {
     pick,
     paint,
     sleep: (ms) => new Promise((wake) => setTimeout(wake, ms)),
+    reach: async (url) => {
+      try {
+        return (await fetch(url, { redirect: 'follow', signal: AbortSignal.timeout(10_000) })).status;
+      } catch {
+        return null;
+      }
+    },
     open,
     platform: process.platform,
     node: process.versions.node,
