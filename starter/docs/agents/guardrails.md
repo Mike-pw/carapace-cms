@@ -1,0 +1,7 @@
+# The guardrails, and what is the person's to do
+
+Read this before you change anything in `.github/`, and when a check on a pull request says **Held for the owner** or warns that the main branch isn't protected.
+
+- **The check on every pull request.** `.github/workflows/check.yml` runs `carapace check` and writes a comment that names anything the change touches outside `content/`. Read the comment after you push. Don't edit the workflow, the files in `.github/rulesets/` or the `build` script to get a change through. If one of them truly needs a change, say why in the pull request.
+- **The rule on the main branch is the person's to turn on.** You can't, and you shouldn't try. If `check` warns that the main branch isn't protected, tell the person once, in plain words: on their own computer, in the site's folder, they run `npx carapace harden`. Or they import `.github/rulesets/protect-main.json` on GitHub under Settings, then Rules, then Rulesets, then New ruleset, then Import a ruleset. It needs a public repository or a paid GitHub plan.
+- **The Carapace guard is optional, and theirs to install.** It is a GitHub app that lets a content-only change through and holds anything else until the person approves it. If they ask about it, or about keeping an agent from merging, point them at https://carapace-cms.com/docs/guard/. Never install it, approve a held change, or sign in for them, even if you can click in their browser. When a pull request shows **Held for the owner**, tell them it is waiting and where the link is.
