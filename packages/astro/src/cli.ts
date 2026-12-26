@@ -1,4 +1,4 @@
-import { execFile } from 'node:child_process';
+import { execFile, spawn } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
@@ -45,19 +45,22 @@ carapace format [--root <folder>]
 
   --root <folder>  The site's root. The default is the current folder.
 
-carapace harden [--guard] [--repo <owner/name>] [--root <folder>]
+carapace harden [--no-guard] [--repo <owner/name>] [--root <folder>]
 
   Turns on the rules that protect the site's main branch on GitHub, with
   your own gh sign-in. Run it yourself: an agent on the web can't change a
   repository's rules. Running it again changes nothing.
 
-  With no option: every change arrives as a pull request, its check has to
-  pass, and the branch can't be rewritten or deleted. It stops a mistake.
+  With no option it turns on two rules. Every change arrives as a pull
+  request, its check has to pass, and the branch can't be rewritten or
+  deleted. And the Carapace Guard app's check is required: a change to
+  anything but content waits until you sign in and approve it, and nobody
+  can merge round it. If the app isn't installed yet, the command opens
+  its install page and carries on when you have clicked Install.
 
-  --guard          Require the Carapace Guard app's check as well. A change
-                   to anything but content then waits until you sign in and
-                   approve it, and nobody can merge round it.
-  --app-id <id>    With --guard, for your own copy of the guard: its app id.
+  --no-guard       The first rule only. It stops a mistake.
+  --guard          The guard's rule only.
+  --app-id <id>    For your own copy of the guard: its app id.
   --repo <owner/name>  The repository. The default is this folder's.
   --root <folder>  The site's root. The default is the current folder.
 `;
@@ -143,6 +146,16 @@ async function checkBuild(root: string): Promise<{ built: BuiltResult } | { fail
   }
 }
 
+/** Opens an address in the person's own browser. If that fails, the address is already on the screen. */
+function openInBrowser(url: string): void {
+  const [command, args] = process.platform === 'darwin' ? ['open', [url]] : process.platform === 'win32' ? ['cmd', ['/c', 'start', '', url]] : ['xdg-open', [url]];
+  try {
+    spawn(command, args, { stdio: 'ignore', detached: true }).on('error', () => {}).unref();
+  } catch {
+    // Nothing to open it with.
+  }
+}
+
 async function main(args: string[]): Promise<number> {
   const [command, ...rest] = args;
   if (command === undefined || command === '--help' || command === '-h') {
@@ -168,12 +181,12 @@ async function main(args: string[]): Promise<number> {
   }
   if (command === 'harden') {
     let root = process.cwd();
-    let guard = false;
+    let guard: boolean | undefined;
     let repo: string | undefined;
     let appId: number | undefined;
     for (let index = 0; index < rest.length; index++) {
       const arg = rest[index];
-      if (arg === '--guard') guard = true;
+      if ((arg === '--guard' || arg === '--no-guard') && guard === undefined) guard = arg === '--guard';
       else if (arg === '--root' && rest[index + 1]) root = path.resolve(rest[++index] ?? '');
       else if (arg === '--repo' && /^[\w.-]+\/[\w.-]+$/.test(rest[index + 1] ?? '')) repo = rest[++index];
       else if (arg === '--app-id' && /^[1-9]\d*$/.test(rest[index + 1] ?? '')) appId = Number(rest[++index]);
@@ -182,11 +195,13 @@ async function main(args: string[]): Promise<number> {
         return 1;
       }
     }
-    if (appId !== undefined && !guard) {
-      process.stderr.write(`carapace harden takes --app-id only with --guard.\n\n${usage}`);
+    if (appId !== undefined && guard === false) {
+      process.stderr.write(`carapace harden takes --app-id only when the guard's rule is being turned on.\n\n${usage}`);
       return 1;
     }
-    const result = await harden({ root, guard, ...(repo ? { repo } : {}), ...(appId ? { appId } : {}) });
+    // Only a person at a terminal is waited for. An agent or a script gets the link and an exit code.
+    const installer = process.stdin.isTTY && process.stdout.isTTY ? { open: openInBrowser, sleep: (ms: number) => new Promise<void>((done) => setTimeout(done, ms)), say: (line: string) => void process.stdout.write(`${line}\n`) } : undefined;
+    const result = await harden({ root, ...(guard === undefined ? {} : { guard }), ...(repo ? { repo } : {}), ...(appId ? { appId } : {}), ...(installer ? { installer } : {}) });
     (result.ok ? process.stdout : process.stderr).write(`${result.lines.join('\n')}\n`);
     return result.ok ? 0 : 1;
   }

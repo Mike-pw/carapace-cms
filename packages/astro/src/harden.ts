@@ -63,6 +63,9 @@ export const protectMain: Ruleset = {
   ],
 };
 
+/** The same rule for a site that has no check workflow yet: asking for a check nothing reports would stop every merge. */
+export const protectMainWithoutCheck: Ruleset = { ...protectMain, rules: protectMain.rules.filter(({ type }) => type !== 'required_status_checks') };
+
 /** The guard's rule: its check is required, from its own app, with no way round for anyone. */
 export const guardRule = (appId: number = guardApp.id): Ruleset => ({
   name: 'Carapace: guard',
@@ -116,14 +119,31 @@ function holds(have: unknown, wanted: unknown): boolean {
 const byHand = (file: string): string =>
   `By hand, on GitHub: Settings, then Rules, then Rulesets, then New ruleset, then Import a ruleset, and pick ${file}.`;
 
+/** How the command waits while the owner installs the guard's app in a browser. */
+export interface Installer {
+  /** Opens the app's install page. */
+  open: (url: string) => void | Promise<void>;
+  sleep: (ms: number) => Promise<void>;
+  /** Says a line while it waits. */
+  say: (line: string) => void;
+  /** How many times to ask GitHub again. The default is five minutes' worth. */
+  tries?: number;
+}
+
 export interface HardenOptions {
   root: string;
-  guard: boolean;
+  /**
+   * Which rules. `true` is the guard's rule alone and `false` the rule on main alone. Left out,
+   * it is both, which is what `carapace harden` does with no option.
+   */
+  guard?: boolean;
   /** `owner/name`. The default is the repository of the folder. */
   repo?: string;
   /** For someone who runs their own copy of the guard: their app's id. */
   appId?: number;
   gh?: Gh;
+  /** Set when a person is at the terminal. Without it, a missing app is reported and nothing waits. */
+  installer?: Installer;
 }
 
 export interface HardenResult {
@@ -132,12 +152,18 @@ export interface HardenResult {
   lines: string[];
 }
 
-export async function harden({ root, guard, repo: named, appId, gh = ghIn(root) }: HardenOptions): Promise<HardenResult> {
-  const wanted = guard ? guardRule(appId) : protectMain;
+const installPage = `https://github.com/apps/${guardApp.slug}/installations/new`;
+/** What GitHub says when a rule names an app that isn't installed on the repository (measured 2026-12-26). */
+const notInstalled = /Invalid integration ids/i;
+const pause = 3000;
+
+export async function harden({ root, guard, repo: named, appId, gh = ghIn(root), installer }: HardenOptions): Promise<HardenResult> {
+  const both = guard === undefined;
   const fail = (...lines: string[]): HardenResult => ({ ok: false, lines });
+  const hasWorkflow = existsSync(path.join(root, checkWorkflow));
 
   // The check has to exist before it is required, or nothing could ever merge.
-  if (!guard && !existsSync(path.join(root, checkWorkflow))) {
+  if (guard === false && !hasWorkflow) {
     return fail(
       `This site has no ${checkWorkflow}, and the rule requires its '${checkJob}' job. With the rule on and no such job, nothing could merge.`,
       `fix: Add ${checkWorkflow} from the Carapace starter, merge it, then run carapace harden again.`,
@@ -162,12 +188,18 @@ export async function harden({ root, guard, repo: named, appId, gh = ghIn(root) 
     );
   }
 
-  const explain = (error: unknown, doing: string): HardenResult => {
+  const explain = (error: unknown, doing: string, forGuard: boolean): HardenResult => {
     const message = error instanceof Error ? error.message : String(error);
     if (/Upgrade to GitHub Pro|make this repository public/i.test(message)) {
       return fail(
         `GitHub doesn't offer rules on a private repository with a free account, so ${repo} can't be protected as it is.`,
         'fix: Make the repository public, or move to a paid GitHub plan, then run carapace harden again.',
+      );
+    }
+    if (forGuard && notInstalled.test(message)) {
+      return fail(
+        `The Carapace Guard app isn't installed on ${repo} yet, so GitHub won't take the rule that asks for its check. Nothing was changed for the guard.`,
+        `fix: Install it on ${repo} at ${installPage}, then run the same command again. To go without the guard, run carapace harden --no-guard.`,
       );
     }
     if (/HTTP 40[34]|Must have admin|Resource not accessible/i.test(message)) {
@@ -181,8 +213,8 @@ export async function harden({ root, guard, repo: named, appId, gh = ghIn(root) 
       const said = /"errors":\s*(\[[^\]]*\])/.exec(message)?.[1] ?? '';
       return fail(
         `GitHub refused the rule for ${repo}${said ? `: ${said}` : '.'}`,
-        guard
-          ? `fix: See that the Carapace Guard app is installed on ${repo} (https://github.com/apps/${guardApp.slug}/installations/new), then run carapace harden --guard again.`
+        forGuard
+          ? `fix: See that the Carapace Guard app is installed on ${repo} (${installPage}), then run carapace harden again.`
           : 'fix: Open the repository’s Settings, then Rules, and see whether a rule of the same name is there already.',
       );
     }
@@ -193,33 +225,89 @@ export async function harden({ root, guard, repo: named, appId, gh = ghIn(root) 
   try {
     existing = JSON.parse(await gh(['api', `repos/${repo}/rulesets`, '--paginate'])) as { id: number; name: string }[];
   } catch (error) {
-    return explain(error, 'read the rules');
+    return explain(error, 'read the rules', guard === true);
   }
-  const found = existing.find(({ name }) => name === wanted.name);
 
-  const after = guard
-    ? [
-        `The rule only works with the Carapace Guard app installed on ${repo}. Without it, no change can merge.`,
-        `Install it, or see that it is installed: https://github.com/apps/${guardApp.slug}/installations/new`,
-        'From now on a change to anything but content waits until you sign in and approve it. A change to content only passes by itself.',
-      ]
-    : [
-        `From now on every change to ${repo} arrives as a pull request, and its check has to pass before it can merge.`,
-        'This stops a mistake. It doesn’t stop someone who can change the rules, and you can. For that, see carapace harden --guard.',
-      ];
-
-  try {
+  /** Turns one rule on, or leaves it when it is already as wanted. It throws what `gh` said. */
+  const apply = async (wanted: Ruleset): Promise<'same' | 'changed' | 'new'> => {
+    const found = existing.find(({ name }) => name === wanted.name);
     if (found) {
       const current: unknown = JSON.parse(await gh(['api', `repos/${repo}/rulesets/${found.id}`]));
-      if (holds(current, wanted)) {
-        return { ok: true, lines: [`'${wanted.name}' is already on for ${repo}. Nothing changed.`, ...(guard ? after.slice(0, 2) : [])] };
-      }
+      if (holds(current, wanted)) return 'same';
       await gh(['api', '-X', 'PUT', `repos/${repo}/rulesets/${found.id}`, '--input', '-'], JSON.stringify(wanted));
-      return { ok: true, lines: [`'${wanted.name}' was on for ${repo} with other settings, and is now as Carapace sets it.`, ...after] };
+      return 'changed';
     }
     await gh(['api', '-X', 'POST', `repos/${repo}/rulesets`, '--input', '-'], JSON.stringify(wanted));
-  } catch (error) {
-    return explain(error, 'turn the rule on');
+    return 'new';
+  };
+  const said = (name: string, did: 'same' | 'changed' | 'new'): string =>
+    did === 'same'
+      ? `'${name}' is already on for ${repo}. Nothing changed.`
+      : did === 'changed'
+        ? `'${name}' was on for ${repo} with other settings, and is now as Carapace sets it.`
+        : `'${name}' is on for ${repo}.`;
+
+  const lines: string[] = [];
+  let changed = false;
+
+  if (guard !== true) {
+    const wanted = hasWorkflow ? protectMain : protectMainWithoutCheck;
+    let did;
+    try {
+      did = await apply(wanted);
+    } catch (error) {
+      return explain(error, 'turn the rule on', false);
+    }
+    changed ||= did !== 'same';
+    lines.push(said(wanted.name, did));
+    if (did !== 'same') {
+      lines.push(
+        hasWorkflow
+          ? `From now on every change to ${repo} arrives as a pull request, and its check has to pass before it can merge.`
+          : `From now on every change to ${repo} arrives as a pull request. This site has no ${checkWorkflow} yet, so no check is asked for. Run carapace harden again once it has one.`,
+      );
+      if (!both) lines.push('This stops a mistake. It doesn’t stop someone who can change the rules, and you can. For that, run carapace harden with no option, which adds the Carapace Guard.');
+    }
   }
-  return { ok: true, lines: [`'${wanted.name}' is on for ${repo}.`, ...after, `To see it or turn it off: https://github.com/${repo}/settings/rules`] };
+
+  if (guard !== false) {
+    const wanted = guardRule(appId);
+    let did: 'same' | 'changed' | 'new' | undefined;
+    let last: unknown;
+    try {
+      did = await apply(wanted);
+    } catch (error) {
+      last = error;
+    }
+    // GitHub refuses the rule until the app is installed, so the order can't go wrong: ask again until it takes it.
+    if (!did && installer && notInstalled.test(last instanceof Error ? last.message : String(last))) {
+      installer.say(`The Carapace Guard app isn't installed on ${repo} yet. Opening its install page: ${installPage}`);
+      installer.say(`In the browser, choose ${repo} and click Install. This carries on by itself when it is done. Ctrl+C stops it, and nothing is half done.`);
+      await installer.open(installPage);
+      for (let tries = installer.tries ?? 100; tries > 0 && !did; tries--) {
+        await installer.sleep(pause);
+        try {
+          did = await apply(wanted);
+        } catch (error) {
+          last = error;
+          if (!notInstalled.test(error instanceof Error ? error.message : String(error))) break;
+        }
+      }
+    }
+    if (!did) {
+      const failed = explain(last, 'turn the guard’s rule on', true);
+      return { ok: false, lines: [...lines, ...failed.lines] };
+    }
+    changed ||= did !== 'same';
+    lines.push(said(wanted.name, did));
+    if (did !== 'same') {
+      lines.push(
+        'From now on a change to anything but content waits until you sign in and approve it. A change to content only passes by itself.',
+        `If the app is ever uninstalled while this rule is on, no change can merge. Turn the rule off first.`,
+      );
+    }
+  }
+
+  if (changed) lines.push(`To see the rules or turn one off: https://github.com/${repo}/settings/rules`);
+  return { ok: true, lines };
 }

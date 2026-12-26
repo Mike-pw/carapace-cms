@@ -133,7 +133,9 @@ describe('straight after Install', () => {
     const w = world();
     const { res } = await send(w, get(`${ORIGIN}/callback?code=sign-in-code&installation_id=3003&setup_action=install`));
     expect(res.status).toBe(200);
-    expect(await res.text()).toContain('carapace harden --guard');
+    const first = await res.text();
+    expect(first).toContain('Go back to your terminal');
+    expect(first).toContain('npx carapace harden<');
     expect(w.calls).toEqual([]);
   });
 
@@ -141,7 +143,7 @@ describe('straight after Install', () => {
     const w = world();
     const { res } = await send(w, get(`${ORIGIN}/callback?code=sign-in-code&installation_id=3003&setup_action=install&state=not-ours`));
     expect(res.status).toBe(200);
-    expect(await res.text()).toContain('carapace harden --guard');
+    expect(await res.text()).toContain('Go back to your terminal');
     expect(w.calls).toEqual([]);
   });
 

@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { describe, expect, test } from 'vitest';
 // From the source, not the package name: typecheck runs before anything is built.
-import { checkJob, checkWorkflow, guardApp, guardRule, harden, protectMain, type Gh } from '../src/harden.js';
+import { checkJob, checkWorkflow, guardApp, guardRule, harden, protectMain, protectMainWithoutCheck, type Gh, type Installer } from '../src/harden.js';
 
 /** A site's folder, with the check workflow or without. */
 function site(withWorkflow = true): string {
@@ -81,8 +81,8 @@ describe('carapace harden', () => {
     expect(result.lines).toEqual([
       `'Carapace: protect main' is on for owner/site.`,
       'From now on every change to owner/site arrives as a pull request, and its check has to pass before it can merge.',
-      'This stops a mistake. It doesn’t stop someone who can change the rules, and you can. For that, see carapace harden --guard.',
-      'To see it or turn it off: https://github.com/owner/site/settings/rules',
+      'This stops a mistake. It doesn’t stop someone who can change the rules, and you can. For that, run carapace harden with no option, which adds the Carapace Guard.',
+      'To see the rules or turn one off: https://github.com/owner/site/settings/rules',
     ]);
   });
 
@@ -117,13 +117,13 @@ describe('carapace harden', () => {
     expect(calls).toEqual([]);
   });
 
-  test('--guard needs no workflow, creates the guard’s rule, and says to install the app', async () => {
+  test('--guard needs no workflow, creates the guard’s rule, and says what it means', async () => {
     const { gh, rulesets } = github();
     const result = await harden({ root: site(false), guard: true, gh });
     expect(result.ok).toBe(true);
     expect(rulesets).toEqual([{ id: 1, ...guardRule() }]);
-    expect(result.lines).toContain('Install it, or see that it is installed: https://github.com/apps/carapace-guard/installations/new');
-    expect(result.lines).toContain('The rule only works with the Carapace Guard app installed on owner/site. Without it, no change can merge.');
+    expect(result.lines).toContain('From now on a change to anything but content waits until you sign in and approve it. A change to content only passes by itself.');
+    expect(result.lines).toContain('If the app is ever uninstalled while this rule is on, no change can merge. Turn the rule off first.');
   });
 
   test('--guard beside the plain rule leaves the plain one alone', async () => {
@@ -176,3 +176,122 @@ describe('carapace harden', () => {
     expect([...folders]).toEqual([realpathSync(root)]);
   });
 });
+
+describe('carapace harden with no option: both rules, and the guard by default', () => {
+  /** What GitHub answers when a rule names an app that isn't installed (measured 2026-12-26). */
+  const refusal = 'gh: Validation Failed (HTTP 422)\n{"message":"Validation Failed","errors":["Invalid rule \'required_status_checks\': Invalid parameter required_status_checks: Invalid integration ids"],"status":"422"}';
+  /** A GitHub where the guard's app gets installed after the rule has been refused this many times. */
+  function withInstall(refusals: number, other?: string) {
+    const real = github();
+    let left = refusals;
+    const gh: Gh = async (args, input) => {
+      if (args[2] === 'POST' && (input ?? '').includes('integration_id')) {
+        if (other) throw new Error(other);
+        if (left-- > 0) throw new Error(refusal);
+      }
+      return real.gh(args, input);
+    };
+    return { ...real, gh };
+  }
+  function person(tries?: number) {
+    const opened: string[] = [];
+    const said: string[] = [];
+    let slept = 0;
+    const installer: Installer = { open: (url) => void opened.push(url), sleep: async () => void slept++, say: (line) => void said.push(line), ...(tries ? { tries } : {}) };
+    return { installer, opened, said, slept: () => slept };
+  }
+
+  test('turns on the rule on main and the guard’s rule when the app is installed', async () => {
+    const { gh, rulesets } = github();
+    const result = await harden({ root: site(), gh });
+    expect(result.ok).toBe(true);
+    expect(rulesets).toEqual([{ id: 1, ...protectMain }, { id: 2, ...guardRule() }]);
+    expect(result.lines[0]).toBe(`'Carapace: protect main' is on for owner/site.`);
+    expect(result.lines).toContain(`'Carapace: guard' is on for owner/site.`);
+    expect(result.lines.at(-1)).toBe('To see the rules or turn one off: https://github.com/owner/site/settings/rules');
+    // The plain rule's "it only stops a mistake" line is for the plain rule alone.
+    expect(result.lines.join('\n')).not.toContain('This stops a mistake');
+  });
+
+  test('run again, it changes nothing and says so twice', async () => {
+    const { gh, calls } = github([protectMain, guardRule()]);
+    const result = await harden({ root: site(), gh });
+    expect(result.lines).toEqual([`'Carapace: protect main' is already on for owner/site. Nothing changed.`, `'Carapace: guard' is already on for owner/site. Nothing changed.`]);
+    expect(calls.some((call) => /POST|PUT/.test(call))).toBe(false);
+  });
+
+  test('on a site with no check workflow, the rule on main asks for no check, and says so', async () => {
+    const { gh, rulesets } = github();
+    const result = await harden({ root: site(false), gh });
+    expect(result.ok).toBe(true);
+    expect(rulesets[0]).toEqual({ id: 1, ...protectMainWithoutCheck });
+    expect(protectMainWithoutCheck.rules.map(({ type }) => type)).toEqual(['deletion', 'non_fast_forward', 'pull_request']);
+    expect(result.lines.join('\n')).toContain('so no check is asked for. Run carapace harden again once it has one.');
+  });
+
+  test('once the site has the workflow, running it again adds the check to the rule', async () => {
+    const { gh, rulesets } = github([protectMainWithoutCheck, guardRule()]);
+    const result = await harden({ root: site(), gh });
+    expect(rulesets[0]?.rules).toEqual(protectMain.rules);
+    expect(result.lines[0]).toBe(`'Carapace: protect main' was on for owner/site with other settings, and is now as Carapace sets it.`);
+  });
+
+  test('with nobody at the terminal and no app, it stops with the link and has not written the guard’s rule', async () => {
+    const { gh, rulesets } = withInstall(Infinity);
+    const result = await harden({ root: site(), gh });
+    expect(result.ok).toBe(false);
+    expect(rulesets.map(({ name }) => name)).toEqual(['Carapace: protect main']);
+    expect(result.lines.join('\n')).toContain('The Carapace Guard app isn’t installed on owner/site yet'.replace('’', "'"));
+    expect(result.lines.at(-1)).toBe(
+      'fix: Install it on owner/site at https://github.com/apps/carapace-guard/installations/new, then run the same command again. To go without the guard, run carapace harden --no-guard.',
+    );
+  });
+
+  test('with a person at the terminal, it opens the install page once and carries on when the app is there', async () => {
+    const { gh, rulesets } = withInstall(3);
+    const { installer, opened, said, slept } = person();
+    const result = await harden({ root: site(), gh, installer });
+    expect(result.ok).toBe(true);
+    expect(opened).toEqual(['https://github.com/apps/carapace-guard/installations/new']);
+    // Refused once before the page opened, then twice more while waiting.
+    expect(slept()).toBe(3);
+    expect(said.join('\n')).toContain('choose owner/site and click Install');
+    expect(rulesets.map(({ name }) => name)).toEqual(['Carapace: protect main', 'Carapace: guard']);
+  });
+
+  test('it gives up after the tries it was given, and the guard’s rule is not there', async () => {
+    const { gh, rulesets } = withInstall(Infinity);
+    const { installer, slept } = person(4);
+    const result = await harden({ root: site(), gh, installer });
+    expect(result.ok).toBe(false);
+    expect(slept()).toBe(4);
+    expect(rulesets.map(({ name }) => name)).toEqual(['Carapace: protect main']);
+  });
+
+  test('a refusal that isn’t about the app opens nothing and waits for nothing', async () => {
+    const { gh } = withInstall(0, 'gh: Must have admin rights to Repository. (HTTP 403)');
+    const { installer, opened, slept } = person();
+    const result = await harden({ root: site(), gh, installer });
+    expect(result.ok).toBe(false);
+    expect(opened).toEqual([]);
+    expect(slept()).toBe(0);
+    expect(result.lines.join('\n')).toContain('may not change the rules of owner/site');
+  });
+
+  test('--guard alone waits for the install too', async () => {
+    const { gh, rulesets } = withInstall(1);
+    const { installer, opened } = person();
+    const result = await harden({ root: site(false), guard: true, gh, installer });
+    expect(result.ok).toBe(true);
+    expect(opened).toHaveLength(1);
+    expect(rulesets.map(({ name }) => name)).toEqual(['Carapace: guard']);
+  });
+
+  test('--no-guard never asks about the app', async () => {
+    const { gh, rulesets } = withInstall(Infinity);
+    const result = await harden({ root: site(), guard: false, gh });
+    expect(result.ok).toBe(true);
+    expect(rulesets.map(({ name }) => name)).toEqual(['Carapace: protect main']);
+  });
+});
+
