@@ -7,7 +7,7 @@ import { create, type Options, type Paint, type Ran, type World } from './create
 const usage = `npm create carapace [name] [-- --local] [--public | --private] [--no-guard] [--yes]
 
   Makes a Carapace website: a folder with the site in it, its repository on
-  GitHub with the rules on, and Cloudflare open at the page that puts it live.
+  GitHub with protection on, and Cloudflare open at the page that puts it live.
 
   It asks for anything it needs. It uses git and GitHub's gh with your own
   sign-in, and offers to install either one that is missing.
@@ -17,7 +17,7 @@ const usage = `npm create carapace [name] [-- --local] [--public | --private] [-
   --private     A private repository. The rules need a paid GitHub plan.
   --no-guard    Don't install Carapace Guard.
   --local       Local only: the site's folder and nothing else. No GitHub,
-                no rules, no hosting. Those are yours to set up.
+                no protection, no hosting. Those are yours to set up.
   --yes         Ask nothing and take every default. For an agent or a script:
                 it installs nothing and signs in to nothing, and says what is
                 missing instead.

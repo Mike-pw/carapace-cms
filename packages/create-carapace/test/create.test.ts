@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { describe, expect, test } from 'vitest';
-import { cloudflarePage, create, siteName, type Options, type Ran, type World } from '../src/create.js';
+import { cloudflarePage, create, needsPackage, siteName, type Options, type Ran, type World } from '../src/create.js';
 
 /** A small stand-in for the starter. */
 function template(): string {
@@ -93,6 +93,16 @@ describe('the site’s name', () => {
   test.each(['My-Bakery', '-site', 'site-', 'my site', 'my_site', '', 'a'.repeat(64)])('%s is not', (name) => expect(siteName.test(name)).toBe(false));
 });
 
+describe('the starter it carries', () => {
+  // Mike's run on 2026-12-26 made a site with no guard: the starter's lockfile held 0.1.6, whose harden has no guard by default.
+  test('locks a package whose harden turns Carapace Guard on', () => {
+    const lock = JSON.parse(readFileSync(path.join(import.meta.dirname, '../../../starter/package-lock.json'), 'utf8')) as { packages: Record<string, { version: string }> };
+    const have = lock.packages['node_modules/@carapace-cms/astro']?.version ?? '0';
+    const number = (version: string): number => version.split('.').reduce((sum, part) => sum * 1000 + Number.parseInt(part, 10), 0);
+    expect(number(have), `the starter locks ${have}`).toBeGreaterThanOrEqual(number(needsPackage));
+  });
+});
+
 describe('npm create carapace', () => {
   test('with everything in place: the site, the repository, the rules and Cloudflare, in that order', async () => {
     const w = world({ answers: ['', ''] });
@@ -155,7 +165,7 @@ describe('npm create carapace', () => {
     const w = world();
     await create(named, w.it);
     expect(w.said[1]).toBe('Carapace: Talk to an agent. Get a website');
-    expect(w.picked).toEqual(['Choose installation type: Full install (GitHub, rules, Cloudflare) | Local only (just the files)']);
+    expect(w.picked).toEqual(['Choose installation type: Full install (GitHub, protection, Cloudflare) | Local only (just the files)']);
     expect(w.ran).toContain('gh repo create my-bakery --public --source . --remote origin --push');
     expect(w.ran).toContain('npx carapace harden');
     expect(w.text()).toContain('Carapace Guard enforces the rules. Without it the rules are merely suggestions to your agent.');
@@ -170,7 +180,7 @@ describe('npm create carapace', () => {
     expect(w.asked).toEqual([]);
     expect(w.opened).toEqual([]);
     expect(existsSync(path.join(w.cwd, 'my-bakery', '.gitignore'))).toBe(true);
-    expect(w.text()).toContain('It isn’t on GitHub or online yet, and it has no rules on.');
+    expect(w.text()).toContain('It isn’t on GitHub or online yet, and it has no protection on.');
     expect(w.text()).toContain('npm run dev');
   });
 
@@ -209,7 +219,7 @@ describe('npm create carapace', () => {
       'Checking your computer',
       'Step 1 of 4: Making your site',
       'Step 2 of 4: Putting it on GitHub',
-      'Step 3 of 4: Turning on the rules',
+      'Step 3 of 4: Turning on protection',
       'Step 4 of 4: Going live on Cloudflare',
       'Done',
     ]);
@@ -352,7 +362,7 @@ describe('npm create carapace', () => {
     const result = await create(named, w.it);
     expect(result.ok).toBe(false);
     expect(result.repo).toBe('someone/my-bakery');
-    expect(w.text()).toContain('The rules are not all on yet.');
+    expect(w.text()).toContain('Protection is not all on yet.');
     expect(w.text()).toContain('run: npx carapace harden');
     expect(w.opened).toEqual([cloudflarePage]);
   });
