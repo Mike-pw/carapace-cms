@@ -144,6 +144,7 @@ async function main(args: string[]): Promise<number> {
     },
     pick,
     paint,
+    sleep: (ms) => new Promise((wake) => setTimeout(wake, ms)),
     open,
     platform: process.platform,
     node: process.versions.node,

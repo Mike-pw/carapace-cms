@@ -32,6 +32,8 @@ export interface World {
   /** Colours a piece of text for the terminal. Left out, text stays plain. */
   paint?: (kind: Paint, text: string) => string;
   open: (url: string) => void | Promise<void>;
+  /** Waits this many milliseconds. */
+  sleep: (ms: number) => Promise<void>;
   platform: NodeJS.Platform;
   /** This Node's version, such as `24.1.0`. */
   node: string;
@@ -59,6 +61,7 @@ export const siteName = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
 export const needsNode = '22.23.4';
 /** The first `@carapace-cms/astro` whose `carapace harden` turns Carapace Guard on by default and waits for its install. The starter's lockfile has to hold this or later, or a new site gets the rule on main and no guard. */
 export const needsPackage = '0.1.7';
+export const guardPage = 'https://github.com/apps/carapace-guard/installations/new';
 export const cloudflarePage = 'https://dash.cloudflare.com/?to=/:account/workers-and-pages/create';
 
 const atLeast = (have: string, need: string): boolean => {
@@ -270,22 +273,41 @@ export async function create(options: Options, world: World): Promise<Result> {
 
   // 5. The rules. This is the site's own `carapace harden`, so the installer and the site can't disagree.
   step('Step 3 of 4: Turning on protection');
-  if (guard && !options.yes) {
+  // Run quietly: what `harden` prints is written for someone who typed it, and here it would be a wall of text.
+  const harden = ['carapace', 'harden', ...(guard ? [] : ['--no-guard'])];
+  const missing = (ran: Ran): boolean => ran.code !== 0 && /isn.t installed/.test(ran.out);
+  let rules = await run('npx', harden, folder);
+  if (guard && missing(rules) && !options.yes) {
     // Nothing opens until the person says so, and they know what to click before it does.
     say('Carapace Guard enforces the rules. Without it the rules are merely suggestions to your agent.');
     say('Your browser opens its install page on GitHub. What you do there:');
     say('');
     say(`  1. Choose ${paint('copy', 'Only select repositories')} and pick ${paint('copy', name)}.`);
-    say(`  2. Click ${paint('copy', 'Install')}, then come back here.`);
+    say(`  2. Click ${paint('copy', 'Install')}.`);
+    say('  3. Return to this terminal. It carries on by itself.');
     say('');
-    say(paint('quiet', 'If the guard is already on this repository, no page opens and this carries on.'));
     await ask('Press Enter to open it ');
-  } else say(guard ? 'With Carapace Guard.' : 'Without Carapace Guard.');
-  const hardened = (await show('npx', ['carapace', 'harden', ...(guard ? [] : ['--no-guard'])], folder)) === 0;
-  if (!hardened) {
+    await world.open(guardPage);
+    say(paint('quiet', `If the browser didn’t open: ${guardPage}`));
+    say(paint('quiet', 'Waiting for the install ... Ctrl+C stops it, and nothing is half done.'));
+    // Five minutes, the same as `harden` gives when it waits by itself.
+    for (let tries = 0; tries < 100 && missing(rules); tries++) {
+      await world.sleep(3000);
+      rules = await run('npx', harden, folder);
+    }
+  }
+  const hardened = rules.code === 0;
+  if (hardened) {
+    done('Every change arrives as a pull request, and its check has to pass');
+    if (guard) done('Carapace Guard holds anything but content until you approve it');
+    done('Protection is on');
+    say(paint('quiet', `To see the rules or turn one off: https://github.com/${repo}/settings/rules`));
+  } else {
     wrong('The site and its repository are made. Protection is not all on yet.');
+    if (missing(rules)) say(`Carapace Guard isn’t installed on ${repo}. Install it at ${guardPage}`);
+    else for (const line of rules.out.trim().split('\n').slice(-3)) say(paint('quiet', `  ${line}`));
     say(`fix: In ${folder}, run: ${paint('copy', `npx carapace harden${guard ? '' : ' --no-guard'}`)}`);
-  } else done('Protection is on');
+  }
 
   // 6. Cloudflare. A terminal can't connect a repository to Cloudflare's builds (measured 2026-12-26), so the person does, in their browser.
   step('Step 4 of 4: Going live on Cloudflare');
