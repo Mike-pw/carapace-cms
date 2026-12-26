@@ -46,11 +46,11 @@ export interface Options {
   name?: string;
   /** No questions: every default is taken, and nothing is installed or signed in to. For an agent or a script. */
   yes: boolean;
-  /** Quick takes every default: a public repository, with Carapace Guard. Asked when left out and something is still open. */
-  quick?: boolean;
-  /** Asked when left out. */
+  /** Local only: the site's folder and nothing else. No GitHub, no rules, no hosting. Asked when left out. */
+  local?: boolean;
+  /** Public when left out. */
   visibility?: 'public' | 'private';
-  /** Asked when left out. */
+  /** On when left out. */
   guard?: boolean;
 }
 
@@ -122,20 +122,18 @@ export async function create(options: Options, world: World): Promise<Result> {
 
   say('');
   say(paint('title', 'Carapace: Talk to an agent. Get a website'));
-  say(paint('quiet', 'This makes your site, puts it on GitHub with its rules on, and opens Cloudflare so it goes live.'));
 
-  // Quick or manual. Only asked when there is something left to choose.
-  let { visibility, guard } = options;
-  if (options.yes || options.quick) {
-    visibility ??= 'public';
-    guard ??= true;
-  } else if (options.quick === undefined && (visibility === undefined || guard === undefined)) {
-    say('');
-    if ((await world.pick('Choose installation type', ['Quick install (default options)', 'Manual install'])) === 0) {
-      visibility ??= 'public';
-      guard ??= true;
+  // Full or local only. Asked unless the command line already said.
+  let local = options.local;
+  if (local === undefined) {
+    if (options.yes || options.visibility !== undefined || options.guard !== undefined) local = false;
+    else {
+      say('');
+      local = (await world.pick('Choose installation type', ['Full install (GitHub, rules, Cloudflare)', 'Local only (just the files)'])) === 1;
     }
   }
+  const visibility = options.visibility ?? 'public';
+  const guard = options.guard ?? true;
 
   step('Checking your computer');
 
@@ -144,6 +142,9 @@ export async function create(options: Options, world: World): Promise<Result> {
     return stop(`This needs Node ${needsNode} or later, and this is Node ${world.node}.`, 'fix: Install the current version from https://nodejs.org, then run this again.');
   }
   done(`Node ${world.node}`);
+  let login = '';
+  let id = '';
+  if (!local) {
   for (const tool of ['git', 'gh'] as const) {
     if ((await run(tool, ['--version'])).code === 0) {
       done(tool === 'git' ? 'git' : 'gh, GitHub’s command-line tool');
@@ -185,9 +186,9 @@ export async function create(options: Options, world: World): Promise<Result> {
     if (options.yes) return stop('fix: Run gh auth refresh --scopes workflow, then run this again.');
     if ((await show('gh', ['auth', 'refresh', '--scopes', 'workflow'])) !== 0) return stop('fix: Run gh auth refresh --scopes workflow, then run this again.');
   }
-  const who = (await run('gh', ['api', 'user', '--jq', '"\\(.login) \\(.id)"'])).out.trim().split(' ');
-  const [login = '', id = ''] = who;
+  [login = '', id = ''] = (await run('gh', ['api', 'user', '--jq', '"\\(.login) \\(.id)"'])).out.trim().split(' ');
   done(login ? `Signed in to GitHub as ${login}` : 'Signed in to GitHub');
+  }
 
   // 2. The questions. The name is checked against the folder and the person's GitHub account before anything is made.
   let name = options.name ?? '';
@@ -203,25 +204,10 @@ export async function create(options: Options, world: World): Promise<Result> {
     if (trouble) wrong(trouble);
     name = await ask(trouble ? 'Another name: ' : 'A name for your site, such as my-bakery: ');
   }
-  if (!visibility) {
-    say('');
-    say('A Carapace site contains rules so that every change is checked before it goes live.');
-    say('These rules require either a public GitHub repository, or a paid GitHub plan.');
-    say('');
-    visibility = (await world.pick('Select repository type', ['Public (recommended)', 'Private (paid)'])) === 0 ? 'public' : 'private';
-  }
-  if (guard === undefined) {
-    say('');
-    say('Carapace Guard is a free GitHub app. Changes that only touch content are automatically approved.');
-    say('Configurations and code require an extra approval from you.');
-    say('Carapace Guard enforces the rules. Without it the rules are merely suggestions to your agent.');
-    say('');
-    guard = (await world.pick('Carapace Guard', ['Install Carapace Guard (recommended)', 'Skip installation (reduced protection)'])) === 0;
-  }
 
   // 3. The site's files.
   const folder = path.join(world.cwd, name);
-  step('Step 1 of 4: Making your site');
+  step(local ? 'Making your site' : 'Step 1 of 4: Making your site');
   say(`In ${folder}`);
   cpSync(world.template, folder, { recursive: true });
   renameSync(path.join(folder, '_gitignore'), path.join(folder, '.gitignore'));
@@ -233,8 +219,23 @@ export async function create(options: Options, world: World): Promise<Result> {
   say('Installing what the site is built with. This takes a minute.');
   if ((await show('npm', ['install', '--no-audit', '--no-fund'], folder)) !== 0) {
     wrong('The install didn’t finish.');
-    say(`fix: In ${folder}, run npm install. When it works, delete the folder and run this again, or carry on by hand with gh repo create.`);
+    say(`fix: In ${folder}, run npm install.${local ? '' : ' When it works, delete the folder and run this again, or carry on by hand with gh repo create.'}`);
     return { ok: false, folder };
+  }
+  if (local) {
+    // Local only stops here. The rest is the person's own: where it lives and where it is hosted.
+    done('Your site’s files are ready');
+    step('Done');
+    say(`Your site is in ${folder}`);
+    say('');
+    say(paint('copy', `  cd ${name}`));
+    say(paint('copy', '  npm run dev      ') + paint('quiet', 'see it in your browser'));
+    say(paint('copy', '  npm run check    ') + paint('quiet', 'check it the way your agent will'));
+    say('');
+    say('It isn’t on GitHub or online yet, and it has no rules on. Hosting it is yours to set up: https://carapace-cms.com/docs/hosting/');
+    say(`For the full install later, run ${paint('copy', 'npm create carapace')} again with another name.`);
+    say('');
+    return { ok: true, folder };
   }
 
   // 4. The repository. git wants a name on a commit, and a new machine has none set.
@@ -267,7 +268,17 @@ export async function create(options: Options, world: World): Promise<Result> {
 
   // 5. The rules. This is the site's own `carapace harden`, so the installer and the site can't disagree.
   step('Step 3 of 4: Turning on the rules');
-  say(guard ? 'With Carapace Guard.' : 'Without Carapace Guard.');
+  if (guard && !options.yes) {
+    // Nothing opens until the person says so, and they know what to click before it does.
+    say('Carapace Guard enforces the rules. Without it the rules are merely suggestions to your agent.');
+    say('Your browser opens its install page on GitHub. What you do there:');
+    say('');
+    say(`  1. Choose ${paint('copy', 'Only select repositories')} and pick ${paint('copy', name)}.`);
+    say(`  2. Click ${paint('copy', 'Install')}, then come back here.`);
+    say('');
+    say(paint('quiet', 'If the guard is already on this repository, no page opens and this carries on.'));
+    await ask('Press Enter to open it ');
+  } else say(guard ? 'With Carapace Guard.' : 'Without Carapace Guard.');
   const hardened = (await show('npx', ['carapace', 'harden', ...(guard ? [] : ['--no-guard'])], folder)) === 0;
   if (!hardened) {
     wrong('The site and its repository are made. The rules are not all on yet.');
@@ -276,13 +287,21 @@ export async function create(options: Options, world: World): Promise<Result> {
 
   // 6. Cloudflare. A terminal can't connect a repository to Cloudflare's builds (measured 2026-12-26), so the person does, in their browser.
   step('Step 4 of 4: Going live on Cloudflare');
-  say(options.yes ? 'Open Cloudflare in a browser, and there:' : 'Your browser is opening Cloudflare now. There:');
-  say(paint('quiet', '  If Cloudflare asks which account to continue with, pick your own.'));
-  say(`  1. Click Continue with GitHub, and sign in if it asks. If it asks which repositories it may see, include ${repo}.`);
-  say(`  2. Pick ${name} from the list, then click Next.`);
-  say('  3. Leave every setting as it is, and click Deploy.');
-  say(paint('quiet', `${options.yes ? 'The page' : 'If the browser didn’t open'}: ${cloudflarePage}`));
-  if (!options.yes) await world.open(cloudflarePage);
+  say(options.yes ? 'Open Cloudflare in a browser. What you do there:' : 'Your browser opens Cloudflare. What you do there:');
+  say('');
+  say(`  1. Click ${paint('copy', 'Continue with GitHub')}.`);
+  say(`  2. Pick ${paint('copy', name)} from the list, then click ${paint('copy', 'Next')}.`);
+  say(`  3. Change nothing. Click ${paint('copy', 'Deploy')}.`);
+  say('');
+  say(paint('quiet', 'Asked which account? Pick your own.'));
+  say(paint('quiet', `${name} not in the list? At https://github.com/settings/installations, click Configure beside Cloudflare Workers and Pages and add it.`));
+  if (options.yes) say(paint('quiet', `The page: ${cloudflarePage}`));
+  else {
+    await ask('Press Enter to open Cloudflare ');
+    await world.open(cloudflarePage);
+    say(paint('quiet', `If the browser didn’t open: ${cloudflarePage}`));
+    await ask('Press Enter when it says your site is deployed ');
+  }
   say('From then on, every change you merge on GitHub goes live by itself, and every pull request gets a preview.');
 
   // 7. What now.
