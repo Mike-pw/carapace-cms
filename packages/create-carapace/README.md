@@ -6,7 +6,7 @@ Start a [Carapace](https://carapace-cms.com) website with one command.
 npm create carapace
 ```
 
-Carapace is a website you build and run by asking an AI agent. Your content is files in git, Astro builds plain HTML, and every change an agent makes is checked before it goes live.
+Carapace: Talk to an agent. Get a website. Your content is files in git, Astro builds plain HTML, and every change an agent makes is checked before it goes live.
 
 ## Required
 
@@ -18,7 +18,7 @@ It also uses [git](https://git-scm.com/downloads) and GitHub's own command-line 
 
 ## What it does
 
-1. Asks for a name, whether the repository is public or private, and whether to add the Carapace Guard.
+1. Asks for the installation type, quick or manual, and a name. Quick takes the defaults: a public repository, with Carapace Guard. Manual asks about both. The name is checked against your GitHub account before anything is made.
 2. Makes the site in a folder of that name and installs what it is built with.
 3. Makes the repository on GitHub, with your own `gh` sign-in.
 4. Turns the rules on with the site's own `npx carapace harden`. With the guard, it opens the app's install page and carries on when you have clicked Install.
@@ -29,12 +29,14 @@ It ends with what to say to your coding agent. You don't have to work in the fol
 ## Options
 
 ```sh
+npm create carapace my-site -- --quick
 npm create carapace my-site -- --private --no-guard
 npm create carapace my-site -- --yes
 ```
 
 - `--public`, `--private`: the repository. GitHub's rules are free on a public one and need a paid plan on a private one.
-- `--no-guard`: don't add the Carapace Guard app.
+- `--no-guard`: don't install Carapace Guard.
+- `--quick`: take the default options without being asked.
 - `--yes`: ask nothing and take every default. For an agent or a script. It installs nothing and signs in to nothing, and says what is missing.
 
 ## What it holds and sends

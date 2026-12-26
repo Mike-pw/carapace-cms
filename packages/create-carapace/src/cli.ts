@@ -1,9 +1,10 @@
 import { spawn } from 'node:child_process';
 import path from 'node:path';
+import { emitKeypressEvents } from 'node:readline';
 import { createInterface } from 'node:readline/promises';
-import { create, type Options, type Ran, type World } from './create.js';
+import { create, type Options, type Paint, type Ran, type World } from './create.js';
 
-const usage = `npm create carapace [name] [-- --yes] [--public | --private] [--no-guard]
+const usage = `npm create carapace [name] [-- --quick] [--public | --private] [--no-guard] [--yes]
 
   Makes a Carapace website: a folder with the site in it, its repository on
   GitHub with the rules on, and Cloudflare open at the page that puts it live.
@@ -14,7 +15,9 @@ const usage = `npm create carapace [name] [-- --yes] [--public | --private] [--n
   name          The site's name: lowercase letters, numbers and dashes.
   --public      A public repository. GitHub's rules are free on one.
   --private     A private repository. The rules need a paid GitHub plan.
-  --no-guard    Don't add the Carapace Guard app.
+  --no-guard    Don't install Carapace Guard.
+  --quick       Take the default options: a public repository, with Carapace
+                Guard. It still asks for a name and offers what is missing.
   --yes         Ask nothing and take every default. For an agent or a script:
                 it installs nothing and signs in to nothing, and says what is
                 missing instead.
@@ -50,6 +53,59 @@ function open(url: string): void {
   }
 }
 
+// Colour is for a person at a terminal, and https://no-color.org is honoured. Windows Terminal, PowerShell and
+// cmd on Windows 10 and later all take these codes.
+const colour = Boolean(process.stdout.isTTY) && process.env.NO_COLOR === undefined && process.env.TERM !== 'dumb';
+const codes: Record<Paint, string> = { title: '1;38;5;209', step: '1;36', done: '32', wrong: '1;31', quiet: '2', copy: '33' };
+const paint = (kind: Paint, text: string): string => (colour ? `\u001b[${codes[kind]}m${text}\u001b[0m` : text);
+
+interface Key {
+  name?: string;
+  ctrl?: boolean;
+}
+
+/** A short list, moved through with the arrow keys or a number, and chosen with Enter. */
+function pick(question: string, choices: string[]): Promise<number> {
+  const { stdin, stdout } = process;
+  let at = 0;
+  const draw = (again: boolean): void => {
+    if (again) stdout.write(`\u001b[${choices.length}A`);
+    choices.forEach((choice, index) => stdout.write(`\u001b[2K${index === at ? `${paint('step', '❯')} ${paint('step', choice)}` : `  ${choice}`}\n`));
+  };
+  stdout.write(`${paint('title', question)} ${paint('quiet', '(arrow keys, then Enter)')}\n`);
+  draw(false);
+  return new Promise((chosen) => {
+    emitKeypressEvents(stdin);
+    stdin.setRawMode(true);
+    stdin.resume();
+    const end = (): void => {
+      stdin.off('keypress', onKey);
+      stdin.setRawMode(false);
+      stdin.pause();
+    };
+    const onKey = (typed: string | undefined, key: Key): void => {
+      if (key.ctrl && key.name === 'c') {
+        end();
+        stdout.write('\n');
+        process.exit(130);
+      }
+      const number = Number(typed);
+      if (key.name === 'up' || key.name === 'k') at = (at + choices.length - 1) % choices.length;
+      else if (key.name === 'down' || key.name === 'j' || key.name === 'tab') at = (at + 1) % choices.length;
+      else if (number >= 1 && number <= choices.length) at = number - 1;
+      else if (key.name === 'return') {
+        end();
+        // The list folds down to the one line that was chosen.
+        stdout.write(`\u001b[${choices.length + 1}A\u001b[0J${paint('done', '✓')} ${question}: ${choices[at]}\n`);
+        chosen(at);
+        return;
+      } else return;
+      draw(true);
+    };
+    stdin.on('keypress', onKey);
+  });
+}
+
 async function main(args: string[]): Promise<number> {
   const options: Options = { yes: false };
   for (const arg of args) {
@@ -60,6 +116,7 @@ async function main(args: string[]): Promise<number> {
     if (arg === '--yes' || arg === '-y') options.yes = true;
     else if (arg === '--public' || arg === '--private') options.visibility = arg === '--public' ? 'public' : 'private';
     else if (arg === '--no-guard') options.guard = false;
+    else if (arg === '--quick') options.quick = true;
     else if (!arg.startsWith('-') && options.name === undefined) options.name = arg;
     else {
       process.stderr.write(`npm create carapace takes no option '${arg}'.\n\n${usage}`);
@@ -71,30 +128,30 @@ async function main(args: string[]): Promise<number> {
     process.stderr.write(`npm create carapace asks a few questions, and there is nobody at this terminal to answer.\nfix: Run it yourself in a terminal, or add --yes: npm create carapace my-site -- --yes\n`);
     return 1;
   }
-  const lines = options.yes ? undefined : createInterface({ input: process.stdin, output: process.stdout });
   const world: World = {
     run,
-    show: async (command, commandArgs, cwd) => {
-      // A program that asks its own questions needs the keyboard to itself.
-      lines?.pause();
-      const code = await show(command, commandArgs, cwd);
-      lines?.resume();
-      return code;
-    },
+    // A program that asks its own questions gets the keyboard to itself: nothing here is listening between questions.
+    show,
     say: (line) => void process.stdout.write(`${line}\n`),
-    ask: async (question) => (lines ? (await lines.question(question)).trim() : ''),
+    ask: async (question) => {
+      if (options.yes) return '';
+      const lines = createInterface({ input: process.stdin, output: process.stdout });
+      try {
+        return (await lines.question(paint('title', question))).trim();
+      } finally {
+        lines.close();
+      }
+    },
+    pick,
+    paint,
     open,
     platform: process.platform,
     node: process.versions.node,
     template: path.join(import.meta.dirname, '..', 'template'),
     cwd: process.cwd(),
   };
-  try {
-    const result = await create(options, world);
-    return result.ok ? 0 : 1;
-  } finally {
-    lines?.close();
-  }
+  const result = await create(options, world);
+  return result.ok ? 0 : 1;
 }
 
 process.exitCode = await main(process.argv.slice(2));
