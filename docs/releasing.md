@@ -116,6 +116,21 @@ One thing first: your npm account needs two-factor sign-in on. No organisation i
 
 `0.1.1` went out the same way as the first one (2026-12-24): the pull request that changes the version is merged, then steps 1, 2 and 5 to 8 above with the new number. It is fine for a release now and then. The workflow below is for when releases are regular, and it needs the trusted publisher set first.
 
+## The installer, `create-carapace`
+
+`npm create carapace` runs the package `create-carapace`, from `packages/create-carapace`. It carries a copy of `starter/` inside it, made when it is built, so publish it whenever the starter or the installer changes. It goes out with the same version number as `@carapace-cms/astro` (`pnpm test:install` fails if the two differ), and after it, because the starter inside asks for that package.
+
+The name is Mike's own. v1's installer is on npm under it at `0.1.0`, deprecated. A new version is not deprecated, and becomes what `npm create carapace` runs.
+
+```sh
+cd packages/create-carapace
+npm publish --dry-run   # 51 files or so: bin, dist, README.md and template/
+npm publish
+npm view create-carapace version
+```
+
+Then try it for real, in an empty folder, on a name you can delete afterwards: `npm create carapace@latest`.
+
 ## Every later release, from GitHub Actions
 
 ### Once, just before the first of them

@@ -1,0 +1,35 @@
+{
+  "name": "create-carapace",
+  "version": "0.1.7",
+  "description": "Start a Carapace website with one command: the site, its GitHub repository with the rules on, and the way to Cloudflare.",
+  "type": "module",
+  "license": "MIT",
+  "homepage": "https://carapace-cms.com",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Mike-pw/carapace-cms.git",
+    "directory": "packages/create-carapace"
+  },
+  "keywords": ["carapace", "cms", "astro", "create", "ai", "agents"],
+  "bin": {
+    "create-carapace": "./bin/create-carapace.js"
+  },
+  "files": ["bin", "dist", "template"],
+  "publishConfig": {
+    "access": "public"
+  },
+  "engines": {
+    "node": ">=22.23.4"
+  },
+  "scripts": {
+    "build": "rm -rf dist && tsc -p tsconfig.json && node scripts/template.mjs",
+    "prepack": "pnpm build",
+    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.test.json",
+    "test": "pnpm build && vitest run"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.5",
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.2"
+  }
+}
