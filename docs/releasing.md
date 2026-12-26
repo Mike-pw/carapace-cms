@@ -124,8 +124,8 @@ The name is Mike's own. v1's installer is on npm under it at `0.1.0`, deprecated
 
 ```sh
 cd packages/create-carapace
-npm publish --dry-run   # 51 files or so: bin, dist, README.md and template/
-npm publish
+pnpm publish --dry-run   # nothing is sent
+pnpm publish             # pnpm and not npm, for the same reason as above: it adds the LICENSE
 npm view create-carapace version
 ```
 
