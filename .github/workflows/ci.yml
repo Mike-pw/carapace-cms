@@ -55,6 +55,17 @@ jobs:
           npm ci --no-audit --no-fund
           npm run build
           npx carapace check
+      # MEASUREMENT ONLY (step 14b): the same with install scripts off, on Linux.
+      - name: The starter with install scripts off
+        working-directory: starter
+        run: |
+          rm -rf node_modules dist
+          npm ci --no-audit --no-fund --ignore-scripts
+          npm run build
+          npx carapace check
+          echo "packages with an install script:"
+          grep -c '"hasInstallScript": true' package-lock.json || true
+          grep -B12 '"hasInstallScript": true' package-lock.json | grep -o '"node_modules/[^"]*"' || true
       # The same again on this repo's package, so the next release can't break the starter unseen.
       - run: pnpm install --frozen-lockfile
       - name: Pack this repo's package
