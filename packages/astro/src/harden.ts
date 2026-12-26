@@ -87,7 +87,11 @@ export type Gh = (args: string[], input?: string) => Promise<string>;
 /** `gh`, run in the site's folder, so it finds the site's repository and not the one the command was typed in. */
 const ghIn = (root: string): Gh => async (args, input) => {
   const child = promisify(execFile)('gh', args, { cwd: root, maxBuffer: 16 * 1024 * 1024 });
-  if (input !== undefined) child.child.stdin?.end(input);
+  if (input !== undefined) {
+    // If gh has already stopped, the write fails. What gh itself said is the error worth reporting, and it comes below.
+    child.child.stdin?.on('error', () => {});
+    child.child.stdin?.end(input);
+  }
   try {
     return (await child).stdout;
   } catch (error) {
