@@ -837,7 +837,15 @@ Needs L1 and L2. The check has to run before any code from the change does.
 8. `protect-main.json` requires `check` from GitHub Actions only: `{"context": "check", "integration_id": 15368}`. Step L0 point 6 found a ruleset takes it and refuses a look-alike status.
 9. The build removes the original of a photo that no page links to from `dist/_astro/` (step L0 point 9: `![](./photo.jpg)` left it there, with where it was taken). Look up how Astro decides which originals to keep first (rule 2). The photo warning in point 3 is then for a JPEG under `public/` only.
 10. What L0 changed in the patterns: a Google key is a warning, a private key needs a key after its header, direction marks are refused in a code file and warned about in content, and the long-value and long-line warnings read source files only. `docs/research/levels-2026-12-26/scan.mjs` holds the first draft and its self-test.
-11. Then, in a pull request of its own: the table lets level 2 pass.
+11. **What the change touches, and where to look** (agreed by Mike on 2026-12-27: "IF a user is able to approve a change they should know what it's touching and where to look and how to check", and "not a huge overwhelming info dump though, just recommendations and quick help"). `carapace ci` builds `main/` as well as the change and compares the two built sites. The statement and `carapace check` both say what came out of it:
+    - **Pages that changed**, as a count and up to 5 links into the preview, most changed first: "This changes 11 pages. Look at these first." When nearly every page changed (a layout, a main colour), it says "every page" and names 3 that differ from each other, such as the home page, one long page and one with a form. Never a list of 43.
+    - **Why they changed**, in one line when it is known: which block, style rule, layout part or behaviour. Hashes in file names and in the policy are evened out before comparing, so an unchanged site shows 0.
+    - **Styles.** A changed rule is traced to the pages whose HTML has its class. A changed token is traced to the rules that use it, then to those pages.
+    - **What search engines and visitors will find differently**, one short line each, only when there is something to say: pages added to the sitemap or dropped from it, a page newly set to `noindex`, a page whose title or description changed, an address that is gone (with whether a redirect covers it, from step 15), a redirect added.
+    - Measured on the website, 2026-12-27, by hand: a block change named 29 of 43 pages (and rightly left out one page that only shows the block as example code), one style rule 11, a layout part 16, a behaviour all 43, and an unchanged build 0. A colour token was seen to change and not yet traced to pages.
+    - The whole section is at most about 10 lines. It is help, never a failure: nothing in it fails the check.
+    - Find out first: what the second build adds to the run's time on the website (a build took a few seconds by hand), and whether `main`'s build can be skipped when only content changed.
+12. Then, in a pull request of its own: the table lets level 2 pass.
 
 New checks follow "Releases": they go out as warnings in a beta first. **Ask Mike** before one becomes a refusal in a release.
 

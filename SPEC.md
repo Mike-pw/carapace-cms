@@ -686,11 +686,12 @@ A pull request takes the highest level among its files. A deleted or renamed fil
 
 **The default checks** (agreed by Mike on 2026-12-26: "carapace needs to stand for something", "anything obviously out of place that we reasonably can say with great certainty", "want to reduce false positives"). Every site gets the same set, from the package, with nothing to configure, and no setting turns one off. They run in the `check` job, and the guard keeps that job true: it is `main`'s copy, the rule requires it, and the change it judges can't edit it. The guard itself still reads no file.
 
-Three rules decide what a check may do.
+Four rules decide what a check may do.
 
 1. **Refuse only what is certain.** A refusal needs a pattern that is wrong nearly every time it matches, such as a key in a service's own fixed format. Anything less sure is a warning, or a line on the statement that names what was found and leaves it to the owner. A new check goes out as a warning first. It becomes a refusal only after it ran over real sites and real pull requests and raised no false alarm (step L0 measures the first set).
 2. **Say what was looked for and what was found. Never say "safe".** The statement reads like "No new outside addresses. No keys. 2 new packages, both older than 14 days." A plain badge is what people learn to click through, and it promises more than a scan can know.
 3. **Read the built pages as well as the source.** What a visitor gets is what counts, and a build can put into a page what the source never showed.
+4. **Say where to look** (Mike, 2026-12-27: "IF a user is able to approve a change they should know what it's touching and where to look and how to check"). The check builds the site before and after the change and compares what visitors would get. The statement then names how many pages changed, a few to open first, and what search engines will find differently: pages added to the sitemap or dropped from it, a page newly hidden from search, a changed title or description, an address that is gone. It works the same for a block, a layout, a behaviour, a style or a token, because it compares the outcome and doesn't have to know the cause. It is short on purpose, a few lines of help and never a dump, and nothing in it fails the check. It says where to look. It can't say a page looks right: that is the browser check's job and the owner's own eyes.
 
 | What | Refused | Warned, or named on the statement |
 |---|---|---|
