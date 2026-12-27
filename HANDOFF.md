@@ -196,8 +196,8 @@ Mike asked for the order that finishes the spec. This is it, with what each step
 
 | Order | Step | What it gives | Waits on Mike for |
 |---|---|---|---|
-| 1 | L0 (done) | The eleven measurements | Agreeing the six changes it found |
-| 2 | L1, in five pull requests | The workflow, the headers, the settings file and the agent docs come from the package | Which release it is (the step says to ask). Recommended: `0.2.0-beta.1`, since it moves files in every site |
+| 1 | L0 (done) | The eleven measurements | Nothing. He agreed the six changes on 2026-12-27 |
+| 2 | L1, in five pull requests | The workflow, the headers, the settings file and the agent docs come from the package | Nothing. Decided 2026-12-27: `0.2.0-beta.1` |
 | 3 | L2 | The guard knows four levels and says why | Deploying the guard, then the website's guard page |
 | 4 | L3 | The agent is told before it pushes. The hook catches a key. `harden` turns on GitHub's free checks | Nothing |
 | 5 | L4 | A package update is one click, a changed build script is refused | Deploying the guard. The privacy page changes first |
@@ -752,7 +752,7 @@ Its done-when lines are written when it starts.
 
 Agreed by Mike on 2026-12-26. Spec: "Levels of change" under "The Carapace guard". Read it first, then `docs/research/levels-2026-12-26/README.md`. The steps are lettered L so they don't push other numbers around. Rules 1 to 11 hold. Mike deploys the guard after each step that changes `apps/guard`, and the website's guard page changes after the deploy, never before. Do it while few sites exist: steps L1 and L4 change files in every site that already has them.
 
-**Step L0. Measure first. No code for the guard or the package. (Done 2026-12-27. All eleven answers are in `docs/research/levels-2026-12-26/README.md`, with six changes to the plan for Mike to agree, under "What this changes")**
+**Step L0. Measure first. No code for the guard or the package. (Done 2026-12-27. All eleven answers are in `docs/research/levels-2026-12-26/README.md`, with six changes to the plan under "What this changes". Mike agreed all six on 2026-12-27 ("LGTM"), and the spec's table and the steps below hold them)**
 Write each answer into `docs/research/levels-2026-12-26/README.md`, under a heading of its own, with how it was measured. Test rulesets and pull requests go on `Mike-pw/guard-test` and nowhere else, and are removed afterwards. Don't merge anything there.
 
 1. **The workflow as a stub.** What is the least `check.yml` can hold when every step that can change is a command in the package? Write it, run it on a pull request, and count its lines. It has to check out `main` as well as the change, for step L4.
@@ -778,14 +778,14 @@ In `packages/astro`, `starter/` and this repository's `.github/`. Each point onl
 4. The instructions agents read. `docs/agents/` and the skills ship in the package. The starter keeps `AGENTS.md` and `SITE.md`. `AGENTS.md` says where the rest is, and stays at 60 lines or fewer.
 5. `docs/` here gains a page on how a site that already exists moves over, file by file. It also says what a pull request shows when the check can't run (step L0 point 11) and how to fix it. The move itself changes core files, so once step L2 is deployed the guard refuses it: the page tells the owner to turn the guard's rule off, merge the move, and run `npx carapace harden` again.
 
-**Ask Mike first** which release this is. "Releases" says a new check goes out as `0.2.0-beta.N`. This step moves files and adds no check.
+**The release is `0.2.0-beta.1`** (Mike, 2026-12-27: "suggestion is fine"). The five pull requests merge to `main` first. Then one pull request sets both packages to `0.2.0-beta.1`, moves `starter/` to it, and makes the starter's changes that need it (the headers file goes, the workflow and the config become stubs). Mike publishes after that one.
 
 Done when: the four commands pass, a site made from the new starter builds the same pages and sends the same headers as before (compare them), and each pull request says what a fresh agent no longer has to work out.
 
 **Step L2. The levels in the guard.**
 In `apps/guard`. The guard still reads only paths, and there is one mode.
 
-1. One table, path to level and to kind of file, lives in `packages/astro` and the guard imports it, so the guard, `check` and the hook can never disagree. Lower-case the path before matching, so `.GitHub/` and `Package.json` can't slip past. A file at the root that no rule names is level 4 when its type can run or its name starts with a dot, and level 3 otherwise, so a `CNAME` or a `humans.txt` isn't refused. A file elsewhere that no rule names is level 3 when its type can run (`.astro`, `.ts`, `.js`, `.mjs`, `.cjs`, `.jsx`, `.tsx`, `.vue`, `.svelte`, `.sh`, `.py`) or is unknown, and level 2 when it can't.
+1. One table, path to level and to kind of file, lives in `packages/astro` and the guard imports it, so the guard, `check` and the hook can never disagree. Lower-case the path before matching, so `.GitHub/` and `Package.json` can't slip past. A file at the root that no rule names is level 4 when its type can run or its name starts with a dot, and level 3 otherwise, so a `CNAME` or a `humans.txt` isn't refused. A file elsewhere that no rule names is level 3 when its type can run (`.astro`, `.ts`, `.js`, `.mjs`, `.cjs`, `.jsx`, `.tsx`, `.vue`, `.svelte`, `.sh`, `.py`) or is unknown, and level 2 when it can't. Level 4 by name, from step L0 point 4, because the build runs each by itself: every `astro.config.*`, `markdoc.config.*`, `postcss.config.*`, `.postcssrc*`, `src/content.config.*` and `.env*`. `src/middleware.*` is level 3.
 2. Each kind of file has three plain sentences in that table: what it decides, what to look at in the preview, and what an agent usually wanted with where that goes instead.
 3. The check's text. Titles: "Content only", "Needs your OK", "Not allowed". The summary names no file. It gives the kind of file, the reason, and the better way from the table.
 4. Level 2 is held with one click in this step. It passes by itself from step L5.
@@ -825,8 +825,10 @@ Needs L1 and L2. The check has to run before any code from the change does.
 5. Out of place, as the spec's table has it: the Unicode direction marks in a code file and a program or an archive are refused, and a source file with a line longer than 5,000 characters and a page that asks for a password or a card number (`type="password"`, `autocomplete="cc-number"`) are warnings. Each one only at the strength step L0 point 9 allowed.
 6. The settings file on the statement. The check reads `carapace.settings.json` from `main` and from the change, and the statement names every host added or taken out with what it is for.
 7. The statement's first lines say what was looked for and what was found, one short sentence for each row of the spec's table, and never the word "safe".
-8. If step L0 point 6 found it possible, `protect-main.json` requires `check` from GitHub Actions only.
-9. Then, in a pull request of its own: the table lets level 2 pass.
+8. `protect-main.json` requires `check` from GitHub Actions only: `{"context": "check", "integration_id": 15368}`. Step L0 point 6 found a ruleset takes it and refuses a look-alike status.
+9. The build removes the original of a photo that no page links to from `dist/_astro/` (step L0 point 9: `![](./photo.jpg)` left it there, with where it was taken). Look up how Astro decides which originals to keep first (rule 2). The photo warning in point 3 is then for a JPEG under `public/` only.
+10. What L0 changed in the patterns: a Google key is a warning, a private key needs a key after its header, direction marks are refused in a code file and warned about in content, and the long-value and long-line warnings read source files only. `docs/research/levels-2026-12-26/scan.mjs` holds the first draft and its self-test.
+11. Then, in a pull request of its own: the table lets level 2 pass.
 
 New checks follow "Releases": they go out as warnings in a beta first. **Ask Mike** before one becomes a refusal in a release.
 
