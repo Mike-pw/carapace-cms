@@ -21,7 +21,7 @@ describe('logging', () => {
   it('every line holds four fields and nothing about the change, the person or a token', async () => {
     const code = fixture('pull_request.opened.code');
     const sha = JSON.parse(code).pull_request.head.sha;
-    const w = world({ files: { 1: [{ filename: 'content/g1-note.mdoc' }], 2: [{ filename: 'astro.config.mjs' }] }, pulls: { 2: { sha, changed_files: 1, state: 'open' } } });
+    const w = world({ files: { 1: [{ filename: 'content/g1-note.mdoc' }], 2: [{ filename: 'src/layouts/Site.astro' }] }, pulls: { 2: { sha, changed_files: 1, state: 'open' } } });
 
     let state = '';
     let grant = '';

@@ -78,7 +78,7 @@ export async function listFiles(deps: Deps, token: string, repo: string, number:
 }
 
 export interface Check {
-  conclusion: 'success' | 'action_required';
+  conclusion: 'success' | 'action_required' | 'failure';
   title: string;
   summary: string;
   /** Where GitHub's own "Resolve" button and the check's link go. */

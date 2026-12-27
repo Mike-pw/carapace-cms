@@ -1,12 +1,19 @@
 // The guard's rule. It is the line the spec draws, and on the free plan it is fixed.
 //
-// A change passes by itself when every file it touches is a content file
-// inside content/. Anything else is held for the owner's yes. Held, not refused.
+// A change takes the highest level among the files it touches ("Levels of
+// change" in the spec). Content passes by itself. A file that can't run code,
+// or the site's own code, is held for the owner's yes: one button. A change
+// to Carapace's core is refused, with the reason and a better way, and there
+// is no button.
+//
+// The table that gives a path its level lives in the package, so the guard,
+// `carapace check` and the hook can never disagree.
 //
 // The guard sees only the list of changed paths. It reads no file. So it
 // can't tell a link file (a symlink) from an ordinary one: GitHub lists both
 // the same way (measured in step G1). `carapace check` refuses a link file
 // under content/, and that is where one is caught.
+import { kindOf, sort, type Sorted } from '../../../packages/astro/src/levels.js';
 import type { Plan } from './plan.js';
 
 /** One entry of GitHub's list of a pull request's changed files, cut down to what the rule reads. */
@@ -18,25 +25,22 @@ export interface ChangedFile {
 
 export type Verdict =
   | { pass: true }
-  | { pass: false; why: 'empty' | 'too-big' | 'outside-content'; held: string[] };
+  | { pass: false; why: 'empty' | 'too-big'; held: string[] }
+  /** Level 2 or 3: held for the owner's yes. Level 4: refused, and no yes can pass it. */
+  | { pass: false; why: 'needs-ok' | 'not-allowed'; held: string[]; sorted: Sorted };
+
+/**
+ * Whether an owner's yes can pass this change. Nothing passes a change to
+ * Carapace's core. Nothing passes a change too big to list either: a file of
+ * the core could be among the ones GitHub left out.
+ */
+export const canBeApproved = (verdict: Verdict): boolean => verdict.pass || (verdict.why !== 'not-allowed' && verdict.why !== 'too-big');
 
 /** The most files GitHub will list for one pull request. */
 export const LISTED_AT_MOST = 3000;
 
-const FOLDER = 'content/';
-/** An .svg can hold a script, so it is held until `check` reads SVG files. */
-const IMAGE = /\.(png|jpe?g|webp|avif|gif)$/i;
-
 /** Whether a path is a content file: an `.mdoc` file or an image, inside `content/`. */
-export function isContent(path: string): boolean {
-  if (!path.startsWith(FOLDER)) return false;
-  const parts = path.split('/');
-  // Git never stores these, so one in a path means the list isn't what it seems.
-  if (parts.some((part) => part === '' || part === '.' || part === '..')) return false;
-  // A file whose name starts with a dot is a setting, not a page.
-  if (parts.some((part) => part.startsWith('.'))) return false;
-  return path.endsWith('.mdoc') || IMAGE.test(path);
-}
+export const isContent = (path: string): boolean => kindOf(path) === 'content';
 
 /**
  * What can be said before listing anything, from the pull request's own count
@@ -59,20 +63,46 @@ export function classify(files: readonly ChangedFile[], changedFiles: number, _p
   if (files.length === 0) return { pass: false, why: 'empty', held: [] };
   if (files.length < changedFiles) return { pass: false, why: 'too-big', held: [] };
 
-  const held = new Set<string>();
-  for (const file of files) {
-    if (!isContent(file.filename)) held.add(file.filename);
-    // A renamed file counts under its old path as well as its new one.
-    if (file.previous !== undefined && !isContent(file.previous)) held.add(file.previous);
-  }
-  return held.size === 0 ? { pass: true } : { pass: false, why: 'outside-content', held: [...held] };
+  // A renamed file counts under its old path as well as its new one.
+  const paths = files.flatMap((file) => (file.previous === undefined ? [file.filename] : [file.filename, file.previous]));
+  const sorted = sort(paths);
+  if (sorted.level === 1) return { pass: true };
+  return { pass: false, why: sorted.level === 4 ? 'not-allowed' : 'needs-ok', held: sorted.all.flatMap((group) => group.paths), sorted };
 }
 
 /** The check's one line of explanation. It names no file: the paths are shown on the yes page, after sign-in. */
 export function explain(verdict: Verdict): string {
   if (verdict.pass) return 'Every changed file is a page or an image inside content/.';
   if (verdict.why === 'empty') return 'This change has no files in it, so there is nothing to pass.';
-  if (verdict.why === 'too-big') return `This change touches more than ${LISTED_AT_MOST.toLocaleString('en')} files, which is more than GitHub will list.`;
-  const count = verdict.held.length;
-  return `${count} changed ${count === 1 ? 'file is' : 'files are'} outside the site's content.`;
+  if (!('sorted' in verdict))
+    return `This change touches more files than GitHub will list (${LISTED_AT_MOST.toLocaleString('en')}), so the guard can’t see all of it. Split it into smaller changes.`;
+  const count = verdict.sorted.top.reduce((sum, { paths }) => sum + paths.length, 0);
+  const files = `${count} changed ${count === 1 ? 'file' : 'files'}`;
+  return verdict.why === 'not-allowed'
+    ? `${files} would change Carapace’s core, which no change may do.`
+    : `${files} ${count === 1 ? 'is' : 'are'} outside the site’s pages and images.`;
+}
+
+/** Where the owner is sent for what to look at. The same words for every site: the guard reads no file. */
+export const LOOK_FIRST = 'The check’s comment on this pull request says what to look at first.';
+
+/**
+ * The check's summary, as Markdown. It names the kinds of file and never a
+ * file: for each, what it decides and where the change belongs instead.
+ */
+export function summarise(verdict: Verdict): string {
+  if (verdict.pass || !('sorted' in verdict)) return explain(verdict);
+  const kindLines = verdict.sorted.top.map(({ kind }) => `- **${kind.name}.** ${kind.decides} Instead: ${kind.instead}`);
+  if (verdict.why === 'needs-ok') return [explain(verdict), '', ...kindLines].join('\n');
+  return [
+    explain(verdict),
+    '',
+    ...kindLines,
+    '',
+    `There is no button to approve this, on purpose. An approval nobody can judge is not protection. Take ${
+      verdict.sorted.top.length === 1 && verdict.sorted.top[0]?.paths.length === 1 ? 'that file' : 'those files'
+    } out of the change and the rest is looked at again.`,
+    '',
+    'The site’s owner can leave Carapace’s protection, if they mean to, by turning off the guard’s rule on the Rules page of the repository’s settings.',
+  ].join('\n');
 }

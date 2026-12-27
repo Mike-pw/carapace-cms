@@ -54,6 +54,8 @@ export function stylesheet(): Response {
 body { margin: 0; background: var(--paper); color: var(--text); font: 1.0625rem/1.6 ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; }
 main { max-width: 40rem; margin: 0 auto; padding: 3rem 1.25rem; }
 h1 { font-size: 1.75rem; line-height: 1.2; margin: 0.25rem 0 1rem; }
+h2 { font-size: 1.125rem; line-height: 1.3; margin: 1.5rem 0 0.25rem; }
+h2 + p { margin-top: 0; }
 .brand, .small { color: var(--muted); font-size: 0.9375rem; margin: 0; }
 .small { margin-top: 2rem; }
 a { color: var(--accent); }

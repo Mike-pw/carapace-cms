@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { LOOK_FIRST } from '../src/classify.js';
 import { AGENT_LINE } from '../src/pages.js';
 import { ORIGIN, fixture, send, webhook, world, type World } from './helpers.js';
 
@@ -8,7 +9,7 @@ const NEWER = 'f'.repeat(40);
 
 /** A world where pull request 2 has just been held, and the link from its check. */
 async function heldWorld(over: Partial<World> = {}): Promise<{ w: World; yesUrl: string }> {
-  const w = world({ files: { 2: [{ filename: 'astro.config.mjs' }, { filename: 'content/a.mdoc' }] }, pulls: { 2: { sha: SHA, changed_files: 2, state: 'open' } }, ...over });
+  const w = world({ files: { 2: [{ filename: 'src/layouts/Site.astro' }, { filename: 'content/a.mdoc' }] }, pulls: { 2: { sha: SHA, changed_files: 2, state: 'open' } }, ...over });
   await send(w, webhook('pull_request', code));
   return { w, yesUrl: w.checks[0].details_url };
 }
@@ -98,7 +99,7 @@ describe('after the sign-in', () => {
     const { w, yesUrl } = await heldWorld();
     const { res } = await send(w, get(`${ORIGIN}/review?g=${stateOf(yesUrl)}`));
     expect(res.status).toBe(400);
-    expect(await res.text()).not.toContain('astro.config.mjs');
+    expect(await res.text()).not.toContain('src/layouts/Site.astro');
   });
 
   it('runs out after ten minutes', async () => {
@@ -123,8 +124,12 @@ describe('after the sign-in', () => {
     const { res } = await signedIn(w, yesUrl);
     const html = await res.text();
     expect(res.status).toBe(200);
-    expect(html).toContain('<code>astro.config.mjs</code>');
+    expect(html).toContain('<code>src/layouts/Site.astro</code>');
     expect(html).not.toContain('content/a.mdoc');
+    // The kind of file, what it decides and what to look at, in the owner's words.
+    expect(html).toContain('<h2>The layout</h2>');
+    expect(html).toContain('<strong>Look at:</strong> The home page and one other page');
+    expect(html).toContain(LOOK_FIRST);
     expect(html).toContain('<form method="post" action="/approve">');
     expect(html).toContain(SHA.slice(0, 7));
     // Asked as the app, with nothing of the person's but their name.
@@ -145,7 +150,7 @@ describe('after the sign-in', () => {
     const { res } = await send(w, callback(yesUrl, 'visitor-code'));
     const html = await res.text();
     expect(res.status).toBe(status);
-    expect(html).not.toContain('astro.config.mjs');
+    expect(html).not.toContain('src/layouts/Site.astro');
     expect(html).not.toContain('name="grant"');
   });
 
@@ -323,5 +328,51 @@ describe('the rest of the Worker', () => {
     const { res } = await send(w, callback(yesUrl));
     expect(res.status).toBe(502);
     expect(await res.text()).toContain('Nothing was changed');
+  });
+});
+
+describe('a change to Carapace’s core', () => {
+  const core = [{ filename: '.github/workflows/check.yml' }, { filename: 'content/a.mdoc' }];
+
+  it('gets no link from its check, so there is no page to open', async () => {
+    const w = world({ files: { 2: core }, pulls: { 2: { sha: SHA, changed_files: 2, state: 'open' } } });
+    await send(w, webhook('pull_request', code));
+    expect(w.checks[0]).toMatchObject({ conclusion: 'failure' });
+    expect(w.checks[0].details_url).toBeUndefined();
+  });
+
+  // A link made while the change was only the layout, or before the levels were deployed.
+  it('shows no button on a link made earlier for the same commit', async () => {
+    const { w, yesUrl } = await heldWorld();
+    w.files[2] = core;
+    const { res } = await signedIn(w, yesUrl);
+    const html = await res.text();
+    expect(res.status).toBe(403);
+    expect(html).toContain('This change is not allowed');
+    expect(html).toContain('<h2>How changes are checked</h2>');
+    expect(html).not.toContain('name="grant"');
+    expect(html).not.toContain('<form');
+  });
+
+  it('is not passed by the button, even with a grant made for that commit', async () => {
+    const { w, yesUrl } = await heldWorld();
+    const grant = grantOf(await (await signedIn(w, yesUrl)).res.text());
+    w.files[2] = core;
+    const { res } = await send(w, approve(grant));
+    expect(res.status).toBe(403);
+    expect(await res.text()).toContain('This change is not allowed');
+    // Only the first check, the held one. Nothing passed.
+    expect(w.checks).toHaveLength(1);
+    expect(w.checks.some((check) => check.conclusion === 'success')).toBe(false);
+  });
+
+  it('is not passed by the button when the change is too big to list', async () => {
+    const { w, yesUrl } = await heldWorld();
+    const grant = grantOf(await (await signedIn(w, yesUrl)).res.text());
+    w.pulls[2] = { sha: SHA, changed_files: 3001, state: 'open' };
+    const { res } = await send(w, approve(grant));
+    expect(res.status).toBe(403);
+    expect(await res.text()).toContain('too big to check');
+    expect(w.checks).toHaveLength(1);
   });
 });

@@ -818,6 +818,19 @@ In `apps/guard`. The guard still reads only paths, and there is one mode.
 6. Level 4. The check's conclusion is `failure`, and the page has no button. It says what is refused, why, the better way, and that the site's owner can turn the guard's rule off in the repository's settings if they mean to leave Carapace's protection.
 7. A test lists every file in `starter/` and fails when one gets its level from a fallback and not from a rule that names it.
 
+**Built 2026-12-27, not deployed.** The table is `packages/astro/src/levels.ts`: 28 kinds of file, each with a level and its three sentences. The guard imports that file by its path in the repository, so there is one copy.
+
+- **Measured on the website's 38 real pull requests:** 15 are level 1, 8 are level 2, 11 are level 3 and 4 are level 4. So once level 2 passes (step L5), 23 pass by themselves, 11 take one click and 4 are refused. Those 4 changed the check workflow, the build's config, a host file and a helper script.
+- **Where the table had to decide something the plan didn't say.** Mike should read these five.
+    1. **A change of more than 3,000 files is refused, not held.** GitHub lists 3,000 at most, so a file of the core could be among the ones left out, and one click would pass it. The check says to split the change.
+    2. **`.carapace-version` sits with `package.json`**, one click, because `carapace upgrade` writes it in the same change as the package. At level 4 an update would be refused.
+    3. **`SITE.md`, `README.md` and `LICENSE` are level 2**, not "the instructions agents read", because every agent is told to keep notes in `SITE.md`.
+    4. **`.gitignore` and `.gitattributes` are level 3.** Neither runs, and a site has honest reasons to add a line.
+    5. **`public/_headers` is level 4**, with the host's files. The build writes the headers now, and a site that keeps its own file can't loosen them through a pull request.
+- **The button checks again.** `/review` and `POST /approve` list the files again and refuse a change no yes can pass. So a link made before the levels are deployed can't pass a change to the core.
+- **Log lines** gain two outcomes, `refused` and `refused-too-big`. `held-too-big` is gone.
+- **At deploy time, not before:** `agents/guardrails.md` and the starter's `AGENTS.md` still say **Held for the owner**. They change to **Needs your OK** and **Not allowed** in step L3, which is the step that tells the agent. The website's pages about the guard change with the deploy.
+
 Done when: the four commands pass. A recorded pull request that touches `src/styles/custom.css` is held with one button, one that touches `.github/` gets no button and no way to post a passing check, and one that touches `package.json` is held with one button. Nothing is deployed in this step. Deploy only after step L1 is in the starter and Carapace's own website has moved over, or our own site's work is refused.
 
 **Step L3. The agent is told before it pushes.**
