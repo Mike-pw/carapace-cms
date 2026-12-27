@@ -188,6 +188,36 @@ Mike deploys once from the real button (row 9), which is the SiteSignals run. St
 10. A line that starts "Find out first" is measured before any code is written, and what was found goes in the pull request. If it changes the design, that is rule 5.
 11. When a step changes what an agent reads (`AGENTS.md`, a guide, a fix line), say in the pull request what a fresh agent no longer has to work out.
 
+## The path from here (written 2026-12-27)
+
+Mike asked for the order that finishes the spec. This is it, with what each step waits on. One step is still one branch and one pull request (rule 1). Nothing here is a new design: every step is already written out below, and this section only puts the two plans (v0.2 and the levels) into one line.
+
+**Why this order.** The levels move files in every site (L1) and change what `check` runs (L4, L5). Steps 15 to 20 add settings, files and checks. Done the other way round, each of those would be built on `astro.config.mjs` and then moved to the settings file. So the core moves first, the guarantee comes second, and the features are built once, on top.
+
+| Order | Step | What it gives | Waits on Mike for |
+|---|---|---|---|
+| 1 | L0 (done) | The eleven measurements | Agreeing the six changes it found |
+| 2 | L1, in five pull requests | The workflow, the headers, the settings file and the agent docs come from the package | Which release it is (the step says to ask). Recommended: `0.2.0-beta.1`, since it moves files in every site |
+| 3 | L2 | The guard knows four levels and says why | Deploying the guard, then the website's guard page |
+| 4 | L3 | The agent is told before it pushes. The hook catches a key. `harden` turns on GitHub's free checks | Nothing |
+| 5 | L4 | A package update is one click, a changed build script is refused | Deploying the guard. The privacy page changes first |
+| 6 | 15 | Redirects, the address list, links | The three proposals in the step |
+| 7 | 16 | The theme, the data files, the missing blocks | Heading links, copy button and code colours as theme defaults |
+| 8 | L5 | The check reads CSS, data and images, then level 2 passes with nobody asked | A yes before any warning becomes a refusal. Deploying the guard |
+| 9 | 17 | Forms | Nothing known |
+| 10 | 18 | Lists of things | The four open points in the spec |
+| 11 | 19 | Built-in behaviours | Running the brief again afterwards |
+| 12 | 20 with L6 and L7 | Custom behaviours, the build scan and the browser check, which are one piece of work | Nothing known |
+| 13 | 21 | `carapace upgrade`, and `0.2.0` | Publishing |
+| 14 | 22 | The brief run again, and the close-out | Running the brief |
+| Later | L8, G4, G5 | Built with nothing to steal. The self-hosting guide. Pro | L8 waits for Cloudflare's narrow token (decided 2026-12-26). G5 waits for people to ask |
+
+**What can go in parallel.** Website pull requests (docs, looks) at any time. Step G4 at any time. Nothing else: L1 to L4 each change files the next one reads.
+
+**Releases.** `@carapace-cms/astro` `0.1.8` is on npm (published 2026-12-27) and holds the Windows fix (#119) and `harden` writing a missing check workflow (#120). `create-carapace` on npm was still `0.1.7` when this was written, so the installer is the one publish left: `pnpm publish` in `packages/create-carapace`. Nothing in this path waits for it.
+
+**What a less capable model needs to run a step cold.** The step's own text below, the spec section it names, and for the levels `docs/research/levels-2026-12-26/README.md`. Steps L1 to L5 each say "read what step L0 point N found", and the answers are under those numbers.
+
 ## The plan: v0.1, step by step
 
 The goal of v0.1 is one sentence. A page that uses a tag or attribute outside the registry fails `carapace check` with the file, the exact line and a fix line, and a page inside the registry builds to plain HTML.
@@ -722,7 +752,7 @@ Its done-when lines are written when it starts.
 
 Agreed by Mike on 2026-12-26. Spec: "Levels of change" under "The Carapace guard". Read it first, then `docs/research/levels-2026-12-26/README.md`. The steps are lettered L so they don't push other numbers around. Rules 1 to 11 hold. Mike deploys the guard after each step that changes `apps/guard`, and the website's guard page changes after the deploy, never before. Do it while few sites exist: steps L1 and L4 change files in every site that already has them.
 
-**Step L0. Measure first. No code for the guard or the package.**
+**Step L0. Measure first. No code for the guard or the package. (Done 2026-12-27. All eleven answers are in `docs/research/levels-2026-12-26/README.md`, with six changes to the plan for Mike to agree, under "What this changes")**
 Write each answer into `docs/research/levels-2026-12-26/README.md`, under a heading of its own, with how it was measured. Test rulesets and pull requests go on `Mike-pw/guard-test` and nowhere else, and are removed afterwards. Don't merge anything there.
 
 1. **The workflow as a stub.** What is the least `check.yml` can hold when every step that can change is a command in the package? Write it, run it on a pull request, and count its lines. It has to check out `main` as well as the change, for step L4.
