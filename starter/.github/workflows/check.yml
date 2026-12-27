@@ -1,8 +1,8 @@
 # Checks every pull request, and writes on it what the change touches.
 #
-# It runs from the pull request's own copy of this file, so it stops a mistake
-# and not a change to this file itself. A change to this file is named in the
-# statement like any other. What an agent can't get past is the Carapace guard.
+# Everything it does is one command in the Carapace package, so this file has
+# no reason to change. The command that judges a change is the main branch's
+# own copy, in main/. The change is only ever what it reads, in change/.
 name: check
 on: pull_request
 permissions:
@@ -15,28 +15,21 @@ jobs:
   check:
     name: check
     runs-on: ubuntu-latest
-    env:
-      GH_TOKEN: ${{ github.token }}
-      REPO: ${{ github.repository }}
-      PR: ${{ github.event.pull_request.number }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          path: change
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          path: main
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
-          node-version-file: .node-version
-          cache: npm
-      # Install scripts off: a new package can't run code here by being installed.
+          node-version-file: main/.node-version
       - run: npm ci --no-audit --no-fund --ignore-scripts
-      - name: List the files this change touches
-        run: gh api "repos/$REPO/pulls/$PR/files" --paginate --jq '.[] | .filename, (.previous_filename // empty)' > "$RUNNER_TEMP/changed.txt"
-      - name: Check
-        run: npx carapace check --changed "$RUNNER_TEMP/changed.txt" --statement "$RUNNER_TEMP/statement.md"
-      - name: Write the statement on the pull request
-        if: always()
-        run: |
-          [ -f "$RUNNER_TEMP/statement.md" ] || exit 0
-          cat "$RUNNER_TEMP/statement.md" >> "$GITHUB_STEP_SUMMARY"
-          # One comment, kept up to date. A pull request from a fork can't be commented on, and the summary still has it.
-          gh pr comment "$PR" --repo "$REPO" --edit-last --create-if-none --body-file "$RUNNER_TEMP/statement.md" \
-            || gh pr comment "$PR" --repo "$REPO" --body-file "$RUNNER_TEMP/statement.md" \
-            || echo "The statement is in this run's summary. It couldn't be written on the pull request."
+        working-directory: main
+      - run: node main/node_modules/@carapace-cms/astro/bin/carapace.js ci --change change
+        env:
+          GH_TOKEN: ${{ github.token }}
