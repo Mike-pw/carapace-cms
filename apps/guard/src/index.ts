@@ -6,7 +6,7 @@ import { GitHubFailed } from './github.js';
 import { log } from './log.js';
 import { page, stylesheet } from './pages.js';
 import { handleWebhook } from './webhook.js';
-import { handleApprove, handleCallback, handleYes } from './yes.js';
+import { handleApprove, handleCallback, handleReview, handleYes } from './yes.js';
 
 export async function handle(request: Request, env: Env, ctx: Context, deps: Deps = realDeps): Promise<Response> {
   const startedAt = deps.now();
@@ -24,6 +24,7 @@ export async function handle(request: Request, env: Env, ctx: Context, deps: Dep
     if (route === 'POST /webhook') return await handleWebhook(request, env, ctx, deps);
     if (route === 'GET /yes') return await handleYes(url, env, deps);
     if (route === 'GET /callback') return await handleCallback(url, env, deps);
+    if (route === 'GET /review') return await handleReview(url, env, deps);
     if (route === 'POST /approve') return await handleApprove(request, env, deps);
     return new Response('Not found.\n', { status: 404 });
   } catch (error) {

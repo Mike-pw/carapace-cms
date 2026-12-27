@@ -24,6 +24,7 @@ describe('logging', () => {
     const w = world({ files: { 1: [{ filename: 'content/g1-note.mdoc' }], 2: [{ filename: 'astro.config.mjs' }] }, pulls: { 2: { sha, changed_files: 1, state: 'open' } } });
 
     let state = '';
+    let grant = '';
     const lines = await logged(async () => {
       // Every road through the Worker, good and bad.
       await send(w, webhook('pull_request', code, sign(code, 'wrong')));
@@ -37,8 +38,10 @@ describe('logging', () => {
       await send(w, new Request(`${ORIGIN}/yes?t=made-up`));
       await send(w, new Request(`${ORIGIN}/callback?code=made-up&state=${state}`));
       await send(w, new Request(`${ORIGIN}/callback?code=sign-in-code&installation_id=3003&setup_action=install`));
-      const html = await (await send(w, new Request(`${ORIGIN}/callback?code=sign-in-code&state=${state}`))).res.text();
-      const grant = html.match(/name="grant" value="([^"]+)"/)![1]!;
+      const review = (await send(w, new Request(`${ORIGIN}/callback?code=sign-in-code&state=${state}`))).res.headers.get('Location')!;
+      await send(w, new Request(`${ORIGIN}/review?g=made-up`));
+      const html = await (await send(w, new Request(review))).res.text();
+      grant = html.match(/name="grant" value="([^"]+)"/)![1]!;
       await send(w, new Request(`${ORIGIN}/approve`, { method: 'POST', body: new URLSearchParams({ grant }), headers: { Origin: ORIGIN } }));
       w.down = true;
       await send(w, webhook('pull_request', code));
@@ -51,7 +54,7 @@ describe('logging', () => {
       expect(Object.keys(fields).sort()).toEqual(['installation', 'kind', 'ms', 'outcome']);
       expect(typeof fields.ms).toBe('number');
       expect(fields.installation === null || typeof fields.installation === 'number').toBe(true);
-      for (const word of [...SENSITIVE, sha, state]) expect(line).not.toContain(word);
+      for (const word of [...SENSITIVE, sha, state, grant]) expect(line).not.toContain(word);
     }
     expect(lines.map((line) => JSON.parse(line).outcome)).toEqual(
       expect.arrayContaining(['bad-signature', 'not-json', 'ignored', 'passed', 'held', 'shown', 'bad-link', 'no-sign-in', 'installed', 'may', 'yes', 'github-failed']),

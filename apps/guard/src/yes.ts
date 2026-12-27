@@ -1,7 +1,8 @@
-// The owner's yes. A held check links to /yes. The owner signs in with
-// GitHub, sees what is held, and presses one button. The check then passes
-// for that one commit. Nothing is kept between the requests: what is held
-// travels in the link, sealed.
+// The owner's yes. A held check links to /yes, which goes straight to
+// GitHub's sign-in. The owner comes back to /review, sees what is held, and
+// presses one button. The check then passes for that one commit and the
+// browser goes back to the pull request. Nothing is kept between the
+// requests: what is held travels in the link, sealed.
 //
 // Who this protects: the owner, from the agent. It doesn't protect an owner
 // from themselves. So the yes is one sign-in and one button, with no captcha,
@@ -11,7 +12,7 @@ import { classify, explain, type Verdict } from './classify.js';
 import type { Deps, Env } from './env.js';
 import { accessOf, listFiles, loginFromCode, postCheck, pullNow, repositoryToken, signInUrl, type Access } from './github.js';
 import { log } from './log.js';
-import { AGENT_LINE, escapeHtml, page } from './pages.js';
+import { AGENT_LINE, escapeHtml, go, page } from './pages.js';
 import { planFor, type Plan } from './plan.js';
 import { seal, unseal } from './seal.js';
 import { readHeld, type Held } from './webhook.js';
@@ -29,7 +30,11 @@ export function maySayYes(access: Access, _plan: Plan): boolean {
 const agents = `<p class="agents">${escapeHtml(AGENT_LINE)}</p>`;
 const again = '<p>Open the link from the check on the pull request again.</p>';
 
-/** `GET /yes?t=…`. Says a change is waiting and offers the sign-in. It shows nothing about the change. */
+/**
+ * `GET /yes?t=…`. The link on a held check. It goes straight to GitHub's
+ * sign-in, and shows nothing about the change. Opening it approves nothing:
+ * the yes is the button on /review.
+ */
 export async function handleYes(url: URL, env: Env, deps: Deps): Promise<Response> {
   const startedAt = deps.now();
   const sealed = url.searchParams.get('t');
@@ -39,13 +44,7 @@ export async function handleYes(url: URL, env: Env, deps: Deps): Promise<Respons
     return page('This link doesn’t work', again, 400);
   }
   log('yes.page', held.a, 'shown', deps.now() - startedAt);
-  return page(
-    'A change is waiting for your approval',
-    `<p>A change to your site touches something outside its content, so it is held until the site’s owner approves it.</p>
-<p><a class="button" href="${escapeHtml(signInUrl(env, url.origin, sealed ?? ''))}">Sign in with GitHub to see it</a></p>
-<p class="small">Signing in tells Carapace Guard who you are, so it can ask GitHub whether you may approve changes to this site. It keeps nothing afterwards.</p>
-${agents}`,
-  );
+  return go(signInUrl(env, url.origin, sealed ?? ''));
 }
 
 function heldList(verdict: Verdict): string {
@@ -105,19 +104,47 @@ export async function handleCallback(url: URL, env: Env, deps: Deps): Promise<Re
     log('yes.callback', held.a, 'stale-commit', deps.now() - startedAt);
     return page('This change has moved on', '<p>It was changed again or closed after this link was made. Open the link from the newest check on the pull request.</p>', 409);
   }
-  const verdict = classify(await listFiles(deps, token, held.r, held.n), now.changedFiles, plan);
   const grant = await seal(env, { ...held, yes: true, exp: deps.now() + YES_GOOD_FOR_MS });
 
   log('yes.callback', held.a, 'may', deps.now() - startedAt);
+  // GitHub's code works once, so a reload of this address would fail. The page
+  // with the button has an address of its own, which a reload can open again.
+  return go(`${url.origin}/review?g=${grant}`, 303);
+}
+
+/**
+ * `GET /review?g=…`. The page with the button, for someone who has signed in
+ * and may approve. `g` is sealed here after the sign-in and runs out after
+ * ten minutes. Opening this page approves nothing.
+ */
+export async function handleReview(url: URL, env: Env, deps: Deps): Promise<Response> {
+  const startedAt = deps.now();
+  const sealed = url.searchParams.get('g');
+  const grant = await unseal(env, deps, sealed);
+  const held = readHeld(grant);
+  if (!held || grant?.yes !== true || typeof grant.exp !== 'number') {
+    log('yes.review', null, 'bad-link', deps.now() - startedAt);
+    return page('This page has run out', again, 400);
+  }
+  const token = await repositoryToken(env, deps, held.a, held.i);
+  const now = await pullNow(deps, token, held.r, held.n);
+  if (now.sha !== held.s || !now.open) {
+    log('yes.review', held.a, 'stale-commit', deps.now() - startedAt);
+    return page('This change has moved on', '<p>It was changed again or closed after this link was made. Open the link from the newest check on the pull request.</p>', 409);
+  }
+  const verdict = classify(await listFiles(deps, token, held.r, held.n), now.changedFiles, planFor(held.a));
+
+  log('yes.review', held.a, 'shown', deps.now() - startedAt);
   return page(
     'Approve this change?',
     `<p>Pull request ${escapeHtml(held.n)} in <code>${escapeHtml(held.r)}</code>, commit <code>${escapeHtml(held.s.slice(0, 7))}</code>.</p>
 ${heldList(verdict)}
 <form method="post" action="/approve">
-<input type="hidden" name="grant" value="${escapeHtml(grant)}">
+<input type="hidden" name="grant" value="${escapeHtml(sealed)}">
 <button class="button" type="submit">Approve this change</button>
 </form>
 <p class="small">Your approval is for this commit only. If the change is edited afterwards, it is held again. To refuse, close this tab.</p>
+<p class="small">You signed in so Carapace Guard could ask GitHub whether you may approve changes to this site. It keeps nothing afterwards.</p>
 ${agents}`,
   );
 }
@@ -164,12 +191,15 @@ export async function handleApprove(request: Request, env: Env, deps: Deps): Pro
   });
   log('yes.approve', held.a, 'yes', deps.now() - startedAt);
   // The link carries the repository and the pull request, so the way back needs nothing stored.
-  // It is a link and not a redirect: the page's policy keeps its form from sending anyone to another site.
+  // The page goes there by itself, with the link for a browser that doesn't. It is not a
+  // redirect: the page's policy keeps its form from sending anyone to another site.
   const back = `https://github.com/${held.r.split('/').map(encodeURIComponent).join('/')}/pull/${held.n}`;
   return page(
-    'Done',
-    `<p>The check on commit <code>${escapeHtml(held.s.slice(0, 7))}</code> now passes.</p>
+    'Approved',
+    `<p>The check on commit <code>${escapeHtml(held.s.slice(0, 7))}</code> now passes. Taking you back to the pull request.</p>
 <p><a class="button" href="${escapeHtml(back)}">Back to the pull request</a></p>
 <p class="small">Merge it there when you are ready.</p>`,
+    200,
+    `\n<meta http-equiv="refresh" content="0;url=${escapeHtml(back)}">`,
   );
 }

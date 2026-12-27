@@ -9,9 +9,10 @@ It is built and tested here. It is not deployed by this repository, and no agent
 | Request | What happens |
 | --- | --- |
 | `POST /webhook` | Checks GitHub's signature first, 401 if wrong. Answers 202 and then reviews a pull request that was opened, pushed to or reopened. 204 for every other event. |
-| `GET /yes?t=…` | The link on a held check. Says a change is waiting and offers the GitHub sign-in. Shows nothing about the change. |
-| `GET /callback` | Back from the sign-in. Asks GitHub, as the app, what access that person has. With write or admin it lists the held paths and shows one button. Also serves the visit that comes straight from Install. |
-| `POST /approve` | The button. Posts `success` for that one commit. Refused from another site, after ten minutes, or once a newer commit is pushed. |
+| `GET /yes?t=…` | The link on a held check. Goes straight to the GitHub sign-in. Shows nothing about the change, and opening it approves nothing. |
+| `GET /callback` | Back from the sign-in. Asks GitHub, as the app, what access that person has. With write or admin it sends the browser on to `/review`, because GitHub's code works once and a reload here would fail. Also serves the visit that comes straight from Install. |
+| `GET /review?g=…` | The page with the button. Lists the held paths. `g` is sealed after the sign-in and runs out after ten minutes, and until then a reload opens the page again. Opening it approves nothing. |
+| `POST /approve` | The button. Posts `success` for that one commit. Its page then goes back to the pull request by itself. Refused from another site, after ten minutes, or once a newer commit is pushed. |
 | `GET /`, `GET /style.css` | A front page and the stylesheet. |
 
 ## The rules
