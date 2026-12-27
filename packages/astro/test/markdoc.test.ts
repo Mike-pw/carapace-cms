@@ -192,6 +192,8 @@ describe('the url type', () => {
     expect(urls).toEqual([
       ['card', 'href'],
       ['media', 'src'],
+      ['media', 'poster'],
+      ['media', 'captions'],
       ['button', 'href'],
     ]);
 
@@ -238,8 +240,9 @@ describe('the preset', () => {
       });
       expect(existsSync(path.join(components, componentFile(name))), name).toBe(true);
     }
-    // One file here is not a block: the analytics loader, which the page route adds and content can't name.
-    const notBlocks = ['Analytics.astro'];
+    // Three files here are not blocks: the analytics loader, which the page route adds and content can't name,
+    // the one drawer of pictures every block uses, and the Markdown image that goes through it.
+    const notBlocks = ['Analytics.astro', 'MarkdownImage.astro', 'Pic.astro'];
     expect(readdirSync(components).sort()).toEqual([...withComponent.map(componentFile), ...notBlocks].sort());
   });
 

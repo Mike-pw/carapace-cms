@@ -3,7 +3,7 @@
 import Pic from './Pic.astro';
 
 // `src` is the file as Astro read it when it is beside the page, or the address as written.
-const { src, alt = '' } = Astro.props;
+const { src, alt = '', first } = Astro.props;
 const image = typeof src === 'object' ? src : undefined;
 ---
-<Pic class="media media-image" image={image} src={image ? undefined : src} alt={alt} />
+<Pic class="media media-image" first={first} image={image} src={image ? undefined : src} alt={alt} />

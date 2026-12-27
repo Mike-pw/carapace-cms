@@ -27,6 +27,7 @@ const french: Record<Word, string> = {
   Sun: 'dim',
   send: 'Envoyer',
   leaveEmpty: 'Laissez ce champ vide',
+  captions: 'Sous-titres',
   note: 'Remarque',
   tip: 'Astuce',
   warning: 'Attention',

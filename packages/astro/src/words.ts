@@ -32,6 +32,8 @@ export const defaultWords = {
   send: 'Send',
   /** The label of the field a person never sees, which catches programs that fill in everything. */
   leaveEmpty: 'Leave this empty',
+  /** The name of a video's captions, in the player's menu. */
+  captions: 'Captions',
   /** The three callouts, as the Markdown copy of a page names them. */
   note: 'Note',
   tip: 'Tip',

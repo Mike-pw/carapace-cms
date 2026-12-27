@@ -127,13 +127,13 @@ describe('the basic fixture', () => {
     ],
     [
       'figure and media',
-      '<figure><img class="media media-image" src="/workshop.jpg" alt="Two people repairing a bicycle" loading="eager" decoding="async" fetchpriority="high">' +
+      '<figure><img class="media media-image" src="/workshop.svg" alt="Two people repairing a bicycle" loading="eager" decoding="async" fetchpriority="high">' +
         '<figcaption>Our workshop in 2026.</figcaption></figure>',
     ],
-    ['media, decorative', '<img class="media media-image" src="/divider.png" alt loading="lazy" decoding="async">'],
+    ['media, decorative', '<img class="media media-image" src="/divider.svg" alt loading="lazy" decoding="async">'],
     [
       'media, video',
-      '<video class="media media-video" src="/tour.mp4" controls aria-label="A tour of the workshop"></video>',
+      '<video class="media media-video" src="/tour.mp4" controls aria-label="A tour of the workshop" preload="metadata"></video>',
     ],
     ['media, audio', '<audio class="media media-audio" src="/bell.mp3" controls aria-label="The shop bell"></audio>'],
     [

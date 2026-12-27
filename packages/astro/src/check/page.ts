@@ -2,6 +2,8 @@ import Markdoc, { type Config, type Node, type ValidationError } from '@markdoc/
 import { z } from 'astro/zod';
 import { parse as parseYaml, YAMLParseError } from 'yaml';
 import { ownFolder } from '../block-page.js';
+import { columnWidth, wideWidths } from '../pictures.js';
+import { pictureFile } from './picture-file.js';
 import { closest, isNear } from '../closest.js';
 import { isEmbed, listed } from '../embeds.js';
 import { contentFolder } from '../folders.js';
@@ -27,10 +29,16 @@ export interface Problem {
 type Found = Omit<Problem, 'file'>;
 
 /** A file a page names, such as `./photo.jpg`: where that is from the site's root, and whether it is there. */
-export type FindFile = (src: string) => { path: string; exists: boolean };
+export type FindFile = (src: string) => { path: string; exists: boolean; /** Where the file is on disk, for a check that reads it. */ file?: string };
 
 /** True for a file next to the page. A site path (/logo.png) and an address (https://...) are not. */
 const isLocal = (src: string): boolean => !/^(?:[a-z][a-z0-9+.-]*:|\/)/i.test(src);
+
+/** Past these a picture file is more than any screen is drawn from: 5120 px across, or 4 MB. */
+const tooWide = 5120;
+const tooHeavy = 4_000_000;
+/** A PNG with no see-through part, past this size, is most likely a photo. */
+const heavyPng = 500_000;
 
 /** The files each type of media loads, as Astro's pipeline takes them. */
 const mediaFiles: Record<string, readonly string[]> = {
@@ -264,6 +272,34 @@ export function checkPage(
     error(1, `The folder ${contentFolder}${ownFolder}/ is Carapace's own. In dev it holds the page that shows every block.`, 'Move the page to a folder with another name.');
   }
 
+  const warn = (line: number, message: string, fix: string): void => {
+    found.push({ level: 'warn', line, message, fix });
+  };
+
+  /**
+   * A picture a page draws, as a file. None of these stops a build: each is a picture that will look
+   * worse than it could, or cost more than it should.
+   */
+  const picture = (line: number, src: string): void => {
+    if (!isSafeUrl(src)) return;
+    if (src.startsWith('/') && !src.startsWith('//') && !/\.svg$/i.test(src)) {
+      warn(line, `'${src}' is a picture in public/, so it is sent as it is: one size for every screen, and the page jumps as it loads.`, `Put the file next to the page and name it './${src.split('/').pop()}'. Then it is sent in the size and format each screen needs.`);
+      return;
+    }
+    const at = find && isLocal(src) ? find(src) : undefined;
+    const facts = at?.exists && at.file ? pictureFile(at.file) : undefined;
+    if (!facts) return;
+    const megabytes = `${(facts.bytes / 1_000_000).toFixed(1)} MB`;
+    if (facts.width > tooWide || facts.bytes > tooHeavy) {
+      warn(line, `'${src}' is ${facts.width} px wide and ${megabytes}. No screen is drawn more than ${wideWidths.at(-1)} px across, so the rest only slows each build and each copy of the repo.`, `Save it ${wideWidths.at(-1)} px wide and name that file.`);
+    } else if (facts.format === 'png' && facts.opaque && facts.bytes > heavyPng) {
+      warn(line, `'${src}' is a PNG of ${megabytes} with no see-through part, which is what a photo saved as a PNG looks like.`, 'Save a photo as a JPEG. A PNG is for a drawing, a screenshot or a picture with a see-through part.');
+    }
+    if (facts.format !== 'gif' && facts.format !== 'png' && facts.width < columnWidth) {
+      warn(line, `'${src}' is ${facts.width} px wide. A picture in a column of text is drawn ${columnWidth} px wide, and from ${columnWidth * 2} px of file on a sharp screen, so this one is drawn smaller and looks soft there.`, `Use a file at least ${columnWidth * 2} px wide if there is one. A small logo is fine as it is.`);
+    }
+  };
+
   /** A file next to the page that isn't there. The build would stop at the first one. */
   const missing = (line: number, what: string, src: string): boolean => {
     if (!find || !isLocal(src)) return false;
@@ -449,7 +485,9 @@ export function checkPage(
       if (tag === 'media' && type !== 'embed' && typeof src === 'string' && isSafeUrl(src) && isLocal(src)) {
         const kind = typeof type === 'string' && mediaFiles[type] ? type : 'image';
         const actual = typeOfFile(src);
-        if (!missing(lineOf(node), `'media'`, src) && find && actual !== kind) {
+        const there = !missing(lineOf(node), `'media'`, src);
+        if (there && kind === 'image' && actual === 'image') picture(lineOf(node), src);
+        if (there && find && actual !== kind) {
           error(
             lineOf(node),
             `'media' with type="${kind}" loads a ${list(mediaFiles[kind] ?? []).replace(/, ([^,]+)$/, ' or $1')} file. Got '${src}'.`,
@@ -457,6 +495,19 @@ export function checkPage(
           );
         }
       }
+      // What a video shows before it plays, and its captions: for a video only, and files that are there.
+      for (const [name, files, what] of [['poster', mediaFiles.image ?? [], 'an image'], ['captions', ['vtt'], 'a .vtt'] ] as const) {
+        const value = tag === 'media' ? node.attributes[name] : undefined;
+        if (typeof value !== 'string') continue;
+        if (type !== 'video') {
+          error(lineOf(node), `'media' has ${name}, and only a video takes one.`, `Take ${name} out, or set type="video".`);
+        } else if (isSafeUrl(value) && isLocal(value) && !missing(lineOf(node), `'media'`, value) && find && !(files as readonly string[]).includes(/\.([a-z0-9]+)$/i.exec(value)?.[1]?.toLowerCase() ?? '')) {
+          error(lineOf(node), `'media' takes ${what} file as its ${name}. Got '${value}'.`, `Name ${what} file next to the page.`);
+        } else if (!isLocal(value)) {
+          error(lineOf(node), `'media' takes a file next to the page as its ${name}. Got '${value}'.`, `Put the file next to the page and name it, such as ${name}="./${name === 'poster' ? 'poster.jpg' : 'captions.vtt'}".`);
+        }
+      }
+      if (tag === 'media' && (type === undefined || type === 'image') && typeof src === 'string' && src.startsWith('/')) picture(lineOf(node), src);
       // A form the site's config doesn't have.
       const { name } = node.attributes;
       if (tag === 'form' && typeof name === 'string' && !Object.hasOwn(settings.forms, name)) {
@@ -471,7 +522,7 @@ export function checkPage(
         );
       }
       if (node.type === 'image' && typeof node.attributes.src === 'string') {
-        missing(lineWith(node, '!['), 'The image', node.attributes.src);
+        if (!missing(lineWith(node, '!['), 'The image', node.attributes.src)) picture(lineWith(node, '!['), node.attributes.src);
       }
       if (node.type === 'image' && !isText(node.attributes.alt)) {
         error(
