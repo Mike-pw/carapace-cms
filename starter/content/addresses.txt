@@ -1,0 +1,3 @@
+# Every address this site has had, one a line. carapace check adds to it.
+# A line is never taken out. When a page moves or goes, say so in content/redirects.json.
+/

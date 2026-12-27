@@ -118,8 +118,16 @@ const check = () => {
   }
 };
 // The check builds the site too, with the site's own Astro, and checks the built page.
+// A site's first run also starts its list of addresses, and says so.
+const passes = 'No problems in 1 page.\n\nNo problems in 1 built page.\n';
+const started = "\nStarted content/addresses.txt with the site's 1 address. Commit it: from now on the check fails when one of them stops answering.\n";
+const first = check();
+if (first.code !== 0 || first.output !== passes + started) {
+  throw new Error(`carapace check should pass the fresh site and start its address list. Exit ${first.code}:\n${first.output}`);
+}
+if (!readFileSync(path.join(site, 'content/addresses.txt'), 'utf8').endsWith('\n/\n')) throw new Error('carapace check should write the home page into content/addresses.txt.');
 const clean = check();
-if (clean.code !== 0 || clean.output !== 'No problems in 1 page.\n\nNo problems in 1 built page.\n') {
+if (clean.code !== 0 || clean.output !== passes) {
   throw new Error(`carapace check should pass the fresh site. Exit ${clean.code}:\n${clean.output}`);
 }
 if (existsSync(path.join(site, 'dist'))) throw new Error('carapace check should build into a temporary folder, not dist/.');

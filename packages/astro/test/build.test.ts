@@ -107,14 +107,14 @@ describe('the basic fixture', () => {
     [
       'grid and card',
       '<div class="grid grid-2">' +
-        '<a class="card card-accent card-span-1" href="/pricing/"><p><strong>Starter.</strong> For one site.</p></a>' +
+        '<a class="card card-accent card-span-1" href="/guides/"><p><strong>Starter.</strong> For one site.</p></a>' +
         '<div class="card card-plain card-span-2"><p><strong>Team.</strong> For a few people.</p></div>' +
         '</div>',
     ],
     [
       'stack',
-      '<div class="stack stack-row stack-gap-lg"><p><a href="/pricing/">See the plans</a></p>' +
-        '<p><a href="/contact/">Talk to us</a></p></div>',
+      '<div class="stack stack-row stack-gap-lg"><p><a href="/guides/">See the plans</a></p>' +
+        '<p><a href="/about/">Talk to us</a></p></div>',
     ],
     ['callout', '<aside class="callout callout-warning"><p>We are closed on public holidays.</p></aside>'],
     ['callout, default type', '<aside class="callout callout-note"><p>Ring the bell.</p></aside>'],
