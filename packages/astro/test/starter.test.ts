@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { expect, test } from 'vitest';
 
@@ -18,4 +18,27 @@ test("the starter's AGENTS.md is 60 lines or fewer", () => {
 test('the starter is not in the pnpm workspace, and has npm\'s lock file', () => {
   expect(readFileSync(`${repo}pnpm-workspace.yaml`, 'utf8')).not.toContain('starter');
   expect(JSON.parse(readFileSync(`${repo}starter/package-lock.json`, 'utf8')).name).toBe('my-site');
+});
+
+// What an agent has to read stays small. A token is counted as four characters.
+const tokens = (file: string): number => Math.ceil(readFileSync(`${repo}${file}`, 'utf8').length / 4);
+const guides = 'packages/astro/agents';
+
+test("the starter's AGENTS.md is 2,000 tokens or fewer", () => {
+  expect(tokens('starter/AGENTS.md')).toBeLessThanOrEqual(2000);
+});
+
+test('a page change reads 5,000 tokens or fewer: AGENTS.md, the guide to a change, the block list and the three longest blocks', () => {
+  const blocks = readdirSync(`${repo}${guides}/blocks`)
+    .map((name) => tokens(`${guides}/blocks/${name}`))
+    .sort((a, b) => b - a);
+  const read = tokens('starter/AGENTS.md') + tokens(`${guides}/change-site.md`) + tokens(`${guides}/blocks.md`) + blocks.slice(0, 3).reduce((sum, each) => sum + each, 0);
+  expect(read).toBeLessThanOrEqual(5000);
+});
+
+test('the block list is one line for each block, and each block has a file of its own', () => {
+  const list = readFileSync(`${repo}${guides}/blocks.md`, 'utf8');
+  const named = [...list.matchAll(/\| `([a-z-]+)` \|$/gm)].map(([, name]) => `${name}.md`);
+  expect(named.sort()).toEqual(readdirSync(`${repo}${guides}/blocks`).sort());
+  expect(list).not.toContain('```');
 });

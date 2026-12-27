@@ -22,7 +22,7 @@ Read the pages involved first. If the request is clear, do it. If it is not, ask
 
 ## 3. Make the change
 
-Follow "What is where, and whose it is" and "Writing pages" in `AGENTS.md`. `blocks.md`, beside this file, lists the blocks a page can use. Keep the change as small as the request. If it needs anything outside `content/`, say so in one sentence before you do it.
+Follow "What is where, and whose it is" and "Writing pages" in `AGENTS.md`. `blocks.md`, beside this file, lists the blocks a page can use, and names the file to read for each one you use. Keep the change as small as the request. If it needs anything outside `content/`, say so in one sentence before you do it.
 
 **Moving, renaming or removing a page.** People have the old address saved, and search engines have it listed. So after the change, add one line to `content/redirects.json`:
 

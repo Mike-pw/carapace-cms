@@ -527,6 +527,8 @@ A site's own block is held to the same six as warnings, never as failures (Mike:
 
 **What an agent has to read stays small.** `AGENTS.md` at or under 2,000 tokens, and a page change at or under 5,000 in all, each held by a test. The block list has two levels: one line for each block first, then the whole entry of the ones a page uses.
 
+As built (step C4, 2026-12-27): the two levels are files. `agents/blocks.md` is one table, what a page wants to show and which block. `agents/blocks/<name>.md` is the whole entry of one block. One file with the entries after the table would be read whole, so the entries are files of their own. Both are written from the registry by `scripts/starter-blocks.mjs`, and a test fails when one is stale, missing or left over.
+
 ## Recommended preset
 
 `@carapace-cms/recommended` is on in the starter and can be turned off plugin by plugin.
@@ -938,7 +940,7 @@ What the build writes:
 Every message at every stage has the file, the line and a fix, and the nearest valid name where there is one.
 
 - **`AGENTS.md`**, as above.
-- **`docs/blocks.md`:** every tag, attribute, allowed value and example, from the registry, the site’s own blocks and behaviours included. From step 13 of the plan the starter ships it, written by a script, and CI fails when it is stale.
+- **`docs/blocks.md`** (since step C4, `agents/blocks.md` and one file for each block in `agents/blocks/`, in the package)**:** every tag, attribute, allowed value and example, from the registry, the site’s own blocks and behaviours included. From step 13 of the plan the starter ships it, written by a script, and CI fails when it is stale.
 - **The guides**, one folder each with a SKILL.md and a small script where one helps:
 
 **Browser tools for agents (dev time).** The starter ships MCP config for each agent (`.mcp.json` for Claude Code, `.vscode/mcp.json`, `.cursor/mcp.json`) with **Chrome DevTools MCP** for everything in the browser: opening pages, console, network, performance traces, and clicking through flows. It runs locally through `npx`: no hosting, no auth, no tokens. A `verify-in-browser` skill has the agent start `carapace dev`, open each page it changed, read the console and network, run a performance trace, click through anything interactive, and fix what it finds before it finishes. Playwright isn’t an MCP server here: it powers `carapace inspect --browsers all` for the Firefox and WebKit checks Chrome can’t do, and `inspect` is also the fallback for agents without MCP and the repeatable evidence for the PR.

@@ -1,15 +1,18 @@
 // Writes the block list from the block registry, into the package's guides,
 // so the list an agent reads can't drift from what the build accepts. Run it after the registry changes:
 //   node scripts/starter-blocks.mjs
-// `--check` writes nothing and exits 1 when the file is stale. A test runs it that way.
+// `--check` writes nothing and exits 1 when a file is stale, missing or left over. A test runs it that way.
+//
+// Two levels, so an agent reads little: `blocks.md` holds one line for each block, and
+// `blocks/<name>.md` holds the whole entry of one. An agent reads the list, then only the blocks a page uses.
 //
 // Node 24 reads the registry's TypeScript directly.
-import { readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { registry } from '../packages/astro/src/registry/index.ts';
 
-const files = ['packages/astro/agents/blocks.md'];
-const at = (name) => fileURLToPath(new URL(`../${name}`, import.meta.url));
+const folder = 'packages/astro/agents';
+const at = (name) => fileURLToPath(new URL(`../${folder}/${name}`, import.meta.url));
 
 const show = (value) => (typeof value === 'string' ? `"${value}"` : String(value));
 
@@ -25,9 +28,10 @@ const attributeLines = (attributes) => {
   });
 };
 
-const blocks = Object.entries(registry).map(([name, block]) =>
-  [
-    `## ${name}`,
+/** The whole entry of one block: what an agent reads once it has picked the block. */
+const entry = (name, block) =>
+  `${[
+    `# ${name}`,
     '',
     `${block.description} ${block.useWhen}`,
     '',
@@ -38,38 +42,44 @@ const blocks = Object.entries(registry).map(([name, block]) =>
     '```markdoc',
     block.example.trimEnd(),
     '```',
-  ].join('\n'),
-);
+  ].join('\n')}\n`;
 
-/** The whole file. Exported so the test can compare without running a process. */
-export const page = `# Blocks
+const cell = (text) => text.replaceAll('|', '\\|');
+const names = Object.keys(registry);
 
-Pages are Markdown plus these ${Object.keys(registry).length} blocks: ${Object.keys(registry).join(', ')}. Nothing else is accepted. An unknown tag, attribute or value fails \`npm run check\` with the file, the line and what to change.
+/** The list: one line for each block, and where its entry is. */
+const list = `# Blocks
+
+Pages are Markdown plus these ${names.length} blocks. Nothing else is accepted. An unknown tag, attribute or value fails \`npm run check\` with the file, the line and what to change.
+
+Find what the page wants to show in the table. Then read the file of each block it uses, in \`blocks/\` beside this file: \`blocks/card.md\` holds card's attributes and an example. Read only those.
+
+| When | Block |
+| --- | --- |
+${names.map((name) => `| ${cell(registry[name].useWhen)} | \`${name}\` |`).join('\n')}
 
 Put a block tag on its own line, with a blank line before and after its content. \`icon\` is the one exception, because it sits inside a line of text.
 
-This file is written from Carapace's block registry by \`scripts/starter-blocks.mjs\` in the Carapace repo. Don't edit it. It holds the blocks of the version in \`.carapace-version\`.
-
-${blocks.join('\n\n')}
+These files are written from Carapace's block registry by \`scripts/starter-blocks.mjs\` in the Carapace repo. Don't edit them. They hold the blocks of the version in \`.carapace-version\`.
 `;
 
+/** Every file, by its name in the guides' folder. Exported so a test can read them without running a process. */
+export const pages = { 'blocks.md': list, ...Object.fromEntries(names.map((name) => [`blocks/${name}.md`, entry(name, registry[name])])) };
+
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  const written = existsSync(at('blocks')) ? readdirSync(at('blocks')).map((name) => `blocks/${name}`) : [];
+  const leftOver = written.filter((name) => !Object.hasOwn(pages, name));
   if (process.argv.includes('--check')) {
-    const stale = files.filter((name) => {
-      try {
-        return readFileSync(at(name), 'utf8') !== page;
-      } catch {
-        // No file yet counts as stale.
-        return true;
-      }
-    });
-    if (stale.length > 0) {
-      console.error(`${stale.join(' and ')} ${stale.length === 1 ? 'is' : 'are'} stale. Run: node scripts/starter-blocks.mjs`);
+    const stale = Object.keys(pages).filter((name) => !existsSync(at(name)) || readFileSync(at(name), 'utf8') !== pages[name]);
+    if (stale.length + leftOver.length > 0) {
+      console.error(`The block list is stale: ${[...stale, ...leftOver].map((name) => `${folder}/${name}`).join(', ')}. Run: node scripts/starter-blocks.mjs`);
       process.exit(1);
     }
-    console.log(`${files.join(' and ')} ${files.length === 1 ? 'is' : 'are'} up to date.`);
+    console.log(`The block list is up to date: ${folder}/blocks.md and ${names.length} files in ${folder}/blocks/.`);
   } else {
-    for (const name of files) writeFileSync(at(name), page);
-    console.log(`Wrote ${files.join(' and ')}`);
+    mkdirSync(at('blocks'), { recursive: true });
+    for (const name of leftOver) rmSync(at(name));
+    for (const [name, text] of Object.entries(pages)) writeFileSync(at(name), text);
+    console.log(`Wrote ${folder}/blocks.md and ${names.length} files in ${folder}/blocks/.`);
   }
 }

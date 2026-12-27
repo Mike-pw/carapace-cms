@@ -3,7 +3,8 @@ import path from 'node:path';
 import { describe, expect, test } from 'vitest';
 
 const folder = path.join(import.meta.dirname, '../agents');
-const guides = readdirSync(folder).sort();
+// The guides, and never the folder that holds one file for each block.
+const guides = readdirSync(folder).filter((name) => name.endsWith('.md')).sort();
 const read = (name: string): string => readFileSync(path.join(folder, name), 'utf8');
 
 describe('the guides agents read, in the package', () => {
