@@ -34,6 +34,20 @@ export interface Business {
   hours?: readonly Hours[];
   /** The business's pages on other sites, each an https address. */
   profiles?: readonly string[];
+  /** The business on a map, as an https address of the owner's choosing. Left out, the link is a search for the address. */
+  map?: string;
+}
+
+/** The business's details as the `business` block draws them, in the site's words: the same on the page and in its Markdown copy. */
+export interface DrawnBusiness {
+  /** The address as lines: the street, then the town with its region and postcode, then the country. */
+  address: readonly string[];
+  phone?: { label: string; href: string };
+  email?: { label: string; href: string };
+  /** One line for each entry of the hours: "Mon to Fri, 09:00 to 17:00". */
+  hours: readonly string[];
+  /** Where the link to a map goes. None when there is no address and no `map`. */
+  map?: string;
 }
 
 export interface SiteDetails {
@@ -94,10 +108,10 @@ const addressParts = ['street', 'city', 'region', 'postcode', 'country'] as cons
 function businessOf(raw: unknown): Business {
   const where = '"business"';
   if (!isObject(raw)) throw wrong(`${where} must hold the business's details, such as "business": { "phone": "+1 555 0100" }.`);
-  const known = ['type', 'phone', 'email', 'address', 'hours', 'profiles'];
+  const known = ['type', 'phone', 'email', 'address', 'hours', 'profiles', 'map'];
   const extra = Object.keys(raw).find((each) => !known.includes(each));
   if (extra !== undefined) throw wrong(`${where} has "${extra}", which isn't one of its details. They are: ${known.join(', ')}.`);
-  const { type, phone, email, address, hours, profiles } = raw;
+  const { type, phone, email, address, hours, profiles, map } = raw;
   const out: { -readonly [K in keyof Business]: Business[K] } = {};
 
   if (type !== undefined) {
@@ -142,7 +156,46 @@ function businessOf(raw: unknown): Business {
     }
     out.profiles = profiles as string[];
   }
+  if (map !== undefined) {
+    if (typeof map !== 'string' || !/^https:\/\/[^/\s]+\.[^/\s]+(\/\S*)?$/.test(map)) {
+      throw wrong(`"map" in ${where} must be an https address, such as the link a map gives when you share the business.`);
+    }
+    out.map = map;
+  }
   return out;
+}
+
+/** The address as lines: the street, then the town with its region and postcode, then the country. */
+export function addressLines(address: Business['address']): string[] {
+  if (!address) return [];
+  return [address.street, [address.city, address.region, address.postcode].filter(Boolean).join(' '), address.country].filter((line): line is string => Boolean(line));
+}
+
+/**
+ * Where the link to a map goes: the address the owner set, or a search for
+ * the business's address. A link, so nothing of a map is loaded and nothing
+ * is set in a visitor's browser until they follow it.
+ */
+export function mapLink(business: Business): string | undefined {
+  if (business.map) return business.map;
+  const lines = addressLines(business.address);
+  return lines.length > 0 ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(lines.join(', '))}` : undefined;
+}
+
+/** The business's details as the `business` block draws them. Undefined when the site has none to draw. */
+export function drawnBusiness(business: Business | undefined, words: Readonly<Record<Day | 'to', string>> = defaultWords): DrawnBusiness | undefined {
+  if (!business) return undefined;
+  const address = addressLines(business.address);
+  const hours = (business.hours ?? []).map((entry) => `${daysSaid(entry.days, words)}, ${entry.opens} ${words.to} ${entry.closes}`);
+  if (address.length === 0 && !business.phone && !business.email && hours.length === 0) return undefined;
+  const map = mapLink(business);
+  return {
+    address,
+    ...(business.phone ? { phone: { label: business.phone, href: dial(business.phone) } } : {}),
+    ...(business.email ? { email: { label: business.email, href: `mailto:${business.email}` } } : {}),
+    hours,
+    ...(map ? { map } : {}),
+  };
 }
 
 /** A phone number as a link dials it: the plus and the digits. */

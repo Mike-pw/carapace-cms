@@ -40,19 +40,23 @@ export default function carapaceMarkdoc(): ResolvedAstroMarkdocConfig {
           // tell: Astro draws the parts of a page side by side (measured 2026-12-27).
           let seen = false;
           const first = (): { first: true } | undefined => (seen ? undefined : ((seen = true), { first: true }));
-          const media = config.tags?.media;
-          const tags = media?.render
-            ? {
-                ...config.tags,
-                media: {
-                  ...media,
-                  transform: (each: Node, inner: Config) => {
-                    const attributes = each.transformAttributes(inner);
-                    return new Markdoc.Tag(media.render, { ...attributes, ...(attributes.type === 'image' ? first() : undefined) }, each.transformChildren(inner));
-                  },
-                } satisfies Schema,
-              }
-            : config.tags;
+          // The blocks that draw a picture of the page's own, and when each does.
+          const draws: Record<string, (attributes: Record<string, unknown>) => boolean> = {
+            media: ({ type }) => type === 'image',
+            hero: ({ image }) => image !== undefined,
+          };
+          const tags = { ...config.tags };
+          for (const [name, hasPicture] of Object.entries(draws)) {
+            const schema = config.tags?.[name];
+            if (!schema?.render) continue;
+            tags[name] = {
+              ...schema,
+              transform: (each: Node, inner: Config) => {
+                const attributes = each.transformAttributes(inner);
+                return new Markdoc.Tag(schema.render, { ...attributes, ...(hasPicture(attributes) ? first() : undefined) }, each.transformChildren(inner));
+              },
+            } satisfies Schema;
+          }
           const drawn: unknown = config.variables?.[imageVariable];
           // A Markdown image with no component handed over is drawn as the Markdoc integration draws it.
           const image: Schema | undefined = drawn

@@ -1,6 +1,6 @@
 # Blocks
 
-Pages are Markdown plus these 13 blocks. Nothing else is accepted. An unknown tag, attribute or value fails `npm run check` with the file, the line and what to change.
+Pages are Markdown plus these 17 blocks. Nothing else is accepted. An unknown tag, attribute or value fails `npm run check` with the file, the line and what to change.
 
 Find what the page wants to show in the table. Then read the file of each block it uses, in `blocks/` beside this file: `blocks/card.md` holds card's attributes and an example. Read only those.
 
@@ -18,6 +18,10 @@ Find what the page wants to show in the table. Then read the file of each block 
 | Something needs a caption or credit that stays attached to it. | `figure` |
 | Only some readers need the detail, such as an answer in a list of questions. | `details` |
 | Background or a side story the page still makes sense without. For a warning or tip, use callout. | `aside` |
+| A page, most often the home page, opens with what the site is for and the one thing to do next. Once a page, at its top, holding the page’s `# Heading`. | `hero` |
+| A visitor does things in order: how to book, how an order works, what happens next. Holds one numbered list. `carapace format` writes each number as `1.`, and the page counts them. | `steps` |
+| Two to four numbers make the case: years open, jobs done, a rating. Holds one list, each item a figure in bold and then its label. | `stats` |
+| A contact or visit page says where the business is and when it is open. The details are typed once, in `content/site.json`, so they can’t differ from the footer. | `business` |
 | Every item has the same fields, such as prices or opening hours. Not for layout: use grid for that. | `table` |
 
 Put a block tag on its own line, with a blank line before and after its content. `icon` is the one exception, because it sits inside a line of text.

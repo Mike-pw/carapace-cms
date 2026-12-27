@@ -3,15 +3,23 @@
 // of the site, in AVIF with WebP for a browser without it, its width and height so nothing
 // jumps, and the first one on a page loaded first. Every other one waits until it is near the screen.
 import { Image, Picture } from 'astro:assets';
-import { sizesFor, takesFormats, wideSizes } from '../dist/pictures.js';
+import { croppedHeight, sizesFor, takesFormats, wideSizes } from '../dist/pictures.js';
 
 // `image` is a file of the site, as Astro imports it. `src` is an address, for a picture from elsewhere.
-// `shown` is the widest the block draws it, in CSS pixels. `wide` is a picture as wide as the screen.
+// `shown` is the widest the block draws it, in CSS pixels, and `from` the screen width from which it is drawn that
+// wide (below it, the picture is as wide as the screen). `wide` is a picture as wide as the screen.
+// `ratio` is the shape a block crops it to ('4:3', '16:9', '1:1') and `focus` the part to keep in view. The build
+// does the cropping, so a visitor downloads only what is shown, and the width and height it says are the shape drawn.
 // No `layout` is given to Astro: it would add its own attributes and styles, and the package's stylesheet already keeps a picture inside its column.
 // `first` is true for the first picture of a page, which the page's Markdoc says (see markdoc/index.ts).
-const { image, src, alt, class: classes, shown, wide = false, first = false } = Astro.props;
-const several = image && takesFormats(image.format) ? (wide ? wideSizes(image.width) : sizesFor(image.width, shown)) : undefined;
+const { image, src, alt, class: classes, shown, from, wide = false, first = false, ratio, focus = 'center' } = Astro.props;
+const several = image && takesFormats(image.format) ? (wide ? wideSizes(image.width) : sizesFor(image.width, shown, from)) : undefined;
+// A file too short for the shape at the width it is drawn is drawn narrower, so it is never made bigger.
+const cropped = image && several && ratio ? Math.min(several.width, Math.floor(image.height * (several.width / croppedHeight(several.width, ratio)))) : undefined;
+const crop = cropped && ratio ? { width: cropped, height: croppedHeight(cropped, ratio), fit: 'cover', position: focus } : undefined;
+// A picture that isn't cropped by the build (a drawing, an animation, one from another address) is cropped by the stylesheet.
+const shape = ratio ? ` pic-${ratio.replace(':', 'x')} pic-${focus}` : '';
 ---
-{image && several && <Picture class={classes} src={image} alt={alt} formats={['avif']} fallbackFormat="webp" width={several.width} widths={several.widths} sizes={several.sizes} priority={first} />}
-{image && !several && <Image class={classes} src={image} alt={alt} priority={first} />}
-{!image && <img class={classes} src={src} alt={alt} loading={first ? 'eager' : 'lazy'} decoding="async" fetchpriority={first ? 'high' : undefined} />}
+{image && several && <Picture class={`${classes}${shape}`} src={image} alt={alt} formats={['avif']} fallbackFormat="webp" width={several.width} widths={several.widths} sizes={several.sizes} priority={first} {...crop} />}
+{image && !several && <Image class={`${classes}${shape}`} src={image} alt={alt} priority={first} />}
+{!image && <img class={`${classes}${shape}`} src={src} alt={alt} loading={first ? 'eager' : 'lazy'} decoding="async" fetchpriority={first ? 'high' : undefined} />}

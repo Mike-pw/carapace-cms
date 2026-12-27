@@ -28,6 +28,7 @@ const french: Record<Word, string> = {
   send: 'Envoyer',
   leaveEmpty: 'Laissez ce champ vide',
   captions: 'Sous-titres',
+  directions: 'Itinéraire',
   note: 'Remarque',
   tip: 'Astuce',
   warning: 'Attention',
@@ -99,13 +100,13 @@ describe('a site in French', () => {
         words: french,
         nav: [{ label: 'Atelier', href: '/' }],
         footer: 'Réparations et vélos en ville.',
-        business: { phone: '+33 1 23 45 67 89', hours: [{ days: ['Tue', 'Wed', 'Thu', 'Fri', 'Sat'], opens: '09:00', closes: '18:00' }] },
+        business: { phone: '+33 1 23 45 67 89', address: { street: '3 quai de la Loire', city: 'Nantes' }, hours: [{ days: ['Tue', 'Wed', 'Thu', 'Fri', 'Sat'], opens: '09:00', closes: '18:00' }] },
       }),
     );
     writeFileSync(path.join(root, settingsFile), JSON.stringify({ forms: { contact: { endpoint: 'https://forms.example/f', trap: 'site', fields: [{ name: 'email', label: 'Courriel', type: 'email', required: true }] } } }));
     writeFileSync(
       path.join(root, 'content/index.mdoc'),
-      '---\ntitle: Atelier\ndescription: Un atelier de réparation de vélos au bord du quai, ouvert du mardi au samedi.\n---\n\n# Atelier\n\nNous réparons tous les vélos.\n\n{% callout type="warning" %}\nNous sommes fermés les jours fériés.\n{% /callout %}\n\n{% form name="contact" %}\nÉcrivez-nous.\n{% /form %}\n',
+      '---\ntitle: Atelier\ndescription: Un atelier de réparation de vélos au bord du quai, ouvert du mardi au samedi.\n---\n\n# Atelier\n\nNous réparons tous les vélos.\n\n{% callout type="warning" %}\nNous sommes fermés les jours fériés.\n{% /callout %}\n\n{% form name="contact" %}\nÉcrivez-nous.\n{% /form %}\n\n{% business /%}\n',
     );
     try {
       await promisify(execFile)(process.execPath, [astro, 'build', '--root', root], { env });
@@ -122,7 +123,7 @@ describe('a site in French', () => {
 
   test('holds the site’s own words where Carapace writes one', () => {
     const html = built('index.html');
-    for (const said of ['>Aller au contenu</a>', 'aria-label="Vélos du Quai, accueil"', 'aria-label="Principal"', 'aria-label="Pied de page"', 'Créé avec <a', '<li>mar à sam, 09:00 à 18:00</li>', '<label>Laissez ce champ vide <input', '<button type="submit">Envoyer</button>']) {
+    for (const said of ['>Aller au contenu</a>', 'aria-label="Vélos du Quai, accueil"', 'aria-label="Principal"', 'aria-label="Pied de page"', 'Créé avec <a', '<li>mar à sam, 09:00 à 18:00</li>', '<label>Laissez ce champ vide <input', '<button type="submit">Envoyer</button>', '>Itinéraire</a>']) {
       expect(html).toContain(said);
     }
   });
@@ -139,5 +140,7 @@ describe('a site in French', () => {
     }
     expect(built('index.md')).toContain('**Attention**');
     expect(built('index.md')).toContain('*Son bouton dit “Envoyer”.*');
+    expect(built('index.md')).toContain('- mar à sam, 09:00 à 18:00');
+    expect(built('index.md')).toContain('[Itinéraire](https://www.google.com/maps/search/?api=1&query=3%20quai%20de%20la%20Loire%2C%20Nantes)');
   });
 });

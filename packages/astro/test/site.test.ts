@@ -62,7 +62,7 @@ describe('the business’s details', () => {
 
   test.each([
     ['Riverside Bikes', '"business" must hold the business\'s details'],
-    [{ fax: '1' }, '"business" has "fax", which isn\'t one of its details. They are: type, phone, email, address, hours, profiles.'],
+    [{ fax: '1' }, '"business" has "fax", which isn\'t one of its details. They are: type, phone, email, address, hours, profiles, map.'],
     [{ type: 'bike shop' }, '"type" in "business" is the kind of business as schema.org names it'],
     [{ phone: 'call us' }, '"phone" in "business" must be a phone number, such as "+1 555 0100".'],
     [{ phone: 5550100 }, '"phone" in "business" must be a phone number'],

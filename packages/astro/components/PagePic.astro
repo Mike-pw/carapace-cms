@@ -1,0 +1,28 @@
+---
+// A picture a block names by the address an author wrote: a file next to the page, which goes through
+// Astro's pipeline, or an address, which is drawn as it is. Every block that shows a picture draws it here.
+import Pic from './Pic.astro';
+
+// `block` is the block's name, for the message when the file isn't there. The rest is Pic's.
+const { src, block, ...rest } = Astro.props;
+
+const images = import.meta.glob<{ default: ImageMetadata }>(
+  '/content/**/*.{png,jpg,jpeg,webp,avif,gif,svg}',
+  { eager: true },
+);
+const local = !/^(?:[a-z][a-z0-9+.-]*:|\/)/i.test(src);
+let image: ImageMetadata | undefined;
+if (local) {
+  const page = Astro.locals.carapacePage;
+  if (!page) throw new Error(`${block} can only load '${src}' from a page in content/.`);
+  const file = new URL(src, `file:///${page}`).pathname;
+  image = images[file]?.default;
+  if (!image) {
+    throw new Error(
+      `${block} in ${page} names '${src}', but there is no image file at ${file.slice(1)}. ` +
+        'Put the file next to the page, or fix the name.',
+    );
+  }
+}
+---
+<Pic {...rest} image={image} src={image ? undefined : src} />

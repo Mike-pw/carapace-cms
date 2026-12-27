@@ -13,7 +13,7 @@ export const blockPictureAddress = `${ownFolder}/picture.svg`;
 /** Where the page's Markdoc is written, under Astro's own folder of generated files. */
 export const blockPageFile = '.astro/carapace/blocks.mdoc';
 
-const localPicture = /(src=")\.\/[^"]+\.(?:png|jpe?g|webp|avif|gif|svg)(")/g;
+const localPicture = /((?:src|image)=")\.\/[^"]+\.(?:png|jpe?g|webp|avif|gif|svg)(")/g;
 const formName = /(\{% form name=")([^"]+)(")/g;
 
 /**
@@ -29,6 +29,8 @@ export function blockPageSource(registry: Registry, forms: readonly string[]): s
         ? '*This site has no form yet. Add one under `forms` in `carapace.settings.json` and it shows here.*\n'
         : example
             .replace(localPicture, `$1${blockPictureAddress}$2`)
+            // The page has its heading, and each block is under its own, so an example's `# ` is drawn two levels down.
+            .replace(/^# /gm, '### ')
             .replace(formName, (whole, before: string, name: string, after: string) => (forms.includes(name) ? whole : `${before}${forms[0]}${after}`));
     return `## ${tag}\n\n${description}\n\n${drawn.trim()}\n`;
   });

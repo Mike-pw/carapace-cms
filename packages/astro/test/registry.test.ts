@@ -5,6 +5,8 @@ import { registry, type RegistryAttribute, type RegistryEntry } from '../src/reg
 const coreSet = [
   'section', 'grid', 'stack', 'card', 'media', 'callout', 'button', 'icon', 'form',
   'figure', 'details', 'aside', 'table',
+  // The first batch of the core's own blocks (step C7).
+  'hero', 'steps', 'stats', 'business',
 ];
 
 const entry = (name: string): RegistryEntry => {

@@ -856,6 +856,194 @@ aside:not(.callout) {
   }
 }
 
+/* A picture a block crops. The build cuts a photo to the shape, and these hold the shape for a file the build
+   leaves as it is: a drawing, an animation, a picture at another address. */
+.pic-4x3 {
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+}
+
+.pic-16x9 {
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+}
+
+.pic-1x1 {
+  aspect-ratio: 1;
+  object-fit: cover;
+}
+
+.pic-top {
+  object-position: top;
+}
+
+.pic-bottom {
+  object-position: bottom;
+}
+
+.pic-left {
+  object-position: left;
+}
+
+.pic-right {
+  object-position: right;
+}
+
+/* hero: the opening of a page, as wide as the header, whatever the width of the column it is written in */
+.hero {
+  --hero-width: min(100vw - 2.5rem, var(--wide));
+  width: var(--hero-width);
+  margin: 0 calc((100% - var(--hero-width)) / 2) 3rem;
+  display: grid;
+  gap: var(--gap-lg);
+  align-items: center;
+}
+
+.hero-words > :first-child {
+  margin-top: 0;
+}
+
+.hero-words > :last-child {
+  margin-bottom: 0;
+}
+
+.hero-words > :is(h1, h2, h3):first-child {
+  font-size: clamp(2.2rem, 1.4rem + 3.2vw, 3.5rem);
+  line-height: 1.08;
+}
+
+.hero-words > p {
+  font-size: 1.2rem;
+  color: var(--muted);
+  max-width: 34rem;
+}
+
+.hero picture {
+  display: block;
+}
+
+.hero-picture {
+  display: block;
+  width: 100%;
+  border-radius: var(--radius);
+}
+
+.hero-stacked {
+  text-align: center;
+}
+
+.hero-stacked .hero-words {
+  max-width: var(--measure);
+  margin-inline: auto;
+}
+
+.hero-stacked .hero-words > p {
+  margin-inline: auto;
+}
+
+.hero-stacked .stack-row {
+  justify-content: center;
+}
+
+@media (min-width: 52rem) {
+  .hero-split:not(.hero-plain) {
+    grid-template-columns: 1fr 1fr;
+    gap: 3rem;
+  }
+}
+
+/* steps: a numbered list, each number in a circle. An empty marker, and not none, so a screen reader still says it is a list. */
+.steps ol {
+  list-style-type: '';
+  counter-reset: step;
+  padding: 0;
+  margin: 0 0 1.5rem;
+  display: grid;
+  gap: 1.25rem;
+}
+
+.steps li {
+  counter-increment: step;
+  position: relative;
+  padding: 0.2rem 0 0 3.25rem;
+  min-height: 2.25rem;
+  margin: 0;
+}
+
+.steps li::before {
+  content: counter(step);
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 650;
+  line-height: 1;
+}
+
+.steps li strong {
+  color: var(--ink);
+}
+
+/* stats: a few figures in a row, each a large number over its label */
+.stats ul {
+  list-style-type: '';
+  padding: 0;
+  margin: 0 0 1.5rem;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+  gap: var(--gap-lg) var(--gap-md);
+}
+
+.stats li {
+  margin: 0;
+  color: var(--muted);
+  line-height: 1.4;
+}
+
+.stats li > strong:first-child {
+  display: block;
+  margin-bottom: 0.2rem;
+  font-family: var(--font-heading);
+  font-size: clamp(2rem, 1.5rem + 2vw, 2.75rem);
+  line-height: 1.1;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+/* business: where it is, how to reach it and when it is open */
+.business {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  gap: var(--gap-md) var(--gap-lg);
+  margin: 0 0 1.5rem;
+  padding: 1.25rem 1.5rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+.business :is(address, p, ul) {
+  margin: 0;
+}
+
+.business address {
+  font-style: normal;
+}
+
+.business-hours {
+  list-style-type: '';
+  padding: 0;
+}
+
+.business-hours li {
+  margin: 0;
+}
+
 /* table */
 table {
   width: 100%;

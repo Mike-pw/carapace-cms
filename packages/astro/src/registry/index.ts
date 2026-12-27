@@ -24,7 +24,7 @@ const quote = (markdown: string): string => markdown.replace(/^/gm, '> ').replac
 
 const calloutLabels: Record<string, string> = { note: 'Note', tip: 'Tip', warning: 'Warning' };
 
-/** The core set: 9 blocks and the 4 semantic tags. It is the whole grammar: a tag that isn't here fails. Everything else is an add-on. */
+/** The core set. It is the whole grammar: a tag that isn't here fails. Everything else is a site's own block or an add-on. */
 export const registry: Registry = {
   section: {
     description: 'A full-width band of the page.',
@@ -344,6 +344,113 @@ The shop opened in 1987 in a converted stable.
 {% /aside %}
 `,
     markdown: (_, children) => blocks(children),
+    behaviour: null,
+  },
+
+  hero: {
+    description: 'The opening of a page: its heading, a line or two, a button, and a picture beside or under them.',
+    useWhen: 'A page, most often the home page, opens with what the site is for and the one thing to do next. Once a page, at its top, holding the page’s `# Heading`.',
+    attributes: {
+      image: {
+        type: 'url',
+        description: 'The picture: a file next to the page. It is cropped to a fixed shape, so nothing jumps as it loads.',
+        required: false,
+      },
+      alt: {
+        type: 'string',
+        description: 'What the picture shows, for people who cannot see it. Needed with image, unless decorative is true.',
+        required: false,
+      },
+      decorative: {
+        type: 'boolean',
+        description: 'True for a picture that adds nothing to the meaning. Then leave alt out.',
+        required: false,
+        default: false,
+      },
+      layout: {
+        type: 'string',
+        description: '`split` puts the picture beside the words. `stacked` centres the words and puts a wide picture under them.',
+        required: false,
+        values: ['split', 'stacked'],
+        default: 'split',
+      },
+      focus: {
+        type: 'string',
+        description: 'The part of the picture to keep in view when it is cropped.',
+        required: false,
+        values: ['center', 'top', 'bottom', 'left', 'right'],
+        default: 'center',
+      },
+    },
+    children: 'flow',
+    example: `{% hero image="./workshop.jpg" alt="Two people repairing a bicycle" %}
+# Bikes fixed while you wait
+
+Repairs, parts and honest advice since 1987.
+
+{% button href="/contact/" label="Book a repair" /%}
+{% /hero %}
+`,
+    markdown: ({ image, alt, decorative }, children) =>
+      blocks([...children, image !== undefined && decorative !== true ? `!${link(alt, image)}` : '']),
+    behaviour: null,
+  },
+
+  steps: {
+    description: 'A numbered list drawn as steps, each with its number in a circle.',
+    useWhen: 'A visitor does things in order: how to book, how an order works, what happens next. Holds one numbered list. `carapace format` writes each number as `1.`, and the page counts them.',
+    attributes: {},
+    children: 'flow',
+    example: `{% steps %}
+1. **Book a time.** Online or by phone.
+1. **Bring your bike in.** We look it over while you wait.
+1. **Ride home.** Most repairs take under an hour.
+{% /steps %}
+`,
+    markdown: (_, children) => blocks(children),
+    behaviour: null,
+  },
+
+  stats: {
+    description: 'A few figures in a row, each a large number over a short label.',
+    useWhen: 'Two to four numbers make the case: years open, jobs done, a rating. Holds one list, each item a figure in bold and then its label.',
+    attributes: {},
+    children: 'flow',
+    example: `{% stats %}
+- **1,200** bikes repaired a year
+- **38** years on Mill Lane
+- **4.9** out of 5 from our customers
+{% /stats %}
+`,
+    markdown: (_, children) => blocks(children),
+    behaviour: null,
+  },
+
+  business: {
+    description: 'The business’s address, phone, email and opening hours, from `content/site.json`, with a link to a map.',
+    useWhen: 'A contact or visit page says where the business is and when it is open. The details are typed once, in `content/site.json`, so they can’t differ from the footer.',
+    attributes: {
+      map: {
+        type: 'boolean',
+        description: 'False leaves out the link to a map.',
+        required: false,
+        default: true,
+      },
+    },
+    children: 'none',
+    example: `{% business /%}
+`,
+    markdown: ({ map }, _children, site) => {
+      const drawn = site?.business;
+      if (!drawn) return '';
+      const directions = site?.words?.directions ?? 'Get directions';
+      return blocks([
+        drawn.address.map(text).join(', '),
+        [drawn.phone ? link(drawn.phone.label, drawn.phone.href) : '', drawn.email ? link(drawn.email.label, drawn.email.href) : ''].filter(Boolean).join(', '),
+        drawn.hours.map((line) => `- ${text(line)}`).join('\n'),
+        map !== false && drawn.map ? link(directions, drawn.map) : '',
+      ]);
+    },
     behaviour: null,
   },
 

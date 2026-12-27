@@ -7,7 +7,7 @@
 // can wrap this one and fill its named slots: `head`, `brand`, `header-end`, `main` and `footer`.
 import { getCollection } from 'astro:content';
 import site from 'virtual:carapace/site';
-import { creditLink, daysSaid, dial, isCurrent, profileName, siteDetails } from '../dist/site.js';
+import { addressLines as lines, creditLink, daysSaid, dial, isCurrent, profileName, siteDetails } from '../dist/site.js';
 import { crumbs, dataBlock, structuredData } from '../dist/structured.js';
 import { siteWords } from '../dist/words.js';
 
@@ -17,10 +17,7 @@ const { name, nav, footer, credit, action, business } = siteDetails(site);
 // The page's language, and the words Carapace writes by itself, in it.
 const { lang, words } = siteWords(site);
 // The address as lines: the street, then the town with its region and postcode, then the country.
-const address = business?.address;
-const addressLines = address
-  ? [address.street, [address.city, address.region, address.postcode].filter(Boolean).join(' '), address.country].filter(Boolean)
-  : [];
+const addressLines = lines(business?.address);
 const path = Astro.url.pathname;
 const home = page.id === 'index';
 // A class for the part of the site the page is in: page-home, page-about, page-docs.

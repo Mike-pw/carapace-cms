@@ -33,13 +33,42 @@ export interface Sizes {
  * The sizes of a picture a block draws up to `shown` CSS pixels wide, from a
  * file `fileWidth` pixels wide. A file is never made bigger than it is: its
  * own width is the largest size when it has less than twice `shown`.
+ * `from` is the screen width, in CSS pixels, from which the block draws it at
+ * `shown`: below that the picture is as wide as the screen. Left out, it is
+ * `shown` itself, which is right for a picture in the column of text.
  */
-export function sizesFor(fileWidth: number, shown: number = columnWidth): Sizes {
+export function sizesFor(fileWidth: number, shown: number = columnWidth, from?: number): Sizes {
   const width = Math.min(fileWidth, shown);
-  const wanted = [480, width, Math.round(width * 1.5), width * 2].filter((each) => each <= fileWidth);
-  const widths = [...new Set(fileWidth < width * 2 ? [...wanted, fileWidth] : wanted)].sort((a, b) => a - b);
-  return { width, widths, sizes: `(min-width: ${width}px) ${width}px, 100vw` };
+  if (from === undefined) {
+    const wanted = [480, width, Math.round(width * 1.5), width * 2].filter((each) => each <= fileWidth);
+    const widths = [...new Set(fileWidth < width * 2 ? [...wanted, fileWidth] : wanted)].sort((a, b) => a - b);
+    return { width, widths, sizes: `(min-width: ${width}px) ${width}px, 100vw` };
+  }
+  // Below `from` the picture is as wide as the screen, so it is written in even steps up to twice the widest it gets.
+  const most = Math.min(fileWidth, Math.max(width, from) * 2);
+  const wanted = stepWidths.filter((each) => each <= most);
+  // The file's own width is the last size when the steps stop well short of it.
+  const widths = most === fileWidth && fileWidth > (wanted.at(-1) ?? 0) * 1.1 ? [...wanted, fileWidth] : wanted.length > 0 ? wanted : [fileWidth];
+  return { width, widths, sizes: `(min-width: ${from}px) ${width}px, 100vw` };
 }
+
+/** The widths of a picture that is as wide as the screen on a phone and narrower on a wide screen. */
+const stepWidths = [480, 800, 1200, 1600, 2000, 2400] as const;
+
+/** The shapes a block may crop a picture to, as width over height. A block names one, and an author never does. */
+export const ratios = { '4:3': 4 / 3, '16:9': 16 / 9, '1:1': 1 } as const;
+export type Ratio = keyof typeof ratios;
+
+/** The part of a picture to keep in view when a block crops it. */
+export const focuses = ['center', 'top', 'bottom', 'left', 'right'] as const;
+export type Focus = (typeof focuses)[number];
+
+/**
+ * The height a picture `width` wide is cropped to for a shape. A file too
+ * short for the shape at that width keeps the width it has, and the shape
+ * holds: the build cuts the sides in place of making it taller.
+ */
+export const croppedHeight = (width: number, ratio: Ratio): number => Math.round(width / ratios[ratio]);
 
 /** The sizes of a picture as wide as the screen. */
 export function wideSizes(fileWidth: number): Sizes {

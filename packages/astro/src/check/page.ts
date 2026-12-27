@@ -247,17 +247,25 @@ function embedHint(src: string, embeds: readonly string[]): string | undefined {
   return undefined;
 }
 
+/** What a page's check reads of `content/site.json`. Left out, nothing about the file is checked. */
+export interface SiteFacts {
+  /** True when the file holds something the `business` block can draw. */
+  business: boolean;
+}
+
 /**
  * Finds every problem in one page. `file` is only the label in the result.
  * `settings` are the site's, from its Astro config, with the blocks and the
  * metadata fields its plugins add. `find` looks for a file
  * the page names. Without it, the files a page names aren't looked for.
+ * `site` is what `content/site.json` holds that a block draws from.
  */
 export function checkPage(
   source: string,
   file: string,
   settings: Settings = settingsFrom(),
   find?: FindFile,
+  site?: SiteFacts,
 ): Problem[] {
   const lines = source.split('\n');
   const { registry } = settings;
@@ -271,6 +279,14 @@ export function checkPage(
   if (file.startsWith(`${contentFolder}${ownFolder}/`)) {
     error(1, `The folder ${contentFolder}${ownFolder}/ is Carapace's own. In dev it holds the page that shows every block.`, 'Move the page to a folder with another name.');
   }
+
+  let heroes = 0;
+  /** True for a list item whose first words are bold: `- **38** years`. */
+  const startsBold = (item: Node): boolean => {
+    let first: Node | undefined = item.children[0];
+    while (first && ['paragraph', 'inline'].includes(first.type)) first = first.children[0];
+    return first?.type === 'strong';
+  };
 
   const warn = (line: number, message: string, fix: string): void => {
     found.push({ level: 'warn', line, message, fix });
@@ -520,6 +536,37 @@ export function checkPage(
             ? `${didYouMean(name, names)}Use one of those names. To add a form, ${add}`
             : `The site has no forms yet. To add one, ${add}`,
         );
+      }
+      // hero: its picture is checked the way media's is, and it opens a page once.
+      if (tag === 'hero') {
+        const { image } = node.attributes;
+        if (image !== undefined && !isText(alt) && decorative !== true && !Markdoc.Ast.isAst(alt)) {
+          error(lineOf(node), `'hero' has a picture with no alt text.`, 'Add alt="..." saying what it shows. For a picture that adds nothing to the meaning, add decorative=true.');
+        }
+        if (typeof image === 'string' && isSafeUrl(image)) {
+          if (!/\.(png|jpe?g|webp|avif|gif|svg)$/i.test(image.split(/[?#]/)[0] ?? '')) {
+            error(lineOf(node), `'hero' takes a picture as its image. Got '${image}'.`, `Name a ${list(mediaFiles.image ?? []).replace(/, ([^,]+)$/, ' or $1')} file next to the page.`);
+          } else if (!isLocal(image) || !missing(lineOf(node), `'hero'`, image)) {
+            picture(lineOf(node), image);
+          }
+        }
+        heroes += 1;
+        if (heroes === 2) error(lineOf(node), 'The page has a second hero.', 'A hero opens a page, once. Use a section for the rest.');
+      }
+      // steps and stats each draw one list, which is the page's own Markdown.
+      if (tag === 'steps' || tag === 'stats') {
+        const lists = node.children.filter((child) => child.type === 'list');
+        const ordered = tag === 'steps';
+        const sample = ordered ? '1. **Book a time.** Online or by phone.' : '- **38** years on Mill Lane';
+        if (lists.length !== 1 || node.children.length !== 1 || (lists[0]?.attributes.ordered === true) !== ordered) {
+          error(lineOf(node), `'${tag}' holds one ${ordered ? 'numbered ' : ''}list and nothing else.`, `Write each ${ordered ? 'step' : 'figure'} as a list item between the tags, such as: ${sample}`);
+        } else if (!ordered && lists[0]?.children.some((item) => !startsBold(item))) {
+          error(lineOf(node), `An item in 'stats' doesn't start with its figure in bold.`, `Write the figure in bold and then its label, such as: ${sample}`);
+        }
+      }
+      // business draws from content/site.json, which has to hold something to draw.
+      if (tag === 'business' && site && !site.business) {
+        error(lineOf(node), `'business' draws the business's details, and content/site.json has none.`, 'Add them to content/site.json: "business": { "phone": "+1 555 0100", "address": { "street": "12 Harbour Road", "city": "Halifax" } }. Or take the block out.');
       }
       if (node.type === 'image' && typeof node.attributes.src === 'string') {
         if (!missing(lineWith(node, '!['), 'The image', node.attributes.src)) picture(lineWith(node, '!['), node.attributes.src);

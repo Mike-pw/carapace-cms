@@ -3,6 +3,7 @@ import path from 'node:path';
 import { addressProblems, readRedirects } from '../addresses.js';
 import { contentFolder } from '../folders.js';
 import { formatPage } from '../format.js';
+import { siteBusinessAt } from '../found.js';
 import { builtFormProblems, formProblems } from '../forms.js';
 import { themeProblems } from '../theme.js';
 import { configLine, legacyFiles } from '../legacy.js';
@@ -116,7 +117,7 @@ export function ownChecks(settings: Settings): CarapacePlugin[] {
       check: (site) =>
         site.built
           ? []
-          : site.pages.flatMap(({ source, file }) => checkPage(source, file, settings, findFrom(site.root, file))),
+          : ((facts) => site.pages.flatMap(({ source, file }) => checkPage(source, file, settings, findFrom(site.root, file), facts)))({ business: siteBusinessAt(site.root) !== undefined }),
     },
     {
       // Each page in the form carapace format writes.

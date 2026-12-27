@@ -34,6 +34,8 @@ export const defaultWords = {
   leaveEmpty: 'Leave this empty',
   /** The name of a video's captions, in the player's menu. */
   captions: 'Captions',
+  /** The link to a map, in the `business` block. */
+  directions: 'Get directions',
   /** The three callouts, as the Markdown copy of a page names them. */
   note: 'Note',
   tip: 'Tip',

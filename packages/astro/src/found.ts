@@ -6,7 +6,7 @@ import { contentFolder } from './folders.js';
 import { toMarkdown } from './markdown.js';
 import type { Registry } from './registry/index.js';
 import type { MarkdownSite } from './registry/types.js';
-import { siteFile } from './site.js';
+import { drawnBusiness, siteDetails, siteFile, type DrawnBusiness } from './site.js';
 
 /**
  * What lets a site be found: its address, the list of its pages for search
@@ -59,6 +59,16 @@ export function siteWordsAt(root: string): Words {
     return defaultWords;
   }
   return siteWords(raw).words;
+}
+
+/** The business's details as the `business` block draws them, from `content/site.json`. None when the file has none, or can't be read. */
+export function siteBusinessAt(root: string): DrawnBusiness | undefined {
+  try {
+    const raw: unknown = JSON.parse(readFileSync(path.resolve(root, siteFile), 'utf8'));
+    return drawnBusiness(siteDetails(raw).business, siteWords(raw).words);
+  } catch {
+    return undefined;
+  }
 }
 
 /** The site's name from `content/site.json`, or an empty string. */
