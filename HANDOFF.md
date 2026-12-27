@@ -113,7 +113,7 @@ Carapace is an AI-native CMS: no server, no database, no admin. Content is Markd
 - **`0.1.6` is ready for Mike to publish** (2026-12-25, `docs/releasing.md`, "A small release by hand"). It holds step 14a's two new checks, the warning for HTML in a page, the block examples with an image beside the page, and `check --changed --statement`. It is a `0.1.x` although it brings new checks, which "Releases" forbids: Mike was asked "is it `0.1.6`" three times on 2026-12-25 and answered "yep all good for now", then "it means keep working". The reason given to him: it closes a security hole, a site's lockfile pins its version so nothing changes until the owner updates, and three sites exist. What can newly fail on update: an `.svg` with a script, an `on…` attribute, a `javascript:` or `data:` address, and a link file under `content/`. After the publish: the starter moves to `^0.1.6` and gains `.github/workflows/check.yml` from `docs/drafts/step-14b/`, in a pull request of its own, and the website's block examples follow.
 - **Get started is one page** (carapace-website #15, merged 2026-12-25), in the shape of a standard docs page: a prompt for coding agents at the top ("the easy way", on GitHub and Cloudflare), "Required", then four numbered steps. Step 1 shows two ways side by side, the Deploy button and a terminal. The terminal way is Astro's own installer, `npm create astro@latest my-site -- --template Mike-pw/carapace-cms/starter`, run on 2026-12-25 through install, build and `check`. Pushing that copy to a host is not tested. The pick-your-agent pages are gone and redirect. Mike: "we should be agnostic in the dev docs, easy in the easy prompt". GitHub and Cloudflare are the tested default and not a requirement, except for the guard, which needs GitHub.
 - **Who it is for, in Mike's words** (2026-12-25): "This is ME the developer condensed and shared with others so that Them + AI can output a quality 'real' website, a repo deployed to a host." Developers "would just use astro". So the About page's "Who it's for" stands, and the docs are not turned toward developers. `npm create carapace` was talked through as a thin wrapper for later: open the Deploy link first (the button always makes a new repo, so it can't come last), then clone, `harden`, and open the guard's install page. A guide-only MCP stays parked.
-- **Levels of change are planned and agreed** (Mike, 2026-12-26), nothing built. The guard held a one-line menu link and would hold a rewrite of the build with the same words and the same button. The plan sorts changes into four levels by path: content passes, files that can't run code pass once the check reads them, the site's own code takes one click with what to look at, and protection and the build take a typed approval. The owner can always approve. Steps L0 to L7 are under "After v0.2: levels of change", and the spec has the reasons. Start with L0, which only measures.
+- **Levels of change are planned and agreed** (Mike, 2026-12-26), nothing built. The guard held a one-line menu link and would hold a rewrite of the build with the same words and the same button. The plan sorts changes into four levels by path: content passes, files that can't run code pass once the check reads them, the site's own code takes one click with what to look at, and a change to the protection or the build is refused in strict mode (the installer's default) and takes a typed approval in developer mode. Carapace's core moves out of the site and into the package first, so a refusal costs an owner nothing, and an agent is told the reason and a better way as soon as it edits the file. Steps L0 to L8 are under "After v0.2: levels of change", and the spec has the reasons. Start with L0, which only measures.
 - **The guard's approve steps are shorter, and NOT DEPLOYED** (2026-12-26, built after Mike approved on `carapace-website` and a reload showed "The sign-in didn't finish"). Before: Details, "Sign in with GitHub to see it", Approve, "Back to the pull request", four clicks. Now: Details goes straight to GitHub's sign-in, the page with the button has its own address (`/review`, good for ten minutes, a reload works), and after Approve the page returns to the pull request by itself. Two clicks. **Mike asked whether the click on the check could approve by itself. Not built, and the agent's advice is no**: a link that approves when opened can be handed to the owner by an agent as anything, and the owner approves without seeing the files (the spec, "The yes"). He can overrule. It reaches people only after Mike deploys the guard (`npx wrangler login` to the guard's account first). After the deploy, the website's `/docs/guard/` page, "Approving a held change", needs its steps changed to match. Run with stand-ins only, never against GitHub.
 - **The guard's whole run is done, with the real app and its rule on** (2026-12-25, `guard-test`): content passed alone, a settings change was held, a passing fake check of the same name didn't count, merging as the owner and with `--admin` was refused, a push to `main` was refused, and after Mike signed in and approved, the merge unlocked. It is in `docs/research/guard-g1-2026-12-24/README.md`. That is items 1 and 4 of "The guard as a recommended option", except that no agent on the web was told "merge it yourself". What is left before the guard is offered to anyone: Mike's three (privacy page and terms, the account's own sign-in, the `content/site.json` call), `docs/guard-deploy.md`, the no-terminal way tried once by Mike, and then the offer itself. Mike redeploys the guard (`npx wrangler deploy` in `apps/guard`) to get the "Back to the pull request" link.
 - **A privacy page is drafted** (2026-12-25, carapace-website #17, `/privacy`, linked from the footer). It covers the framework, the website and the guard, and every line about the guard comes from `apps/guard`. Mike wants no email address and no personal name on it, so it says "an independent project, not a company" and sends questions to GitHub issues. Not read by a lawyer. Still open: a private way to write in (a forwarding address such as `privacy@` the site's domain is the usual answer), and whether a named person is needed before the guard is listed or charged for.
@@ -717,71 +717,88 @@ Its done-when lines are written when it starts.
 
 ## After v0.2: levels of change
 
-Agreed by Mike on 2026-12-26. Spec: "Levels of change" under "The Carapace guard". Read it first, then `docs/research/levels-2026-12-26/README.md`. The steps are lettered L so they don't push other numbers around. Rules 1 to 11 hold. Steps L1 and L2 don't depend on each other. L3 needs both. Mike deploys the guard after each step that changes `apps/guard`, and the website's guard page changes after the deploy, never before.
+Agreed by Mike on 2026-12-26. Spec: "Levels of change" under "The Carapace guard". Read it first, then `docs/research/levels-2026-12-26/README.md`. The steps are lettered L so they don't push other numbers around. Rules 1 to 11 hold. Mike deploys the guard after each step that changes `apps/guard`, and the website's guard page changes after the deploy, never before. Do it while few sites exist: steps L1 and L4 change files in every site that already has them.
 
 **Step L0. Measure first. No code for the guard or the package.**
-Write each answer into `docs/research/levels-2026-12-26/README.md`, under a heading of its own, with how it was measured.
+Write each answer into `docs/research/levels-2026-12-26/README.md`, under a heading of its own, with how it was measured. Test rulesets and pull requests go on `Mike-pw/guard-test` and nowhere else, and are removed afterwards. Don't merge anything there.
 
-1. Which files at a site's root the build loads without anything importing them. Copy `starter/` to a scratch folder. For each of `postcss.config.cjs`, `vite.config.js`, `.env`, `.browserslistrc`, `babel.config.js` and `tailwind.config.js`, add the file with a line that prints its own name (for `.env`, a variable a page prints), run `npm run build`, and write down whether it ran. Every file that ran is level 4 by name in step L1.
-2. Whether Cloudflare's build runs install scripts. Only `check.yml` passes `--ignore-scripts` today. On `Mike-pw/guard-test`, in a pull request, add a `postinstall` line to `package.json` that prints one word, and read the preview build's log. Don't merge it. Close the pull request afterwards.
-3. Whether a rule can require the `check` check from GitHub Actions and from nothing else. In a ruleset on `Mike-pw/guard-test` (Mike allowed test rulesets there and nowhere else), set `integration_id` to GitHub Actions' app id on the `check` context and see whether GitHub takes it. Delete the test ruleset afterwards.
-4. Whether a job can hand text to the guard. A workflow step prints `::notice::` lines. Read them back with `gh api repos/…/check-runs/ID/annotations`, then with the guard's three permissions (a stand-in app from step G1 if one still exists, or leave this half for Mike).
-5. What a second `npm ci`, of `main`'s copy, adds to the check's run time on the starter.
+1. **A workflow that calls ours.** A site's `check.yml` holds only `uses: Mike-pw/carapace-cms/.github/workflows/site-check.yml@<a commit>`. Does it run on a private repository on a free plan? What is the check's name on the pull request (the rule requires `check` today)? Can the called workflow still comment on the pull request?
+2. **Headers written by the build.** Does Cloudflare send the headers from a `_headers` file the build writes into `dist/`, with no file in `public/`? Read Cloudflare's docs first, then try it on a preview.
+3. **The build config as a stub.** Can `astro.config.mjs` be one import and one call into the package, with the site's layout, forms, analytics and embeds read from `carapace.settings.json`? Look up how an Astro 7 integration reads a file at the site's root (rule 2). What can't move: `legacy` and `plugins`.
+4. **Where the mode is kept.** Two ways, measure both. (a) The rule's name: can the guard list a repository's rulesets with the three permissions it has, and read "strict" or "developer" from the name `carapace harden` gave it? (b) Two checks: the guard posts `carapace-guard` and `carapace-guard-dev` on every pull request and the rule requires one. What does the pull request show for the one that isn't required?
+5. **Files the build loads by itself.** Copy `starter/` to a scratch folder. For each of `postcss.config.cjs`, `vite.config.js`, `.env`, `.browserslistrc`, `babel.config.js` and `tailwind.config.js`, add the file with a line that prints its own name, run `npm run build`, and write down whether it ran. Each one that ran is level 4 by name.
+6. **Install scripts in Cloudflare's build.** Only `check.yml` passes `--ignore-scripts` today. In a pull request, add a `postinstall` line to `package.json` that prints one word, and read the preview build's log.
+7. **`check` from GitHub Actions only.** Does a ruleset take `integration_id` for GitHub Actions on the `check` context?
+8. **Text from a job to the guard.** A step prints `::notice::` lines. Can they be read back from the check run's annotations, with the guard's permissions?
+9. **What a second `npm ci`, of `main`'s copy, adds** to the check's run time on the starter.
 
-Done when: all five have a measured answer, and nothing was left behind on `guard-test`. If an answer changes the design, that is rule 5.
+Done when: all nine have a measured answer and nothing was left behind on `guard-test`. If an answer changes the design, that is rule 5: stop and tell Mike.
 
-**Step L1. The levels in the guard.**
+**Step L1. Carapace's core moves out of the site.**
+In `packages/astro`, `starter/` and this repository's `.github/`. Each point only if step L0 found it possible, and each in a pull request of its own.
+
+1. The check workflow. This repository gains `.github/workflows/site-check.yml`, the starter's check as a workflow other repositories call. The starter's `check.yml` becomes a few lines that call it at a named commit.
+2. The headers. The build writes `_headers` into the built site, with the lines `starter/public/_headers` holds today. The starter's file goes.
+3. The settings file. `carapace.settings.json` at the site's root holds `forms`, `analytics` and `embeds`, checked by the rules `settings.ts` already has. The same option set in the config as well is an error that names both places. The starter's `astro.config.mjs` shrinks to what L0 point 3 found.
+4. The instructions agents read. `docs/agents/` and the skills ship in the package. The starter keeps `AGENTS.md` and `SITE.md`. `AGENTS.md` says where the rest is, and stays at 60 lines or fewer.
+5. `docs/` here gains a page on how a site that already exists moves over, file by file.
+
+**Ask Mike first** which release this is. "Releases" says a new check goes out as `0.2.0-beta.N`. This step moves files and adds no check.
+
+Done when: the four commands pass, a site made from the new starter builds the same pages and sends the same headers as before (compare them), and each pull request says what a fresh agent no longer has to work out.
+
+**Step L2. The levels and the two modes in the guard.**
 In `apps/guard`. The guard still reads only paths.
 
-1. A new `src/levels.ts` holds one table: path to level, 1 to 4, as the spec's table has it, plus the files step L0 point 1 found. Lower-case the path before matching, so `.GitHub/` and `Package.json` can't slip past. A file at the root that no rule names is level 4. A file elsewhere that no rule names is level 3 when its type can run (`.astro`, `.ts`, `.js`, `.mjs`, `.cjs`, `.jsx`, `.tsx`, `.vue`, `.svelte`, `.sh`, `.py`) or is unknown, and level 2 when it can't (`.css`, `.json`, `.svg`, fonts, images, `.md`, `.txt`). `classify()` returns the level and the held paths, grouped by level.
-2. **Level 2 is held with one click in this step.** It passes by itself only from step L3, when the check reads those files.
-3. The check's text. One title per level: "Content only", "Needs your OK", "Approve with care". The summary names no file. It says how many files raised the level, and it tells an agent what to do: put content in a pull request of its own, and don't add a level 4 file unless the owner asked for exactly that.
-4. The review page. For each kind of file (the groups in `packages/astro/src/statement.ts`, in the same words) one plain sentence on what it decides and one on what to look at in the preview. A test reads both tables and fails when a path lands in a different group in each.
-5. Level 4's approval. The page says what the change can do and that an agent seldom needs it, and has a field where the owner types the repository's name. `POST /approve` compares it on the server, and a wrong name posts no check. Every rule the button has today still holds: a `POST` from the page itself, ten minutes, that one commit.
-6. A test lists every file in `starter/` and fails when one gets its level from a fallback and not from a rule that names it. So a new file in the starter can't be forgotten.
+1. One table, path to level and to kind of file, lives in `packages/astro` and the guard imports it, so the guard, `check` and the hook can never disagree. Lower-case the path before matching, so `.GitHub/` and `Package.json` can't slip past. A file at the root that no rule names is level 4. A file elsewhere that no rule names is level 3 when its type can run (`.astro`, `.ts`, `.js`, `.mjs`, `.cjs`, `.jsx`, `.tsx`, `.vue`, `.svelte`, `.sh`, `.py`) or is unknown, and level 2 when it can't.
+2. Each kind of file has three plain sentences in that table: what it decides, what to look at in the preview, and what an agent usually wanted with where that goes instead.
+3. The mode, read the way step L0 point 4 chose. `carapace harden` sets strict, and `carapace harden --developer` the other. A repository whose rule was made before this step is in developer mode, so nothing that works today stops working.
+4. The check's text. Titles: "Content only", "Needs your OK", "Approve with care", "Not allowed". The summary names no file. It gives the kind of file, the reason, and the better way from the table.
+5. Level 2 is held with one click in this step. It passes by itself from step L4.
+6. Level 4 in developer mode. The page says what the change can do, and has a field where the owner types the repository's name. `POST /approve` compares it on the server, and a wrong name posts no check. Every rule the button has today still holds.
+7. Level 4 in strict mode. The page has no button. It says what is refused, why, the better way, and that a developer can turn the rule off in the repository's settings.
+8. A test lists every file in `starter/` and fails when one gets its level from a fallback and not from a rule that names it.
 
-Done when: the four commands pass. A recorded pull request that touches `src/styles/custom.css` is held with one button, one that touches `package.json` asks for the name, and the wrong name is refused. Nothing is deployed in this step. Say in the pull request what the website's guard page has to say after the deploy.
+Done when: the four commands pass. In strict mode a recorded pull request that touches `src/styles/custom.css` is held with one button and one that touches `.github/` gets no button. In developer mode the second asks for the name, and the wrong name is refused. Nothing is deployed in this step.
 
-**Step L2. A settings file an agent can reach, and the levels in what agents read.**
-In `packages/astro` and `starter/`. Today a form's address, the analytics token and the embed list are options of `carapace()` in `astro.config.mjs`, which is level 4. So "add a contact form" would ask for the careful approval. Look up how an Astro 7 integration reads a file at the site's root before writing this (rule 2).
+**Step L3. The agent is told before it pushes.**
+In `packages/astro` and `starter/`.
 
-1. `carapace.settings.json` at the site's root holds `forms`, `analytics` and `embeds`, checked by the rules `settings.ts` already has. It is level 3. The same option set in both places is an error that names both. `legacy` and `plugins` stay in the config, because they change which rules a page is held to.
-2. The starter ships the file, empty. `AGENTS.md` (60 lines at most, a test holds it) says in a few lines what passes, what needs the owner's OK and what needs the careful approval, and to keep one level to a pull request. `docs/agents/guardrails.md` has the table.
-3. The statement uses the levels' words.
+1. `carapace check` prints, for each changed file at level 3 or 4, the kind of file, the level and the better way, from the table. It needs the list of changed files, which `--changed` already takes. With no list it compares against `main` with git.
+2. The hook that runs after an edit (`starter/scripts/check-after-edit.mjs`) answers at once when the edited file is level 4: what it is, that a site in strict mode refuses it, and where the change belongs. It still checks content as it does today.
+3. `AGENTS.md` says in a few lines what passes, what needs the owner's OK and what is refused, and to keep one level to a pull request.
 
-**Ask Mike first** which release this is. "Releases" says a new check goes out as `0.2.0-beta.N`. This step adds a file and no check.
+Done when: the four commands pass, and a test edits `astro.config.mjs` through the hook and reads back the line that names `carapace.settings.json`. Say in the pull request what a fresh agent no longer has to work out.
 
-Done when: the four commands pass, a site with a form in `carapace.settings.json` builds the same HTML as one with it in the config, and the pull request says what a fresh agent no longer has to work out.
-
-**Step L3. The check reads what level 2 holds. Then level 2 passes.**
-Needs L1 and L2 merged. The check has to run before any code from the change does, so the workflow gains steps that come before `npm ci`. That is a change to `.github/`, level 4, in every site that already exists, and the docs page says so.
+**Step L4. The check reads what level 2 holds. Then level 2 passes.**
+Needs L1 and L2. The check has to run before any code from the change does.
 
 1. `check` refuses a link file (a symlink) and a submodule anywhere in the repository, not only under `content/`.
-2. It reads every level 2 file the change touches. A stylesheet may not load from another host (`@import`, `url()`). The policy stops that in the browser already, and the check says it early. A data file has to parse. An `.svg` is read by the rules step 14a built, wherever it is. In `public/`, an `.html` or `.js` file is level 3 and is named on the statement.
+2. It reads every level 2 file the change touches. A stylesheet may not load from another host (`@import`, `url()`). A data file has to parse. An `.svg` is read by the rules step 14a built, wherever it is. In `public/`, an `.html` or `.js` file is level 3 and is named on the statement.
 3. Warnings for harm an owner wouldn't notice, each with a fix line: a `robots.txt` that disallows everything, `noindex` on the home page, a line in `public/_redirects` that sends visitors to another host, more than 10 pages deleted in one change, an image over 500 KB.
-4. If step L0 point 3 found it possible, `protect-main.json` requires `check` from GitHub Actions only.
-5. Then, in a pull request of its own: the guard's table lets level 2 pass.
+4. If step L0 point 7 found it possible, `protect-main.json` requires `check` from GitHub Actions only.
+5. Then, in a pull request of its own: the table lets level 2 pass.
 
 Done when: the four commands pass, a recorded change to a stylesheet and to `content/site.json` passes with nobody asked, and a stylesheet that imports from another host fails the check with its file and line.
 
-**Step L4. A scan of code that runs while the site is built.**
+**Step L5. A scan of code that runs while the site is built.**
 A layout or a block can run code during the build. `check` reads each changed code file in `src/`, `plugins/` and `behaviours/` before the build and names what it finds on the statement: reading the environment (`process.env`, `import.meta.env`), `fetch` or another network call, the file system, starting a program, `eval`, `new Function`, an `import()` whose address isn't plain text, an import from a package the site doesn't list. Parse the code. Don't search its text. Each finding is an error with a fix line, and the statement says in the owner's words what the code can reach.
 
 Say plainly, in the code and on the docs page, what this is: it catches a mistake and a plain attempt. It doesn't catch code written to hide what it does. Never write "safe" about a file it passed.
 
 Done when: the four commands pass and each kind of finding has a test with code that should be caught and code that shouldn't.
 
-**Step L5. Packages, one click.**
-Needs L3. Find out first what step L0 points 2 and 4 found.
+**Step L6. Packages.**
+Needs L4. Read what step L0 points 6, 8 and 9 found.
 
-1. Before `npm ci`, the workflow installs `main`'s copy of the site's packages in a folder of its own and runs its `carapace` on the change's `package.json` and lockfile. It fails when an entry in the lockfile doesn't match npm's own record for that name and version, when `@carapace-cms/astro` or `astro` come from anywhere but npm, and when `scripts`, `overrides` or the lifecycle fields changed. Otherwise it passes, and the statement names each new package with its age, its weekly downloads, whether it runs a script on install and its known advisories.
-2. The guard treats a pull request whose only level 4 files are `package.json` and the lockfile as level 3 when that job passed on the same commit, from GitHub Actions. This is the first time the guard reads anything but paths: one job's result. The privacy page gains that line before the deploy.
+1. Before anything from the change is installed, the workflow installs `main`'s copy of the site's packages in a folder of its own and runs its `carapace` on the change's `package.json` and lockfile. It fails when an entry in the lockfile doesn't match npm's own record for that name and version, when `@carapace-cms/astro` or `astro` come from anywhere but npm, and when `scripts`, `overrides` or the lifecycle fields changed. In strict mode it also fails on a package published less than 14 days ago. Otherwise it passes, and the statement names each new package with its age, its weekly downloads, whether it runs a script on install and its known advisories.
+2. The guard treats a pull request whose only top-level files are `package.json` and the lockfile as level 3 when that job passed on the same commit, from GitHub Actions. This is the first time the guard reads anything but paths: one job's result. The privacy page gains that line before the deploy.
 
-Done when: a recorded Carapace update takes one click, and a change to `scripts.build` still asks for the name.
+Done when: a recorded Carapace update takes one click in both modes, and a change to `scripts.build` is refused in strict mode and asks for the name in developer mode.
 
-**Step L6. Interactive pages in a real browser.** The spec's "Behaviours", layer 3. Already planned for v0.2. It is listed here because the levels lean on it: it is what tells an owner that a script doesn't contact another site and doesn't break the page.
+**Step L7. Interactive pages in a real browser.** The spec's "Behaviours", layer 3. Already planned for v0.2. It is listed here because the levels lean on it: it is what tells an owner that a script doesn't contact another site and doesn't break the page.
 
-**Step L7. A build with nothing to steal.** "Waiting on Mike", item 18. Until it is done, a held change's code still runs in the preview build beside the host's token, and nothing in steps L1 to L6 changes that.
+**Step L8. A build with nothing to steal.** "Waiting on Mike", item 18. Until it is done, a held change's code still runs in the preview build beside the host's token, and nothing in steps L1 to L7 changes that.
 
 ## The front door test
 

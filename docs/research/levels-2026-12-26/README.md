@@ -19,15 +19,15 @@ The guard knows two kinds of change today: content passes, and anything else is 
 | 1. Content (pages and images in `content/`) | 14 | Passes | Passes |
 | 2. Files that can't run code (CSS, data, fonts, images, text) | 9 | Held | Passes, once the check reads them |
 | 3. The site's own code, and file types the table doesn't know | 7 | Held | One click, with what to look at |
-| 4. Packages only (`package.json`, the lockfile) | 1 | Held | Approved with care |
-| 4. Protection and the build | 5 | Held | Approved with care |
+| 4. Packages only (`package.json`, the lockfile) | 1 | Held | One click for an update or an established package, once the check can vouch for it |
+| 4. Protection and the build | 5 | Held | Refused in strict mode, approved with care in developer mode |
 
-So today 22 of 36 are held, each with the same words. With the levels 23 of 36 pass by themselves, 7 take one click and 6 take the careful approval.
+So today 22 of 36 are held, each with the same words. With the levels 23 of 36 pass by themselves, 7 take one click and 6 are at the top level.
 
 The 5 protection changes were: the first import of the site, the CI workflow, getting the site ready for the guard, the Markdoc config for code colours, and a version file. Each was a developer's change, made on purpose.
 
 ## What it leaves open
 
 - One site, and its developer's own work. A site run by someone who is not a developer will ask for other things. The numbers say the levels are not heavy-handed for this site, and nothing about anyone else's.
-- The table in `classify.py` is a first draft. Step L1 writes the real one, with a test for every file in the starter.
-- `public/_redirects` fell under "file types the table doesn't know". It needs a rule of its own (step L3).
+- The table in `classify.py` is a first draft. Step L2 writes the real one, with a test for every file in the starter.
+- `public/_redirects` fell under "file types the table doesn't know". It needs a rule of its own (step L4).
