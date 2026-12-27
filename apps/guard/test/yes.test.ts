@@ -16,32 +16,32 @@ async function heldWorld(over: Partial<World> = {}): Promise<{ w: World; yesUrl:
 const get = (url: string): Request => new Request(url);
 const stateOf = (yesUrl: string): string => new URL(yesUrl).searchParams.get('t')!;
 const callback = (yesUrl: string, signInCode = 'sign-in-code'): Request => get(`${ORIGIN}/callback?code=${signInCode}&state=${stateOf(yesUrl)}`);
+/** The sign-in's way back, and the page it is sent on to. A refusal comes back as it is. */
+async function signedIn(w: World, yesUrl: string, signInCode = 'sign-in-code', now?: () => number): ReturnType<typeof send> {
+  const first = await send(w, callback(yesUrl, signInCode), now);
+  if (first.res.status !== 303) return first;
+  return send(w, get(first.res.headers.get('Location')!), now);
+}
 const grantOf = (html: string): string => html.match(/name="grant" value="([^"]+)"/)![1]!;
 const approve = (grant: string, headers: Record<string, string> = { Origin: ORIGIN }): Request =>
   new Request(`${ORIGIN}/approve`, { method: 'POST', body: new URLSearchParams({ grant }), headers });
 
 describe('the yes page', () => {
-  it('says a change is waiting and offers the sign-in, and shows nothing about the change', async () => {
+  it('goes straight to GitHub’s sign-in, and shows nothing about the change', async () => {
     const { w, yesUrl } = await heldWorld();
     const { res } = await send(w, get(yesUrl));
-    const html = await res.text();
-    expect(res.status).toBe(200);
-    expect(html).toContain('https://github.com/login/oauth/authorize?client_id=Iv-client-id');
-    expect(html).toContain(`state=${stateOf(yesUrl)}`);
-    expect(html).not.toContain('astro.config.mjs');
-    expect(html).not.toContain('octo-site');
-    expect(html).not.toContain('<form');
+    expect(res.status).toBe(302);
+    const to = res.headers.get('Location')!;
+    expect(to).toContain('https://github.com/login/oauth/authorize?client_id=Iv-client-id');
+    expect(to).toContain(`state=${stateOf(yesUrl)}`);
+    expect(res.headers.get('Cache-Control')).toBe('no-store');
+    expect(await res.text()).toBe('');
   });
 
-  it('carries the line for an agent, and a policy that allows no script', async () => {
+  it('approves nothing by being opened', async () => {
     const { w, yesUrl } = await heldWorld();
-    const { res } = await send(w, get(yesUrl));
-    expect(res.headers.get('Content-Security-Policy')).toBe("default-src 'none'; style-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'");
-    expect(res.headers.get('Cache-Control')).toBe('no-store');
-    const html = await res.text();
-    expect(html).toContain(AGENT_LINE.replace(/’/g, '’'));
-    expect(html).not.toContain('<script');
-    expect(html).not.toContain('style=');
+    await send(w, get(yesUrl));
+    expect(w.checks).toHaveLength(1);
   });
 
   it.each([
@@ -63,9 +63,64 @@ describe('the yes page', () => {
 });
 
 describe('after the sign-in', () => {
-  it('shows the owner what is held, and the button', async () => {
+  it('sends the browser on to a page of its own, which a reload opens again', async () => {
     const { w, yesUrl } = await heldWorld();
     const { res } = await send(w, callback(yesUrl));
+    expect(res.status).toBe(303);
+    const to = res.headers.get('Location')!;
+    expect(to.startsWith(`${ORIGIN}/review?g=`)).toBe(true);
+    expect(to).not.toContain('code=');
+    // GitHub's code works once. The page it leads to opens as often as asked, for ten minutes.
+    expect((await send(w, get(to))).res.status).toBe(200);
+    expect((await send(w, get(to))).res.status).toBe(200);
+    expect(w.checks).toHaveLength(1);
+  });
+
+  it('carries the line for an agent, and a policy that allows no script', async () => {
+    const { w, yesUrl } = await heldWorld();
+    const { res } = await signedIn(w, yesUrl);
+    expect(res.headers.get('Content-Security-Policy')).toBe("default-src 'none'; style-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'");
+    expect(res.headers.get('Cache-Control')).toBe('no-store');
+    const html = await res.text();
+    expect(html).toContain(AGENT_LINE);
+    expect(html).not.toContain('<script');
+    expect(html).not.toContain('style=');
+  });
+
+  it.each([
+    ['no value', `${ORIGIN}/review`],
+    ['a made-up value', `${ORIGIN}/review?g=${'A'.repeat(120)}`],
+  ])('answers 400 to a page address with %s', async (_what, url) => {
+    expect((await send(world(), get(url))).res.status).toBe(400);
+  });
+
+  it('answers 400 to the link from the check used as the page’s address', async () => {
+    const { w, yesUrl } = await heldWorld();
+    const { res } = await send(w, get(`${ORIGIN}/review?g=${stateOf(yesUrl)}`));
+    expect(res.status).toBe(400);
+    expect(await res.text()).not.toContain('astro.config.mjs');
+  });
+
+  it('runs out after ten minutes', async () => {
+    const { w, yesUrl } = await heldWorld();
+    const start = Date.now();
+    const to = (await send(w, callback(yesUrl), () => start)).res.headers.get('Location')!;
+    expect((await send(w, get(to), () => start + 9 * 60 * 1000)).res.status).toBe(200);
+    expect((await send(w, get(to), () => start + 11 * 60 * 1000)).res.status).toBe(400);
+  });
+
+  it('answers 409 when a newer commit is pushed while the page is open', async () => {
+    const { w, yesUrl } = await heldWorld();
+    const to = (await send(w, callback(yesUrl))).res.headers.get('Location')!;
+    w.pulls[2] = { sha: NEWER, changed_files: 2, state: 'open' };
+    const { res } = await send(w, get(to));
+    expect(res.status).toBe(409);
+    expect(await res.text()).not.toContain('name="grant"');
+  });
+
+  it('shows the owner what is held, and the button', async () => {
+    const { w, yesUrl } = await heldWorld();
+    const { res } = await signedIn(w, yesUrl);
     const html = await res.text();
     expect(res.status).toBe(200);
     expect(html).toContain('<code>astro.config.mjs</code>');
@@ -96,7 +151,7 @@ describe('after the sign-in', () => {
 
   it('lets someone with write access say yes', async () => {
     const { w, yesUrl } = await heldWorld({ access: { editor: 'write' }, codes: { 'editor-code': 'editor' } });
-    const { res } = await send(w, callback(yesUrl, 'editor-code'));
+    const { res } = await signedIn(w, yesUrl, 'editor-code');
     expect(res.status).toBe(200);
   });
 
@@ -122,7 +177,7 @@ describe('after the sign-in', () => {
 
   it('escapes a path that looks like HTML', async () => {
     const { w, yesUrl } = await heldWorld({ files: { 2: [{ filename: 'x/<img src=x onerror=alert(1)>.js' }] }, pulls: { 2: { sha: SHA, changed_files: 1, state: 'open' } } });
-    const html = await (await send(w, callback(yesUrl))).res.text();
+    const html = await (await signedIn(w, yesUrl)).res.text();
     expect(html).not.toContain('<img');
     expect(html).toContain('&lt;img src=x onerror=alert(1)&gt;.js');
   });
@@ -159,27 +214,28 @@ describe('straight after Install', () => {
 describe('the yes', () => {
   it('turns the check to success for that commit', async () => {
     const { w, yesUrl } = await heldWorld();
-    const grant = grantOf(await (await send(w, callback(yesUrl))).res.text());
+    const grant = grantOf(await (await signedIn(w, yesUrl)).res.text());
     const { res } = await send(w, approve(grant));
     expect(res.status).toBe(200);
     expect(w.checks).toHaveLength(2);
     expect(w.checks[1]).toMatchObject({ name: 'carapace-guard', head_sha: SHA, conclusion: 'success', output: { title: 'Approved by the owner' } });
   });
 
-  it('ends on a page with a link back to the pull request, from what the link already carried', async () => {
+  it('ends on a page that goes back to the pull request by itself, from what the link already carried', async () => {
     const { w, yesUrl } = await heldWorld();
-    const grant = grantOf(await (await send(w, callback(yesUrl))).res.text());
+    const grant = grantOf(await (await signedIn(w, yesUrl)).res.text());
     const { res } = await send(w, approve(grant));
     const html = await res.text();
     expect(html).toMatch(/<a class="button" href="https:\/\/github\.com\/octo-owner\/octo-site\/pull\/\d+">Back to the pull request<\/a>/);
-    // A link, not a redirect: the page's policy keeps its form on this site.
+    expect(html).toMatch(/<meta http-equiv="refresh" content="0;url=https:\/\/github\.com\/octo-owner\/octo-site\/pull\/\d+">/);
+    // The page moves on, not a redirect: the page's policy keeps its form on this site.
     expect(res.headers.get('Location')).toBeNull();
     expect(res.headers.get('Content-Security-Policy')).toContain("form-action 'self'");
   });
 
   it('can’t be given by opening an address', async () => {
     const { w, yesUrl } = await heldWorld();
-    const grant = grantOf(await (await send(w, callback(yesUrl))).res.text());
+    const grant = grantOf(await (await signedIn(w, yesUrl)).res.text());
     const { res } = await send(w, get(`${ORIGIN}/approve?grant=${grant}`));
     expect(res.status).toBe(404);
     expect(w.checks).toHaveLength(1);
@@ -194,7 +250,7 @@ describe('the yes', () => {
 
   it('is refused from another site', async () => {
     const { w, yesUrl } = await heldWorld();
-    const grant = grantOf(await (await send(w, callback(yesUrl))).res.text());
+    const grant = grantOf(await (await signedIn(w, yesUrl)).res.text());
     const { res } = await send(w, approve(grant, { Origin: 'https://evil.example' }));
     expect(res.status).toBe(403);
     expect(w.checks).toHaveLength(1);
@@ -203,7 +259,7 @@ describe('the yes', () => {
   it('goes through from its own page when the browser sends Origin: null', async () => {
     // What Chrome sent from the guard's own form on 2026-12-24.
     const { w, yesUrl } = await heldWorld();
-    const grant = grantOf(await (await send(w, callback(yesUrl))).res.text());
+    const grant = grantOf(await (await signedIn(w, yesUrl)).res.text());
     const { res } = await send(w, approve(grant, { Origin: 'null', 'Sec-Fetch-Site': 'same-origin' }));
     expect(res.status).toBe(200);
     expect(w.checks).toHaveLength(2);
@@ -211,7 +267,7 @@ describe('the yes', () => {
 
   it('is refused from another site that hides its origin', async () => {
     const { w, yesUrl } = await heldWorld();
-    const grant = grantOf(await (await send(w, callback(yesUrl))).res.text());
+    const grant = grantOf(await (await signedIn(w, yesUrl)).res.text());
     const hidden: Record<string, string>[] = [{ Origin: 'null', 'Sec-Fetch-Site': 'cross-site' }, { Origin: 'null' }, { Origin: ORIGIN, 'Sec-Fetch-Site': 'same-site' }];
     for (const headers of hidden) {
       expect((await send(w, approve(grant, headers))).res.status).toBe(403);
@@ -227,17 +283,17 @@ describe('the yes', () => {
   it('runs out after ten minutes', async () => {
     const { w, yesUrl } = await heldWorld();
     const start = Date.now();
-    const grant = grantOf(await (await send(w, callback(yesUrl), () => start)).res.text());
+    const grant = grantOf(await (await signedIn(w, yesUrl, 'sign-in-code', () => start)).res.text());
     expect((await send(w, approve(grant), () => start + 9 * 60 * 1000)).res.status).toBe(200);
     const { w: w2, yesUrl: yesUrl2 } = await heldWorld();
-    const grant2 = grantOf(await (await send(w2, callback(yesUrl2), () => start)).res.text());
+    const grant2 = grantOf(await (await signedIn(w2, yesUrl2, 'sign-in-code', () => start)).res.text());
     expect((await send(w2, approve(grant2), () => start + 11 * 60 * 1000)).res.status).toBe(400);
     expect(w2.checks).toHaveLength(1);
   });
 
   it('no longer fits once a newer commit is pushed', async () => {
     const { w, yesUrl } = await heldWorld();
-    const grant = grantOf(await (await send(w, callback(yesUrl))).res.text());
+    const grant = grantOf(await (await signedIn(w, yesUrl)).res.text());
     w.pulls[2] = { sha: NEWER, changed_files: 2, state: 'open' };
     const { res } = await send(w, approve(grant));
     expect(res.status).toBe(409);

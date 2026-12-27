@@ -11,6 +11,7 @@ export type Kind =
   | 'webhook.pull_request'
   | 'yes.page'
   | 'yes.callback'
+  | 'yes.review'
   | 'yes.approve'
   | 'install.callback'
   | 'error';
