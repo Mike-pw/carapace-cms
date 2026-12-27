@@ -251,6 +251,11 @@ Built 2026-12-27, on the branch `c4-guides`. The two levels are files, not two p
 
 **Step C4b. The website's block pages come from the registry. (website)**
 Mike, 2026-12-27: keeping the docs in step with the real product. The pages on carapace-cms.com that list the blocks, their attributes and their examples are written by a script from the package's registry, the way `agents/blocks.md` is, and CI fails when they are stale. A pull request in `carapace-website`.
+Added by Mike, 2026-12-27 (a brain dump, with "we don't have to do this" on the playground). Three things, in the order of their cost:
+- **By group.** The dev page that shows every block and the website's block pages list the blocks under the spec's groups (layout, opening a page, showing things, making a case, people and prices, getting a response, folding content), with the behaviours and the motion after them. The group is a field of the registry entry, so the list an agent reads is grouped the same way.
+- **Every option shown, the way Chakra's docs do.** Each block's page draws it once for each value of each attribute that has a list of values, written from the registry. No script.
+- **Two readers.** The website's docs split into "Build a site" for an owner and their agent, and "How it works" for a developer: the registry, the check, the contract, plugins.
+- **Not in this step: a playground** where a visitor changes a block's attributes and sees it redrawn. That needs Markdoc in the browser, which is a script and a build of its own. What is cheap and is in this step: a theme switch on the website's block pages (a few sets of token values, and light or dark), since every block reads only tokens. It is a script on the website, and nothing in the package.
 Done when: a block added to the registry shows on the website with no page written by hand.
 
 **Step C5. The theme contract, and fonts.**
