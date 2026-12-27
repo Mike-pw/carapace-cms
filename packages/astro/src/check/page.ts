@@ -1,8 +1,10 @@
 import Markdoc, { type Config, type Node, type ValidationError } from '@markdoc/markdoc';
 import { z } from 'astro/zod';
 import { parse as parseYaml, YAMLParseError } from 'yaml';
+import { ownFolder } from '../block-page.js';
 import { closest, isNear } from '../closest.js';
 import { isEmbed, listed } from '../embeds.js';
+import { contentFolder } from '../folders.js';
 import { allFields, frontmatterFields, frontmatterShape } from '../frontmatter.js';
 import { iconSetName } from '../icons.js';
 import { tagSchemas } from '../markdoc/schema.js';
@@ -256,6 +258,11 @@ export function checkPage(
   const error = (line: number, message: string, fix: string): void => {
     found.push({ level: 'error', line, message, fix });
   };
+
+  // The one folder a site can't have: in dev, the page that shows every block is served from it.
+  if (file.startsWith(`${contentFolder}${ownFolder}/`)) {
+    error(1, `The folder ${contentFolder}${ownFolder}/ is Carapace's own. In dev it holds the page that shows every block.`, 'Move the page to a folder with another name.');
+  }
 
   /** A file next to the page that isn't there. The build would stop at the first one. */
   const missing = (line: number, what: string, src: string): boolean => {

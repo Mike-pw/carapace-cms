@@ -40,6 +40,7 @@
     },
     "./components/*.astro": "./components/*.astro",
     "./routes/*.astro": "./routes/*.astro",
+    "./routes/*.js": "./routes/*.js",
     "./layouts/*.astro": "./layouts/*.astro",
     "./styles/*.css": "./styles/*.css"
   },

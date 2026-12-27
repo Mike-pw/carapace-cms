@@ -47,6 +47,7 @@ The layout, the blocks, their styles and the security headers are not in here. T
 ```bash
 npm install
 npm run dev      # the site, as you edit
+                 # and /_carapace/blocks/ shows every block in your colours and fonts
 npm run check    # every page checked, then the built site checked
 ```
 

@@ -250,6 +250,8 @@ npx carapace check [--json] [--no-build] [--root <folder>]
 
 So `dev` shows the page, and `check` proves it. `--no-build` runs the first step only. It is faster, and it can't see what a layout or a component adds, so it is for a quick look. CI, a pre-commit hook and an agent's instructions call plain `carapace check`, never `--no-build`.
 
+`dev` also serves `/_carapace/blocks/`: every block of the site, Carapace's and its own, drawn from its example in the site's own layout and styles. A build never holds that page, and `carapace check` fails a page of the site in `content/_carapace/`.
+
 ## What `carapace format` does
 
 ```
