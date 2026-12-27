@@ -4,9 +4,11 @@ A form on this site is plain HTML that posts to a form service the owner has an 
 
 ## First, ask where it should go
 
-Ask the person which form service or CRM they use, and for the address it gives for a form. Never sign up for a service for them, and never ask for a password.
+Ask the person which form service or CRM they use, and for the address it gives for a form. Any service that takes a plain HTML form works. Never sign up for a service for them, and never ask for a password.
 
-If they have nowhere to send a form yet, don't add one. A form that looks right and sends nothing is worse than no form. Put a phone link and an email link on the page instead, with the details they gave you, and say so:
+**If they have none, suggest Web3Forms.** It is free to start and needs no account: the person types their email address at https://web3forms.com, and an access key arrives in their inbox. Answers to the form then go to that inbox. Ask them to paste the key to you. It isn't a secret, since every visitor's browser sees it. Then use the Web3Forms definition under "What each service needs". If they would rather use another service, use that one.
+
+If they don't want a form service at all, don't add a form. A form that looks right and sends nothing is worse than no form. Put a phone link and an email link on the page instead, with the details they gave you, and say so:
 
 ```markdoc
 {% button href="tel:+15550100" label="Call us" /%}
@@ -82,6 +84,27 @@ Take these from the service's own docs when you set a form up, because they chan
 | Web3Forms | `https://api.web3forms.com/submit` | A hidden field `access_key` with the owner's key. Set `"thanks"` and `"thanksField": "redirect"`, or the visitor is sent to a page on another host, which the site's policy stops. |
 | Formspree | The address its dashboard shows for the form | `"trap": "_gotcha"`. The thank-you page is set in its dashboard, on a paid plan. |
 | Another service or a CRM | The `action` of the HTML form it gives out | Each hidden input it gives becomes a `hidden` field, and each field keeps the service's name. |
+
+The whole definition for Web3Forms, with the person's key in place of `<key>`:
+
+```json
+{
+  "forms": {
+    "contact": {
+      "endpoint": "https://api.web3forms.com/submit",
+      "fields": [
+        { "name": "name", "label": "Your name", "type": "text", "required": true },
+        { "name": "email", "label": "Email", "type": "email", "required": true },
+        { "name": "message", "label": "Message", "type": "long-text", "required": true },
+        { "name": "access_key", "type": "hidden", "value": "<key>" }
+      ],
+      "submit": "Send message",
+      "thanks": "/thanks/",
+      "thanksField": "redirect"
+    }
+  }
+}
+```
 
 If a service's form only works with its own script, it can't be this kind of form. Say so, and offer the service's own page as a link.
 
