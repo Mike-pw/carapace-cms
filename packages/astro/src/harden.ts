@@ -1,6 +1,7 @@
 import { execFile } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 
 /**
@@ -16,6 +17,11 @@ export const guardApp = { id: 6386376, slug: 'carapace-guard', check: 'carapace-
 /** The job in the starter's `.github/workflows/check.yml`. */
 export const checkJob = 'check';
 export const checkWorkflow = '.github/workflows/check.yml';
+/**
+ * The package's own copy of that file, for a site that has none: Cloudflare's Deploy button
+ * drops `.github/workflows/` when it copies the starter. A test keeps it the same as the starter's.
+ */
+export const checkWorkflowSource = fileURLToPath(new URL('../workflows/check.yml', import.meta.url));
 
 interface Rule {
   type: string;
@@ -62,9 +68,6 @@ export const protectMain: Ruleset = {
     },
   ],
 };
-
-/** The same rule for a site that has no check workflow yet: asking for a check nothing reports would stop every merge. */
-export const protectMainWithoutCheck: Ruleset = { ...protectMain, rules: protectMain.rules.filter(({ type }) => type !== 'required_status_checks') };
 
 /** The guard's rule: its check is required, from its own app, with no way round for anyone. */
 export const guardRule = (appId: number = guardApp.id): Ruleset => ({
@@ -162,11 +165,37 @@ export async function harden({ root, guard, repo: named, appId, gh = ghIn(root),
   const fail = (...lines: string[]): HardenResult => ({ ok: false, lines });
   const hasWorkflow = existsSync(path.join(root, checkWorkflow));
 
-  // The check has to exist before it is required, or nothing could ever merge.
-  if (guard === false && !hasWorkflow) {
+  // The check has to be in the repository before a rule asks for it, or nothing could ever merge.
+  // So a site without the file gets it written, is told how to push it, and no rule is touched
+  // yet. It goes in before the guard's rule too, which would hold a change to `.github/`.
+  if (guard !== true && !hasWorkflow) {
+    const target = path.join(root, checkWorkflow);
+    mkdirSync(path.dirname(target), { recursive: true });
+    writeFileSync(target, readFileSync(checkWorkflowSource));
+    // With the rule on main already on, a push to main is refused, and the file needs a pull request.
+    let protectedAlready = false;
+    try {
+      const repo = named ?? (await gh(['repo', 'view', '--json', 'nameWithOwner', '--jq', '.nameWithOwner'])).trim();
+      const rules = JSON.parse(await gh(['api', `repos/${repo}/rulesets`, '--paginate'])) as { name: string }[];
+      protectedAlready = rules.some(({ name }) => name === protectMain.name);
+    } catch {
+      // No gh, or not signed in. The plain push is the likelier case, and the next run says what is wrong with gh.
+    }
+    const add = `  git add ${checkWorkflow}`;
+    const commit = '  git commit -m "Add the Carapace check"';
     return fail(
-      `This site has no ${checkWorkflow}, and the rule requires its '${checkJob}' job. With the rule on and no such job, nothing could merge.`,
-      `fix: Add ${checkWorkflow} from the Carapace starter, merge it, then run carapace harden again.`,
+      `This site had no ${checkWorkflow}, the check that runs on every pull request. Carapace has written it into your folder. No rule is changed yet.`,
+      `fix: Put the file in your repository with these commands, then run carapace harden again.`,
+      ...(protectedAlready
+        ? [
+            '  git checkout -b add-carapace-check',
+            add,
+            commit,
+            '  git push -u origin add-carapace-check',
+            '  gh pr create --fill',
+            `The rule '${protectMain.name}' is already on, so the file arrives as a pull request. Merge it on GitHub. If Carapace Guard is on, approve it there first.`,
+          ]
+        : [add, commit, '  git push']),
     );
   }
 
@@ -251,7 +280,7 @@ export async function harden({ root, guard, repo: named, appId, gh = ghIn(root),
   let changed = false;
 
   if (guard !== true) {
-    const wanted = hasWorkflow ? protectMain : protectMainWithoutCheck;
+    const wanted = protectMain;
     let did;
     try {
       did = await apply(wanted);
@@ -261,11 +290,7 @@ export async function harden({ root, guard, repo: named, appId, gh = ghIn(root),
     changed ||= did !== 'same';
     lines.push(said(wanted.name, did));
     if (did !== 'same') {
-      lines.push(
-        hasWorkflow
-          ? `From now on every change to ${repo} arrives as a pull request, and its check has to pass before it can merge.`
-          : `From now on every change to ${repo} arrives as a pull request. This site has no ${checkWorkflow} yet, so no check is asked for. Run carapace harden again once it has one.`,
-      );
+      lines.push(`From now on every change to ${repo} arrives as a pull request, and its check has to pass before it can merge.`);
       if (!both) lines.push('This stops a mistake. It doesn’t stop someone who can change the rules, and you can. For that, run carapace harden with no option, which adds the Carapace Guard.');
     }
   }

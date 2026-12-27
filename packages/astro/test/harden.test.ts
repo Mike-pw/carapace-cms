@@ -3,7 +3,10 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { describe, expect, test } from 'vitest';
 // From the source, not the package name: typecheck runs before anything is built.
-import { checkJob, checkWorkflow, guardApp, guardRule, harden, protectMain, protectMainWithoutCheck, type Gh, type Installer } from '../src/harden.js';
+import { checkJob, checkWorkflow, checkWorkflowSource, guardApp, guardRule, harden, protectMain, type Gh, type Installer } from '../src/harden.js';
+
+/** What an earlier version wrote for a site with no workflow: the rule on main, asking for no check. */
+const protectMainWithoutCheck = { ...protectMain, rules: protectMain.rules.filter(({ type }) => type !== 'required_status_checks') };
 
 /** A site's folder, with the check workflow or without. */
 function site(withWorkflow = true): string {
@@ -108,13 +111,39 @@ describe('carapace harden', () => {
     expect(rulesets[0]).toMatchObject(protectMain);
   });
 
-  test('refuses when the site has no check workflow, before it asks GitHub anything', async () => {
-    const { gh, calls } = github();
-    const result = await harden({ root: site(false), guard: false, gh });
+  test('a site with no check workflow gets the package’s own, is told how to push it, and no rule is changed', async () => {
+    const { gh, calls, rulesets } = github();
+    const root = site(false);
+    const result = await harden({ root, guard: false, gh });
     expect(result.ok).toBe(false);
-    expect(result.lines[0]).toContain(`This site has no .github/workflows/check.yml, and the rule requires its 'check' job.`);
-    expect(result.lines[1]).toMatch(/^fix: /);
-    expect(calls).toEqual([]);
+    expect(readFileSync(path.join(root, checkWorkflow), 'utf8')).toBe(readFileSync(checkWorkflowSource, 'utf8'));
+    expect(result.lines).toEqual([
+      'This site had no .github/workflows/check.yml, the check that runs on every pull request. Carapace has written it into your folder. No rule is changed yet.',
+      'fix: Put the file in your repository with these commands, then run carapace harden again.',
+      '  git add .github/workflows/check.yml',
+      '  git commit -m "Add the Carapace check"',
+      '  git push',
+    ]);
+    expect(rulesets).toEqual([]);
+    expect(calls.some((call) => /POST|PUT/.test(call))).toBe(false);
+  });
+
+  test('the package’s check workflow is the starter’s, byte for byte', () => {
+    const starters = path.resolve(import.meta.dirname, '../../../starter', checkWorkflow);
+    expect(readFileSync(checkWorkflowSource, 'utf8')).toBe(readFileSync(starters, 'utf8'));
+  });
+
+  test('with no gh, the file is still written, with the plain push', async () => {
+    const root = site(false);
+    const result = await harden({
+      root,
+      gh: async () => {
+        throw new Error('gh-missing');
+      },
+    });
+    expect(result.ok).toBe(false);
+    expect(readFileSync(path.join(root, checkWorkflow), 'utf8')).toContain('carapace check');
+    expect(result.lines.at(-1)).toBe('  git push');
   });
 
   test('--guard needs no workflow, creates the guard’s rule, and says what it means', async () => {
@@ -220,13 +249,29 @@ describe('carapace harden with no option: both rules, and the guard by default',
     expect(calls.some((call) => /POST|PUT/.test(call))).toBe(false);
   });
 
-  test('on a site with no check workflow, the rule on main asks for no check, and says so', async () => {
+  test('on a site with no check workflow, plain harden writes the file and turns on neither rule', async () => {
     const { gh, rulesets } = github();
+    const root = site(false);
+    const result = await harden({ root, gh });
+    expect(result.ok).toBe(false);
+    expect(readFileSync(path.join(root, checkWorkflow), 'utf8')).toBe(readFileSync(checkWorkflowSource, 'utf8'));
+    expect(rulesets).toEqual([]);
+    expect(result.lines.at(-1)).toBe('  git push');
+  });
+
+  test('when the rule on main is already on, the file goes in as a pull request', async () => {
+    const { gh, rulesets } = github([protectMainWithoutCheck, guardRule()]);
     const result = await harden({ root: site(false), gh });
-    expect(result.ok).toBe(true);
-    expect(rulesets[0]).toEqual({ id: 1, ...protectMainWithoutCheck });
-    expect(protectMainWithoutCheck.rules.map(({ type }) => type)).toEqual(['deletion', 'non_fast_forward', 'pull_request']);
-    expect(result.lines.join('\n')).toContain('so no check is asked for. Run carapace harden again once it has one.');
+    expect(result.ok).toBe(false);
+    expect(result.lines.slice(2)).toEqual([
+      '  git checkout -b add-carapace-check',
+      '  git add .github/workflows/check.yml',
+      '  git commit -m "Add the Carapace check"',
+      '  git push -u origin add-carapace-check',
+      '  gh pr create --fill',
+      `The rule 'Carapace: protect main' is already on, so the file arrives as a pull request. Merge it on GitHub. If Carapace Guard is on, approve it there first.`,
+    ]);
+    expect(rulesets[0]?.rules).toEqual(protectMainWithoutCheck.rules);
   });
 
   test('once the site has the workflow, running it again adds the check to the rule', async () => {

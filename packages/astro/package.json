@@ -46,7 +46,8 @@
     "routes",
     "layouts",
     "styles",
-    "fonts"
+    "fonts",
+    "workflows"
   ],
   "publishConfig": {
     "access": "public"
