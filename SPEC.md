@@ -692,14 +692,24 @@ Three rules decide what a check may do.
 
 | What | Refused | Warned, or named on the statement |
 |---|---|---|
-| Secrets | A key in a known format (a GitHub, Stripe, AWS, Cloudflare, Google or Slack key, a private key block), in a source file or in a built page. An `.env` file or a key file (`.pem`, `.key`) | A long random value given to a name such as `key`, `token`, `secret` or `password` |
+| Secrets | A key in a known format (a GitHub, Stripe, AWS, Cloudflare, Google or Slack key, a private key block), in a source file or in a built page. An `.env` file or a key file (`.pem`, `.key`) | A long random value given to a name such as `key`, `token`, `secret` or `password`. A service's test key |
 | Outside sites and services | A script, a frame or a form that reaches a host the settings don't list (the allow-list and "Behaviours" already say so) | Every host a change adds to the settings file or takes out, by name, with what it is for ("This lets the site send form answers to formspree.io"). A redirect to another host |
-| Packages | What step L4 lists: a lockfile that doesn't match npm, Carapace or Astro from anywhere but npm, a changed build script, a package younger than 14 days | Each new package with its age, its weekly downloads, whether it runs a script on install and its known advisories |
+| Packages | What step L4 lists: a lockfile that doesn't match npm, Carapace or Astro from anywhere but npm, Carapace moved to an older version, a changed build script, a package younger than 14 days | Each new package with its age, its weekly downloads, whether it runs a script on install and its known advisories |
 | Code that runs in the build | What step L6 finds | What that code can reach, in the owner's words |
 | Out of place | A link file or a submodule. Characters that make code read differently from how it runs (the Unicode direction marks). A program or an archive (`.exe`, `.dmg`, `.zip` and the like) | A source file no person could read (one line longer than 5,000 characters). A page that asks a visitor for a password or a card number |
-| Harm an owner wouldn't notice | | A `robots.txt` that hides the whole site, `noindex` on the home page, many pages deleted in one change, an image or a script too heavy for a phone |
+| Harm an owner wouldn't notice | | A `robots.txt` that hides the whole site, `noindex` on the home page, many pages deleted in one change, an image or a script too heavy for a phone, a photo that still says where it was taken |
 
 **A secret is caught twice, because by the pull request it is too late.** A pushed key is already exposed, and on a public repository it is already public. So the hook that runs after an edit says so at once, before anything is committed, and names where a key belongs (a build secret at the host). The check is the backstop for an agent with no hook. Its message says what people miss: deleting the line is not enough, and the key has to be replaced at the service. Neither one ever prints the key. A check's log on a public repository is public, so the message gives the kind of key, the file and the line.
+
+**Cases the table has to get right.**
+
+- **The checks run at every level.** Content passes the guard with nobody asked, and it is still read. A key pasted into a page is refused like one in a script.
+- **A key a service publishes as an example passes.** A site that teaches people to use Stripe or AWS shows example keys, and each service documents its own. A test key is a warning, because it can't spend money and it still shouldn't be public. Without this the first tutorial site meets a refusal with no way round it.
+- **A key added in one commit and taken out in the next is still exposed.** The check reads the lines each commit in the pull request added, not only the files as they end up.
+- **An older Carapace is refused.** The checks live in the package, so moving the package back a version is a way to drop one. A change may move `@carapace-cms/astro` forward and never back.
+- **A site that falls behind is told.** Nothing updates a site by itself, so `carapace check` prints one line when a newer Carapace is out, and an agent can open the update, which takes one click. It asks npm's registry for the newest version and nothing else, sends nothing about the site, and stays silent when there is no network. It is never a failure.
+- **A site that already exists gets the checks too.** Most arrive with a package update. The few that need the new workflow and hook arrive with the one-time move in step L1. A site that never ran `carapace harden` has checks that report and nothing that requires them.
+- **A check that can't run holds everything.** The rule requires the check, so a site whose GitHub Actions is switched off, or out of its free minutes on a private repository, can't merge anything. That is the right way to fail, and it has to be said on the docs page with how to fix it, or it looks like Carapace is broken.
 
 **The settings file can turn a service on. It can't turn a check off.** It holds only choices the package offers (forms, analytics, embeds), and there is no option in it that loosens a check. A change to it is level 3. The guard's sentence for it is fixed, because the guard reads no file. The host's name comes from the check, which compares the change's settings with `main`'s and writes the difference on the statement.
 
