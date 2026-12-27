@@ -47,7 +47,8 @@
     "layouts",
     "styles",
     "fonts",
-    "workflows"
+    "workflows",
+    "agents"
   ],
   "publishConfig": {
     "access": "public"

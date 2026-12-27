@@ -1,5 +1,5 @@
-// Writes starter/docs/blocks.md from the block registry, so the list an agent reads in a new
-// site can't drift from what the build accepts. Run it after the registry changes:
+// Writes the block list from the block registry, into the package's guides and into the starter,
+// so the list an agent reads can't drift from what the build accepts. Run it after the registry changes:
 //   node scripts/starter-blocks.mjs
 // `--check` writes nothing and exits 1 when the file is stale. A test runs it that way.
 //
@@ -8,7 +8,9 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { registry } from '../packages/astro/src/registry/index.ts';
 
-const file = fileURLToPath(new URL('../starter/docs/blocks.md', import.meta.url));
+// The starter's copy goes when the starter moves to a release whose package holds the guides.
+const files = ['packages/astro/agents/blocks.md', 'starter/docs/blocks.md'];
+const at = (name) => fileURLToPath(new URL(`../${name}`, import.meta.url));
 
 const show = (value) => (typeof value === 'string' ? `"${value}"` : String(value));
 
@@ -54,19 +56,21 @@ ${blocks.join('\n\n')}
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   if (process.argv.includes('--check')) {
-    let current = '';
-    try {
-      current = readFileSync(file, 'utf8');
-    } catch {
-      // No file yet counts as stale.
-    }
-    if (current !== page) {
-      console.error('starter/docs/blocks.md is stale. Run: node scripts/starter-blocks.mjs');
+    const stale = files.filter((name) => {
+      try {
+        return readFileSync(at(name), 'utf8') !== page;
+      } catch {
+        // No file yet counts as stale.
+        return true;
+      }
+    });
+    if (stale.length > 0) {
+      console.error(`${stale.join(' and ')} ${stale.length === 1 ? 'is' : 'are'} stale. Run: node scripts/starter-blocks.mjs`);
       process.exit(1);
     }
-    console.log('starter/docs/blocks.md is up to date.');
+    console.log(`${files.join(' and ')} are up to date.`);
   } else {
-    writeFileSync(file, page);
-    console.log(`Wrote ${file}`);
+    for (const name of files) writeFileSync(at(name), page);
+    console.log(`Wrote ${files.join(' and ')}`);
   }
 }

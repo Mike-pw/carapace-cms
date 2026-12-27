@@ -38,7 +38,7 @@ The 5 protection changes were: the first import of the site, the CI workflow, ge
 
 Measured before any code for the levels was written. Test branches, pull requests and one ruleset were made on `Mike-pw/guard-test` and removed afterwards (see "What was left behind" at the end). Nothing was merged there. Versions: Astro 7.5.3, `@carapace-cms/astro` 0.1.7, Node 24.
 
-**Nothing found here stops the plan. Six answers adjust it.** They are listed under "What this changes", for Mike to agree before the step that uses each.
+**Nothing found here stops the plan. Six answers adjust it.** They are listed under "What this changes", and Mike agreed them on 2026-12-27.
 
 ## 1. The workflow as a stub
 
@@ -210,7 +210,7 @@ For the docs page: "check: Expected, waiting for status to be reported" means th
 
 ## What this changes
 
-For Mike to agree. None is built yet.
+**Mike agreed all six on 2026-12-27 ("LGTM").** The spec's table of default checks and steps L2 and L5 in `HANDOFF.md` now hold them. None is built yet.
 
 1. **A Google key is a warning, not a refusal.** The spec's table lists it under "Refused". Google says some of its keys belong in a page.
 2. **The "long random value" and "long line" warnings read source files only.** On built pages each fired on every page.
