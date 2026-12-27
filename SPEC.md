@@ -607,7 +607,7 @@ The check says: `people` or `plans` that holds anything but its own item, a `per
 
 | What | How an author gets it | What Carapace draws |
 | --- | --- | --- |
-| A menu for a phone | Nothing. A menu of more than three links folds under 52rem | The menu is in the page twice: the row of links, and the same links in a `<details>` behind a button. The stylesheet shows one of the two, so a screen reader meets one. Open, the list lies over the top of the page and each link is 44 px tall |
+| A menu for a phone | Nothing. A menu of more than three links folds under 52rem | The menu is in the page twice: the row of links, and the same links in a `<details>` behind a button. The stylesheet shows one of the two, so a screen reader meets one. Open, the menu is the whole screen, each link is a row 52 px tall, a list longer than the screen scrolls inside it, the page behind stays still, and the button becomes a cross that closes it |
 | A notice | `"notice": "Closed 24 December to 2 January."` in `content/site.json`, or `{ "text", "href", "label" }` for one with a link | A named region above the header of every page, in the accent colour |
 | A breadcrumb | Nothing. `"breadcrumb": false` turns it off | On a page inside a folder: Home, each folder above that has a page of its own, then the page, which is not a link. The same steps search engines already read |
 | A page's shape | `shape: landing`, `article` or `docs` in the page's metadata | See below. With no shape a page is the column of text it always was |
@@ -623,6 +623,7 @@ Decided here:
 
 - **Measured first.** With eight links at 390 px the header was 180 px tall, 21% of the screen, with the menu on three rows and each link 38 px tall. Folded, the same header is 65 px. A site with its own layout wraps the default one and fills its slots, so nothing in `layout.md`'s way of working changes.
 - **Two copies of the menu, not one.** One `<details>` that a wide screen forces open needs `::details-content`, which Safari has had only since 18.4. Two lists cost about 500 bytes for eight links and work everywhere.
+- **The open menu is the whole screen** (Mike, 2026-12-27), not a panel under the header. Measured in Chrome at 390 by 844 with fifteen links: the menu is 390 by 844, its list scrolls, and the page under it doesn't move sideways or scroll. On a phone the header loses its blur, since a blurred element holds a fixed one inside it.
 - **Three links or fewer stay as a row.** They fit beside the name on a phone.
 - **The breadcrumb is outside `<main>`.** `<main>` holds the page's own words and nothing else, which is what the block contract compares with the Markdown copy.
 - **The notice can't be closed.** Closing it needs a script and somewhere to remember the choice. It is one line, and the author takes it out when it is over. It is not in the Markdown copy of a page.
