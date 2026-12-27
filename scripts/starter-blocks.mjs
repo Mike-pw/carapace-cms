@@ -1,4 +1,4 @@
-// Writes the block list from the block registry, into the package's guides and into the starter,
+// Writes the block list from the block registry, into the package's guides,
 // so the list an agent reads can't drift from what the build accepts. Run it after the registry changes:
 //   node scripts/starter-blocks.mjs
 // `--check` writes nothing and exits 1 when the file is stale. A test runs it that way.
@@ -8,8 +8,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { registry } from '../packages/astro/src/registry/index.ts';
 
-// The starter's copy goes when the starter moves to a release whose package holds the guides.
-const files = ['packages/astro/agents/blocks.md', 'starter/docs/blocks.md'];
+const files = ['packages/astro/agents/blocks.md'];
 const at = (name) => fileURLToPath(new URL(`../${name}`, import.meta.url));
 
 const show = (value) => (typeof value === 'string' ? `"${value}"` : String(value));
@@ -68,7 +67,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       console.error(`${stale.join(' and ')} ${stale.length === 1 ? 'is' : 'are'} stale. Run: node scripts/starter-blocks.mjs`);
       process.exit(1);
     }
-    console.log(`${files.join(' and ')} are up to date.`);
+    console.log(`${files.join(' and ')} ${files.length === 1 ? 'is' : 'are'} up to date.`);
   } else {
     for (const name of files) writeFileSync(at(name), page);
     console.log(`Wrote ${files.join(' and ')}`);

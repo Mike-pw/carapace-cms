@@ -2,17 +2,17 @@
 
 For a quiz, a calculator, a filter, a game, or an effect on every page. This is a stopgap until Carapace ships behaviours, and it follows the same rules they will have, so the site moves over cleanly.
 
-Tell the person first: this adds code that runs in their visitors' browsers.
+Tell the person first: this adds code that runs in their visitors' browsers. If they asked for the interactive thing themselves, don't stop to ask again. Build it, and say so in your summary and in the pull request's first line.
 
 ## The rules
 
-1. **The page works without the script.** Build the widget's HTML in a component, `src/behaviours/<Name>.astro`, so it is on the page before any script runs. The script adds to it.
+1. **The page works without the script.** Build the widget's HTML in a component, `src/behaviours/<Name>.astro`, so it is on the page before any script runs. The script adds to it. A `<canvas>` is the exception, because it is blank until a script draws on it: put one sentence beside it that says what it is and that it needs a browser with scripts on, and keep its buttons `hidden` until the script runs.
 2. **The script is a plain `<script>` in that component, with no attributes.** Astro bundles it, and the build writes its hash into the page's security policy, so it runs and nothing else does. Longer code goes in `.ts` files in `src/behaviours/` that the script imports. No `is:inline`, no script file in `public/`, no script in a page, ever. Each of those fails the build.
-3. **Every word a visitor sees is in `content/`.** The page passes wording to the tag, or the component reads a `.json` file in `content/`. A script holds no sentences. For "1 guest, 2 guests", pass both forms from content.
+3. **Every word a visitor sees is in `content/`.** The page passes wording to the tag, or the component reads a `.json` file in `content/`. A script holds no sentences, and neither does `src/blocks.mjs`. For "1 guest, 2 guests", pass both forms from content. A canvas's label and anything a script writes on it come from the tag's attributes too.
 4. **A list of things** (recipes, events, products) is one `.json` file in `content/`. The component renders every entry as HTML at build.
 5. **No calls to other sites.** No `fetch`, no script or font from another address.
 6. **Browser storage** (`localStorage`) only for the visitor's own choices, such as a score or a setting. Some browsers block it, so catch the error and carry on without it. Say so in the pull request.
-7. **Styles go in `src/styles/custom.css`**, and every class starts with the widget's name (`quiz-option`, not `option`), so two widgets can't restyle each other. No `<style>` in a component and no `style=` attributes: both fail the build. A script may set a style on an element.
+7. **Styles go in `src/styles/custom.css`**, and every class starts with the widget's name (`quiz-option`, not `option`), so two widgets can't restyle each other. No `<style>` in a component and no `style=` attributes: both fail the build. A script may set a style on an element. A script that paints, as on a canvas, reads its colours from custom properties set in `custom.css`, with a light and a dark value, so it follows the visitor's mode.
 8. **Keep it small.** Past 25 KB of script on one page, compressed, stop and ask.
 
 ## The files you may change for this
@@ -23,7 +23,7 @@ Tell the person first: this adds code that runs in their visitors' browsers.
 | `src/behaviours/*.ts` | New. Code the script imports. |
 | `src/blocks.mjs` | The widget's tag, as a block of the site's own. See below, and `own-blocks.md`, beside this file. |
 
-A page can use a tag only when Carapace knows it. Add the widget as a block, in `src/blocks.mjs`:
+A page can use a tag only when Carapace knows it. Add the widget as a block, in `src/blocks.mjs`. A new site has no such file: make it, and Carapace reads it with nothing else to change.
 
 ```js
 export const blocks = {
@@ -31,11 +31,13 @@ export const blocks = {
     description: 'A short quiz with a score.',
     useWhen: 'A page asks the visitor a few questions.',
     attributes: {
+      title: { type: 'string', description: 'The quiz’s name, shown above it.', required: true },
       questions: { type: 'string', description: 'The .json file with the questions, next to the page.', required: true },
     },
     children: 'none',
-    example: '{% quiz questions="./quiz.json" /%}',
-    markdown: () => 'A quiz. It needs a browser.',
+    example: '{% quiz title="Which bread are you?" questions="./quiz.json" /%}',
+    // What the Markdown copy of the page says in the widget's place. It comes from the page, like every other word.
+    markdown: ({ title }) => title,
     behaviour: null,
     component: './src/behaviours/Quiz.astro',
   },
@@ -50,7 +52,7 @@ The security headers and the policy for scripts are written by the build. There 
 
 ## Bigger than a widget
 
-A game with levels, a tool with several screens, or anything that wants sound, offline use, installing as an app or a background worker is more than a widget. Stop and tell the person what it needs before you build it.
+A game on one screen, drawn on a canvas or not, is a widget: build it by the rules above. A game with levels, a tool with several screens, or anything that wants sound, offline use, installing as an app or a background worker is more than a widget. Stop and tell the person what it needs before you build it.
 
 ## Try it in a browser
 
@@ -58,4 +60,4 @@ A game with levels, a tool with several screens, or anything that wants sound, o
 
 ## Done when
 
-`npm run check` passes, each widget shows its content with scripts turned off, you have used each widget in a browser with an empty console or said that you couldn't, `SITE.md` lists each widget with its tag and the page it is on, and the pull request says in its first line that it adds code that runs in visitors' browsers.
+`npm run check` passes, each widget shows its content with scripts turned off (for a canvas, the sentence beside it), you have used each widget in a browser with an empty console or said that you couldn't, `SITE.md` lists each widget with its tag and the page it is on, and the pull request says in its first line that it adds code that runs in visitors' browsers.

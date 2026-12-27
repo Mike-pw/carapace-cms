@@ -4,11 +4,11 @@ Carapace's blocks are fixed: a site can't change one or take its name. A site ca
 
 Use this when the blocks in `blocks.md`, beside this file, can't make what the person asked for. Try them first: a grid of cards covers most things.
 
-Tell the person before you start: this adds code to their site, so the change will wait for their approval, and they should look at every page that uses the new block.
+Tell the person before you start: this adds code to their site, so the change will wait for their approval, and they should look at every page that uses the new block. If they asked for it themselves, build it and say so in your summary.
 
 ## A new block
 
-Two things: a component, and its entry in `src/blocks.mjs`.
+Two things: a component, and its entry in `src/blocks.mjs`. A new site has no `src/blocks.mjs`. Make it, and Carapace reads it with nothing else to change.
 
 ```astro
 ---
