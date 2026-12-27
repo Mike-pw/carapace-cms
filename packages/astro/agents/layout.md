@@ -16,7 +16,7 @@ It wraps Carapace's own layout, which draws the header, the menu and the footer,
 | --- | --- |
 | `head` | Extra tags in the head of every page: an icon, a share image tag, a font preload. |
 | `brand` | What the header shows in place of the site's name: a logo, with the name beside it or as its `alt`. |
-| `header-end` | Something at the right end of the header, such as one button. |
+| `header-end` | Something at the right end of the header. One button there needs no layout: it is `action` in `content/site.json`. Filling this slot takes that button's place. |
 | `footer` | A whole footer, in place of Carapace's. |
 
 ## Examples

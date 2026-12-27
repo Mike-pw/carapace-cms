@@ -9,7 +9,7 @@ Don't edit this file. Notes about this one site go in `SITE.md`. Read it before 
 | Path | Whose | Rule |
 | --- | --- | --- |
 | `content/*.mdoc` | The site's | Pages. Edit and add freely. `content/about.mdoc` becomes `/about/`, and `content/games/tag.mdoc` becomes `/games/tag/`. Images and `.json` data sit next to the page that uses them. |
-| `content/site.json` | The site's | `name`, `url` (the site's address, which turns on the sitemap, share pictures and `llms.txt`), `nav` (each a `label` and an `href`), `footer` (one line of text, optional) and the `setup` flag. |
+| `content/site.json` | The site's | `name`, `url` (the site's address, which turns on the sitemap, share pictures and `llms.txt`), `nav` (each a `label` and an `href`), `footer` (one line of text, optional), `action` (one button in the header, such as Book or Call), `business` (phone, email, address, hours, drawn in the footer) and the `setup` flag. The `build-site.md` guide shows both. |
 | `content/redirects.json`, `content/addresses.txt` | The site's | Old addresses. When a page moves or goes, `npm run check` fails until `redirects.json` says where its address leads now, and it gives the line to add. The check keeps `addresses.txt` itself. Commit it, and never take a line out. |
 | `src/styles/custom.css`, `src/assets/` | The site's | Colours, fonts and any extra styling go in `custom.css` and nowhere else. A font file or a picture the stylesheet uses goes in `src/assets/`. |
 | `src/layouts/Site.astro` | The site's | The frame around every page: a logo, extra tags in the head, a footer with links. Read the `layout.md` guide first. |

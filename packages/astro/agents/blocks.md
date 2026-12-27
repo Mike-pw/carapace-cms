@@ -63,7 +63,7 @@ Holds Markdown and other blocks.
 
 A bordered box for one idea: title, text, optional link. One idea should stand apart from the text around it. Put several in a grid.
 
-- `href` (url, optional). Where the card goes when clicked.
+- `href` (link, optional). Where the card goes when clicked.
 - `tone` (string, optional). Use accent to make one card stand out from the others. One of `"plain"`, `"accent"`. Default `"plain"`.
 - `span` (number, optional). How many grid columns the card takes up. Only matters inside a grid. One of `1`, `2`, `3`, `4`. Default `1`.
 
@@ -110,7 +110,7 @@ We are closed on public holidays.
 
 A link drawn as a button. The page has one thing it wants people to do, such as Get started or Book a table. One or two on a page. Any other link is a Markdown link.
 
-- `href` (url, required). Where the button goes.
+- `href` (link, required). Where the button goes.
 - `label` (string, required). The words on the button. Say what happens, such as Book a table.
 - `tone` (string, optional). Use plain for a second, quieter button beside the main one. One of `"accent"`, `"plain"`. Default `"accent"`.
 

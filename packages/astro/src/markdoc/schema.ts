@@ -9,7 +9,7 @@ import type {
 } from '@markdoc/markdoc';
 import type { Registry, RegistryAttribute, RegistryEntry } from '../registry/index.js';
 import { closestIcon, iconSetName, isIcon } from '../icons.js';
-import { isSafeUrl, urlRule } from '../url.js';
+import { isSafeLink, isSafeUrl, linkRule, urlRule } from '../url.js';
 
 /**
  * The registry's `url` type, as a Markdoc attribute type. Markdoc calls
@@ -38,7 +38,27 @@ export class Url implements CustomAttributeTypeInterface {
   }
 }
 
-const types = { string: String, number: Number, boolean: Boolean, url: Url } as const;
+/** The registry's `link` type: what `url` takes, and a phone number or an email address. */
+export class Link implements CustomAttributeTypeInterface {
+  validate(value: unknown, _config: Config, name: string): ValidationError[] {
+    if (typeof value === 'string' && isSafeLink(value)) return [];
+    return [
+      {
+        id: 'attribute-value-invalid',
+        level: 'error',
+        message: `Attribute '${name}' must be ${linkRule}. Got '${String(value)}' instead.`,
+      },
+    ];
+  }
+
+  /** As for `Url`: a value from a variable is checked here, once it is filled in. */
+  transform(value: unknown): Scalar {
+    if (value === undefined || (typeof value === 'string' && isSafeLink(value))) return value as string;
+    throw new Error(`A link must be ${linkRule}. Got '${String(value)}' instead.`);
+  }
+}
+
+const types = { string: String, number: Number, boolean: Boolean, url: Url, link: Link } as const;
 
 function attribute(from: RegistryAttribute): SchemaAttribute {
   const schema: SchemaAttribute = {

@@ -1128,12 +1128,12 @@ What a small business site can’t go without, and where each stands. It is less
 | --- | --- |
 | Pages, a menu, a 404 page, a title and description per page | Built |
 | A preview before anything is live, and a way back | Built, through pull requests |
-| A phone number that dials when tapped, and an email link | A Markdown link works. A block’s link refuses `tel:` and `mailto:` today, because the `url` type takes only site paths and http(s). To allow on links, never on `src` (step 16) |
-| One clear action in the header (Book, Call, Get a quote) | With the layout and `nav.json` (step 16) |
+| A phone number that dials when tapped, and an email link | Built (step 16, part one). A card’s and a button’s `href` take `tel:` and `mailto:`, each matched whole. A `src` takes neither |
+| One clear action in the header (Book, Call, Get a quote) | Built (step 16, part one): `"action"` in `content/site.json`, where the menu is |
 | A contact form that works | The `form` block is built and v0.1 ships nowhere to post to. A step of its own (step 17): fields written once, posting to a form service, a CRM or a webhook the owner names |
 | A sitemap, redirects | Step 15 |
 | Opening hours, an address with a map | Content, and an embed. A map’s host has to be on the site’s embed list, which is a setting |
-| Business details in the form search engines read (name, address, phone, hours) | Fields in `site.json` (step 16), written as JSON-LD by the build and never by hand (first after step 22) |
+| Business details in the form search engines read (name, address, phone, hours) | Built (step 16, part one): `"business"` in `content/site.json`. The footer draws them, and the home page’s JSON-LD holds the same fields under schema.org’s names |
 | A share image for links | The share-image template (after step 22) |
 | Their own domain | The custom-domain guide (after step 22) |
 | Simple visitor numbers | No path yet. It has to be one with no script on the page, since the policy blocks those: the host’s own counts where it has them |

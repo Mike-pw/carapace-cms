@@ -295,6 +295,21 @@ describe('a site with nothing of its own but content', () => {
     }
   });
 
+  test('the one action is a button at the end of the header, and it can dial', () => {
+    for (const address of addresses) {
+      expect(built(address)).toContain('</nav><a class="button button-small header-action" href="tel:+15550100">Call the workshop</a></div>');
+    }
+  });
+
+  test('the footer draws the business’s details from content/site.json, with a phone link that dials and an email link that writes', () => {
+    expect(built('about/index.html')).toContain(
+      '<div class="footer-business"><address>4 Mill Lane<br>Riverside R1 2AB</address>' +
+        '<p><a href="tel:+15550100">+1 555 0100</a><br><a href="mailto:hello@riversidebikes.example">hello@riversidebikes.example</a></p>' +
+        '<ul class="footer-hours"><li>Tue to Sat, 09:00 to 17:00</li></ul>' +
+        '<ul class="footer-profiles"><li><a href="https://www.instagram.com/riversidebikes">Instagram</a></li></ul></div>',
+    );
+  });
+
   test('the menu marks the page being shown, and no other', () => {
     expect(built('repairs/index.html')).toContain(menu);
     expect(built('index.html')).toContain('<li><a href="/" aria-current="page">Home</a></li>');
@@ -309,9 +324,9 @@ describe('a site with nothing of its own but content', () => {
   test('the footer has the name, the line from site.json, the menu again and the link to Carapace', () => {
     expect(built('about/index.html')).toContain(
       '<footer class="site-footer"><div class="wrap footer-inner"><div><p class="footer-brand">Riverside Bikes</p>' +
-        `<p class="footer-tag">Open Tuesday to Saturday, 9 to 5.</p>${credit}</div>` +
-        '<nav aria-label="Footer"><ul class="footer-links"><li><a href="/">Home</a></li>',
+        `<p class="footer-tag">Open Tuesday to Saturday, 9 to 5.</p>${credit}</div>`,
     );
+    expect(built('about/index.html')).toContain('</div><nav aria-label="Footer"><ul class="footer-links"><li><a href="/">Home</a></li>');
   });
 
   test('the home page has cards in a grid and a callout', () => {
@@ -407,8 +422,8 @@ async function failure(name: string): Promise<string> {
 test('a link that would run code fails the build, with its file and line', { timeout: 60_000 }, async () => {
   expect(await failure('unsafe-link')).toContain(
     'The content has problems, so nothing was built.\n\n' +
-      "content/index.mdoc:8  error  Attribute 'href' must be a site path (/about/), a relative path (./photo.jpg) " +
-      "or an http(s) address. Got 'javascript:alert(1)' instead.",
+      "content/index.mdoc:8  error  Attribute 'href' must be a site path (/about/), an http(s) address, a phone number (tel:+15550100) or an email address (mailto:hello@example.com). " +
+      "Got 'javascript:alert(1)' instead.",
   );
 });
 

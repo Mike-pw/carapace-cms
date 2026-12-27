@@ -8,7 +8,7 @@ import { iconSetName } from '../icons.js';
 import { tagSchemas } from '../markdoc/schema.js';
 import type { Registry } from '../registry/index.js';
 import { settingsFrom, type Settings } from '../settings.js';
-import { isSafeUrl, urlRule } from '../url.js';
+import { isSafeUrl, linkRule, urlRule } from '../url.js';
 
 /** One thing wrong with a page. The shape every check returns (SPEC.md, "Plugin interface"). */
 export interface Problem {
@@ -85,7 +85,7 @@ function written(registry: Registry, tag: string, name: string): string {
   if (attribute.values) return `${name}=${quote(attribute.default ?? attribute.values[0])}`;
   if (attribute.type === 'number') return `${name}=2`;
   if (attribute.type === 'boolean') return `${name}=true`;
-  if (attribute.type === 'url') return `${name}="/a-page/"`;
+  if (attribute.type === 'url' || attribute.type === 'link') return `${name}="/a-page/"`;
   return `${name}="..."`;
 }
 
@@ -140,6 +140,7 @@ function explain(registry: Registry, error: ValidationError, node: Node): Pick<F
         };
       }
       if (attribute?.type === 'url') return { message: error.message, fix: `Use ${urlRule}.` };
+      if (attribute?.type === 'link') return { message: error.message, fix: `Use ${linkRule}.` };
       if (tag === 'icon') {
         const nearest = /Did you mean '([^']+)'/.exec(error.message)?.[1] ?? 'check';
         return { message: error.message, fix: `Write name="${nearest}", or the name of another ${iconSetName} icon.` };

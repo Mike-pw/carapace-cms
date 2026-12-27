@@ -300,9 +300,25 @@ hr {
   row-gap: 0;
 }
 
+/* The one action, from "action" in content/site.json. It sits at the far end. */
+.header-action {
+  margin-left: auto;
+}
+
 @media (max-width: 52rem) {
   .site-header {
     position: static;
+  }
+
+  /* On a phone the action stays on the first row, beside the name, and the menu takes the row under it. */
+  .header-inner:has(.header-action) .site-nav {
+    order: 2;
+    flex-basis: 100%;
+    margin-bottom: 0.5rem;
+  }
+
+  .header-action {
+    margin-block: 0.7rem 0.3rem;
   }
 }
 
@@ -424,6 +440,38 @@ hr {
 
 .footer-small a {
   color: inherit;
+}
+
+/* The business's details, from content/site.json: the address, the phone and email, the hours, and its pages elsewhere. */
+.footer-business {
+  display: grid;
+  gap: 0.6rem;
+  align-content: start;
+}
+
+.footer-business :is(address, p, ul) {
+  margin: 0;
+  padding: 0;
+  font-style: normal;
+  list-style: none;
+}
+
+.footer-business li + li {
+  margin: 0;
+}
+
+.footer-business a {
+  color: var(--on-ink-soft);
+}
+
+.footer-business a:hover {
+  color: var(--on-ink);
+}
+
+.footer-profiles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.2rem 1rem;
 }
 
 /* ---------- Reading pages ---------- */

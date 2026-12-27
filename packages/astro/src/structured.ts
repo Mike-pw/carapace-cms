@@ -4,6 +4,8 @@
  * draw the page, so it can't say something the page doesn't.
  */
 
+import type { Business, Day } from './site.js';
+
 export interface Crumb {
   name: string;
   /** The page's address on the site, such as `/guides/`. */
@@ -40,18 +42,59 @@ export interface PageFacts {
   url: string;
   /** The way down to the page, from `crumbs`. One step means the home page. */
   crumbs: readonly Crumb[];
+  /** The business's details from `content/site.json`, on the page that describes the business. */
+  business?: Business;
+}
+
+const dayNames: Record<Day, string> = { Mon: 'Monday', Tue: 'Tuesday', Wed: 'Wednesday', Thu: 'Thursday', Fri: 'Friday', Sat: 'Saturday', Sun: 'Sunday' };
+
+/** The business as schema.org describes one, from the same fields the footer draws. */
+function businessNode(site: string, name: string, business: Business): Record<string, unknown> {
+  const { type, phone, email, address, hours, profiles } = business;
+  return {
+    '@type': type ?? 'LocalBusiness',
+    '@id': `${site}#business`,
+    url: site,
+    ...(name ? { name } : {}),
+    ...(phone ? { telephone: phone } : {}),
+    ...(email ? { email } : {}),
+    ...(address
+      ? {
+          address: {
+            '@type': 'PostalAddress',
+            ...(address.street ? { streetAddress: address.street } : {}),
+            ...(address.city ? { addressLocality: address.city } : {}),
+            ...(address.region ? { addressRegion: address.region } : {}),
+            ...(address.postcode ? { postalCode: address.postcode } : {}),
+            ...(address.country ? { addressCountry: address.country } : {}),
+          },
+        }
+      : {}),
+    ...(hours?.length
+      ? {
+          openingHoursSpecification: hours.map((entry) => ({
+            '@type': 'OpeningHoursSpecification',
+            dayOfWeek: entry.days.map((day) => dayNames[day]),
+            opens: entry.opens,
+            closes: entry.closes,
+          })),
+        }
+      : {}),
+    ...(profiles?.length ? { sameAs: [...profiles] } : {}),
+  };
 }
 
 /**
  * One graph for a page: the site, the page as part of it, and the way down to
  * the page when it isn't the home page.
  */
-export function structuredData({ site, name, title, description, url, crumbs: steps }: PageFacts): Record<string, unknown> {
+export function structuredData({ site, name, title, description, url, crumbs: steps, business }: PageFacts): Record<string, unknown> {
   const website = `${site}#website`;
   const graph: Record<string, unknown>[] = [
     { '@type': 'WebSite', '@id': website, url: site, ...(name ? { name } : {}) },
     { '@type': 'WebPage', '@id': url, url, name: title, description, isPartOf: { '@id': website } },
   ];
+  if (business) graph.push(businessNode(site, name, business));
   if (steps.length > 1) {
     graph.push({
       '@type': 'BreadcrumbList',

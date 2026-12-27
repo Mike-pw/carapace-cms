@@ -625,6 +625,20 @@ The first test asked for a hero, a button link, a row of figures and numbered st
 
 Done when: a fixture site with five pages, a menu, a footer, a hero, cards in a grid and a callout builds with no CSS of its own. Changing one colour in `tokens.json` changes it everywhere, in light and dark, and a colour pair under 4.5:1 for body text fails `check`.
 
+**Part one built 2026-12-27, on top of step 15: what a small business can't go without.** The three bullets above, and nothing of the theme.
+
+- **`tel:` and `mailto:` on a link.** A new attribute type, `link`, is `url` plus a phone number and an email address, each matched whole (no `?body=`, no second scheme). The card's and the button's `href` are `link`. The media's `src` stays `url`.
+- **One action in the header** is `"action": { "label", "href" }` in `content/site.json`, not in a `nav.json`: the menu has lived in `site.json` since step 11b, and there is no `nav.json`. It is the default of the layout's `header-end` slot, so a site's own layout that fills the slot takes its place. On a phone it stays on the first row and the menu goes under it.
+- **The business's details** are `"business"` in `content/site.json`: `type`, `phone`, `email`, `address` (`street`, `city`, `region`, `postcode`, `country`), `hours` (each `days`, `opens`, `closes`) and `profiles`. The footer draws them. The home page's structured data gains the business under schema.org's names (`telephone`, `PostalAddress`, `OpeningHoursSpecification`, `sameAs`), from the same fields.
+- Looked at in a browser at 390 px and 1280 px, in light and dark.
+
+**The rest of step 16 waits on Mike (asked 2026-12-27):**
+
+1. **`tokens.json` or `custom.css`.** The step says "one CSS file from `tokens.json`". Since it was written the theme was built as named colours and sizes in Carapace's stylesheet, which a site overrides in `src/styles/custom.css` (steps 11b and 13). A `tokens.json` would be a second place for the same thing. Recommended: keep `custom.css`, and have the contrast check read it.
+2. **Heading links with a copy icon, a copy button on code, and syntax colours** as theme defaults. Still open from the old plan.
+3. **How a page shows a business detail without a second copy.** Content can't hold a variable (the check refuses one), so it needs a block, and the core set is fixed. Today the footer shows the details on every page, and a page that wants the phone number in its text types it again. Proposed: one block, `{% contact /%}`, that draws the same fields.
+4. **Hero, a row of figures, numbered steps.** `button` is built. The other three need the "block or a style of a block" answer, with the theme.
+
 **Step 17. Forms.**
 Spec: "Forms are a piece of their own". The `form` block and `carapace({ forms })` are built, and they take only an endpoint. This step makes a form something a small business can rely on. It ships no server code. A form posts to a form service the owner names.
 

@@ -7,5 +7,14 @@
     { "label": "About", "href": "/about/" },
     { "label": "Contact", "href": "/contact/" }
   ],
-  "footer": "Open Tuesday to Saturday, 9 to 5."
+  "footer": "Open Tuesday to Saturday, 9 to 5.",
+  "action": { "label": "Call the workshop", "href": "tel:+15550100" },
+  "business": {
+    "type": "BikeStore",
+    "phone": "+1 555 0100",
+    "email": "hello@riversidebikes.example",
+    "address": { "street": "4 Mill Lane", "city": "Riverside", "postcode": "R1 2AB" },
+    "hours": [{ "days": ["Tue", "Wed", "Thu", "Fri", "Sat"], "opens": "09:00", "closes": "17:00" }],
+    "profiles": ["https://www.instagram.com/riversidebikes"]
+  }
 }

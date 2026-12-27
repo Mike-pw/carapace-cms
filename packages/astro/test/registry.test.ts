@@ -14,7 +14,7 @@ const entry = (name: string): RegistryEntry => {
 };
 
 const jsType = (attribute: RegistryAttribute): 'string' | 'number' | 'boolean' =>
-  attribute.type === 'url' ? 'string' : attribute.type;
+  attribute.type === 'url' || attribute.type === 'link' ? 'string' : attribute.type;
 
 const tagsIn = (source: string): Node[] =>
   [...Markdoc.parse(source).walk()].filter((node) => node.type === 'tag');
@@ -38,7 +38,7 @@ describe.each(coreSet)('%s', (name) => {
 
   test('declares its attributes fully', () => {
     for (const [key, attribute] of Object.entries(entry(name).attributes)) {
-      expect(['string', 'number', 'boolean', 'url'], key).toContain(attribute.type);
+      expect(['string', 'number', 'boolean', 'url', 'link'], key).toContain(attribute.type);
       expect(attribute.required, key).toBeTypeOf('boolean');
       expect(attribute.description.trim(), key).not.toBe('');
       for (const value of attribute.values ?? []) expect(value, key).toBeTypeOf(jsType(attribute));
@@ -143,7 +143,7 @@ describe('button', () => {
   test('needs an address and words, and has two tones', () => {
     const { href, label, tone } = entry('button').attributes;
     expect([href?.required, label?.required, tone?.required]).toEqual([true, true, false]);
-    expect(href?.type).toBe('url');
+    expect(href?.type).toBe('link');
     expect(tone?.values).toEqual(['accent', 'plain']);
     expect(tone?.default).toBe('accent');
   });
