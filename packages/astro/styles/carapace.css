@@ -733,6 +733,7 @@ a.card-accent h3::after {
 }
 
 .form input,
+.form select,
 .form textarea {
   font: inherit;
   font-weight: 400;
@@ -743,6 +744,28 @@ a.card-accent h3::after {
 
 .form textarea {
   min-height: 8rem;
+}
+
+/* A tick box sits before its words, on one line. */
+.form label.form-check {
+  display: flex;
+  align-items: baseline;
+  gap: 0.6rem;
+  font-weight: 400;
+}
+
+.form .form-check input {
+  flex: none;
+  padding: 0;
+}
+
+/* The trap field: off the page for a person, there for a robot that fills in every field. */
+.form-trap {
+  position: absolute;
+  left: -9999px;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
 }
 
 .form button {

@@ -346,6 +346,18 @@ Everything else is a behaviour or an add-on plugin. The small interactive pieces
 - **Spam** gets a hidden trap field where the receiver understands one. A challenge that loads a script from another host stays off by default, since the policy blocks it.
 - **Nothing is kept.** Carapace stores no submissions, and a form sets nothing in the visitor’s browser.
 
+**As built (step 17, 2026-12-27).**
+
+- **A form's definition is a part of `carapace.settings.json`**, under `forms`, by name, and not a file of its own. That file is already where a form's address lives, where the check and the fix lines send an agent, and the one settings file at level 3, so a new destination always needs the owner's click. `content/site.json` is level 2 and is meant to pass with no click one day, so a destination can't live there.
+- **What a form holds:** `endpoint`, `fields`, `submit`, `thanks`, `thanksField` and `trap`. A field holds `name`, `label`, `type`, `required`, and `options` (a choice), `value` (a hidden field or a checkbox) or `autocomplete` where they apply. The types are `text`, `email`, `phone`, `long-text`, `choice`, `checkbox`, `number`, `date` and `hidden`.
+- **A field's name is the receiver's to choose.** Only spaces, quote marks and angle brackets are refused, so `EMAIL` and `00N5e00000abcde` come through unchanged.
+- **`form-action` is in each page's own policy tag**, with the rest of the policy, written from the definitions. Measured in Chrome on 2026-12-27: the rule in a `<meta>` policy is enforced exactly as it is from a header. It also holds the address a form service sends the visitor on to after the post. So the rule is `'self'`, the host of each form's `endpoint`, and the site's own address (for a preview, which is on another host than the one the service sends the visitor back to). A site with no forms gets `form-action 'self'`.
+- **The thank-you page** is `thanks`, a page of the site, and the check fails after the build when the site has no page there. A service that reads the page's address from a field gets it through `thanksField`, as a whole address made from `url` in `content/site.json`.
+- **The trap** is a text field in a block that sits off the page, named by `trap`. Carapace knows no service by name. What each one needs is in the `forms.md` guide, from the service's own docs.
+- **The check says every problem in one run**, each with the settings file, the line and the fix. The build stops with the same words.
+- **The statement** gets a heading of its own, "Where the forms send what visitors type", when a change adds a form, removes one, moves its `endpoint`, changes a hidden field's fixed value or changes its thank-you page. A hidden value is named because at some services (Web3Forms' `access_key`) it is what decides whose inbox the answers reach.
+- **A form from before 0.2**, with an `endpoint` and no `fields`, still builds, with the fields of the block's `type`. The block's `type` and `submit` are now optional.
+
 What receives it:
 
 1. **A form service, in 0.2.** The owner signs up for one, and its address goes in the form’s definition. Formspree and Web3Forms are two that take a plain HTML post. It is what most static Astro sites do and what v1 did, and it needs no server code at all. The cost is one more account.

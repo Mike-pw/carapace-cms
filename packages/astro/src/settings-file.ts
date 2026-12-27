@@ -29,11 +29,12 @@ const shapes: { [name in keyof Required<FromFile>]: (value: unknown) => void } =
     }
   },
   forms(value) {
-    const example = '"forms": { "contact": { "endpoint": "https://..." } }';
+    // Only the outline is read here. What a form may hold is the check's to say, with the line it is on (`forms.ts`).
+    const example = '"forms": { "contact": { "endpoint": "https://...", "fields": [ ... ] } }';
     if (!isObject(value)) throw wrong('"forms" must hold each form by its name.', `Write it like ${example}.`);
     for (const [name, form] of Object.entries(value)) {
-      if (!isObject(form) || typeof form.endpoint !== 'string') throw wrong(`the form "${name}" needs an "endpoint", the address it posts to.`, `Write it like ${example}.`);
-      only(form, ['endpoint'], `the form "${name}"`);
+      if (!isObject(form)) throw wrong(`the form "${name}" must hold its settings.`, `Write it like ${example}.`);
+      if (form.endpoint !== undefined && typeof form.endpoint !== 'string') throw wrong(`the "endpoint" of the form "${name}" must be text, the address it posts to.`, `Write it like ${example}.`);
     }
   },
   embeds(value) {
