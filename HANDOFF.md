@@ -821,7 +821,7 @@ In `apps/guard`. The guard still reads only paths, and there is one mode.
 **Built 2026-12-27, not deployed.** The table is `packages/astro/src/levels.ts`: 28 kinds of file, each with a level and its three sentences. The guard imports that file by its path in the repository, so there is one copy.
 
 - **Measured on the website's 38 real pull requests:** 15 are level 1, 8 are level 2, 11 are level 3 and 4 are level 4. So once level 2 passes (step L5), 23 pass by themselves, 11 take one click and 4 are refused. Those 4 changed the check workflow, the build's config, a host file and a helper script.
-- **Where the table had to decide something the plan didn't say.** Mike should read these five.
+- **Where the table had to decide something the plan didn't say.** Mike read them on 2026-12-27 and said OK to 1, 4 and 5. He said nothing against 2 and 3, so they stand until he does.
     1. **A change of more than 3,000 files is refused, not held.** GitHub lists 3,000 at most, so a file of the core could be among the ones left out, and one click would pass it. The check says to split the change.
     2. **`.carapace-version` sits with `package.json`**, one click, because `carapace upgrade` writes it in the same change as the package. At level 4 an update would be refused.
     3. **`SITE.md`, `README.md` and `LICENSE` are level 2**, not "the instructions agents read", because every agent is told to keep notes in `SITE.md`.
@@ -842,6 +842,14 @@ In `packages/astro` and `starter/`.
 4. Secrets, in the hook. When the edited file holds a key in one of the formats step L0 point 9 kept as a refusal, the hook says so at once: the kind of key, the file and the line, that it must not be committed, and that a key belongs in a build secret at the host. It never prints the key. The patterns live in the package, in one list the check uses too (step L5).
 5. If step L0 point 10 found it possible, `carapace harden` turns on GitHub's free checks (Dependabot alerts, and it says whether push protection is on) and prints one line for each. A refusal by GitHub is a line of advice and never a failure of `harden`.
 6. A site that falls behind is told. `carapace check` prints one line when npm has a newer `@carapace-cms/astro` than the site's, with the two versions and the command that updates it. It asks npm's registry for the newest version and nothing else, waits no more than 2 seconds, and stays silent when there is no answer. It is never a problem and never changes the exit code. `--no-update-line` turns it off, and the check workflow passes that, so the line is for an agent at work and not for a build log. Look up how the package's own version is read today (`version.ts`) before adding another way.
+
+**Built 2026-12-27**, on top of step L2 and the starter's move, so its pull request is a draft until both are merged.
+
+- **`carapace after-edit`** is the hook's whole job, in the package. The starter's `scripts/check-after-edit.mjs` hands it the tool's input and hands back what it says, so the file has no reason to change again. It answers on a level 4 file, on a key in a known format (`src/secrets.ts`, the one list), and on a problem in a page as before.
+- **`carapace check`** ends with the files the branch changes at level 3 or 4, the refused first, each with its kind, what it decides and a `fix:` line. From `--changed` when given, else from git against `main`. A site that isn't its repository's top folder gets no lines, because a level is read from a path that starts there. The lines never change the exit code.
+- **The update line** asks `registry.npmjs.org/@carapace-cms/astro/latest` and nothing else, waits 2 seconds at most, and is silent on any trouble. `--no-update-line` and `CARAPACE_NO_UPDATE_LINE` turn it off. `carapace ci` passes the flag.
+- **`carapace harden`** ends with one line each for Dependabot alerts (turned on when off) and push protection (reported). They are in a field of their own, so a refusal by GitHub never fails the command.
+- **`AGENTS.md` and `agents/guardrails.md`** say the three answers and both sets of check titles, old and new. **They say a change to Carapace's files is refused, which is true once the guard with levels is deployed.** Until then the live guard holds it with one click. So publish these guides close to the deploy.
 
 Done when: the four commands pass, a test edits `astro.config.mjs` through the hook and reads back the line that names `carapace.settings.json`, and a test writes a made-up key in a known format into a page through the hook and reads back the kind of key and the line, with the key itself nowhere in the output. Say in the pull request what a fresh agent no longer has to work out.
 

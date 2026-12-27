@@ -153,12 +153,56 @@ export interface HardenResult {
   ok: boolean;
   /** What to print, line by line. */
   lines: string[];
+  /** One line for each of GitHub's own free checks. A bonus beside the rules, and never a failure. */
+  also?: string[];
 }
 
 const installPage = `https://github.com/apps/${guardApp.slug}/installations/new`;
 /** What GitHub says when a rule names an app that isn't installed on the repository (measured 2026-12-26). */
 const notInstalled = /Invalid integration ids/i;
 const pause = 3000;
+
+/**
+ * GitHub's own free checks: a bonus, never the guarantee. Dependabot alerts
+ * are turned on where GitHub allows it, and push protection is only reported.
+ * Each is one line. A refusal by GitHub is a line of advice, and never a
+ * failure of `harden` (measured in step L0, point 10).
+ */
+async function githubsOwnChecks(gh: Gh, repo: string): Promise<string[]> {
+  const lines: string[] = [];
+  const where = `https://github.com/${repo}/settings/security_analysis`;
+  let alertsOn = false;
+  try {
+    // 204 when they are on, 404 when they aren't.
+    await gh(['api', `repos/${repo}/vulnerability-alerts`]);
+    alertsOn = true;
+    lines.push(`Dependabot alerts are already on for ${repo}.`);
+  } catch {
+    // Off, or not ours to read. Try to turn them on.
+  }
+  if (!alertsOn) {
+    try {
+      await gh(['api', '-X', 'PUT', `repos/${repo}/vulnerability-alerts`]);
+      lines.push(`Dependabot alerts are on for ${repo}. GitHub now tells you when a package the site uses has a known flaw.`);
+    } catch {
+      lines.push(`GitHub didn't turn on Dependabot alerts for ${repo}. They are free, and you can turn them on at ${where}.`);
+    }
+  }
+  let protection = '';
+  try {
+    protection = (await gh(['api', `repos/${repo}`, '--jq', '.security_and_analysis.secret_scanning_push_protection.status // "unknown"'])).trim();
+  } catch {
+    // Not ours to read.
+  }
+  lines.push(
+    protection === 'enabled'
+      ? 'Push protection is on. GitHub refuses a push that holds a key it knows.'
+      : protection === 'disabled'
+        ? `Push protection is off. GitHub offers it free on a public repository, at ${where}. Carapace's own check for keys runs either way.`
+        : 'GitHub didn’t say whether push protection is on. Carapace’s own check for keys runs either way.',
+  );
+  return lines;
+}
 
 export async function harden({ root, guard, repo: named, appId, gh = ghIn(root), installer }: HardenOptions): Promise<HardenResult> {
   const both = guard === undefined;
@@ -334,5 +378,5 @@ export async function harden({ root, guard, repo: named, appId, gh = ghIn(root),
   }
 
   if (changed) lines.push(`To see the rules or turn one off: https://github.com/${repo}/settings/rules`);
-  return { ok: true, lines };
+  return { ok: true, lines, also: await githubsOwnChecks(gh, repo) };
 }

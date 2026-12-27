@@ -1,0 +1,240 @@
+import { execFileSync, spawnSync } from 'node:child_process';
+import { cpSync, mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { afterAll, describe, expect, test } from 'vitest';
+import { findKeys } from '../src/secrets.js';
+import { afterEdit, changedAgainstMain, levelLines } from '../src/told.js';
+import { isNewer, updateLine } from '../src/update-line.js';
+
+const bin = path.join(import.meta.dirname, '../bin/carapace.js');
+const basic = path.join(import.meta.dirname, 'fixtures/basic');
+
+// Made-up keys, each in its service's own format. They are put together here so that no file in
+// this repository holds text shaped like a key.
+const made = {
+  github: `ghp_${'a1B2c3D4e5F6'.repeat(3)}`,
+  stripe: `sk_live_${'4eC39HqLyjWDarjtT1zdp7dc'}`,
+  aws: `AKIA${'IOSFODNN7EXAMPL2'}`,
+  cloudflare: `cfut_${'Zx9'.repeat(14)}`,
+  slackHook: `https://hooks.slack.com/services/T${'A1B2C3D4'}/B${'E5F6G7H8'}/${'a1B2c3D4e5F6g7H8i9J0k1L2'}`,
+  privateKey: `-----BEGIN ${'RSA PRIVATE'} KEY-----\n${'MIIEvQIBADANBgkqhkiG9w0BAQEFAASCBKcwggSjAgEAAoIBAQC7'.repeat(2)}\n`,
+};
+
+/** A copy of a site, inside this repository so it finds its packages, in a folder git ignores. */
+const copies = path.join(import.meta.dirname, 'fixtures-tmp-told');
+rmSync(copies, { recursive: true, force: true });
+mkdirSync(copies, { recursive: true });
+function site(): string {
+  const root = realpathSync(mkdtempSync(path.join(copies, 'site-')));
+  cpSync(basic, root, { recursive: true, filter: (from) => !/node_modules|dist$/.test(from) });
+  return root;
+}
+afterAll(() => rmSync(copies, { recursive: true, force: true }));
+
+/** The hook, as an agent's tool runs it: the tool's input on stdin, the site's folder in the environment. */
+function hook(root: string, toolInput: object): { code: number | null; said: string } {
+  const run = spawnSync(process.execPath, [bin, 'after-edit'], {
+    input: JSON.stringify({ tool_input: toolInput }),
+    encoding: 'utf8',
+    env: { ...process.env, CLAUDE_PROJECT_DIR: root },
+  });
+  return { code: run.status, said: run.stderr + run.stdout };
+}
+
+describe('keys in a known format', () => {
+  test.each([
+    ['a GitHub token', made.github],
+    ['a Stripe live key', made.stripe],
+    ['an AWS access key', made.aws],
+    ['a Cloudflare token', made.cloudflare],
+    ['a Slack webhook address', made.slackHook],
+    ['a private key', made.privateKey],
+  ])('finds %s, by kind and line', (kind, key) => {
+    expect(findKeys(`first line\nconst value = "${key}";\n`)).toEqual([{ kind, line: 2 }]);
+  });
+
+  test.each([
+    ['a key AWS prints in its own docs', `AKIA${'IOSFODNN7'}EXAMPLE`],
+    ['a private key’s header alone, as a how-to page prints it', `-----BEGIN ${'RSA PRIVATE'} KEY-----\nand then your key goes here`],
+    ['Stripe’s own placeholder', 'sk_live_...'],
+    ['a Stripe test key, which is a warning and not a refusal', `sk_test_${'4eC39HqLyjWDarjtT1zdp7dc'}`],
+    ['a Google key, which Google says is fine in a page', `AIza${'SyA1B2c3D4e5F6g7H8i9J0k1L2m3N4o5P6q'}`],
+    ['an ordinary long word', 'a'.repeat(60)],
+  ])('passes %s', (_, text) => expect(findKeys(text)).toEqual([]));
+});
+
+describe('the hook after an edit', () => {
+  test('an edit to astro.config.mjs comes back at once, with where the change belongs', () => {
+    const root = site();
+    const { code, said } = hook(root, { file_path: path.join(root, 'astro.config.mjs') });
+    expect(code).toBe(2);
+    expect(said).toContain('astro.config.mjs  Level 4, not allowed  How the site is built.');
+    expect(said).toContain('Carapace Guard refuses a pull request that changes this file');
+    expect(said).toContain('A setting goes in carapace.settings.json.');
+  });
+
+  test('a made-up key written into a page comes back with its kind and its line, and never the key', () => {
+    const root = site();
+    writeFileSync(path.join(root, 'content/keys.mdoc'), `---\ntitle: Keys\ndescription: A page that should never have held a key, used by a test of the hook.\n---\n\n# Keys\n\nOur key is ${made.github} today.\n`);
+    const { code, said } = hook(root, { file_path: path.join(root, 'content/keys.mdoc') });
+    expect(code).toBe(2);
+    expect(said).toContain('content/keys.mdoc:8  This line holds a GitHub token. It must not be committed.');
+    expect(said).toContain('It belongs in a build secret at the host');
+    expect(said).toContain('the owner has to replace the key at the service');
+    expect(said).not.toContain(made.github);
+    expect(said).not.toContain(made.github.slice(0, 12));
+  });
+
+  test('a key in a source file is named too', () => {
+    const root = site();
+    mkdirSync(path.join(root, 'src/lib'), { recursive: true });
+    writeFileSync(path.join(root, 'src/lib/pay.ts'), `export const key = '${made.stripe}';\n`);
+    const { lines } = afterEdit(root, { file_path: 'src/lib/pay.ts' });
+    expect(lines[0]).toBe('src/lib/pay.ts:1  This line holds a Stripe live key. It must not be committed.');
+    expect(lines.join('\n')).not.toContain(made.stripe);
+  });
+
+  test('still checks content, as it always has', () => {
+    const root = site();
+    writeFileSync(path.join(root, 'content/wrong.mdoc'), '---\ntitle: Wrong\ndescription: A page with a block that Carapace does not have, for a test of the hook.\n---\n\n# Wrong\n\n{% carousel /%}\n');
+    const { code, said } = hook(root, { file_path: path.join(root, 'content/wrong.mdoc') });
+    expect(code).toBe(2);
+    expect(said).toContain('content/wrong.mdoc:8');
+    expect(said).toContain('Fix these before you write another page. Then run: npm run check');
+  });
+
+  test('says nothing about a good edit to a page, a style or the layout', () => {
+    const root = site();
+    for (const file of ['content/index.mdoc', 'src/styles/custom.css', 'src/layouts/Site.astro']) {
+      expect(hook(root, { file_path: path.join(root, file) }), file).toEqual({ code: 0, said: '' });
+    }
+  });
+
+  test('says nothing about a file outside the site, and nothing when there is no input', () => {
+    const root = site();
+    expect(afterEdit(root, { file_path: '/etc/hosts' })).toEqual({ lines: [], content: false });
+    expect(afterEdit(root, { file_path: '../other/astro.config.mjs' })).toEqual({ lines: [], content: false });
+    const empty = spawnSync(process.execPath, [bin, 'after-edit'], { input: '', encoding: 'utf8' });
+    expect(empty.status).toBe(0);
+  });
+
+  test('a shell command that names content/ has the pages checked', () => {
+    expect(afterEdit(site(), { command: 'cat > content/new.mdoc <<EOF' }).content).toBe(true);
+    expect(afterEdit(site(), { command: 'ls src' }).content).toBe(false);
+  });
+});
+
+describe('the starter’s hook file', () => {
+  const script = path.join(import.meta.dirname, '../../../starter/scripts/check-after-edit.mjs');
+  const through = (root: string, toolInput: object) =>
+    spawnSync(process.execPath, [script], { input: JSON.stringify({ tool_input: toolInput }), encoding: 'utf8', env: { ...process.env, CLAUDE_PROJECT_DIR: root } });
+
+  test('hands the edit to the package’s command, and hands back what it says', () => {
+    const root = site();
+    mkdirSync(path.join(root, 'node_modules/@carapace-cms'), { recursive: true });
+    symlinkSync(path.join(import.meta.dirname, '..'), path.join(root, 'node_modules/@carapace-cms/astro'), 'junction');
+    const run = through(root, { file_path: path.join(root, 'astro.config.mjs') });
+    expect(run.status).toBe(2);
+    expect(run.stderr).toContain('A setting goes in carapace.settings.json.');
+    expect(through(root, { file_path: path.join(root, 'content/index.mdoc') }).status).toBe(0);
+  });
+
+  test('does nothing in a site whose packages aren’t installed yet', () => {
+    const run = through(site(), { file_path: 'astro.config.mjs' });
+    expect(run.status).toBe(0);
+    expect(run.stderr).toBe('');
+  });
+});
+
+describe('what carapace check says about the files a change touches', () => {
+  test('names each kind at level 3 or 4, the refused first, with where the change belongs', () => {
+    const lines = levelLines(['content/a.mdoc', 'src/styles/custom.css', 'src/layouts/Site.astro', 'astro.config.mjs']);
+    expect(lines[2]).toBe('astro.config.mjs  Level 4, not allowed  How the site is built. The build’s own config. The build runs these files as code, before any check reads them.');
+    expect(lines[3]).toMatch(/^ {2}fix: Undo this change\. A setting goes in carapace\.settings\.json\./);
+    expect(lines[5]).toMatch(/^src\/layouts\/Site\.astro {2}Level 3, needs the owner’s OK {2}The layout\./);
+    expect(lines.at(-1)).toContain('A pull request with a level 4 file in it is refused whole.');
+    // Levels 1 and 2 need nobody, so they aren't named.
+    expect(lines.some((line) => line.startsWith('src/styles/custom.css') || line.startsWith('content/a.mdoc'))).toBe(false);
+  });
+
+  test('says nothing for content and styles alone', () => {
+    expect(levelLines(['content/a.mdoc', 'src/styles/custom.css', 'content/site.json'])).toEqual([]);
+  });
+
+  test('with --changed, the lines follow the result and the exit code doesn’t change', () => {
+    const root = site();
+    const list = path.join(root, 'changed.txt');
+    writeFileSync(list, 'content/index.mdoc\nsrc/blocks.mjs\n');
+    const run = spawnSync(process.execPath, [bin, 'check', '--no-build', '--root', root, '--changed', list, '--statement', path.join(root, 'statement.md')], { encoding: 'utf8' });
+    expect(run.status).toBe(0);
+    expect(run.stdout).toContain('src/blocks.mjs  Level 3, needs the owner’s OK  The site’s own blocks.');
+    expect(run.stdout).toContain('waits for the owner’s approval');
+  });
+
+  test('with no list, git says what this branch changed against main', () => {
+    const root = site();
+    const git = (...args: string[]): string => execFileSync('git', ['-c', 'user.name=test', '-c', 'user.email=test@example.com', ...args], { cwd: root, encoding: 'utf8' });
+    git('init', '-q', '-b', 'main');
+    git('add', '-A');
+    git('commit', '-q', '-m', 'the site');
+    expect(changedAgainstMain(root)).toEqual([]);
+    git('checkout', '-q', '-b', 'change');
+    mkdirSync(path.join(root, 'src/styles'), { recursive: true });
+    writeFileSync(path.join(root, 'src/styles/custom.css'), '/* a change */\n');
+    git('add', '-A');
+    git('commit', '-q', '-m', 'a style');
+    // One committed, one changed and not committed, one new and untracked.
+    writeFileSync(path.join(root, 'astro.config.mjs'), '// changed\n');
+    writeFileSync(path.join(root, 'evil.js'), '// new\n');
+    expect(changedAgainstMain(root)).toEqual(['astro.config.mjs', 'evil.js', 'src/styles/custom.css']);
+
+    const run = spawnSync(process.execPath, [bin, 'check', '--no-build', '--root', root], { encoding: 'utf8' });
+    expect(run.stdout).toContain('astro.config.mjs  Level 4, not allowed');
+    expect(run.stdout).toContain('evil.js  Level 4, not allowed  A new file at the top of the repository.');
+  });
+
+  test('a folder that isn’t a git repository, or sits inside a bigger one, gets no lines', () => {
+    expect(changedAgainstMain(site())).toEqual([]);
+    expect(changedAgainstMain(basic)).toEqual([]);
+    expect(changedAgainstMain(mkdtempSync(path.join(tmpdir(), 'carapace-told-')))).toEqual([]);
+  });
+});
+
+describe('the line for a site that has fallen behind', () => {
+  const npm = (body: unknown, ok = true): typeof fetch => (async () => new Response(JSON.stringify(body), { status: ok ? 200 : 500 })) as typeof fetch;
+
+  test('names both versions and the command, when npm has a newer one', async () => {
+    expect(await updateLine('0.1.8', npm({ version: '0.2.0' }))).toBe(
+      'A newer Carapace is out: 0.2.0. This site has 0.1.8. To update, run npm install @carapace-cms/astro@0.2.0 and open a pull request that holds package.json and package-lock.json and nothing else.',
+    );
+  });
+
+  test('says nothing when the site is up to date, ahead on a beta, or npm sends anything odd', async () => {
+    expect(await updateLine('0.2.0', npm({ version: '0.2.0' }))).toBeNull();
+    expect(await updateLine('0.2.0-beta.1', npm({ version: '0.1.8' }))).toBeNull();
+    expect(await updateLine('0.1.8', npm({ version: '$(rm -rf ~)' }))).toBeNull();
+    expect(await updateLine('0.1.8', npm({}))).toBeNull();
+    expect(await updateLine('0.1.8', npm({ version: '9.9.9' }, false))).toBeNull();
+  });
+
+  test('says nothing when there is no network', async () => {
+    const down = (async () => {
+      throw new Error('getaddrinfo ENOTFOUND');
+    }) as typeof fetch;
+    expect(await updateLine('0.1.8', down)).toBeNull();
+  });
+
+  test('a release is newer than its own beta, and a later beta than an earlier one', () => {
+    expect(isNewer('0.2.0', '0.2.0-beta.1')).toBe(true);
+    expect(isNewer('0.2.0-beta.2', '0.2.0-beta.1')).toBe(true);
+    expect(isNewer('0.2.0-beta.10', '0.2.0-beta.9')).toBe(true);
+    expect(isNewer('0.2.0-beta.1', '0.2.0')).toBe(false);
+    expect(isNewer('0.1.9', '0.1.10')).toBe(false);
+  });
+
+  test('the check workflow’s command asks nothing of npm', async () => {
+    const { readFileSync } = await import('node:fs');
+    expect(readFileSync(path.join(import.meta.dirname, '../src/ci.ts'), 'utf8')).toContain("'--no-update-line'");
+  });
+});

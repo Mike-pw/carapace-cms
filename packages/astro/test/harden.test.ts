@@ -22,7 +22,23 @@ function site(withWorkflow = true): string {
 function github(start: object[] = [], refuse?: string) {
   const rulesets: ({ id: number; name?: string } & Record<string, unknown>)[] = start.map((each, index) => ({ id: index + 1, ...each }));
   const calls: string[] = [];
+  /** GitHub's own checks: whether Dependabot alerts are on, what push protection says, and every call about them. */
+  const own = { alerts: false, refuseAlerts: false, protection: 'disabled', calls: [] as string[] };
   const gh: Gh = async (args, input) => {
+    const about = args.find((arg) => arg.startsWith('repos/')) ?? '';
+    if (about.endsWith('/vulnerability-alerts') || args.includes('--jq')) {
+      if (args[0] !== 'repo') {
+        own.calls.push(args.join(' '));
+        if (!about.endsWith('/vulnerability-alerts')) return `${own.protection}\n`;
+        if (args[1] === '-X') {
+          if (own.refuseAlerts) throw new Error('gh: Resource not accessible (HTTP 403)');
+          own.alerts = true;
+          return '';
+        }
+        if (!own.alerts) throw new Error('gh: Not Found (HTTP 404)');
+        return '';
+      }
+    }
     calls.push(args.join(' '));
     if (args[0] === 'repo') return 'owner/site\n';
     const method = args[1] === '-X' ? args[2] : 'GET';
@@ -34,7 +50,7 @@ function github(start: object[] = [], refuse?: string) {
     else if (id) return JSON.stringify(rulesets.find((each) => each.id === id));
     return JSON.stringify(rulesets.map(({ id: each, name }) => ({ id: each, name })));
   };
-  return { gh, calls, rulesets };
+  return { gh, calls, rulesets, own };
 }
 
 describe('the two rulesets', () => {
@@ -94,7 +110,7 @@ describe('carapace harden', () => {
     const stored = { ...protectMain, current_user_can_bypass: 'never', rules: protectMain.rules.map((rule) => ({ ...rule, parameters: { ...rule.parameters, do_not_enforce_on_create: false } })) };
     const { gh, calls } = github([stored]);
     const result = await harden({ root: site(), guard: false, gh });
-    expect(result).toEqual({ ok: true, lines: [`'Carapace: protect main' is already on for owner/site. Nothing changed.`] });
+    expect(result).toMatchObject({ ok: true, lines: [`'Carapace: protect main' is already on for owner/site. Nothing changed.`] });
     expect(calls.some((call) => call.includes('-X'))).toBe(false);
   });
 
@@ -356,3 +372,41 @@ describe('carapace harden with no option: both rules, and the guard by default',
   });
 });
 
+describe('GitHub’s own free checks', () => {
+  test('Dependabot alerts are turned on, and push protection is reported, one line each', async () => {
+    const { gh, own } = github();
+    const result = await harden({ root: site(), guard: false, gh });
+    expect(result.ok).toBe(true);
+    expect(own.alerts).toBe(true);
+    expect(result.also).toEqual([
+      'Dependabot alerts are on for owner/site. GitHub now tells you when a package the site uses has a known flaw.',
+      'Push protection is off. GitHub offers it free on a public repository, at https://github.com/owner/site/settings/security_analysis. Carapace\'s own check for keys runs either way.',
+    ]);
+  });
+
+  test('run again, it changes nothing', async () => {
+    const { gh, own } = github();
+    own.alerts = true;
+    own.protection = 'enabled';
+    const result = await harden({ root: site(), guard: false, gh });
+    expect(result.also).toEqual(['Dependabot alerts are already on for owner/site.', 'Push protection is on. GitHub refuses a push that holds a key it knows.']);
+    expect(own.calls.some((call) => call.includes('-X PUT'))).toBe(false);
+  });
+
+  test('a refusal by GitHub is a line of advice, and harden still succeeds', async () => {
+    const { gh, own } = github();
+    own.refuseAlerts = true;
+    own.protection = 'unknown';
+    const result = await harden({ root: site(), guard: false, gh });
+    expect(result.ok).toBe(true);
+    expect(result.also?.[0]).toContain('GitHub didn\'t turn on Dependabot alerts for owner/site.');
+    expect(result.also?.[1]).toContain('GitHub didn’t say whether push protection is on.');
+  });
+
+  test('nothing is asked when a rule could not be turned on', async () => {
+    const { gh, own } = github([], 'gh: Must have admin rights to Repository. (HTTP 403)');
+    const result = await harden({ root: site(), guard: false, gh });
+    expect(result.ok).toBe(false);
+    expect(own.calls).toEqual([]);
+  });
+});
