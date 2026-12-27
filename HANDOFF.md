@@ -781,7 +781,7 @@ In `packages/astro`, `starter/` and this repository's `.github/`. Each point onl
 **The release is `0.2.0-beta.1`** (Mike, 2026-12-27: "suggestion is fine"). The five pull requests merge to `main` first. Then the order is four moves, because the starter's lockfile needs the package on npm, and `create-carapace` carries the starter:
 
 1. A pull request sets both packages to `0.2.0-beta.1`.
-2. Mike publishes `@carapace-cms/astro` alone, with `--tag beta`, so nobody gets it who didn't ask.
+2. Mike publishes `@carapace-cms/astro` alone, with `--tag next`, so nobody gets it who didn't ask (`docs/releasing.md`, "A beta by hand"). The tag is `next` and not `beta`, because the Release workflow already sends a version with a hyphen out under `next`.
 3. A pull request moves `starter/` to it. It deletes `public/_headers`, `docs/agents/` and `docs/blocks.md`. It copies the stub over `.github/workflows/check.yml`, makes `astro.config.mjs` two lines and adds `carapace.settings.json`. Each `SKILL.md` keeps its front matter, which is how Claude Code finds it, and its body becomes one line that says to read `node_modules/@carapace-cms/astro/agents/build-site.md` (or `change-site.md`). `AGENTS.md` names the guides at that path, says to run `npm ci` when the folder isn't there, and gives the folder's address on GitHub for an agent that can't install. `README.md`, `scripts/starter-blocks.mjs` and `packages/astro/test/starter.test.ts` follow. Before it merges, a fresh agent is given the new starter and asked for a first build, to see that it finds the guides.
 4. Mike publishes `create-carapace`.
 
