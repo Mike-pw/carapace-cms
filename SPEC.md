@@ -646,6 +646,35 @@ A GitHub app as the reviewer. Claude still pushes as the owner, and the app has 
 - **It needs a ruleset, so the line from point 6 holds here too.** A public repository, or a paid GitHub plan for a private one. GitHub offers no rule to require the guard’s check on a free private repository.
 - **Free protects, Pro adds flexibility** (Mike, 2026-12-23: “Carapace always protects, and the extras are the money”). The detail is below, under the same name.
 
+**Levels of change** (planned, not built. Agreed by Mike on 2026-12-26. The steps are in HANDOFF, "After v0.2: levels of change").
+
+Today the guard knows two kinds of change. Content passes, and anything else is held with one message and one button, so a one-line menu link and a rewrite of the build look the same. An owner who can't read code approves both blind. Mike: "if we create a system where non technical users are just blindly approving, that's not really good either", and "Don't want to be too heavy handed or people will get annoyed and turn the tool off and bail on it".
+
+What holds through every step:
+
+1. **The owner can approve anything.** Nothing is refused outright. It is their site, and other setups have needs this plan can't foresee (Mike: "as long as they can approve I guess no problem"). What changes with the level is how much care the approval asks for.
+2. **The level comes from the file's path, read from outside the repository.** The guard still reads no file. So one file has one level, and a setting that deserves a different level goes in a different file.
+3. **The guard protects what does the checking. The check does the reading.** Only a change at the top level can alter the workflow, the package or the config. For every other change, the check that runs is `main`'s own, and the rule on the branch already requires it to pass. So the guard never has to judge code.
+4. **The owner is never asked to read code or run a scan.** They are told what kind of change it is, what the checks found, and what to look at in the preview.
+5. **An agent is told what to do.** The check's text says which files raised the level and how to split the change.
+
+| Level | Files | What the guard does |
+|---|---|---|
+| 1. Content | Pages and images in `content/` | Passes, as today |
+| 2. Can't run code | Styles, fonts, data files, images outside `content/`, text, `content/site.json` | Passes, once the check reads these files (step L3). One click until then |
+| 3. The site's own code | Layouts, blocks, behaviours, the site's settings file (forms, analytics, embeds), redirects, a file type the table doesn't know | "Needs your OK": what kind of change, what to look at, one button |
+| 4. Protection and the build | `.github/`, `package.json` and the lockfile, the Astro, Markdoc and Carapace config, `public/_headers`, the host's files, `scripts/`, the instructions agents read, any other file at the repository's root | "Approve with care": the page says what the change can do and that an agent seldom needs it, and the owner types the site's name |
+
+A pull request takes the highest level among its files. A deleted or renamed file counts as a change to it, under both paths. Measured on 36 real pull requests (`docs/research/levels-2026-12-26/README.md`): today 22 are held. With the levels 23 pass, 7 take one click and 6 the careful approval.
+
+**Packages get a middle ground** (Mike: "If someone kicks me out of package.json I'm deleting that tool"). They start at level 4, because the guard can't tell a new package from a new build script in the same file. Step L5 moves a plain change to one click: `main`'s copy of the check confirms that the change only adds or updates packages from npm, that the lockfile matches npm's own record, and that nothing replaces Carapace or Astro, and the statement names each new package with its age, its weekly downloads and whether it runs a script on install. Carapace's own update is then one click.
+
+**What the guard doesn't do, on purpose.** It doesn't read a file or a diff. It doesn't judge whether code is good. It doesn't refuse a change. It never holds content. It stores nothing. A link never approves.
+
+**What the levels don't cover.** An agent in the owner's signed-in browser, and an agent on the owner's computer with their GitHub sign-in, which can turn the rule off. Code in a layout written to hide what it does: the scan in step L4 catches mistakes and plain attempts, and the answer to the rest is a build with nothing to steal (HANDOFF, "Waiting on Mike", item 18).
+
+**Harm an owner wouldn't notice** is the check's job, as warnings first: a `robots.txt` that hides the whole site, `noindex` on the home page, a redirect to another site, many pages deleted in one change, an image or a script too heavy for a phone.
+
 **Free protects, Pro adds flexibility** (decided by Mike on 2026-12-23).
 
 Free is the whole guard as described above: the fixed rule and the owner’s yes, on any number of sites, public or private. It is never capped by sites, people or use, so no site loses its protection by reaching a limit. The guard looks up a plan for each installation from the start, `free` or `pro`, and until Pro is built every answer is `free`. Charging later changes that one function and not the design.
