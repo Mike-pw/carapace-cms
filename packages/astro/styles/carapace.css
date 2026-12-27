@@ -507,8 +507,10 @@ hr {
   margin-bottom: 0;
 }
 
+/* A pale wash of the site's own accent colour, so the band follows the brand in light and dark.
+   8% keeps a link at 4.5:1 on it for every palette measured (the lowest was 4.73). */
 .section-accent {
-  background: var(--paper-2);
+  background: color-mix(in srgb, var(--accent) 8%, var(--paper));
 }
 
 /* grid: equal columns that wrap on small screens */

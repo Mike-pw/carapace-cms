@@ -32,7 +32,7 @@ export const registry: Registry = {
     attributes: {
       tone: {
         type: 'string',
-        description: 'The background of the band.',
+        description: 'The background of the band. `accent` is a pale wash of the site’s accent colour.',
         required: false,
         values: ['plain', 'accent'],
         default: 'plain',
