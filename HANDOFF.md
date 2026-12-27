@@ -821,7 +821,7 @@ In `apps/guard`. The guard still reads only paths, and there is one mode.
 **Built 2026-12-27, not deployed.** The table is `packages/astro/src/levels.ts`: 28 kinds of file, each with a level and its three sentences. The guard imports that file by its path in the repository, so there is one copy.
 
 - **Measured on the website's 38 real pull requests:** 15 are level 1, 8 are level 2, 11 are level 3 and 4 are level 4. So once level 2 passes (step L5), 23 pass by themselves, 11 take one click and 4 are refused. Those 4 changed the check workflow, the build's config, a host file and a helper script.
-- **Where the table had to decide something the plan didn't say.** Mike should read these five.
+- **Where the table had to decide something the plan didn't say.** Mike read them on 2026-12-27 and said OK to 1, 4 and 5. He said nothing against 2 and 3, so they stand until he does.
     1. **A change of more than 3,000 files is refused, not held.** GitHub lists 3,000 at most, so a file of the core could be among the ones left out, and one click would pass it. The check says to split the change.
     2. **`.carapace-version` sits with `package.json`**, one click, because `carapace upgrade` writes it in the same change as the package. At level 4 an update would be refused.
     3. **`SITE.md`, `README.md` and `LICENSE` are level 2**, not "the instructions agents read", because every agent is told to keep notes in `SITE.md`.
