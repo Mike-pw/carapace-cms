@@ -317,6 +317,11 @@ Built 2026-12-27, on the branch `c10-frame`. SPEC.md has the table and the decis
 A group of `details` that is an FAQ, `plans` and the breadcrumb each write the structured data search engines read for them, into the page's one JSON-LD block (`src/structured.ts`).
 Find out first: what Google's docs say each type needs today, and whether it still shows FAQ results for every site.
 Done when: each has a test against the fields those docs name.
+Found first, 2026-12-27, from Google's Search Central docs, and it changes the step, so it waits for Mike (rule 5). No code is written.
+- **FAQ.** Google's changelog says of the FAQ rich result: "This feature will no longer appear in Google Search starting May 7, 2026", and the guide's page is gone (its address now shows the changelog). So `FAQPage` data earns nothing in Google today.
+- **Plans.** The product snippet guide says: "Currently, product rich results only support pages that focus on a single product (or multiple variants of the same product)." A `plans` block is several things on one page, and often services. The two product pages name no feature for `Service`, `OfferCatalog` or `makesOffer`. Other guides were not read.
+- **Breadcrumb.** Already written since `0.1.4`, and it matches the guide: a `BreadcrumbList` of at least two `ListItem`s, each with `position`, `name` and `item`. The guide lets the last one leave `item` out. Ours keeps it.
+Proposed to Mike: write neither `FAQPage` nor `Product`, keep the breadcrumb as it is with a test that names the guide's fields, and say in SPEC.md why. The words of an FAQ and of a plan are already in the page and in its Markdown copy, which is what an AI tool reads.
 
 **Step C12. Accessibility rules and budgets in the check.**
 Rules of Carapace's own on the built pages. Fail what is certainly wrong: a picture with no alt text, a field with no label, a link with no words, a page with no language, the same id twice. Warn on a judgement: a heading level skipped, link text such as "click here". Budgets as warnings: a page's weight, a picture's size, the number of fonts, a script that blocks the page.
