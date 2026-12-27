@@ -482,6 +482,47 @@ The agent tells the person to read it before they merge. Where there is no CI, t
 
 A framework island (React, Vue, Svelte) inside a behaviour can come later. It counts against the budget like anything else.
 
+### The core, first version (agreed with Mike, 2026-12-27)
+
+What a site can be built from without a block of its own. Mike's bar: a use that 2 to 5% of sites have is reason enough, and a piece found in two or three of the leading libraries is one we want. This replaces "it has to have shown up in a real build" in the rule for adding a primitive above. The rest of that rule stands: general over narrow, words from content, no opinion about what the site is for. Whatever is added is done Carapace's way, and has to work with every other part.
+
+Read for it, from each library's own docs: Mantine, Chakra UI, shadcn/ui, daisyUI, Bootstrap 5.3, WordPress's core blocks, Starlight, Docusaurus and Squarespace. Tailwind Plus, Flowbite and Webflow couldn't be read.
+
+**Blocks, 26.** The 13 of 0.1, and 13 more.
+
+| Group | Blocks | New |
+|---|---|---|
+| Layout | `section`, `grid`, `stack`, `aside` | |
+| Opening a page | `hero` | `hero` |
+| Showing things | `card`, `media`, `figure`, `gallery`, `carousel`, `table`, `icon` | `gallery`, `carousel` |
+| Making a case | `stats`, `steps`, `quote`, `logos`, `timeline` | all five |
+| People and prices | `people`, `plans` | both |
+| Getting a response | `button`, `form`, `business`, `callout`, `badge` | `business`, `badge` |
+| Folding content | `details`, `tabs` | `tabs` |
+
+`business` shows the phone, email, address and hours from `content/site.json`, and offers a map. It was called `contact` when it was proposed, and that is the name most sites give their form, so it takes the name of the data it draws. An FAQ is a group of `details`. A call-to-action band is a `section` in the accent colour. `carousel` is a row that scrolls sideways and snaps, with every slide in the page, no autoplay, and no script needed. Left out, and possible as a site's own block: dialog, tooltip, toast, drawer, rating, countdown, chat bubble, mockups. One that is added later uses the browser's own `<dialog>` and popover.
+
+**Behaviours, 6.** The only scripts Carapace ships: `tabs`, `copy` (a code block), `filter`, `toggle`, `reveal` and `sum`. Each works as plain HTML first: with scripts off, tabs are sections one under the other, and a filter shows everything.
+
+**Theme tokens.** They stay custom properties in `src/styles/custom.css`, each with a light and a dark value. No `tokens.json`. Groups: brand colour (accent, text on accent, accent for links), surfaces (page, raised, text, quiet text, line), status (info, success, warning, danger), type (heading font, body font, one scale), shape (radius, border width, shadow), space (one scale) and motion (speed, easing). The check holds text to 4.5:1 in light and dark.
+
+**Motion.** Built in, all from the two motion tokens, and none of it for a visitor who asks for less: colour and border fades on links, buttons and cards, `details` and `tabs` opening smoothly, a soft fade between pages, `reveal` on scroll for a block that asks, and one attention style for the main call to action. Any other motion is the site's to write in `custom.css`. The check warns, and never fails, on motion with no reduced-motion rule, on animating size or position, and on motion that loops for ever.
+
+**The block contract.** Every block of Carapace's own passes these, each with a test (`packages/astro/test/contract.test.ts`), on a page built from the block's own example:
+
+1. It works as plain HTML. Its page sends no script unless the block has a behaviour.
+2. It works by keyboard and for a screen reader: native controls, a name on each, nothing pulled out of the page's order.
+3. Its Markdown form holds every word a visitor gets.
+4. It names theme tokens, and never a colour of its own.
+5. Its motion runs at the theme's speed.
+6. Its example passes the check.
+
+A site's own block is held to the same six as warnings, never as failures (Mike: guide the agent, don't force it. A block of the site's own is allowed, goes through review, and may not work as well with the rest).
+
+**Accessibility and speed.** Correct by construction first: a page holds no HTML, so a block is right once. Then rules of Carapace's own on the built pages, which the check already reads. No browser in `carapace check`. Lighthouse runs in Carapace's own CI, on the starter and the fixtures, so the base a site starts from has known scores.
+
+**What an agent has to read stays small.** `AGENTS.md` at or under 2,000 tokens, and a page change at or under 5,000 in all, each held by a test. The block list has two levels: one line for each block first, then the whole entry of the ones a page uses.
+
 ## Recommended preset
 
 `@carapace-cms/recommended` is on in the starter and can be turned off plugin by plugin.

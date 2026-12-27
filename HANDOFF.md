@@ -202,7 +202,7 @@ Mike asked for the order that finishes the spec. This is it, with what each step
 | 4 | L3 | The agent is told before it pushes. The hook catches a key. `harden` turns on GitHub's free checks | Nothing |
 | 5 | L4 | A package update is one click, a changed build script is refused | Deploying the guard. The privacy page changes first |
 | 6 | 15 | Redirects, the address list, links | The three proposals in the step |
-| 7 | 16 | The theme, the data files, the missing blocks | Heading links, copy button and code colours as theme defaults |
+| 7 | 16 part one (built), then C1 to C13 | What a small business can't go without, then the core's first version (see "The core, first version: the plan") | Merging one at a time |
 | 8 | L5 | The check reads CSS, data and images, then level 2 passes with nobody asked | A yes before any warning becomes a refusal. Deploying the guard |
 | 9 | 17 | Forms | Nothing known |
 | 10 | 18 | Lists of things | The four open points in the spec |
@@ -217,6 +217,82 @@ Mike asked for the order that finishes the spec. This is it, with what each step
 **Releases.** `@carapace-cms/astro` `0.1.8` is on npm (published 2026-12-27) and holds the Windows fix (#119) and `harden` writing a missing check workflow (#120). `create-carapace` on npm was still `0.1.7` when this was written, so the installer is the one publish left: `pnpm publish` in `packages/create-carapace`. Nothing in this path waits for it.
 
 **What a less capable model needs to run a step cold.** The step's own text below, the spec section it names, and for the levels `docs/research/levels-2026-12-26/README.md`. Steps L1 to L5 each say "read what step L0 point N found", and the answers are under those numbers.
+
+## The core, first version: the plan (written 2026-12-27)
+
+Mike agreed the list on 2026-12-27 ("Yes I love it thanks for all this it's perfect. Now let's build it!"). The list itself is in the spec, "The core, first version". He is building this for fun, wants it right the first time and locked in, and is fine to go slowly: don't argue for shipping first. Which blocks make the core is the agent's call.
+
+This plan takes the place of what was left of step 16 (the theme and the missing blocks). Steps 18 to 22 and L5 to L8 stand as written, and where they fit is said below. Rules 1 to 11 hold. Two more, from Mike on 2026-12-27:
+
+- **Don't stack.** A step's pull request is opened on `main` once the one before it is merged. Work can go on locally while he merges.
+- **Link a pull request to him only when it is ready for his click:** out of draft, green, next in line.
+
+Every block step ends with the block passing the contract (C1), shown on the style guide page (C3), listed in the two-level block list (C4), and with its words from the one place words live (C6).
+
+**Step C1. The block contract. (Built 2026-12-27 on the branch `block-contract`, not yet a pull request)**
+`packages/astro/test/contract.test.ts` builds one page from each block's own example and holds it to points 1, 2 and 3, and holds the stylesheet to 4 and 5. Run on the 13 blocks of 0.1 it found three gaps, fixed in the same change: the form's Markdown copy now lists what the form asks for (a block's `markdown` gets the site's forms as a third argument), the two transitions read `--speed` and `--ease`, and one rule sets `--speed` to zero for a visitor who asks for less motion.
+Done when: the four commands pass, and a block added with a raw colour, a fixed speed or a word missing from its Markdown form fails a test.
+
+**Step C2. One way to write a form.**
+Mike, 2026-12-27: forms from before 0.2 are in use nowhere. Take out the block's `type` attribute and `presetFields`. A form with no `fields` fails the check, on its line, and the fix holds the three fields a contact form has.
+Done when: the fixtures and the guides hold no `type=` on a form, and the check's failure has a test.
+
+**Step C3. A page that shows every block, in the site's own theme.**
+In dev only, never in a build. It draws each block's example from the registry, a site's own blocks included, in light and in dark.
+Find out first: whether a route added with `injectRoute` only when the command is `dev` stays out of the build, the sitemap and the address list. Which address it takes, so it can never be a page of the site.
+Done when: a test builds a site and finds no such page, and dev serves it. A screenshot of it at 390 px and 1280 px, light and dark, is in the pull request. Later steps use it to look at their own work.
+
+**Step C4. The guides in two levels, with a budget.**
+`blocks.md` starts with one table: what a page wants to show, which block, one line each. The whole entry of a block follows, and an agent reads only the ones it uses. `AGENTS.md` stays at or under 2,000 tokens, and what a page change reads at or under 5,000, counted as characters over four, each held by a test.
+Find out first: with a cold agent and a fixed task (add a page with three blocks), the tokens it read and the check runs it took, before and after. Both numbers go in the pull request.
+Done when: both budgets have a test that fails when a guide grows past them.
+
+**Step C5. The theme contract, and fonts.**
+The top block of `src/styles/custom.css` is the theme: the token groups in the spec, each with a light and a dark value. The check fails a token name it doesn't know (with the nearest name), a colour with no dark value, and text under 4.5:1 on its background in either. A `theme.md` guide. A site's own font is a file in `src/assets/`, named in the theme.
+Find out first: how to read the tokens from the CSS with no browser, and what the check does with a value it can't work out (a `color-mix`, a `var` of a `var`). How many font files a page loads today and how. What a site made on 0.1 has to change, which is a migration (step 21).
+Done when: each failure has a test with its file, line and fix. The starter's `custom.css` passes. A page that loads more fonts than the budget gets a warning.
+
+**Step C6. The site's language, and its words in one place.**
+`lang` in `content/site.json`. The words a component writes by itself ("Send", "Leave this empty", "Menu") come from one table in the package, and a site sets its own in `site.json`.
+Find out first: every word a component or the layout writes today, with a search of `components/` and `layouts/`.
+Done when: a fixture in French builds with no English word in a page, held by a test.
+
+**Step C7. Blocks, first batch: `hero`, `business`, `steps`, `stats`.**
+For each: the registry entry, the component, the styles from tokens, the Markdown form, an example.
+Find out first: for `business`, which map host goes on the embed list and what it sets in a visitor's browser. A link to a map needs neither, and is the default.
+Done when: the contract passes for all four, with nothing left out of it.
+
+**Step C8. Blocks, second batch: `quote`, `badge`, `gallery`, `carousel`.**
+`carousel` is a list that scrolls sideways with CSS snap. Every slide is in the page. No autoplay.
+Find out first: in Chrome and Safari, that the row scrolls by swipe, by arrow keys once it has the focus, and that a screen reader reads every slide. Mike tests Safari on a real phone.
+Done when: the contract passes for all four.
+
+**Step C9. Blocks, third batch: `people`, `timeline`, `plans`, `logos`.**
+Done when: the contract passes for all four. These four are said to be able to change until 1.0, in the block list.
+
+**Step C10. The frame: a menu for a phone, a notice, a breadcrumb, and page shapes.**
+The menu on a phone folds into a `<details>`, so it needs no script. A notice across the top of every page is one line in `site.json`. A breadcrumb is written from the page's address. A page picks its shape in its metadata: a landing page with no side column, an article with a table of contents, docs with a side menu.
+Find out first: how the header behaves today with eight links at 390 px. How a site with its own layout gets these, since `layout.md` teaches slots.
+Done when: each has a test, and the style guide page shows the three shapes.
+
+**Step C11. Search-engine data from the blocks.**
+A group of `details` that is an FAQ, `plans` and the breadcrumb each write the structured data search engines read for them, into the page's one JSON-LD block (`src/structured.ts`).
+Find out first: what Google's docs say each type needs today, and whether it still shows FAQ results for every site.
+Done when: each has a test against the fields those docs name.
+
+**Step C12. Accessibility rules and budgets in the check.**
+Rules of Carapace's own on the built pages. Fail what is certainly wrong: a picture with no alt text, a field with no label, a link with no words, a page with no language, the same id twice. Warn on a judgement: a heading level skipped, link text such as "click here". Budgets as warnings: a page's weight, a picture's size, the number of fonts, a script that blocks the page.
+Find out first: axe-core run on the built pages of the starter and the fixtures in jsdom. How many of its rules say something Carapace's own don't, the seconds it adds, and its size on disk. Then say whether it goes in. Its licence is MPL-2.0, and its docs say colour contrast doesn't work in jsdom.
+Done when: each rule has a test with its file, line and fix, and Lighthouse runs in this repository's CI on the starter, with its four scores in the pull request.
+
+**Step C13. Motion.**
+The built-in set in the spec, a `motion.md` guide, and the three warnings on a site's own CSS.
+Find out first: `::details-content` and `@view-transition` in Chrome, Safari and Firefox, and that a browser without them only loses the motion.
+Done when: the contract's motion test covers each, and each warning has a test.
+
+**Then the steps already written.** Step 18 (lists), which brings pagination. Step 19 (behaviours), which now means the six in the spec, with the buttons on `carousel` and a switch between light and dark. L5 follows C5 and C12, since those are the checks that let level 2 pass. Then step 20 with L6 and L7, step 21 and step 22.
+
+**Before the core is called locked.** One real migration written and run on a site made on 0.1 (step 21), so a block can change after sites use it. An independent review of the guard, the levels table and forms. Mike's own testing: his neighbour's site, practice sites, Safari and a real iPhone. A real message through Web3Forms from carapace-cms.com.
 
 ## The plan: v0.1, step by step
 
