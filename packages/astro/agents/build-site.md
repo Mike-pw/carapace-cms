@@ -37,7 +37,7 @@ Do not ask about tone when their words already show it. Do not ask about anythin
 
 ## 4. Build
 
-1. Set `name`, `nav` and, if they want one, `footer` in `content/site.json`. For a business, add the two below, with only the details the person gave you. Never invent a phone number, an address or opening hours.
+1. Set `name`, `nav` and, if they want one, `footer` in `content/site.json`. For a site in another language than English, set `"lang"` there too, such as `"lang": "fr"`, and under `"words"` the few words Carapace writes by itself (`"skip"`, `"send"`, the days). A wrong name there stops the build and lists them all. For a business, add the two below, with only the details the person gave you. Never invent a phone number, an address or opening hours.
 
    ```json
    {
