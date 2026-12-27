@@ -1,0 +1,5 @@
+---
+// Props come from the block registry, through the Markdoc schema, with defaults filled in.
+const { label, tone } = Astro.props;
+---
+<span class={`badge badge-${tone}`}>{label}</span>

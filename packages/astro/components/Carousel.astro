@@ -1,0 +1,6 @@
+---
+// A row that scrolls sideways and stops at each item. Every item is in the page and nothing moves by itself.
+// It takes the keyboard, so the arrow keys scroll it, and a screen reader is told what the row holds.
+const { label } = Astro.props;
+---
+<div class="carousel" role="region" aria-label={label} tabindex="0"><slot /></div>

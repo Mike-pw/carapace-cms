@@ -39,6 +39,11 @@ export interface Sizes {
  */
 export function sizesFor(fileWidth: number, shown: number = columnWidth, from?: number): Sizes {
   const width = Math.min(fileWidth, shown);
+  if (from === undefined && shown <= smallWidth) {
+    // A small picture is the same size on every screen, so it is written for one, two and three dots to the pixel.
+    const widths = [...new Set([width, width * 2, width * 3].map((each) => Math.min(each, fileWidth)))];
+    return { width, widths, sizes: `${width}px` };
+  }
   if (from === undefined) {
     const wanted = [480, width, Math.round(width * 1.5), width * 2].filter((each) => each <= fileWidth);
     const widths = [...new Set(fileWidth < width * 2 ? [...wanted, fileWidth] : wanted)].sort((a, b) => a - b);
@@ -51,6 +56,9 @@ export function sizesFor(fileWidth: number, shown: number = columnWidth, from?: 
   const widths = most === fileWidth && fileWidth > (wanted.at(-1) ?? 0) * 1.1 ? [...wanted, fileWidth] : wanted.length > 0 ? wanted : [fileWidth];
   return { width, widths, sizes: `(min-width: ${from}px) ${width}px, 100vw` };
 }
+
+/** At or under this width a picture is drawn the same size on every screen: a portrait beside a name, a thumbnail in a grid. */
+export const smallWidth = 360;
 
 /** The widths of a picture that is as wide as the screen on a phone and narrower on a wide screen. */
 const stepWidths = [480, 800, 1200, 1600, 2000, 2400] as const;

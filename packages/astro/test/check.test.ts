@@ -52,8 +52,8 @@ describe('the line', () => {
   });
 
   test('is the line of a tag that is closed further down', () => {
-    expect(found(page('{% card %}\nText.\n\nMore.\n{% /card %}\n\n{% gallery %}\nText.\n{% /gallery %}\n'))).toEqual([
-      `${bodyStarts + 6}: 'gallery' is not a tag in the registry.`,
+    expect(found(page('{% card %}\nText.\n\nMore.\n{% /card %}\n\n{% lightbox %}\nText.\n{% /lightbox %}\n'))).toEqual([
+      `${bodyStarts + 6}: 'lightbox' is not a tag in the registry.`,
     ]);
   });
 });
@@ -323,7 +323,7 @@ describe('the registry is the whole grammar', () => {
     const [problem] = problemsIn(page('{% callot %}\nText.\n{% /callot %}\n'));
     expect(problem?.message).toBe("'callot' is not a tag in the registry.");
     expect(problem?.fix).toBe(
-      "Did you mean 'callout'? Use one of: section, grid, stack, card, media, callout, button, icon, form, figure, details, aside, hero, steps, stats, business, table. Or write it as plain Markdown.",
+      "Did you mean 'callout'? Use one of: section, grid, stack, card, media, callout, button, icon, form, figure, details, aside, hero, steps, stats, business, quote, badge, gallery, carousel, table. Or write it as plain Markdown.",
     );
   });
 
@@ -354,7 +354,7 @@ describe('code blocks', () => {
   });
 
   test('process=false shows the tag as text', () => {
-    expect(found(page('```markdoc {% process=false %}\n{% gallery %}\nText.\n{% /gallery %}\n```\n'))).toEqual([]);
+    expect(found(page('```markdoc {% process=false %}\n{% lightbox %}\nText.\n{% /lightbox %}\n```\n'))).toEqual([]);
     expect(found(page('Write `{% card %}` to open a card.\n'))).toEqual([]);
   });
 });

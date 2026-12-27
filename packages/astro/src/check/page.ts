@@ -247,6 +247,10 @@ function embedHint(src: string, embeds: readonly string[]): string | undefined {
   return undefined;
 }
 
+/** The widest a picture is drawn inside a gallery or a carousel, and beside a quote's name, in CSS pixels. */
+const thumbWidth = 352;
+const portraitWidth = 48;
+
 /** What a page's check reads of `content/site.json`. Left out, nothing about the file is checked. */
 export interface SiteFacts {
   /** True when the file holds something the `business` block can draw. */
@@ -296,7 +300,7 @@ export function checkPage(
    * A picture a page draws, as a file. None of these stops a build: each is a picture that will look
    * worse than it could, or cost more than it should.
    */
-  const picture = (line: number, src: string): void => {
+  const picture = (line: number, src: string, shown: number = columnWidth): void => {
     if (!isSafeUrl(src)) return;
     if (src.startsWith('/') && !src.startsWith('//') && !/\.svg$/i.test(src)) {
       warn(line, `'${src}' is a picture in public/, so it is sent as it is: one size for every screen, and the page jumps as it loads.`, `Put the file next to the page and name it './${src.split('/').pop()}'. Then it is sent in the size and format each screen needs.`);
@@ -311,8 +315,9 @@ export function checkPage(
     } else if (facts.format === 'png' && facts.opaque && facts.bytes > heavyPng) {
       warn(line, `'${src}' is a PNG of ${megabytes} with no see-through part, which is what a photo saved as a PNG looks like.`, 'Save a photo as a JPEG. A PNG is for a drawing, a screenshot or a picture with a see-through part.');
     }
-    if (facts.format !== 'gif' && facts.format !== 'png' && facts.width < columnWidth) {
-      warn(line, `'${src}' is ${facts.width} px wide. A picture in a column of text is drawn ${columnWidth} px wide, and from ${columnWidth * 2} px of file on a sharp screen, so this one is drawn smaller and looks soft there.`, `Use a file at least ${columnWidth * 2} px wide if there is one. A small logo is fine as it is.`);
+    if (facts.format !== 'gif' && facts.format !== 'png' && facts.width < shown) {
+      const where = shown === columnWidth ? 'A picture in a column of text' : 'A picture here';
+      warn(line, `'${src}' is ${facts.width} px wide. ${where} is drawn ${shown} px wide, and from ${shown * 2} px of file on a sharp screen, so this one is drawn smaller and looks soft there.`, `Use a file at least ${shown * 2} px wide if there is one.${shown === columnWidth ? ' A small logo is fine as it is.' : ''}`);
     }
   };
 
@@ -569,7 +574,28 @@ export function checkPage(
         error(lineOf(node), `'business' draws the business's details, and content/site.json has none.`, 'Add them to content/site.json: "business": { "phone": "+1 555 0100", "address": { "street": "12 Harbour Road", "city": "Halifax" } }. Or take the block out.');
       }
       if (node.type === 'image' && typeof node.attributes.src === 'string') {
-        if (!missing(lineWith(node, '!['), 'The image', node.attributes.src)) picture(lineWith(node, '!['), node.attributes.src);
+        // Inside a gallery or a carousel a picture is drawn small, so a smaller file is enough.
+        const small = parents.some((parent) => parent.type === 'tag' && (parent.tag === 'gallery' || parent.tag === 'carousel'));
+        if (!missing(lineWith(node, '!['), 'The image', node.attributes.src)) picture(lineWith(node, '!['), node.attributes.src, small ? thumbWidth : columnWidth);
+      }
+      // gallery: Markdown images and nothing else, so every item is a picture with alt text.
+      if (tag === 'gallery') {
+        const leaves = (each: Node): Node[] => (['paragraph', 'inline'].includes(each.type) ? each.children.flatMap(leaves) : [each]);
+        const items = node.children.flatMap(leaves).filter((each) => each.type !== 'softbreak' && !(each.type === 'text' && String(each.attributes.content ?? '').trim() === ''));
+        if (items.length === 0 || items.some((each) => each.type !== 'image')) {
+          error(lineOf(node), `'gallery' holds Markdown images and nothing else.`, 'Write each picture on a line of its own between the tags, such as: ![Two people repairing a bicycle](./workshop.jpg). For a picture with a caption, use figure.');
+        }
+      }
+      // quote: its picture is a small portrait next to the page. The name beside it is its alt text.
+      if (tag === 'quote') {
+        const { image } = node.attributes;
+        if (typeof image === 'string' && isSafeUrl(image)) {
+          if (!/\.(png|jpe?g|webp|avif|gif|svg)$/i.test(image.split(/[?#]/)[0] ?? '')) {
+            error(lineOf(node), `'quote' takes a picture as its image. Got '${image}'.`, `Name a ${list(mediaFiles.image ?? []).replace(/, ([^,]+)$/, ' or $1')} file next to the page.`);
+          } else if (!isLocal(image) || !missing(lineOf(node), `'quote'`, image)) {
+            picture(lineOf(node), image, portraitWidth);
+          }
+        }
       }
       if (node.type === 'image' && !isText(node.attributes.alt)) {
         error(

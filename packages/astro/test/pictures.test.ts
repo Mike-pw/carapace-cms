@@ -21,7 +21,9 @@ describe('the sizes a picture is written in', () => {
   });
 
   test('a block that draws a picture narrower says how wide', () => {
-    expect(sizesFor(3000, 320)).toEqual({ width: 320, widths: [320, 480, 640], sizes: '(min-width: 320px) 320px, 100vw' });
+    expect(sizesFor(3000, 800)).toEqual({ width: 800, widths: [480, 800, 1200, 1600], sizes: '(min-width: 800px) 800px, 100vw' });
+    // A small one is the same size on every screen.
+    expect(sizesFor(3000, 320)).toEqual({ width: 320, widths: [320, 640, 960], sizes: '320px' });
   });
 
   test('a picture as wide as the screen', () => {

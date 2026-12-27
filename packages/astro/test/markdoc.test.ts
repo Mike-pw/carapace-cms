@@ -104,7 +104,7 @@ describe('what the schema refuses', () => {
       "tag-placement-invalid: 'card' tag should be block",
     ]);
     // An icon belongs inside text, and may also stand on its own line.
-    expect(inlineTags).toEqual(['icon']);
+    expect(inlineTags).toEqual(['icon', 'badge']);
     expect(problems('Free {% icon name="check" /%} delivery.\n\n{% icon name="check" /%}\n')).toEqual([]);
   });
 
@@ -196,6 +196,7 @@ describe('the url type', () => {
       ['media', 'captions'],
       ['button', 'href'],
       ['hero', 'image'],
+      ['quote', 'image'],
     ]);
 
     for (const [name, attribute] of urls) {

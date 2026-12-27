@@ -1,5 +1,6 @@
 import Markdoc, { type Node } from '@markdoc/markdoc';
 import { describe, expect, test } from 'vitest';
+import { inlineTags } from '../src/markdoc/schema.js';
 import { registry, type RegistryAttribute, type RegistryEntry } from '../src/registry/index.js';
 
 const coreSet = [
@@ -7,6 +8,8 @@ const coreSet = [
   'figure', 'details', 'aside', 'table',
   // The first batch of the core's own blocks (step C7).
   'hero', 'steps', 'stats', 'business',
+  // The second batch (step C8).
+  'quote', 'badge', 'gallery', 'carousel',
 ];
 
 const entry = (name: string): RegistryEntry => {
@@ -71,7 +74,8 @@ describe.each(coreSet)('%s', (name) => {
       if (children === 'none') expect(tag.children).toEqual([]);
       // `{% card %}text{% /card %}` on one line parses as inline text in a
       // paragraph, which would put a block element inside a <p>.
-      expect(tag.inline, `${tag.tag} must be on its own lines`).toBe(false);
+      // A block that sits inside a line, as icon and badge do, may be shown inside one.
+      if (!inlineTags.includes(tag.tag ?? '')) expect(tag.inline, `${tag.tag} must be on its own lines`).toBe(false);
     }
   });
 

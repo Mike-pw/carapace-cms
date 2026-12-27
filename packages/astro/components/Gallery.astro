@@ -1,0 +1,5 @@
+---
+// Pictures in a grid. The pictures are the page's own Markdown images, cropped to one shape by the build.
+const { columns } = Astro.props;
+---
+<div class={`gallery gallery-${columns}`}><slot /></div>

@@ -1044,6 +1044,160 @@ aside:not(.callout) {
   margin: 0;
 }
 
+/* quote: what someone said, and who */
+.quote {
+  margin: 0 0 1.5rem;
+  padding: 1.5rem 1.75rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--paper-2);
+}
+
+.quote blockquote {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  color: var(--ink);
+  font-size: 1.15rem;
+  line-height: 1.5;
+}
+
+.quote blockquote > :first-child {
+  margin-top: 0;
+}
+
+.quote blockquote > :last-child {
+  margin-bottom: 0;
+}
+
+.quote figcaption {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-top: 1rem;
+  font-size: 0.95rem;
+}
+
+.quote cite {
+  display: block;
+  font-style: normal;
+  font-weight: 650;
+  color: var(--ink);
+}
+
+.quote-picture {
+  display: block;
+  width: 3rem;
+  height: 3rem;
+  border-radius: 50%;
+}
+
+/* badge: a word or two in a pill */
+.badge {
+  display: inline-block;
+  padding: 0.1em 0.6em;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  font-family: var(--font);
+  font-size: 0.75rem;
+  font-weight: 650;
+  line-height: 1.5;
+  letter-spacing: 0.01em;
+  vertical-align: middle;
+  color: var(--text);
+  background: var(--paper-2);
+}
+
+.badge-accent {
+  border-color: transparent;
+  color: var(--on-accent);
+  background: var(--accent);
+}
+
+.badge-success {
+  border-color: var(--tip-line);
+  color: var(--tip);
+  background: var(--tip-soft);
+}
+
+.badge-warning {
+  border-color: var(--warn-line);
+  color: var(--warn);
+  background: var(--warn-soft);
+}
+
+/* gallery: pictures in a grid. A paragraph of Markdown images is the grid's own row of items. */
+.gallery {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: var(--gap-sm);
+  margin: 0 0 1.5rem;
+}
+
+.gallery > p {
+  display: contents;
+}
+
+.gallery picture {
+  display: block;
+}
+
+.gallery-picture {
+  display: block;
+  width: 100%;
+  border-radius: var(--radius-sm);
+}
+
+@media (min-width: 40rem) {
+  .gallery-3 {
+    grid-template-columns: repeat(3, 1fr);
+  }
+
+  .gallery-4 {
+    grid-template-columns: repeat(4, 1fr);
+  }
+}
+
+/* carousel: a row that scrolls sideways and stops at each item. No script, and nothing moves by itself. */
+.carousel {
+  display: flex;
+  gap: var(--gap-md);
+  margin: 0 0 1.5rem;
+  padding-bottom: 0.75rem;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scroll-padding-inline: 2px;
+}
+
+.carousel > p {
+  display: contents;
+}
+
+.carousel > :not(p),
+.carousel > p > * {
+  flex: 0 0 min(85%, 22rem);
+  margin: 0;
+  scroll-snap-align: start;
+}
+
+.carousel picture {
+  display: block;
+}
+
+.carousel-picture {
+  display: block;
+  width: 100%;
+  border-radius: var(--radius-sm);
+}
+
+/* A visitor who hasn't asked for less motion gets a glide between items. */
+@media (prefers-reduced-motion: no-preference) {
+  .carousel {
+    scroll-behavior: smooth;
+  }
+}
+
 /* table */
 table {
   width: 100%;

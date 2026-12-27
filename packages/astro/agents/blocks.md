@@ -1,6 +1,6 @@
 # Blocks
 
-Pages are Markdown plus these 17 blocks. Nothing else is accepted. An unknown tag, attribute or value fails `npm run check` with the file, the line and what to change.
+Pages are Markdown plus these 21 blocks. Nothing else is accepted. An unknown tag, attribute or value fails `npm run check` with the file, the line and what to change.
 
 Find what the page wants to show in the table. Then read the file of each block it uses, in `blocks/` beside this file: `blocks/card.md` holds card's attributes and an example. Read only those.
 
@@ -22,6 +22,10 @@ Find what the page wants to show in the table. Then read the file of each block 
 | A visitor does things in order: how to book, how an order works, what happens next. Holds one numbered list. `carapace format` writes each number as `1.`, and the page counts them. | `steps` |
 | Two to four numbers make the case: years open, jobs done, a rating. Holds one list, each item a figure in bold and then its label. | `stats` |
 | A contact or visit page says where the business is and when it is open. The details are typed once, in `content/site.json`, so they can’t differ from the footer. | `business` |
+| A customer’s own words make the case. The words go between the tags. Never invent one: use only what the person gave you. | `quote` |
+| One item needs a short label, such as New, Popular or Sold out. Goes inside a line, like icon. | `badge` |
+| Several pictures of the same kind are shown together, such as finished work or the premises. Holds Markdown images and nothing else. | `gallery` |
+| More items of one kind than fit in a row, where the first few matter most: pictures, cards or quotes. Each picture, block or paragraph between the tags is one item. For a few items, use grid. | `carousel` |
 | Every item has the same fields, such as prices or opening hours. Not for layout: use grid for that. | `table` |
 
 Put a block tag on its own line, with a blank line before and after its content. `icon` is the one exception, because it sits inside a line of text.

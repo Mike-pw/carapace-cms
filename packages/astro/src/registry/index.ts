@@ -454,6 +454,106 @@ Repairs, parts and honest advice since 1987.
     behaviour: null,
   },
 
+  quote: {
+    description: 'What someone said about the business, with their name under it.',
+    useWhen: 'A customer’s own words make the case. The words go between the tags. Never invent one: use only what the person gave you.',
+    attributes: {
+      by: {
+        type: 'string',
+        description: 'Who said it.',
+        required: true,
+      },
+      role: {
+        type: 'string',
+        description: 'Who they are to the business, such as "Customer since 2019" or their job and company.',
+        required: false,
+      },
+      image: {
+        type: 'url',
+        description: 'A small picture of the person: a file next to the page. It needs no alt text, since the name is beside it.',
+        required: false,
+      },
+    },
+    children: 'flow',
+    example: `{% quote by="Maya Okafor" role="Customer since 2019" %}
+They had my bike back on the road the same day.
+{% /quote %}
+`,
+    markdown: ({ by, role }, children) => blocks([quote(blocks(children)), `— ${text(by)}${role ? `, ${text(role)}` : ''}`]),
+    behaviour: null,
+  },
+
+  badge: {
+    description: 'A word or two in a small pill, inside a line of text or a heading.',
+    useWhen: 'One item needs a short label, such as New, Popular or Sold out. Goes inside a line, like icon.',
+    attributes: {
+      label: {
+        type: 'string',
+        description: 'The words in the pill. One or two.',
+        required: true,
+      },
+      tone: {
+        type: 'string',
+        description: 'The colour: plain, the accent colour, or the colour of a tip or a warning.',
+        required: false,
+        values: ['plain', 'accent', 'success', 'warning'],
+        default: 'plain',
+      },
+    },
+    children: 'none',
+    example: `### Tune-up {% badge label="Popular" tone="accent" /%}
+`,
+    markdown: ({ label }) => `(${text(label)})`,
+    behaviour: null,
+  },
+
+  gallery: {
+    description: 'Pictures in a grid, each cropped to the same shape.',
+    useWhen: 'Several pictures of the same kind are shown together, such as finished work or the premises. Holds Markdown images and nothing else.',
+    attributes: {
+      columns: {
+        type: 'number',
+        description: 'How many columns on a wide screen. A phone gets two.',
+        required: false,
+        values: [2, 3, 4],
+        default: 3,
+      },
+    },
+    children: 'flow',
+    example: `{% gallery columns=2 %}
+![Two people repairing a bicycle](./workshop.jpg)
+![The same bicycle, repaired](./workshop.jpg)
+{% /gallery %}
+`,
+    markdown: (_, children) => blocks(children),
+    behaviour: null,
+  },
+
+  carousel: {
+    description: 'A row that scrolls sideways and stops at each item. Every item is in the page, and nothing moves by itself.',
+    useWhen: 'More items of one kind than fit in a row, where the first few matter most: pictures, cards or quotes. Each picture, block or paragraph between the tags is one item. For a few items, use grid.',
+    attributes: {
+      label: {
+        type: 'string',
+        description: 'What the row holds, for a screen reader, such as "Photos of the workshop".',
+        required: true,
+      },
+    },
+    children: 'flow',
+    example: `{% carousel label="What customers say" %}
+{% quote by="Maya Okafor" %}
+Back on the road the same day.
+{% /quote %}
+
+{% quote by="Sam Reyes" %}
+Honest advice, and a fair price.
+{% /quote %}
+{% /carousel %}
+`,
+    markdown: (_, children) => blocks(children),
+    behaviour: null,
+  },
+
   table: {
     description: 'Rows and columns of data, with a header row.',
     useWhen: 'Every item has the same fields, such as prices or opening hours. Not for layout: use grid for that.',

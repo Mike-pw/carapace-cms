@@ -563,6 +563,25 @@ Decided here, each on purpose:
 
 The check says: a hero's picture with no alt text, an `image` that isn't a picture file or isn't there, a second hero on a page, `steps` or `stats` holding anything but its one list, a figure not in bold, and `business` on a site whose `site.json` has nothing for it to draw. `content/site.json` gained one word, `directions` ("Get directions"), which makes 26.
 
+**The second four (step C8, built 2026-12-27).**
+
+| Block | What an author writes | What Carapace decides |
+| --- | --- | --- |
+| `quote` | The person's words between the tags, `by`, and if there is one a `role` and an `image` | A figure: the words, then the name. The picture is 48 px, round, and says nothing to a screen reader, since the name is beside it |
+| `badge` | `label` and a `tone` (`plain`, `accent`, `success`, `warning`), inside a line or a heading | A pill. The tones are the theme's accent, tip and warning colours |
+| `gallery` | Markdown images, one to a line, and `columns` (2, 3 or 4) | Each is cut to four by three by the build, at the size a thumbnail needs. A phone gets two columns |
+| `carousel` | `label`, and pictures, blocks or paragraphs between the tags, each one an item | A row that scrolls sideways and stops at each item. Every item is in the page. No script, no arrows, no dots, and nothing moves by itself |
+
+Decided here:
+
+- **A gallery and a carousel hold Markdown images.** That is the least an author can type, the alt text is already checked, and the Markdown copy is what was written. The page is walked in order when it is read, so an image knows which block it is inside and is drawn that block's way.
+- **A carousel is a region with a name that takes the keyboard.** Measured in Chrome on a built page: with the row in focus, two presses of the right arrow moved it 366 px and it stopped with an item at its edge. The page sent no script. The accessibility tree holds the region under its label with all four pictures in it, and all three quotes in the second one. Safari on a phone is Mike's to try.
+- **No lightbox.** A picture in a gallery is not a link and opens nothing. One that is added later uses the browser's own `<dialog>`.
+- **A small picture is written for one, two and three dots to the pixel** (48, 96 and 144 px for a portrait), since it is the same size on every screen. The check's "too small to look sharp" warning goes by where the picture is drawn: 352 px in a gallery or a carousel, 48 px beside a quote.
+- **`badge` sits inside a line**, as `icon` does. Its Markdown copy is its words in brackets.
+
+The check says: a quote with no `by`, a quote's `image` that isn't a picture file or isn't there, and a gallery that holds anything but Markdown images.
+
 **A page that shows every block (step C3, built 2026-12-27).** `astro dev` serves `/_carapace/blocks/`: each block of the site, Carapace's and its own, drawn from its example in the site's own layout and styles. It follows the browser's light or dark setting, as every page does. An example that names a picture beside the page gets a sample picture, and the form example is drawn with a form the site has. `astro build` never gets the route, so the page is in no built site, sitemap or address list. Measured first: a route added only when the command is `dev` leaves no file and no word in a build, and a site could put a page of its own at the same address, so `carapace check` fails a page in `content/_carapace/`.
 
 **The theme check (step C5, built 2026-12-27).** `carapace check` reads `src/styles/custom.css` as text, with no browser: the names set on `:root`, for every visitor and inside `@media (prefers-color-scheme: dark)`, laid over the names of Carapace's own stylesheet in the order a browser reads them. It fails a pair of text and what it sits on under 4.5:1 in light or in dark (20 pairs, taken from what the stylesheet draws), and a name one typo from one of Carapace's that nothing in the file reads. It warns about a colour it can't work out (`color-mix()`, a see-through colour, any colour space but hex, `rgb()` and `hsl()`) and about a third font file. Measured first: a colour a site sets with no dark value is used in dark too, since the site's file loads after Carapace's dark block. So "no dark value" is no failure by itself. It fails when the light value can't be read in dark, and the fix line says to set it there. Fonts today: the starter names one file, a variable Manrope for headings, in an `@font-face` rule in `custom.css`, and text is the visitor's own font. The token names are the ones 0.1 has. None was renamed.

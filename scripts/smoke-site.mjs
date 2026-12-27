@@ -31,19 +31,19 @@ import carapace from '@carapace-cms/astro';
 import { defineConfig } from 'astro/config';
 // A plugin with a metadata field and a block. It is listed here and nowhere else, so the page
 // builds only if markdoc.config.mjs and src/content.config.ts both get the list from this file.
-const badges = {
-  name: 'badges',
+const stickers = {
+  name: 'stickers',
   schema: { owner: { type: 'string', description: 'Who keeps the page up to date.', example: 'owner: Dana' } },
   components: {
-    badge: {
+    sticker: {
       description: 'A short label.',
       useWhen: 'A word or two should stand out as a label.',
-      attributes: { label: { type: 'string', description: 'The words on the badge.', required: true } },
+      attributes: { label: { type: 'string', description: 'The words on the sticker.', required: true } },
       children: 'none',
-      example: '{% badge label="New" /%}',
+      example: '{% sticker label="New" /%}',
       markdown: ({ label }) => String(label),
       behaviour: null,
-      component: './src/blocks/Badge.astro',
+      component: './src/blocks/Sticker.astro',
     },
   },
 };
@@ -54,7 +54,7 @@ export default defineConfig({
       forms: { newsletter: { endpoint: 'https://forms.example.com/signup', fields: [{ name: 'email', label: 'Email', type: 'email', required: true }] } },
       // Not on the default embed list, so \`carapace check\` passes the page only if it reads this file.
       embeds: ['www.loom.com'],
-      plugins: [badges],
+      plugins: [stickers],
     }),
   ],
 });
@@ -72,7 +72,7 @@ write(
 export const collections = { pages: pages() };
 `,
 );
-write('src/blocks/Badge.astro', '---\nconst { label } = Astro.props;\n---\n<p class="badge">{label}</p>\n');
+write('src/blocks/Sticker.astro', '---\nconst { label } = Astro.props;\n---\n<p class="sticker">{label}</p>\n');
 // What the default layout draws the header and the footer from.
 write('content/site.json', JSON.stringify({ name: 'Smoke site', nav: [{ label: 'Home', href: '/' }] }, null, 2));
 // The site's own stylesheet, which loads after the package's.
@@ -96,7 +96,7 @@ An icon {% icon name="check" /%} reads the icon set from the package.
 
 {% form name="newsletter" /%}
 
-{% badge label="From a plugin" /%}
+{% sticker label="From a plugin" /%}
 
 {% media src="./workshop.png" alt="A picture next to the page" /%}
 
@@ -140,9 +140,9 @@ console.log('carapace format runs from the installed package.');
 
 run('npx', ['astro', 'build'], site);
 
-write('content/bad.mdoc', '---\ntitle: Bad\ndescription: A page with a tag outside the registry.\n---\n\n# Bad\n\n{% gallery %}\nPhotos.\n{% /gallery %}\n');
+write('content/bad.mdoc', '---\ntitle: Bad\ndescription: A page with a tag outside the registry.\n---\n\n# Bad\n\n{% lightbox %}\nPhotos.\n{% /lightbox %}\n');
 const bad = check();
-if (bad.code !== 1 || !bad.output.includes("content/bad.mdoc:8  error  'gallery' is not a tag in the registry.")) {
+if (bad.code !== 1 || !bad.output.includes("content/bad.mdoc:8  error  'lightbox' is not a tag in the registry.")) {
   throw new Error(`carapace check should fail a page with an unknown tag. Exit ${bad.code}:\n${bad.output}`);
 }
 console.log('carapace check fails a page with an unknown tag, with its file and line.');
@@ -164,7 +164,7 @@ const blocks = [
   '<li><a href="/" aria-current="page">Home</a></li>',
   '<p class="footer-small">Built with <a href="https://carapace-cms.com">Carapace</a></p>',
   // The plugin's block, with the plugin's own component.
-  '<p class="badge">From a plugin</p>',
+  '<p class="sticker">From a plugin</p>',
   // The embed list in the config reaches the page, and the policy is written from it.
   '<iframe class="media media-embed" src="https://www.loom.com/embed/0281766fa2d04bb788eaf19e65135184"',
   `<meta http-equiv="content-security-policy" content="object-src 'none';base-uri 'none';frame-src https://www.loom.com;`,
