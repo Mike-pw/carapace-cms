@@ -101,7 +101,7 @@ describe('the basic fixture', () => {
   test.each([
     [
       'section',
-      '<section class="section section-accent"><h2 id="opening-hours">Opening hours</h2>' +
+      '<section class="section section-accent"><h2 id="opening-hours">Opening hours<a class="heading-link" href="#opening-hours" aria-label="Link to this section"></a></h2>' +
         '<p>We are open Monday to Friday, 9 to 5.</p></section>',
     ],
     [
@@ -263,7 +263,7 @@ describe('a site with nothing of its own but content', () => {
   const built = (file: string): string => readFileSync(path.join(root, 'dist', file), 'utf8');
   const addresses = ['index.html', 'repairs/index.html', 'prices/index.html', 'about/index.html', 'contact/index.html'];
   const menu =
-    '<nav class="site-nav" aria-label="Main"><ul><li><a href="/">Home</a></li><li><a href="/repairs/" aria-current="page">Repairs</a></li>' +
+    '<nav class="site-nav site-nav-folds" aria-label="Main"><ul><li><a href="/">Home</a></li><li><a href="/repairs/" aria-current="page">Repairs</a></li>' +
     '<li><a href="/prices/">Prices</a></li><li><a href="/about/">About</a></li><li><a href="/contact/">Contact</a></li></ul></nav>';
   const credit = '<p class="footer-small">Built with <a href="https://carapace-cms.com">Carapace</a></p>';
 
@@ -289,7 +289,7 @@ describe('a site with nothing of its own but content', () => {
       const html = built(address);
       expect(html).toContain('<a class="skip" href="#content">Skip to content</a>');
       expect(html).toContain('<a class="brand" href="/" aria-label="Riverside Bikes, home">Riverside Bikes</a>');
-      expect(html).toContain('<nav class="site-nav" aria-label="Main">');
+      expect(html).toContain('<nav class="site-nav site-nav-folds" aria-label="Main">');
       expect(html).toContain('<main id="content" class="wrap prose">');
       expect(html).toContain('<footer class="site-footer">');
     }
@@ -297,7 +297,7 @@ describe('a site with nothing of its own but content', () => {
 
   test('the one action is a button at the end of the header, and it can dial', () => {
     for (const address of addresses) {
-      expect(built(address)).toContain('</nav><a class="button button-small header-action" href="tel:+15550100">Call the workshop</a></div>');
+      expect(built(address)).toContain('</nav></details><a class="button button-small header-action" href="tel:+15550100">Call the workshop</a></div>');
     }
   });
 
@@ -313,7 +313,8 @@ describe('a site with nothing of its own but content', () => {
   test('the menu marks the page being shown, and no other', () => {
     expect(built('repairs/index.html')).toContain(menu);
     expect(built('index.html')).toContain('<li><a href="/" aria-current="page">Home</a></li>');
-    expect(built('index.html').match(/aria-current/g)).toHaveLength(1);
+    // Once in the row of links, and once in the same menu behind the phone's button.
+    expect(built('index.html').match(/aria-current/g)).toHaveLength(2);
   });
 
   test('the title carries the site’s name, except on the home page', () => {

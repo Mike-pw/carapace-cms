@@ -11,6 +11,9 @@ const pictureBlocks = { gallery: true, carousel: true, logos: true } as const;
 /** The name the page's route hands the Markdown image's component over under, as a Markdoc variable. */
 export const imageVariable = 'carapaceImage';
 
+/** The name the page's route hands over the words of a section's link under: "Link to this section". With none, no link is drawn. */
+export const sectionLinkVariable = 'carapaceSectionLink';
+
 /**
  * The Carapace preset for Markdoc: every block in the registry as a tag, each
  * rendered by its Astro component. `table` is the one Markdoc renders itself.
@@ -90,7 +93,31 @@ export default function carapaceMarkdoc(): ResolvedAstroMarkdocConfig {
                 },
               }
             : undefined;
-          return node.transformChildren({ ...config, tags, nodes: image ? { ...config.nodes, image } : config.nodes });
+          // A section's heading gets a small link to itself, to copy and share: a `##` or a `###` of the page's own,
+          // or one straight inside a `section`. A heading inside a card or any other block gets none.
+          const label: unknown = config.variables?.[sectionLinkVariable];
+          const sectionHeadings = new Set<Node>(
+            [...node.children, ...node.children.filter((child) => child.type === 'tag' && child.tag === 'section').flatMap((child) => child.children)].filter(
+              (child) => child.type === 'heading' && (child.attributes.level === 2 || child.attributes.level === 3),
+            ),
+          );
+          const drawnHeading = config.nodes?.heading;
+          const heading: Schema | undefined =
+            typeof label === 'string' && label !== '' && drawnHeading?.transform
+              ? {
+                  ...drawnHeading,
+                  transform: (each, inner) => {
+                    const made = drawnHeading.transform?.(each, inner);
+                    if (!sectionHeadings.has(each) || !Markdoc.Tag.isTag(made) || typeof made.attributes.id !== 'string') return made ?? null;
+                    // The link holds no words, so the list of the page's headings reads the heading as it was written.
+                    // The stylesheet draws its mark.
+                    made.children.push(new Markdoc.Tag('a', { class: 'heading-link', href: `#${made.attributes.id}`, 'aria-label': label }, []));
+                    return made;
+                  },
+                }
+              : undefined;
+          const drawnNodes = { ...config.nodes, ...(image ? { image } : undefined), ...(heading ? { heading } : undefined) };
+          return node.transformChildren({ ...config, tags, nodes: drawnNodes });
         },
       },
     },

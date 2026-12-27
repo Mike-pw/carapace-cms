@@ -178,7 +178,8 @@ export default function carapace(options: CarapaceOptions = {}): AstroIntegratio
           mkdirSync(path.dirname(file), { recursive: true });
           writeFileSync(file, blockPageSource(settings.registry, Object.keys(settings.forms)));
           modules[blocksModule] = `export { Content, getHeadings } from ${JSON.stringify(file)};\nexport const file = ${JSON.stringify(file)};`;
-          injectRoute({ pattern: blockPageAddress, entrypoint: '@carapace-cms/astro/routes/Blocks.astro', prerender: true });
+          // The page, and the same page in each shape a page can pick: /_carapace/blocks/article/.
+          injectRoute({ pattern: `${blockPageAddress}/[...shape]`, entrypoint: '@carapace-cms/astro/routes/Blocks.astro', prerender: true });
           injectRoute({ pattern: blockPictureAddress, entrypoint: '@carapace-cms/astro/routes/picture.svg.js', prerender: true });
         }
         injectRoute({

@@ -99,6 +99,11 @@ describe('the page that shows every block', () => {
     const picture = await fetch(`${address}${blockPictureAddress}`);
     expect(picture.status).toBe(200);
     expect(picture.headers.get('content-type')).toContain('image/svg+xml');
+    // The same page in a shape a page can pick, to look at the shape.
+    const article = await (await fetch(`${address}${blockPageAddress}/article/`)).text();
+    expect(article).toContain('shape-article');
+    expect(article).toMatch(/<nav class="frame-sections"[^>]* aria-label="On this page"/);
+    expect(html).not.toContain('class="frame-sections"');
     // The pages of the site are served as before.
     expect((await fetch(`${address}/about/`)).status).toBe(200);
   }, 120_000);
