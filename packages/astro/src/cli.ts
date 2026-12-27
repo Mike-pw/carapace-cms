@@ -13,8 +13,10 @@ import { loadSettings } from './load-settings.js';
 import { checkResultVariable } from './settings.js';
 import { unprotectedMain, unprotectedLines } from './protection.js';
 import { changedFiles, statement } from './statement.js';
+import { afterEdit, changedAgainstMain, levelLines } from './told.js';
+import { updateLine } from './update-line.js';
 
-const usage = `carapace check [--json] [--no-build] [--root <folder>]
+const usage = `carapace check [--json] [--no-build] [--no-update-line] [--root <folder>]
                [--changed <file> --statement <file>]
 
   Checks every page in content/ against the block registry, the front
@@ -33,6 +35,12 @@ const usage = `carapace check [--json] [--no-build] [--root <folder>]
                       touches outside content, and what the checks found.
                       It needs --changed.
 
+  --no-update-line    Don't ask npm whether a newer Carapace is out.
+
+  When the site's folder is a git repository, check also lists the files
+  this branch changes that Carapace Guard would hold for the owner or
+  refuse, with where each change belongs. These lines never fail the run.
+
   In GitHub Actions, check also warns when the repository's main branch
   has no rule that asks for a pull request or a passing check. The warning
   never fails the run.
@@ -46,6 +54,12 @@ carapace ci --change <folder>
   runs it from the main branch's copy of the package.
 
   --change <folder>  Where the pull request is checked out.
+
+carapace after-edit
+
+  For the hook an agent's tool runs after it edits a file. It reads the
+  tool's input as JSON, and answers at once: a file Carapace Guard would
+  refuse, a key that must not be committed, or a problem in a page.
 
 carapace format [--root <folder>]
 
@@ -245,7 +259,31 @@ async function main(args: string[]): Promise<number> {
     const installer = process.stdin.isTTY && process.stdout.isTTY ? { open: openInBrowser, sleep: (ms: number) => new Promise<void>((done) => setTimeout(done, ms)), say: (line: string) => void process.stdout.write(`${line}\n`) } : undefined;
     const result = await harden({ root, ...(guard === undefined ? {} : { guard }), ...(repo ? { repo } : {}), ...(appId ? { appId } : {}), ...(installer ? { installer } : {}) });
     (result.ok ? process.stdout : process.stderr).write(`${result.lines.join('\n')}\n`);
+    if (result.also?.length) process.stdout.write(`\n${result.also.join('\n')}\n`);
     return result.ok ? 0 : 1;
+  }
+  if (command === 'after-edit') {
+    const root = process.env.CLAUDE_PROJECT_DIR ?? process.cwd();
+    let input: { file_path?: unknown; command?: unknown } = {};
+    try {
+      input = ((JSON.parse(readFileSync(0, 'utf8')) as { tool_input?: typeof input }).tool_input ?? {}) as typeof input;
+    } catch {
+      // No input to read: nothing to check.
+      return 0;
+    }
+    const { lines, content } = afterEdit(root, input);
+    if (content) {
+      try {
+        const result = check(root, await loadSettings(root));
+        if (result.problems.some(({ level }) => level === 'error')) lines.push(report(result).trimEnd(), '', 'Fix these before you write another page. Then run: npm run check');
+      } catch (error) {
+        lines.push(error instanceof Error ? error.message : String(error));
+      }
+    }
+    if (lines.length === 0) return 0;
+    process.stderr.write(`${lines.join('\n').trimEnd()}\n`);
+    // Exit code 2 is how a hook hands its message to the agent.
+    return 2;
   }
   if (command !== 'check') {
     process.stderr.write(`carapace has no command '${command}'.\n\n${usage}`);
@@ -254,6 +292,7 @@ async function main(args: string[]): Promise<number> {
 
   let json = false;
   let build = true;
+  let update = !process.env.CARAPACE_NO_UPDATE_LINE;
   let root = process.cwd();
   let changedFile: string | undefined;
   let statementFile: string | undefined;
@@ -263,6 +302,7 @@ async function main(args: string[]): Promise<number> {
     else if (arg === '--changed' && rest[index + 1]) changedFile = path.resolve(rest[++index] ?? '');
     else if (arg === '--statement' && rest[index + 1]) statementFile = path.resolve(rest[++index] ?? '');
     else if (arg === '--no-build') build = false;
+    else if (arg === '--no-update-line') update = false;
     else if (arg === '--root' && rest[index + 1]) root = path.resolve(rest[++index] ?? '');
     else {
       process.stderr.write(`carapace check takes no option '${arg}'.\n\n${usage}`);
@@ -316,6 +356,11 @@ async function main(args: string[]): Promise<number> {
     else if (build && contentErrors > 0) process.stdout.write(`\nThe built pages are checked once the content has no errors.\n`);
     if (failure) process.stderr.write(`\n${failure}\n`);
     if (unprotected) process.stdout.write(`\n${unprotectedLines(unprotected).join('\n')}\n`);
+    // Help for the agent that made the change, before it pushes. Never a reason to fail.
+    const touches = levelLines(changedFile ? changed : changedAgainstMain(root));
+    if (touches.length > 0) process.stdout.write(`\n${touches.join('\n')}\n`);
+    const newer = update ? await updateLine() : null;
+    if (newer) process.stdout.write(`\n${newer}\n`);
   }
   if (statementFile) {
     const line = ({ file, line: at, message }: { file: string; line: number; message: string }): string => `${file}:${at}  ${message}`;

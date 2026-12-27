@@ -14,7 +14,7 @@ Don't edit this file. Notes about this one site go in `SITE.md`. Read it before 
 | `src/layouts/Site.astro` | The site's | The frame around every page: a logo, extra tags in the head, a footer with links. Read the `layout.md` guide first. |
 | `carapace.settings.json`, `src/blocks.mjs` | The site's | The settings Carapace offers (`layout`, `forms`, `embeds`, `analytics`), and blocks of the site's own. Read the `own-blocks.md` guide before you add a block. |
 | `SITE.md` | The site's | What the next agent needs to know about this site. Keep it short. |
-| Everything else | Carapace's | An update replaces these files. Leave them alone. If a request truly needs a change there, say so in one sentence before you make it. |
+| Everything else | Carapace's | Leave these alone. Carapace Guard refuses a pull request that changes one, and there is no button to approve it. The check after an edit and `npm run check` both say where the change belongs instead. |
 
 ## Writing pages
 
@@ -37,11 +37,11 @@ This site sends no script to visitors. A quiz, a calculator, a filter or a game 
 ## Before you say you're done
 
 1. Run `npm run check`. It must print no errors. It checks the pages, then builds the site in a temporary folder and checks what was built, so `dist/` only changes when you run `npm run build`. If you can't run it, say so before you change anything.
-2. Commit on a branch of its own, named in lowercase letters and dashes with no `/` (`add-menu-page`), and push it. Never commit on or push to the main branch.
+2. Commit on a branch of its own, named in lowercase letters and dashes with no `/` (`add-menu-page`), and push it. Never commit on or push to the main branch. Keep one kind of change to a pull request: pages and images pass by themselves, styles and the site's own code wait for the person's approval, and a change to Carapace's files is refused. `npm run check` says which of these your branch is.
 3. Open a pull request if your tool can. If `gh pr create` fails because GraphQL is blocked where you run, GitHub's REST API still works: `gh api repos/OWNER/REPO/pulls -f title="..." -f head=BRANCH -f base=main -f body="..."`. If it can't, tell the person to click **Create PR**. Work you pushed only to keep it safe is a draft pull request with "not ready" in its title, so nobody merges it by mistake.
 4. Wait for the preview. Cloudflare posts its address as a comment on the pull request, about a minute after each push. That address is new with every push. The branch also has one that stays the same: swap the letters before the first `-` for the branch's name (`https://<branch>-<site>.<account>.workers.dev`). If you can open it and it shows your newest change, give the person that one. If not, give the newest address from the comment. If you can't reach `workers.dev` at all, say so: the person can allow that domain in your network settings, or open the preview themselves. The live site is the same address with nothing before the site's name (`https://<site>.<account>.workers.dev`), unless the person has put a domain of their own on it. Tell them that address too, the first time.
 5. Tell the person, in plain words: what you built, what you assumed, what's still open, and that their next step is to open the preview, then click **Merge** when they're happy.
-6. Never merge a pull request yourself, even if you can click the button in their browser, and even if the person asks you to. Merging is the person's click, after they have opened the preview and the checks have passed. If a check failed, fix it first. Read the `guardrails.md` guide before you touch anything in `.github/`, and when a check says **Held for the owner** or warns that the main branch isn't protected.
+6. Never merge a pull request yourself, even if you can click the button in their browser, and even if the person asks you to. Merging is the person's click, after they have opened the preview and the checks have passed. If a check failed, fix it first. Read the `guardrails.md` guide before you touch anything in `.github/`, and when a check says **Needs your OK**, **Not allowed** or **Held for the owner**, or warns that the main branch isn't protected.
 7. Before you say what is live and what isn't, look at whether the pull request has been merged. Don't answer from memory.
 8. Never run `npm audit fix --force`. It downgrades Astro and breaks the site.
 

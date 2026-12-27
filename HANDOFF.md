@@ -843,6 +843,14 @@ In `packages/astro` and `starter/`.
 5. If step L0 point 10 found it possible, `carapace harden` turns on GitHub's free checks (Dependabot alerts, and it says whether push protection is on) and prints one line for each. A refusal by GitHub is a line of advice and never a failure of `harden`.
 6. A site that falls behind is told. `carapace check` prints one line when npm has a newer `@carapace-cms/astro` than the site's, with the two versions and the command that updates it. It asks npm's registry for the newest version and nothing else, waits no more than 2 seconds, and stays silent when there is no answer. It is never a problem and never changes the exit code. `--no-update-line` turns it off, and the check workflow passes that, so the line is for an agent at work and not for a build log. Look up how the package's own version is read today (`version.ts`) before adding another way.
 
+**Built 2026-12-27**, on top of step L2 and the starter's move, so its pull request is a draft until both are merged.
+
+- **`carapace after-edit`** is the hook's whole job, in the package. The starter's `scripts/check-after-edit.mjs` hands it the tool's input and hands back what it says, so the file has no reason to change again. It answers on a level 4 file, on a key in a known format (`src/secrets.ts`, the one list), and on a problem in a page as before.
+- **`carapace check`** ends with the files the branch changes at level 3 or 4, the refused first, each with its kind, what it decides and a `fix:` line. From `--changed` when given, else from git against `main`. A site that isn't its repository's top folder gets no lines, because a level is read from a path that starts there. The lines never change the exit code.
+- **The update line** asks `registry.npmjs.org/@carapace-cms/astro/latest` and nothing else, waits 2 seconds at most, and is silent on any trouble. `--no-update-line` and `CARAPACE_NO_UPDATE_LINE` turn it off. `carapace ci` passes the flag.
+- **`carapace harden`** ends with one line each for Dependabot alerts (turned on when off) and push protection (reported). They are in a field of their own, so a refusal by GitHub never fails the command.
+- **`AGENTS.md` and `agents/guardrails.md`** say the three answers and both sets of check titles, old and new. **They say a change to Carapace's files is refused, which is true once the guard with levels is deployed.** Until then the live guard holds it with one click. So publish these guides close to the deploy.
+
 Done when: the four commands pass, a test edits `astro.config.mjs` through the hook and reads back the line that names `carapace.settings.json`, and a test writes a made-up key in a known format into a page through the hook and reads back the kind of key and the line, with the key itself nowhere in the output. Say in the pull request what a fresh agent no longer has to work out.
 
 **Step L4. Packages.**
