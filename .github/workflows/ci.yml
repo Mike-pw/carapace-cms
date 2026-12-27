@@ -93,3 +93,84 @@ jobs:
           npm install --no-save --no-audit --no-fund "$RUNNER_TEMP"/pack/*.tgz
           npm run build
           npx carapace check
+
+  # The installer is run where its users are. Windows is the one nobody here works on.
+  # What can't be run without a person stays untested: the questions, the clipboard, the
+  # browser, and installing or signing in to git and gh.
+  pack-installer:
+    name: Pack the installer
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter create-carapace pack --pack-destination "$RUNNER_TEMP/installer"
+      - run: pnpm --filter @carapace-cms/astro pack --pack-destination "$RUNNER_TEMP/installer"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: installer
+          path: ${{ runner.temp }}/installer/*.tgz
+          if-no-files-found: error
+          retention-days: 1
+
+  installer:
+    name: The installer makes a site on ${{ matrix.os }}
+    needs: pack-installer
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@v4
+        with:
+          name: installer
+          path: installer
+      - name: Install the packed installer, as npm create does
+        run: npm install --global --no-audit --no-fund ./installer/create-carapace-*.tgz
+      - name: Make a site, with nobody at the terminal
+        run: |
+          mkdir work
+          cd work
+          create-carapace ci-site --local --yes
+      - name: The site has its files
+        working-directory: work/ci-site
+        run: |
+          test -f .gitignore
+          test ! -e _gitignore
+          test -f content/index.mdoc
+          test -f .github/workflows/check.yml
+          grep -q '"name": "ci-site"' package.json
+      - name: Check it the way an agent will, on the published package
+        id: published
+        continue-on-error: true
+        working-directory: work/ci-site
+        run: npm run check
+      - name: Put this repo's package in the site
+        working-directory: work/ci-site
+        run: npm install --no-save --no-audit --no-fund ../../installer/carapace-cms-astro-*.tgz
+      - name: Check it the way an agent will, on this repo's package
+        working-directory: work/ci-site
+        run: |
+          npm run check
+          # The trial build's folder is gone afterwards.
+          test -z "$(ls node_modules/.cache 2>/dev/null | grep carapace-check || true)"
+      - name: Say so when the published package fails where this repo's passes
+        if: steps.published.outcome == 'failure'
+        run: echo "::warning::carapace check failed here on the published package and passed on this repo's. The fix is not on npm yet."
+      - name: Format it
+        working-directory: work/ci-site
+        run: npm run format
+      - name: Build it
+        working-directory: work/ci-site
+        run: npm run build

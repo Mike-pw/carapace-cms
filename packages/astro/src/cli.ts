@@ -1,5 +1,5 @@
 import { execFile, spawn } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -102,6 +102,27 @@ function format(root: string): number {
 const tail = (output: string): string => output.trim().split('\n').slice(-30).join('\n');
 
 /**
+ * A folder for the trial build, on the same disk as the site. Astro moves built files into
+ * the output folder by renaming them, and a rename can't cross disks. With the site on D: and
+ * the system's temporary folder on C:, the build stopped with EXDEV (found on Windows in CI,
+ * 2026-12-27), and a Linux machine whose /tmp is a disk of its own is the same case.
+ * `node_modules` is the one folder every site has that git ignores and nothing watches.
+ */
+function workFolder(root: string): string {
+  const modules = path.join(root, 'node_modules');
+  if (existsSync(modules)) {
+    try {
+      const cache = path.join(modules, '.cache');
+      mkdirSync(cache, { recursive: true });
+      return mkdtempSync(path.join(cache, 'carapace-check-'));
+    } catch {
+      // A folder that can't be written to: the system's own is the next best.
+    }
+  }
+  return mkdtempSync(path.join(tmpdir(), 'carapace-check-'));
+}
+
+/**
  * Builds the site into a temporary folder, the way `astro build` does, and
  * returns what the check on the built HTML found. The integration does the
  * checking: it writes its result to a file here, in place of stopping the build.
@@ -120,7 +141,7 @@ async function checkBuild(root: string): Promise<{ built: BuiltResult } | { fail
     };
   }
 
-  const work = mkdtempSync(path.join(tmpdir(), 'carapace-check-'));
+  const work = workFolder(root);
   const resultFile = path.join(work, 'result.json');
   try {
     const { stdout, stderr } = await promisify(execFile)(
