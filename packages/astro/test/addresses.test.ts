@@ -260,7 +260,10 @@ describe('once the site is built', () => {
 
     test('with no new page to guess from, the fix names a page only when one is near', () => {
       const [far] = addressProblems(builtSite(pages, addresses('/', '/about/', '/prices/', '/workshops/')));
-      expect(far?.fix).toContain('Add a redirect from /workshops/ to the page that took its place: put { "from": "/workshops/", "to": "/the-new-page/" } in content/redirects.json. If');
+      expect(far?.fix).toBe(
+        'Say in content/redirects.json what became of it. If it moved, put { "from": "/workshops/", "to": "/the-new-page/" } there, with the page that took its place. ' +
+          'If it was removed on purpose, put { "from": "/workshops/", "gone": true } there.',
+      );
       const [near] = addressProblems(builtSite(pages, addresses('/', '/about/', '/prices/', '/price/')));
       expect(near?.fix).toContain('{ "from": "/price/", "to": "/prices/" }');
     });
@@ -268,9 +271,21 @@ describe('once the site is built', () => {
     test('with several new pages, the fix guesses only a name that reads the same, and lists the new ones otherwise', () => {
       // Two pages are new and one is gone. Neither new name is like the old one.
       const [unlike] = addressProblems(builtSite(pages, addresses('/', '/workshops/')));
-      expect(unlike?.fix).toContain('"to": "/the-new-page/" } in content/redirects.json. New in this change: /about/, /prices/. If');
+      expect(unlike?.fix).toContain('with the page that took its place (new in this change: /about/, /prices/). If it was removed on purpose');
       const [like] = addressProblems(builtSite(pages, addresses('/', '/price/')));
       expect(like?.fix).toContain('{ "from": "/price/", "to": "/prices/" }');
+    });
+
+    test('one page moved and one removed in the same change: the new page isn’t offered as where the removed one went', () => {
+      // /about/ became /our-story/, and /prices/ was taken down. The check can't tell which is which.
+      const after = { 'index.html': page(), 'our-story/index.html': page() };
+      const fixes = addressProblems(builtSite(after, addresses('/', '/about/', '/prices/'))).map(({ fix }) => fix);
+      expect(fixes).toHaveLength(2);
+      for (const fix of fixes) {
+        expect(fix).toMatch(/^Say in content\/redirects\.json what became of it\./);
+        expect(fix).toContain('(new in this change: /our-story/)');
+        expect(fix).not.toContain('"to": "/our-story/"');
+      }
     });
 
     test('a redirect, a line that says it was removed on purpose, a rule of the site’s own and a file each answer for an old address', () => {
@@ -314,17 +329,36 @@ describe('once the site is built', () => {
       const site = builtSite({ 'index.html': page('/abuot/', '/abuot/', '/nothing-like-it/'), 'about/index.html': page('../prcies') , 'prices/index.html': page() });
       expect(addressProblems(site)).toEqual([
         { level: 'error', file: 'index.html', line: 1, message: 'A link leads to /abuot/, and the site has no page there.', fix: 'Link to /about/, the nearest page the site has.' },
-        { level: 'error', file: 'index.html', line: 1, message: 'A link leads to /nothing-like-it/, and the site has no page there.', fix: 'Link to a page the site has, add the page, or remove the link.' },
+        { level: 'error', file: 'index.html', line: 1, message: 'A link leads to /nothing-like-it/, and the site has no page there.', fix: 'Link to a page the site has, or take the link out, with any sentence that was only there to carry it.' },
         { level: 'error', file: 'about/index.html', line: 1, message: 'A link leads to /prcies, and the site has no page there.', fix: 'Link to /prices/, the nearest page the site has.' },
       ]);
     });
 
-    test('a link on many pages is in the menu or the layout, and the fix says so', () => {
-      const each = page('/contcat/');
-      const site = builtSite({ 'index.html': each, 'about/index.html': each, 'contact/index.html': each });
-      expect(addressProblems(site).map(({ fix }) => fix)).toEqual(
-        Array(3).fill('Link to /contact/, the nearest page the site has. The link is on 3 pages, so look in the menu (content/site.json) or the layout.'),
+    test('a link is named where it was written: the page’s own file and line, or the menu, said once', () => {
+      const each = page('/contcat/', '/abuot/');
+      const site = builtSite(
+        { 'index.html': each, 'about/index.html': page('/contcat/', '../prcies/'), 'contact/index.html': page('/contcat/') },
+        { 'content/site.json': '{\n  "nav": [\n    { "label": "Contact", "href": "/contcat/" }\n  ]\n}\n' },
       );
+      const source = (file: string, text: string): Site['pages'][number] => ({ file, source: text, data: {} });
+      const withPages: Site = {
+        ...site,
+        pages: [
+          source('content/index.mdoc', '---\ntitle: Home\n---\n\n# Home\n\nRead [about us](/abuot/).\n'),
+          source('content/about.mdoc', '---\ntitle: About\n---\n\n# About\n\n{% card href="../prcies/" %}\nPrices.\n{% /card %}\n'),
+          source('content/contact.mdoc', '# Contact\n'),
+        ],
+      };
+      expect(addressProblems(withPages).map(({ file, line, message }) => `${file}:${line} ${message}`)).toEqual([
+        'content/site.json:3 A link leads to /contcat/, and the site has no page there.',
+        'content/index.mdoc:7 A link leads to /abuot/, and the site has no page there.',
+        'content/about.mdoc:7 A link leads to /prcies/, and the site has no page there.',
+      ]);
+    });
+
+    test('a link the layout writes is named by the built page', () => {
+      const site = builtSite({ 'index.html': page('/contcat/'), 'contact/index.html': page('/contcat/') });
+      expect(addressProblems(site).map(({ file, line }) => `${file}:${line}`)).toEqual(['index.html:1', 'contact/index.html:1']);
     });
 
     test('a link to an address that moved is a warning, with where it leads now', () => {

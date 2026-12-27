@@ -29,7 +29,11 @@ Follow "What is where, and whose it is" and "Writing pages" in `AGENTS.md`. `blo
 - The page moved: `{ "from": "/old-name/", "to": "/new-name/" }`. The host then sends every visitor on, and search engines follow.
 - The page is gone for good and nothing took its place: `{ "from": "/old-name/", "gone": true }`. Say so to the person first, because that address will answer "not found" from now on.
 
-`npm run check` fails until one of the two is there, and prints the line to add. It also names every link in the site that still leads to the old address. Fix those too, the menu in `content/site.json` included. The check adds new addresses to `content/addresses.txt` by itself: commit that file with your change, and never take a line out of it.
+If they asked for the page to come down, they have been told. Say in your hand-over that its address answers "not found" from now on.
+
+`npm run check` fails until one of the two is there. When a page moved and another went in one change, it can't tell which is which, so choose the line yourself. It also names every link that still leads to the old address, by file and line. Fix those too, the menu in `content/site.json` included, and take out a sentence that was only there to carry the link. The check adds new addresses to `content/addresses.txt` on the first run that passes: commit that file with your change, and never take a line out of it.
+
+Renaming a page is four things: its file, its `title`, its `# ` heading and its label in the menu.
 
 ## 4. Check
 

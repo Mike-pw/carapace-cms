@@ -373,30 +373,48 @@ export function addressProblems(site: Site): Problem[] {
   if (listed) {
     const known = new Set(listed.map(key));
     const fresh = pages.filter((page) => !known.has(key(page)));
-    for (const old of listed) {
-      if (isPage.has(key(old)) || moved.has(key(old)) || own.exact.has(key(old)) || isFile(old)) continue;
-      // A page that moved shows up as one address gone and one new. One new address is the page that
-      // took its place, more often than not. With several, only a name that reads the same is a guess worth making.
-      const near = fresh.length === 1 ? fresh[0] : (nearest(old, fresh, true) ?? nearest(old, pages, true));
-      const hint = near === undefined && fresh.length > 0 ? ` New in this change: ${fresh.slice(0, 5).join(', ')}.` : '';
+    const gone = listed.filter((old) => !(isPage.has(key(old)) || moved.has(key(old)) || own.exact.has(key(old)) || isFile(old)));
+    for (const old of gone) {
+      // One address gone and one new is a page that moved. With more of either, only a name that
+      // reads the same is a guess worth making: a wrong line here gets pasted.
+      const near = gone.length === 1 && fresh.length === 1 ? fresh[0] : (nearest(old, fresh, true) ?? nearest(old, pages, true));
+      const move = `{ "from": "${old}", "to": "${near ?? '/the-new-page/'}" }`;
+      const remove = `{ "from": "${old}", "gone": true }`;
       problems.push({
         level: 'error',
         file: addressesFile,
         line: lineInList(site.root, old),
         message: `The site had a page at ${old}, and this build has none. Anyone who follows an old link there gets "not found".`,
-        fix:
-          `Add a redirect from ${old} to ${near ?? 'the page that took its place'}: put { "from": "${old}", "to": "${near ?? '/the-new-page/'}" } in ${redirectsFile}.${hint} ` +
-          `If the page was removed on purpose, put { "from": "${old}", "gone": true } there.`,
+        fix: near
+          ? `Add a redirect from ${old} to ${near}: put ${move} in ${redirectsFile}. If the page was removed on purpose, put ${remove} there.`
+          : `Say in ${redirectsFile} what became of it. If it moved, put ${move} there, with the page that took its place${fresh.length > 0 ? ` (new in this change: ${fresh.slice(0, 5).join(', ')})` : ''}. If it was removed on purpose, put ${remove} there.`,
       });
     }
   }
 
-  // Links inside the site. A link on most pages is in the menu or the layout, and the fix says so.
-  const linkedFrom = new Map<string, number>();
-  const broken: { page: string; to: string }[] = [];
+  // Links inside the site. Each is named where it was written, when that can be found: the page's
+  // own file, or the menu. A link the layout writes is named by the built page.
+  const sources = new Map(
+    site.pages.map(({ file, source }) => {
+      const slug = file.slice(contentFolder.length + 1).replace(/\.mdoc$/, '').replace(/(^|\/)index$/, '');
+      return [key(`${under}/${slug}`), { file, lines: source.split('\n') }] as const;
+    }),
+  );
+  const menuFile = `${contentFolder}/site.json`;
+  let menu: string[] = [];
+  try {
+    menu = readFileSync(path.join(site.root, menuFile), 'utf8').split('\n');
+  } catch {
+    // No menu file.
+  }
+  /** The first line that holds the address as a link writes it: between brackets or quotes. */
+  const lineOf = (lines: readonly string[], href: string): number =>
+    lines.findIndex((line) => line.includes(`(${href})`) || line.includes(`"${href}"`) || line.includes(`'${href}'`) || line.includes(`(${href} `)) + 1;
+  const told = new Set<string>();
   for (const page of built.pages) {
     const here = `https://site.invalid${under}${page.address}`;
     const said = new Set<string>();
+    const source = sources.get(key(`${under}${page.address}`));
     for (const href of links(page.html)) {
       const written = href.trim();
       if (written === '' || written.startsWith('#') || written.startsWith('//') || /^[a-z][a-z0-9+.-]*:/i.test(written)) continue;
@@ -411,31 +429,28 @@ export function addressProblems(site: Site): Problem[] {
       if (under !== '' && !to.startsWith(`${under}/`) && to !== under) continue;
       if (said.has(key(to)) || answers(to) || own.exact.has(key(to)) || own.starts.some((start) => to.startsWith(start))) continue;
       said.add(key(to));
+
+      const inPage = source ? lineOf(source.lines, written) : 0;
+      const inMenu = inPage > 0 ? 0 : lineOf(menu, written);
+      const [file, line] = inPage > 0 && source ? [source.file, inPage] : inMenu > 0 ? [menuFile, inMenu] : [page.file, 1];
+      // The menu is on every page, and its link is one mistake.
+      if (told.has(`${file}:${line}:${key(to)}`)) continue;
+      told.add(`${file}:${line}:${key(to)}`);
+
       const entry = moved.get(key(to));
       if (entry?.to !== undefined) {
-        problems.push({
-          level: 'warn',
-          file: page.file,
-          line: 1,
-          message: `A link leads to ${to}, which has moved to ${entry.to}. It still works, through a redirect.`,
-          fix: `Link straight to ${entry.to}.`,
-        });
+        problems.push({ level: 'warn', file, line, message: `A link leads to ${to}, which has moved to ${entry.to}. It still works, through a redirect.`, fix: `Link straight to ${entry.to}.` });
         continue;
       }
-      linkedFrom.set(key(to), (linkedFrom.get(key(to)) ?? 0) + 1);
-      broken.push({ page: page.file, to });
+      const near = nearest(to, pages, true);
+      problems.push({
+        level: 'error',
+        file,
+        line,
+        message: `A link leads to ${to}, and the site has no page there${entry ? ': the list says it was removed on purpose' : ''}.`,
+        fix: near ? `Link to ${near}, the nearest page the site has.` : 'Link to a page the site has, or take the link out, with any sentence that was only there to carry it.',
+      });
     }
-  }
-  for (const { page, to } of broken) {
-    const near = nearest(to, pages, true);
-    const everywhere = (linkedFrom.get(key(to)) ?? 0) > 2 ? ` The link is on ${linkedFrom.get(key(to))} pages, so look in the menu (${contentFolder}/site.json) or the layout.` : '';
-    problems.push({
-      level: 'error',
-      file: page,
-      line: 1,
-      message: `A link leads to ${to}, and the site has no page there${moved.has(key(to)) ? ': the list says it was removed on purpose' : ''}.`,
-      fix: `${near ? `Link to ${near}, the nearest page the site has.` : 'Link to a page the site has, add the page, or remove the link.'}${everywhere}`,
-    });
   }
   return problems;
 }
