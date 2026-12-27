@@ -798,6 +798,13 @@ Done when: the four commands pass and each kind of finding has a test with code 
 
 **Step L8. Built with nothing to steal, read, then those exact files go live.** The spec's "Where this ends up". It closes what the scan can't: code in a layout written to hide what it does. The site is built in a job with no secret in reach, `main`'s copy of the check reads the built files in a job of its own, and a third job, which runs nothing from the change, puts those exact files live. It replaces Cloudflare building the site itself, so the owner has one more thing to set up, a token for the last job. "Waiting on Mike", item 18, is the same decision. Not started until he says so, and its find-out-first lines are written then.
 
+Read in Cloudflare's docs on 2026-12-26, none of it tried:
+
+- A preview build can hold a different token from production. The Builds API takes `build_token_uuid` once under `production_settings` and once under `previews_base_config`.
+- That alone fixes nothing. A build token is a user token, and the one Cloudflare makes may edit every Worker in the account, so a second one for previews can still replace the live site. A second Worker for previews has the same hole for the same reason.
+- A token for one Worker now exists ("Specified Workers", 2026-09-15), on account-owned tokens only. Builds takes user tokens only, "with account-owned token support coming soon". When that lands, a preview token that can touch only a previews Worker is a smaller fix than L8, and it needs no workflow. Find out first whether a user token can be narrowed the same way today.
+- New Workers keep preview variables, secrets and bindings apart from production's already. The build token is what is left.
+
 **Steps L1 to L4 are the guarantee.** L5 to L7 make it smoother and deeper. L8 makes it whole.
 
 **Also, in the pull request for step L3:** the security page names an agent that acts as the owner among what the guard can't stop, and recommends an agent with access of its own that can't change the repository's settings (the spec, "What the levels don't cover"), and the installer's last screen says how to sign that computer out of GitHub (`gh auth logout`) for an owner whose agent works in the cloud.
