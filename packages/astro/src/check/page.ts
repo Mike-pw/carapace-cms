@@ -434,7 +434,7 @@ export function checkPage(
           `An embed comes only from ${listed(settings.embeds)}, over https. Got '${src}'.`,
           embedHint(src, settings.embeds) ??
             'Use an address on one of those hosts. To allow another host, the site owner adds it to the embed list ' +
-              `in astro.config.mjs: carapace({ embeds: ['...'] }).`,
+              `in carapace.settings.json: "embeds": ["..."].`,
         );
       }
       // A media file next to the page: it has to be there, and be a file its type loads.
@@ -453,7 +453,7 @@ export function checkPage(
       const { name } = node.attributes;
       if (tag === 'form' && typeof name === 'string' && !Object.hasOwn(settings.forms, name)) {
         const names = Object.keys(settings.forms);
-        const add = `the site owner sets it in astro.config.mjs: carapace({ forms: { '${name}': { endpoint: 'https://...' } } }).`;
+        const add = `the site owner sets it in carapace.settings.json: "forms": { "${name}": { "endpoint": "https://..." } }.`;
         error(
           lineOf(node),
           `The site has no form named '${name}'.` + (names.length ? ` Its forms are: ${list(names)}.` : ''),

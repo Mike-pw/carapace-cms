@@ -11,6 +11,7 @@ import { writeHeaders } from './headers.js';
 import { siteStylesFile } from './folders.js';
 import { legacyFiles } from './legacy.js';
 import { writeShareImages } from './share.js';
+import { settingsFile, withSettingsFile } from './settings-file.js';
 import { siteFile } from './site.js';
 import {
   checkResultVariable,
@@ -66,7 +67,7 @@ const ownDirectives = ['frame-src', 'object-src', 'base-uri'];
  * `plugins` is the one place a site lists its plugins. The Markdoc preset and
  * the pages collection read the list from here.
  */
-export default function carapace(options: CarapaceOptions = {}): AstroIntegration & { settings: Settings } {
+export default function carapace(options: CarapaceOptions = {}): AstroIntegration & { settings: Settings; options: CarapaceOptions } {
   const settings = settingsFrom(options);
   // A plugin's examples are what the docs teach, so one that doesn't work is a config error.
   const wrong = exampleProblems(settings);
@@ -92,11 +93,19 @@ export default function carapace(options: CarapaceOptions = {}): AstroIntegratio
     name: integrationName,
     // `carapace check` reads the settings from here, without running Astro.
     settings,
+    // And these, to add what carapace.settings.json says, as the build does.
+    options,
     hooks: {
-      'astro:config:setup': ({ command, config, injectRoute, updateConfig }) => {
+      'astro:config:setup': ({ command, config, injectRoute, updateConfig, addWatchFile }) => {
         root = fileURLToPath(config.root);
+        // The site's root is known from here on, and with it the settings file. The object stays the
+        // same one, because the Markdoc preset and the pages collection already hold it.
+        const all = withSettingsFile(root, options);
+        Object.assign(settings, settingsFrom(all));
+        // A change to the file restarts dev, as a change to the config does.
+        addWatchFile(path.join(root, settingsFile));
         building = command === 'build';
-        const layout = options.layout ? path.resolve(root, options.layout) : defaultLayout;
+        const layout = all.layout ? path.resolve(root, all.layout) : defaultLayout;
         // A block whose component is a file of the site: say so now, in plain words, if it isn't there.
         for (const [tag, component] of Object.entries(settings.components)) {
           if (component.startsWith('.') && !existsSync(path.resolve(root, component))) {
@@ -133,7 +142,7 @@ export default function carapace(options: CarapaceOptions = {}): AstroIntegratio
         if (twice) {
           throw new Error(
             `Carapace writes ${ownDirectives.join(', ')} itself. Remove "${twice}" from security.csp.directives ` +
-              'in astro.config.mjs. To allow an embed host, set carapace({ embeds: [...] }).',
+              `in astro.config.mjs. To allow an embed host, add it to "embeds" in ${settingsFile}.`,
           );
         }
 

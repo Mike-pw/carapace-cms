@@ -1,20 +1,21 @@
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { configFile } from './legacy.js';
-import { integrationName, settingsFrom, type Settings } from './settings.js';
+import { integrationName, settingsFrom, type CarapaceOptions, type Settings } from './settings.js';
+import { withSettingsFile } from './settings-file.js';
 
 // In its own file, away from what a site's pages import: Vite warns about an
 // import it can't follow, and only the command needs this one.
 
 /**
- * The settings in a site's Astro config, for `carapace check`, which runs
+ * The settings in a site's Astro config and its settings file, for `carapace check`, which runs
  * without Astro. It imports the config file the way Node does, so a config
  * that needs Vite to load (an import alias, say) can't be read this way.
  * A site with no config file, or without Carapace in it, gets the defaults.
  */
 export async function loadSettings(root: string): Promise<Settings> {
   const file = configFile(root);
-  if (!file) return settingsFrom();
+  if (!file) return settingsFrom(withSettingsFile(root, {}));
 
   let config: unknown;
   try {
@@ -26,8 +27,10 @@ export async function loadSettings(root: string): Promise<Settings> {
   }
   const integrations: unknown = (config as { integrations?: unknown } | undefined)?.integrations;
   const found = (Array.isArray(integrations) ? integrations.flat(Infinity) : []).find(
-    (each): each is { settings: Settings } =>
+    (each): each is { settings: Settings; options?: CarapaceOptions } =>
       typeof each === 'object' && each !== null && (each as { name?: unknown }).name === integrationName && 'settings' in each,
   );
-  return found?.settings ?? settingsFrom();
+  // An older Carapace in the site has no `options` and reads no settings file, so neither does this.
+  if (found && !found.options) return found.settings;
+  return settingsFrom(withSettingsFile(root, found?.options ?? {}));
 }

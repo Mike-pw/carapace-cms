@@ -458,8 +458,8 @@ test('a page that names a form the site config does not have fails the build, wi
   expect(await failure('no-endpoint')).toContain(
     'The content has problems, so nothing was built.\n\n' +
       "content/index.mdoc:8  error  The site has no form named 'contact'.\n" +
-      "  fix: The site has no forms yet. To add one, the site owner sets it in astro.config.mjs: " +
-      "carapace({ forms: { 'contact': { endpoint: 'https://...' } } }).\n",
+      "  fix: The site has no forms yet. To add one, the site owner sets it in carapace.settings.json: " +
+      '"forms": { "contact": { "endpoint": "https://..." } }.\n',
   );
 });
 
