@@ -154,7 +154,7 @@ export async function ci({ change, main = fileURLToPath(new URL('../../../../', 
       const bin = fileURLToPath(new URL('../bin/carapace.js', import.meta.url));
       ({ code } = await start({
         command: process.execPath,
-        args: [bin, 'check', '--root', change, '--changed', changedFile, '--statement', statementFile, '--no-update-line'],
+        args: [bin, 'check', '--root', change, '--changed', changedFile, '--statement', statementFile, '--main', main, '--no-update-line'],
         cwd: change,
         // `check` holds no token to ask GitHub with, so it is told the answer.
         env: { ...quiet, [answerFromCi]: JSON.stringify(unprotected ?? null) },

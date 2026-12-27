@@ -591,6 +591,25 @@ Find out first: which status codes Cloudflare's `_redirects` file takes. If it h
 
 Done when: removing a page without a redirect fails `check` with a fix that names both ends. A chain, a loop and a redirect to an address that isn't there each fail, with a test each. A link in content to an address the site doesn't have fails with the nearest one. The website builds its `_redirects` from the list.
 
+**Built 2026-12-27, on top of step L4.** What was found out first, measured with Cloudflare's local server (`wrangler dev`, 4.177.0) on a site of three pages:
+
+- **Status codes.** A `_redirects` line with 301, 303, 307 or 308 is taken, and one with no code is a 302. A line with 410 is thrown out ("Found 2 invalid redirect rules"), and the address answers 404. So `gone` writes nothing, and the spec now says 404.
+- **Both forms.** `/old/ /new/ 301` alone left `/old` at 404, and the other way round. The build writes both. An address with a file type (`/feed.xml`) gets one.
+- **A redirect wins over a page.** `/kept/ /new/ 301` sent visitors away from a page that exists. So `check` refuses a redirect from an address that still has a page.
+- **Which host file.** The build writes `_redirects`, which Cloudflare and Netlify read, the same way it writes `_headers`. Nothing is written for Vercel, as with the headers.
+- **Limits, from Cloudflare's docs.** 2,000 rules with no wildcard. Two rules an address makes that 1,000 moved pages, and `check` fails a list that goes over.
+
+Proved on our website, in a scratch copy of its `main` with this branch's build of the package: 33 entries in `content/redirects.json`, plus the 2 wildcard rules left in `public/_redirects`, wrote the same 66 rules as the hand-written file. The 38 v1 addresses pasted into `content/addresses.txt` all answered. The link check read 43 built pages and raised nothing. The pull request there waits for the release (step L1's move 4).
+
+**Four things differ from the proposals above. Mike decides (asked 2026-12-27):**
+
+1. **The address list is `content/addresses.txt`, not `addresses.txt` at the root.** At the root it would sit above level 1, so adding a page would stop passing by itself.
+2. **Both lists are level 1.** A redirect can only lead to an address this site has, and a line never leaves the address list, so the check is what makes them safe. Otherwise every moved page would wait for a click.
+3. **A line never leaves the address list.** The proposal had `check` rewrite the list once the gaps are closed. Then taking a redirect out later would break an address with nothing to notice. Now the list only grows, and CI fails a change that takes out a line `main` has.
+4. **A site with no list yet gets a warning in CI, not a failure.** Otherwise the pull request that updates Carapace would fail on every site made before this.
+
+Not built here: `new-page` offering to merge and redirect (spec, "Redirects happen", and the skills table). Links to other sites aren't checked.
+
 **Step 16. The theme, the data files and the missing blocks.**
 Spec: "Recommended preset" (theme), "Content model" (data files), "The core set". One CSS file from `tokens.json`. `site.json` and `nav.json` with schemas, checked like content. The default layout and the block styles are in the package since step 11b, and the starter has had only `custom.css` since step 13. This step puts `tokens.json` under those styles and schemas on the data files, and gives the footer its links and its line.
 

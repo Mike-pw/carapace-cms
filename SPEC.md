@@ -493,6 +493,16 @@ A framework island (React, Vue, Svelte) inside a behaviour can come later. It co
 
 5. **The same list checks links** (added 2026-12-23). Once the build knows every address the site has, a link in content to an address it doesn’t have is a `check` error with the nearest address as the fix. That is the “broken links” check for links inside the site, and it comes with this work, ahead of the rest of the checks plugin.
 
+**As built** (step 15, 2026-12-27). Where this differs from the five points above, this is what holds.
+
+- **The redirects are `content/redirects.json`**: a list of `{ "from": "/old/", "to": "/new/" }`, and `{ "from": "/old/", "gone": true }` for a page removed on purpose. `from` is one old address written out in full, and `to` is an address inside this site. The build writes them into `_redirects` in the built site, each old address in both forms (with and without its last slash), because Cloudflare matches the exact address. Nothing is written for Vercel yet, the same as the headers.
+- **A rule with a wildcard stays in the site's own `public/_redirects`.** The list doesn't take one. The build keeps that file's lines under its own, so a wildcard comes last, as Cloudflare asks. Our website needs two such rules.
+- **A page removed on purpose answers 404, not 410.** Measured with Cloudflare's local server: a `_redirects` line with 410 is thrown out as invalid, and 301, 302, 303, 307 and 308 are taken. Also measured: a redirect wins over a page at the same address, so `check` refuses a redirect from an address that still has a page.
+- **The address list is `content/addresses.txt`**, one address a line, and it holds every address the site has ever had. Run by hand, `carapace check` adds the addresses of new pages. **A line never leaves it.** So an address answers for good: with a page, with a redirect, or with a line that says it was removed on purpose. Taking a redirect out later brings the error back. In CI the check writes nothing: a list the change left behind fails, and so does a line `main` has that the change took out, which is how the rule holds with no git history. A site with no list yet gets a warning in CI, not a failure, so a Carapace update alone still passes.
+- **Both files are level 1** (see "Levels of change"), so moving a page needs no click. That is safe because the check is what keeps them whole: a redirect can only lead to an address this site has, it can't hide a page, and the list only grows.
+- **Links.** After the build, every `<a>` and `<area>` in every built page that points inside the site has to lead to a page or a file the site has. A link to an address that moved is a warning with the new address. Links to other sites aren't checked.
+- **`sitemap.xml`, `robots.txt` and the canonical link** were built on 2026-12-24 (see "Found and shared, from the build") from the built pages, not from this list.
+
 **Structured data is written by the build, never by hand** (2026-12-23, Mike: it has to stay in step when a page changes, with nothing for anyone to remember). Structured data goes out of date when it is a second copy of what the page says. So there is no second copy. The build writes every JSON-LD block from the same fields that draw the page. Content can’t hold a script, so there is nowhere in a page to write one by hand, and `check` warns about one in a site’s own layout.
 
 | What is written | From |
@@ -524,12 +534,12 @@ This is the `aeo` plugin’s JSON-LD, moved to the front of what follows the pla
 
 | File | From | When |
 | --- | --- | --- |
-| `sitemap.xml`, `robots.txt`, the canonical link | The address list | Step 15 |
+| `sitemap.xml`, `robots.txt`, the canonical link | The built pages | Built 2026-12-24 |
 | JSON-LD | As above | First after the plan’s last step |
 | `llms.txt`, `llms-full.txt` and a `.md` copy of each page | Every page’s title, description and content | With JSON-LD |
 | RSS | A folder of dated pages, through Astro’s own `@astrojs/rss`. A site with no dated pages gets no feed | With JSON-LD |
 
-Open: where the list lives, the file’s name and format, and how a site that already has addresses starts.
+Settled in step 15 (see "As built" under "Redirects happen"): the list is `content/addresses.txt`, and a site that already has addresses pastes them into it, one a line. Each then needs a page, a redirect or a line that says it was removed on purpose.
 
 **Canonical links** (decided 2026-12-23). The canonical link defaults to the page’s own address, written by the seo plugin, so nobody can get it wrong. v0.1 has no field for it. One optional field stays a proposal, for one case only: content first published somewhere else, which needs to point at the original. If it is added, it is `canonical` in the seo plugin’s `schema`, it must be an absolute `https` address, and `check` warns when it points at the site’s own domain, since that is what the default already does.
 
@@ -664,9 +674,9 @@ What holds through every step:
 
 | Level | Files | What the guard does |
 |---|---|---|
-| 1. Content | Pages and images in `content/` | Passes |
+| 1. Content | Pages and images in `content/`, and the two lists the check keeps whole: `content/redirects.json` and `content/addresses.txt` | Passes |
 | 2. Can't run code | Styles, fonts, data files, images outside `content/`, text, `content/site.json` | Passes, once the check reads these files. One click until then |
-| 3. The site's own code | Layouts, blocks, behaviours, the settings file (forms, analytics, embeds), redirects, a file type the table doesn't know | "Needs your OK": what kind of change, what to look at, one button |
+| 3. The site's own code | Layouts, blocks, behaviours, the settings file (forms, analytics, embeds), the site's own `public/_redirects`, a file type the table doesn't know | "Needs your OK": what kind of change, what to look at, one button |
 | 4. Carapace's core | `.github/`, the build and Markdoc config, the host's files, `scripts/`, the instructions agents read, any other file at the repository's root | "This change is not allowed", with the reason and a better way. No button |
 | Packages | `package.json`, the lockfile | A Carapace update and an established package from npm take one click, by name. Anything else is refused with the reason. One click, as today, until the check can tell them apart |
 

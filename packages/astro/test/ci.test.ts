@@ -55,6 +55,9 @@ describe('carapace ci', () => {
     // The judge is this package's own command, never the change's.
     expect(check?.args[0]).toBe(path.resolve(import.meta.dirname, '../bin/carapace.js'));
     expect(check?.args.slice(1, 4)).toEqual(['check', '--root', it.change]);
+    // It is told where main is, so it writes nothing into the change and sees a line the address list lost.
+    expect(path.isAbsolute(check?.args[(check?.args.indexOf('--main') ?? -1) + 1] ?? '')).toBe(true);
+    expect(check?.args).toContain('--main');
     expect(comment?.args.slice(0, 7)).toEqual(['pr', 'comment', '7', '--repo', 'someone/site', '--edit-last', '--create-if-none']);
     expect(it.summary()).toBe('The statement.\n');
     expect(it.commented()).toBe('The statement.\n');

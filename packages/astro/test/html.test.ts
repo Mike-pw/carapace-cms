@@ -297,7 +297,7 @@ describe('the report', () => {
         'robots.txt:3  warning  The file names no sitemap.',
         '  fix: Make it smaller.',
         '',
-        '1 error and 2 warnings in 3 built pages. 2 built pages checked.',
+        '1 error and 2 warnings in 3 places. 2 built pages checked.',
         '',
       ].join('\n'),
     );

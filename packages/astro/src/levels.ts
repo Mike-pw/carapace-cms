@@ -122,7 +122,7 @@ export const kinds = {
     'Redirects',
     'Where an old address sends a visitor.',
     'Each old address on the preview, to see where it lands.',
-    'Nothing. A redirect goes in public/_redirects.',
+    'A redirect for one old address goes in content/redirects.json, where the check reads it. Only a rule with a * needs public/_redirects.',
   ),
   servedCode: kind(
     3,
@@ -179,7 +179,7 @@ export const kinds = {
     'How the site is hosted',
     'The host’s own settings, the security headers, and code that would run at the host.',
     undefined,
-    'The build writes the security headers. A host an embed needs goes in carapace.settings.json. A redirect goes in public/_redirects.',
+    'The build writes the security headers. A host an embed needs goes in carapace.settings.json. A redirect goes in content/redirects.json.',
   ),
   scripts: kind(
     4,
@@ -297,6 +297,8 @@ export function kindOf(path: string): KindId {
 
   if (under('content/')) {
     if (path.startsWith('content/') && !hidden && PAGE_OR_PICTURE.test(p)) return 'content';
+    // The two lists the check keeps whole: a redirect can only lead to a page of this site, and a line never leaves the address list.
+    if (path === 'content/redirects.json' || path === 'content/addresses.txt') return 'content';
     if (p === 'content/site.json') return 'siteData';
     return cantRun && !hidden ? 'data' : 'otherCode';
   }

@@ -24,6 +24,13 @@ Read the pages involved first. If the request is clear, do it. If it is not, ask
 
 Follow "What is where, and whose it is" and "Writing pages" in `AGENTS.md`. `blocks.md`, beside this file, lists the blocks a page can use. Keep the change as small as the request. If it needs anything outside `content/`, say so in one sentence before you do it.
 
+**Moving, renaming or removing a page.** People have the old address saved, and search engines have it listed. So after the change, add one line to `content/redirects.json`:
+
+- The page moved: `{ "from": "/old-name/", "to": "/new-name/" }`. The host then sends every visitor on, and search engines follow.
+- The page is gone for good and nothing took its place: `{ "from": "/old-name/", "gone": true }`. Say so to the person first, because that address will answer "not found" from now on.
+
+`npm run check` fails until one of the two is there, and prints the line to add. It also names every link in the site that still leads to the old address. Fix those too, the menu in `content/site.json` included. The check adds new addresses to `content/addresses.txt` by itself: commit that file with your change, and never take a line out of it.
+
 ## 4. Check
 
 Run `npm run check`. It checks the pages, builds the site and checks what was built. Fix anything it names and run it again.

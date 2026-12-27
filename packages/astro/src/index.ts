@@ -5,6 +5,7 @@ import type { AstroIntegration } from 'astro';
 import { legacyNote, reportBuilt, withoutPolicy } from './check/html.js';
 import { exampleProblems } from './check/examples.js';
 import { check, checkBuilt, pageFiles, report, withoutRepeats, type Problem } from './check/index.js';
+import { writeRedirects } from './addresses.js';
 import { frameSrc } from './embeds.js';
 import { siteName, siteUrl, writeCopies, writeFound } from './found.js';
 import { writeHeaders } from './headers.js';
@@ -254,6 +255,10 @@ export default function carapace(options: CarapaceOptions = {}): AstroIntegratio
         if (!writeHeaders(out, base)) {
           logger.info('public/_headers is the site\u2019s own copy, so it was kept. Delete it and the build writes the headers itself.');
         }
+
+        // Old addresses, sent on by the host itself: a real 301, not a page that forwards the browser.
+        const moved = writeRedirects(out, root);
+        if (moved > 0) logger.info(`_redirects sends ${moved} old ${moved === 1 ? 'address' : 'addresses'} on.`);
 
         // The picture a shared link shows, for every page that names none.
         const shared = await writeShareImages(out, root, site, base, siteName(root));

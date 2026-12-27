@@ -255,6 +255,8 @@ export interface BuiltResult {
   problems: Problem[];
   /** The addresses of the built pages on the legacy list, which were not read. */
   legacy: string[];
+  /** The address of every built page, as a visitor types it. The 404 page isn't one. */
+  addresses: string[];
 }
 
 /**
@@ -319,7 +321,7 @@ const where = ({ file, line }: Problem): string => (file.endsWith('.html') ? add
  * The result as text. A layout puts the same element on every page, so one
  * problem is printed once, with the pages it is on.
  */
-export function reportBuilt({ pages, problems, legacy }: BuiltResult): string {
+export function reportBuilt({ pages, problems, legacy }: Pick<BuiltResult, 'pages' | 'problems' | 'legacy'>): string {
   const groups = new Map<string, Problem[]>();
   for (const problem of problems) {
     const key = `${problem.level}\n${problem.message}\n${problem.fix}`;
@@ -345,9 +347,16 @@ export function reportBuilt({ pages, problems, legacy }: BuiltResult): string {
   const withProblems = new Set(problems.map(where)).size;
   lines.push(
     found
-      ? `${found} in ${count(withProblems, 'built page')}. ${count(pages, 'built page')} checked.`
+      ? `${found} in ${count(withProblems, problems.every(({ file }) => file.endsWith('.html')) ? 'built page' : 'place')}. ${count(pages, 'built page')} checked.`
       : `No problems in ${count(pages, 'built page')}.`,
   );
   if (legacy.length > 0) lines.push(legacyNote(legacy));
   return `${lines.join('\n')}\n`;
+}
+
+/** Where each link in a page leads: the `href` of every `<a>` and `<area>`, as written, in order. */
+export function links(html: string): string[] {
+  return [...elements(parse(html))]
+    .filter(({ tagName }) => tagName === 'a' || tagName === 'area')
+    .flatMap((element) => attribute(element, 'href') ?? []);
 }

@@ -2,6 +2,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { parse as parseYaml } from 'yaml';
 import Markdoc from '@markdoc/markdoc';
+import { builtAddresses } from '../addresses.js';
 import { contentFolder } from '../folders.js';
 import type { CarapacePlugin, Site, SitePage } from '../plugin.js';
 import { settingsFrom, type Settings } from '../settings.js';
@@ -134,6 +135,7 @@ export function checkBuilt(root: string, dir: string, settings: Settings, option
     pages: files.length,
     problems: run(settings, { ...siteOf(root, settings), built }),
     legacy: all.filter((file) => options.legacy?.has(file)).map(address),
+    addresses: builtAddresses(dir, built.base),
   };
 }
 
