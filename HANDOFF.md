@@ -800,7 +800,7 @@ Done when: the four commands pass and each kind of finding has a test with code 
 
 **Steps L1 to L4 are the guarantee.** L5 to L7 make it smoother and deeper. L8 makes it whole.
 
-**Also, in the pull request for step L3:** the security page names an agent on the owner's own computer, signed in to GitHub, among what the guard can't stop, and the installer's last screen says how to sign that computer out of GitHub (`gh auth logout`) for an owner whose agent works in the cloud.
+**Also, in the pull request for step L3:** the security page names an agent that acts as the owner among what the guard can't stop, and recommends an agent with access of its own that can't change the repository's settings (the spec, "What the levels don't cover"), and the installer's last screen says how to sign that computer out of GitHub (`gh auth logout`) for an owner whose agent works in the cloud.
 
 ## The front door test
 
