@@ -6,6 +6,7 @@ import path from 'node:path';
 import { promisify } from 'node:util';
 import { reportBuilt, type BuiltResult } from './check/html.js';
 import { check, pageFiles, report, withoutRepeats } from './check/index.js';
+import { ci } from './ci.js';
 import { formatPage } from './format.js';
 import { harden } from './harden.js';
 import { loadSettings } from './load-settings.js';
@@ -35,6 +36,16 @@ const usage = `carapace check [--json] [--no-build] [--root <folder>]
   In GitHub Actions, check also warns when the repository's main branch
   has no rule that asks for a pull request or a passing check. The warning
   never fails the run.
+
+carapace ci --change <folder>
+
+  For the check job in GitHub Actions, and nowhere else. It is the whole
+  job in one command: it lists the files the pull request changes,
+  installs the change's packages with install scripts off, runs carapace
+  check on it, and writes the statement on the pull request. The workflow
+  runs it from the main branch's copy of the package.
+
+  --change <folder>  Where the pull request is checked out.
 
 carapace format [--root <folder>]
 
@@ -202,6 +213,13 @@ async function main(args: string[]): Promise<number> {
       process.stderr.write(`${error instanceof Error ? error.message : String(error)}\n`);
       return 1;
     }
+  }
+  if (command === 'ci') {
+    if (rest.length !== 2 || rest[0] !== '--change' || !rest[1]) {
+      process.stderr.write(`carapace ci takes one option, --change <folder>.\n\n${usage}`);
+      return 1;
+    }
+    return ci({ change: path.resolve(rest[1]) });
   }
   if (command === 'harden') {
     let root = process.cwd();
