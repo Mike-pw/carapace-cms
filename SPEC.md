@@ -682,6 +682,31 @@ A pull request takes the highest level among its files. A deleted or renamed fil
 - **Code in a layout written to hide what it does.** Level 3 is still an approval of code by someone who can't read it. A layout runs while the site is built, where it can reach what a change to the core could. The scan catches a mistake and a plain attempt, and no more. So "the core can't be changed" is exact for the workflow, the config and the packages, and for the site's own code it rests on the scan and the preview.
 - **Where this ends up.** The whole guarantee is that nothing reaches a visitor unless code the change couldn't touch has read it. That takes three things in a row: the site is built where there is nothing to steal, the built files are read by `main`'s copy of the check in a job of its own, and those exact files are what goes live. Today Cloudflare builds the site itself, beside its own token. Step L8 is this, and it costs the owner one more thing to set up, so it is Mike's decision when.
 
+**The default checks** (agreed by Mike on 2026-12-26: "carapace needs to stand for something", "anything obviously out of place that we reasonably can say with great certainty", "want to reduce false positives"). Every site gets the same set, from the package, with nothing to configure, and no setting turns one off. They run in the `check` job, and the guard keeps that job true: it is `main`'s copy, the rule requires it, and the change it judges can't edit it. The guard itself still reads no file.
+
+Three rules decide what a check may do.
+
+1. **Refuse only what is certain.** A refusal needs a pattern that is wrong nearly every time it matches, such as a key in a service's own fixed format. Anything less sure is a warning, or a line on the statement that names what was found and leaves it to the owner. A new check goes out as a warning first. It becomes a refusal only after it ran over real sites and real pull requests and raised no false alarm (step L0 measures the first set).
+2. **Say what was looked for and what was found. Never say "safe".** The statement reads like "No new outside addresses. No keys. 2 new packages, both older than 14 days." A plain badge is what people learn to click through, and it promises more than a scan can know.
+3. **Read the built pages as well as the source.** What a visitor gets is what counts, and a build can put into a page what the source never showed.
+
+| What | Refused | Warned, or named on the statement |
+|---|---|---|
+| Secrets | A key in a known format (a GitHub, Stripe, AWS, Cloudflare, Google or Slack key, a private key block), in a source file or in a built page. An `.env` file or a key file (`.pem`, `.key`) | A long random value given to a name such as `key`, `token`, `secret` or `password` |
+| Outside sites and services | A script, a frame or a form that reaches a host the settings don't list (the allow-list and "Behaviours" already say so) | Every host a change adds to the settings file or takes out, by name, with what it is for ("This lets the site send form answers to formspree.io"). A redirect to another host |
+| Packages | What step L4 lists: a lockfile that doesn't match npm, Carapace or Astro from anywhere but npm, a changed build script, a package younger than 14 days | Each new package with its age, its weekly downloads, whether it runs a script on install and its known advisories |
+| Code that runs in the build | What step L6 finds | What that code can reach, in the owner's words |
+| Out of place | A link file or a submodule. Characters that make code read differently from how it runs (the Unicode direction marks). A program or an archive (`.exe`, `.dmg`, `.zip` and the like) | A source file no person could read (one line longer than 5,000 characters). A page that asks a visitor for a password or a card number |
+| Harm an owner wouldn't notice | | A `robots.txt` that hides the whole site, `noindex` on the home page, many pages deleted in one change, an image or a script too heavy for a phone |
+
+**A secret is caught twice, because by the pull request it is too late.** A pushed key is already exposed, and on a public repository it is already public. So the hook that runs after an edit says so at once, before anything is committed, and names where a key belongs (a build secret at the host). The check is the backstop for an agent with no hook. Its message says what people miss: deleting the line is not enough, and the key has to be replaced at the service. Neither one ever prints the key. A check's log on a public repository is public, so the message gives the kind of key, the file and the line.
+
+**The settings file can turn a service on. It can't turn a check off.** It holds only choices the package offers (forms, analytics, embeds), and there is no option in it that loosens a check. A change to it is level 3. The guard's sentence for it is fixed, because the guard reads no file. The host's name comes from the check, which compares the change's settings with `main`'s and writes the difference on the statement.
+
+**GitHub's own checks are a bonus, never the guarantee.** GitHub has secret scanning with push protection, Dependabot alerts, dependency review and code scanning. By its docs (read 2026-12-26, not tried) only Dependabot alerts are free on a private repository, the rest are free on a public one, and secret scanning on a private one is sold to organisations only. They are alerts and not gates, an agent that acts as the owner can switch them off, and they know nothing about Carapace. So `carapace harden` turns on the free ones where it can, and no promise of ours leans on them.
+
+**Free is the recommended defaults. Pro adds, and never takes away.** Pro can add an owner's own checks and can raise a warning to a refusal. Under every plan a refusal in the table above stays a refusal.
+
 **Harm an owner wouldn't notice** is the check's job, as warnings first: a `robots.txt` that hides the whole site, `noindex` on the home page, a redirect to another site, many pages deleted in one change, an image or a script too heavy for a phone.
 
 **Free protects, Pro adds flexibility** (decided by Mike on 2026-12-23).
