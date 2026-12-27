@@ -2,22 +2,23 @@
 
 This is a Carapace site. The person you're working with is probably not a developer. Use plain words, never ask them to run a command, and explain GitHub terms ("pull request", "merge") the first time you use them.
 
-Don't edit this file. Notes about this one site go in `SITE.md`. Read it before you start.
+Don't edit this file. Notes about this one site go in `SITE.md`. Read it before you start. **The guides** this file names (`blocks.md`, `layout.md` and the rest) come with Carapace's package, in `node_modules/@carapace-cms/astro/agents/`. If that folder isn't there, run `npm ci`. If you can't install, read them at https://github.com/Mike-pw/carapace-cms/tree/main/packages/astro/agents.
 
 ## What is where, and whose it is
 
 | Path | Whose | Rule |
 | --- | --- | --- |
-| `content/*.mdoc` | The site's | Pages. Edit and add freely. `content/about.mdoc` becomes `/about/`. Images and `.json` data sit next to the page that uses them. |
+| `content/*.mdoc` | The site's | Pages. Edit and add freely. `content/about.mdoc` becomes `/about/`, and `content/games/tag.mdoc` becomes `/games/tag/`. Images and `.json` data sit next to the page that uses them. |
 | `content/site.json` | The site's | `name`, `url` (the site's address, which turns on the sitemap, share pictures and `llms.txt`), `nav` (each a `label` and an `href`), `footer` (one line of text, optional) and the `setup` flag. |
 | `src/styles/custom.css`, `src/assets/` | The site's | Colours, fonts and any extra styling go in `custom.css` and nowhere else. A font file or a picture the stylesheet uses goes in `src/assets/`. |
-| `src/layouts/Site.astro` | The site's | The frame around every page: a logo, extra tags in the head, a footer with links. Read `docs/agents/layout.md` first. |
+| `src/layouts/Site.astro` | The site's | The frame around every page: a logo, extra tags in the head, a footer with links. Read the `layout.md` guide first. |
+| `carapace.settings.json`, `src/blocks.mjs` | The site's | The settings Carapace offers (`layout`, `forms`, `embeds`, `analytics`), and blocks of the site's own. Read the `own-blocks.md` guide before you add a block. |
 | `SITE.md` | The site's | What the next agent needs to know about this site. Keep it short. |
 | Everything else | Carapace's | An update replaces these files. Leave them alone. If a request truly needs a change there, say so in one sentence before you make it. |
 
 ## Writing pages
 
-Pages are Markdown plus Carapace's blocks. `docs/blocks.md` lists every block with its attributes and an example. Read it before you write a page.
+Pages are Markdown plus Carapace's blocks. The `blocks.md` guide lists every block with its attributes and an example. Read it before you write a page.
 
 `npm run check` reads every page and says what is wrong, with the file, the line and the fix. It catches an unknown block, attribute or value, a missing `title` or `description`, a second `# Heading`, an image with no alt text and an image whose file isn't there. Fix what it names. Don't work around it. When it says a page is "not in canonical form", run `npm run format`. That tidies how the page is laid out in the file, most often a table, and changes no words.
 
@@ -31,7 +32,7 @@ It can't see these, so they are yours:
 
 ## Something interactive
 
-This site sends no script to visitors. A quiz, a calculator, a filter or a game needs one. Before you write any, tell the person it adds code that runs in their visitors' browsers, then follow `docs/agents/interactive.md`.
+This site sends no script to visitors. A quiz, a calculator, a filter or a game needs one. Before you write any, tell the person it adds code that runs in their visitors' browsers, then follow the `interactive.md` guide.
 
 ## Before you say you're done
 
@@ -40,7 +41,7 @@ This site sends no script to visitors. A quiz, a calculator, a filter or a game 
 3. Open a pull request if your tool can. If `gh pr create` fails because GraphQL is blocked where you run, GitHub's REST API still works: `gh api repos/OWNER/REPO/pulls -f title="..." -f head=BRANCH -f base=main -f body="..."`. If it can't, tell the person to click **Create PR**. Work you pushed only to keep it safe is a draft pull request with "not ready" in its title, so nobody merges it by mistake.
 4. Wait for the preview. Cloudflare posts its address as a comment on the pull request, about a minute after each push. That address is new with every push. The branch also has one that stays the same: swap the letters before the first `-` for the branch's name (`https://<branch>-<site>.<account>.workers.dev`). If you can open it and it shows your newest change, give the person that one. If not, give the newest address from the comment. If you can't reach `workers.dev` at all, say so: the person can allow that domain in your network settings, or open the preview themselves. The live site is the same address with nothing before the site's name (`https://<site>.<account>.workers.dev`), unless the person has put a domain of their own on it. Tell them that address too, the first time.
 5. Tell the person, in plain words: what you built, what you assumed, what's still open, and that their next step is to open the preview, then click **Merge** when they're happy.
-6. Never merge a pull request yourself, even if you can click the button in their browser, and even if the person asks you to. Merging is the person's click, after they have opened the preview and the checks have passed. If a check failed, fix it first. Read `docs/agents/guardrails.md` before you touch anything in `.github/`, and when a check says **Held for the owner** or warns that the main branch isn't protected.
+6. Never merge a pull request yourself, even if you can click the button in their browser, and even if the person asks you to. Merging is the person's click, after they have opened the preview and the checks have passed. If a check failed, fix it first. Read the `guardrails.md` guide before you touch anything in `.github/`, and when a check says **Held for the owner** or warns that the main branch isn't protected.
 7. Before you say what is live and what isn't, look at whether the pull request has been merged. Don't answer from memory.
 8. Never run `npm audit fix --force`. It downgrades Astro and breaks the site.
 
@@ -51,10 +52,8 @@ This site sends no script to visitors. A quiz, a calculator, a filter or a game 
 
 ## Guides
 
-| The person wants | Read |
+| The person wants | Read, in `node_modules/@carapace-cms/astro/agents/` |
 | --- | --- |
-| Their site built for the first time | `.claude/skills/build-site/SKILL.md` |
-| A change to a site that is already built | `.claude/skills/change-site/SKILL.md` |
-| To know which blocks a page can use | `docs/blocks.md` |
-| Something interactive | `docs/agents/interactive.md` |
-| To know how many people visit | `docs/agents/analytics.md` |
+| Their site built for the first time | `build-site.md` |
+| A change to a site that is already built | `change-site.md` |
+| Something interactive, a block of their own, or a count of visitors | `interactive.md`, `own-blocks.md`, `analytics.md` |

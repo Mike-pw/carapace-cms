@@ -5,7 +5,7 @@ import { expect, test } from 'vitest';
 
 const repo = fileURLToPath(new URL('../../../', import.meta.url));
 
-test("the package's and the starter's block lists are what the registry says", () => {
+test("the package's block list is what the registry says", () => {
   // Exits 1 and names the stale file when the registry changed and a file didn't.
   const out = execFileSync('node', ['scripts/starter-blocks.mjs', '--check'], { cwd: repo, encoding: 'utf8' });
   expect(out).toContain('up to date');
