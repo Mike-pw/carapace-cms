@@ -521,6 +521,8 @@ A site's own block is held to the same six as warnings, never as failures (Mike:
 
 **Accessibility and speed.** Correct by construction first: a page holds no HTML, so a block is right once. Then rules of Carapace's own on the built pages, which the check already reads. No browser in `carapace check`. Lighthouse runs in Carapace's own CI, on the starter and the fixtures, so the base a site starts from has known scores.
 
+**Pictures.** Not an afterthought (Mike, 2026-12-27). A picture comes in several sizes and modern formats, the first one on a page loads first and the rest are lazy, nothing jumps as one loads, and the check warns about a source too small to look sharp or far bigger than a screen needs. The block decides the sizes from where it puts the picture, so an author types none of it.
+
 **What an agent has to read stays small.** `AGENTS.md` at or under 2,000 tokens, and a page change at or under 5,000 in all, each held by a test. The block list has two levels: one line for each block first, then the whole entry of the ones a page uses.
 
 ## Recommended preset

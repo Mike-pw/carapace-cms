@@ -247,6 +247,10 @@ Done when: a test builds a site and finds no such page, and dev serves it. A scr
 Find out first: with a cold agent and a fixed task (add a page with three blocks), the tokens it read and the check runs it took, before and after. Both numbers go in the pull request.
 Done when: both budgets have a test that fails when a guide grows past them.
 
+**Step C4b. The website's block pages come from the registry. (website)**
+Mike, 2026-12-27: keeping the docs in step with the real product. The pages on carapace-cms.com that list the blocks, their attributes and their examples are written by a script from the package's registry, the way `agents/blocks.md` is, and CI fails when they are stale. A pull request in `carapace-website`.
+Done when: a block added to the registry shows on the website with no page written by hand.
+
 **Step C5. The theme contract, and fonts.**
 The top block of `src/styles/custom.css` is the theme: the token groups in the spec, each with a light and a dark value. The check fails a token name it doesn't know (with the nearest name), a colour with no dark value, and text under 4.5:1 on its background in either. A `theme.md` guide. A site's own font is a file in `src/assets/`, named in the theme.
 Find out first: how to read the tokens from the CSS with no browser, and what the check does with a value it can't work out (a `color-mix`, a `var` of a `var`). How many font files a page loads today and how. What a site made on 0.1 has to change, which is a migration (step 21).
@@ -256,6 +260,19 @@ Done when: each failure has a test with its file, line and fix. The starter's `c
 `lang` in `content/site.json`. The words a component writes by itself ("Send", "Leave this empty", "Menu") come from one table in the package, and a site sets its own in `site.json`.
 Find out first: every word a component or the layout writes today, with a search of `components/` and `layouts/`.
 Done when: a fixture in French builds with no English word in a page, held by a test.
+
+**Step C6b. Pictures, and other media. (Mike, 2026-12-27: "Assets are huge and shouldn't be an afterthought": a page has to stay fast, and the pictures have to look great)**
+Today `media` and a Markdown image go through Astro's `<Image>` once: one size, one format, lazy, with its width and height. This step makes a picture right for the screen it is on. It comes before the new blocks, because `hero`, `gallery`, `carousel`, `people` and `logos` all draw pictures and are built on it once.
+
+- **Several sizes of each picture**, and the browser picks: `srcset` and `sizes` from where the block puts the picture (a full-width hero, a third of a grid), never typed by an author.
+- **Modern formats with a fallback.** Sharp enough on a screen with twice the dots.
+- **The first picture on a page loads first** (not lazy, high priority). Every other one is lazy. The build knows which is first, so an author never says.
+- **No jump as a picture loads:** width and height on every one, and a block that crops says its shape (`ratio`), with the part to keep in view when it is cropped.
+- **Video:** a poster, nothing downloaded until play, captions when the site has them.
+- **The check, as warnings:** a source too small for where it is shown (it will look soft), a file far bigger than any screen needs, a picture type that should be another (a photo saved as PNG).
+
+Find out first, in Astro 7's own docs (rule 2): what `<Image>` and `<Picture>` give today for sizes and formats, what the responsive image options do, and what each costs in build time on a site with 50 pictures. What Lighthouse says about the starter's home page with one large photo, before and after. What quality settings look right: build one page with the same photo at three settings and put the screenshots in the pull request for Mike to judge.
+Done when: a test reads the built page of each case above. The build time for 50 pictures, and the weight of a page before and after, are in the pull request.
 
 **Step C7. Blocks, first batch: `hero`, `business`, `steps`, `stats`.**
 For each: the registry entry, the component, the styles from tokens, the Markdown form, an example.
@@ -290,9 +307,15 @@ The built-in set in the spec, a `motion.md` guide, and the three warnings on a s
 Find out first: `::details-content` and `@view-transition` in Chrome, Safari and Firefox, and that a browser without them only loses the motion.
 Done when: the contract's motion test covers each, and each warning has a test.
 
+A small print stylesheet goes with this step if it stays small: no header, no menu, no buttons, black on white, and a link's address after its words. Mike: cheap is fine, and it isn't needed.
+
+**Left out, on purpose.** Languages written right to left. Step C6 covers a site's words and not their direction. Mike, 2026-12-27: valid, and nobody has asked.
+
 **Then the steps already written.** Step 18 (lists), which brings pagination. Step 19 (behaviours), which now means the six in the spec, with the buttons on `carousel` and a switch between light and dark. L5 follows C5 and C12, since those are the checks that let level 2 pass. Then step 20 with L6 and L7, step 21 and step 22.
 
-**Before the core is called locked.** One real migration written and run on a site made on 0.1 (step 21), so a block can change after sites use it. An independent review of the guard, the levels table and forms. Mike's own testing: his neighbour's site, practice sites, Safari and a real iPhone. A real message through Web3Forms from carapace-cms.com.
+**How it looks is Mike's to judge.** Each step that changes the look puts screenshots of the style guide page (C3) in its pull request, at 390 px and 1280 px, light and dark. He reviews design.
+
+**Before the core is called locked.** One real migration written and run on a site made on 0.1 (step 21), so a block can change after sites use it. A volunteer has offered a site to test it on. An independent review of the guard, the levels table and forms. Mike's own testing: his neighbour's site, practice sites, Safari and a real iPhone. A real message through Web3Forms from carapace-cms.com.
 
 ## The plan: v0.1, step by step
 
