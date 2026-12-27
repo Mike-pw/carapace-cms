@@ -58,6 +58,9 @@ carapace harden [--no-guard] [--repo <owner/name>] [--root <folder>]
   can merge round it. If the app isn't installed yet, the command opens
   its install page and carries on when you have clicked Install.
 
+  A site with no .github/workflows/check.yml gets the file written first,
+  with the commands that push it, and no rule is changed until it is there.
+
   --no-guard       The first rule only. It stops a mistake.
   --guard          The guard's rule only.
   --app-id <id>    For your own copy of the guard: its app id.
