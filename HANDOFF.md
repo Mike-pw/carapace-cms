@@ -778,7 +778,16 @@ In `packages/astro`, `starter/` and this repository's `.github/`. Each point onl
 4. The instructions agents read. `docs/agents/` and the skills ship in the package. The starter keeps `AGENTS.md` and `SITE.md`. `AGENTS.md` says where the rest is, and stays at 60 lines or fewer.
 5. `docs/` here gains a page on how a site that already exists moves over, file by file. It also says what a pull request shows when the check can't run (step L0 point 11) and how to fix it. The move itself changes core files, so once step L2 is deployed the guard refuses it: the page tells the owner to turn the guard's rule off, merge the move, and run `npx carapace harden` again.
 
-**The release is `0.2.0-beta.1`** (Mike, 2026-12-27: "suggestion is fine"). The five pull requests merge to `main` first. Then one pull request sets both packages to `0.2.0-beta.1`, moves `starter/` to it, and makes the starter's changes that need it (the headers file goes, the workflow and the config become stubs). Mike publishes after that one.
+**The release is `0.2.0-beta.1`** (Mike, 2026-12-27: "suggestion is fine"). The five pull requests merge to `main` first. Then the order is four moves, because the starter's lockfile needs the package on npm, and `create-carapace` carries the starter:
+
+1. A pull request sets both packages to `0.2.0-beta.1`.
+2. Mike publishes `@carapace-cms/astro` alone, with `--tag beta`, so nobody gets it who didn't ask.
+3. A pull request moves `starter/` to it. It deletes `public/_headers`, `docs/agents/` and `docs/blocks.md`. It copies the stub over `.github/workflows/check.yml`, makes `astro.config.mjs` two lines and adds `carapace.settings.json`. Each `SKILL.md` keeps its front matter, which is how Claude Code finds it, and its body becomes one line that says to read `node_modules/@carapace-cms/astro/agents/build-site.md` (or `change-site.md`). `AGENTS.md` names the guides at that path, says to run `npm ci` when the folder isn't there, and gives the folder's address on GitHub for an agent that can't install. `README.md`, `scripts/starter-blocks.mjs` and `packages/astro/test/starter.test.ts` follow. Before it merges, a fresh agent is given the new starter and asked for a first build, to see that it finds the guides.
+4. Mike publishes `create-carapace`.
+
+**The guides' half in the package is built (point 4, 2026-12-27):** `packages/astro/agents/` holds all six guides and the block list, already saying what is true after the move. The starter's copies stay as they are until move 3, so a change to a guide before then goes in both.
+
+**An open question for Mike, before step L2 is deployed.** `interactive.md` has an agent add a widget's tag in `astro.config.mjs`, in `plugins`. Under the levels that file is refused, so nobody could add a widget. Recommended: the package reads the site's own blocks from a file of theirs, `src/blocks.mjs`, which is level 3 and takes one click. Then the config never has a reason to change. It is a new piece of design, so it isn't built until he agrees.
 
 Done when: the four commands pass, a site made from the new starter builds the same pages and sends the same headers as before (compare them), and each pull request says what a fresh agent no longer has to work out.
 
