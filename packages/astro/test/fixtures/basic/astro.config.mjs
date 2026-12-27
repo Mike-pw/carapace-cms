@@ -7,8 +7,18 @@ export default defineConfig({
     markdoc(),
     carapace({
       forms: {
-        contact: { endpoint: 'https://forms.example.com/contact' },
-        newsletter: { endpoint: 'https://forms.example.com/newsletter' },
+        contact: {
+          endpoint: 'https://forms.example.com/contact',
+          fields: [
+            { name: 'name', label: 'Name', type: 'text', required: true },
+            { name: 'email', label: 'Email', type: 'email', required: true },
+            { name: 'message', label: 'Message', type: 'long-text', required: true },
+          ],
+        },
+        newsletter: {
+          endpoint: 'https://forms.example.com/newsletter',
+          fields: [{ name: 'email', label: 'Email', type: 'email', required: true }],
+        },
       },
     }),
   ],

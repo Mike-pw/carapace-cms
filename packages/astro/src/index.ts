@@ -7,7 +7,7 @@ import { exampleProblems } from './check/examples.js';
 import { check, checkBuilt, pageFiles, report, withoutRepeats, type Problem } from './check/index.js';
 import { writeRedirects } from './addresses.js';
 import { frameSrc } from './embeds.js';
-import { drawnForms, formAction, presetFields } from './forms.js';
+import { drawnForms, formAction } from './forms.js';
 import { siteName, siteUrl, writeCopies, writeFound } from './found.js';
 import { writeHeaders } from './headers.js';
 import { siteStylesFile } from './folders.js';
@@ -141,7 +141,6 @@ export default function carapace(options: CarapaceOptions = {}): AstroIntegratio
           [settingsModule]: [
             // The forms as the component draws them, and never the settings as written.
             `export const forms = ${JSON.stringify(drawnForms(settings.forms, site, config.base))};`,
-            `export const presetFields = ${JSON.stringify(presetFields)};`,
             `export const embeds = ${JSON.stringify(settings.embeds)};`,
             // Drafts render in dev and never in build.
             `export const showDrafts = ${JSON.stringify(command === 'dev')};`,

@@ -31,6 +31,9 @@ const everyType = {
   trap: '_gotcha',
 };
 
+/** One field, for a form whose fields aren't what a test is about. */
+const one = [{ name: 'email', label: 'Email', type: 'email' }];
+
 /** A site folder that holds the settings as written, pretty-printed so each thing is on a line of its own. */
 function siteWith(forms: unknown, url: string | null = 'https://bikes.example'): string {
   const root = mkdtempSync(path.join(tmpdir(), 'carapace-forms-'));
@@ -56,8 +59,14 @@ describe('a form’s definition', () => {
     expect(problemsOf({ contact: everyType })).toEqual([]);
   });
 
-  test('a form from before 0.2, with an address and nothing else, has no problems', () => {
-    expect(problemsOf({ contact: { endpoint: 'https://forms.example/f/abc' } })).toEqual([]);
+  test('a form with an address and no fields fails, and the fix holds the fields of a contact form', () => {
+    const found = problemsOf({ contact: { endpoint: 'https://forms.example/f/abc' } });
+    expect(found).toHaveLength(1);
+    expect(found[0]).toMatchObject({ level: 'error', file: settingsFile, line: 3, message: "The form 'contact' has no fields." });
+    expect(found[0]?.fix).toContain('"fields": [{ "name": "name", "label": "Name", "type": "text", "required": true }');
+    // The fix is itself a form that passes.
+    const fields = JSON.parse(`{${/"fields": \[.*\]/.exec(found[0]?.fix ?? '')?.[0] ?? ''}}`) as { fields: unknown };
+    expect(problemsOf({ contact: { endpoint: 'https://forms.example/f/abc', ...fields } })).toEqual([]);
   });
 
   test('a form with nowhere to go fails, on its line, and the fix offers a phone link and an email link', () => {
@@ -128,10 +137,10 @@ describe('a form’s definition', () => {
   });
 
   test.each([
-    ['a setting a form doesn’t take', { endpoint: 'https://f.example', action: 'x' }, 'has "action", which isn\'t a form setting.', 'A form takes endpoint, fields, submit, thanks, thanksField, trap.'],
-    ['a misspelt setting', { endpoint: 'https://f.example', thank: '/thanks/' }, 'has "thank"', 'Did you mean "thanks"?'],
-    ['a thank-you page on another site', { endpoint: 'https://f.example', thanks: 'https://other.example/thanks/' }, "which isn't a page of this site.", '"thanks": "/thanks/"'],
-    ['a thank-you field with no thank-you page', { endpoint: 'https://f.example', thanksField: 'redirect' }, 'and has no thank-you page.', 'Add "thanks"'],
+    ['a setting a form doesn’t take', { endpoint: 'https://f.example', action: 'x', fields: one }, 'has "action", which isn\'t a form setting.', 'A form takes endpoint, fields, submit, thanks, thanksField, trap.'],
+    ['a misspelt setting', { endpoint: 'https://f.example', thank: '/thanks/', fields: one }, 'has "thank"', 'Did you mean "thanks"?'],
+    ['a thank-you page on another site', { endpoint: 'https://f.example', thanks: 'https://other.example/thanks/', fields: one }, "which isn't a page of this site.", '"thanks": "/thanks/"'],
+    ['a thank-you field with no thank-you page', { endpoint: 'https://f.example', thanksField: 'redirect', fields: one }, 'and has no thank-you page.', 'Add "thanks"'],
     ['an empty list of fields', { endpoint: 'https://f.example', fields: [] }, 'needs its fields as a list with at least one field.', 'Write it like "fields"'],
     ['only hidden fields', { endpoint: 'https://f.example', fields: [{ name: 'k', type: 'hidden', value: 'v' }] }, 'has no field a visitor can fill in.', 'Add one'],
     ['a field with the trap’s name', { endpoint: 'https://f.example', trap: '_gotcha', fields: [{ name: '_gotcha', label: 'A', type: 'text' }] }, "that name is the form's trap field", 'Take the field out.'],
@@ -283,7 +292,7 @@ describe('a built site with a form of every field type', () => {
   afterAll(() => rmSync(path.dirname(root), { recursive: true, force: true }));
 
   test('the form is plain HTML that posts to the address the settings name', () => {
-    expect(form()).toMatch(/^<form class="form form-contact" method="post" action="https:\/\/forms\.example\/f\/abc">/);
+    expect(form()).toMatch(/^<form class="form" method="post" action="https:\/\/forms\.example\/f\/abc">/);
     expect(form()).toContain('<p>We answer within two working days.</p>');
     expect(form()).toContain('<button type="submit">Send message</button>');
     expect(form()).not.toContain('<script');

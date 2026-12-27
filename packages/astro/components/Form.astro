@@ -1,24 +1,21 @@
 ---
-import { forms, presetFields } from 'virtual:carapace/settings';
+import { forms } from 'virtual:carapace/settings';
 
 // Props come from the block registry, through the Markdoc schema.
-const { name, type = 'contact', submit } = Astro.props;
+const { name, submit } = Astro.props;
 const form = Object.hasOwn(forms, name) ? forms[name] : undefined;
 
 if (!form) {
   throw new Error(
     `A page uses a form named '${name}', but the site's settings have no endpoint for it. ` +
-      `Set one in carapace.settings.json: "forms": { "${name}": { "endpoint": "https://..." } }.`,
+      `Set one in carapace.settings.json: "forms": { "${name}": { "endpoint": "https://...", "fields": [ ... ] } }.`,
   );
 }
-// A form with no fields of its own is one a site made before 0.2: the block's type says which fields it has.
-const fields = form.fields ?? presetFields[type] ?? presetFields.contact;
-const kind = form.fields ? name : type;
 const inputs = { text: 'text', email: 'email', phone: 'tel', number: 'number', date: 'date' };
 ---
-<form class={`form form-${kind}`} method="post" action={form.action}>
+<form class="form" method="post" action={form.action}>
   <slot />
-  {fields.map((field) =>
+  {form.fields.map((field) =>
     field.type === 'hidden' ? (
       <input type="hidden" name={field.name} value={field.value} />
     ) : field.type === 'checkbox' ? (
