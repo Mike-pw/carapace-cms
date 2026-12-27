@@ -116,6 +116,22 @@ One thing first: your npm account needs two-factor sign-in on. No organisation i
 
 `0.1.1` went out the same way as the first one (2026-12-24): the pull request that changes the version is merged, then steps 1, 2 and 5 to 8 above with the new number. It is fine for a release now and then. The workflow below is for when releases are regular, and it needs the trusted publisher set first.
 
+## A beta by hand
+
+A version with a hyphen, such as `0.2.0-beta.1`, goes out under the npm tag `next`. Then `npm install @carapace-cms/astro` and every site's `^0.1.x` range still get the last full release, and only someone who asks for `@next` or the exact version gets the beta.
+
+Steps 1 to 5 above, then:
+
+```sh
+cd packages/astro
+pnpm publish --tag next
+npm view @carapace-cms/astro dist-tags
+```
+
+The last command has to print `latest` at the last full release and `next` at the beta. If `latest` moved to the beta, put it back with `npm dist-tag add @carapace-cms/astro@<last full release> latest`.
+
+Don't publish `create-carapace` with it. The installer carries the starter, and the starter moves to the beta in a pull request of its own first (`HANDOFF.md`, "The release is `0.2.0-beta.1`").
+
 ## The installer, `create-carapace`
 
 `npm create carapace` runs the package `create-carapace`, from `packages/create-carapace`. It carries a copy of `starter/` inside it, made when it is built, so publish it whenever the starter or the installer changes. It goes out with the same version number as `@carapace-cms/astro` (`pnpm test:install` fails if the two differ), and after it, because the starter inside asks for that package.
