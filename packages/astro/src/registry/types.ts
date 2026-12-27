@@ -1,3 +1,5 @@
+import type { DrawnForm } from '../form-fields.js';
+
 /**
  * The value types an attribute can hold. `url` is a string checked as an address: a site path, a
  * relative path or http(s). `link` is for an attribute a visitor follows: it also takes `tel:` and `mailto:`.
@@ -15,6 +17,12 @@ export interface RegistryAttribute {
   values?: readonly AttributeValue[];
   /** Used when the author leaves the attribute out. */
   default?: AttributeValue;
+}
+
+/** What a block's Markdown form may read besides its own attributes and content. */
+export interface MarkdownSite {
+  /** The site's forms as they are drawn, by name. */
+  forms: Readonly<Record<string, DrawnForm>>;
 }
 
 /**
@@ -40,6 +48,8 @@ export interface RegistryEntry {
   markdown: (
     attributes: Readonly<Record<string, AttributeValue | undefined>>,
     children: readonly string[],
+    /** What the site's settings hold that a block draws from, so the copy can say what the page shows. */
+    site?: MarkdownSite,
   ) => string;
   /** The script the block loads. No block has one in v0.1. */
   behaviour: null;

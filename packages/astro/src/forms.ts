@@ -7,7 +7,10 @@ import { configFile } from './legacy.js';
 import type { Site } from './plugin.js';
 import { siteUrl } from './found.js';
 import { siteFile } from './site.js';
+import { fieldTypes, type DrawnField, type DrawnForm, type FieldType } from './form-fields.js';
 import { isSafeUrl } from './url.js';
+
+export { fieldTypes, presetFields, type DrawnField, type DrawnForm, type FieldType } from './form-fields.js';
 
 /** The settings file, named here too: `settings-file.ts` reads this file's types. */
 const settingsFile = 'carapace.settings.json';
@@ -18,10 +21,6 @@ const settingsFile = 'carapace.settings.json';
  * so they can't disagree. Carapace ships no receiver: a form posts to a form
  * service the owner names.
  */
-
-/** The closed list of field types, and what each is in HTML. */
-export const fieldTypes = ['text', 'email', 'phone', 'long-text', 'choice', 'checkbox', 'number', 'date', 'hidden'] as const;
-export type FieldType = (typeof fieldTypes)[number];
 
 /** What an agent tends to write for a type, and the type it meant. */
 const meant: Readonly<Record<string, FieldType>> = {
@@ -98,29 +97,6 @@ const isText = (value: unknown): value is string => typeof value === 'string' &&
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 const listed = (names: readonly string[]): string => names.join(', ');
 
-/** A field, ready to draw. */
-export interface DrawnField {
-  name: string;
-  label: string;
-  type: FieldType;
-  required: boolean;
-  /** For a choice: what the visitor reads, and what is sent. */
-  options: { label: string; value: string }[];
-  /** For a hidden field and a checkbox: what is sent. */
-  value: string;
-  autocomplete?: string;
-}
-
-/** A form, ready to draw. `fields` is undefined for a form with none of its own. */
-export interface DrawnForm {
-  action: string;
-  fields?: DrawnField[];
-  submit?: string;
-  trap?: string;
-  /** The hidden field that tells the form service where to send the visitor. */
-  thanks?: { name: string; value: string };
-}
-
 /** What a browser fills in when the definition doesn't say: by the type, then by a name everyone uses. */
 function autocompleteOf(type: FieldType, name: string): string | undefined {
   if (type === 'email') return 'email';
@@ -151,16 +127,6 @@ const option = (value: unknown): { label: string; value: string } | undefined =>
     : isObject(value) && isText(value.label) && typeof value.value === 'string'
       ? { label: value.label, value: value.value }
       : undefined;
-
-/** The fields of the two forms a site could have before 0.2, which a form with no `fields` still gets. */
-export const presetFields: Readonly<Record<'contact' | 'signup', DrawnField[]>> = {
-  contact: [
-    { name: 'name', label: 'Name', type: 'text', required: true, options: [], value: '', autocomplete: 'name' },
-    { name: 'email', label: 'Email', type: 'email', required: true, options: [], value: '', autocomplete: 'email' },
-    { name: 'message', label: 'Message', type: 'long-text', required: true, options: [], value: '' },
-  ],
-  signup: [{ name: 'email', label: 'Email', type: 'email', required: true, options: [], value: '', autocomplete: 'email' }],
-};
 
 /** The site's address with the thank-you page on the end: a form service is on another host, so it needs the whole address. */
 function thanksAddress(site: string | undefined, base: string, thanks: string): string | undefined {

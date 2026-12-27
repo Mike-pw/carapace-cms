@@ -1,5 +1,6 @@
 import Markdoc, { type Node } from '@markdoc/markdoc';
 import type { RegistryEntry } from './registry/index.js';
+import type { MarkdownSite } from './registry/types.js';
 
 /**
  * A page as plain Markdown, for the `.md` copy an AI tool reads. Markdoc's
@@ -26,7 +27,7 @@ function rows(node: Node): Node[] {
   return node.children.flatMap((child) => (child.type === 'tr' ? [child] : rows(child)));
 }
 
-export function toMarkdown(source: string, entries: Entries): string {
+export function toMarkdown(source: string, entries: Entries, site: MarkdownSite = { forms: {} }): string {
   /** A node that is already Markdown, with each tag inside it replaced by what the tag reads as. */
   const plain = (node: Node): Node =>
     withChildren(
@@ -40,7 +41,7 @@ export function toMarkdown(source: string, entries: Entries): string {
     const lines = rows(node).map((row) =>
       row.children.map((cell) => oneLine(cell.children.map(block).filter(Boolean).join(' '))).join('\n'),
     );
-    return entries.table ? entries.table.markdown({}, lines) : lines.join('\n');
+    return entries.table ? entries.table.markdown({}, lines, site) : lines.join('\n');
   };
 
   function block(node: Node): string {
@@ -52,7 +53,7 @@ export function toMarkdown(source: string, entries: Entries): string {
       // Markdoc's own table tag holds one table. Its rule gets the rows.
       const inner = node.children.find((child) => child.type === 'table');
       if (inner) return table(inner);
-      return entry.markdown(node.attributes, node.children.map(block).filter(Boolean));
+      return entry.markdown(node.attributes, node.children.map(block).filter(Boolean), site);
     }
     return Markdoc.format(plain(node)).trim();
   }

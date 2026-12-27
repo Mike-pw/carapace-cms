@@ -4,6 +4,7 @@ import { address, builtPages } from './check/html.js';
 import { contentFolder } from './folders.js';
 import { toMarkdown } from './markdown.js';
 import type { Registry } from './registry/index.js';
+import type { MarkdownSite } from './registry/types.js';
 import { siteFile } from './site.js';
 
 /**
@@ -101,7 +102,7 @@ export const copyOf = (file: string): string => file.replace(/\.html$/, '.md');
  * says `noindex`. A copy the site has is left as it is. Returns the copies it
  * wrote, as files of the built site.
  */
-export function writeCopies(dir: string, root: string, pages: readonly string[], registry: Registry): string[] {
+export function writeCopies(dir: string, root: string, pages: readonly string[], registry: Registry, site: MarkdownSite = { forms: {} }): string[] {
   const written: string[] = [];
   for (const page of pages) {
     const slug = page.slice(contentFolder.length + 1).replace(/\.mdoc$/, '').replace(/(^|\/)index$/, '');
@@ -109,7 +110,7 @@ export function writeCopies(dir: string, root: string, pages: readonly string[],
     const built = path.join(dir, html);
     const copy = path.join(dir, copyOf(html));
     if (html === '404.html' || !existsSync(built) || existsSync(copy) || noindex(readFileSync(built, 'utf8'))) continue;
-    writeFileSync(copy, toMarkdown(readFileSync(path.join(root, page), 'utf8'), registry));
+    writeFileSync(copy, toMarkdown(readFileSync(path.join(root, page), 'utf8'), registry, site));
     written.push(copyOf(html));
   }
   return written;

@@ -269,7 +269,7 @@ export default function carapace(options: CarapaceOptions = {}): AstroIntegratio
         else if (shared.why) logger.info(shared.why);
 
         // For search engines and AI tools, once the pages are known to be good.
-        writeCopies(out, root, pageFiles(root), settings.registry);
+        writeCopies(out, root, pageFiles(root), settings.registry, { forms: drawnForms(settings.forms, site, base) });
         const found = writeFound(out, site, base, theirSitemap, siteName(root));
         if (found.listed > 0) logger.info(`sitemap.xml lists ${found.listed} ${found.listed === 1 ? 'page' : 'pages'}, and robots.txt points to it.`);
         else if (!found.sitemap) logger.info(`No sitemap: the site's address isn't set. Add "url": "https://..." to ${siteFile}.`);
