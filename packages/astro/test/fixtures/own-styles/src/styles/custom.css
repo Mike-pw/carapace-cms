@@ -2,3 +2,10 @@
 :root {
   --accent: #b00020;
 }
+
+/* And for a device set to dark, where the words on a button are dark. */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --accent: #ff8a9b;
+  }
+}

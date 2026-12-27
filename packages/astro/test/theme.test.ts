@@ -1,0 +1,175 @@
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { afterAll, describe, expect, test } from 'vitest';
+import { colourOf, contrast, fontFiles, leastContrast, ownTokens, pairs, themeProblems, themeProblemsIn, tokensOf } from '../src/theme.js';
+
+const repo = path.join(import.meta.dirname, '../../..');
+
+describe('reading the theme from a stylesheet, with no browser', () => {
+  const css = `/* a comment with --accent: red; in it */
+:root {
+  --accent: #b00020; /* the button */
+  --font-heading: 'Manrope', sans-serif;
+}
+.card { --accent: blue; }
+@media (prefers-color-scheme: dark) {
+  :root {
+    --accent: #ff8a9b;
+  }
+}
+@media (min-width: 40rem) {
+  :root { --gap-lg: 3rem; }
+}
+`;
+
+  test('finds each name set on :root with its value, its line, and whether it is for dark', () => {
+    expect(tokensOf(css)).toEqual([
+      { name: '--accent', value: '#b00020', line: 3, dark: false },
+      { name: '--font-heading', value: "'Manrope', sans-serif", line: 4, dark: false },
+      { name: '--accent', value: '#ff8a9b', line: 9, dark: true },
+    ]);
+  });
+
+  test('reads a colour written as hex, rgb(), hsl(), white or black', () => {
+    expect(colourOf('#fff')).toEqual([255, 255, 255]);
+    expect(colourOf('#2F5BD3')).toEqual([47, 91, 211]);
+    expect(colourOf('rgb(47 91 211)')).toEqual([47, 91, 211]);
+    expect(colourOf('rgba(47, 91, 211, 1)')).toEqual([47, 91, 211]);
+    expect(colourOf('hsl(0 100% 50%)')?.map(Math.round)).toEqual([255, 0, 0]);
+    expect(colourOf('black')).toEqual([0, 0, 0]);
+  });
+
+  test('says it can’t work out a see-through colour, a mix, or a colour space it doesn’t read', () => {
+    for (const value of ['#2f5bd380', 'rgb(0 0 0 / 50%)', 'color-mix(in srgb, red 50%, blue)', 'oklch(60% 0.2 250)', 'rebeccapurple']) expect(colourOf(value), value).toBeUndefined();
+  });
+
+  test('counts contrast as WCAG does', () => {
+    expect(contrast([0, 0, 0], [255, 255, 255])).toBeCloseTo(21, 5);
+    expect(contrast([119, 119, 119], [255, 255, 255])).toBeCloseTo(4.48, 2);
+  });
+
+  test('counts the font files of the @font-face rules, each once', () => {
+    const fonts = `@font-face { font-family: A; src: url('../assets/fonts/a.woff2') format('woff2'); }\n@font-face { font-family: A; font-style: italic; src: url(../assets/fonts/a.woff2), url("../assets/fonts/b.woff2"); }`;
+    expect(fontFiles(fonts)).toEqual([
+      { file: '../assets/fonts/a.woff2', line: 1 },
+      { file: '../assets/fonts/b.woff2', line: 2 },
+    ]);
+  });
+});
+
+describe("Carapace's own theme", () => {
+  test('names every colour a pair reads', () => {
+    const names = new Set(ownTokens().map(({ name }) => name));
+    for (const [text, on] of pairs) expect(names.has(text) && names.has(on), `${text} on ${on}`).toBe(true);
+  });
+
+  test.each(['light', 'dark'])('every pair of text and what it sits on reads in %s', (look) => {
+    // The check with a stylesheet that sets every pair's name to what Carapace already has, so every pair is looked at.
+    const held = new Map<string, string>();
+    for (const token of ownTokens()) if (look === 'dark' || !token.dark) held.set(token.name, token.value);
+    const again = `:root {\n${[...held].map(([name, value]) => `  ${name}: ${value};`).join('\n')}\n}\n`;
+    const sheet = look === 'dark' ? `@media (prefers-color-scheme: dark) {\n${again}}\n:root { --paper: #0d1b2a; }` : again;
+    expect(themeProblemsIn(sheet).filter(({ message }) => message.includes(`in ${look}`))).toEqual([]);
+  });
+
+  test("the starter's stylesheet and the fixtures' pass", () => {
+    for (const file of ['starter/src/styles/custom.css', 'packages/astro/test/fixtures/own-styles/src/styles/custom.css']) {
+      expect(themeProblemsIn(readFileSync(path.join(repo, file), 'utf8')), file).toEqual([]);
+    }
+  });
+});
+
+describe('what the check says about a site’s theme', () => {
+  test('a name near one of Carapace’s is a typo, with the name it meant', () => {
+    expect(themeProblemsIn(':root {\n  --acent: #b00020;\n}\n')).toEqual([
+      {
+        level: 'error',
+        file: 'src/styles/custom.css',
+        line: 2,
+        message: "Carapace has no '--acent', so this line changes nothing.",
+        fix: "Did you mean '--accent'? The names are at the top of node_modules/@carapace-cms/astro/styles/carapace.css.",
+      },
+    ]);
+  });
+
+  test('a name of the site’s own is left alone: near none of Carapace’s, or read by the file itself', () => {
+    expect(themeProblemsIn(':root {\n  --brand-forest: #14532d;\n}\n')).toEqual([]);
+    // One letter from --band, and the site's own, since a rule of the file reads it.
+    expect(themeProblemsIn(':root {\n  --brand: #14532d;\n}\n.logo { color: var(--brand); }\n')).toEqual([]);
+    expect(themeProblemsIn(':root {\n  --brand: #14532d;\n}\n')).toMatchObject([{ message: "Carapace has no '--brand', so this line changes nothing." }]);
+  });
+
+  test('text that can’t be read in light names the pair, the ratio and the block to change', () => {
+    expect(themeProblemsIn(':root {\n  --accent-ink: #ffb199;\n}\n@media (prefers-color-scheme: dark) {\n  :root {\n    --accent-ink: #ffb199;\n  }\n}\n')).toEqual([
+      {
+        level: 'error',
+        file: 'src/styles/custom.css',
+        line: 2,
+        message: "'--accent-ink' on '--paper' is 1.7:1 in light. Text needs 4.5:1 to be read.",
+        fix: "Change '--accent-ink' in the light block until it reads on '--paper'.",
+      },
+      expect.objectContaining({ line: 2, message: expect.stringContaining("'--accent-ink' on '--paper-2'") }),
+      expect.objectContaining({ line: 2, message: expect.stringContaining("'--accent-ink' on '--accent-soft'") }),
+    ]);
+  });
+
+  test('a colour with no dark value is used in dark too, and the fix says to set it there', () => {
+    const [problem, ...rest] = themeProblemsIn(':root {\n  --accent: #b00020;\n}\n');
+    expect(rest).toEqual([]);
+    expect(problem).toEqual({
+      level: 'error',
+      file: 'src/styles/custom.css',
+      line: 2,
+      message: "'--on-accent' on '--accent' is 2.3:1 in dark. Text needs 4.5:1 to be read.",
+      fix: "'--accent' has no dark value in this file, so a device set to dark gets the light one. Set it again inside @media (prefers-color-scheme: dark) { :root { } }, with a value that reads on '--on-accent' there.",
+    });
+  });
+
+  test('a problem in dark points at the dark line', () => {
+    const [problem] = themeProblemsIn(':root {\n  --text: #1c2733;\n}\n@media (prefers-color-scheme: dark) {\n  :root {\n    --text: #33475b;\n  }\n}\n');
+    expect(problem).toMatchObject({ line: 6, fix: "Change '--text' in the dark block until it reads on '--paper'." });
+    expect(problem?.message).toMatch(/^'--text' on '--paper' is \d\.\d:1 in dark\./);
+  });
+
+  test('a colour the check can’t work out is a warning, said once, and no failure', () => {
+    const found = themeProblemsIn(':root {\n  --accent: color-mix(in srgb, red 50%, blue);\n}\n');
+    expect(found).toEqual([
+      {
+        level: 'warn',
+        file: 'src/styles/custom.css',
+        line: 2,
+        message: "The check can't work out the colour of '--accent' (color-mix(in srgb, red 50%, blue)), so nobody has checked that text on it can be read.",
+        fix: `Write it as a hex colour, rgb() or hsl(). Or check it yourself: '--on-accent' on '--accent' needs ${leastContrast}:1, in light and in dark.`,
+      },
+    ]);
+  });
+
+  test('a colour that names another is followed to its value', () => {
+    expect(themeProblemsIn(':root {\n  --brand: #ffffff;\n  --paper: var(--brand);\n}\n@media (prefers-color-scheme: dark) {\n  :root {\n    --paper: #0d1b2a;\n  }\n}\n')).toEqual([]);
+    expect(themeProblemsIn(':root {\n  --brand: #777777;\n  --muted: var(--brand);\n}\n')[0]?.message).toBe("'--muted' on '--paper' is 4.4:1 in light. Text needs 4.5:1 to be read.");
+  });
+
+  test('a third font file is a warning at its rule', () => {
+    const face = (name: string): string => `@font-face { font-family: ${name}; src: url('../assets/fonts/${name}.woff2'); }`;
+    expect(themeProblemsIn([face('a'), face('b')].join('\n'))).toEqual([]);
+    expect(themeProblemsIn([face('a'), face('b'), face('c')].join('\n'))).toEqual([
+      expect.objectContaining({ level: 'warn', line: 3, message: 'This stylesheet names 3 font files, and a page waits for each one it uses. 2 is the budget.' }),
+    ]);
+  });
+});
+
+describe('the theme of a site on disk', () => {
+  const root = mkdtempSync(path.join(tmpdir(), 'carapace-theme-'));
+  afterAll(() => rmSync(root, { recursive: true, force: true }));
+
+  test('a site with no stylesheet of its own has no problem', () => {
+    expect(themeProblems(root)).toEqual([]);
+  });
+
+  test('a site’s stylesheet is read from src/styles/custom.css', () => {
+    mkdirSync(path.join(root, 'src/styles'), { recursive: true });
+    writeFileSync(path.join(root, 'src/styles/custom.css'), ':root {\n  --acent: red;\n}\n');
+    expect(themeProblems(root)).toMatchObject([{ file: 'src/styles/custom.css', line: 2, level: 'error' }]);
+  });
+});

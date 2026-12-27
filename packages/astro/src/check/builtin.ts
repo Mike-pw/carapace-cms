@@ -4,6 +4,7 @@ import { addressProblems, readRedirects } from '../addresses.js';
 import { contentFolder } from '../folders.js';
 import { formatPage } from '../format.js';
 import { builtFormProblems, formProblems } from '../forms.js';
+import { themeProblems } from '../theme.js';
 import { configLine, legacyFiles } from '../legacy.js';
 import { ownPrefix, type CarapacePlugin, type Site } from '../plugin.js';
 import type { Settings } from '../settings.js';
@@ -144,6 +145,11 @@ export function ownChecks(settings: Settings): CarapacePlugin[] {
       // The forms as the settings define them. After the build, each one's thank-you page against the pages the site has.
       name: `${ownPrefix}forms`,
       check: (site) => (site.built ? builtFormProblems(site, settings.forms) : formProblems(site.root, settings.forms)),
+    },
+    {
+      // The theme in the site's own stylesheet: a name Carapace doesn't have, and text that can't be read.
+      name: `${ownPrefix}theme`,
+      check: (site) => (site.built ? [] : themeProblems(site.root)),
     },
     {
       // A link file in content/, which looks like content and can point at code.
