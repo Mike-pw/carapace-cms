@@ -272,6 +272,14 @@ describe('a site with nothing of its own but content', () => {
     if (!result.ok) throw new Error(result.output);
   }, 60_000);
 
+  test('gets its headers from the build, with no file of its own', () => {
+    expect(existsSync(path.join(root, 'public'))).toBe(false);
+    const file = built('_headers');
+    expect(file).toContain("/*\n  Strict-Transport-Security: max-age=31536000\n  X-Content-Type-Options: nosniff\n  X-Frame-Options: DENY\n");
+    expect(file).toContain("  Content-Security-Policy: frame-ancestors 'none'\n");
+    expect(file).toContain('/_astro/*\n  Cache-Control: public, max-age=31536000, immutable\n');
+  });
+
   test('has no layout and no stylesheet: content/, and the config files every site has', () => {
     expect(readdirSync(path.join(root, 'src'))).toEqual(['content.config.ts']);
   });

@@ -7,6 +7,7 @@ import { exampleProblems } from './check/examples.js';
 import { check, checkBuilt, pageFiles, report, withoutRepeats, type Problem } from './check/index.js';
 import { frameSrc } from './embeds.js';
 import { siteName, siteUrl, writeCopies, writeFound } from './found.js';
+import { writeHeaders } from './headers.js';
 import { siteStylesFile } from './folders.js';
 import { legacyFiles } from './legacy.js';
 import { writeShareImages } from './share.js';
@@ -221,6 +222,11 @@ export default function carapace(options: CarapaceOptions = {}): AstroIntegratio
         if (result.problems.length > 0) logger.warn(reportBuilt(result));
         else if (result.legacy.length > 0) logger.warn(legacyNote(result.legacy));
         logger.info(`The built HTML of ${result.pages} ${result.pages === 1 ? 'page' : 'pages'} is inside the allow-list.`);
+
+        // The headers the host sends. A site that still has a file of its own keeps it, and is told.
+        if (!writeHeaders(out, base)) {
+          logger.info('public/_headers is the site\u2019s own copy, so it was kept. Delete it and the build writes the headers itself.');
+        }
 
         // The picture a shared link shows, for every page that names none.
         const shared = await writeShareImages(out, root, site, base, siteName(root));
