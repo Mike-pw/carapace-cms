@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { AGENT_LINE } from '../src/pages.js';
 import { ORIGIN, fixture, send, sign, webhook, world } from './helpers.js';
 
 const content = fixture('pull_request.opened.content');
@@ -82,6 +83,8 @@ describe('a pull request that touches astro.config.mjs', () => {
     expect(res.status).toBe(202);
     expect(w.checks).toHaveLength(1);
     expect(w.checks[0]).toMatchObject({ name: 'carapace-guard', conclusion: 'action_required', output: { title: 'Held for the owner' } });
+    // An agent reads the check before it opens any link, so the line for it is there too.
+    expect(w.checks[0].output.summary).toContain(AGENT_LINE);
     expect(w.checks[0].details_url).toMatch(new RegExp(`^${ORIGIN}/yes\\?t=[A-Za-z0-9_-]+$`));
     expect(w.checks[0].output.summary).toContain(w.checks[0].details_url);
   });
