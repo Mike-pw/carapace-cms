@@ -93,7 +93,7 @@ describe('the basic fixture', () => {
 
   test('media optimises a file next to the page, the same way ![alt](./file.png) does', () => {
     expect(built('about/index.html')).toMatch(
-      /<figure><img src="\/_astro\/workshop\.[\w-]+\.webp" alt="Two people repairing a bicycle" loading="lazy" decoding="async" width="80" height="60" class="media media-image"><figcaption>Our workshop in 2026\.<\/figcaption><\/figure>/,
+      /<figure><picture><source srcset="\/_astro\/workshop\.[\w-]+\.avif 80w" type="image\/avif" sizes="[^"]+"><img src="\/_astro\/workshop\.[\w-]+\.webp" srcset="[^"]+" alt="Two people repairing a bicycle" sizes="[^"]+" loading="eager" decoding="sync" fetchpriority="high"[^>]* width="80" height="60" class="media media-image"><\/picture><figcaption>Our workshop in 2026\.<\/figcaption><\/figure>/,
     );
   });
 
@@ -127,10 +127,10 @@ describe('the basic fixture', () => {
     ],
     [
       'figure and media',
-      '<figure><img class="media media-image" src="/workshop.jpg" alt="Two people repairing a bicycle">' +
+      '<figure><img class="media media-image" src="/workshop.jpg" alt="Two people repairing a bicycle" loading="eager" decoding="async" fetchpriority="high">' +
         '<figcaption>Our workshop in 2026.</figcaption></figure>',
     ],
-    ['media, decorative', '<img class="media media-image" src="/divider.png" alt>'],
+    ['media, decorative', '<img class="media media-image" src="/divider.png" alt loading="lazy" decoding="async">'],
     [
       'media, video',
       '<video class="media media-video" src="/tour.mp4" controls aria-label="A tour of the workshop"></video>',

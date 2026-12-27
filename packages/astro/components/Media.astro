@@ -1,7 +1,7 @@
 ---
-import { Image } from 'astro:assets';
 import { embeds } from 'virtual:carapace/settings';
 import { embedAttributes, isEmbed, listed } from '../dist/embeds.js';
+import Pic from './Pic.astro';
 
 // Props come from the block registry, through the Markdoc schema, with defaults filled in.
 const { src, type, alt, decorative } = Astro.props;
@@ -41,8 +41,7 @@ if (embed && !isEmbed(src, embeds)) {
   throw new Error(`An embed comes only from ${listed(embeds)}, over https. Got '${src}'.`);
 }
 ---
-{type === 'image' && image && <Image class={classes} src={image} alt={decorative ? '' : alt} />}
-{type === 'image' && !image && <img class={classes} src={src} alt={decorative ? '' : alt} />}
+{type === 'image' && <Pic class={classes} image={image} src={image ? undefined : src} alt={decorative ? '' : alt} />}
 {type === 'video' && <video class={classes} src={url} controls aria-label={alt}></video>}
 {type === 'audio' && <audio class={classes} src={url} controls aria-label={alt}></audio>}
 {

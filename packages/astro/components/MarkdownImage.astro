@@ -1,0 +1,9 @@
+---
+// A Markdown image, ![alt](./file.jpg), drawn the way the media block draws one.
+import Pic from './Pic.astro';
+
+// `src` is the file as Astro read it when it is beside the page, or the address as written.
+const { src, alt = '' } = Astro.props;
+const image = typeof src === 'object' ? src : undefined;
+---
+<Pic class="media media-image" image={image} src={image ? undefined : src} alt={alt} />

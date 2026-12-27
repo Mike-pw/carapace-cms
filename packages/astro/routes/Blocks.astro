@@ -4,6 +4,7 @@
 import 'virtual:carapace/styles';
 import Layout from 'virtual:carapace/layout';
 import { Content, getHeadings, file } from 'virtual:carapace/blocks';
+import MarkdownImage from '../components/MarkdownImage.astro';
 
 // A layout takes a page of the site. This one stands in for it, and no search engine lists it.
 const page = {
@@ -14,4 +15,4 @@ const page = {
 };
 Astro.locals.carapacePage = file;
 ---
-<Layout page={page} headings={getHeadings()}><h1>Every block</h1><p>Each block this site has, drawn from its own example, in the site's own theme. Only <code>astro dev</code> serves this page.</p><Content /></Layout>
+<Layout page={page} headings={getHeadings()}><h1>Every block</h1><p>Each block this site has, drawn from its own example, in the site's own theme. Only <code>astro dev</code> serves this page.</p><Content carapaceImage={MarkdownImage} /></Layout>
