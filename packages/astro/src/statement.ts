@@ -34,7 +34,7 @@ const places: readonly Place[] = [
   {
     name: 'The site’s settings',
     why: 'They decide which rules the content is held to.',
-    holds: named(/^astro\.config\.[a-z]+$/, /^markdoc\.config\.[a-z]+$/, /^carapace\.config\.[a-z]+$/, '.carapace-version', 'tokens.json'),
+    holds: named(/^astro\.config\.[a-z]+$/, /^markdoc\.config\.[a-z]+$/, /^carapace\.config\.[a-z]+$/, 'carapace.settings.json', '.carapace-version', 'tokens.json'),
   },
   {
     name: 'The site’s own code',

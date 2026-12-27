@@ -423,7 +423,7 @@ describe('the embed list', () => {
       message: `An embed comes only from ${list}, over https. Got 'https://evil.example.com/widget'.`,
       fix:
         'Use an address on one of those hosts. To allow another host, the site owner adds it to the embed list ' +
-        "in astro.config.mjs: carapace({ embeds: ['...'] }).",
+        'in carapace.settings.json: "embeds": ["..."].',
     });
   });
 
@@ -493,7 +493,7 @@ describe('a form', () => {
   });
   const form = (name: string): string => page(`{% form name="${name}" type="contact" /%}\n`);
   const add = (name: string): string =>
-    `the site owner sets it in astro.config.mjs: carapace({ forms: { '${name}': { endpoint: 'https://...' } } }).`;
+    `the site owner sets it in carapace.settings.json: "forms": { "${name}": { "endpoint": "https://..." } }.`;
 
   test('named in the site’s config passes', () => {
     expect(checkPage(form('contact'), 'content/index.mdoc', settings)).toEqual([]);
