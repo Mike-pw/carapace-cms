@@ -52,7 +52,7 @@ carapace({ layout: './src/layouts/Site.astro', plugins: [widgets] })
 
 An effect on every page (snow, a scroll effect) is the one case that needs `src/layouts/Site.astro`: add its component after `<slot />` and nothing else.
 
-The security headers and the policy for scripts are written by the build. There is no file for them in the site, and nothing to change.
+Leave `public/_headers` alone. The policy for scripts is in each page, written by the build.
 
 ## Bigger than a widget
 
@@ -60,7 +60,7 @@ A game with levels, a tool with several screens, or anything that wants sound, o
 
 ## Try it in a browser
 
-`npm run check` first. It does not run your script, so a pass says nothing about whether the widget works. Then `npm run build` and serve the built site with `npx wrangler dev`, which sends the headers the build wrote. Open every page that has a widget and use it, at a computer's width and a phone's, with the phone upright and on its side. Every button must be easy to tap, and the console must stay empty. If you can't open a browser, say so plainly, and say the widget is untested.
+`npm run check` first. It does not run your script, so a pass says nothing about whether the widget works. Then `npm run build` and serve the built site with `npx wrangler dev`, which sends the headers in `public/_headers`. Open every page that has a widget and use it, at a computer's width and a phone's, with the phone upright and on its side. Every button must be easy to tap, and the console must stay empty. If you can't open a browser, say so plainly, and say the widget is untested.
 
 ## Done when
 

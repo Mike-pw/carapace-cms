@@ -35,6 +35,7 @@ Two things look like faults on a new site and aren't.
 | `src/styles/custom.css` | Your colours, fonts and any styling of your own |
 | `src/layouts/Site.astro`, `src/setup/` | The page around your content, and the "build your site" box a new site shows |
 | `astro.config.mjs`, `markdoc.config.mjs`, `src/content.config.ts`, `.carapace-version` | The four small files that plug Carapace in |
+| `public/_headers` | Security headers. The rest of the security policy is written into each page by the build |
 | `AGENTS.md`, `.claude/`, `docs/` | Instructions and guides for AI agents |
 | `SITE.md` | Notes about your site, kept by the agents that work on it |
 | `wrangler.jsonc` | Cloudflare settings: a static site, no server code |
