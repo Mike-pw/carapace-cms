@@ -376,3 +376,69 @@ describe('a change to Carapace’s core', () => {
     expect(w.checks).toHaveLength(1);
   });
 });
+
+describe('a change to what the site installs', () => {
+  const packages = [{ filename: 'package.json' }, { filename: 'package-lock.json' }];
+  const passed = [{ status: 'completed', conclusion: 'success' }];
+  const world2 = (jobs: World['jobs'][string]) => heldWorld({ files: { 2: packages }, jobs: { [SHA]: jobs } });
+
+  it('says on the check that it needs the check job, and still names no file', async () => {
+    const { w } = await world2(passed);
+    expect(w.checks[0]).toMatchObject({ conclusion: 'action_required', output: { title: 'Needs your OK' } });
+    expect(w.checks[0].output.summary).toContain('can be approved only once the check named `check` has passed on this commit');
+  });
+
+  it('gets the button when the check job passed on that commit', async () => {
+    const { w, yesUrl } = await world2(passed);
+    const { res } = await signedIn(w, yesUrl);
+    const html = await res.text();
+    expect(res.status).toBe(200);
+    expect(html).toContain('read every package this change installs, before installing any, and passed');
+    const done = await send(w, approve(grantOf(html)));
+    expect(done.res.status).toBe(200);
+    expect(w.checks.at(-1)).toMatchObject({ conclusion: 'success', output: { title: 'Approved by the owner' } });
+  });
+
+  it.each([
+    ['failed', [{ status: 'completed', conclusion: 'failure' }], 403, 'refused them'],
+    ['was cancelled', [{ status: 'completed', conclusion: 'cancelled' }], 403, 'refused them'],
+    ['is still running', [{ status: 'in_progress', conclusion: null }], 409, 'is still running'],
+    ['never ran', [], 409, 'hasn’t started'],
+    ['passed once and is running again', [...passed, { status: 'queued', conclusion: null }], 409, 'is still running'],
+  ])('gets no button when the check job %s', async (_, jobs, status, words) => {
+    const { w, yesUrl } = await world2(jobs);
+    const { res } = await signedIn(w, yesUrl);
+    const html = await res.text();
+    expect(res.status).toBe(status);
+    expect(html).toContain(words);
+    expect(html).not.toContain('name="grant"');
+    expect(w.checks).toHaveLength(1);
+  });
+
+  it('a check of the same name from another app doesn’t count', async () => {
+    const { w, yesUrl } = await world2([{ status: 'completed', conclusion: 'success', app: { id: 999 } }]);
+    const { res } = await signedIn(w, yesUrl);
+    expect(res.status).toBe(409);
+    expect(await res.text()).not.toContain('name="grant"');
+  });
+
+  it('is not passed by the button when the job failed after the page was opened', async () => {
+    const { w, yesUrl } = await world2(passed);
+    const grant = grantOf(await (await signedIn(w, yesUrl)).res.text());
+    w.jobs[SHA] = [{ status: 'completed', conclusion: 'failure' }];
+    const { res } = await send(w, approve(grant));
+    expect(res.status).toBe(403);
+    expect(w.checks).toHaveLength(1);
+  });
+
+  it('with the layout in the same change, still needs the job', async () => {
+    const { w, yesUrl } = await heldWorld({ files: { 2: [...packages, { filename: 'src/layouts/Site.astro' }] }, pulls: { 2: { sha: SHA, changed_files: 3, state: 'open' } }, jobs: { [SHA]: [] } });
+    expect((await signedIn(w, yesUrl)).res.status).toBe(409);
+  });
+
+  it('a change that leaves the packages alone never asks about the job', async () => {
+    const { w, yesUrl } = await heldWorld();
+    await signedIn(w, yesUrl);
+    expect(w.calls.some((call) => call.url.includes('/check-runs?'))).toBe(false);
+  });
+});

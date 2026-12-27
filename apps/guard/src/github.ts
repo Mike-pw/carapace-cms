@@ -10,7 +10,7 @@ export const CHECK_NAME = 'carapace-guard';
 
 /** A call GitHub refused. `what` is one of this file's own short words, never GitHub's text. */
 export class GitHubFailed extends Error {
-  constructor(readonly what: 'token' | 'files' | 'check' | 'pull' | 'permission' | 'sign-in', readonly status: number) {
+  constructor(readonly what: 'token' | 'files' | 'check' | 'pull' | 'permission' | 'sign-in' | 'job', readonly status: number) {
     super(`${what} ${status}`);
   }
 }
@@ -108,6 +108,30 @@ export async function pullNow(deps: Deps, token: string, repo: string, number: n
   const changedFiles = field(res.json, 'changed_files');
   if (!res.ok || typeof sha !== 'string' || typeof changedFiles !== 'number') throw new GitHubFailed('pull', res.status);
   return { sha, changedFiles, open: field(res.json, 'state') === 'open' };
+}
+
+/** GitHub Actions' own app. A check of the same name from any other app doesn't count (step L0, point 5). */
+export const ACTIONS_APP_ID = 15368;
+/** The job that runs `carapace ci`, as the package's workflow names it. */
+export const JOB_NAME = 'check';
+
+export type JobResult = 'passed' | 'failed' | 'running' | 'none';
+
+/**
+ * What the site's own check job said about one commit. This is the one thing
+ * the guard reads besides paths: a job's result, never a file and never the
+ * job's text. `main`'s copy of the check has read the packages by then, and
+ * the guard can't.
+ */
+export async function jobResult(deps: Deps, token: string, repo: string, sha: string): Promise<JobResult> {
+  const res = await call(deps, `/repos/${repoPath(repo)}/commits/${sha}/check-runs?check_name=${JOB_NAME}&app_id=${ACTIONS_APP_ID}&filter=latest&per_page=100`, token);
+  const runs = field(res.json, 'check_runs');
+  if (!res.ok || !Array.isArray(runs)) throw new GitHubFailed('job', res.status);
+  // Asked for by name and app, and looked at again here: an answer is never trusted to have filtered.
+  const ours = runs.filter((run) => field(run, 'name') === JOB_NAME && field(field(run, 'app'), 'id') === ACTIONS_APP_ID);
+  if (ours.length === 0) return 'none';
+  if (ours.some((run) => field(run, 'status') !== 'completed')) return 'running';
+  return ours.every((run) => field(run, 'conclusion') === 'success') ? 'passed' : 'failed';
 }
 
 export type Access = 'admin' | 'write' | 'read' | 'none';

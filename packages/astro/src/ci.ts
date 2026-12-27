@@ -3,6 +3,7 @@ import { appendFileSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFil
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { checkPackages, touchesPackages } from './packages.js';
 import { answerFromCi, unprotectedMain, type Env, type Unprotected } from './protection.js';
 import { changedFiles, statement } from './statement.js';
 
@@ -51,6 +52,13 @@ function pullRequest(env: Env): number | undefined {
 export interface CiOptions {
   /** The folder the change is checked out in. */
   change: string;
+  /**
+   * The folder the main branch is checked out in. The default is the site this copy of the
+   * package is installed in, which is the main branch's when the workflow runs it from there.
+   */
+  main?: string;
+  /** How npm's registry is asked. A test brings its own. */
+  ask?: typeof fetch;
   env?: Env;
   run?: Run;
   unprotected?: (env: Env) => Promise<Unprotected | undefined>;
@@ -62,7 +70,7 @@ export interface CiOptions {
  * reason to change. It is run from `main`'s copy of the package, on a change in a folder of
  * its own: a change can't bring the judge it is judged by.
  */
-export async function ci({ change, env = process.env, run: start = run, unprotected: ask = unprotectedMain, say = (line) => void process.stdout.write(`${line}\n`) }: CiOptions): Promise<number> {
+export async function ci({ change, main = fileURLToPath(new URL('../../../../', import.meta.url)), ask: askNpm = fetch, env = process.env, run: start = run, unprotected: ask = unprotectedMain, say = (line) => void process.stdout.write(`${line}\n`) }: CiOptions): Promise<number> {
   const repo = env.GITHUB_REPOSITORY ?? '';
   const number = pullRequest(env);
   if (!/^[\w.-]+\/[\w.-]+$/.test(repo) || number === undefined) {
@@ -91,9 +99,44 @@ export async function ci({ change, env = process.env, run: start = run, unprotec
     const quiet = withoutGitHub(env);
     let code: number;
 
-    // Install scripts off: a new package can't run code here by being installed.
-    const installed = await start({ command: 'npm', args: ['ci', '--no-audit', '--no-fund', '--ignore-scripts'], cwd: change, env: quiet });
-    if (installed.code !== 0) {
+    // The packages are read before any of them is installed (step L4). A change that leaves
+    // package.json and the lockfile alone installs what main already has, and isn't asked about.
+    const read = (folder: string, file: string): string | null => {
+      try {
+        return readFileSync(path.join(folder, file), 'utf8');
+      } catch {
+        return null;
+      }
+    };
+    const packages = touchesPackages(changedFiles(listed.output))
+      ? await checkPackages({
+          mainJson: read(main, 'package.json'),
+          mainLock: read(main, 'package-lock.json'),
+          changeJson: read(change, 'package.json') ?? '',
+          changeLock: read(change, 'package-lock.json'),
+          ask: askNpm,
+        })
+      : undefined;
+    const packageLines = packages && packages.lines.length > 0 ? ['', '### What this change installs', '', ...packages.lines, ''].join('\n') : '';
+
+    if (packages && packages.problems.length > 0) {
+      code = 1;
+      for (const problem of packages.problems) say(problem);
+      writeFileSync(
+        statementFile,
+        statement({
+          changed: changedFiles(listed.output),
+          pages: 0,
+          errors: packages.problems.length,
+          warnings: 0,
+          problems: packages.problems.map((problem) => problem.replace(/\n\s+fix: /, ' Fix: ')),
+          failure: 'The packages were refused.',
+          stopped: 'The packages this change asks for are not allowed, so nothing was installed or built.',
+          ...(unprotected ? { unprotected } : {}),
+        }),
+      );
+    } else if ((await start({ command: 'npm', args: ['ci', '--no-audit', '--no-fund', '--ignore-scripts'], cwd: change, env: quiet })).code !== 0) {
+      // Install scripts off: a new package can't run code here by being installed.
       code = 1;
       writeFileSync(
         statementFile,
@@ -123,6 +166,7 @@ export async function ci({ change, env = process.env, run: start = run, unprotec
       }
     }
 
+    if (packageLines) appendFileSync(statementFile, packageLines);
     if (env.GITHUB_STEP_SUMMARY) appendFileSync(env.GITHUB_STEP_SUMMARY, readFileSync(statementFile));
 
     // One comment, kept up to date. A pull request from a fork can't be commented on, and the summary still has it.

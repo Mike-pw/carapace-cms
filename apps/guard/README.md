@@ -24,6 +24,7 @@ In `src/classify.ts`, each with a test.
 - Levels 2 and 3 are held ("Needs your OK"), with a link to the page with the button: styles, data, the layout, the site's own blocks, the settings file, `package.json`.
 - Level 4 is refused ("Not allowed"): the check fails, and it has no link. That is `.github/`, the build's config, the host's files, `scripts/`, the instructions agents read, and code or a hidden file at the top of the repository.
 - The check's text names the kinds of file and what each decides, from the table. It never names a file of the change.
+- A change that touches `package.json` or a lockfile gets the button only when the job named `check`, from GitHub Actions' own app, passed on that commit. This is the one thing the guard reads besides paths: a job's result.
 - A rename counts under both paths.
 - A change of 0 files is held without listing it. A change of more than 3,000 is refused without listing it ("Too big to check"), because a file of the core could be among the ones GitHub leaves out.
 
