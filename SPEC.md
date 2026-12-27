@@ -576,7 +576,7 @@ Decided here:
 
 - **A gallery and a carousel hold Markdown images.** That is the least an author can type, the alt text is already checked, and the Markdown copy is what was written. The page is walked in order when it is read, so an image knows which block it is inside and is drawn that block's way.
 - **A carousel is a region with a name that takes the keyboard.** Measured in Chrome on a built page: with the row in focus, two presses of the right arrow moved it 366 px and it stopped with an item at its edge. The page sent no script. The accessibility tree holds the region under its label with all four pictures in it, and all three quotes in the second one. Safari on a phone is Mike's to try.
-- **No lightbox.** A picture in a gallery is not a link and opens nothing. One that is added later uses the browser's own `<dialog>`.
+- **No lightbox yet.** A picture in a gallery is not a link and opens nothing. Mike, 2026-12-27: he likes them and people expect one, mostly on a desktop, where a phone already zooms. No strong feeling. So it is wanted and not in the first version of the block: when it is built it is a behaviour, with the browser's own `<dialog>`, and the gallery works as it does now with scripts off.
 - **A small picture is written for one, two and three dots to the pixel** (48, 96 and 144 px for a portrait), since it is the same size on every screen. The check's "too small to look sharp" warning goes by where the picture is drawn: 352 px in a gallery or a carousel, 48 px beside a quote.
 - **`badge` sits inside a line**, as `icon` does. Its Markdown copy is its words in brackets.
 
