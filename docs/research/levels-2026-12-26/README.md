@@ -20,7 +20,7 @@ The guard knows two kinds of change today: content passes, and anything else is 
 | 2. Files that can't run code (CSS, data, fonts, images, text) | 9 | Held | Passes, once the check reads them |
 | 3. The site's own code, and file types the table doesn't know | 7 | Held | One click, with what to look at |
 | 4. Packages only (`package.json`, the lockfile) | 1 | Held | One click for an update or an established package, once the check can vouch for it |
-| 4. Protection and the build | 5 | Held | Refused in strict mode, approved with care in developer mode |
+| 4. Carapace's core | 5 | Held | Refused, with the reason and a better way |
 
 So today 22 of 36 are held, each with the same words. With the levels 23 of 36 pass by themselves, 7 take one click and 6 are at the top level.
 
@@ -30,4 +30,4 @@ The 5 protection changes were: the first import of the site, the CI workflow, ge
 
 - One site, and its developer's own work. A site run by someone who is not a developer will ask for other things. The numbers say the levels are not heavy-handed for this site, and nothing about anyone else's.
 - The table in `classify.py` is a first draft. Step L2 writes the real one, with a test for every file in the starter.
-- `public/_redirects` fell under "file types the table doesn't know". It needs a rule of its own (step L4).
+- `public/_redirects` fell under "file types the table doesn't know". It needs a rule of its own (step L5).
