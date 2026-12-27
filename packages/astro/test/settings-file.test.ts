@@ -32,7 +32,7 @@ describe('carapace.settings.json', () => {
   test.each([
     ['a name it doesn’t know', { embed: [] }, 'it has "embed", which isn\'t a setting.\n  fix: Use "layout", "forms", "embeds", "analytics", or take it out.'],
     ['a list, not an object', [], 'it must hold one object.'],
-    ['plugins, which are code', { plugins: [] }, '"plugins" can\'t be set here.\n  fix: Set it in astro.config.mjs'],
+    ['plugins, which are code', { plugins: [] }, '"plugins" can\'t be set here, because a plugin is code.\n  fix: Put it in src/blocks.mjs'],
     ['the legacy list, which loosens a check', { legacy: ['src/pages/**'] }, '"legacy" can\'t be set here.'],
     ['a form with no address', { forms: { contact: {} } }, 'the form "contact" needs an "endpoint"'],
     ['a form with more than an address', { forms: { contact: { endpoint: 'https://a.example', method: 'get' } } }, 'the form "contact" has "method"'],

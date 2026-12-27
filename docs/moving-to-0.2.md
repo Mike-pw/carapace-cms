@@ -47,7 +47,8 @@ The settings, with only the ones your site uses:
 }
 ```
 
-- **`plugins` and `legacy` stay in the config:** `export default site({ plugins: [widgets] });`
+- **`plugins` move to `src/blocks.mjs`:** `export const plugins = [widgets];`. They still work in the config, but once the guard reads levels (later in 0.2) a change to the config is refused and a change to this file takes one click.
+- **`legacy` stays in the config:** `export default site({ legacy: [...] });`
 - **A config with more in it** than `markdoc()` and `carapace()`, such as another integration, keeps its own shape. Move only the settings.
 - **A setting made in both places** is an error that names both.
 

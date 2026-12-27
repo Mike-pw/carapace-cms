@@ -3,6 +3,7 @@ import { pathToFileURL } from 'node:url';
 import { configFile } from './legacy.js';
 import { integrationName, settingsFrom, type CarapaceOptions, type Settings } from './settings.js';
 import { withSettingsFile } from './settings-file.js';
+import { readBlocksFile } from './site-blocks.js';
 
 // In its own file, away from what a site's pages import: Vite warns about an
 // import it can't follow, and only the command needs this one.
@@ -15,7 +16,11 @@ import { withSettingsFile } from './settings-file.js';
  */
 export async function loadSettings(root: string): Promise<Settings> {
   const file = configFile(root);
-  if (!file) return settingsFrom(withSettingsFile(root, {}));
+  const whole = async (options: CarapaceOptions): Promise<Settings> => {
+    const all = withSettingsFile(root, options);
+    return settingsFrom({ ...all, plugins: [...(all.plugins ?? []), ...(await readBlocksFile(root))] });
+  };
+  if (!file) return whole({});
 
   let config: unknown;
   try {
@@ -32,5 +37,5 @@ export async function loadSettings(root: string): Promise<Settings> {
   );
   // An older Carapace in the site has no `options` and reads no settings file, so neither does this.
   if (found && !found.options) return found.settings;
-  return settingsFrom(withSettingsFile(root, found?.options ?? {}));
+  return whole(found?.options ?? {});
 }

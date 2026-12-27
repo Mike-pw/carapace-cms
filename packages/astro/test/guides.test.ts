@@ -7,8 +7,16 @@ const guides = readdirSync(folder).sort();
 const read = (name: string): string => readFileSync(path.join(folder, name), 'utf8');
 
 describe('the guides agents read, in the package', () => {
-  test('are the six guides and the block list', () => {
-    expect(guides).toEqual(['analytics.md', 'blocks.md', 'build-site.md', 'change-site.md', 'guardrails.md', 'interactive.md', 'layout.md']);
+  test('are the seven guides and the block list', () => {
+    expect(guides).toEqual(['analytics.md', 'blocks.md', 'build-site.md', 'change-site.md', 'guardrails.md', 'interactive.md', 'layout.md', 'own-blocks.md']);
+  });
+
+  test('the examples in the guide to a site’s own blocks are the ones the tests build', () => {
+    const tested = readFileSync(path.join(import.meta.dirname, 'site-blocks.test.ts'), 'utf8');
+    for (const line of ["component: './src/blocks/Pullquote.astro',", "component: './src/blocks/PriceCard.astro',", '...registry.card,']) {
+      expect(read('own-blocks.md')).toContain(line);
+      expect(tested).toContain(line);
+    }
   });
 
   test.each(guides)('%s names no guide by its old place in the site, and no file that is gone', (name) => {
