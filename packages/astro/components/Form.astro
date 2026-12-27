@@ -1,8 +1,8 @@
 ---
-import { forms } from 'virtual:carapace/settings';
+import { forms, presetFields } from 'virtual:carapace/settings';
 
-// Props come from the block registry, through the Markdoc schema, with defaults filled in.
-const { name, type, submit } = Astro.props;
+// Props come from the block registry, through the Markdoc schema.
+const { name, type = 'contact', submit } = Astro.props;
 const form = Object.hasOwn(forms, name) ? forms[name] : undefined;
 
 if (!form) {
@@ -11,11 +11,27 @@ if (!form) {
       `Set one in carapace.settings.json: "forms": { "${name}": { "endpoint": "https://..." } }.`,
   );
 }
+// A form with no fields of its own is one a site made before 0.2: the block's type says which fields it has.
+const fields = form.fields ?? presetFields[type] ?? presetFields.contact;
+const kind = form.fields ? name : type;
+const inputs = { text: 'text', email: 'email', phone: 'tel', number: 'number', date: 'date' };
 ---
-<form class={`form form-${type}`} method="post" action={form.endpoint}>
+<form class={`form form-${kind}`} method="post" action={form.action}>
   <slot />
-  {type === 'contact' && <label>Name <input type="text" name="name" autocomplete="name" required /></label>}
-  <label>Email <input type="email" name="email" autocomplete="email" required /></label>
-  {type === 'contact' && <label>Message <textarea name="message" required></textarea></label>}
-  <button type="submit">{submit}</button>
+  {fields.map((field) =>
+    field.type === 'hidden' ? (
+      <input type="hidden" name={field.name} value={field.value} />
+    ) : field.type === 'checkbox' ? (
+      <label class="form-check"><input type="checkbox" name={field.name} value={field.value || 'yes'} required={field.required} /> {field.label}</label>
+    ) : field.type === 'long-text' ? (
+      <label>{field.label} <textarea name={field.name} autocomplete={field.autocomplete} required={field.required}></textarea></label>
+    ) : field.type === 'choice' ? (
+      <label>{field.label} <select name={field.name} autocomplete={field.autocomplete} required={field.required}><option value=""></option>{field.options.map((option) => <option value={option.value}>{option.label}</option>)}</select></label>
+    ) : (
+      <label>{field.label} <input type={inputs[field.type]} name={field.name} autocomplete={field.autocomplete} required={field.required} /></label>
+    ),
+  )}
+  {form.thanks && <input type="hidden" name={form.thanks.name} value={form.thanks.value} />}
+  {form.trap && <div class="form-trap" aria-hidden="true"><label>Leave this empty <input type="text" name={form.trap} tabindex="-1" autocomplete="off" /></label></div>}
+  <button type="submit">{submit ?? form.submit ?? 'Send'}</button>
 </form>

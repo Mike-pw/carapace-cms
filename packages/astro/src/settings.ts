@@ -1,17 +1,19 @@
 import { ownBlocks } from './blocks.js';
 import { embedList } from './embeds.js';
+import type { Forms } from './forms.js';
 import { legacyList } from './legacy.js';
 import { resolvePlugins, type Plugins, type Resolved } from './plugin.js';
 import { isSafeUrl, urlRule } from './url.js';
 
 export interface CarapaceOptions {
   /**
-   * The site's forms, by name: `{ contact: { endpoint: 'https://...' } }`. A
-   * page picks one with `{% form name="contact" %}`, so content never holds an
-   * address. A form whose name isn't here fails the build. v0.1 ships no
-   * backend; a host adapter can supply one later.
+   * The site's forms, by name: `{ contact: { endpoint: 'https://...', fields: [...] } }`.
+   * A page picks one with `{% form name="contact" /%}`, so content never holds
+   * an address. A form whose name isn't here fails the build. Carapace ships
+   * no receiver: a form posts to a form service the owner names. What a form
+   * holds is in `forms.ts`.
    */
-  forms?: Readonly<Record<string, { endpoint: string }>>;
+  forms?: Forms;
   /**
    * The layout every page renders in, from the site's root, such as
    * `./src/layouts/Page.astro`. It gets `page` (the content entry) and
@@ -57,7 +59,7 @@ export interface CarapaceOptions {
 
 /** The options, checked, with the defaults filled in. What `check` and the build both read. */
 export interface Settings extends Resolved {
-  forms: Readonly<Record<string, { endpoint: string }>>;
+  forms: Forms;
   embeds: readonly string[];
   legacy: readonly string[];
   /** The analytics the site asked for. Empty when it asked for none. */
@@ -66,9 +68,12 @@ export interface Settings extends Resolved {
 
 export function settingsFrom(options: CarapaceOptions = {}): Settings {
   const forms = options.forms ?? {};
-  for (const [name, { endpoint }] of Object.entries(forms)) {
-    if (!isSafeUrl(endpoint)) {
-      throw new Error(`The endpoint of form '${name}' must be ${urlRule}. Got '${endpoint}' instead.`);
+  for (const [name, form] of Object.entries(forms)) {
+    // A form with no address is the check's to report, with its line. One that isn't an address at all stops here.
+    const endpoint: unknown = (form as { endpoint?: unknown } | null)?.endpoint;
+    if (endpoint === undefined) continue;
+    if (typeof endpoint !== 'string' || !isSafeUrl(endpoint)) {
+      throw new Error(`The endpoint of form '${name}' must be ${urlRule}. Got '${String(endpoint)}' instead.`);
     }
   }
   const token = options.analytics?.cloudflare;

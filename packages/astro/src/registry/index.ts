@@ -253,35 +253,34 @@ We are closed on public holidays.
   },
 
   form: {
-    description: 'A contact or signup form, posting to a form named in the site config.',
+    description: 'A form a visitor fills in and sends. Its fields and where it goes are in the site’s settings, under its name.',
     useWhen: 'Visitors should send a message or join a list from the page itself.',
     attributes: {
       name: {
         type: 'string',
         description:
-          'Which form in the site config, such as contact. The address it posts to is set there, never in the page.',
+          'Which form in carapace.settings.json, such as contact. Its fields, its button and the address it posts to are set there, never in the page.',
         required: true,
       },
       type: {
         type: 'string',
-        description: 'contact asks for name, email and message. signup asks for email only.',
-        required: true,
+        description:
+          'Only for a form whose settings list no fields: contact asks for name, email and message, signup for email only. Leave it out when the settings list the fields.',
+        required: false,
         values: ['contact', 'signup'],
       },
       submit: {
         type: 'string',
-        description: 'The words on the button.',
+        description: 'The words on the button, when this page wants other words than the settings give.',
         required: false,
-        default: 'Send',
       },
     },
     children: 'flow',
-    example: `{% form name="contact" type="contact" submit="Send message" %}
+    example: `{% form name="contact" %}
 We reply within two working days.
 {% /form %}
 `,
-    markdown: ({ type }, children) =>
-      blocks([...children, `*This page has a ${type === 'signup' ? 'signup' : 'contact'} form.*`]),
+    markdown: ({ type }, children) => blocks([...children, `*This page has a ${type === 'signup' ? 'signup' : 'contact'} form.*`]),
     behaviour: null,
   },
 

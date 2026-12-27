@@ -3,6 +3,7 @@ import path from 'node:path';
 import { addressProblems, readRedirects } from '../addresses.js';
 import { contentFolder } from '../folders.js';
 import { formatPage } from '../format.js';
+import { builtFormProblems, formProblems } from '../forms.js';
 import { configLine, legacyFiles } from '../legacy.js';
 import { ownPrefix, type CarapacePlugin, type Site } from '../plugin.js';
 import type { Settings } from '../settings.js';
@@ -138,6 +139,11 @@ export function ownChecks(settings: Settings): CarapacePlugin[] {
       // Old addresses keep answering. Before the build, the redirect list as written. After it, against the pages the site has.
       name: `${ownPrefix}addresses`,
       check: (site) => (site.built ? addressProblems(site) : readRedirects(site.root).problems),
+    },
+    {
+      // The forms as the settings define them. After the build, each one's thank-you page against the pages the site has.
+      name: `${ownPrefix}forms`,
+      check: (site) => (site.built ? builtFormProblems(site, settings.forms) : formProblems(site.root, settings.forms)),
     },
     {
       // A link file in content/, which looks like content and can point at code.

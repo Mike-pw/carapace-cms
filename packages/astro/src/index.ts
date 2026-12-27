@@ -7,6 +7,7 @@ import { exampleProblems } from './check/examples.js';
 import { check, checkBuilt, pageFiles, report, withoutRepeats, type Problem } from './check/index.js';
 import { writeRedirects } from './addresses.js';
 import { frameSrc } from './embeds.js';
+import { drawnForms, formAction, presetFields } from './forms.js';
 import { siteName, siteUrl, writeCopies, writeFound } from './found.js';
 import { writeHeaders } from './headers.js';
 import { siteStylesFile } from './folders.js';
@@ -55,7 +56,7 @@ const ownStyles = fileURLToPath(new URL('../styles/carapace.css', import.meta.ur
 export const siteStyles = siteStylesFile;
 
 /** The directives Carapace writes itself. A site that sets one too would end up with two. */
-const ownDirectives = ['frame-src', 'object-src', 'base-uri'];
+const ownDirectives = ['frame-src', 'object-src', 'base-uri', 'form-action'];
 
 /**
  * The Carapace integration. It routes every page in `content/` (the site has
@@ -63,7 +64,7 @@ const ownDirectives = ['frame-src', 'object-src', 'base-uri'];
  * guards the build at both ends: the content check runs before anything is
  * read or built, and the built HTML is checked against the allow-list after. It also
  * turns on Astro's Content Security Policy, with `frame-src` written from the
- * embed list. The blocks themselves come from the Markdoc preset
+ * embed list and `form-action` from the forms. The blocks themselves come from the Markdoc preset
  * (`@carapace-cms/astro/markdoc`).
  *
  * `plugins` is the one place a site lists its plugins. The Markdoc preset and
@@ -134,9 +135,13 @@ export default function carapace(options: CarapaceOptions = {}): AstroIntegratio
             );
           }
         }
+        // The address a site sets in content/site.json, when the config has none. Astro then knows it too.
+        site = config.site ?? siteUrl(root);
         const modules: Record<string, string> = {
           [settingsModule]: [
-            `export const forms = ${JSON.stringify(settings.forms)};`,
+            // The forms as the component draws them, and never the settings as written.
+            `export const forms = ${JSON.stringify(drawnForms(settings.forms, site, config.base))};`,
+            `export const presetFields = ${JSON.stringify(presetFields)};`,
             `export const embeds = ${JSON.stringify(settings.embeds)};`,
             // Drafts render in dev and never in build.
             `export const showDrafts = ${JSON.stringify(command === 'dev')};`,
@@ -161,7 +166,7 @@ export default function carapace(options: CarapaceOptions = {}): AstroIntegratio
         if (twice) {
           throw new Error(
             `Carapace writes ${ownDirectives.join(', ')} itself. Remove "${twice}" from security.csp.directives ` +
-              `in astro.config.mjs. To allow an embed host, add it to "embeds" in ${settingsFile}.`,
+              `in astro.config.mjs. To allow an embed host, add it to "embeds" in ${settingsFile}. A form's host comes from "forms" there.`,
           );
         }
 
@@ -170,8 +175,6 @@ export default function carapace(options: CarapaceOptions = {}): AstroIntegratio
           entrypoint: '@carapace-cms/astro/routes/Page.astro',
           prerender: true,
         });
-        // The address a site sets in content/site.json, when the config has none. Astro then knows it too.
-        site = config.site ?? siteUrl(root);
         updateConfig({
           ...(config.site ? {} : site ? { site } : {}),
           // No <style> elements in a page, so the policy needs no style hashes.
@@ -181,7 +184,7 @@ export default function carapace(options: CarapaceOptions = {}): AstroIntegratio
               // Google's "strict CSP": hashes, strict-dynamic, and the first two directives.
               algorithm: typeof csp === 'object' ? csp.algorithm : 'SHA-256',
               scriptDirective: { strictDynamic: true },
-              directives: ["object-src 'none'", "base-uri 'none'", frameSrc(settings.embeds)],
+              directives: ["object-src 'none'", "base-uri 'none'", frameSrc(settings.embeds), formAction(settings.forms, site)],
             },
           },
           vite: {

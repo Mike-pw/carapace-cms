@@ -148,8 +148,14 @@ A layout that replaces the default one, and a hand-written page in `src/pages/`,
 carapace({
   // The layout every page renders in. Leave it out for Carapace's own (see "The page around it").
   layout: './src/layouts/Page.astro',
-  // The site's forms, by name. A page picks one with {% form name="contact" %}.
-  forms: { contact: { endpoint: 'https://forms.example.com/contact' } },
+  // The site's forms, by name. A page picks one with {% form name="contact" /%}.
+  // Each holds where it posts and its fields. See agents/forms.md for all a form takes.
+  forms: {
+    contact: {
+      endpoint: 'https://forms.example.com/contact',
+      fields: [{ name: 'email', label: 'Email', type: 'email', required: true }],
+    },
+  },
   // The hosts an embed may come from. This replaces the default list,
   // www.youtube-nocookie.com and player.vimeo.com. Each entry is one exact host.
   embeds: ['player.vimeo.com', 'www.loom.com'],

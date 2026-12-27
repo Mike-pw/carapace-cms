@@ -74,6 +74,8 @@ export interface StatementInput {
   failure?: string;
   /** What to say in place of the count of errors, when the change was stopped before the pages were read. */
   stopped?: string;
+  /** What the change does to where the forms send their answers, a line each. Empty when it does nothing to them. */
+  forms?: readonly string[];
   /** Set when the default branch has no rule that holds it. */
   unprotected?: { repo: string; branch: string };
 }
@@ -107,7 +109,7 @@ export function touched(changed: readonly string[]): { content: number; groups: 
 }
 
 /** The statement, as Markdown, for a comment on the pull request and the run's summary. */
-export function statement({ changed, pages, errors, warnings, problems, failure, stopped, unprotected }: StatementInput): string {
+export function statement({ changed, pages, errors, warnings, problems, failure, stopped, forms = [], unprotected }: StatementInput): string {
   const { content, groups } = touched(changed);
   const outside = groups.reduce((sum, { files }) => sum + files.length, 0);
   const lines = ['<!-- carapace-statement -->', '### What this change touches', ''];
@@ -128,6 +130,9 @@ export function statement({ changed, pages, errors, warnings, problems, failure,
     }
     if (content > 0) lines.push('', `And ${count(content, 'file')} in \`${contentFolder}/\`.`);
   }
+
+  // Pointing a form somewhere new is how customer details leak, so it is never just one file among others.
+  if (forms.length > 0) lines.push('', '### Where the forms send what visitors type', '', ...forms);
 
   lines.push('', '### What the checks found', '');
   if (errors === 0 && !failure) {

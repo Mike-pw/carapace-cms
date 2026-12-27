@@ -298,7 +298,7 @@ Approved by Mike on 2026-12-23, with its order. Read `docs/research/front-door-t
 | Add an image or a video | `media`, and the embed list | Yes, except a script inside an SVG | Step 14 |
 | Change the look | On the package, `src/styles/custom.css` sets Carapace's custom properties (step 11b). In the test starter, none | None | Step 11b (`custom.css`), then step 16 (tokens, and a contrast check) |
 | Change the menu, the footer or the business's details | `site.json` in the test starter | None | Steps 11b and 13, then step 16 (schemas) |
-| Add a contact form | The `form` block, with an endpoint | Partly | Step 17 |
+| Add a contact form | The `form` block, with its fields and where it goes in `carapace.settings.json` | Yes | Step 17 |
 | Add a list of things | A guide, drafted for step 10 | None | Step 10, then step 18 |
 | Add something interactive | A guide, drafted for step 10 | From step 13, the build refuses any script Astro didn't bundle | Step 10, step 13 (the guide changes), then steps 19 and 20 |
 | Rename or remove a page | None | None | Step 15 |
@@ -652,6 +652,23 @@ Find out first:
 Then build it: the definition with its schema, the closed list of field types, the HTML with a label and the right `autocomplete` on every field, the thank-you page checked against the address list from step 15, `form-action` written from the definitions, the `check` failures the spec lists, and the line on the statement when a destination changes. The `build-site` guide asks where the form should go, and puts a phone link and an email link on the page when the owner has nowhere to send one yet.
 
 Done when: a fixture form with one field of each type builds, a hidden field with a fixed value included, and every field a visitor sees has a label. Field names are the site's to choose, with a test that an odd one a CRM might ask for (`EMAIL`, `00N5e00000abcde`) comes through unchanged. A test starts a stand-in receiver, posts the built form's fields to it, and gets every one. The policy on the built page lets the form post to the host its definition names and to no other, with a test for each. Each `check` failure in the spec has a test, with its file, line and fix. Changing where a form goes puts a line on the statement. The pull request says what a fresh agent no longer has to work out (rule 11).
+
+**Built 2026-12-27, on top of step 16 part one.** What was found first:
+
+- **`form-action` in a `<meta>` policy.** Chrome enforces it exactly as from a header: five pages, each with a form to its own host and a form to another, and every post the rule didn't name was blocked with a `form-action` violation. With a header and a tag both, a post had to pass both. So the rule goes in the page's own policy tag, with the rest, written from the definitions. Only Chrome was measured.
+- **The rule also holds the way back.** A stand-in form service that answered the post with a 303 to the site's thank-you page: with only the service in the rule, the service got the post and Chrome blocked the redirect, so the visitor stayed on the form. With `'self'` in the rule too, the visitor reached the page. So the rule always holds `'self'` and the site's own address.
+- **Form services, from their docs, no account made.** Web3Forms: posts to `https://api.web3forms.com/submit`, a hidden `access_key`, a hidden `redirect` with a whole https address for a post with no script, any field names. Its trap is a checkbox named `botcheck`, which its docs call deprecated, so the guide leaves it out. Formspree: the address comes from its dashboard, the trap is a text field `_gotcha`, any named field is sent, and a thank-you page of the site's own is a dashboard setting on a paid plan.
+- **A CRM.** Salesforce's Web-to-Lead docs couldn't be read (a 403 and an empty page), and Mailchimp's help pages for its classic embedded form don't state the form's address, its field names or its trap, and say the form's actions are managed by JavaScript. So no CRM was confirmed from its docs. What was built doesn't depend on one: a field's name is whatever the receiver asks for, and a hidden field sends a fixed value, which is what a CRM's plain HTML form is made of. Names in those two styles (`EMAIL`, `00N5e00000abcde`) have a test.
+- **Where the definition lives.** A part of `carapace.settings.json`, under `forms`. An agent already finds it there: the fix line for a form with no address names that file, `AGENTS.md` lists `forms` among its settings, and it is the one settings file at level 3. It adds no file and no level rule.
+
+Four things differ from the step as written. Each is in the spec.
+
+1. **The policy lets a form post to the site itself too**, not only to the host its definition names. The second measurement is why.
+2. **The trap is a text field** for every service. Carapace knows no service by name.
+3. **A change to a hidden field's fixed value goes on the statement**, as well as a change of address. At Web3Forms the address is the same for everyone, and the key in a hidden field is what decides who gets the answers.
+4. **A form from before 0.2 still builds**, with the block's `type` giving its fields.
+
+Not done, and needs a person: one real message sent through a real form service from a deployed preview. No account was made, so no post has reached a real service. The risk it would settle: a service that sends the visitor on to a page on a host other than the one it took the post on. Chrome would stop that, and the answers would still arrive.
 
 **Step 18. Lists of things.**
 Spec: "Lists of things". Settle the four open points there first, in the pull request, before the code. The fixture is the first test's recipes: ten entries, each with a list of ingredients, shown on one page.
