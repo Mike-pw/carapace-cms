@@ -12,6 +12,7 @@ import { siteStylesFile } from './folders.js';
 import { legacyFiles } from './legacy.js';
 import { writeShareImages } from './share.js';
 import { settingsFile, withSettingsFile } from './settings-file.js';
+import { blocksFile, readBlocksFile } from './site-blocks.js';
 import { siteFile } from './site.js';
 import {
   checkResultVariable,
@@ -96,12 +97,29 @@ export default function carapace(options: CarapaceOptions = {}): AstroIntegratio
     // And these, to add what carapace.settings.json says, as the build does.
     options,
     hooks: {
-      'astro:config:setup': ({ command, config, injectRoute, updateConfig, addWatchFile }) => {
+      'astro:config:setup': async ({ command, config, injectRoute, updateConfig, addWatchFile }) => {
         root = fileURLToPath(config.root);
         // The site's root is known from here on, and with it the settings file. The object stays the
         // same one, because the Markdoc preset and the pages collection already hold it.
         const all = withSettingsFile(root, options);
-        Object.assign(settings, settingsFrom(all));
+        const own = await readBlocksFile(root);
+        if (own.length > 0) {
+          // The Markdoc integration reads the blocks when it is set up, so Carapace has to be set up first.
+          const names = config.integrations.map(({ name }) => name);
+          if (names.includes('@astrojs/markdoc') && names.indexOf('@astrojs/markdoc') < names.indexOf(integrationName)) {
+            throw new Error(
+              `${blocksFile} adds blocks, and the site's Astro config lists markdoc() before carapace(), so the pages would never get them.\n` +
+                `  fix: Make astro.config.mjs the two lines every new site has: import site from '@carapace-cms/astro/config'; export default site(); ` +
+                `Or list carapace() before markdoc().`,
+            );
+          }
+        }
+        Object.assign(settings, settingsFrom({ ...all, plugins: [...(all.plugins ?? []), ...own] }));
+        if (own.length > 0) {
+          const bad = exampleProblems(settings);
+          if (bad.length > 0) throw new Error(`${bad.join('\n')}\nFix the example in ${blocksFile}.`);
+        }
+        addWatchFile(path.join(root, blocksFile));
         // A change to the file restarts dev, as a change to the config does.
         addWatchFile(path.join(root, settingsFile));
         building = command === 'build';

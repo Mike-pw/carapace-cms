@@ -58,9 +58,9 @@ export function readSettingsFile(root: string): FromFile {
     throw wrong(`it isn't valid JSON. ${error instanceof Error ? error.message : String(error)}`, 'Look for a missing comma or quote mark. JSON takes no comments and no comma after the last item.');
   }
   if (!isObject(raw)) throw wrong('it must hold one object.', 'Start from {} and add a setting.');
-  for (const name of ['plugins', 'legacy']) {
-    if (name in raw) throw wrong(`"${name}" can't be set here.`, `Set it in astro.config.mjs, in the call that takes Carapace's options: { ${name}: [...] }.`);
-  }
+  if ('plugins' in raw) throw wrong('"plugins" can\'t be set here, because a plugin is code.', 'Put it in src/blocks.mjs: export const plugins = [ ... ].');
+  if ('legacy' in raw) throw wrong('"legacy" can\'t be set here.', "Set it in astro.config.mjs, in the call that takes Carapace's options: { legacy: [...] }.");
+
   only(raw, Object.keys(shapes), 'it');
   for (const [name, shape] of Object.entries(shapes)) if (name in raw) shape(raw[name]);
   return raw as FromFile;

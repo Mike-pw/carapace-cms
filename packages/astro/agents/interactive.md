@@ -21,32 +21,25 @@ Tell the person first: this adds code that runs in their visitors' browsers.
 | --- | --- |
 | `src/behaviours/<Name>.astro` | New. The widget's HTML and its `<script>`. |
 | `src/behaviours/*.ts` | New. Code the script imports. |
-| `astro.config.mjs` | The widget's tag, as a block in `plugins`. See below. Nothing else in that file. What isn't code goes in `carapace.settings.json`. |
+| `src/blocks.mjs` | The widget's tag, as a block of the site's own. See below, and `own-blocks.md`, beside this file. |
 
-A page can use a tag only when Carapace knows it. Add the widget as a block, in `astro.config.mjs`:
+A page can use a tag only when Carapace knows it. Add the widget as a block, in `src/blocks.mjs`:
 
 ```js
-import site from '@carapace-cms/astro/config';
-
-const widgets = {
-  name: 'widgets',
-  components: {
-    quiz: {
-      description: 'A short quiz with a score.',
-      useWhen: 'A page asks the visitor a few questions.',
-      attributes: {
-        questions: { type: 'string', description: 'The .json file with the questions, next to the page.', required: true },
-      },
-      children: 'none',
-      example: '{% quiz questions="./quiz.json" /%}',
-      markdown: () => 'A quiz. It needs a browser.',
-      behaviour: null,
-      component: './src/behaviours/Quiz.astro',
+export const blocks = {
+  quiz: {
+    description: 'A short quiz with a score.',
+    useWhen: 'A page asks the visitor a few questions.',
+    attributes: {
+      questions: { type: 'string', description: 'The .json file with the questions, next to the page.', required: true },
     },
+    children: 'none',
+    example: '{% quiz questions="./quiz.json" /%}',
+    markdown: () => 'A quiz. It needs a browser.',
+    behaviour: null,
+    component: './src/behaviours/Quiz.astro',
   },
 };
-
-export default site({ plugins: [widgets] });
 ```
 
 `children` is `'none'` for a tag that closes itself, or `'flow'` for one that holds Markdown. An attribute's `type` is `string`, `number`, `boolean` or `url`. The `example` has to pass the check as a page of its own, so make it real. From then on `npm run check` checks the tag like any other block: a wrong attribute is an error with a fix.

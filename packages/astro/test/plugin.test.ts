@@ -168,12 +168,13 @@ describe('a block from a plugin', () => {
     expect(tags.card?.render).toMatchObject({ type: 'package', path: '@carapace-cms/astro/components/Card.astro' });
   });
 
-  test('a component that is a file of the site has to be there', () => {
+  test('a component that is a file of the site has to be there', async () => {
     const integration = carapace({ plugins: [reviews()] });
-    const setup = integration.hooks['astro:config:setup'] as unknown as (options: object) => void;
-    expect(() =>
+    const setup = integration.hooks['astro:config:setup'] as unknown as (options: object) => Promise<void>;
+    await expect(
+     
       setup({ command: 'build', config: { root: new URL(`file://${site({})}/`), security: {} }, injectRoute() {}, updateConfig() {}, addWatchFile() {} }),
-    ).toThrow("The tag 'pullquote' names the component './src/blocks/Pullquote.astro', and there is no file at src/blocks/Pullquote.astro.");
+    ).rejects.toThrow("The tag 'pullquote' names the component './src/blocks/Pullquote.astro', and there is no file at src/blocks/Pullquote.astro.");
   });
 });
 

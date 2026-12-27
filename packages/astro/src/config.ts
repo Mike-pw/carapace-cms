@@ -12,9 +12,11 @@ import carapace, { type CarapaceOptions } from './index.js';
  * export default site();
  * ```
  *
- * What a site sets is in `carapace.settings.json`. The two options that are code
- * or a list of files, `plugins` and `legacy`, go in the call: `site({ plugins: [...] })`.
+ * What a site sets is in `carapace.settings.json`, and its own blocks are in
+ * `src/blocks.mjs`. `legacy`, a list of files outside the rules, goes in the call:
+ * `site({ legacy: [...] })`.
  */
 export default function site(options: CarapaceOptions = {}): AstroUserConfig {
-  return { integrations: [markdoc(), carapace(options)] };
+  // Carapace first: it reads the site's own blocks, and the Markdoc integration needs them when it is set up.
+  return { integrations: [carapace(options), markdoc()] };
 }

@@ -787,7 +787,15 @@ In `packages/astro`, `starter/` and this repository's `.github/`. Each point onl
 
 **The guides' half in the package is built (point 4, 2026-12-27):** `packages/astro/agents/` holds all six guides and the block list, already saying what is true after the move. The starter's copies stay as they are until move 3, so a change to a guide before then goes in both.
 
-**An open question for Mike, before step L2 is deployed.** `interactive.md` has an agent add a widget's tag in `astro.config.mjs`, in `plugins`. Under the levels that file is refused, so nobody could add a widget. Recommended: the package reads the site's own blocks from a file of theirs, `src/blocks.mjs`, which is level 3 and takes one click. Then the config never has a reason to change. It is a new piece of design, so it isn't built until he agrees.
+**The site's own blocks file is built (2026-12-27, Mike agreed).** His words: "our default blocks should get locked in right? But then people can add or extend blocks for custom use cases? duplicate a block etc." So `src/blocks.mjs` is where a site switches on blocks of its own, and the config never has a reason to change.
+
+- It has two exports and no others. `blocks` is an object, tag to block, for a new block or one built on Carapace's (`...registry.card` gives its attributes). `plugins` is a list, for blocks that come from a package.
+- Carapace's 13 blocks can't be replaced or removed. A tag Carapace has is an error that names it. The same rules as any plugin hold, so every block needs an example that passes `check`.
+- `site()` lists `carapace()` before `markdoc()`, because the Markdoc integration reads the block list while it sets up. A hand-written config with `markdoc()` first and a blocks file is an error that says to swap them.
+- `plugins` in `astro.config.mjs` still works. `carapace.settings.json` refuses `plugins` and names this file.
+- The guides say so: `agents/own-blocks.md` is new, and `agents/interactive.md` adds its widget there.
+- **For step L2's table:** `src/blocks.mjs` and the components it names are level 3. The guard's sentence says what to test: "This adds or changes a block. Open a page that uses it in the preview, on a phone and a computer, before you approve." Step L5 point 11 names those pages.
+- **The same rule for the other pieces, not yet built.** Carapace's defaults are locked, and a site adds to them. Behaviours: the built-in ones can't be edited, and a site's own script goes in its block's component, under the same Content Security Policy. Fields and checks come through `plugins`, and a check can be added and never removed. Tokens and styles are the site's to change at level 2.
 
 Done when: the four commands pass, a site made from the new starter builds the same pages and sends the same headers as before (compare them), and each pull request says what a fresh agent no longer has to work out.
 
