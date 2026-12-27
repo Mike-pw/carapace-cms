@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { classify, explain, isContent, verdictFromCount, LISTED_AT_MOST } from '../src/classify.js';
+import { canBeApproved, classify, explain, isContent, verdictFromCount, LISTED_AT_MOST } from '../src/classify.js';
 
 const held = (files: { filename: string; previous?: string }[], count = files.length) => {
   const verdict = classify(files, count, 'free');
-  return verdict.pass ? 'PASSED' : verdict.held;
+  return verdict.pass ? 'PASSED' : [...verdict.held].sort();
 };
 
 describe('what counts as a content file', () => {
@@ -101,11 +101,22 @@ describe('what can be said from the count alone', () => {
 
 describe('the one line on the check', () => {
   it('never names a file', () => {
-    const line = explain(classify([{ filename: 'secret-plans/q3.config.js' }], 1, 'free'));
-    expect(line).toBe("1 changed file is outside the site's content.");
+    const line = explain(classify([{ filename: 'secret-plans/q3.setup.js' }], 1, 'free'));
+    expect(line).toBe('1 changed file is outside the site’s pages and images.');
     expect(line).not.toContain('secret-plans');
   });
   it('counts more than one', () => {
-    expect(explain(classify([{ filename: 'a.js' }, { filename: 'b.js' }], 2, 'free'))).toBe("2 changed files are outside the site's content.");
+    expect(explain(classify([{ filename: 'src/a.js' }, { filename: 'src/b.js' }], 2, 'free'))).toBe('2 changed files are outside the site’s pages and images.');
+  });
+  it('says so when the change would touch the core, and counts only those files', () => {
+    const verdict = classify([{ filename: 'a.js' }, { filename: 'src/b.js' }, { filename: 'content/a.mdoc' }], 3, 'free');
+    expect(verdict).toMatchObject({ pass: false, why: 'not-allowed' });
+    expect(explain(verdict)).toBe('1 changed file would change Carapace’s core, which no change may do.');
+    expect(canBeApproved(verdict)).toBe(false);
+  });
+  it('lets a yes pass the site’s own code and an empty change, and nothing bigger than the list', () => {
+    expect(canBeApproved(classify([{ filename: 'src/b.js' }], 1, 'free'))).toBe(true);
+    expect(canBeApproved(classify([], 0, 'free'))).toBe(true);
+    expect(canBeApproved(classify([{ filename: 'content/a.mdoc' }], 2, 'free'))).toBe(false);
   });
 });

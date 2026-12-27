@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { LOOK_FIRST } from '../src/classify.js';
 import { AGENT_LINE } from '../src/pages.js';
 import { ORIGIN, fixture, send, sign, webhook, world } from './helpers.js';
 
@@ -76,13 +77,16 @@ describe('a pull request that only touches content', () => {
   });
 });
 
-describe('a pull request that touches astro.config.mjs', () => {
+describe('a pull request that touches the layout', () => {
   it('is held, with a link to the yes page', async () => {
-    const w = world({ files: { 2: [{ filename: 'astro.config.mjs' }] } });
+    const w = world({ files: { 2: [{ filename: 'src/layouts/Site.astro' }] } });
     const { res } = await send(w, webhook('pull_request', code));
     expect(res.status).toBe(202);
     expect(w.checks).toHaveLength(1);
-    expect(w.checks[0]).toMatchObject({ name: 'carapace-guard', conclusion: 'action_required', output: { title: 'Held for the owner' } });
+    expect(w.checks[0]).toMatchObject({ name: 'carapace-guard', conclusion: 'action_required', output: { title: 'Needs your OK' } });
+    // What to look at is on GitHub, in the check's own comment. The guard only points at it.
+    expect(w.checks[0].output.summary).toContain(LOOK_FIRST);
+    expect(w.checks[0].output.summary).toContain('**The layout.**');
     // An agent reads the check before it opens any link, so the line for it is there too.
     expect(w.checks[0].output.summary).toContain(AGENT_LINE);
     expect(w.checks[0].details_url).toMatch(new RegExp(`^${ORIGIN}/yes\\?t=[A-Za-z0-9_-]+$`));
@@ -90,10 +94,10 @@ describe('a pull request that touches astro.config.mjs', () => {
   });
 
   it('names no file and no repository on the check or in its link', async () => {
-    const w = world({ files: { 2: [{ filename: 'astro.config.mjs' }] } });
+    const w = world({ files: { 2: [{ filename: 'src/layouts/Site.astro' }] } });
     await send(w, webhook('pull_request', code));
     const check = JSON.stringify(w.checks[0]);
-    expect(check).not.toContain('astro.config.mjs');
+    expect(check).not.toContain('src/layouts/Site.astro');
     // The link's value is encrypted, so the repository's name can't be read out of it.
     const sealed = new URL(w.checks[0].details_url).searchParams.get('t')!;
     expect(Buffer.from(sealed, 'base64url').toString('latin1')).not.toContain('octo-site');
@@ -101,7 +105,7 @@ describe('a pull request that touches astro.config.mjs', () => {
 
   it('is held again when a new commit is pushed', async () => {
     const pushed = fixture('pull_request.synchronize');
-    const w = world({ files: { 2: [{ filename: 'astro.config.mjs' }] } });
+    const w = world({ files: { 2: [{ filename: 'src/layouts/Site.astro' }] } });
     await send(w, webhook('pull_request', pushed));
     expect(w.checks[0]).toMatchObject({ conclusion: 'action_required', head_sha: JSON.parse(pushed).pull_request.head.sha });
   });
@@ -114,14 +118,23 @@ describe('a pull request the guard holds without listing it', () => {
     return JSON.stringify(event);
   };
 
+  it('holds a change of no files and never asks for the list', async () => {
+    const w = world();
+    await send(w, webhook('pull_request', withCount(0)));
+    expect(w.checks[0]).toMatchObject({ conclusion: 'action_required' });
+    expect(w.calls.some((call) => call.url.includes('/files'))).toBe(false);
+  });
+
+  // A file of Carapace's core could be among the ones GitHub leaves out, so no yes can pass it.
   it.each([
-    [0, 'no files'],
     [3001, 'more than GitHub will list'],
     [3100, 'the size measured in step G1'],
-  ])('holds a change of %i files (%s) and never asks for the list', async (count) => {
+  ])('refuses a change of %i files (%s), with no link, and never asks for the list', async (count) => {
     const w = world();
     await send(w, webhook('pull_request', withCount(count)));
-    expect(w.checks[0]).toMatchObject({ conclusion: 'action_required' });
+    expect(w.checks[0]).toMatchObject({ conclusion: 'failure', output: { title: 'Too big to check' } });
+    expect(w.checks[0].details_url).toBeUndefined();
+    expect(w.checks[0].output.summary).not.toContain('/yes');
     expect(w.calls.some((call) => call.url.includes('/files'))).toBe(false);
   });
 
@@ -131,6 +144,63 @@ describe('a pull request the guard holds without listing it', () => {
     await send(w, webhook('pull_request', withCount(250)));
     expect(w.calls.filter((call) => call.url.includes('/files'))).toHaveLength(3);
     expect(w.checks[0]).toMatchObject({ conclusion: 'success' });
+  });
+});
+
+describe('the levels, on recorded pull requests', () => {
+  it.each([
+    ['src/styles/custom.css', 'Styles'],
+    ['package.json', 'What the site installs'],
+    ['content/site.json', 'The site’s name, address and menu'],
+    ['carapace.settings.json', 'The site’s settings'],
+    ['src/blocks.mjs', 'The site’s own blocks'],
+  ])('holds a change to %s with one button, and says what kind of file it is', async (path, name) => {
+    const w = world({ files: { 2: [{ filename: path }, { filename: 'content/a.mdoc' }] } });
+    await send(w, webhook('pull_request', code));
+    expect(w.checks[0]).toMatchObject({ conclusion: 'action_required', output: { title: 'Needs your OK' } });
+    expect(w.checks[0].output.summary).toContain(`**${name}.**`);
+    expect(w.checks[0].details_url).toMatch(new RegExp(`^${ORIGIN}/yes\\?t=`));
+  });
+
+  // The sentences are the table's own and the same for every site. Nothing of the change's is in them.
+  it('names no file of the change, at any level', async () => {
+    const files = ['src/styles/q3-launch.css', 'src/pages/secret-plan.astro', 'public/q3-prices.pdf', 'q3-notes.txt'];
+    const w = world({ files: { 2: files.map((filename) => ({ filename })) } });
+    await send(w, webhook('pull_request', code));
+    expect(w.checks[0]).toMatchObject({ conclusion: 'action_required' });
+    for (const word of ['q3', 'secret', 'launch', 'prices']) expect(JSON.stringify(w.checks[0])).not.toContain(word);
+  });
+
+  it.each([
+    ['.github/workflows/check.yml', 'How changes are checked'],
+    ['.GitHub/workflows/check.yml', 'How changes are checked'],
+    ['astro.config.mjs', 'How the site is built'],
+    ['Package.json/../astro.config.mjs', 'A path that isn’t what it seems'],
+    ['AGENTS.md', 'The instructions agents read'],
+    ['public/_headers', 'How the site is hosted'],
+    ['.env', 'A file of secrets'],
+    ['evil.js', 'A new file at the top of the repository'],
+  ])('refuses a change to %s: a failed check, the reason, a better way, and no link', async (path, name) => {
+    const w = world({ files: { 2: [{ filename: path }, { filename: 'src/layouts/Site.astro' }, { filename: 'content/a.mdoc' }] } });
+    await send(w, webhook('pull_request', code));
+    expect(w.checks).toHaveLength(1);
+    expect(w.checks[0]).toMatchObject({ conclusion: 'failure', output: { title: 'Not allowed' } });
+    const summary: string = w.checks[0].output.summary;
+    expect(summary).toContain(`**${name}.**`);
+    expect(summary).toContain('Instead: ');
+    expect(summary).toContain('There is no button to approve this');
+    expect(summary).toContain('turning off the guard’s rule');
+    // Only the kinds at the top level are named: the layout in the same change isn't what stops it.
+    expect(summary).not.toContain('The layout');
+    expect(w.checks[0].details_url).toBeUndefined();
+    expect(summary).not.toContain('/yes');
+    expect(JSON.stringify(w.checks[0])).not.toContain(path);
+  });
+
+  it('refuses a file renamed out of the core, under its old path', async () => {
+    const w = world({ files: { 2: [{ filename: 'content/old.mdoc', previous_filename: '.github/workflows/check.yml' }] } });
+    await send(w, webhook('pull_request', code));
+    expect(w.checks[0]).toMatchObject({ conclusion: 'failure', output: { title: 'Not allowed' } });
   });
 });
 

@@ -8,7 +8,7 @@
 // from themselves. So the yes is one sign-in and one button, with no captcha,
 // no second sign-in and nothing that needs a person's address (the spec,
 // "Who the guard protects, and from what").
-import { classify, explain, type Verdict } from './classify.js';
+import { canBeApproved, classify, explain, LOOK_FIRST, type Verdict } from './classify.js';
 import type { Deps, Env } from './env.js';
 import { accessOf, listFiles, loginFromCode, postCheck, pullNow, repositoryToken, signInUrl, type Access } from './github.js';
 import { log } from './log.js';
@@ -49,11 +49,32 @@ export async function handleYes(url: URL, env: Env, deps: Deps): Promise<Respons
 
 function heldList(verdict: Verdict): string {
   if (verdict.pass) return '<p>GitHub now lists only content files for this change. Approving lets it through as it is.</p>';
-  if (verdict.why !== 'outside-content') return `<p>${escapeHtml(explain(verdict))}</p>`;
-  const shown = verdict.held.slice(0, SHOWN_AT_MOST);
-  const more = verdict.held.length - shown.length;
-  return `<p>It changes ${verdict.held.length === 1 ? 'this file' : `these ${verdict.held.length} files`} outside the site’s content:</p>
-<ul>${shown.map((path) => `<li><code>${escapeHtml(path)}</code></li>`).join('')}</ul>${more > 0 ? `<p>And ${more} more.</p>` : ''}`;
+  if (!('sorted' in verdict)) return `<p>${escapeHtml(explain(verdict))}</p>`;
+  // Each kind of file, with what it decides and what to look at. The paths are shown here, after the sign-in, and nowhere else.
+  let left = SHOWN_AT_MOST;
+  const groups = verdict.sorted.all.map(({ kind, paths }) => {
+    const shown = paths.slice(0, left);
+    left -= shown.length;
+    const more = paths.length - shown.length;
+    return `<h2>${escapeHtml(kind.name)}</h2>
+<p>${escapeHtml(kind.decides)}${kind.look ? ` <strong>Look at:</strong> ${escapeHtml(kind.look)}` : ''}</p>
+<ul>${shown.map((path) => `<li><code>${escapeHtml(path)}</code></li>`).join('')}${more > 0 ? `<li>And ${more} more.</li>` : ''}</ul>`;
+  });
+  return `<p>It changes ${verdict.held.length === 1 ? 'this file' : `these ${verdict.held.length} files`} outside the site’s pages and images.</p>
+${groups.join('\n')}`;
+}
+
+/** The page for a change no yes can pass. It has no button. */
+function notAllowed(verdict: Verdict): Response {
+  if (!('sorted' in verdict)) return page('This change is too big to check', `<p>${escapeHtml(explain(verdict))}</p>\n${agents}`, 403);
+  return page(
+    'This change is not allowed',
+    `${heldList(verdict)}
+<p>These files are Carapace’s core, so there is no button to approve this. Ask for the change to be made again without them.</p>
+<p class="small">If you mean to leave Carapace’s protection, turn off the guard’s rule on the Rules page of the repository’s settings.</p>
+${agents}`,
+    403,
+  );
 }
 
 /**
@@ -133,12 +154,17 @@ export async function handleReview(url: URL, env: Env, deps: Deps): Promise<Resp
     return page('This change has moved on', '<p>It was changed again or closed after this link was made. Open the link from the newest check on the pull request.</p>', 409);
   }
   const verdict = classify(await listFiles(deps, token, held.r, held.n), now.changedFiles, planFor(held.a));
+  if (!canBeApproved(verdict)) {
+    log('yes.review', held.a, 'refused', deps.now() - startedAt);
+    return notAllowed(verdict);
+  }
 
   log('yes.review', held.a, 'shown', deps.now() - startedAt);
   return page(
     'Approve this change?',
     `<p>Pull request ${escapeHtml(held.n)} in <code>${escapeHtml(held.r)}</code>, commit <code>${escapeHtml(held.s.slice(0, 7))}</code>.</p>
 ${heldList(verdict)}
+<p>${escapeHtml(LOOK_FIRST)}</p>
 <form method="post" action="/approve">
 <input type="hidden" name="grant" value="${escapeHtml(sealed)}">
 <button class="button" type="submit">Approve this change</button>
@@ -183,6 +209,12 @@ export async function handleApprove(request: Request, env: Env, deps: Deps): Pro
   if (now.sha !== held.s || !now.open) {
     log('yes.approve', held.a, 'stale-commit', deps.now() - startedAt);
     return page('This change has moved on', '<p>It was changed again or closed after the page was opened, so this approval no longer fits it. Open the link from the newest check.</p>', 409);
+  }
+  // The button never passes a change to Carapace's core, even with a link made before the levels.
+  const verdict = classify(await listFiles(deps, token, held.r, held.n), now.changedFiles, planFor(held.a));
+  if (!canBeApproved(verdict)) {
+    log('yes.approve', held.a, 'refused', deps.now() - startedAt);
+    return notAllowed(verdict);
   }
   await postCheck(deps, token, held.r, held.s, {
     conclusion: 'success',

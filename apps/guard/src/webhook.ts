@@ -2,7 +2,7 @@
 // GitHub is answered first and the work is done after, because it waits ten
 // seconds and listing a very large change takes longer (step G1).
 import { AGENT_LINE } from './pages.js';
-import { classify, explain, verdictFromCount, type Verdict } from './classify.js';
+import { canBeApproved, classify, explain, summarise, verdictFromCount, LOOK_FIRST, type Verdict } from './classify.js';
 import type { Context, Deps, Env } from './env.js';
 import { listFiles, postCheck, repositoryToken } from './github.js';
 import { log, type Outcome } from './log.js';
@@ -34,7 +34,7 @@ export function readHeld(value: Record<string, unknown> | null): Held | null {
 }
 
 const outcomeOf = (verdict: Verdict): Outcome =>
-  verdict.pass ? 'passed' : verdict.why === 'empty' ? 'held-empty' : verdict.why === 'too-big' ? 'held-too-big' : 'held';
+  verdict.pass ? 'passed' : verdict.why === 'empty' ? 'held-empty' : verdict.why === 'too-big' ? 'refused-too-big' : verdict.why === 'not-allowed' ? 'refused' : 'held';
 
 /** Classifies one pull request's newest commit and posts the check on it. */
 async function review(env: Env, deps: Deps, origin: string, held: Held, changedFiles: number, startedAt: number): Promise<void> {
@@ -45,13 +45,17 @@ async function review(env: Env, deps: Deps, origin: string, held: Held, changedF
     const verdict = verdictFromCount(changedFiles) ?? classify(await listFiles(deps, token, held.r, held.n), changedFiles, plan);
     if (verdict.pass) {
       await postCheck(deps, token, held.r, held.s, { conclusion: 'success', title: 'Content only', summary: explain(verdict) });
+    } else if (!canBeApproved(verdict)) {
+      // No link and no button: nothing the guard serves can pass this commit.
+      const title = verdict.why === 'too-big' ? 'Too big to check' : 'Not allowed';
+      await postCheck(deps, token, held.r, held.s, { conclusion: 'failure', title, summary: summarise(verdict) });
     } else {
       const yesUrl = `${origin}/yes?t=${await seal(env, held)}`;
       await postCheck(deps, token, held.r, held.s, {
         conclusion: 'action_required',
-        title: 'Held for the owner',
+        title: 'Needs your OK',
         // The line for an agent sits on the check too, where an agent reads it before any link is opened.
-        summary: `${explain(verdict)} It waits for the site's owner to approve it.\n\n[Open the page to approve](${yesUrl})\n\n${AGENT_LINE}`,
+        summary: `${summarise(verdict)}\n\nIt waits for the site’s owner to approve it. ${LOOK_FIRST}\n\n[Open the page to approve](${yesUrl})\n\n${AGENT_LINE}`,
         detailsUrl: yesUrl,
       });
     }

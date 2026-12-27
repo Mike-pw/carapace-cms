@@ -1,6 +1,6 @@
 # The Carapace guard
 
-A Cloudflare Worker that reviews pull requests for a GitHub app. A change that only touches pages and images in `content/` passes. Anything else is held until the owner says yes.
+A Cloudflare Worker that reviews pull requests for a GitHub app. A change that only touches pages and images in `content/` passes. The site's own files are held until the owner says yes. A change to Carapace's core is refused.
 
 It is built and tested here. It is not deployed by this repository, and no agent holds its keys. Turning it on is step G3 in `HANDOFF.md`.
 
@@ -11,18 +11,21 @@ It is built and tested here. It is not deployed by this repository, and no agent
 | `POST /webhook` | Checks GitHub's signature first, 401 if wrong. Answers 202 and then reviews a pull request that was opened, pushed to or reopened. 204 for every other event. |
 | `GET /yes?t=…` | The link on a held check. Goes straight to the GitHub sign-in. Shows nothing about the change, and opening it approves nothing. |
 | `GET /callback` | Back from the sign-in. Asks GitHub, as the app, what access that person has. With write or admin it sends the browser on to `/review`, because GitHub's code works once and a reload here would fail. Also serves the visit that comes straight from Install. |
-| `GET /review?g=…` | The page with the button. Lists the held paths. `g` is sealed after the sign-in and runs out after ten minutes, and until then a reload opens the page again. Opening it approves nothing. |
-| `POST /approve` | The button. Posts `success` for that one commit. Its page then goes back to the pull request by itself. Refused from another site, after ten minutes, or once a newer commit is pushed. |
+| `GET /review?g=…` | The page with the button. Lists the held paths under the kind of file each is, with what that kind decides and what to look at. A change to Carapace's core gets the same list and no button. `g` is sealed after the sign-in and runs out after ten minutes, and until then a reload opens the page again. Opening it approves nothing. |
+| `POST /approve` | The button. Lists the files again, and posts `success` for that one commit unless the change is one no yes can pass. Its page then goes back to the pull request by itself. Refused from another site, after ten minutes, or once a newer commit is pushed. |
 | `GET /`, `GET /style.css` | A front page and the stylesheet. |
 
 ## The rules
 
 In `src/classify.ts`, each with a test.
 
-- Passes: a `.mdoc` page, or a `.png`, `.jpg`, `.jpeg`, `.webp`, `.gif` or `.avif` image, inside `content/`.
-- Held: anything else, anywhere. That includes `.svg`, dot-files and `content/site.json`.
+- A change takes the highest level among its files. The table from path to level is `packages/astro/src/levels.ts`, which the package's own `check` reads too. The guard imports the file itself, and it imports nothing.
+- Level 1 passes ("Content only"): a `.mdoc` page, or a `.png`, `.jpg`, `.jpeg`, `.webp`, `.gif` or `.avif` image, inside `content/`.
+- Levels 2 and 3 are held ("Needs your OK"), with a link to the page with the button: styles, data, the layout, the site's own blocks, the settings file, `package.json`.
+- Level 4 is refused ("Not allowed"): the check fails, and it has no link. That is `.github/`, the build's config, the host's files, `scripts/`, the instructions agents read, and code or a hidden file at the top of the repository.
+- The check's text names the kinds of file and what each decides, from the table. It never names a file of the change.
 - A rename counts under both paths.
-- A change of 0 files, or of more than 3,000, is held without listing it.
+- A change of 0 files is held without listing it. A change of more than 3,000 is refused without listing it ("Too big to check"), because a file of the core could be among the ones GitHub leaves out.
 
 ## What it keeps
 
