@@ -395,7 +395,7 @@ describe('one problem for one mistake', () => {
   test('an address that is not safe', () => {
     const [problem, ...rest] = problemsIn(page('{% card href="javascript:alert(1)" %}\nText.\n{% /card %}\n'));
     expect(problem?.message).toContain("Got 'javascript:alert(1)' instead.");
-    expect(problem?.fix).toBe('Use a site path (/about/), a relative path (./photo.jpg) or an http(s) address.');
+    expect(problem?.fix).toBe('Use a site path (/about/), an http(s) address, a phone number (tel:+15550100) or an email address (mailto:hello@example.com).');
     expect(rest).toEqual([]);
   });
 

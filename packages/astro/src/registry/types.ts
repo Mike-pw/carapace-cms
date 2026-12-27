@@ -1,5 +1,8 @@
-/** The value types an attribute can hold. `url` is a string checked as a link: a site path, a relative path or http(s). */
-export type AttributeType = 'string' | 'number' | 'boolean' | 'url';
+/**
+ * The value types an attribute can hold. `url` is a string checked as an address: a site path, a
+ * relative path or http(s). `link` is for an attribute a visitor follows: it also takes `tel:` and `mailto:`.
+ */
+export type AttributeType = 'string' | 'number' | 'boolean' | 'url' | 'link';
 
 export type AttributeValue = string | number | boolean;
 

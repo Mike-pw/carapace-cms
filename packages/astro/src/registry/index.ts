@@ -111,7 +111,7 @@ We are open Monday to Friday, 9 to 5.
     useWhen: 'One idea should stand apart from the text around it. Put several in a grid.',
     attributes: {
       href: {
-        type: 'url',
+        type: 'link',
         description: 'Where the card goes when clicked.',
         required: false,
       },
@@ -207,7 +207,7 @@ We are closed on public holidays.
     useWhen: 'The page has one thing it wants people to do, such as Get started or Book a table. One or two on a page. Any other link is a Markdown link.',
     attributes: {
       href: {
-        type: 'url',
+        type: 'link',
         description: 'Where the button goes.',
         required: true,
       },

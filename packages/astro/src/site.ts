@@ -1,10 +1,39 @@
 import { contentFolder } from './folders.js';
+import { isSafeLink, linkRule } from './url.js';
 
 /** The file the default layout reads the site's name and menu from. */
 export const siteFile = `${contentFolder}/site.json`;
 
 /** The address of a small link the default layout's footer ends with, unless the site turns it off. */
 export const creditLink = 'https://carapace-cms.com';
+
+export const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] as const;
+export type Day = (typeof days)[number];
+
+/** When the business is open: the same hours on each of these days. A day in no entry is closed. */
+export interface Hours {
+  days: readonly Day[];
+  /** 24-hour time, such as `09:00`. */
+  opens: string;
+  closes: string;
+}
+
+/**
+ * A business's details, typed once. The footer draws them, and the build
+ * writes them for search engines from the same fields, so the two can't
+ * disagree. Every one is optional.
+ */
+export interface Business {
+  /** What kind of business it is, as schema.org names it: `Restaurant`, `Dentist`, `BikeStore`. */
+  type?: string;
+  /** As a person would write it: `+1 555 0100`. */
+  phone?: string;
+  email?: string;
+  address?: { street?: string; city?: string; region?: string; postcode?: string; country?: string };
+  hours?: readonly Hours[];
+  /** The business's pages on other sites, each an https address. */
+  profiles?: readonly string[];
+}
 
 export interface SiteDetails {
   /** The site's name: in the header, the footer and after each page's title. */
@@ -15,6 +44,9 @@ export interface SiteDetails {
   footer: string;
   /** Whether the footer ends with "Built with Carapace". On unless the file says `"credit": false`. */
   credit: boolean;
+  /** The one thing the site most wants a visitor to do, as a button in the header: Book, Call, Get a quote. */
+  action?: { label: string; href: string };
+  business?: Business;
 }
 
 const wrong = (what: string): Error => new Error(`${siteFile}: ${what}`);
@@ -28,7 +60,7 @@ const wrong = (what: string): Error => new Error(`${siteFile}: ${what}`);
 export function siteDetails(raw: unknown): SiteDetails {
   if (raw === undefined || raw === null) return { name: '', nav: [], footer: '', credit: true };
   if (typeof raw !== 'object' || Array.isArray(raw)) throw wrong('the file must hold one object, such as { "name": "My site", "nav": [] }.');
-  const { name = '', nav = [], footer = '', credit = true } = raw as Record<string, unknown>;
+  const { name = '', nav = [], footer = '', credit = true, action, business } = raw as Record<string, unknown>;
   if (typeof name !== 'string') throw wrong('"name" must be text, such as "name": "My site".');
   if (typeof footer !== 'string') throw wrong('"footer" must be one line of text.');
   if (typeof credit !== 'boolean') throw wrong('"credit" must be true or false.');
@@ -40,7 +72,102 @@ export function siteDetails(raw: unknown): SiteDetails {
     }
     return { label, href };
   });
-  return { name, nav: links, footer, credit };
+  return { name, nav: links, footer, credit, ...(action === undefined ? {} : { action: actionOf(action) }), ...(business === undefined ? {} : { business: businessOf(business) }) };
+}
+
+const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
+const isText = (value: unknown): value is string => typeof value === 'string' && value.trim() !== '';
+
+function actionOf(raw: unknown): { label: string; href: string } {
+  const sample = 'such as "action": { "label": "Book a table", "href": "/book/" }.';
+  if (!isObject(raw) || !isText(raw.label) || !isText(raw.href)) throw wrong(`"action" needs a "label" and an "href", ${sample}`);
+  if (!isSafeLink(raw.href)) throw wrong(`the "href" of "action" must be ${linkRule}. Got "${raw.href}" instead.`);
+  return { label: raw.label, href: raw.href };
+}
+
+const phoneForm = /^\+?[0-9][0-9 ().-]*$/;
+const emailForm = /^[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$/;
+const time = /^([01][0-9]|2[0-3]):[0-5][0-9]$/;
+const addressParts = ['street', 'city', 'region', 'postcode', 'country'] as const;
+
+function businessOf(raw: unknown): Business {
+  const where = '"business"';
+  if (!isObject(raw)) throw wrong(`${where} must hold the business's details, such as "business": { "phone": "+1 555 0100" }.`);
+  const known = ['type', 'phone', 'email', 'address', 'hours', 'profiles'];
+  const extra = Object.keys(raw).find((each) => !known.includes(each));
+  if (extra !== undefined) throw wrong(`${where} has "${extra}", which isn't one of its details. They are: ${known.join(', ')}.`);
+  const { type, phone, email, address, hours, profiles } = raw;
+  const out: { -readonly [K in keyof Business]: Business[K] } = {};
+
+  if (type !== undefined) {
+    if (!isText(type) || !/^[A-Z][A-Za-z]+$/.test(type)) throw wrong(`"type" in ${where} is the kind of business as schema.org names it, in one word, such as "Restaurant", "Dentist" or "BikeStore".`);
+    out.type = type;
+  }
+  if (phone !== undefined) {
+    if (!isText(phone) || !phoneForm.test(phone)) throw wrong(`"phone" in ${where} must be a phone number, such as "+1 555 0100".`);
+    out.phone = phone;
+  }
+  if (email !== undefined) {
+    if (!isText(email) || !emailForm.test(email)) throw wrong(`"email" in ${where} must be an email address, such as "hello@example.com".`);
+    out.email = email;
+  }
+  if (address !== undefined) {
+    const sample = 'such as "address": { "street": "12 Harbour Road", "city": "Halifax", "region": "NS", "postcode": "B3H 1A1", "country": "CA" }.';
+    if (!isObject(address) || Object.keys(address).length === 0) throw wrong(`"address" in ${where} must hold its parts, ${sample}`);
+    for (const [part, value] of Object.entries(address)) {
+      if (!(addressParts as readonly string[]).includes(part)) throw wrong(`"address" in ${where} has "${part}". Its parts are: ${addressParts.join(', ')}.`);
+      if (!isText(value)) throw wrong(`"${part}" in the address must be text.`);
+    }
+    out.address = address as NonNullable<Business['address']>;
+  }
+  if (hours !== undefined) {
+    const sample = 'such as "hours": [{ "days": ["Mon", "Tue", "Wed", "Thu", "Fri"], "opens": "09:00", "closes": "17:00" }].';
+    if (!Array.isArray(hours)) throw wrong(`"hours" in ${where} must be a list, ${sample}`);
+    out.hours = hours.map((item: unknown, index): Hours => {
+      const entry = isObject(item) ? item : {};
+      const list = entry.days;
+      if (!Array.isArray(list) || list.length === 0 || !list.every((day) => (days as readonly unknown[]).includes(day))) {
+        throw wrong(`item ${index + 1} of "hours" needs "days" as a list of ${days.join(', ')}, ${sample}`);
+      }
+      if (typeof entry.opens !== 'string' || typeof entry.closes !== 'string' || !time.test(entry.opens) || !time.test(entry.closes)) {
+        throw wrong(`item ${index + 1} of "hours" needs "opens" and "closes" as 24-hour times, such as "09:00" and "17:30".`);
+      }
+      return { days: list as Day[], opens: entry.opens, closes: entry.closes };
+    });
+  }
+  if (profiles !== undefined) {
+    if (!Array.isArray(profiles) || !profiles.every((each) => typeof each === 'string' && /^https:\/\/[^/\s]+\.[^/\s]+(\/\S*)?$/.test(each))) {
+      throw wrong(`"profiles" in ${where} must be a list of https addresses, such as "profiles": ["https://www.instagram.com/example"].`);
+    }
+    out.profiles = profiles as string[];
+  }
+  return out;
+}
+
+/** A phone number as a link dials it: the plus and the digits. */
+export const dial = (phone: string): string => `tel:${phone.replace(/[^+0-9]/g, '')}`;
+
+/** The days as a person says them: a run of three or more is "Mon to Fri", anything else is a list. */
+export function daysSaid(list: readonly Day[]): string {
+  const order = [...new Set(list)].sort((a, b) => days.indexOf(a) - days.indexOf(b));
+  const runs: Day[][] = [];
+  for (const day of order) {
+    const last = runs.at(-1);
+    if (last && days.indexOf(day) === days.indexOf(last.at(-1) as Day) + 1) last.push(day);
+    else runs.push([day]);
+  }
+  return runs.map((run) => (run.length >= 3 ? `${run[0]} to ${run.at(-1)}` : run.join(', '))).join(', ');
+}
+
+/** The name a profile link gets: the site it is on. `https://www.instagram.com/x` is "Instagram". */
+export function profileName(address: string): string {
+  const host = new URL(address).hostname.replace(/^www\./, '');
+  const known: Record<string, string> = {
+    'instagram.com': 'Instagram', 'facebook.com': 'Facebook', 'x.com': 'X', 'twitter.com': 'X', 'linkedin.com': 'LinkedIn',
+    'youtube.com': 'YouTube', 'tiktok.com': 'TikTok', 'github.com': 'GitHub', 'threads.net': 'Threads', 'bsky.app': 'Bluesky',
+    'pinterest.com': 'Pinterest', 'yelp.com': 'Yelp', 'tripadvisor.com': 'Tripadvisor',
+  };
+  return known[host] ?? host;
 }
 
 /** A path without its last slash, so `/about` and `/about/` are the same page. */

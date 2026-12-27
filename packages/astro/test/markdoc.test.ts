@@ -5,7 +5,7 @@ import { describe, expect, test } from 'vitest';
 import carapaceMarkdoc, { componentFile } from '../src/markdoc/index.js';
 import { inlineTags, markdocOwnTags, tagSchemas } from '../src/markdoc/schema.js';
 import { registry } from '../src/registry/index.js';
-import { isSafeUrl } from '../src/url.js';
+import { isSafeLink, isSafeUrl, linkRule, urlRule } from '../src/url.js';
 
 const tags = tagSchemas(registry);
 // Markdoc only renders a tag that has `render`. Astro puts the component there.
@@ -162,10 +162,31 @@ describe('the url type', () => {
   test.each(safe)('allows %j', (value) => expect(isSafeUrl(value)).toBe(true));
   test.each(unsafe)('refuses %j', (value) => expect(isSafeUrl(value)).toBe(false));
 
+  // A link also takes a phone number and an email address, whole and nothing after them.
+  test.each(['tel:+15550100', 'tel:555-0100', 'tel:+44(0)20.7946.0000', 'mailto:hello@example.com', 'mailto:first.last+shop@mail.example.co.uk', ...safe])(
+    'a link allows %j',
+    (value) => expect(isSafeLink(value)).toBe(true),
+  );
+  test.each([
+    'tel:', 'tel:+', 'tel:call-me', 'tel:+1555 0100', 'tel:+15550100;javascript:alert(1)', 'TEL:+15550100',
+    'mailto:', 'mailto:hello', 'mailto:hello@example', 'mailto:hello@example.com?body=Send%20money', 'mailto:a@b.com,c@d.com', 'mailto:hello@example.com\n',
+    'sms:+15550100', 'javascript:tel:+15550100', ' tel:+15550100',
+    ...unsafe.filter((value) => value !== 'mailto:someone@example.com'),
+  ])('a link refuses %j', (value) => expect(isSafeLink(value)).toBe(false));
+
+  test('a source is never a phone number or an email address: only an attribute a visitor follows takes them', () => {
+    expect(isSafeUrl('tel:+15550100')).toBe(false);
+    expect(isSafeUrl('mailto:hello@example.com')).toBe(false);
+    expect(registry.media?.attributes.src?.type).toBe('url');
+    expect(problems('{% media src="tel:+15550100" alt="x" /%}\n').join('\n')).toContain(`Attribute 'src' must be ${urlRule}. Got 'tel:+15550100' instead.`);
+    expect(problems('{% button href="tel:+15550100" label="Call us" /%}\n')).toEqual([]);
+    expect(problems('{% card href="mailto:hello@example.com" %}\nWrite to us.\n{% /card %}\n')).toEqual([]);
+  });
+
   test('every url attribute refuses javascript: and data: when the page is checked', () => {
     const urls = Object.entries(registry).flatMap(([name, entry]) =>
       Object.entries(entry.attributes)
-        .filter(([, attribute]) => attribute.type === 'url')
+        .filter(([, attribute]) => attribute.type === 'url' || attribute.type === 'link')
         .map(([attribute]) => [name, attribute] as const),
     );
     expect(urls).toEqual([
@@ -177,9 +198,9 @@ describe('the url type', () => {
     for (const [name, attribute] of urls) {
       for (const value of ['javascript:alert(1)', 'data:text/html,hello']) {
         // toContain: a block with another required attribute also says that one is missing.
+        const rule = attribute === 'href' ? linkRule : urlRule;
         expect(problems(`{% ${name} ${attribute}="${value}" /%}\n`), `${name} ${attribute}`).toContain(
-          `attribute-value-invalid: Attribute '${attribute}' must be a site path (/about/), ` +
-            `a relative path (./photo.jpg) or an http(s) address. Got '${value}' instead.`,
+          `attribute-value-invalid: Attribute '${attribute}' must be ${rule}. Got '${value}' instead.`,
         );
       }
     }

@@ -1,5 +1,7 @@
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import { describe, expect, test } from 'vitest';
-import { isCurrent, siteDetails } from '../src/site.js';
+import { daysSaid, dial, isCurrent, profileName, siteDetails } from '../src/site.js';
 
 describe('what the default layout reads from content/site.json', () => {
   test('a site with no file gets no name, no menu, no footer line and the link to Carapace', () => {
@@ -21,6 +23,88 @@ describe('what the default layout reads from content/site.json', () => {
     [{ credit: 'no' }, '"credit" must be true or false'],
   ])('a value of the wrong kind is an error that names the file and the field: %j', (raw, message) => {
     expect(() => siteDetails(raw)).toThrow(`content/site.json: ${message}`);
+  });
+});
+
+describe('the one action in the header', () => {
+  test('a label and a link, which can be a page, a phone number or an email address', () => {
+    for (const href of ['/book/', 'tel:+15550100', 'mailto:hello@example.com', 'https://booking.example.com/us']) {
+      expect(siteDetails({ action: { label: 'Book', href } }).action).toEqual({ label: 'Book', href });
+    }
+    expect(siteDetails({ name: 'x' })).not.toHaveProperty('action');
+  });
+
+  test.each([
+    ['Book', '"action" needs a "label" and an "href"'],
+    [{ label: 'Book' }, '"action" needs a "label" and an "href"'],
+    [{ label: '', href: '/book/' }, '"action" needs a "label" and an "href"'],
+    [{ label: 'Book', href: 'javascript:alert(1)' }, 'the "href" of "action" must be a site path (/about/), an http(s) address, a phone number (tel:+15550100) or an email address (mailto:hello@example.com). Got "javascript:alert(1)" instead.'],
+  ])('%j is refused', (action, message) => {
+    expect(() => siteDetails({ action })).toThrow(`content/site.json: ${message}`);
+  });
+});
+
+describe('the business’s details', () => {
+  const whole = {
+    type: 'Restaurant',
+    phone: '+1 (555) 010-0100',
+    email: 'hello@example.com',
+    address: { street: '12 Harbour Road', city: 'Halifax', region: 'NS', postcode: 'B3H 1A1', country: 'CA' },
+    hours: [{ days: ['Mon', 'Tue'], opens: '09:00', closes: '17:30' }],
+    profiles: ['https://www.instagram.com/example'],
+  };
+
+  test('every one is optional, and what is given is read as it is', () => {
+    expect(siteDetails({ business: whole }).business).toEqual(whole);
+    expect(siteDetails({ business: {} }).business).toEqual({});
+    expect(siteDetails({ business: { phone: '555 0100' } }).business).toEqual({ phone: '555 0100' });
+  });
+
+  test.each([
+    ['Riverside Bikes', '"business" must hold the business\'s details'],
+    [{ fax: '1' }, '"business" has "fax", which isn\'t one of its details. They are: type, phone, email, address, hours, profiles.'],
+    [{ type: 'bike shop' }, '"type" in "business" is the kind of business as schema.org names it'],
+    [{ phone: 'call us' }, '"phone" in "business" must be a phone number, such as "+1 555 0100".'],
+    [{ phone: 5550100 }, '"phone" in "business" must be a phone number'],
+    [{ email: 'hello at example.com' }, '"email" in "business" must be an email address'],
+    [{ address: '12 Harbour Road' }, '"address" in "business" must hold its parts'],
+    [{ address: { zip: '90210' } }, '"address" in "business" has "zip". Its parts are: street, city, region, postcode, country.'],
+    [{ address: { city: 3 } }, '"city" in the address must be text.'],
+    [{ hours: 'Mon to Fri 9 to 5' }, '"hours" in "business" must be a list'],
+    [{ hours: [{ days: ['Monday'], opens: '09:00', closes: '17:00' }] }, 'item 1 of "hours" needs "days" as a list of Mon, Tue, Wed, Thu, Fri, Sat, Sun'],
+    [{ hours: [{ days: ['Mon'], opens: '9am', closes: '5pm' }] }, 'item 1 of "hours" needs "opens" and "closes" as 24-hour times'],
+    [{ hours: [{ days: ['Mon'], opens: '09:00', closes: '24:00' }] }, 'item 1 of "hours" needs "opens" and "closes" as 24-hour times'],
+    [{ profiles: ['instagram.com/example'] }, '"profiles" in "business" must be a list of https addresses'],
+    [{ profiles: ['javascript:alert(1)'] }, '"profiles" in "business" must be a list of https addresses'],
+  ])('%j is refused, in plain words', (business, message) => {
+    expect(() => siteDetails({ business })).toThrow(`content/site.json: ${message}`);
+  });
+
+  test('the example the build-site guide shows is one the layout reads', () => {
+    const guide = readFileSync(path.join(import.meta.dirname, '../agents/build-site.md'), 'utf8');
+    const shown = /```json\n([\s\S]*?"business"[\s\S]*?)```/.exec(guide)?.[1] ?? '';
+    const read = siteDetails(JSON.parse(shown));
+    expect(read.action).toEqual({ label: 'Call us', href: 'tel:+15550100' });
+    expect(read.business?.hours?.[0]?.days).toHaveLength(5);
+  });
+
+  test('a phone number is dialled by its plus and digits', () => {
+    expect(dial('+1 (555) 010-0100')).toBe('tel:+15550100100');
+    expect(dial('555.0100')).toBe('tel:5550100');
+  });
+
+  test('days are said the way a person says them', () => {
+    expect(daysSaid(['Mon', 'Tue', 'Wed', 'Thu', 'Fri'])).toBe('Mon to Fri');
+    expect(daysSaid(['Sat'])).toBe('Sat');
+    expect(daysSaid(['Sat', 'Sun'])).toBe('Sat, Sun');
+    expect(daysSaid(['Fri', 'Mon', 'Wed'])).toBe('Mon, Wed, Fri');
+    expect(daysSaid(['Sun', 'Mon', 'Tue', 'Wed', 'Fri'])).toBe('Mon to Wed, Fri, Sun');
+  });
+
+  test('a profile link is named by the site it is on', () => {
+    expect(profileName('https://www.instagram.com/example')).toBe('Instagram');
+    expect(profileName('https://x.com/example')).toBe('X');
+    expect(profileName('https://example.social/@us')).toBe('example.social');
   });
 });
 

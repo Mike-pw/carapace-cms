@@ -72,6 +72,35 @@ describe('structured data', () => {
     expect(graph[0]).not.toHaveProperty('name');
   });
 
+  test('the business is written from the fields the footer draws, in schema.org’s own names', () => {
+    const business = {
+      type: 'BikeStore',
+      phone: '+1 555 0100',
+      email: 'hello@example.com',
+      address: { street: '4 Mill Lane', city: 'Riverside', region: 'NS', postcode: 'R1 2AB', country: 'CA' },
+      hours: [{ days: ['Tue', 'Sat'] as const, opens: '09:00', closes: '17:00' }],
+      profiles: ['https://www.instagram.com/example'],
+    };
+    const graph = structuredData({ ...facts, url: facts.site, crumbs: crumbs('index', pages, 'Home'), business })['@graph'] as Record<string, unknown>[];
+    expect(graph[2]).toEqual({
+      '@type': 'BikeStore',
+      '@id': 'https://example.com/#business',
+      url: 'https://example.com/',
+      name: 'Riverside Bikes',
+      telephone: '+1 555 0100',
+      email: 'hello@example.com',
+      address: { '@type': 'PostalAddress', streetAddress: '4 Mill Lane', addressLocality: 'Riverside', addressRegion: 'NS', postalCode: 'R1 2AB', addressCountry: 'CA' },
+      openingHoursSpecification: [{ '@type': 'OpeningHoursSpecification', dayOfWeek: ['Tuesday', 'Saturday'], opens: '09:00', closes: '17:00' }],
+      sameAs: ['https://www.instagram.com/example'],
+    });
+  });
+
+  test('a business with no kind named is a LocalBusiness, and only what was given is written', () => {
+    const graph = structuredData({ ...facts, business: { phone: '555 0100' } })['@graph'] as Record<string, unknown>[];
+    expect(graph[2]).toEqual({ '@type': 'LocalBusiness', '@id': 'https://example.com/#business', url: 'https://example.com/', name: 'Riverside Bikes', telephone: '555 0100' });
+    expect(structuredData(facts)['@graph']).toHaveLength(3);
+  });
+
   test('a base path is in every step', () => {
     const graph = structuredData({ ...facts, site: 'https://example.com/shop/' })['@graph'] as { itemListElement?: { item: string }[] }[];
     expect(graph[2]?.itemListElement?.map(({ item }) => item)).toEqual([

@@ -37,7 +37,25 @@ Do not ask about tone when their words already show it. Do not ask about anythin
 
 ## 4. Build
 
-1. Set `name`, `nav` and, if they want one, `footer` in `content/site.json`.
+1. Set `name`, `nav` and, if they want one, `footer` in `content/site.json`. For a business, add the two below, with only the details the person gave you. Never invent a phone number, an address or opening hours.
+
+   ```json
+   {
+     "name": "Harbour Kitchen",
+     "nav": [{ "label": "Home", "href": "/" }],
+     "action": { "label": "Call us", "href": "tel:+15550100" },
+     "business": {
+       "type": "Restaurant",
+       "phone": "+1 555 0100",
+       "email": "hello@example.com",
+       "address": { "street": "12 Harbour Road", "city": "Halifax", "region": "NS", "postcode": "B3H 1A1", "country": "CA" },
+       "hours": [{ "days": ["Mon", "Tue", "Wed", "Thu", "Fri"], "opens": "09:00", "closes": "17:00" }],
+       "profiles": ["https://www.instagram.com/example"]
+     }
+   }
+   ```
+
+   `action` is the one thing the site most wants a visitor to do, as a button in the header. Its `href` is a page (`/book/`), a phone number (`tel:`) or an email address (`mailto:`). Every part of `business` is optional. The footer draws them on every page, with a phone link that dials, and the build tells search engines the same details. `type` is the kind of business in schema.org's word (`Restaurant`, `Dentist`, `BikeStore`). Leave it out if you aren't sure. A day in no `hours` entry is closed. A button or a card in a page takes `tel:` and `mailto:` too.
 2. Read `blocks.md`, beside this file. Then rewrite `content/index.mdoc` as the real home page.
 3. Add one `.mdoc` file per extra page in `content/`, each with `title` and `description`.
 4. For colours and fonts, change the values in `src/styles/custom.css`, in its light block and its dark block, keeping 4.5:1 contrast for body text. Any other styling goes in that file too.

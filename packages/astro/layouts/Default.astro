@@ -7,12 +7,17 @@
 // can wrap this one and fill its named slots: `head`, `brand`, `header-end`, `main` and `footer`.
 import { getCollection } from 'astro:content';
 import site from 'virtual:carapace/site';
-import { creditLink, isCurrent, siteDetails } from '../dist/site.js';
+import { creditLink, daysSaid, dial, isCurrent, profileName, siteDetails } from '../dist/site.js';
 import { crumbs, dataBlock, structuredData } from '../dist/structured.js';
 
 const { page } = Astro.props;
 const { title, description, seoTitle, noindex } = page.data;
-const { name, nav, footer, credit } = siteDetails(site);
+const { name, nav, footer, credit, action, business } = siteDetails(site);
+// The address as lines: the street, then the town with its region and postcode, then the country.
+const address = business?.address;
+const addressLines = address
+  ? [address.street, [address.city, address.region, address.postcode].filter(Boolean).join(' '), address.country].filter(Boolean)
+  : [];
 const path = Astro.url.pathname;
 const home = page.id === 'index';
 // A class for the part of the site the page is in: page-home, page-about, page-docs.
@@ -35,6 +40,8 @@ const data =
         description,
         url: canonical,
         crumbs: crumbs(page.id, all.map((entry) => ({ id: entry.id, title: entry.data.title })), name || 'Home'),
+        // The business is described once, on the home page.
+        ...(home && business ? { business } : {}),
       })
     : undefined;
 ---
@@ -61,7 +68,7 @@ const data =
   </head>
   <body class={`page-${section}`}>
     <a class="skip" href="#content">Skip to content</a>
-    {(name || nav.length > 0 || Astro.slots.has('brand') || Astro.slots.has('header-end')) && (
+    {(name || nav.length > 0 || action || Astro.slots.has('brand') || Astro.slots.has('header-end')) && (
       <header class="site-header">
         <div class="wrap header-inner">
           {(name || Astro.slots.has('brand')) && (
@@ -76,13 +83,13 @@ const data =
               </ul>
             </nav>
           )}
-          <slot name="header-end" />
+          <slot name="header-end">{action && <a class="button button-small header-action" href={action.href}>{action.label}</a>}</slot>
         </div>
       </header>
     )}
     <slot name="main"><main id="content" class="wrap prose"><slot /></main></slot>
     <slot name="footer">
-      {(name || footer || nav.length > 0 || credit) && (
+      {(name || footer || nav.length > 0 || credit || business) && (
         <footer class="site-footer">
           <div class="wrap footer-inner">
             <div>
@@ -90,6 +97,28 @@ const data =
               {footer && <p class="footer-tag">{footer}</p>}
               {credit && <p class="footer-small">Built with <a href={creditLink}>Carapace</a></p>}
             </div>
+            {business && (addressLines.length > 0 || business.phone || business.email || business.hours?.length || business.profiles?.length) && (
+              <div class="footer-business">
+                {addressLines.length > 0 && <address>{addressLines.map((line, index) => <>{index > 0 && <br />}{line}</>)}</address>}
+                {(business.phone || business.email) && (
+                  <p>
+                    {business.phone && <a href={dial(business.phone)}>{business.phone}</a>}
+                    {business.phone && business.email && <br />}
+                    {business.email && <a href={`mailto:${business.email}`}>{business.email}</a>}
+                  </p>
+                )}
+                {business.hours && business.hours.length > 0 && (
+                  <ul class="footer-hours">
+                    {business.hours.map((entry) => <li>{daysSaid(entry.days)}, {entry.opens} to {entry.closes}</li>)}
+                  </ul>
+                )}
+                {business.profiles && business.profiles.length > 0 && (
+                  <ul class="footer-profiles">
+                    {business.profiles.map((profile) => <li><a href={profile}>{profileName(profile)}</a></li>)}
+                  </ul>
+                )}
+              </div>
+            )}
             {nav.length > 0 && (
               <nav aria-label="Footer">
                 <ul class="footer-links">
