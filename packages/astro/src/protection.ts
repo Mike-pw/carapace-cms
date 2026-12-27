@@ -12,8 +12,11 @@ export interface Unprotected {
   branch: string;
 }
 
-type Env = Readonly<Record<string, string | undefined>>;
+export type Env = Readonly<Record<string, string | undefined>>;
 type Ask = (url: string, init: { headers: Record<string, string>; signal: AbortSignal }) => Promise<{ ok: boolean; json(): Promise<unknown> }>;
+
+/** Set by `carapace ci` for the `check` it starts, which has no token: what GitHub answered, as JSON. */
+export const answerFromCi = 'CARAPACE_UNPROTECTED';
 
 /** The rule types that keep a push from landing on the branch by itself. */
 const holding = new Set(['pull_request', 'required_status_checks']);
@@ -39,6 +42,14 @@ function defaultBranch(env: Env): string | undefined {
  */
 export async function unprotectedMain(env: Env = process.env, ask: Ask = fetch): Promise<Unprotected | undefined> {
   if (env.GITHUB_ACTIONS !== 'true') return undefined;
+  const told = env[answerFromCi];
+  if (told !== undefined) {
+    try {
+      return (JSON.parse(told) as Unprotected | null) ?? undefined;
+    } catch {
+      return undefined;
+    }
+  }
   const repo = env.GITHUB_REPOSITORY ?? '';
   const branch = defaultBranch(env) ?? '';
   if (!repoName.test(repo) || !branchName.test(branch)) return undefined;

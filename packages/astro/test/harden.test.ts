@@ -128,9 +128,25 @@ describe('carapace harden', () => {
     expect(calls.some((call) => /POST|PUT/.test(call))).toBe(false);
   });
 
-  test('the package’s check workflow is the starter’s, byte for byte', () => {
-    const starters = path.resolve(import.meta.dirname, '../../../starter', checkWorkflow);
-    expect(readFileSync(checkWorkflowSource, 'utf8')).toBe(readFileSync(starters, 'utf8'));
+  test('the starter has the package’s check workflow, once it is on a package that has carapace ci', () => {
+    const starter = path.resolve(import.meta.dirname, '../../../starter');
+    const { dependencies } = JSON.parse(readFileSync(path.join(starter, 'package.json'), 'utf8')) as { dependencies: Record<string, string> };
+    const theirs = readFileSync(path.join(starter, checkWorkflow), 'utf8');
+    // `carapace ci` is new in 0.2.0-beta.1. The Deploy button copies the starter as it is on main,
+    // so until it asks for that release it keeps the workflow that works on 0.1.
+    if (/^\D*0\.1\./.test(dependencies['@carapace-cms/astro'] ?? '')) expect(theirs).toContain('npx carapace check --changed');
+    else expect(theirs).toBe(readFileSync(checkWorkflowSource, 'utf8'));
+  });
+
+  test('the workflow holds one command of Carapace’s, run from the main branch’s copy', () => {
+    const text = readFileSync(checkWorkflowSource, 'utf8');
+    expect(text.match(/carapace\.js|npx /g)).toEqual(['carapace.js']);
+    expect(text).toContain('run: node main/node_modules/@carapace-cms/astro/bin/carapace.js ci --change change\n');
+    // The default branch, and not the pull request's base: a change aimed at another branch would be judged by that one.
+    expect(text).toContain('ref: ${{ github.event.repository.default_branch }}');
+    // Neither checkout leaves the token on the disk, where the change's code could read it.
+    expect(text.match(/persist-credentials: false/g)).toHaveLength(2);
+    expect(text.match(/npm ci .*--ignore-scripts/g)).toHaveLength(1);
   });
 
   test('with no gh, the file is still written, with the plain push', async () => {
@@ -142,7 +158,7 @@ describe('carapace harden', () => {
       },
     });
     expect(result.ok).toBe(false);
-    expect(readFileSync(path.join(root, checkWorkflow), 'utf8')).toContain('carapace check');
+    expect(readFileSync(path.join(root, checkWorkflow), 'utf8')).toContain('carapace.js ci --change change');
     expect(result.lines.at(-1)).toBe('  git push');
   });
 

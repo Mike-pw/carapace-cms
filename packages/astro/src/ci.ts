@@ -1,0 +1,137 @@
+import { spawn } from 'node:child_process';
+import { appendFileSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { answerFromCi, unprotectedMain, type Env, type Unprotected } from './protection.js';
+import { changedFiles, statement } from './statement.js';
+
+export interface Command {
+  command: string;
+  args: string[];
+  cwd: string;
+  env: Env;
+  /** Give back what it printed, in place of printing it. */
+  capture?: boolean;
+}
+/** Runs a command and gives its exit code. It never throws: a command that can't start is a failure like any other. */
+export type Run = (command: Command) => Promise<{ code: number; output: string }>;
+
+const run: Run = ({ command, args, cwd, env, capture }) =>
+  new Promise((done) => {
+    let output = '';
+    const child = spawn(command, args, { cwd, env: env as NodeJS.ProcessEnv, stdio: ['ignore', capture ? 'pipe' : 'inherit', 'inherit'] });
+    child.stdout?.setEncoding('utf8').on('data', (text: string) => (output += text));
+    child.on('error', () => done({ code: 1, output }));
+    child.on('close', (code) => done({ code: code ?? 1, output }));
+  });
+
+/**
+ * What the change's own code gets to see. Its config and its layouts run while the site is
+ * built, so GitHub's token isn't handed to them, nor the files a step uses to change the run.
+ * This keeps the token out of an honest mistake and a plain attempt. The code still runs as the
+ * same user on the same machine, so the token is one that can do little: read, and comment.
+ */
+export function withoutGitHub(env: Env): Env {
+  const hidden = /^(GH_TOKEN|GITHUB_TOKEN|ACTIONS_.*|GITHUB_(ENV|PATH|OUTPUT|STATE|STEP_SUMMARY))$/i;
+  return Object.fromEntries(Object.entries(env).filter(([name]) => !hidden.test(name)));
+}
+
+/** The pull request's number, from the event GitHub hands the run. */
+function pullRequest(env: Env): number | undefined {
+  try {
+    const event = JSON.parse(readFileSync(env.GITHUB_EVENT_PATH ?? '', 'utf8')) as { pull_request?: { number?: unknown } };
+    const number = event.pull_request?.number;
+    return typeof number === 'number' && Number.isInteger(number) ? number : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+export interface CiOptions {
+  /** The folder the change is checked out in. */
+  change: string;
+  env?: Env;
+  run?: Run;
+  unprotected?: (env: Env) => Promise<Unprotected | undefined>;
+  say?: (line: string) => void;
+}
+
+/**
+ * `carapace ci`: everything the `check` job does, in one command, so the workflow file has no
+ * reason to change. It is run from `main`'s copy of the package, on a change in a folder of
+ * its own: a change can't bring the judge it is judged by.
+ */
+export async function ci({ change, env = process.env, run: start = run, unprotected: ask = unprotectedMain, say = (line) => void process.stdout.write(`${line}\n`) }: CiOptions): Promise<number> {
+  const repo = env.GITHUB_REPOSITORY ?? '';
+  const number = pullRequest(env);
+  if (!/^[\w.-]+\/[\w.-]+$/.test(repo) || number === undefined) {
+    say('carapace ci runs in GitHub Actions, on a pull request. To check a site on your own computer, run carapace check.');
+    return 1;
+  }
+  if (!existsSync(path.join(change, 'package.json'))) {
+    say(`carapace ci found no package.json in ${change}.\n  fix: Check the pull request out into that folder first, as Carapace's own workflows/check.yml does.`);
+    return 1;
+  }
+
+  const work = mkdtempSync(path.join(env.RUNNER_TEMP || tmpdir(), 'carapace-ci-'));
+  try {
+    const gh = (args: string[], capture = false): ReturnType<Run> => start({ command: 'gh', args, cwd: work, env, capture });
+
+    const listed = await gh(['api', `repos/${repo}/pulls/${number}/files`, '--paginate', '--jq', '.[] | .filename, (.previous_filename // empty)'], true);
+    if (listed.code !== 0) {
+      say('carapace ci couldn’t read from GitHub which files this change touches, so nothing was checked.\n  fix: Run the job again. If it fails again, look at https://www.githubstatus.com.');
+      return 1;
+    }
+    const changedFile = path.join(work, 'changed.txt');
+    writeFileSync(changedFile, listed.output);
+
+    const unprotected = await ask(env);
+    const statementFile = path.join(work, 'statement.md');
+    const quiet = withoutGitHub(env);
+    let code: number;
+
+    // Install scripts off: a new package can't run code here by being installed.
+    const installed = await start({ command: 'npm', args: ['ci', '--no-audit', '--no-fund', '--ignore-scripts'], cwd: change, env: quiet });
+    if (installed.code !== 0) {
+      code = 1;
+      writeFileSync(
+        statementFile,
+        statement({
+          changed: changedFiles(listed.output),
+          pages: 0,
+          errors: 0,
+          warnings: 0,
+          problems: ['npm ci couldn’t install the packages this change asks for. If package.json changed, run npm install and commit package-lock.json with it.'],
+          failure: 'npm ci failed.',
+          ...(unprotected ? { unprotected } : {}),
+        }),
+      );
+    } else {
+      const bin = fileURLToPath(new URL('../bin/carapace.js', import.meta.url));
+      ({ code } = await start({
+        command: process.execPath,
+        args: [bin, 'check', '--root', change, '--changed', changedFile, '--statement', statementFile],
+        cwd: change,
+        // `check` holds no token to ask GitHub with, so it is told the answer.
+        env: { ...quiet, [answerFromCi]: JSON.stringify(unprotected ?? null) },
+      }));
+      // A check that stopped early wrote nothing. It never counts as a pass, whatever its exit code says.
+      if (!existsSync(statementFile)) {
+        say('carapace check stopped before it finished, so this change isn’t checked. What it printed is above.');
+        return 1;
+      }
+    }
+
+    if (env.GITHUB_STEP_SUMMARY) appendFileSync(env.GITHUB_STEP_SUMMARY, readFileSync(statementFile));
+
+    // One comment, kept up to date. A pull request from a fork can't be commented on, and the summary still has it.
+    const comment = ['pr', 'comment', String(number), '--repo', repo];
+    const body = ['--body-file', statementFile];
+    const written = (await gh([...comment, '--edit-last', '--create-if-none', ...body])).code === 0 || (await gh([...comment, ...body])).code === 0;
+    if (!written) say('The statement is in this run’s summary. It couldn’t be written on the pull request.');
+    return code === 0 ? 0 : 1;
+  } finally {
+    rmSync(work, { recursive: true, force: true });
+  }
+}
