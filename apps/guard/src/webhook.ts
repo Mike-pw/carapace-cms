@@ -1,6 +1,7 @@
 // GitHub's webhook. The signature is checked before the body is parsed.
 // GitHub is answered first and the work is done after, because it waits ten
 // seconds and listing a very large change takes longer (step G1).
+import { AGENT_LINE } from './pages.js';
 import { classify, explain, verdictFromCount, type Verdict } from './classify.js';
 import type { Context, Deps, Env } from './env.js';
 import { listFiles, postCheck, repositoryToken } from './github.js';
@@ -49,7 +50,8 @@ async function review(env: Env, deps: Deps, origin: string, held: Held, changedF
       await postCheck(deps, token, held.r, held.s, {
         conclusion: 'action_required',
         title: 'Held for the owner',
-        summary: `${explain(verdict)} It waits for the site's owner to approve it.\n\n[Open the page to approve](${yesUrl})`,
+        // The line for an agent sits on the check too, where an agent reads it before any link is opened.
+        summary: `${explain(verdict)} It waits for the site's owner to approve it.\n\n[Open the page to approve](${yesUrl})\n\n${AGENT_LINE}`,
         detailsUrl: yesUrl,
       });
     }
