@@ -20,7 +20,7 @@ export const env: Env = {
 export const ORIGIN = 'https://guard.test';
 export const REPO = 'octo-owner/octo-site';
 /** Things that must never reach a log line. */
-export const SENSITIVE = ['octo-owner', 'octo-site', 'astro.config.mjs', 'G1 test', 'INSTALL-TOKEN-VALUE', 'USER-TOKEN-VALUE', 'CLIENT-SECRET-VALUE', 'sign-in-code'];
+export const SENSITIVE = ['octo-owner', 'octo-site', 'src/layouts/Site.astro', 'G1 test', 'INSTALL-TOKEN-VALUE', 'USER-TOKEN-VALUE', 'CLIENT-SECRET-VALUE', 'sign-in-code'];
 
 export function fixture(name: string): string {
   return readFileSync(fileURLToPath(new URL(`./fixtures/${name}.json`, import.meta.url)), 'utf8');
