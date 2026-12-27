@@ -1,6 +1,6 @@
 # Blocks
 
-Pages are Markdown plus these 21 blocks. Nothing else is accepted. An unknown tag, attribute or value fails `npm run check` with the file, the line and what to change.
+Pages are Markdown plus these 27 blocks. Nothing else is accepted. An unknown tag, attribute or value fails `npm run check` with the file, the line and what to change.
 
 Find what the page wants to show in the table. Then read the file of each block it uses, in `blocks/` beside this file: `blocks/card.md` holds card's attributes and an example. Read only those.
 
@@ -26,6 +26,12 @@ Find what the page wants to show in the table. Then read the file of each block 
 | One item needs a short label, such as New, Popular or Sold out. Goes inside a line, like icon. | `badge` |
 | Several pictures of the same kind are shown together, such as finished work or the premises. Holds Markdown images and nothing else. | `gallery` |
 | More items of one kind than fit in a row, where the first few matter most: pictures, cards or quotes. Each picture, block or paragraph between the tags is one item. For a few items, use grid. | `carousel` |
+| A page introduces a team or a few named people. Holds `person` blocks and nothing else. May change before 1.0. | `people` |
+| Only inside `people`: one for each person. Use only what the person gave you, and never invent someone. | `person` |
+| A story has dates: the history of the business, or what happens when. Holds one list, each item a date or a label in bold and then what happened. May change before 1.0. | `timeline` |
+| A page compares two to four things a visitor can buy or book. Holds `plan` blocks and nothing else. May change before 1.0. | `plans` |
+| Only inside `plans`: one for each price. What it includes goes between the tags, as a list. Use the prices the person gave you, and never invent one. | `plan` |
+| A page names the brands a business stocks, its clients or where it has been written about. Holds Markdown images and nothing else, each with the name as its alt text. Use only logos the person has the right to show. May change before 1.0. | `logos` |
 | Every item has the same fields, such as prices or opening hours. Not for layout: use grid for that. | `table` |
 
 Put a block tag on its own line, with a blank line before and after its content. `icon` is the one exception, because it sits inside a line of text.

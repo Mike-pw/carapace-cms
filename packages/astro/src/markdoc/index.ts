@@ -6,7 +6,7 @@ import { tagSchemas } from './schema.js';
 export { componentFile } from '../blocks.js';
 
 /** The blocks that draw the Markdown images inside them their own way. `MarkdownImage.astro` reads how from `pictures.ts`. */
-const pictureBlocks = { gallery: true, carousel: true } as const;
+const pictureBlocks = { gallery: true, carousel: true, logos: true } as const;
 
 /** The name the page's route hands the Markdown image's component over under, as a Markdoc variable. */
 export const imageVariable = 'carapaceImage';

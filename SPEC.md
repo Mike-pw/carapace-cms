@@ -582,6 +582,27 @@ Decided here:
 
 The check says: a quote with no `by`, a quote's `image` that isn't a picture file or isn't there, and a gallery that holds anything but Markdown images.
 
+**The third four (step C9, built 2026-12-27).** These four may change until 1.0, and the block list says so on each.
+
+| Block | What an author writes | What Carapace decides |
+| --- | --- | --- |
+| `people` | One `person` for each: `name`, and if there is one a `role` and an `image`, with a line about them between the tags | A list in a grid. The picture is 96 px, round, cut square by the build, and says nothing to a screen reader, since the name is beside it |
+| `timeline` | One list. Each item is a date or a label in bold, then what happened | The list down a line, with a dot at each date. It is still a list to a screen reader |
+| `plans` | One `plan` for each: `name`, `price`, and if wanted `per`, `href` with `action`, and `featured`. What it includes is a list between the tags | A list of cards side by side, one column on a phone. The featured one has the accent outline and the filled button |
+| `logos` | Markdown images, one to a line, each with the name as its alt text | A row that wraps. Each logo keeps its own shape and is drawn 40 px high |
+
+Decided here:
+
+- **`person` and `plan` are blocks of their own, and go only inside `people` and `plans`.** A person and a plan each have named parts (a name, a price, a button), and a list item can't hold those without a rule about what comes first. The check fails one outside its block, and fails anything else inside.
+- **`timeline` is one Markdown list.** A moment has only a date and words, so bold first is enough, as it is in `steps`. A page with no styles still reads in order.
+- **A price is words.** `price="$60"`, `price="Free"`, `price="From £40"`. Carapace does no sums with it and writes no currency. The author writes it as it should read.
+- **A plan with a link needs the words for its button**, `action`. There is no default such as "Choose", since the right words differ on every site. With no `href` there is no button.
+- **One plan may be `featured`.** The check doesn't count them: two is a choice an author can make.
+- **A logo is not cut to a shape**, where a gallery's picture is. It is written for one, two and three dots to the pixel at 160 px wide.
+- **The Markdown copy** writes each person as a list item, `**Name**, role`, then the line about them, and each plan as `**Name**: price per`, its list, and its link.
+
+The check says: `people` or `plans` that holds anything but its own item, a `person` or a `plan` outside its block, a plan with `href` and no `action`, a timeline that isn't one list or has an item with no bold start, a person's `image` that isn't a picture file or isn't there, and `logos` that holds anything but Markdown images.
+
 **A page that shows every block (step C3, built 2026-12-27).** `astro dev` serves `/_carapace/blocks/`: each block of the site, Carapace's and its own, drawn from its example in the site's own layout and styles. It follows the browser's light or dark setting, as every page does. An example that names a picture beside the page gets a sample picture, and the form example is drawn with a form the site has. `astro build` never gets the route, so the page is in no built site, sitemap or address list. Measured first: a route added only when the command is `dev` leaves no file and no word in a build, and a site could put a page of its own at the same address, so `carapace check` fails a page in `content/_carapace/`.
 
 **The theme check (step C5, built 2026-12-27).** `carapace check` reads `src/styles/custom.css` as text, with no browser: the names set on `:root`, for every visitor and inside `@media (prefers-color-scheme: dark)`, laid over the names of Carapace's own stylesheet in the order a browser reads them. It fails a pair of text and what it sits on under 4.5:1 in light or in dark (20 pairs, taken from what the stylesheet draws), and a name one typo from one of Carapace's that nothing in the file reads. It warns about a colour it can't work out (`color-mix()`, a see-through colour, any colour space but hex, `rgb()` and `hsl()`) and about a third font file. Measured first: a colour a site sets with no dark value is used in dark too, since the site's file loads after Carapace's dark block. So "no dark value" is no failure by itself. It fails when the light value can't be read in dark, and the fix line says to set it there. Fonts today: the starter names one file, a variable Manrope for headings, in an `@font-face` rule in `custom.css`, and text is the visitor's own font. The token names are the ones 0.1 has. None was renamed.

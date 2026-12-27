@@ -304,6 +304,7 @@ Built 2026-12-27, on the branch `c8-blocks`. SPEC.md has the table and the decis
 
 **Step C9. Blocks, third batch: `people`, `timeline`, `plans`, `logos`.**
 Done when: the contract passes for all four. These four are said to be able to change until 1.0, in the block list.
+Built 2026-12-27, on the branch `c9-blocks`. SPEC.md has the table and the decisions, under "The third four". The contract passes for all six entries: the four blocks, and `person` and `plan`, which go only inside `people` and `plans`. The core is 27 blocks. Three things a later step should know. Markdoc's formatter breaks a tag's opening over lines once it passes 80 characters, so a `plan` with five attributes is written one attribute to a line, and an example in the registry has to be in that form. An item's example shows it inside its block, and `test/registry.test.ts` names the two that do. And the block guides are rewritten with `node scripts/starter-blocks.mjs` after the registry changes. Screenshots for Mike are in `docs/research/core-2026-12-27/c9/`.
 
 **Step C10. The frame: a menu for a phone, a notice, a breadcrumb, and page shapes.**
 The menu on a phone folds into a `<details>`, so it needs no script. A notice across the top of every page is one line in `site.json`. A breadcrumb is written from the page's address. A page picks its shape in its metadata: a landing page with no side column, an article with a table of contents, docs with a side menu.

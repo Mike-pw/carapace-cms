@@ -1198,6 +1198,173 @@ aside:not(.callout) {
   }
 }
 
+/* people: a picture, a name and a line, in a grid */
+.people {
+  list-style-type: '';
+  padding: 0;
+  margin: 0 0 1.5rem;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 12rem), 1fr));
+  gap: var(--gap-lg) var(--gap-md);
+}
+
+.person {
+  margin: 0;
+}
+
+.person picture {
+  display: block;
+}
+
+.person-picture {
+  display: block;
+  width: 6rem;
+  height: 6rem;
+  margin-bottom: 0.75rem;
+  border-radius: 50%;
+}
+
+.person-name {
+  margin: 0 0 0.35rem;
+  line-height: 1.35;
+}
+
+.person-name strong {
+  display: block;
+  color: var(--ink);
+}
+
+.person-name span,
+.quote-role {
+  display: block;
+  color: var(--muted);
+  font-size: 0.95rem;
+}
+
+.person > p:not(.person-name) {
+  margin: 0;
+  font-size: 0.95rem;
+}
+
+/* timeline: dated moments down a line */
+.timeline ul {
+  list-style-type: '';
+  margin: 0 0 1.5rem;
+  padding: 0 0 0 1.5rem;
+  border-left: 2px solid var(--line-strong);
+  display: grid;
+  gap: 1.25rem;
+}
+
+.timeline li {
+  position: relative;
+  margin: 0;
+}
+
+.timeline li::before {
+  content: '';
+  position: absolute;
+  left: calc(-1.5rem - 1px - 0.375rem);
+  top: 0.55em;
+  width: 0.75rem;
+  height: 0.75rem;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 3px var(--paper);
+}
+
+.timeline li > strong:first-child {
+  display: block;
+  color: var(--ink);
+  font-family: var(--font-heading);
+}
+
+/* plans: prices side by side */
+.plans {
+  list-style-type: '';
+  padding: 0;
+  margin: 0 0 1.5rem;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  gap: var(--gap-md);
+  align-items: stretch;
+}
+
+.plan {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 1.5rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--paper);
+}
+
+.plan-featured {
+  border: 2px solid var(--accent);
+  padding: calc(1.5rem - 1px);
+}
+
+.plan-name {
+  margin: 0;
+  color: var(--ink);
+}
+
+.plan-price {
+  margin: 0.35rem 0 1rem;
+  color: var(--muted);
+  font-size: 0.95rem;
+}
+
+.plan-price strong {
+  margin-right: 0.4rem;
+  font-family: var(--font-heading);
+  font-size: 2rem;
+  line-height: 1.1;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.plan-holds {
+  flex: 1;
+  font-size: 0.95rem;
+}
+
+.plan-holds > :first-child {
+  margin-top: 0;
+}
+
+.plan-holds ul {
+  padding-left: 1.1rem;
+  list-style: disc;
+}
+
+.plan .button {
+  margin-top: 0.5rem;
+  text-align: center;
+}
+
+/* logos: a row of small logos, all the same height */
+.logos {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--gap-md) var(--gap-lg);
+  margin: 0 0 1.5rem;
+}
+
+.logos > p {
+  display: contents;
+}
+
+.logos-picture {
+  display: block;
+  width: auto;
+  height: 2.5rem;
+  max-width: 10rem;
+  object-fit: contain;
+}
+
 /* table */
 table {
   width: 100%;

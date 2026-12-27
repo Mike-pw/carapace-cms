@@ -250,6 +250,8 @@ function embedHint(src: string, embeds: readonly string[]): string | undefined {
 /** The widest a picture is drawn inside a gallery or a carousel, and beside a quote's name, in CSS pixels. */
 const thumbWidth = 352;
 const portraitWidth = 48;
+const personWidth = 96;
+const logoWidth = 160;
 
 /** What a page's check reads of `content/site.json`. Left out, nothing about the file is checked. */
 export interface SiteFacts {
@@ -576,24 +578,47 @@ export function checkPage(
       if (node.type === 'image' && typeof node.attributes.src === 'string') {
         // Inside a gallery or a carousel a picture is drawn small, so a smaller file is enough.
         const small = parents.some((parent) => parent.type === 'tag' && (parent.tag === 'gallery' || parent.tag === 'carousel'));
-        if (!missing(lineWith(node, '!['), 'The image', node.attributes.src)) picture(lineWith(node, '!['), node.attributes.src, small ? thumbWidth : columnWidth);
+        const logo = parents.some((parent) => parent.type === 'tag' && parent.tag === 'logos');
+        if (!missing(lineWith(node, '!['), 'The image', node.attributes.src)) picture(lineWith(node, '!['), node.attributes.src, logo ? logoWidth : small ? thumbWidth : columnWidth);
       }
       // gallery: Markdown images and nothing else, so every item is a picture with alt text.
-      if (tag === 'gallery') {
+      if (tag === 'gallery' || tag === 'logos') {
         const leaves = (each: Node): Node[] => (['paragraph', 'inline'].includes(each.type) ? each.children.flatMap(leaves) : [each]);
         const items = node.children.flatMap(leaves).filter((each) => each.type !== 'softbreak' && !(each.type === 'text' && String(each.attributes.content ?? '').trim() === ''));
         if (items.length === 0 || items.some((each) => each.type !== 'image')) {
-          error(lineOf(node), `'gallery' holds Markdown images and nothing else.`, 'Write each picture on a line of its own between the tags, such as: ![Two people repairing a bicycle](./workshop.jpg). For a picture with a caption, use figure.');
+          error(lineOf(node), `'${tag}' holds Markdown images and nothing else.`, tag === 'gallery' ? 'Write each picture on a line of its own between the tags, such as: ![Two people repairing a bicycle](./workshop.jpg). For a picture with a caption, use figure.' : 'Write each logo on a line of its own between the tags, with the name as its alt text, such as: ![Shimano](./shimano.svg).');
         }
       }
-      // quote: its picture is a small portrait next to the page. The name beside it is its alt text.
-      if (tag === 'quote') {
+      // people and plans each hold their own item and nothing else, and the item goes nowhere else.
+      for (const [outer, item] of [['people', 'person'], ['plans', 'plan']] as const) {
+        if (tag === outer && (node.children.length === 0 || node.children.some((child) => child.type !== 'tag' || child.tag !== item))) {
+          error(lineOf(node), `'${outer}' holds '${item}' blocks and nothing else.`, `Write one {% ${item} %} for each, between the tags.`);
+        }
+        if (tag === item && parents.at(-1)?.tag !== outer) {
+          error(lineOf(node), `'${item}' goes inside '${outer}'.`, `Put it between {% ${outer} %} and {% /${outer} %}.`);
+        }
+      }
+      if (tag === 'plan' && node.attributes.href !== undefined && !isText(node.attributes.action) && !Markdoc.Ast.isAst(node.attributes.action)) {
+        error(lineOf(node), `'plan' has a link with no words for its button.`, 'Add action="..." with the words on the button, such as action="Book a tune-up".');
+      }
+      // timeline: one list, each item a date or a label in bold and then what happened.
+      if (tag === 'timeline') {
+        const lists = node.children.filter((child) => child.type === 'list');
+        const sample = '- **1987** The shop opens.';
+        if (lists.length !== 1 || node.children.length !== 1) {
+          error(lineOf(node), `'timeline' holds one list and nothing else.`, `Write each moment as a list item between the tags, such as: ${sample}`);
+        } else if (lists[0]?.children.some((item) => !startsBold(item))) {
+          error(lineOf(node), `An item in 'timeline' doesn't start with its date in bold.`, `Write the date or a label in bold and then what happened, such as: ${sample}`);
+        }
+      }
+      // quote and person: the picture is a small portrait next to the page. The name beside it is its alt text.
+      if (tag === 'quote' || tag === 'person') {
         const { image } = node.attributes;
         if (typeof image === 'string' && isSafeUrl(image)) {
           if (!/\.(png|jpe?g|webp|avif|gif|svg)$/i.test(image.split(/[?#]/)[0] ?? '')) {
-            error(lineOf(node), `'quote' takes a picture as its image. Got '${image}'.`, `Name a ${list(mediaFiles.image ?? []).replace(/, ([^,]+)$/, ' or $1')} file next to the page.`);
-          } else if (!isLocal(image) || !missing(lineOf(node), `'quote'`, image)) {
-            picture(lineOf(node), image, portraitWidth);
+            error(lineOf(node), `'${tag}' takes a picture as its image. Got '${image}'.`, `Name a ${list(mediaFiles.image ?? []).replace(/, ([^,]+)$/, ' or $1')} file next to the page.`);
+          } else if (!isLocal(image) || !missing(lineOf(node), `'${tag}'`, image)) {
+            picture(lineOf(node), image, tag === 'person' ? personWidth : portraitWidth);
           }
         }
       }

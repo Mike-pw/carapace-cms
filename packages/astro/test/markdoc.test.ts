@@ -197,6 +197,8 @@ describe('the url type', () => {
       ['button', 'href'],
       ['hero', 'image'],
       ['quote', 'image'],
+      ['person', 'image'],
+      ['plan', 'href'],
     ]);
 
     for (const [name, attribute] of urls) {
