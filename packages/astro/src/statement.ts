@@ -72,6 +72,8 @@ export interface StatementInput {
   problems: readonly string[];
   /** Why the built pages weren't checked, when they weren't. */
   failure?: string;
+  /** What to say in place of the count of errors, when the change was stopped before the pages were read. */
+  stopped?: string;
   /** Set when the default branch has no rule that holds it. */
   unprotected?: { repo: string; branch: string };
 }
@@ -105,7 +107,7 @@ export function touched(changed: readonly string[]): { content: number; groups: 
 }
 
 /** The statement, as Markdown, for a comment on the pull request and the run's summary. */
-export function statement({ changed, pages, errors, warnings, problems, failure, unprotected }: StatementInput): string {
+export function statement({ changed, pages, errors, warnings, problems, failure, stopped, unprotected }: StatementInput): string {
   const { content, groups } = touched(changed);
   const outside = groups.reduce((sum, { files }) => sum + files.length, 0);
   const lines = ['<!-- carapace-statement -->', '### What this change touches', ''];
@@ -132,7 +134,9 @@ export function statement({ changed, pages, errors, warnings, problems, failure,
     lines.push(`Every check passed, on ${count(pages, 'page')}${warnings > 0 ? `, with ${count(warnings, 'warning')}` : ''}.`);
   } else {
     lines.push(
-      errors > 0
+      stopped
+        ? `**${stopped}** This change isn’t ready to merge.`
+        : errors > 0
         ? `**${count(errors, 'error')}.** This change isn’t ready to merge.`
         : '**The site didn’t build**, so the built pages weren’t checked. This change isn’t ready to merge.',
     );

@@ -24,6 +24,7 @@ export type Outcome =
   | 'held'
   | 'held-empty'
   | 'refused'
+  | 'job-not-done'
   | 'refused-too-big'
   | 'check-refused'
   | 'bad-link'

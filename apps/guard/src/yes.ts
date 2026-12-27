@@ -8,9 +8,9 @@
 // from themselves. So the yes is one sign-in and one button, with no captcha,
 // no second sign-in and nothing that needs a person's address (the spec,
 // "Who the guard protects, and from what").
-import { canBeApproved, classify, explain, LOOK_FIRST, type Verdict } from './classify.js';
+import { canBeApproved, changesPackages, classify, explain, LOOK_FIRST, type Verdict } from './classify.js';
 import type { Deps, Env } from './env.js';
-import { accessOf, listFiles, loginFromCode, postCheck, pullNow, repositoryToken, signInUrl, type Access } from './github.js';
+import { accessOf, jobResult, listFiles, loginFromCode, postCheck, pullNow, repositoryToken, signInUrl, JOB_NAME, type Access, type JobResult } from './github.js';
 import { log } from './log.js';
 import { AGENT_LINE, escapeHtml, go, page } from './pages.js';
 import { planFor, type Plan } from './plan.js';
@@ -74,6 +74,31 @@ function notAllowed(verdict: Verdict): Response {
 <p class="small">If you mean to leave Carapace’s protection, turn off the guard’s rule on the Rules page of the repository’s settings.</p>
 ${agents}`,
     403,
+  );
+}
+
+/**
+ * The page for a change to the packages whose check job hasn't passed. Null when it has, or when
+ * the change leaves the packages alone. The guard reads the job's result and nothing of its text.
+ */
+function packagesNotPassed(job: JobResult): Response | null {
+  if (job === 'passed') return null;
+  if (job === 'failed') {
+    return page(
+      'This change is not allowed',
+      `<p>It changes what the site installs, and the check named <code>${JOB_NAME}</code> read those packages and refused them. So there is no button to approve it.</p>
+<p>The check’s comment on the pull request says which package and why. Ask for the change to be made again.</p>
+${agents}`,
+      403,
+    );
+  }
+  return page(
+    'The check hasn’t finished yet',
+    `<p>This change is to what the site installs. It can be approved once the check named <code>${JOB_NAME}</code> has passed on this commit, and it ${job === 'running' ? 'is still running' : 'hasn’t started'}.</p>
+<p>Wait for it on the pull request, about half a minute, then open the link from the Carapace Guard check again.</p>
+<p class="small">If the pull request never shows a check named <code>${JOB_NAME}</code>, the site has no check workflow. Run <code>npx carapace harden</code> in the site’s folder, which writes it.</p>
+${agents}`,
+    409,
   );
 }
 
@@ -158,13 +183,18 @@ export async function handleReview(url: URL, env: Env, deps: Deps): Promise<Resp
     log('yes.review', held.a, 'refused', deps.now() - startedAt);
     return notAllowed(verdict);
   }
+  const stopped = changesPackages(verdict) ? packagesNotPassed(await jobResult(deps, token, held.r, held.s)) : null;
+  if (stopped) {
+    log('yes.review', held.a, stopped.status === 403 ? 'refused' : 'job-not-done', deps.now() - startedAt);
+    return stopped;
+  }
 
   log('yes.review', held.a, 'shown', deps.now() - startedAt);
   return page(
     'Approve this change?',
     `<p>Pull request ${escapeHtml(held.n)} in <code>${escapeHtml(held.r)}</code>, commit <code>${escapeHtml(held.s.slice(0, 7))}</code>.</p>
 ${heldList(verdict)}
-<p>${escapeHtml(LOOK_FIRST)}</p>
+<p>${changesPackages(verdict) ? `The check named <code>${JOB_NAME}</code> read every package this change installs, before installing any, and passed. ` : ''}${escapeHtml(LOOK_FIRST)}</p>
 <form method="post" action="/approve">
 <input type="hidden" name="grant" value="${escapeHtml(sealed)}">
 <button class="button" type="submit">Approve this change</button>
@@ -215,6 +245,12 @@ export async function handleApprove(request: Request, env: Env, deps: Deps): Pro
   if (!canBeApproved(verdict)) {
     log('yes.approve', held.a, 'refused', deps.now() - startedAt);
     return notAllowed(verdict);
+  }
+  // Asked again at the button: the job may have failed since the page was opened.
+  const stopped = changesPackages(verdict) ? packagesNotPassed(await jobResult(deps, token, held.r, held.s)) : null;
+  if (stopped) {
+    log('yes.approve', held.a, stopped.status === 403 ? 'refused' : 'job-not-done', deps.now() - startedAt);
+    return stopped;
   }
   await postCheck(deps, token, held.r, held.s, {
     conclusion: 'success',

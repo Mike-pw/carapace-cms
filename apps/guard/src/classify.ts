@@ -36,6 +36,13 @@ export type Verdict =
  */
 export const canBeApproved = (verdict: Verdict): boolean => verdict.pass || (verdict.why !== 'not-allowed' && verdict.why !== 'too-big');
 
+/**
+ * Whether the change touches what the site installs. The guard can't tell a
+ * new package from a new build script, so such a change also needs the site's
+ * own check job to have passed on the same commit (step L4).
+ */
+export const changesPackages = (verdict: Verdict): boolean => !verdict.pass && 'sorted' in verdict && verdict.sorted.all.some(({ id }) => id === 'packages');
+
 /** The most files GitHub will list for one pull request. */
 export const LISTED_AT_MOST = 3000;
 

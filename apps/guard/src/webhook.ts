@@ -2,14 +2,17 @@
 // GitHub is answered first and the work is done after, because it waits ten
 // seconds and listing a very large change takes longer (step G1).
 import { AGENT_LINE } from './pages.js';
-import { canBeApproved, classify, explain, summarise, verdictFromCount, LOOK_FIRST, type Verdict } from './classify.js';
+import { canBeApproved, changesPackages, classify, explain, summarise, verdictFromCount, LOOK_FIRST, type Verdict } from './classify.js';
 import type { Context, Deps, Env } from './env.js';
-import { listFiles, postCheck, repositoryToken } from './github.js';
+import { JOB_NAME, listFiles, postCheck, repositoryToken } from './github.js';
 import { log, type Outcome } from './log.js';
 import { planFor } from './plan.js';
 import { seal, webhookSignatureIsGood } from './seal.js';
 
 const ACTIONS = ['opened', 'synchronize', 'reopened'];
+
+/** Said on a held change to the packages. The same words for every site. */
+export const NEEDS_JOB = `It changes what the site installs, so it can be approved only once the check named \`${JOB_NAME}\` has passed on this commit.`;
 
 /** What a held check's link carries, sealed. Short keys keep the link short. */
 export interface Held {
@@ -55,7 +58,7 @@ async function review(env: Env, deps: Deps, origin: string, held: Held, changedF
         conclusion: 'action_required',
         title: 'Needs your OK',
         // The line for an agent sits on the check too, where an agent reads it before any link is opened.
-        summary: `${summarise(verdict)}\n\nIt waits for the site’s owner to approve it. ${LOOK_FIRST}\n\n[Open the page to approve](${yesUrl})\n\n${AGENT_LINE}`,
+        summary: `${summarise(verdict)}\n\nIt waits for the site’s owner to approve it. ${changesPackages(verdict) ? `${NEEDS_JOB} ` : ''}${LOOK_FIRST}\n\n[Open the page to approve](${yesUrl})\n\n${AGENT_LINE}`,
         detailsUrl: yesUrl,
       });
     }

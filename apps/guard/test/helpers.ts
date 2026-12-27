@@ -44,13 +44,15 @@ export interface World {
   /** Who a sign-in code belongs to. */
   codes: Record<string, string>;
   /** Set to make every call to api.github.com fail. */
+  /** The site's own check job on a commit, as GitHub lists check runs. Nothing listed means the job never ran. */
+  jobs: Record<string, { name?: string; status: string; conclusion: string | null; app?: { id: number } }[]>;
   down: boolean;
   calls: Call[];
   checks: any[];
 }
 
 export function world(over: Partial<World> = {}): World {
-  return { files: {}, pulls: {}, access: { 'octo-owner': 'admin' }, codes: { 'sign-in-code': 'octo-owner' }, down: false, calls: [], checks: [], ...over };
+  return { files: {}, pulls: {}, access: { 'octo-owner': 'admin' }, codes: { 'sign-in-code': 'octo-owner' }, jobs: {}, down: false, calls: [], checks: [], ...over };
 }
 
 const json = (value: unknown, status = 200): Response => new Response(JSON.stringify(value), { status, headers: { 'Content-Type': 'application/json' } });
@@ -101,6 +103,8 @@ export function fakeGitHub(w: World): typeof fetch {
     }
     const access = repo.match(/^collaborators\/([^/]+)\/permission$/);
     if (access) return json({ permission: w.access[decodeURIComponent(access[1]!)] ?? 'read' });
+    const job = repo.match(/^commits\/([0-9a-f]+)\/check-runs$/);
+    if (job) return json({ check_runs: (w.jobs[job[1]!] ?? []).map((run) => ({ name: 'check', app: { id: 15368 }, ...run })) });
     if (repo === 'check-runs' && method === 'POST') {
       w.checks.push(body);
       return json({ id: w.checks.length }, 201);

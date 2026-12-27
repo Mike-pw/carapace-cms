@@ -87,10 +87,11 @@ describe('carapace ci', () => {
   });
 
   test('packages that don’t install fail the job, with what to do on the pull request', async () => {
-    const it = job({ install: 1, files: 'package.json\n' });
+    // The packages themselves weren't changed here, so they aren't read first (packages.test.ts covers that).
+    const it = job({ install: 1, files: 'src/layouts/Site.astro\n' });
     expect(await it.start({ repo: 'someone/site', branch: 'main' })).toBe(1);
     expect(it.commands.map(({ args }) => args[0])).toEqual(['api', 'ci', 'pr']);
-    expect(it.commented()).toContain('`package.json`');
+    expect(it.commented()).toContain('`src/layouts/Site.astro`');
     expect(it.commented()).toContain('run npm install and commit package-lock.json');
     expect(it.commented()).toContain('**`main` isn’t protected.**');
   });
