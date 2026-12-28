@@ -4,6 +4,8 @@ on:
   push:
     branches: [main]
   pull_request:
+  # By hand, on any branch, from the Actions tab or `gh workflow run ci.yml --ref <branch>`. This run has the macOS job.
+  workflow_dispatch:
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -123,7 +125,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, ubuntu-latest, macos-latest]
+        # macOS runs on main after a merge, and by hand, not on a pull request. GitHub often has no
+        # macOS runner free: the job then waits 15 minutes and is cancelled with no step run. Measured
+        # on six pull requests, 2026-12-27 and 28: three passed first time and three needed 2 to 4 tries.
+        # It has never failed for a reason of its own.
+        os: ${{ fromJSON(github.event_name == 'pull_request' && '["windows-latest", "ubuntu-latest"]' || '["windows-latest", "ubuntu-latest", "macos-latest"]') }}
     runs-on: ${{ matrix.os }}
     defaults:
       run:
