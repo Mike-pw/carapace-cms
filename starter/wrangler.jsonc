@@ -13,6 +13,10 @@
     "directory": "./dist",
     "not_found_handling": "404-page"
   },
+  // The free address Cloudflare gives the site, and a preview address for each pull request.
+  // Both are on when left out. Saying so here stops Cloudflare's notice that it chose for you.
+  "workers_dev": true,
+  "preview_urls": true,
   // Needed for preview links on pull requests (Cloudflare runs `wrangler preview`).
   "previews": {}
 }
