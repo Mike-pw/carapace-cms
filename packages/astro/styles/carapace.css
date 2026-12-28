@@ -1989,6 +1989,12 @@ aside {
   text-align: center;
 }
 
+/* In a language written right to left, the one before is to the right, and the arrows point that way. */
+.carousel-button:dir(rtl) > span,
+.lightbox-button:dir(rtl) > span {
+  scale: -1 1;
+}
+
 /* With the bar showing, the picture stops above it, so the bar never covers a part of the picture. */
 .lightbox:has(.lightbox-bar:not([hidden])) .lightbox-close {
   padding-bottom: calc(var(--gap-md) + 3.5rem);
