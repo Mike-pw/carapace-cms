@@ -195,6 +195,20 @@ describe('after the sign-in', () => {
     expect(await res.text()).toContain('Sign in again');
   });
 
+  it('stops at once when Cancel comes back on the second try', async () => {
+    const { w, yesUrl } = await heldWorld();
+    const { res } = await send(w, callback(yesUrl, 'made-up'));
+    const state = new URL(res.headers.get('Location')!).searchParams.get('state')!;
+    expect((await send(w, get(`${ORIGIN}/callback?error=access_denied&state=${state}`))).res.status).toBe(400);
+  });
+
+  it('retries the same way when the install visit carries a state this guard sealed', async () => {
+    const { w, yesUrl } = await heldWorld();
+    const { res } = await send(w, get(`${ORIGIN}/callback?code=made-up&setup_action=install&installation_id=3003&state=${stateOf(yesUrl)}`));
+    expect(res.status).toBe(302);
+    expect(res.headers.get('Location')).toContain('https://github.com/login/oauth/authorize');
+  });
+
   it('never approves by a retry: a visitor is still refused after one', async () => {
     const { w, yesUrl } = await heldWorld({ access: { visitor: 'read' }, codes: { 'visitor-code': 'visitor', 'sign-in-code': 'octo-owner' } });
     const { res } = await send(w, callback(yesUrl, 'made-up'));
