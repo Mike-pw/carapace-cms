@@ -1,6 +1,6 @@
 {
   "name": "create-carapace",
-  "version": "0.2.0-beta.3",
+  "version": "0.2.0-beta.4",
   "description": "Start a Carapace website with one command: the site, its GitHub repository with the rules on, and the way to Cloudflare.",
   "type": "module",
   "license": "MIT",
