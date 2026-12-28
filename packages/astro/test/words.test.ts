@@ -22,6 +22,8 @@ const french: Record<Word, string> = {
   onThisPage: 'Sur cette page',
   inThisSection: 'Dans cette rubrique',
   sectionLink: 'Lien vers cette section',
+  published: 'Publié le',
+  updated: 'Mis à jour le',
   builtWith: 'Créé avec',
   to: 'à',
   Mon: 'lun',

@@ -155,7 +155,7 @@ const html = readFileSync(page, 'utf8');
 // reads the site's settings, and media finds a file next to the page through
 // import.meta.glob, so each proves a different kind of import.
 const blocks = [
-  '<aside class="callout callout-warning"><p>Built from the packed package.</p></aside>',
+  '<div class="callout callout-warning" role="note"><p>Built from the packed package.</p></div>',
   '<svg class="icon icon-check"',
   '<form class="form" method="post" action="https://forms.example.com/signup">',
   '<title>Pack smoke</title>',

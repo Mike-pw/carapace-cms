@@ -635,11 +635,13 @@ Decided here:
 
 Six words joined the table of words a site can set: `menuButton`, `notice`, `breadcrumb`, `onThisPage`, `inThisSection`, `sectionLink`.
 
+**An article shows its days (step C12, 2026-12-28).** A page with `shape: article` and a `date` says "Published" and the day under its words, and "Updated" and that day when it has `updated`, each in a `<time>` and written in the site's language. The line is outside `<main>`, like the breadcrumb. It is there because the data block holds those days, and the data says only what a visitor can read. Two words joined the table: `published` and `updated`. Looked at and left as they are: the page's words are not wrapped in `<article>` (the styles select the children of `<main>`, and `<main>` already says where the page's words are), `stats` stays a list and not a `dl`, and `timeline` has no `<time>`, because its dates are words such as "1987" or "Spring" and not days.
+
 **A page that shows every block (step C3, built 2026-12-27).** `astro dev` serves `/_carapace/blocks/`: each block of the site, Carapace's and its own, drawn from its example in the site's own layout and styles. It follows the browser's light or dark setting, as every page does. An example that names a picture beside the page gets a sample picture, and the form example is drawn with a form the site has. `astro build` never gets the route, so the page is in no built site, sitemap or address list. Measured first: a route added only when the command is `dev` leaves no file and no word in a build, and a site could put a page of its own at the same address, so `carapace check` fails a page in `content/_carapace/`.
 
 **The theme check (step C5, built 2026-12-27).** `carapace check` reads `src/styles/custom.css` as text, with no browser: the names set on `:root`, for every visitor and inside `@media (prefers-color-scheme: dark)`, laid over the names of Carapace's own stylesheet in the order a browser reads them. It fails a pair of text and what it sits on under 4.5:1 in light or in dark (20 pairs, taken from what the stylesheet draws), and a name one typo from one of Carapace's that nothing in the file reads. It warns about a colour it can't work out (`color-mix()`, a see-through colour, any colour space but hex, `rgb()` and `hsl()`) and about a third font file. Measured first: a colour a site sets with no dark value is used in dark too, since the site's file loads after Carapace's dark block. So "no dark value" is no failure by itself. It fails when the light value can't be read in dark, and the fix line says to set it there. Fonts today: the starter names one file, a variable Manrope for headings, in an `@font-face` rule in `custom.css`, and text is the visitor's own font. The token names are the ones 0.1 has. None was renamed.
 
-**The site's language and words (step C6, built 2026-12-27).** `content/site.json` takes `"lang"`, a language tag that the layout writes on `<html>`, and `"words"`, the site's own for each word Carapace writes by itself. English and Carapace's words for whatever is left out. The words are in one table, `src/words.ts`, 24 of them when this was built (a video's captions label made 25 in step C6b, the map link's words 26 in step C7, and the frame's six made 32 in step C10): the skip link, the two menus' names, the home link's name, "Built with", the seven days and "to", a form's button and its hidden field's label, and what the Markdown copy says of a callout and a form. Found first, by a search of `components/` and `layouts/`: those were every word a component or the layout wrote. A name that isn't in the table stops the build with the nearest one and the whole list. Left in English on purpose: what search engines read as schema.org values (`Monday`), and `robots.txt`.
+**The site's language and words (step C6, built 2026-12-27).** `content/site.json` takes `"lang"`, a language tag that the layout writes on `<html>`, and `"words"`, the site's own for each word Carapace writes by itself. English and Carapace's words for whatever is left out. The words are in one table, `src/words.ts`, 24 of them when this was built (a video's captions label made 25 in step C6b, the map link's words 26 in step C7, the frame's six made 32 in step C10, and an article's two made 34 in step C12): the skip link, the two menus' names, the home link's name, "Built with", the seven days and "to", a form's button and its hidden field's label, and what the Markdown copy says of a callout and a form. Found first, by a search of `components/` and `layouts/`: those were every word a component or the layout wrote. A name that isn't in the table stops the build with the nearest one and the whole list. Left in English on purpose: what search engines read as schema.org values (`Monday`), and `robots.txt`.
 
 **What an agent has to read stays small.** `AGENTS.md` at or under 2,000 tokens, and a page change at or under 5,000 in all, each held by a test. The block list has two levels: one line for each block first, then the whole entry of the ones a page uses.
 
@@ -702,6 +704,56 @@ A menu item, an event, a product or a review isn’t a block. It is an entry of 
 - **It isn’t a skill.** A guide can’t keep two copies in step, and a build that writes one copy doesn’t have to. The `build-site` guide asks for the business details once, and that is the agent’s whole part.
 
 What others do: Wix writes `LocalBusiness` from the business details by itself. Squarespace, Framer and Webflow leave it as code pasted into a page, which is where it goes out of date.
+
+**Accessibility rules in the check (step C12, first part built 2026-12-28).** The rules are Carapace's own, in `src/check/a11y.ts`, on each built page, so they see what a layout and a component add as well as the content. Each finding has the built page, the line, the element and a fix. axe-core is not in the package (25 MB and 30 packages in every install, and its findings name no line). It runs in this repository's CI on our own blocks, and step C12b runs it in a site's CI when a layout, a component or CSS changes.
+
+| The page has | Level |
+|---|---|
+| A picture with no `alt` attribute (`alt=""` is a decoration and passes) | Error |
+| A field with no label: no `<label for>`, not inside a `<label>`, no `aria-label`, `aria-labelledby` or `title` | Error |
+| A link or a button with no words: no text, no picture with alt text, no `aria-label` | Error |
+| No `lang` on `<html>` | Error |
+| The same `id` twice | Error |
+| A second `<main>` | Error |
+| A heading level skipped going down (`h1` then `h3`) | Warning |
+| A second `h1`, or none | Warning |
+| A link that says only "click here", "here", "read more", "more", "link" | Warning |
+
+A part of the page that is `hidden` or `aria-hidden="true"` is left alone. Measured on carapace-cms.com's 43 built pages: no error and 3 warnings, each a level-3 heading straight under the top one. The `callout` block is `<div role="note">` and not `<aside>`, because an `<aside>` is a landmark and a page with two callouts had two with no name (axe-core found it).
+
+**Two second opinions, in this repository only (step C12, built 2026-12-28).** Neither is in the package, and `carapace check` uses neither. axe-core, pinned, runs in `pnpm test` on the built `site` fixture and on a page that holds the example of every block in the registry, and fails on anything it is sure of. Colour contrast is left to the theme check, since axe-core runs in jsdom, which draws nothing. Lighthouse, pinned, runs in CI on the starter's built home page and holds four scores to floors: performance 80, accessibility 95, best practices 95, SEO 95. Measured 2026-12-28: axe-core finds nothing in a block or the layout, and the starter scores 100 on all four. A site's owner who wants the same runs Lighthouse or axe on the live site, and the layout guide says so.
+
+**Found by search: the warnings (step C12, built 2026-12-28).** `src/check/search.ts` looks across every built page. All of it is a warning, since each takes a judgement, and all of it is practice every search engine shares. A page that says `noindex` and the 404 page are left out.
+
+| Across the site | The warning |
+|---|---|
+| Two pages with the same `<title>` | On the second, naming the first |
+| Two pages with the same description | On the second, naming the first |
+| No description | On the page |
+| A description under 50 characters, or over 160 | On the page, with its length |
+| No other page links to the page | On the page. The menu's links count, a link to itself doesn't, and the home page is never named |
+
+Measured on carapace-cms.com's 43 built pages: 3 warnings, each a description of 177 to 183 characters. The fix lines say to put what matters in the first 120 characters, since a phone shows about that many (Mike, 2026-12-28). That is advice and never a warning: 30 of the website's 43 descriptions are over 125 characters, and a warning on most pages is one nobody reads. No search engine documents a limit.
+
+**Against `main`, in `carapace ci` only** (`src/check/listing.ts`). Mike, 2026-12-28: a page that was indexed and stops is a different risk from a new page that starts unlisted. Nothing here stops a change. It makes the change say so.
+
+| The change | What the check says |
+|---|---|
+| A page that `main` lists now says `noindex: true` | One warning that names the pages: "will no longer be listed by search engines" |
+| A new page that says `noindex: true` | Nothing |
+| A page that said `noindex: true` on `main` no longer does | One plain line under the report, and no warning: "will now be listed by search engines" |
+| `"url"` in `content/site.json` changes from one address to another | A warning. Setting it for the first time is none |
+
+A page that is removed is not here: the address list already fails a change that takes an address away with no redirect.
+
+**Budgets in the check (step C12, built 2026-12-28).** `src/check/budget.ts`, on the built pages. Each is a warning. Measured first on carapace-cms.com's 43 built pages: the heaviest page is 46 KB with its stylesheet, the largest picture is 200 KB, there is one font file and no script that holds a page. So each budget is far above what a site built from the blocks weighs, and a warning means something was added by hand.
+
+| The budget | The warning |
+|---|---|
+| A page's HTML with the stylesheets and scripts it loads from the site: 500 KB | On the page. Pictures are not in the number, and neither is a file from another site, whose size isn't known |
+| One picture file: 500 KB | Once, on the first page that shows it. `src` and every `srcset` address are read |
+| Font files named by a page's stylesheets: 4 | On the page |
+| A `<script src>` in the head with no `defer`, no `async` and not a module | On the script's line |
 
 **Search data from the blocks (step C11, built 2026-12-27).** The rule, from Mike: search is not only Google, so nothing here is judged by what one engine shows. It is tried and true practice, schema.org’s own types, and only words a visitor can read on the page. Nobody types any of it. `blockFacts` in `src/structured.ts` reads the page’s body, and the layout adds what it finds to the page’s one data block.
 

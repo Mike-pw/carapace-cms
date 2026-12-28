@@ -67,6 +67,9 @@ jobs:
           npm install --no-save --no-audit --no-fund "$RUNNER_TEMP"/pack/*.tgz
           npm run build
           npx carapace check
+      # A second opinion from outside: four scores on the built home page, each held to a floor.
+      - name: Lighthouse on the starter
+        run: node scripts/lighthouse.mjs starter/dist
 
 
   website:

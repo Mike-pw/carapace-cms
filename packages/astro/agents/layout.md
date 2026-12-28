@@ -16,7 +16,7 @@ It wraps Carapace's own layout, which draws the header, the menu and the footer,
   | A list of the page's sections beside a long page | `shape: article` |
   | That list and a menu of the pages in the same folder | `shape: docs` on each page of the folder. `order: 2` in the metadata puts a page second in that menu. |
 
-  Carapace also does three things by itself. A menu of more than three links folds behind a button on a phone. A page inside a folder shows the way back up, and `"breadcrumb": false` in `content/site.json` turns that off. Each `##` and `###` heading has a small link to itself, and `"sectionLinks": false` turns that off.
+  Carapace also does three things by itself. A menu of more than three links folds behind a button on a phone. A page inside a folder shows the way back up, and `"breadcrumb": false` in `content/site.json` turns that off. Each `##` and `###` heading has a small link to itself, and `"sectionLinks": false` turns that off. An article with a `date` says the day it was published under its words, and the day it changed when it has `updated`.
 - **Keep what is there:** the icon line, the `<slot />`, and the `{site.setup && <Setup />}` line.
 - **One frame for the whole site.** A single page can't pick a different one.
 
@@ -76,3 +76,5 @@ The same things it refuses in a page, because the frame is on every page.
 - **Words a visitor reads** belong in `content/`, not here. A link label in a footer is fine.
 
 Run `npm run check` after every change to this file. It builds the site and checks every page, so a mistake here shows up at once.
+
+The check's accessibility rules are few and sure: a picture with no alt text, a field with no label, a link with no words. They can't judge how a layout or a component of your own looks or reads aloud. If the person wants more, tell them to run Lighthouse or axe on the live site, both free, and bring you what it says.

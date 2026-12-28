@@ -10,6 +10,9 @@ import { configLine, legacyFiles } from '../legacy.js';
 import { ownPrefix, type CarapacePlugin, type Site } from '../plugin.js';
 import type { Settings } from '../settings.js';
 import { isVersion, packageVersion, versionFile } from '../version.js';
+import { a11yProblems } from './a11y.js';
+import { budgetProblems } from './budget.js';
+import { searchProblems } from './search.js';
 import { fileReader, htmlProblems } from './html.js';
 import { checkPage, type FindFile, type Problem } from './page.js';
 import { linkProblems, svgProblems } from './svg.js';
@@ -137,6 +140,21 @@ export function ownChecks(settings: Settings): CarapacePlugin[] {
         const read = fileReader(site.built.dir, site.built.base);
         return site.built.pages.flatMap(({ html, file }) => htmlProblems(html, file, { embeds: settings.embeds, read }));
       },
+    },
+    {
+      // What a built page needs for a person who can't see it, or who uses a keyboard.
+      name: `${ownPrefix}a11y`,
+      check: (site) => (site.built ? site.built.pages.flatMap(({ html, file }) => a11yProblems(html, file)) : []),
+    },
+    {
+      // Across the built pages: a title and a description of each page's own, and a link to each from another.
+      name: `${ownPrefix}search`,
+      check: (site) => (site.built ? searchProblems(site.built.pages, site.built.base) : []),
+    },
+    {
+      // What makes a built page slow on a phone: its weight, a large picture, many fonts, a script that holds the page.
+      name: `${ownPrefix}budgets`,
+      check: (site) => (site.built ? budgetProblems(site.built.pages, fileReader(site.built.dir, site.built.base)) : []),
     },
     {
       // Old addresses keep answering. Before the build, the redirect list as written. After it, against the pages the site has.

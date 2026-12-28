@@ -1,5 +1,6 @@
 ---
 // Props come from the block registry, through the Markdoc schema, with defaults filled in.
+// A note and not a part of the page: an <aside> is a landmark, and a page with two would have two with no name.
 const { type } = Astro.props;
 ---
-<aside class={`callout callout-${type}`}><slot /></aside>
+<div class={`callout callout-${type}`} role="note"><slot /></div>
