@@ -372,6 +372,9 @@ A `nav` item may hold `children`, a list of the same `label` and `href`, one lev
 - An item with `children` may have an `href` of its own or none. The breadcrumb and "current page" marks follow a child's address.
 - The check fails `children` inside `children`, and a child with no `href`.
 - Done when: tests for the built HTML wide and narrow, the check's two failures, the words in the words table and the French test, screenshots for Mike before merge, and `build-site.md` shows it.
+Built 2026-12-28, on the branch `r2-menu`. SPEC.md has it under "A list under a menu item". Found first: `<details>` with a shared `name` is in every current browser since September 2024, and `popover` would close on a click outside but can't sit under its button without CSS anchor positioning, still partial in Firefox and Safari. So `<details>`, and the list closes when its item is pressed again, another opens, or a link is followed. Decided on the way, each with its reason in SPEC.md: an item's own link leads its list; a menu with any list folds on a phone; the footer lists each address once; no new word, since the button's words are the item's label. Not tried by anyone: Safari, a real phone and a real screen reader. Screenshots for Mike are in `docs/research/core-2026-12-28/r2/`, for checkpoint 1: merged before he saw them, under the leave of 2026-12-28, and a change he wants is a follow-up.
+
+**The guard's review is Mike's (2026-12-28).** He didn't write the guard, so he reads it fresh. At checkpoint 3 the agent gives him a handoff written for him: what the guard promises and what it doesn't; the five or six places that matter most, each with its file, what it should do and how it could fail (the signature check on what GitHub sends, how a change is judged, the token and what it can do, what is logged, what happens when GitHub or storage fails); things to try by hand on the test repository with the result to expect; where the agent thinks it is weakest; and a fresh agent's findings first, so his time goes to judgement.
 
 **Step R3. A gallery that keeps each picture's shape.**
 `gallery` crops every picture to one shape, which is right for work of one kind and wrong for a photographer's mixed shapes: the agent built a masonry layout by hand, one CSS edit for each gallery page. `gallery` gains one attribute (name it when building: `crop` true or false, or `fit`), and with it off the pictures keep their own shapes and fill columns, with no script.
@@ -406,6 +409,15 @@ Done when: the contract's motion test covers each, and each warning has a test.
 A small print stylesheet goes with this step if it stays small: no header, no menu, no buttons, black on white, and a link's address after its words. Mike: cheap is fine, and it isn't needed.
 
 **Left out, on purpose.** Languages written right to left. Step C6 covers a site's words and not their direction. Mike, 2026-12-27: valid, and nobody has asked.
+
+**Step W1. The website, page by page, and the spec cleaned out. (website, and this repo for `SPEC.md`)** Asked by Mike, 2026-12-28: "a full page by page review of website to align with the current product direction and make things clear". It can wait until 1.0 is ready, so it goes in the last stretch, when the product has stopped moving.
+- **Every page of carapace-cms.com against the product as built:** commands, settings, block names, pictures and version numbers, and anything that still speaks of v1 or the old MCP server.
+- **The docs for two readers** (Mike, 2026-12-27): "Build a site" for an owner and their agent, "How it works" for a developer. Block pages by group, every option shown (step C4b).
+- **The home page and `/about`**, so each benefit is said in plain words. Mike's list: security, performance, accessibility, SEO and AEO (found by search engines and by AI answers), content history with versions and rollback, the output is a plain GitHub repo with no AI as a dependency, made for a person and an AI working together, "whatever else we have discussed and plan".
+- **`SPEC.md` cleaned out:** outdated sections, designs that were replaced, and references to the old MCP server where they make no sense, with the decisions that still hold kept.
+- The words on the home page and `/about` are Mike's voice. The agent writes the draft and opens the pull request, and does not merge it: Mike reads it at the checkpoint.
+- Asked of Mike on 2026-12-28 and not yet answered: whether a theme switch on the block pages and no live playground is still right for 1.0; whether "the demo" means one small real site linked from the home page (the agent's suggestion) or the block pages; and whether pages about v1 are deleted with redirects (the agent's suggestion) or kept under an "older versions" heading.
+
 
 **Then the steps already written.** Step 18 (lists), which brings pagination. Step 19 (behaviours), which now means the six in the spec, with the buttons on `carousel` and a switch between light and dark. L5 follows C5 and C12, since those are the checks that let level 2 pass. Then step 20 with L6 and L7, step 21 and step 22.
 

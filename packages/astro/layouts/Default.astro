@@ -10,7 +10,7 @@
 import { getCollection } from 'astro:content';
 import site from 'virtual:carapace/site';
 import { folderMenu, sections, shapeClass } from '../dist/frame.js';
-import { addressLines as lines, creditLink, daysSaid, dial, isCurrent, profileName, siteDetails } from '../dist/site.js';
+import { addressLines as lines, creditLink, daysSaid, dial, isCurrent, navLinks, profileName, siteDetails } from '../dist/site.js';
 import { blockFacts, crumbs, dataBlock, structuredData } from '../dist/structured.js';
 import { siteWords } from '../dist/words.js';
 
@@ -48,8 +48,13 @@ const inThisSection = shape === 'docs' ? folderMenu(page.id, titles) : [];
 // An article says when it was published and when it last changed, in the page's language. The data block holds the same days.
 const day = new Intl.DateTimeFormat(lang, { dateStyle: 'long', timeZone: 'UTC' });
 const dates = shape === 'article' && date ? [{ label: words.published, on: date }, ...(updated ? [{ label: words.updated, on: updated }] : [])] : [];
-// A menu of more than three links folds behind a button on a phone. A short one stays as it is.
-const folds = nav.length > 3;
+// A menu of more than three links folds behind a button on a phone, and so does one with a list under an item.
+// A short, flat one stays as it is.
+const folds = nav.length > 3 || nav.some((item) => item.children);
+// The footer lists every link of the menu once, the first time its address comes up.
+const footerLinks = navLinks(nav).filter((link, index, all) => all.findIndex((other) => other.href === link.href) === index);
+// An item with links under it is marked when the page being shown is one of them.
+const holdsCurrent = (item) => navLinks([item]).some((link) => isCurrent(link.href, path));
 const data =
   canonical && all
     ? structuredData({
@@ -108,9 +113,23 @@ const data =
           {nav.length > 0 && (
             <nav class={`site-nav${folds ? ' site-nav-folds' : ''}`} aria-label={words.menu}>
               <ul>
-                {nav.map((item) => (
-                  <li><a href={item.href} aria-current={isCurrent(item.href, path)}>{item.label}</a></li>
-                ))}
+                {nav.map((item) =>
+                  item.children ? (
+                    <li>
+                      {/* One shared name, so opening one list closes another. A list is a `details`: it opens by a click, a tap or the keyboard, with no script. */}
+                      <details name="site-nav" class={holdsCurrent(item) ? 'site-nav-current' : undefined}>
+                        <summary>{item.label}</summary>
+                        <ul>
+                          {navLinks([item]).map((link) => (
+                            <li><a href={link.href} aria-current={isCurrent(link.href, path)}>{link.label}</a></li>
+                          ))}
+                        </ul>
+                      </details>
+                    </li>
+                  ) : (
+                    <li><a href={item.href} aria-current={isCurrent(item.href, path)}>{item.label}</a></li>
+                  ),
+                )}
               </ul>
             </nav>
           )}
@@ -121,7 +140,17 @@ const data =
               <nav aria-label={words.menu}>
                 <ul>
                   {nav.map((item) => (
-                    <li><a href={item.href} aria-current={isCurrent(item.href, path)}>{item.label}</a></li>
+                    <li>
+                      {item.href ? <a href={item.href} aria-current={isCurrent(item.href, path)}>{item.label}</a> : <span class="site-menu-name">{item.label}</span>}
+                      {/* On a phone the links under an item are all shown, with no second fold. */}
+                      {item.children && (
+                        <ul class="site-menu-under">
+                          {item.children.map((link) => (
+                            <li><a href={link.href} aria-current={isCurrent(link.href, path)}>{link.label}</a></li>
+                          ))}
+                        </ul>
+                      )}
+                    </li>
                   ))}
                 </ul>
               </nav>
@@ -204,7 +233,7 @@ const data =
             {nav.length > 0 && (
               <nav aria-label={words.footerMenu}>
                 <ul class="footer-links">
-                  {nav.map((item) => <li><a href={item.href}>{item.label}</a></li>)}
+                  {footerLinks.map((item) => <li><a href={item.href}>{item.label}</a></li>)}
                 </ul>
               </nav>
             )}
