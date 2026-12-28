@@ -721,6 +721,8 @@ What others do: Wix writes `LocalBusiness` from the business details by itself. 
 
 A part of the page that is `hidden` or `aria-hidden="true"` is left alone. Measured on carapace-cms.com's 43 built pages: no error and 3 warnings, each a level-3 heading straight under the top one. The `callout` block is `<div role="note">` and not `<aside>`, because an `<aside>` is a landmark and a page with two callouts had two with no name (axe-core found it).
 
+**Two second opinions, in this repository only (step C12, built 2026-12-28).** Neither is in the package, and `carapace check` uses neither. axe-core, pinned, runs in `pnpm test` on the built `site` fixture and on a page that holds the example of every block in the registry, and fails on anything it is sure of. Colour contrast is left to the theme check, since axe-core runs in jsdom, which draws nothing. Lighthouse, pinned, runs in CI on the starter's built home page and holds four scores to floors: performance 80, accessibility 95, best practices 95, SEO 95. Measured 2026-12-28: axe-core finds nothing in a block or the layout, and the starter scores 100 on all four. A site's owner who wants the same runs Lighthouse or axe on the live site, and the layout guide says so.
+
 **Found by search: the warnings (step C12, built 2026-12-28).** `src/check/search.ts` looks across every built page. All of it is a warning, since each takes a judgement, and all of it is practice every search engine shares. A page that says `noindex` and the 404 page are left out.
 
 | Across the site | The warning |
