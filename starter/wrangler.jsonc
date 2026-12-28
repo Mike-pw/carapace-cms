@@ -3,6 +3,12 @@
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "my-site",
   "compatibility_date": "2026-12-01",
+  // The site is built before it is uploaded, whatever the host's own build command says.
+  // Cloudflare's form sometimes leaves that command empty, and then there is no dist/ to upload.
+  "build": {
+    "command": "npm run build",
+    "watch_dir": "content"
+  },
   "assets": {
     "directory": "./dist",
     "not_found_handling": "404-page"
