@@ -59,6 +59,8 @@ export interface CiOptions {
   main?: string;
   /** How npm's registry is asked. A test brings its own. */
   ask?: typeof fetch;
+  /** The time a package's age is counted from. The default is the clock. A test brings its own. */
+  now?: number;
   env?: Env;
   run?: Run;
   unprotected?: (env: Env) => Promise<Unprotected | undefined>;
@@ -70,7 +72,7 @@ export interface CiOptions {
  * reason to change. It is run from `main`'s copy of the package, on a change in a folder of
  * its own: a change can't bring the judge it is judged by.
  */
-export async function ci({ change, main = fileURLToPath(new URL('../../../../', import.meta.url)), ask: askNpm = fetch, env = process.env, run: start = run, unprotected: ask = unprotectedMain, say = (line) => void process.stdout.write(`${line}\n`) }: CiOptions): Promise<number> {
+export async function ci({ change, main = fileURLToPath(new URL('../../../../', import.meta.url)), ask: askNpm = fetch, now, env = process.env, run: start = run, unprotected: ask = unprotectedMain, say = (line) => void process.stdout.write(`${line}\n`) }: CiOptions): Promise<number> {
   const repo = env.GITHUB_REPOSITORY ?? '';
   const number = pullRequest(env);
   if (!/^[\w.-]+\/[\w.-]+$/.test(repo) || number === undefined) {
@@ -115,6 +117,7 @@ export async function ci({ change, main = fileURLToPath(new URL('../../../../', 
           changeJson: read(change, 'package.json') ?? '',
           changeLock: read(change, 'package-lock.json'),
           ask: askNpm,
+          ...(now === undefined ? {} : { now }),
         })
       : undefined;
     const packageLines = packages && packages.lines.length > 0 ? ['', '### What this change installs', '', ...packages.lines, ''].join('\n') : '';
