@@ -9,7 +9,7 @@ import { writeRedirects } from './addresses.js';
 import { blockPageAddress, blockPageFile, blockPictureAddress, blockPageSource } from './block-page.js';
 import { frameSrc } from './embeds.js';
 import { drawnForms, formAction } from './forms.js';
-import { siteBusinessAt, siteName, siteUrl, siteWordsAt, writeCopies, writeFound } from './found.js';
+import { siteActionAt, siteBusinessAt, siteName, siteUrl, siteWordsAt, writeCopies, writeFound } from './found.js';
 import { writeHeaders } from './headers.js';
 import { siteStylesFile } from './folders.js';
 import { legacyFiles } from './legacy.js';
@@ -276,7 +276,7 @@ export default function carapace(options: CarapaceOptions = {}): AstroIntegratio
         if (moved > 0) logger.info(`_redirects sends ${moved} old ${moved === 1 ? 'address' : 'addresses'} on.`);
 
         // The picture a shared link shows, for every page that names none.
-        const shared = await writeShareImages(out, root, site, base, siteName(root));
+        const shared = await writeShareImages(out, root, site, base, siteName(root), { article: siteWordsAt(root).readMore, site: siteActionAt(root) });
         if (shared.drawn > 0) logger.info(`Drew ${shared.drawn} share ${shared.drawn === 1 ? 'image' : 'images'}.`);
         else if (shared.why) logger.info(shared.why);
 

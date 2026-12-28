@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { describe, expect, test } from 'vitest';
-import { readsOnWhite, shareSvg, siteAccent } from '../src/share.js';
+import { logoFile, readsOnWhite, shareSvg, siteAccent } from '../src/share.js';
 
 const shapes = (svg: string, colour: string): number => svg.split(`<path fill="${colour}"`).length - 1;
 const ink = '#0d1b2a';
@@ -11,13 +11,36 @@ const quiet = '#445566';
 describe('the share image', () => {
   const words = { name: 'Riverside Bikes', title: 'Repairs', description: 'What we fix, and how long it takes.' };
 
-  test('is 1200 by 630, with a bar in the site’s colour, the name, the title and the description', () => {
+  test('is 1200 by 630, with the name, the title and the description on the left and a panel in the site’s colour on the right', () => {
     const svg = shareSvg({ ...words, accent: '#b00020' }) ?? '';
     expect(svg).toMatch(/^<svg xmlns="http:\/\/www.w3.org\/2000\/svg" width="1200" height="630">/);
-    expect(svg).toContain('<rect width="1200" height="14" fill="#b00020"/>');
+    expect(svg).toContain('<rect width="380" height="630" fill="#b00020"/>');
     expect(shapes(svg, '#b00020')).toBe(1);
     expect(shapes(svg, ink)).toBe(1);
     expect(shapes(svg, quiet)).toBe(1);
+    // No button unless one is asked for.
+    expect(svg).not.toContain('rx="32"');
+  });
+
+  test('the words stop before the panel', () => {
+    const svg = shareSvg({ ...words, title: 'Wide words '.repeat(12), description: 'More wide words. '.repeat(20), action: 'Book a repair' }) ?? '';
+    const furthest = Math.max(...[...svg.matchAll(/<path fill="[^"]+" d="([^"]+)"/g)].flatMap(([, d = '']) => [...d.matchAll(/[ML](-?[\d.]+) /g)].map(([, x]) => Number(x))));
+    // A letter may hang a pixel or two past where its line ends.
+    expect(furthest).toBeLessThan(820 - 40);
+  });
+
+  test('a button at the foot says what to do next, in the site’s colour', () => {
+    const svg = shareSvg({ ...words, accent: '#b00020', action: 'Book a repair' }) ?? '';
+    expect(svg).toMatch(/<rect x="80" y="486" width="\d+" height="64" rx="32" fill="#b00020"\/><path fill="#ffffff"/);
+    // On a pale colour the button's words are dark.
+    expect(shareSvg({ ...words, accent: '#ffd54a', action: 'Book a repair' })).toMatch(/rx="32" fill="#ffd54a"\/><path fill="#0d1b2a"/);
+  });
+
+  test('with a logo to lay over it, the name is left out and the title starts lower', () => {
+    const [plain, withLogo] = [shareSvg({ ...words, accent: '#b00020' }) ?? '', shareSvg({ ...words, accent: '#b00020', logo: true }) ?? ''];
+    expect(shapes(plain, '#b00020')).toBe(1);
+    expect(shapes(withLogo, '#b00020')).toBe(0);
+    expect(shapes(withLogo, ink)).toBe(1);
   });
 
   test('holds shapes and no text, so it looks the same on every machine', () => {
@@ -32,7 +55,7 @@ describe('the share image', () => {
 
   test('a long title wraps, and stops at three lines', () => {
     const long = 'How to choose a bicycle for a long commute through a city with hills, rain, tram lines and very little room to park at either end of the day';
-    expect(shapes(shareSvg({ ...words, title: 'A title of middling length that needs two lines' }) ?? '', ink)).toBe(2);
+    expect(shapes(shareSvg({ ...words, title: 'A title of middling length, two lines' }) ?? '', ink)).toBe(2);
     expect(shapes(shareSvg({ ...words, title: long }) ?? '', ink)).toBe(3);
   });
 
@@ -47,11 +70,11 @@ describe('the share image', () => {
     expect(shapes(svg, ink)).toBe(1);
   });
 
-  test('a pale site colour stays on the bar, and the name is drawn in the heading’s colour', () => {
+  test('a pale site colour stays on the panel, and the name is drawn in the heading’s colour', () => {
     expect(readsOnWhite('#b00020')).toBe(true);
     expect(readsOnWhite('#ffd54a')).toBe(false);
     const svg = shareSvg({ ...words, accent: '#ffd54a' }) ?? '';
-    expect(svg).toContain('<rect width="1200" height="14" fill="#ffd54a"/>');
+    expect(svg).toContain('<rect width="380" height="630" fill="#ffd54a"/>');
     expect(shapes(svg, '#ffd54a')).toBe(0);
     expect(shapes(svg, ink)).toBe(2);
   });
@@ -85,5 +108,18 @@ describe('the site’s colour', () => {
     expect(siteAccent(named)).toBeUndefined();
     rmSync(none, { recursive: true, force: true });
     rmSync(named, { recursive: true, force: true });
+  });
+});
+
+describe('the site’s logo, for the share image', () => {
+  test('is src/assets/logo.svg, or a picture of the same name, and nothing when there is none', () => {
+    const root = mkdtempSync(path.join(tmpdir(), 'carapace-logo-'));
+    expect(logoFile(root)).toBeUndefined();
+    mkdirSync(path.join(root, 'src/assets'), { recursive: true });
+    writeFileSync(path.join(root, 'src/assets/logo.png'), '');
+    expect(logoFile(root)).toBe(path.join(root, 'src/assets/logo.png'));
+    writeFileSync(path.join(root, 'src/assets/logo.svg'), '<svg xmlns="http://www.w3.org/2000/svg"/>');
+    expect(logoFile(root)).toBe(path.join(root, 'src/assets/logo.svg'));
+    rmSync(root, { recursive: true, force: true });
   });
 });

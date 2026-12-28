@@ -513,6 +513,9 @@ describe('a site that says its address in content/site.json', () => {
     cpSync(fixture('site'), copy, { recursive: true, filter: (source) => !/[\\/](dist|\.astro|node_modules)$/.test(source) });
     const file = path.join(copy, 'content/site.json');
     writeFileSync(file, JSON.stringify({ ...JSON.parse(readFileSync(file, 'utf8')), url: 'https://shop.example', currency: 'CAD' }));
+    // A logo where the layout guide puts one, which the share image lays over its top left.
+    mkdirSync(path.join(copy, 'src/assets'), { recursive: true });
+    writeFileSync(path.join(copy, 'src/assets/logo.svg'), '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 28" width="120" height="28"><rect width="120" height="28" fill="#b00020"/></svg>');
     // The prices page gains a day it changed, two questions and a plan, for the data block and the sitemap.
     const prices = path.join(copy, 'content/prices.mdoc');
     writeFileSync(
@@ -628,6 +631,14 @@ Yes, for a tune-up.
     expect(built('repairs/index.md')).toMatch(/^# \S/);
     expect(built('repairs/index.md')).not.toContain('{%');
     expect(built('llms-full.txt').match(/^Source: https:\/\/shop\.example\//gm)).toHaveLength(5);
+  });
+
+  test('the site’s logo is laid over the top left of the share image', async () => {
+    // sharp is Astro's, as it is for the build.
+    const from = createRequire(import.meta.url).resolve('astro/package.json');
+    const sharp = createRequire(from)('sharp') as (file: string) => { extract(box: object): { raw(): { toBuffer(): Promise<Buffer> } } };
+    const pixel = await sharp(path.join(copy, 'dist/_share/repairs.png')).extract({ left: 100, top: 80, width: 1, height: 1 }).raw().toBuffer();
+    expect([...pixel.subarray(0, 3)]).toEqual([0xb0, 0x00, 0x20]);
   });
 
   test('every page gets a share image the build drew, 1200 by 630, and the tags for it', () => {

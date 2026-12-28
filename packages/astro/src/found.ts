@@ -72,6 +72,15 @@ export function siteBusinessAt(root: string): DrawnBusiness | undefined {
 }
 
 /** The site's name from `content/site.json`, or an empty string. */
+/** The words on the site's own main button, from `action` in `content/site.json`, or undefined when it has none. */
+export function siteActionAt(root: string): string | undefined {
+  try {
+    return siteDetails(JSON.parse(readFileSync(path.resolve(root, siteFile), 'utf8'))).action?.label;
+  } catch {
+    return undefined;
+  }
+}
+
 export function siteName(root: string): string {
   try {
     const raw = JSON.parse(readFileSync(path.resolve(root, siteFile), 'utf8')) as { name?: unknown };
