@@ -1,12 +1,17 @@
 ---
 // A Markdown image, ![alt](./file.jpg), drawn the way the media block draws one.
+import site from 'virtual:carapace/site';
+import { siteWords } from '../dist/words.js';
 import Pic from './Pic.astro';
 
 // `src` is the file as Astro read it when it is beside the page, or the address as written.
 // `block` is the block the image is inside, when that block draws its pictures its own way: a gallery's are
 // thumbnails of one shape, a carousel's are one shape and one width, and a row of logos is small ones.
-const { src, alt = '', first, block } = Astro.props;
+// A gallery with lightbox=true adds '+lightbox' to its name, and each picture opens large.
+// `number` is which of the page's pictures that open large this one is, counted where the page is walked in order.
+const { src, alt = '', first, block = '', number } = Astro.props;
 const image = typeof src === 'object' ? src : undefined;
+const [inside, large] = block.split('+');
 const ways = {
   gallery: { class: 'gallery-picture', ratio: '4:3', shown: 352 },
   // A gallery with crop=false: the same size, and the picture's own shape.
@@ -15,6 +20,11 @@ const ways = {
   // A logo keeps its own shape, and is drawn small.
   logos: { class: 'logos-picture', shown: 160 },
 };
-const how = ways[block] ?? { class: 'media media-image' };
+const how = ways[inside] ?? { class: 'media media-image' };
+const id = `lightbox-${number}`;
 ---
-<Pic {...how} first={first} image={image} src={image ? undefined : src} alt={alt} />
+{large ? (
+  <button class="gallery-open" type="button" popovertarget={id}><Pic {...how} first={first} image={image} src={image ? undefined : src} alt={alt} /></button><span class="lightbox" id={id} popover><button class="lightbox-close" type="button" popovertarget={id} popovertargetaction="hide" aria-label={siteWords(site).words.close}><Pic class="lightbox-picture" wide image={image} src={image ? undefined : src} alt={alt} /><span class="lightbox-mark" aria-hidden="true">×</span></button></span>
+) : (
+  <Pic {...how} first={first} image={image} src={image ? undefined : src} alt={alt} />
+)}

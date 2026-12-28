@@ -524,6 +524,12 @@ They had my bike back on the road the same day.
         required: false,
         default: true,
       },
+      lightbox: {
+        type: 'boolean',
+        description: 'Whether a picture opens large, over the page, when it is pressed. A lightbox. No script: a browser too old for it leaves the gallery as it is.',
+        required: false,
+        default: false,
+      },
     },
     children: 'flow',
     example: `{% gallery columns=2 %}

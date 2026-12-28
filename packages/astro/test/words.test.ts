@@ -36,6 +36,7 @@ const french: Record<Word, string> = {
   send: 'Envoyer',
   leaveEmpty: 'Laissez ce champ vide',
   captions: 'Sous-titres',
+  close: 'Fermer',
   directions: 'Itinéraire',
   note: 'Remarque',
   tip: 'Astuce',

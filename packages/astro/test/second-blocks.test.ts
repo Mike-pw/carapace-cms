@@ -88,7 +88,8 @@ describe('the second batch in a built site', () => {
         '{% gallery columns=2 %}\n![Hills, one](./hills.jpg)\n![Hills, two](./small.jpg)\n{% /gallery %}\n\n' +
         '{% carousel label="Photos of the workshop" %}\n![The bench](./hills.jpg)\n![The stand](./hills.jpg)\n{% /carousel %}\n\n' +
         '![Hills, in the column](./hills.jpg)\n\n' +
-        '{% gallery columns=4 crop=false %}\n![Hills, whole](./hills.jpg)\n![Hills, small and whole](./small.jpg)\n{% /gallery %}\n',
+        '{% gallery columns=4 crop=false %}\n![Hills, whole](./hills.jpg)\n![Hills, small and whole](./small.jpg)\n{% /gallery %}\n\n' +
+        '{% gallery lightbox=true %}\n![Hills, to open](./hills.jpg)\n![Hills, to open again](./hills.jpg)\n{% /gallery %}\n',
     );
     try {
       await promisify(execFile)(process.execPath, [astro, 'build', '--root', root], { env });
@@ -143,6 +144,30 @@ describe('the second batch in a built site', () => {
       expect(each).not.toContain('pic-4x3');
       expect(each).toContain('loading="lazy"');
     }
+  });
+
+  test('a gallery with lightbox=true makes each picture a button that opens it large, with no script', () => {
+    const html = strip(built('second/index.html'));
+    const gallery = html.slice(html.lastIndexOf('<div class="gallery gallery-3">'));
+    const opens = gallery.match(/<button class="gallery-open" type="button" popovertarget="lightbox-\d+">/g) ?? [];
+    // The same file twice is two pictures, each with a name of its own on the page.
+    expect(opens.map((each) => /lightbox-\d+/.exec(each)?.[0])).toEqual(['lightbox-1', 'lightbox-2']);
+    const large = /<span class="lightbox" id="lightbox-1" popover>(.*?)<\/span><\/button><\/span>/.exec(gallery)?.[1] ?? '';
+    expect(large).toContain('<button class="lightbox-close" type="button" popovertarget="lightbox-1" popovertargetaction="hide" aria-label="Close">');
+    // The large one is as wide as the screen, in its own shape, and waits until it is opened.
+    expect(large).toContain('sizes="100vw"');
+    expect(large).toContain('class="lightbox-picture"');
+    expect(large).toContain('loading="lazy"');
+    expect(large).toContain('alt="Hills, to open"');
+    expect(large).not.toContain('pic-4x3');
+    expect(gallery).not.toContain('<script');
+    // A gallery that doesn't ask has no button.
+    expect(html.slice(html.indexOf('<div class="gallery gallery-2">'), html.indexOf('<div class="carousel"'))).not.toContain('<button');
+  });
+
+  test('lightbox is true or false and nothing else', () => {
+    expect(said('{% gallery lightbox=true %}\n![One](./one.jpg)\n{% /gallery %}')).toEqual([]);
+    expect(said('{% gallery lightbox="yes" %}\n![One](./one.jpg)\n{% /gallery %}')).toHaveLength(1);
   });
 
   test('crop is true or false and nothing else', () => {

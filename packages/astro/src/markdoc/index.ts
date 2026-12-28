@@ -10,6 +10,8 @@ const pictureBlocks = { gallery: true, carousel: true, logos: true } as const;
 
 /** What a Markdown image is told it is inside, in a gallery with `crop=false`: each picture keeps its own shape. */
 export const wholeGallery = 'gallery-whole';
+/** What follows that name in a gallery with `lightbox=true`: each picture opens large. */
+export const opensLarge = '+lightbox';
 
 /** The name the page's route hands the Markdown image's component over under, as a Markdoc variable. */
 export const imageVariable = 'carapaceImage';
@@ -49,6 +51,8 @@ export default function carapaceMarkdoc(): ResolvedAstroMarkdocConfig {
           // tell: Astro draws the parts of a page side by side (measured 2026-12-27).
           let seen = false;
           const first = (): { first: true } | undefined => (seen ? undefined : ((seen = true), { first: true }));
+          // A picture that opens large is numbered in the page's order, so each has a name of its own on the page.
+          let opened = 0;
           // The blocks that draw a picture of the page's own, and when each does.
           const draws: Record<string, (attributes: Record<string, unknown>) => boolean> = {
             media: ({ type }) => type === 'image',
@@ -68,6 +72,7 @@ export default function carapaceMarkdoc(): ResolvedAstroMarkdocConfig {
                 const outer = inside;
                 // A gallery that doesn't crop draws its pictures another way, so it goes by another name.
                 inside = name === 'gallery' && attributes.crop === false ? wholeGallery : name;
+                if (name === 'gallery' && attributes.lightbox === true) inside += opensLarge;
                 const children = each.transformChildren(inner);
                 inside = outer;
                 return new Markdoc.Tag(schema.render, attributes, children);
@@ -93,7 +98,7 @@ export default function carapaceMarkdoc(): ResolvedAstroMarkdocConfig {
                 transform: (each) => {
                   const { src, alt, title, __optimizedSrc: file } = each.attributes as Record<string, unknown>;
                   // `file` is the picture as Astro read it, when it is beside the page. `src` is the address as written.
-                  return new Markdoc.Tag(drawn as string, { src: file ?? src, alt, title, ...first(), ...(inside ? { block: inside } : undefined) });
+                  return new Markdoc.Tag(drawn as string, { src: file ?? src, alt, title, ...first(), ...(inside ? { block: inside } : undefined), ...(inside?.endsWith(opensLarge) ? { number: (opened += 1) } : undefined) });
                 },
               }
             : undefined;

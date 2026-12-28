@@ -403,6 +403,8 @@ Left out, Mike's call: a warning for a form with no phone or email beside it, a 
 Find out first: how Web3Forms and one other service answer a script when they refuse a message, what the page's Content Security Policy needs for the send (`connect-src` for each address), and whether a fallback at the same service needs a second key. Never send a made-up message to a real service to find this out: read the docs, and ask Mike for a test key.
 Done when: a test has the main address fail and finds the message at the fallback, another has both fail and finds the words still in the form, and the built page's policy names both addresses and no other.
 
+**The lightbox.** Built 2026-12-28, on the branch `lightbox`, as `lightbox=true` on `gallery`. SPEC.md has it in the second group's notes. Decided by the agent, for Mike to see at checkpoint 1: it is the browser's own popover and no script, where the spec had said a behaviour with `<dialog>`. That keeps a gallery page at no script and under the same Content Security Policy, and it could be built before step 19. What it gives up is next and previous inside the open picture. It is off unless written, since each picture that opens is built a second time at full width. Screenshots are in `docs/research/core-2026-12-28/lightbox/`. Not tried by anyone: Safari, a real phone and a screen reader, which are Mike's.
+
 **Step C13. Motion.**
 The built-in set in the spec, a `motion.md` guide, and the three warnings on a site's own CSS.
 Find out first: `::details-content` and `@view-transition` in Chrome, Safari and Firefox, and that a browser without them only loses the motion.
