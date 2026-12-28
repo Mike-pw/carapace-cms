@@ -216,8 +216,8 @@ describe('a check from a plugin', () => {
   test('runs again on the built pages, and what it said before isn’t said twice', () => {
     const root = site(files);
     const dir = site({
-      'index.html': '<!doctype html><html><head><title>Home</title></head><body><h1>Home</h1></body></html>',
-      'about/index.html': '<!doctype html><html><head><title>About</title></head>\n<body>\n<p onclick="go()">About</p></body></html>',
+      'index.html': '<!doctype html><html lang="en"><head><title>Home</title></head><body><h1>Home</h1></body></html>',
+      'about/index.html': '<!doctype html><html lang="en"><head><title>About</title></head>\n<body>\n<p onclick="go()">About</p><h1 id="top">About</h1></body></html>',
       'old/index.html': '<!doctype html><html><head><title>Old</title></head><body><p style="color: red">Old</p></body></html>',
     });
     let seen: Site | undefined;

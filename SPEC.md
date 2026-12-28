@@ -703,6 +703,22 @@ A menu item, an event, a product or a review isn’t a block. It is an entry of 
 
 What others do: Wix writes `LocalBusiness` from the business details by itself. Squarespace, Framer and Webflow leave it as code pasted into a page, which is where it goes out of date.
 
+**Accessibility rules in the check (step C12, first part built 2026-12-28).** The rules are Carapace's own, in `src/check/a11y.ts`, on each built page, so they see what a layout and a component add as well as the content. Each finding has the built page, the line, the element and a fix. axe-core is not in the package (25 MB and 30 packages in every install, and its findings name no line). It runs in this repository's CI on our own blocks, and step C12b runs it in a site's CI when a layout, a component or CSS changes.
+
+| The page has | Level |
+|---|---|
+| A picture with no `alt` attribute (`alt=""` is a decoration and passes) | Error |
+| A field with no label: no `<label for>`, not inside a `<label>`, no `aria-label`, `aria-labelledby` or `title` | Error |
+| A link or a button with no words: no text, no picture with alt text, no `aria-label` | Error |
+| No `lang` on `<html>` | Error |
+| The same `id` twice | Error |
+| A second `<main>` | Error |
+| A heading level skipped going down (`h1` then `h3`) | Warning |
+| A second `h1`, or none | Warning |
+| A link that says only "click here", "here", "read more", "more", "link" | Warning |
+
+A part of the page that is `hidden` or `aria-hidden="true"` is left alone. Measured on carapace-cms.com's 43 built pages: no error and 3 warnings, each a level-3 heading straight under the top one. The `callout` block is `<div role="note">` and not `<aside>`, because an `<aside>` is a landmark and a page with two callouts had two with no name (axe-core found it).
+
 **Search data from the blocks (step C11, built 2026-12-27).** The rule, from Mike: search is not only Google, so nothing here is judged by what one engine shows. It is tried and true practice, schema.org’s own types, and only words a visitor can read on the page. Nobody types any of it. `blockFacts` in `src/structured.ts` reads the page’s body, and the layout adds what it finds to the page’s one data block.
 
 | What the page has | What the build writes | The rule |
