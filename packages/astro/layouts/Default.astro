@@ -9,10 +9,13 @@ import { getCollection } from 'astro:content';
 import site from 'virtual:carapace/site';
 import { creditLink, daysSaid, dial, isCurrent, profileName, siteDetails } from '../dist/site.js';
 import { crumbs, dataBlock, structuredData } from '../dist/structured.js';
+import { siteWords } from '../dist/words.js';
 
 const { page } = Astro.props;
 const { title, description, seoTitle, noindex } = page.data;
 const { name, nav, footer, credit, action, business } = siteDetails(site);
+// The page's language, and the words Carapace writes by itself, in it.
+const { lang, words } = siteWords(site);
 // The address as lines: the street, then the town with its region and postcode, then the country.
 const address = business?.address;
 const addressLines = address
@@ -39,14 +42,14 @@ const data =
         title,
         description,
         url: canonical,
-        crumbs: crumbs(page.id, all.map((entry) => ({ id: entry.id, title: entry.data.title })), name || 'Home'),
+        crumbs: crumbs(page.id, all.map((entry) => ({ id: entry.id, title: entry.data.title })), name || words.homePage),
         // The business is described once, on the home page.
         ...(home && business ? { business } : {}),
       })
     : undefined;
 ---
 <!doctype html>
-<html lang="en">
+<html lang={lang}>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -67,15 +70,15 @@ const data =
     <Fragment set:html={head} />
   </head>
   <body class={`page-${section}`}>
-    <a class="skip" href="#content">Skip to content</a>
+    <a class="skip" href="#content">{words.skip}</a>
     {(name || nav.length > 0 || action || Astro.slots.has('brand') || Astro.slots.has('header-end')) && (
       <header class="site-header">
         <div class="wrap header-inner">
           {(name || Astro.slots.has('brand')) && (
-            <a class="brand" href="/" aria-label={name ? `${name}, home` : undefined}><slot name="brand">{name}</slot></a>
+            <a class="brand" href="/" aria-label={name ? `${name}, ${words.home}` : undefined}><slot name="brand">{name}</slot></a>
           )}
           {nav.length > 0 && (
-            <nav class="site-nav" aria-label="Main">
+            <nav class="site-nav" aria-label={words.menu}>
               <ul>
                 {nav.map((item) => (
                   <li><a href={item.href} aria-current={isCurrent(item.href, path)}>{item.label}</a></li>
@@ -95,7 +98,7 @@ const data =
             <div>
               {name && <p class="footer-brand">{name}</p>}
               {footer && <p class="footer-tag">{footer}</p>}
-              {credit && <p class="footer-small">Built with <a href={creditLink}>Carapace</a></p>}
+              {credit && <p class="footer-small">{words.builtWith} <a href={creditLink}>Carapace</a></p>}
             </div>
             {business && (addressLines.length > 0 || business.phone || business.email || business.hours?.length || business.profiles?.length) && (
               <div class="footer-business">
@@ -109,7 +112,7 @@ const data =
                 )}
                 {business.hours && business.hours.length > 0 && (
                   <ul class="footer-hours">
-                    {business.hours.map((entry) => <li>{daysSaid(entry.days)}, {entry.opens} to {entry.closes}</li>)}
+                    {business.hours.map((entry) => <li>{daysSaid(entry.days, words)}, {entry.opens} {words.to} {entry.closes}</li>)}
                   </ul>
                 )}
                 {business.profiles && business.profiles.length > 0 && (
@@ -120,7 +123,7 @@ const data =
               </div>
             )}
             {nav.length > 0 && (
-              <nav aria-label="Footer">
+              <nav aria-label={words.footerMenu}>
                 <ul class="footer-links">
                   {nav.map((item) => <li><a href={item.href}>{item.label}</a></li>)}
                 </ul>

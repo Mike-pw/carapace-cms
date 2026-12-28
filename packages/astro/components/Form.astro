@@ -1,5 +1,9 @@
 ---
 import { forms } from 'virtual:carapace/settings';
+import site from 'virtual:carapace/site';
+import { siteWords } from '../dist/words.js';
+
+const { words } = siteWords(site);
 
 // Props come from the block registry, through the Markdoc schema.
 const { name, submit } = Astro.props;
@@ -29,6 +33,6 @@ const inputs = { text: 'text', email: 'email', phone: 'tel', number: 'number', d
     ),
   )}
   {form.thanks && <input type="hidden" name={form.thanks.name} value={form.thanks.value} />}
-  {form.trap && <div class="form-trap" aria-hidden="true"><label>Leave this empty <input type="text" name={form.trap} tabindex="-1" autocomplete="off" /></label></div>}
-  <button type="submit">{submit ?? form.submit ?? 'Send'}</button>
+  {form.trap && <div class="form-trap" aria-hidden="true"><label>{words.leaveEmpty} <input type="text" name={form.trap} tabindex="-1" autocomplete="off" /></label></div>}
+  <button type="submit">{submit ?? form.submit ?? words.send}</button>
 </form>

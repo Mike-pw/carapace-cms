@@ -1,3 +1,4 @@
+import { defaultWords } from './words.js';
 import { contentFolder } from './folders.js';
 import { isSafeLink, linkRule } from './url.js';
 
@@ -148,7 +149,7 @@ function businessOf(raw: unknown): Business {
 export const dial = (phone: string): string => `tel:${phone.replace(/[^+0-9]/g, '')}`;
 
 /** The days as a person says them: a run of three or more is "Mon to Fri", anything else is a list. */
-export function daysSaid(list: readonly Day[]): string {
+export function daysSaid(list: readonly Day[], words: Readonly<Record<Day | 'to', string>> = defaultWords): string {
   const order = [...new Set(list)].sort((a, b) => days.indexOf(a) - days.indexOf(b));
   const runs: Day[][] = [];
   for (const day of order) {
@@ -156,7 +157,8 @@ export function daysSaid(list: readonly Day[]): string {
     if (last && days.indexOf(day) === days.indexOf(last.at(-1) as Day) + 1) last.push(day);
     else runs.push([day]);
   }
-  return runs.map((run) => (run.length >= 3 ? `${run[0]} to ${run.at(-1)}` : run.join(', '))).join(', ');
+  const said = (day: Day | undefined): string => (day ? words[day] : '');
+  return runs.map((run) => (run.length >= 3 ? `${said(run[0])} ${words.to} ${said(run.at(-1))}` : run.map(said).join(', '))).join(', ');
 }
 
 /** The name a profile link gets: the site it is on. `https://www.instagram.com/x` is "Instagram". */

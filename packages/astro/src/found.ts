@@ -1,3 +1,4 @@
+import { defaultWords, siteWords, type Words } from './words.js';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { address, builtPages } from './check/html.js';
@@ -47,6 +48,17 @@ export function siteUrl(root: string): string | undefined {
     throw wrong(`"url" is the site's address with nothing after it, ${example} Got "${url.url}" instead.`);
   }
   return parsed.origin;
+}
+
+/** The site's own words from `content/site.json`, with Carapace's for the rest. A file that can't be read has Carapace's. */
+export function siteWordsAt(root: string): Words {
+  let raw: unknown;
+  try {
+    raw = JSON.parse(readFileSync(path.resolve(root, siteFile), 'utf8'));
+  } catch {
+    return defaultWords;
+  }
+  return siteWords(raw).words;
 }
 
 /** The site's name from `content/site.json`, or an empty string. */

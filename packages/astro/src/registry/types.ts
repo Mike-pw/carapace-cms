@@ -23,6 +23,8 @@ export interface RegistryAttribute {
 export interface MarkdownSite {
   /** The site's forms as they are drawn, by name. */
   forms: Readonly<Record<string, DrawnForm>>;
+  /** The site's own words for what Carapace writes by itself, by the names in `words.ts`. English for any left out. */
+  words?: Readonly<Record<string, string>>;
 }
 
 /**

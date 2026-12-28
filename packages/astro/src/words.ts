@@ -1,0 +1,71 @@
+import { closest } from './closest.js';
+
+/**
+ * The words Carapace writes by itself, in one place. Every word a component,
+ * the layout or the Markdown copy of a page adds, that no page and no setting
+ * holds, is here. A site in another language sets its own in
+ * `content/site.json`, under `"words"`, next to `"lang"`.
+ */
+export const defaultWords = {
+  /** The link that jumps past the header, for a keyboard. */
+  skip: 'Skip to content',
+  /** After the site's name, as the name of the link on it: "Riverside Bikes, home". */
+  home: 'home',
+  /** The first step of the trail search engines read, when the site has no name. */
+  homePage: 'Home',
+  /** The name a screen reader gives the menu in the header. */
+  menu: 'Main',
+  /** And the one in the footer. */
+  footerMenu: 'Footer',
+  /** Before "Carapace", in the footer's last line. */
+  builtWith: 'Built with',
+  /** Between two days or two times: "Mon to Fri", "09:00 to 17:00". */
+  to: 'to',
+  Mon: 'Mon',
+  Tue: 'Tue',
+  Wed: 'Wed',
+  Thu: 'Thu',
+  Fri: 'Fri',
+  Sat: 'Sat',
+  Sun: 'Sun',
+  /** A form's button, when neither the page nor the settings say. */
+  send: 'Send',
+  /** The label of the field a person never sees, which catches programs that fill in everything. */
+  leaveEmpty: 'Leave this empty',
+  /** The three callouts, as the Markdown copy of a page names them. */
+  note: 'Note',
+  tip: 'Tip',
+  warning: 'Warning',
+  /** What the Markdown copy says of a form. */
+  formAsks: 'A form on this page asks for:',
+  formHere: 'This page has a form.',
+  formButton: 'Its button says',
+  required: 'required',
+  oneOf: 'one of',
+} as const;
+
+export type Word = keyof typeof defaultWords;
+export type Words = Readonly<Record<Word, string>>;
+
+const names = Object.keys(defaultWords) as Word[];
+const wrong = (what: string): Error => new Error(`content/site.json: ${what}`);
+
+/** A language tag as HTML's `lang` takes it: `en`, `fr`, `pt-BR`, `zh-Hant`. */
+const tag = /^[a-zA-Z]{2,3}(-[a-zA-Z0-9]{2,8})*$/;
+
+/**
+ * The site's language and its words, from `content/site.json`: `"lang": "fr"`
+ * and `"words": { "send": "Envoyer" }`. English, and Carapace's own words, for
+ * whatever the file leaves out. A word Carapace doesn't have stops the build,
+ * with the nearest one it has.
+ */
+export function siteWords(raw: unknown): { lang: string; words: Words } {
+  const { lang = 'en', words = {} } = (typeof raw === 'object' && raw !== null && !Array.isArray(raw) ? raw : {}) as Record<string, unknown>;
+  if (typeof lang !== 'string' || !tag.test(lang)) throw wrong('"lang" must be a language tag, such as "lang": "fr" or "lang": "pt-BR".');
+  if (typeof words !== 'object' || words === null || Array.isArray(words)) throw wrong('"words" must be an object, such as "words": { "send": "Envoyer" }.');
+  for (const [name, value] of Object.entries(words)) {
+    if (!Object.hasOwn(defaultWords, name)) throw wrong(`"words" has "${name}", and Carapace writes no such word. Did you mean "${closest(name, names)}"? The words are: ${names.join(', ')}.`);
+    if (typeof value !== 'string' || value.trim() === '') throw wrong(`"words" needs text for "${name}", such as "${name}": "${defaultWords[name as Word]}".`);
+  }
+  return { lang, words: { ...defaultWords, ...(words as Partial<Words>) } };
+}

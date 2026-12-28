@@ -197,8 +197,8 @@ Simple plans for small sites.
 We are closed on public holidays.
 {% /callout %}
 `,
-    markdown: ({ type }, children) =>
-      quote(blocks([`**${calloutLabels[String(type)] ?? 'Note'}**`, ...children])),
+    markdown: ({ type }, children, { words = {} } = { forms: {} }) =>
+      quote(blocks([`**${words[String(type)] ?? calloutLabels[String(type)] ?? 'Note'}**`, ...children])),
     behaviour: null,
   },
 
@@ -274,12 +274,14 @@ We reply within two working days.
 {% /form %}
 `,
     // The copy says what the form asks for, in the visitor's words. Where it posts is no part of the page.
-    markdown: ({ name, submit }, children, { forms } = { forms: {} }) => {
+    markdown: ({ name, submit }, children, { forms, words = {} } = { forms: {} }) => {
+      // The site's word for each of Carapace's, or the English one. The names are the ones in words.ts.
+      const word = (key: string, english: string): string => words[key] ?? english;
       const form = typeof name === 'string' && Object.hasOwn(forms, name) ? forms[name] : undefined;
       const asked = (form?.fields ?? [])
         .filter((field) => field.type !== 'hidden')
-        .map(({ label, required, options }) => `- ${label}${options.length > 0 ? `, one of ${options.map((option) => option.label).join(', ')}` : ''}${required ? ' (required)' : ''}`);
-      return blocks([...children, asked.length > 0 ? '*A form on this page asks for:*' : '*This page has a form.*', asked.join('\n'), `*Its button says “${text(submit) || form?.submit || 'Send'}”.*`]);
+        .map(({ label, required, options }) => `- ${label}${options.length > 0 ? `, ${word('oneOf', 'one of')} ${options.map((option) => option.label).join(', ')}` : ''}${required ? ` (${word('required', 'required')})` : ''}`);
+      return blocks([...children, asked.length > 0 ? `*${word('formAsks', 'A form on this page asks for:')}*` : `*${word('formHere', 'This page has a form.')}*`, asked.join('\n'), `*${word('formButton', 'Its button says')} “${text(submit) || form?.submit || word('send', 'Send')}”.*`]);
     },
     behaviour: null,
   },
