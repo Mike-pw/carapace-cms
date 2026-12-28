@@ -1,6 +1,14 @@
 ---
 // A row that scrolls sideways and stops at each item. Every item is in the page and nothing moves by itself.
 // It takes the keyboard, so the arrow keys scroll it, and a screen reader is told what the row holds.
+// The two buttons under it are drawn hidden. With scripts off they stay hidden and the row works as it is.
+// The script shows them when the row holds more than fits (src/carousel-move.ts).
+import site from 'virtual:carapace/site';
+import { siteWords } from '../dist/words.js';
+import CarouselMove from './CarouselMove.astro';
+
 const { label } = Astro.props;
+const { previous, next } = siteWords(site).words;
 ---
-<div class="carousel" role="region" aria-label={label} tabindex="0"><slot /></div>
+<div class="carousel" role="region" aria-label={label} tabindex="0"><slot /></div><p class="carousel-buttons" hidden><button class="carousel-button" type="button" data-move="-1" aria-label={previous}><span aria-hidden="true">←</span></button><button class="carousel-button" type="button" data-move="1" aria-label={next}><span aria-hidden="true">→</span></button></p>
+<CarouselMove />

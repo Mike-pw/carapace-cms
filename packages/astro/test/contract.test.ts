@@ -172,7 +172,7 @@ describe('the stylesheet’s side of the contract', () => {
 
   test('on paper there is no header, footer, button or form, and a link’s address follows its words', () => {
     const print = css.slice(css.indexOf('@media print'));
-    expect(print).toMatch(/\.site-header,\s*\.site-footer,\s*\.skip,\s*\.button,\s*form \{\s*display: none;/);
+    expect(print).toMatch(/\.site-header,\s*\.site-footer,\s*\.skip,\s*\.button,\s*\.carousel-buttons,\s*form \{\s*display: none;/);
     expect(print).toContain("content: ' (' attr(href) ')'");
     expect(print).toContain('--text: #000 !important');
     expect(print).toMatch(/details:not\(\[name='site-nav'\], \.site-menu\)::details-content \{\s*content-visibility: visible;/);

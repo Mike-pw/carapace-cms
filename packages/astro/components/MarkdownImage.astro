@@ -3,6 +3,7 @@
 import site from 'virtual:carapace/site';
 import { siteWords } from '../dist/words.js';
 import Pic from './Pic.astro';
+import LightboxMove from './LightboxMove.astro';
 
 // `src` is the file as Astro read it when it is beside the page, or the address as written.
 // `block` is the block the image is inside, when that block draws its pictures its own way: a gallery's are
@@ -22,9 +23,11 @@ const ways = {
 };
 const how = ways[inside] ?? { class: 'media media-image' };
 const id = `lightbox-${number}`;
+// The bar under a picture that is open large is drawn hidden. The script shows it (src/lightbox-move.ts), so with scripts off the picture opens and closes as it always did.
+const { words } = siteWords(site);
 ---
 {large ? (
-  <button class="gallery-open" type="button" popovertarget={id}><Pic {...how} first={first} image={image} src={image ? undefined : src} alt={alt} /></button><span class="lightbox" id={id} popover><button class="lightbox-close" type="button" popovertarget={id} popovertargetaction="hide" aria-label={siteWords(site).words.close}><Pic class="lightbox-picture" wide image={image} src={image ? undefined : src} alt={alt} /><span class="lightbox-mark" aria-hidden="true">×</span></button></span>
+  <button class="gallery-open" type="button" popovertarget={id}><Pic {...how} first={first} image={image} src={image ? undefined : src} alt={alt} /></button><span class="lightbox" id={id} popover><button class="lightbox-close" type="button" popovertarget={id} popovertargetaction="hide" aria-label={words.close}><Pic class="lightbox-picture" wide image={image} src={image ? undefined : src} alt={alt} /><span class="lightbox-mark" aria-hidden="true">×</span></button><span class="lightbox-bar" hidden data-count={words.countOf}><button class="lightbox-button" type="button" data-go="-1" aria-label={words.previous}><span aria-hidden="true">←</span></button><span class="lightbox-count"></span><button class="lightbox-button" type="button" data-go="1" aria-label={words.next}><span aria-hidden="true">→</span></button><button class="lightbox-button" type="button" data-full aria-label={words.fullScreen} hidden><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" /></svg></button></span></span><LightboxMove />
 ) : (
   <Pic {...how} first={first} image={image} src={image ? undefined : src} alt={alt} />
 )}

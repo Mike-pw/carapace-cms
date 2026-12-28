@@ -663,7 +663,7 @@ Honest advice, and a fair price.
 {% /carousel %}
 `,
     markdown: (_, children) => blocks(children),
-    behaviour: null,
+    behaviour: 'carousel-move',
     group: 'showing',
   },
 

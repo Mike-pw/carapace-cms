@@ -1,0 +1,9 @@
+---
+// The script behind the bar under a gallery picture that is open large (src/lightbox-move.ts). Only a page with a
+// gallery that has lightbox=true draws this. Astro bundles the script once a page and writes its hash into the page's policy.
+---
+<script>
+  import { watchLightboxes } from '../dist/lightbox-move.js';
+
+  watchLightboxes(document);
+</script>

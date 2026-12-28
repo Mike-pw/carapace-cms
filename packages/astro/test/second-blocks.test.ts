@@ -146,13 +146,13 @@ describe('the second batch in a built site', () => {
     }
   });
 
-  test('a gallery with lightbox=true makes each picture a button that opens it large, with no script', () => {
+  test('a gallery with lightbox=true makes each picture a button that opens it large', () => {
     const html = strip(built('second/index.html'));
     const gallery = html.slice(html.lastIndexOf('<div class="gallery gallery-3">'));
     const opens = gallery.match(/<button class="gallery-open" type="button" popovertarget="lightbox-\d+">/g) ?? [];
     // The same file twice is two pictures, each with a name of its own on the page.
     expect(opens.map((each) => /lightbox-\d+/.exec(each)?.[0])).toEqual(['lightbox-1', 'lightbox-2']);
-    const large = /<span class="lightbox" id="lightbox-1" popover>(.*?)<\/span><\/button><\/span>/.exec(gallery)?.[1] ?? '';
+    const large = /<span class="lightbox" id="lightbox-1" popover>(.*?)<\/span><\/button><span class="lightbox-bar"/.exec(gallery)?.[1] ?? '';
     expect(large).toContain('<button class="lightbox-close" type="button" popovertarget="lightbox-1" popovertargetaction="hide" aria-label="Close">');
     // The large one is as wide as the screen, in its own shape, and waits until it is opened.
     expect(large).toContain('sizes="100vw"');
@@ -160,7 +160,10 @@ describe('the second batch in a built site', () => {
     expect(large).toContain('loading="lazy"');
     expect(large).toContain('alt="Hills, to open"');
     expect(large).not.toContain('pic-4x3');
-    expect(gallery).not.toContain('<script');
+    // The bar under it is drawn hidden, with its names and the count's wording from the site's words. The script shows it.
+    expect(gallery).toContain('<span class="lightbox-bar" hidden data-count="{n} of {total}"><button class="lightbox-button" type="button" data-go="-1" aria-label="Previous">');
+    expect(gallery).toContain('<button class="lightbox-button" type="button" data-full aria-label="Full screen" hidden>');
+    expect(gallery).toContain('<span class="lightbox-count"></span>');
     // A gallery that doesn't ask has no button.
     expect(html.slice(html.indexOf('<div class="gallery gallery-2">'), html.indexOf('<div class="carousel"'))).not.toContain('<button');
   });
@@ -176,12 +179,29 @@ describe('the second batch in a built site', () => {
     expect(said('{% gallery crop="no" %}\n![One](./one.jpg)\n{% /gallery %}')).toHaveLength(1);
   });
 
-  test('a carousel is a named region that takes the keyboard, with every item in the page and no script', () => {
+  test('a carousel is a named region that takes the keyboard, with every item in the page', () => {
     const html = strip(built('second/index.html'));
     expect(html).toContain('<div class="carousel" role="region" aria-label="Photos of the workshop" tabindex="0">');
     const carousel = html.slice(html.indexOf('<div class="carousel"'));
     expect(carousel.match(/class="carousel-picture pic-4x3 pic-center"/g)).toHaveLength(2);
-    expect(html).not.toMatch(/<script(?! type="application\/ld\+json")/);
+  });
+
+  test('its two buttons are drawn hidden, with their names from the site’s words, so a page with scripts off shows none', () => {
+    const html = strip(built('second/index.html'));
+    expect(html).toContain(
+      '<p class="carousel-buttons" hidden><button class="carousel-button" type="button" data-move="-1" aria-label="Previous"><span aria-hidden="true">←</span></button><button class="carousel-button" type="button" data-move="1" aria-label="Next"><span aria-hidden="true">→</span></button></p>',
+    );
+  });
+
+  test('the page carries one script for each block that has one, their hashes are in the page’s policy, and a page with none carries no script', () => {
+    const html = built('second/index.html');
+    // One for the carousel's buttons and one for the gallery's large pictures, however many of each the page holds.
+    const scripts = html.match(/<script(?! type="application\/ld\+json")[^>]*>/g) ?? [];
+    expect(scripts).toHaveLength(2);
+    expect(/<meta http-equiv="content-security-policy" content="([^"]*)"/i.exec(html)?.[1]).toMatch(/script-src[^;]*'sha256-/);
+    const home = built('index.html');
+    expect(home).not.toContain('class="carousel"');
+    expect(home).not.toMatch(/<script(?! type="application\/ld\+json")/);
   });
 
   test('a picture after them, in the column of text, is drawn as it always was', () => {

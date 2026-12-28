@@ -38,6 +38,8 @@ const french: Record<Word, string> = {
   captions: 'Sous-titres',
   readMore: 'Lire la suite',
   close: 'Fermer',
+  countOf: '{n} sur {total}',
+  fullScreen: 'Plein écran',
   formSent: 'Merci. Votre message est parti.',
   formFailed: 'Désolé, votre message n’est pas parti. Réessayez dans un instant.',
   formNote: 'Le formulaire principal a refusé ce message.',

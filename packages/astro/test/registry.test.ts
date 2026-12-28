@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 import Markdoc, { type Node } from '@markdoc/markdoc';
 import { describe, expect, test } from 'vitest';
 import { inlineTags } from '../src/markdoc/schema.js';
@@ -41,7 +42,8 @@ describe.each(coreSet)('%s', (name) => {
     expect(block.useWhen.trim()).not.toBe('');
     expect(['flow', 'none']).toContain(block.children);
     expect(block.markdown).toBeTypeOf('function');
-    expect(block.behaviour).toBeNull();
+    // The script every use of the block brings is a file in the package's src/, and the block's component draws it.
+    if (block.behaviour !== null) expect(existsSync(new URL(`../src/${block.behaviour}.ts`, import.meta.url)), block.behaviour).toBe(true);
   });
 
   test('declares its attributes fully', () => {
