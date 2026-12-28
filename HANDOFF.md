@@ -347,6 +347,11 @@ Found first, 2026-12-27, on the branch `c12-a11y`. No rule is written yet.
 - **The elements with a meaning, counted in the components and the layout.** Drawn today: `main`, `header`, `footer`, `nav`, `section`, `aside`, `figure` and `figcaption`, `details` and `summary`, `blockquote` and `cite`, `address`, `form` and `label`, `ul` and `ol`. Every built page has one `h1`. Not drawn anywhere: `article` (a page whose shape is `article` should hold its words in one), `time` (the `timeline` block's dates, and an article's `date` and `updated`, which the data block now holds and no visitor can read), and `dl` (the `stats` block is a number and its label, which is what a `dl` is). `search`, `hgroup`, `dialog` and `table` need nothing: there is no search, and a table is Markdown's own.
 - **Showing an article's date** is the one that matters most, since step C11 put the dates in the data and the rule is that the data says only what the page shows.
 
+**Step C12b. axe-core on a site's own layout, components and CSS.** Agreed with Mike, 2026-12-27.
+A content change gets Carapace's own rules and nothing else. A change at the level the guard holds for a click (a layout, a component, CSS) also runs axe-core on the built pages in the site's CI, and the result goes on the pull request beside the guard's line. axe-core is never in a site's install.
+Find out first: the seconds the step adds to a real site's CI run, how it is installed there without touching the site's `package.json`, and how its findings read to a person who is not a developer. If the findings can't be said in plain words, stop and tell Mike.
+Done when: a pull request that changes a layout shows a pass or a list of faults in plain words, a content-only pull request runs no axe-core, and both have a test.
+
 **Step C13. Motion.**
 The built-in set in the spec, a `motion.md` guide, and the three warnings on a site's own CSS.
 Find out first: `::details-content` and `@view-transition` in Chrome, Safari and Firefox, and that a browser without them only loses the motion.
