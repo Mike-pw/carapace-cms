@@ -198,53 +198,93 @@ export function motionProblemsIn(source: string, file: string = siteStylesFile):
   const css = withoutComments(source);
   const found: Problem[] = [];
   const lineAt = (at: number): number => css.slice(0, at).split('\n').length;
-  const lessMotion = /@media\b[^{]*prefers-reduced-motion/.test(css);
+  const lessMotion = /@media\b[^{]*prefers-reduced-motion/i.test(css);
   let unguarded = false;
   let moved = false;
 
-  for (const { prelude, within, body, start } of blocks(css)) {
-    const frames = within.some((each) => /^@keyframes\b/.test(each));
-    for (const match of body.matchAll(/(?:^|;)\s*([\w-]+)\s*:\s*([^;]+)/g)) {
-      const [name, value] = [match[1] ?? '', (match[2] ?? '').trim()];
-      const line = lineAt(start + (match.index ?? 0) + match[0].indexOf(name));
-      const timed = /^(transition|animation)(-duration)?$/.test(name);
+  const look = (text: string, at: number, within: readonly string[]): void => {
+    const match = /^(\s*)([\w-]+)\s*:\s*([\s\S]+)$/.exec(text);
+    if (!match) return;
+    const [name, value] = [(match[2] ?? '').toLowerCase(), (match[3] ?? '').trim().replace(/\s*!important$/i, '')];
+    const line = lineAt(at + (match[1] ?? '').length);
+    const rule = (within.at(-1) ?? '').replace(/\s+/g, ' ');
+    const frames = within.some((each) => /^@(-\w+-)?keyframes\b/i.test(each));
+    const words = value.toLowerCase().split(/[\s,]+/);
 
-      // A time written as a number never becomes 0 for a visitor who asks for less. var(--speed) does.
-      if (timed && !lessMotion && !unguarded && /\b\d*\.?\d+m?s\b/.test(value.replace(/var\([^)]*\)/g, '')) && !/^(none|0s|0ms)$/.test(value)) {
-        unguarded = true;
-        found.push({
-          level: 'warn',
-          file,
-          line,
-          message: 'This motion runs for a visitor who has asked their device for less motion, which can make some people ill.',
-          fix: 'Write the time as var(--speed), which is 0 for them. Or put the rule inside @media (prefers-reduced-motion: no-preference) { }.',
-        });
-      }
+    // A time written as a number never becomes 0 for a visitor who asks for less. var(--speed) does.
+    if (!lessMotion && !unguarded && numberedTime(name, value)) {
+      unguarded = true;
+      found.push({
+        level: 'warn',
+        file,
+        line,
+        message: 'This motion runs for a visitor who has asked their device for less motion, which can make some people ill.',
+        fix: 'Write the time as var(--speed), which is 0 for them. Or put the rule inside @media (prefers-reduced-motion: no-preference) { }.',
+      });
+    }
 
-      const sized = frames ? layoutProperty.test(name) : /^transition(-property)?$/.test(name) && value.split(/[\s,]+/).some((word) => layoutProperty.test(word));
-      if (sized && !moved) {
-        moved = true;
-        found.push({
-          level: 'warn',
-          file,
-          line,
-          message: `This animates ${frames ? `'${name}'` : 'a size or a position'}, so the browser lays the page out again many times a second and what is around it can jump.`,
-          fix: 'Animate transform (translate or scale) or opacity, which move nothing else.',
-        });
-      }
+    const sized = frames ? layoutProperty.test(name) : /^transition(-property)?$/.test(name) && words.some((word) => word === 'all' || layoutProperty.test(word));
+    if (sized && !moved) {
+      moved = true;
+      const what = frames ? `'${name}'` : words.includes('all') ? "'all', which takes in every size and position" : 'a size or a position';
+      found.push({
+        level: 'warn',
+        file,
+        line,
+        message: `This animates ${what}, so the browser lays the page out again many times a second and what is around it can jump.`,
+        fix: 'Animate transform (translate or scale) or opacity, which move nothing else, and name them in the transition.',
+      });
+    }
 
-      if (/^animation(-iteration-count)?$/.test(name) && /\binfinite\b/.test(value)) {
-        found.push({
-          level: 'warn',
-          file,
-          line,
-          message: `This animation never stops${prelude ? ` ('${prelude.replace(/\s+/g, ' ')}')` : ''}. Something that keeps moving pulls the eye from the words, and a visitor has no way to pause it.`,
-          fix: 'Give it a count, such as 1 or 2, or run it only on hover or focus.',
-        });
-      }
+    if (/^animation(-iteration-count)?$/.test(name) && words.includes('infinite')) {
+      found.push({
+        level: 'warn',
+        file,
+        line,
+        message: `This animation never stops${rule ? ` ('${rule}')` : ''}. Something that keeps moving pulls the eye from the words, and a visitor has no way to pause it.`,
+        fix: 'Give it a count, such as 1 or 2, or run it only on hover or focus.',
+      });
+    }
+  };
+
+  // Every declaration, whether its rule holds rules of its own or not: a site may nest them.
+  const within: string[] = [];
+  let since = 0;
+  let depth = 0;
+  for (let at = 0; at < css.length; at += 1) {
+    const char = css[at];
+    if (char === '(') depth += 1;
+    else if (char === ')') depth = Math.max(0, depth - 1);
+    if (depth > 0) continue;
+    if (char === '{') {
+      within.push(css.slice(since, at).trim());
+      since = at + 1;
+    } else if (char === ';' || char === '}') {
+      look(css.slice(since, at), since, within);
+      if (char === '}') within.pop();
+      since = at + 1;
     }
   }
   return found;
+}
+
+const time = /^(\d*\.?\d+)m?s$/;
+const nonZero = (word: string): boolean => Number(time.exec(word)?.[1] ?? 0) > 0;
+/** What stands where a time can: a number, or a var() or calc() that may hold one. */
+const timeLike = (word: string): boolean => time.test(word) || /^(var|calc)\(/.test(word);
+
+/** Whether a declaration sets how long motion takes with a number that isn't 0. A delay is not a length. */
+function numberedTime(name: string, value: string): boolean {
+  // A speed of the site's own, set as a name: `--slow: 400ms`. Carapace's `--speed` is 0 for those who ask.
+  if (name.startsWith('--')) return name !== '--speed' && time.test(value) && nonZero(value);
+  if (/^(transition|animation)-duration$/.test(name)) return value.split(/[\s,]+/).some(nonZero);
+  if (name !== 'transition' && name !== 'animation') return false;
+  // One part for each thing that moves. In each, the first time is how long it takes and the second is the delay.
+  const parts = value.split(/,(?![^(]*\))/);
+  return parts.some((part) => {
+    const first = (part.trim().match(/(?:[^\s(]+\([^)]*\)|[^\s]+)/g) ?? []).find(timeLike);
+    return first !== undefined && nonZero(first);
+  });
 }
 
 /** What is wrong with the theme in a site's stylesheet, as text. `file` is its name in the site. */

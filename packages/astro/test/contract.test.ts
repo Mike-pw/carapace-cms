@@ -131,8 +131,8 @@ describe('the stylesheet’s side of the contract', () => {
     expect(fixed).toEqual([]);
   });
 
-  test('a visitor who asks for less motion gets none', () => {
-    expect(css).toMatch(/@media \(prefers-reduced-motion: reduce\)/);
+  test('a visitor who asks for less motion gets none, whatever speed a site sets after', () => {
+    expect(css).toMatch(/@media \(prefers-reduced-motion: reduce\) \{\s*:root \{\s*--speed: 0s !important;/);
   });
 
   // The built-in set, one test each. The speed is the theme's, by the test above.
@@ -163,7 +163,7 @@ describe('the stylesheet’s side of the contract', () => {
 
   test('on paper there is no header, footer, button or form, and a link’s address follows its words', () => {
     const print = css.slice(css.indexOf('@media print'));
-    expect(print).toMatch(/\.site-header,\s*\.site-footer,\s*\.skip,\s*\.button,\s*form,\s*\.carousel-buttons \{\s*display: none;/);
+    expect(print).toMatch(/\.site-header,\s*\.site-footer,\s*\.skip,\s*\.button,\s*form \{\s*display: none;/);
     expect(print).toContain("content: ' (' attr(href) ')'");
     expect(print).toContain('--text: #000 !important');
     expect(print).toMatch(/details:not\(\[name='site-nav'\], \.site-menu\)::details-content \{\s*content-visibility: visible;/);

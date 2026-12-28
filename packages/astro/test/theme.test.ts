@@ -205,6 +205,28 @@ describe('motion a site writes for itself', () => {
     expect(motionProblemsIn(css).map(({ level, line, message }) => `${level} ${line} ${message.split('. ')[0]}`)).toEqual(["warn 2 This animation never stops ('.a')", "warn 3 This animation never stops ('.b')"]);
   });
 
+  test('a time of 0, a delay, and a name that holds a time say nothing', () => {
+    for (const value of ['transition: opacity 0s', 'transition: all 0s', 'transition-duration: 0s !important', 'transition: none', 'animation: none', 'transition: opacity var(--speed) 0.1s', 'animation: fade-2s var(--speed)', 'transition-delay: 0.2s', 'transition: opacity var(--speed) cubic-bezier(0.2, 0, 0, 1)']) {
+      expect(motionProblemsIn(`.box { ${value}; }`).filter(({ message }) => message.startsWith('This motion')), value).toEqual([]);
+    }
+  });
+
+  test('a speed of the site’s own, set as a name, is the same warning', () => {
+    expect(said(':root {\n  --slow: 400ms;\n}\n.box { transition: opacity var(--slow); }\n')).toEqual(['warn 2 This motion runs for a visitor who has asked their device for less motion']);
+    expect(motionProblemsIn(':root { --speed: 200ms; --gap: 4rem; }\n')).toEqual([]);
+  });
+
+  test('a rule that holds a rule of its own is read too', () => {
+    const css = '@media (prefers-reduced-motion: no-preference) {\n  .card {\n    transition: width 1s;\n    animation: spin 1s infinite;\n    &:hover { width: 10px; }\n  }\n}\n';
+    expect(motionProblemsIn(css).map(({ line }) => line)).toEqual([3, 4]);
+  });
+
+  test('all is a size and a position too, and a name is not a count', () => {
+    expect(said('.box { transition: all var(--speed); }')).toEqual(["warn 1 This animates 'all'"]);
+    expect(motionProblemsIn('@-webkit-keyframes grow { to { height: 10px; } }')).toHaveLength(1);
+    expect(motionProblemsIn('.box { animation: infinite-scroll var(--speed) linear 1; }')).toEqual([]);
+  });
+
   test('none of the three fails the check, and they come with the theme’s problems in line order', () => {
     const problems = themeProblemsIn(':root {\n  --acent: #b00020;\n}\n.box { transition: width 1s; }\n');
     expect(problems.map(({ level, line }) => `${level} ${line}`)).toEqual(['error 2', 'warn 4', 'warn 4']);

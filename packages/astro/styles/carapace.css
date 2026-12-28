@@ -62,10 +62,11 @@
   color-scheme: light dark;
 }
 
-/* A visitor who asks for less motion gets none from Carapace: every transition reads the speed from here. */
+/* A visitor who asks for less motion gets none from Carapace: every transition reads the speed from here.
+   It is marked important so it holds when a site sets a speed of its own in a later file. */
 @media (prefers-reduced-motion: reduce) {
   :root {
-    --speed: 0s;
+    --speed: 0s !important;
   }
 }
 
@@ -2005,13 +2006,15 @@ table :is(td, th):last-child :is(code, a) {
 
 /* On paper: the words, dark on white, with no header, menu or buttons, and a link's address after its words. */
 @media print {
-  /* These win over a site's own colours, so a site that is dark on a screen is still dark words on white paper. */
+  /* These win over a site's own colours, so a site that is dark on a screen is still dark words on white paper.
+     The accent prints as black, with its fill kept, so a badge or a mark in it still shows. */
   :root {
     color-scheme: light;
+    print-color-adjust: exact;
     --paper: #fff !important;
     --paper-2: #fff !important;
     --band: #fff !important;
-    --accent: #fff !important;
+    --accent: #000 !important;
     --accent-soft: #fff !important;
     --note-soft: #fff !important;
     --tip-soft: #fff !important;
@@ -2021,7 +2024,7 @@ table :is(td, th):last-child :is(code, a) {
     --on-ink: #000 !important;
     --on-ink-soft: #000 !important;
     --on-ink-muted: #000 !important;
-    --on-accent: #000 !important;
+    --on-accent: #fff !important;
     --accent-ink: #000 !important;
     --code-text: #000 !important;
     --muted: #333 !important;
@@ -2034,8 +2037,7 @@ table :is(td, th):last-child :is(code, a) {
   .site-footer,
   .skip,
   .button,
-  form,
-  .carousel-buttons {
+  form {
     display: none;
   }
 
@@ -2045,7 +2047,7 @@ table :is(td, th):last-child :is(code, a) {
     opacity: 1;
   }
 
-  .prose a[href^='http']::after {
+  .prose :is(p, li) > a[href^='http']:not(:has(img))::after {
     content: ' (' attr(href) ')';
     font-size: 0.9em;
     overflow-wrap: anywhere;
