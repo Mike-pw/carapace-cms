@@ -1746,6 +1746,46 @@ aside {
   }
 }
 
+/* entries: the entries of a list, each a card in a grid. */
+.entry .entry-picture {
+  display: block;
+  width: 100%;
+  margin: 0 0 var(--gap-md);
+  border-radius: var(--radius-sm);
+}
+
+.entry-date {
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.entry-fields {
+  margin: var(--gap-md) 0 0;
+  font-size: 0.95rem;
+}
+
+.entry-fields > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--gap-sm);
+  padding: 0.35rem 0;
+  border-top: 1px solid var(--line);
+}
+
+.entry-fields dt {
+  color: var(--muted);
+}
+
+.entry-fields dd {
+  margin: 0;
+  color: var(--text);
+}
+
+.entry-fields ul {
+  margin: 0;
+  padding-left: 1.1rem;
+}
+
 /* A gallery with lightbox=true: each picture is a button that opens it large, over the page, in the
    browser's own popover. No script. Escape closes it, and so does a press anywhere. */
 .gallery-open {

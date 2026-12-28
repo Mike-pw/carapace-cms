@@ -54,8 +54,13 @@ describe('the block contract', () => {
     // Whatever an example names has to be there: a form, and a picture beside the page.
     writeFileSync(
       path.join(root, settingsFile),
-      JSON.stringify({ forms: { contact: { endpoint: 'https://forms.example/f', fields: [{ name: 'email', label: 'Email', type: 'email', required: true }], submit: 'Send message' } } }),
+      JSON.stringify({
+        forms: { contact: { endpoint: 'https://forms.example/f', fields: [{ name: 'email', label: 'Email', type: 'email', required: true }], submit: 'Send message' } },
+        // And a list, for the block that shows one.
+        lists: (JSON.parse(readFileSync(path.join(import.meta.dirname, 'fixtures/lists', settingsFile), 'utf8')) as { lists: unknown }).lists,
+      }),
     );
+    cpSync(path.join(import.meta.dirname, 'fixtures/lists/content/drinks'), path.join(root, 'content/drinks'), { recursive: true });
     mkdirSync(path.join(root, 'content/blocks'), { recursive: true });
     for (const tag of tags) {
       const example = (registry[tag]?.example ?? '').replaceAll('./workshop.jpg', './workshop.png');

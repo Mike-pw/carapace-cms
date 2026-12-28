@@ -7,7 +7,7 @@ const coreSet = [
   'section', 'grid', 'stack', 'card', 'media', 'callout', 'button', 'icon', 'form',
   'figure', 'details', 'aside', 'table',
   // The first batch of the core's own blocks (step C7).
-  'hero', 'steps', 'stats', 'business',
+  'hero', 'steps', 'stats', 'entries', 'business',
   // The second batch (step C8).
   'quote', 'badge', 'gallery', 'carousel',
   'people', 'person', 'timeline', 'plans', 'plan', 'logos',

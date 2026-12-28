@@ -9,5 +9,6 @@
       "label": "Drinks",
       "href": "/drinks/"
     }
-  ]
+  ],
+  "url": "https://drinks.example"
 }

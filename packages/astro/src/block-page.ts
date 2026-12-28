@@ -15,19 +15,25 @@ export const blockPageFile = '.astro/carapace/blocks.mdoc';
 
 const localPicture = /((?:src|image)=")\.\/[^"]+\.(?:png|jpe?g|webp|avif|gif|svg)(")/g;
 const formName = /(\{% form name=")([^"]+)(")/g;
+const listName = /\{% entries from="([^"]+)"[^%]*%\}/;
 
 /**
  * Every block's own example, one after the other, as one Markdoc page. An
  * example that names a picture beside the page gets the sample picture, and
  * one that names a form gets a form the site has.
  */
-export function blockPageSource(registry: Registry, forms: readonly string[]): string {
+export function blockPageSource(registry: Registry, forms: readonly string[], lists: readonly string[] = []): string {
   const parts = Object.entries(registry).map(([tag, { description, example }]) => {
     const named = [...example.matchAll(formName)].map((match) => match[2] ?? '');
     const drawn =
       named.length > 0 && forms.length === 0
         ? '*This site has no form yet. Add one under `forms` in `carapace.settings.json` and it shows here.*\n'
-        : example
+        : listName.test(example)
+          ? // An example names a list of its own. This site's first list is shown, with no fields picked, or a line that says there is none.
+            lists.length === 0
+            ? '*This site has no list yet. Add one under `lists` in `carapace.settings.json` and it shows here.*\n'
+            : `{% entries from="${lists[0]}" /%}\n`
+          : example
             .replace(localPicture, `$1${blockPictureAddress}$2`)
             .replace(/(\]\()\.\/[^)\s]+\.(?:png|jpe?g|webp|avif|gif|svg)(\))/g, `$1${blockPictureAddress}$2`)
             // The page has its heading, and each block is under its own, so an example's `# ` is drawn two levels down.

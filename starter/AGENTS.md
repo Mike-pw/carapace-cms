@@ -13,7 +13,7 @@ Don't edit this file. Notes about this one site go in `SITE.md`. Read it before 
 | `content/redirects.json`, `content/addresses.txt` | The site's | Old addresses. When a page moves or goes, `npm run check` fails until `redirects.json` says where its address leads now, and it gives the line to add. The check keeps `addresses.txt` itself. Commit it, and never take a line out. |
 | `src/styles/custom.css`, `src/assets/` | The site's | Colours, fonts and any extra styling go in `custom.css` and nowhere else. A font file or a picture the stylesheet uses goes in `src/assets/`. |
 | `src/layouts/Site.astro` | The site's | The frame around every page: a logo, extra tags in the head, a footer with links. Read the `layout.md` guide first. |
-| `carapace.settings.json`, `src/blocks.mjs` | The site's | The settings Carapace offers (`layout`, `forms`, `embeds`, `analytics`), and blocks of the site's own. A form's fields and where it sends answers are here, never in a page: read the `forms.md` guide. Read the `own-blocks.md` guide before you add a block. |
+| `carapace.settings.json`, `src/blocks.mjs` | The site's | The settings Carapace offers (`layout`, `forms`, `embeds`, `lists`, `analytics`), and blocks of the site's own. A form's fields and where it sends answers are here, never in a page: read `forms.md`. Read `own-blocks.md` before you add a block. |
 | `public/`, `SITE.md` | The site's | `public/` holds files served as they are, such as a favicon. A photo goes beside its page. `SITE.md` is what the next agent needs to know, kept short. |
 | Everything else | Carapace's | Leave these alone. Carapace Guard refuses a pull request that changes one, and there is no button to approve it. `npm run check` says where the change belongs. |
 
@@ -56,5 +56,5 @@ This site sends no script to visitors. A quiz, a calculator, a filter or a game 
 | The person wants | Read, in `node_modules/@carapace-cms/astro/agents/` |
 | --- | --- |
 | Their site built for the first time | `build-site.md` |
-| A change to a site that is already built | `change-site.md` |
-| A colour or a font, motion, a form, something interactive, a block of their own, or a count of visitors | `theme.md`, `motion.md`, `forms.md`, `interactive.md`, `own-blocks.md`, `analytics.md` |
+| A change to a built site | `change-site.md` |
+| A colour or a font, motion, a form, a list (recipes, events), something interactive, their own block, or a count of visitors | `theme.md`, `motion.md`, `forms.md`, `lists.md`, `interactive.md`, `own-blocks.md`, `analytics.md` |

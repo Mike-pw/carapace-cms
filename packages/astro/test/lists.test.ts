@@ -1,11 +1,14 @@
 import { execFile } from 'node:child_process';
-import { existsSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { beforeAll, describe, expect, test } from 'vitest';
 import { checkPage } from '../src/check/page.js';
-import { isShownOnly, listChanges, listOf, listsFrom, listsIn } from '../src/lists.js';
+import { blockPageSource } from '../src/block-page.js';
+import { entriesMarkdown, inOrder, isShownOnly, labelOf, listChanges, listOf, listsFrom, listsIn, readEntries, shown, showNames } from '../src/lists.js';
+import { registry } from '../src/registry/index.js';
 import { withSettingsFile } from '../src/settings-file.js';
 import { settingsFrom } from '../src/settings.js';
 import { statement } from '../src/statement.js';
@@ -116,7 +119,20 @@ describe('an entry, in the check', () => {
   test('an entry with no page of its own needs no top heading, and may not have one', () => {
     const person = (body: string): string => `---\ntitle: Dana Okafor\ndescription: Dana is the founder and has made every drink on the site at least twice.\nrole: Founder\n---\n\n${body}\n`;
     expect(checkPage(person('Dana tests each recipe at home.'), 'content/team/dana.mdoc', settings)).toEqual([]);
-    expect(checkPage(person('# Dana Okafor\n\nDana tests each recipe.'), 'content/team/dana.mdoc', settings).map(({ line, message }) => `${line} ${message}`)).toEqual(["7 This entry is shown inside a list, and has a '# ' heading."]);
+    expect(checkPage(person('# Dana Okafor\n\nDana tests each recipe.'), 'content/team/dana.mdoc', settings).map(({ line, message }) => `${line} ${message}`)).toEqual(['7 This entry is shown inside a list, and has a heading.']);
+  });
+
+  test('an entry with no page of its own holds words only: a heading of any level or a block is an error', () => {
+    const person = (body: string): string => `---\ntitle: Dana Okafor\ndescription: Dana is the founder and has made every drink on the site at least twice.\nrole: Founder\n---\n\n${body}\n`;
+    const said = (body: string): string[] => checkPage(person(body), 'content/team/dana.mdoc', settings).map(({ line, level, message }) => `${line} ${level} ${message}`);
+    // Two entries with the same heading would put one id on the page twice.
+    expect(said('Dana tests each recipe.\n\n## Contact\n\nBy post.')).toEqual(['9 error This entry is shown inside a list, and has a heading.']);
+    // A list inside its own entry would never end, and a media block would look for its file beside the wrong page.
+    expect(said('{% entries from="team" /%}')).toEqual(["7 error This entry is shown inside a list, and holds the block 'entries'."]);
+    expect(said('{% callout %}\nAway in July.\n{% /callout %}')).toEqual(["7 error This entry is shown inside a list, and holds the block 'callout'."]);
+    expect(said('Dana **tests** each recipe, [at home](https://example.com/).\n\n- One\n- Two')).toEqual([]);
+    // The same in an entry with a page is fine.
+    expect(checkPage(`---\ntitle: Hot toddy\ndescription: Whisky, honey and lemon in hot water, for a cold night or a sore throat.\nserves: 1\nkind: hot\ningredients:\n  - name: whisky\n---\n\n# Hot toddy\n\n## Method\n\n{% callout %}\nHot.\n{% /callout %}\n`, 'content/drinks/hot-toddy.mdoc', settings)).toEqual([]);
   });
 });
 
@@ -168,5 +184,209 @@ describe('the lists fixture, built', () => {
   test('an entry of a list with no pages has none, and the folder’s own page is still a page', () => {
     expect(existsSync(path.join(root, 'dist/team'))).toBe(false);
     expect(existsSync(path.join(root, 'dist/drinks/index.html'))).toBe(true);
+  });
+
+  const page = (file: string): string => readFileSync(path.join(root, 'dist', file), 'utf8');
+
+  test('a page that shows a list has every entry in its HTML, by title, each a link to the entry’s page', () => {
+    const html = page('drinks/index.html');
+    const links = [...html.matchAll(/<a class="card card-plain card-span-1 entry" href="([^"]+)">\s*<h2[^>]*>([^<]+)<\/h2>/g)].map(([, href, title]) => `${href} ${title}`);
+    expect(links).toHaveLength(10);
+    expect(links.slice(0, 3)).toEqual(['/drinks/cranberry-spritz/ Cranberry spritz', '/drinks/eggnog/ Eggnog', '/drinks/hot-buttered-rum/ Hot buttered rum']);
+    // By title, not by file name: chai.mdoc is 'Masala chai'.
+    expect(links[6]).toBe('/drinks/chai/ Masala chai');
+    expect(html).toContain('<div class="grid grid-3 entries">');
+    // No script draws it, and none is sent.
+    expect(html).not.toMatch(/<script(?![^>]*application\/ld\+json)/);
+  });
+
+  test('the fields it was asked to show are there, under the list’s own labels, and a date when the entry has one', () => {
+    const html = page('drinks/index.html').replace(/\s+/g, ' ');
+    expect(html).toContain('<dt>Serves</dt>');
+    expect(html).toContain('<dt>Takes (minutes)</dt>');
+    expect(html).toMatch(/<dt>Ingredients<\/dt> ?<dd> ?<ul> ?<li>100 ml cranberry juice<\/li>/);
+    // Not asked for, so not shown.
+    expect(html).not.toContain('<dt>Kind</dt>');
+    expect(html.match(/<time /g)).toHaveLength(1);
+    expect(html).toContain('<time datetime="2026-12-01">December 1, 2026</time>');
+  });
+
+  test('an entry with no page of its own is drawn whole where its list is shown, and links nowhere', () => {
+    const html = page('index.html').replace(/\s+/g, ' ');
+    expect(html).toContain('<div class="grid grid-2 entries">');
+    expect(html).toMatch(/<div class="card card-plain card-span-1 entry"> ?<h3[^>]*>Dana Okafor<\/h3>/);
+    expect(html).toContain('<dt>Role</dt>');
+    expect(html).toContain('Dana Okafor tests each recipe at home.');
+    expect(html).not.toContain('href="/team/');
+  });
+
+  test('the Markdown copy of the page has the same entries, in the same order, with the same words', () => {
+    const copy = page('drinks/index.md');
+    expect([...copy.matchAll(/^## \[([^\]]+)\]\(([^)]+)\)$/gm)].map(([, title, href]) => `${title} ${href}`).slice(0, 2)).toEqual(['Cranberry spritz /drinks/cranberry-spritz/', 'Eggnog /drinks/eggnog/']);
+    expect(copy.match(/^## \[/gm)).toHaveLength(10);
+    expect(copy).toContain('- Takes (minutes): 3');
+    expect(copy).toContain('- Ingredients:\n  - 100 ml cranberry juice');
+    expect(copy).toContain('December 1, 2026');
+    expect(page('index.md')).toContain('### Dana Okafor\n\nDana Okafor is the site\'s founder, and has made every drink on it at least twice.\n\n- Role: Founder\n\nDana Okafor tests each recipe at home.');
+  });
+});
+
+describe('the order of a list, and how many', () => {
+  const day = (text: string): Date => new Date(text);
+  const entries = [
+    { title: 'Mulled wine', date: day('2026-11-02'), order: 2 },
+    { title: 'chai', date: day('2026-12-01') },
+    { title: 'Eggnog', order: 1 },
+    { title: 'Drink 10' },
+    { title: 'Drink 2', date: day('2026-12-01'), order: 2 },
+  ];
+  const titles = (sort?: 'title' | 'newest' | 'order', limit?: number): string[] => inOrder(entries, sort, limit).map(({ title }) => title);
+
+  test('by title is A to Z, whatever the capitals, with 2 before 10', () => {
+    expect(titles()).toEqual(['chai', 'Drink 2', 'Drink 10', 'Eggnog', 'Mulled wine']);
+  });
+
+  test('newest first puts one with no date last, and the same day goes by title', () => {
+    expect(titles('newest')).toEqual(['chai', 'Drink 2', 'Mulled wine', 'Drink 10', 'Eggnog']);
+  });
+
+  test('by order is low numbers first, then those with none', () => {
+    expect(titles('order')).toEqual(['Eggnog', 'Drink 2', 'Mulled wine', 'chai', 'Drink 10']);
+  });
+
+  test('two with the same title go by file, whatever order they came in', () => {
+    const pair = [{ id: 'drinks/punch-b', title: 'Punch' }, { id: 'drinks/punch-a', title: 'punch' }];
+    expect(inOrder(pair).map(({ id }) => id)).toEqual(['drinks/punch-a', 'drinks/punch-b']);
+    expect(inOrder([...pair].reverse(), 'newest').map(({ id }) => id)).toEqual(['drinks/punch-a', 'drinks/punch-b']);
+  });
+
+  test('a limit keeps that many from the top, and the list given is left as it was', () => {
+    expect(titles('newest', 2)).toEqual(['chai', 'Drink 2']);
+    expect(titles('title', 0)).toEqual([]);
+    expect(entries[0]?.title).toBe('Mulled wine');
+  });
+});
+
+describe('a field, as a page shows it', () => {
+  const fields = settings.lists.drinks?.fields ?? {};
+
+  test('its label is the one the list gives it, or its name made readable', () => {
+    expect(labelOf('minutes', fields.minutes ?? {})).toBe('Takes (minutes)');
+    expect(labelOf('serves', fields.serves ?? {})).toBe('Serves');
+    expect(labelOf('cookTime', { type: 'number' })).toBe('Cook time');
+  });
+
+  test('one value is text, several are joined, and a group of several is a line each', () => {
+    expect(shown({ type: 'number' }, 4)).toBe('4');
+    expect(shown({ type: 'string', many: true }, ['quick', 'party'])).toBe('quick, party');
+    expect(shown(fields.ingredients ?? {}, [{ amount: 50, unit: 'ml', name: 'whisky' }, { name: 'honey' }])).toEqual(['50 ml whisky', 'honey']);
+    expect(shown({ type: 'date' }, new Date('2026-12-01'))).toBe('2026-12-01');
+    expect(shown({ type: 'boolean' }, true)).toBe('✓');
+  });
+
+  test('a value the entry leaves out shows nothing', () => {
+    expect(shown({ type: 'number' }, undefined)).toBe('');
+    expect(shown({ type: 'boolean' }, false)).toBe('');
+    expect(shown(fields.ingredients ?? {}, undefined)).toBe('');
+  });
+
+  test('the names to show are split at the commas', () => {
+    expect(showNames('serves, minutes ,kind')).toEqual(['serves', 'minutes', 'kind']);
+    expect(showNames(undefined)).toEqual([]);
+  });
+});
+
+describe('the entries block, in the check', () => {
+  const page = (block: string): string => `---\ntitle: Drinks\ndescription: Every drink on the site, hot and cold, with how many it serves and how long it takes.\n---\n\n# Drinks\n\n${block}\n`;
+  const said = (block: string, with_ = settings) => checkPage(page(block), 'content/all.mdoc', with_).map(({ line, level, message, fix }) => ({ line, level, message, fix }));
+
+  test('a list the site has, with fields it has, passes', () => {
+    expect(said('{% entries from="drinks" show="serves, minutes" sort="newest" limit=3 columns=2 /%}')).toEqual([]);
+  });
+
+  test('a list the site doesn’t have is an error that names the ones it has', () => {
+    expect(said('{% entries from="drink" /%}')).toEqual([
+      { line: 8, level: 'error', message: "The site has no list named 'drink'. Its lists are: drinks, team.", fix: expect.stringMatching(/^Did you mean 'drinks'\? Use one of those names\. To make a new list, add it to carapace\.settings\.json/) },
+    ]);
+  });
+
+  test('on a site with no lists, the fix says how to make one', () => {
+    expect(said('{% entries from="drinks" /%}', settingsFrom())).toEqual([{ line: 8, level: 'error', message: "The site has no list named 'drinks'.", fix: expect.stringMatching(/^The site has no lists yet\. To make one, add it to carapace\.settings\.json: "lists": \{ "drinks"/) }]);
+  });
+
+  test('a field to show that the list lacks is an error that names the list’s fields', () => {
+    expect(said('{% entries from="drinks" show="serves, minuts, title" /%}')).toEqual([
+      { line: 8, level: 'error', message: "The list 'drinks' has no field 'minuts' to show.", fix: expect.stringMatching(/^Did you mean 'minutes'\? Its fields are: serves, minutes, kind, tags, ingredients\. The title/) },
+      { line: 8, level: 'error', message: "The list 'drinks' has no field 'title' to show.", fix: expect.stringContaining('are always shown, so leave those out.') },
+    ]);
+  });
+
+  test('a limit below 1, or one that is no whole number, is an error', () => {
+    expect(said('{% entries from="drinks" limit=0 /%}')).toEqual([{ line: 8, level: 'error', message: "'limit' must be a whole number, 1 or more.", fix: 'Write it like limit=3, or take it out to show every entry.' }]);
+    expect(said('{% entries from="drinks" limit=2.5 /%}').map(({ message }) => message)).toEqual(["'limit' must be a whole number, 1 or more."]);
+  });
+
+  test('a sort, a column count or a heading level outside the block’s own is refused', () => {
+    expect(said('{% entries from="drinks" sort="random" columns=5 heading=4 /%}').map(({ level }) => level)).toEqual(['error', 'error', 'error']);
+  });
+});
+
+describe('a list, read for the Markdown copy', () => {
+  test('every entry is read from disk with its fields, and the folder’s own page is not one', () => {
+    const drinks = readEntries(root, 'drinks', settings.lists);
+    expect(drinks).toHaveLength(10);
+    expect(drinks[0]).toMatchObject({ id: 'drinks/chai', title: 'Masala chai' });
+    expect(drinks.find(({ id }) => id === 'drinks/hot-toddy')?.date?.toISOString().slice(0, 10)).toBe('2026-12-01');
+    expect(readEntries(root, 'cakes', settings.lists)).toEqual([]);
+  });
+
+  test('a draft is left out, a folder’s index is at the folder’s address, and a date is the day Astro reads', () => {
+    const site = mkdtempSync(path.join(tmpdir(), 'carapace-lists-'));
+    try {
+      const entry = (file: string, metadata: string): void => {
+        mkdirSync(path.dirname(path.join(site, 'content', file)), { recursive: true });
+        writeFileSync(path.join(site, 'content', file), `---\ntitle: ${file}\ndescription: An entry.\n${metadata}\n---\n\n# ${file}\n`);
+      };
+      entry('events/index.mdoc', '');
+      entry('events/fair.mdoc', 'date: 2026-07-10 20:00:00\nends: 2026-07-11');
+      entry('events/later/index.mdoc', 'date: 2026-08-01');
+      entry('events/hidden.mdoc', 'draft: true');
+      const events = readEntries(site, 'events', { events: { pages: true, fields: { ends: { type: 'date' } } } });
+      expect(events.map(({ id }) => id)).toEqual(['events/fair', 'events/later']);
+      // With no zone it is UTC, as in Astro, whatever the clock of the machine that builds.
+      expect(events[0]?.date?.toISOString()).toBe('2026-07-10T20:00:00.000Z');
+      expect(events[0]?.data.ends).toBeInstanceOf(Date);
+    } finally {
+      rmSync(site, { recursive: true, force: true });
+    }
+  });
+
+  const lists = {
+    drinks: {
+      fields: settings.lists.drinks?.fields ?? {},
+      entries: [
+        { title: 'Hot *toddy*', description: 'Whisky and honey.', href: '/drinks/hot-toddy/', date: new Date('2026-12-01'), data: { serves: 1, tags: ['quick'] } },
+        { title: 'Chai', description: 'Spiced tea.', href: '/drinks/chai/', data: { serves: 2 } },
+      ],
+    },
+  };
+
+  test('each entry is under its title, with its date, description and the fields asked for', () => {
+    expect(entriesMarkdown(lists, 'en', { from: 'drinks', show: 'serves, tags', sort: 'title', heading: 2 })).toBe(
+      '## [Chai](/drinks/chai/)\n\nSpiced tea.\n\n- Serves: 2\n\n## [Hot \\*toddy\\*](/drinks/hot-toddy/)\n\nDecember 1, 2026\n\nWhisky and honey.\n\n- Serves: 1\n- Tags: quick',
+    );
+  });
+
+  test('the limit, the order and the heading level are the block’s', () => {
+    expect(entriesMarkdown(lists, 'en', { from: 'drinks', sort: 'newest', limit: 1, heading: 3 })).toBe('### [Hot \\*toddy\\*](/drinks/hot-toddy/)\n\nDecember 1, 2026\n\nWhisky and honey.');
+    expect(entriesMarkdown(lists, 'en', { from: 'cakes' })).toBe('');
+  });
+});
+
+describe('the page of every block', () => {
+  test('shows the site’s first list in place of the example’s, or says the site has none', () => {
+    expect(blockPageSource(registry, [], ['team', 'drinks'])).toContain('## entries\n\n' + registry.entries?.description + '\n\n{% entries from="team" /%}\n');
+    expect(blockPageSource(registry, [])).toContain('*This site has no list yet. Add one under `lists` in `carapace.settings.json` and it shows here.*');
+    expect(blockPageSource(registry, [])).not.toContain('{% entries');
   });
 });

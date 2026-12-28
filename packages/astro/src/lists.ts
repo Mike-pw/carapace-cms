@@ -1,6 +1,8 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
+import Markdoc from '@markdoc/markdoc';
 import { z } from 'astro/zod';
+import { parse as parseYaml } from 'yaml';
 import { contentFolder } from './folders.js';
 import type { FieldType } from './plugin.js';
 import { settingsFile } from './settings-file.js';
@@ -20,6 +22,8 @@ export interface ListField {
   type?: FieldType;
   /** What it is for, in one line. */
   description?: string;
+  /** The word a visitor reads before its value where a page shows the field, such as "Serves". With none, the name with a capital. */
+  label?: string;
   /** True when every entry has to set it. */
   required?: boolean;
   /** The only values accepted. */
@@ -47,8 +51,8 @@ const sample =
 
 function fieldOf(raw: unknown, where: string, taken: readonly string[], inGroup: boolean): ListField {
   if (!isObject(raw)) throw wrong(`${where} must hold its settings.`, `Write it like "serves": { "type": "number" }.`);
-  const odd = Object.keys(raw).find((name) => !['type', 'description', 'required', 'values', 'many', 'fields'].includes(name));
-  if (odd !== undefined) throw wrong(`${where} has "${odd}", which isn't a setting of a field.`, 'Use "type", "description", "required", "values", "many" or "fields", or take it out.');
+  const odd = Object.keys(raw).find((name) => !['type', 'description', 'label', 'required', 'values', 'many', 'fields'].includes(name));
+  if (odd !== undefined) throw wrong(`${where} has "${odd}", which isn't a setting of a field.`, 'Use "type", "description", "label", "required", "values", "many" or "fields", or take it out.');
   if (raw.fields !== undefined) {
     if (inGroup) throw wrong(`${where} is a group inside a group.`, 'A group holds plain fields. Give the inner fields names of their own in the outer group.');
     if (raw.type !== undefined || raw.values !== undefined) throw wrong(`${where} has "fields" and also a "type" or "values".`, 'A group has only "fields". Take the other out.');
@@ -60,6 +64,7 @@ function fieldOf(raw: unknown, where: string, taken: readonly string[], inGroup:
     if (raw[flag] !== undefined && typeof raw[flag] !== 'boolean') throw wrong(`"${flag}" of ${where} must be true or false.`, `Write "${flag}": true, or take it out.`);
   }
   if (raw.description !== undefined && typeof raw.description !== 'string') throw wrong(`the "description" of ${where} must be text.`, 'Say what the field is for in one line.');
+  if (raw.label !== undefined && (typeof raw.label !== 'string' || raw.label.trim() === '')) throw wrong(`the "label" of ${where} must be text.`, 'Write the word a visitor reads before the value, such as "label": "Serves".');
   if (raw.values !== undefined && (!Array.isArray(raw.values) || raw.values.length === 0 || raw.values.some((value) => typeof value !== 'string' && typeof value !== 'number'))) {
     throw wrong(`the "values" of ${where} must be a list of text or numbers, with at least one.`, 'Write it like "values": ["ml", "g"].');
   }
@@ -207,4 +212,156 @@ export function listChanges(before: ReturnType<typeof listsIn>, after: ReturnTyp
     if (!Object.hasOwn(after, name)) lines.push(`- **The list ${quoted(name)} is gone.** The files in ${quoted(`${contentFolder}/${name}/`)} are pages like any other now.`);
   }
   return lines;
+}
+
+/** The orders a page can show a list in. */
+export const sorts = ['title', 'newest', 'order'] as const;
+export type Sort = (typeof sorts)[number];
+
+/** What the block needs of an entry to put a list in order. */
+interface Orderable {
+  /** The entry's file, which settles the order of two that are otherwise the same. */
+  id?: string;
+  title: string;
+  date?: Date | undefined;
+  order?: number | undefined;
+}
+
+/**
+ * The entries in the order a page asked for, and no more of them than it
+ * asked for. By title is A to Z. Newest first puts an entry with no date
+ * last. By `order` is low numbers first, then those with none, by title.
+ */
+export function inOrder<Entry extends Orderable>(entries: readonly Entry[], sort: Sort = 'title', limit?: number): Entry[] {
+  // Two with the same title go by file, so the page and its Markdown copy never differ.
+  const byFile = (a: Entry, b: Entry): number => ((a.id ?? '') < (b.id ?? '') ? -1 : (a.id ?? '') > (b.id ?? '') ? 1 : 0);
+  const byTitle = (a: Entry, b: Entry): number => a.title.localeCompare(b.title, undefined, { numeric: true, sensitivity: 'base' }) || byFile(a, b);
+  const rules: Record<Sort, (a: Entry, b: Entry) => number> = {
+    title: byTitle,
+    newest: (a, b) => (b.date?.getTime() ?? -Infinity) - (a.date?.getTime() ?? -Infinity) || byTitle(a, b),
+    order: (a, b) => (a.order ?? Infinity) - (b.order ?? Infinity) || byTitle(a, b),
+  };
+  const sorted = [...entries].sort(rules[sort]);
+  return limit === undefined ? sorted : sorted.slice(0, Math.max(0, limit));
+}
+
+/** The word a visitor reads before a field's value: its `label`, or its name with a capital and its words apart. */
+export const labelOf = (name: string, field: ListField): string => field.label ?? name.replace(/([a-z0-9])([A-Z])/g, '$1 $2').replace(/^./, (first) => first.toUpperCase()).replace(/ (.)/g, (_, next: string) => ` ${next.toLowerCase()}`);
+
+const said = (value: unknown): string => (value instanceof Date ? value.toISOString().slice(0, 10) : value === true ? '✓' : value === false || value === undefined || value === null ? '' : String(value));
+
+/**
+ * A field's value as a page shows it. One line of text for a value or for
+ * several plain ones ("quick, party"), and a line for each item of a group
+ * that holds several ("50 ml whisky"). Empty when the entry leaves it out.
+ */
+export function shown(field: ListField, value: unknown): string | string[] {
+  if (value === undefined || value === null) return '';
+  const group = (item: unknown): string =>
+    Object.keys(field.fields ?? {})
+      .map((name) => said((item as Record<string, unknown> | null)?.[name]))
+      .filter(Boolean)
+      .join(' ');
+  if (field.fields) return field.many ? (Array.isArray(value) ? value.map(group).filter(Boolean) : []) : group(value);
+  return field.many ? (Array.isArray(value) ? value.map(said).filter(Boolean).join(', ') : '') : said(value);
+}
+
+/** The names in a block's `show`, as written: "serves, minutes". */
+export const showNames = (show: unknown): string[] => (typeof show === 'string' ? show.split(',').map((name) => name.trim()).filter(Boolean) : []);
+
+/** One entry as it is read from disk, for the Markdown copy of a page that shows its list. */
+export interface ReadEntry extends Orderable {
+  /** `drinks/hot-toddy`: the file from `content/`, without `.mdoc`. */
+  id: string;
+  description: string;
+  /** Every field of its metadata. */
+  data: Readonly<Record<string, unknown>>;
+  /** The file as written, for an entry whose words are drawn where the list is shown. */
+  source: string;
+}
+
+/** Every entry of a list, read from disk. A draft is left out, as it is from a built site. */
+export function readEntries(root: string, name: string, lists: Lists): ReadEntry[] {
+  const folder = path.join(root, contentFolder, name);
+  if (!existsSync(folder)) return [];
+  return readdirSync(folder, { recursive: true, encoding: 'utf8' })
+    .filter((file) => file.endsWith('.mdoc'))
+    .map((file) => `${name}/${file.split(path.sep).join('/').replace(/\.mdoc$/, '')}`)
+    .filter((id) => listOf(id, lists) === name)
+    .sort()
+    .flatMap((id) => {
+      const source = readFileSync(path.join(root, contentFolder, `${id}.mdoc`), 'utf8');
+      let data: unknown;
+      try {
+        // Read as Astro reads it, so a date is the same day here as on the page.
+        data = parseYaml((Markdoc.parse(source).attributes.frontmatter as string | undefined) ?? '', { customTags: ['timestamp'] });
+      } catch {
+        return [];
+      }
+      if (!isObject(data) || data.draft === true) return [];
+      const date = data.date instanceof Date ? data.date : undefined;
+      return [
+        {
+          // A folder's `index` is at the folder's address, as it is for any page.
+          id: id.replace(/\/index$/, ''),
+          title: String(data.title ?? ''),
+          description: String(data.description ?? ''),
+          date,
+          order: typeof data.order === 'number' ? data.order : undefined,
+          data,
+          source,
+        },
+      ];
+    });
+}
+
+/** A list of things as a page shows it: its fields, and every entry that isn't a draft. */
+export interface DrawnList {
+  fields: Readonly<Record<string, ListField>>;
+  entries: readonly DrawnEntry[];
+}
+
+export interface DrawnEntry extends Orderable {
+  description: string;
+  /** The address of the entry's own page, when its list gives it one. */
+  href?: string;
+  /** Every field of its metadata. */
+  data: Readonly<Record<string, unknown>>;
+  /** The entry's own words as Markdown, when they are drawn where the list is shown. */
+  body?: string;
+}
+
+/** Plain text in Markdown: the characters that would mean something are escaped. */
+const plain = (value: unknown): string => String(value ?? '').replace(/[\\`*_[\]<>]/g, '\\$&');
+
+/**
+ * What an `entries` block reads as in the Markdown copy of a page: each entry
+ * under its title, with the same words, in the same order, as the page draws.
+ */
+export function entriesMarkdown(lists: Readonly<Record<string, DrawnList>>, lang: string, attributes: Readonly<Record<string, unknown>>): string {
+  const { from, show, sort, limit, heading } = attributes;
+  const list = lists[String(from)];
+  if (!list) return '';
+  const day = new Intl.DateTimeFormat(lang, { dateStyle: 'long', timeZone: 'UTC' });
+  const names = showNames(show).filter((name) => list.fields[name]);
+  return inOrder(list.entries, sorts.includes(sort as Sort) ? (sort as Sort) : 'title', typeof limit === 'number' ? limit : undefined)
+    .map((entry) =>
+      [
+        `${'#'.repeat(heading === 3 ? 3 : 2)} ${entry.href ? `[${plain(entry.title)}](${entry.href})` : plain(entry.title)}`,
+        entry.date ? day.format(entry.date) : '',
+        plain(entry.description),
+        names
+          .flatMap((name) => {
+            const field = list.fields[name] as ListField;
+            const value = shown(field, entry.data[name]);
+            if (value.length === 0) return [];
+            return Array.isArray(value) ? [`- ${plain(labelOf(name, field))}:`, ...value.map((line) => `  - ${plain(line)}`)] : [`- ${plain(labelOf(name, field))}: ${plain(value)}`];
+          })
+          .join('\n'),
+        entry.body ?? '',
+      ]
+        .filter(Boolean)
+        .join('\n\n'),
+    )
+    .join('\n\n');
 }
