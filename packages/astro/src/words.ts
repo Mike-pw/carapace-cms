@@ -45,6 +45,11 @@ export const defaultWords = {
   Sun: 'Sun',
   /** A form's button, when neither the page nor the settings say. */
   send: 'Send',
+  /** Under a form that a script sends: that it went, and that it didn't. */
+  formSent: 'Thank you. Your message was sent.',
+  formFailed: 'Sorry, your message was not sent. Please try again in a moment, or reach us another way.',
+  /** Sent with a message that reaches a form's fallback, so the owner learns the main form refused it. */
+  formNote: 'The main form may not have taken this message, so it was sent here too. Check that the main form still works.',
   /** The label of the field a person never sees, which catches programs that fill in everything. */
   leaveEmpty: 'Leave this empty',
   /** The name of a video's captions, in the player's menu. */

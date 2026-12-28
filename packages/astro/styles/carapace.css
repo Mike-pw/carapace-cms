@@ -1322,6 +1322,19 @@ a.card-accent h3::after {
   padding: 0;
 }
 
+/* What a form that a script sends says once it has been sent, or hasn't. Empty until then, and always
+   there: a screen reader only reads out a line that was on the page before its words arrived. */
+.form-status {
+  min-height: 1.5em;
+  margin: 0;
+  font-weight: 600;
+}
+
+.form button[aria-disabled='true'] {
+  opacity: 0.6;
+  cursor: progress;
+}
+
 /* The trap field: off the page for a person, there for a robot that fills in every field. */
 .form-trap {
   position: absolute;

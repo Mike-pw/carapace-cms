@@ -28,4 +28,12 @@ export interface DrawnForm {
   trap?: string;
   /** The hidden field that tells the form service where to send the visitor. */
   thanks?: { name: string; value: string };
+  /** The site's own page a visitor lands on after sending, from the site's root: `/thanks/`. */
+  thanksPage?: string;
+  /**
+   * A second place for the message when the first refuses it or can't be
+   * reached: its address, and the fixed values it needs in place of the first's.
+   * A form with one is sent by a script, and posts the plain way with scripts off.
+   */
+  fallback?: { action: string; fields: { name: string; value: string }[] };
 }

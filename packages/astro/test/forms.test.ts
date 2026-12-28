@@ -137,7 +137,7 @@ describe('a form’s definition', () => {
   });
 
   test.each([
-    ['a setting a form doesn’t take', { endpoint: 'https://f.example', action: 'x', fields: one }, 'has "action", which isn\'t a form setting.', 'A form takes endpoint, fields, submit, thanks, thanksField, trap.'],
+    ['a setting a form doesn’t take', { endpoint: 'https://f.example', action: 'x', fields: one }, 'has "action", which isn\'t a form setting.', 'A form takes endpoint, fields, submit, thanks, thanksField, trap, fallback.'],
     ['a misspelt setting', { endpoint: 'https://f.example', thank: '/thanks/', fields: one }, 'has "thank"', 'Did you mean "thanks"?'],
     ['a thank-you page on another site', { endpoint: 'https://f.example', thanks: 'https://other.example/thanks/', fields: one }, "which isn't a page of this site.", '"thanks": "/thanks/"'],
     ['a thank-you field with no thank-you page', { endpoint: 'https://f.example', thanksField: 'redirect', fields: one }, 'and has no thank-you page.', 'Add "thanks"'],

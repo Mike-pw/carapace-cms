@@ -244,9 +244,10 @@ describe('the preset', () => {
       });
       expect(existsSync(path.join(components, componentFile(name))), name).toBe(true);
     }
-    // Four files here are not blocks: the analytics loader, which the page route adds and content can't name,
-    // the one drawer of pictures every block uses, the Markdown image that goes through it, and the picture a block names.
-    const notBlocks = ['Analytics.astro', 'MarkdownImage.astro', 'PagePic.astro', 'Pic.astro'];
+    // Five files here are not blocks: the analytics loader, which the page route adds and content can't name,
+    // the script of a form with a fallback, the one drawer of pictures every block uses, the Markdown image that
+    // goes through it, and the picture a block names.
+    const notBlocks = ['Analytics.astro', 'FormSend.astro', 'MarkdownImage.astro', 'PagePic.astro', 'Pic.astro'];
     expect(readdirSync(components).sort()).toEqual([...withComponent.map(componentFile), ...notBlocks].sort());
   });
 
