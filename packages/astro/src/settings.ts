@@ -1,7 +1,9 @@
 import { ownBlocks } from './blocks.js';
 import { embedList } from './embeds.js';
 import type { Forms } from './forms.js';
+import { frontmatterFields } from './frontmatter.js';
 import { legacyList } from './legacy.js';
+import { listsFrom, type Lists } from './lists.js';
 import { resolvePlugins, type Plugins, type Resolved } from './plugin.js';
 import { isSafeUrl, urlRule } from './url.js';
 
@@ -55,6 +57,13 @@ export interface CarapaceOptions {
    * the build didn't write.
    */
   analytics?: { cloudflare?: string };
+  /**
+   * The site's lists of things, by the name of each one's folder in
+   * `content/`: `{ recipes: { pages: true, fields: { serves: { type: 'number' } } } }`.
+   * Every `.mdoc` file in the folder is one entry, held to the list's fields
+   * by the check. See SPEC.md, "Lists of things".
+   */
+  lists?: unknown;
 }
 
 /** The options, checked, with the defaults filled in. What `check` and the build both read. */
@@ -64,6 +73,8 @@ export interface Settings extends Resolved {
   legacy: readonly string[];
   /** The analytics the site asked for. Empty when it asked for none. */
   analytics: { cloudflare?: string };
+  /** The site's lists of things, by folder name. Empty when it has none. */
+  lists: Lists;
 }
 
 export function settingsFrom(options: CarapaceOptions = {}): Settings {
@@ -83,12 +94,14 @@ export function settingsFrom(options: CarapaceOptions = {}): Settings {
         `Got '${token}' instead. In Cloudflare, open Web Analytics, pick the site, and copy the token from the snippet.`,
     );
   }
+  const resolved = resolvePlugins(options.plugins, ownBlocks);
   return {
     forms,
     analytics: token === undefined ? {} : { cloudflare: token },
     embeds: embedList(options.embeds),
     legacy: legacyList(options.legacy),
-    ...resolvePlugins(options.plugins, ownBlocks),
+    lists: listsFrom(options.lists, [...Object.keys(frontmatterFields), ...Object.keys(resolved.fields)]),
+    ...resolved,
   };
 }
 

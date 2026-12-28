@@ -1,0 +1,13 @@
+{
+  "name": "Winter Drinks",
+  "nav": [
+    {
+      "label": "Home",
+      "href": "/"
+    },
+    {
+      "label": "Drinks",
+      "href": "/drinks/"
+    }
+  ]
+}

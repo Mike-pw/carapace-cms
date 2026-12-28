@@ -1,6 +1,6 @@
 import Markdoc, { type Config, type Node, type ValidationError } from '@markdoc/markdoc';
 import { z } from 'astro/zod';
-import { parse as parseYaml, YAMLParseError } from 'yaml';
+import { LineCounter, parse as parseYaml, parseDocument, YAMLParseError } from 'yaml';
 import { ownFolder } from '../block-page.js';
 import { columnWidth, wideWidths } from '../pictures.js';
 import { pictureFile } from './picture-file.js';
@@ -9,6 +9,7 @@ import { isEmbed, listed } from '../embeds.js';
 import { contentFolder } from '../folders.js';
 import { allFields, frontmatterFields, frontmatterShape } from '../frontmatter.js';
 import { iconSetName } from '../icons.js';
+import { exampleOf, isShownOnly, kindOf, listFields, listOf, listShape } from '../lists.js';
 import { tagSchemas } from '../markdoc/schema.js';
 import type { Registry } from '../registry/index.js';
 import { settingsFrom, type Settings } from '../settings.js';
@@ -266,6 +267,12 @@ export interface SiteFacts {
  * the page names. Without it, the files a page names aren't looked for.
  * `site` is what `content/site.json` holds that a block draws from.
  */
+/** The problems of one page in line order, each with its file. */
+const sorted = (found: Found[], file: string): Problem[] =>
+  found
+    .sort((a, b) => a.line - b.line)
+    .map((problem) => ({ level: problem.level, file, line: problem.line, message: problem.message, fix: problem.fix }));
+
 export function checkPage(
   source: string,
   file: string,
@@ -376,10 +383,51 @@ export function checkPage(
       );
     }
     if (data !== undefined) {
-      const all = allFields(settings.fields);
+      // An entry of a list has the page's fields and its list's.
+      const listName = listOf(file, settings.lists);
+      const ofList = listName === undefined ? undefined : settings.lists[listName];
+      const all = { ...allFields(settings.fields), ...(ofList ? listFields(ofList) : {}) };
       const fields = Object.keys(all);
-      const result = z.strictObject(frontmatterShape(() => z.string(), settings.fields)).safeParse(data);
+      const result = z.strictObject({ ...frontmatterShape(() => z.string(), settings.fields), ...(ofList ? listShape(ofList) : {}) }).safeParse(data);
+      // Where something inside a field is: the line of the item of a list, or of a field of a group.
+      const counter = new LineCounter();
+      const document = parseDocument(raw, { lineCounter: counter });
+      const lineIn = (at: readonly PropertyKey[]): number | undefined => {
+        for (let depth = at.length; depth > 0; depth -= 1) {
+          const node: unknown = document.getIn(at.slice(0, depth), true);
+          const start = (node as { range?: [number, number, number] } | undefined)?.range?.[0];
+          if (start !== undefined) return counter.linePos(start).line + 1;
+        }
+        return undefined;
+      };
       for (const issue of result.success ? [] : result.error.issues) {
+        // Inside a list field: which item, and which field of its group.
+        if (issue.path.length > 1 || (issue.code === 'unrecognized_keys' && issue.path.length === 1)) {
+          const [top, ...rest] = issue.path;
+          const key = String(top);
+          const field = ofList?.fields[key];
+          const item = typeof rest[0] === 'number' ? rest[0] : undefined;
+          const inner = rest.find((part) => typeof part === 'string') as string | undefined;
+          const where = `'${key}'${item === undefined ? '' : `, item ${item + 1}`}`;
+          const group = Object.keys(field?.fields ?? {});
+          if (issue.code === 'unrecognized_keys') {
+            for (const odd of issue.keys) {
+              const pair = (document.getIn(issue.path, true) as { items?: { key?: { value?: unknown; range?: [number, number, number] } }[] } | undefined)?.items?.find((each) => each.key?.value === odd);
+              const start = pair?.key?.range?.[0];
+              error(start === undefined ? (lineIn(issue.path) ?? keyLine(key)) : counter.linePos(start).line + 1, `${where} has no field '${odd}'.`, `${didYouMean(odd, group)}Remove it. The fields are: ${list(group)}.`);
+            }
+          } else if (inner !== undefined && field?.fields?.[inner]) {
+            const each = field.fields[inner];
+            const there = document.hasIn(issue.path);
+            if (there) error(lineIn(issue.path) ?? keyLine(key), `${where}: '${inner}' must be ${kindOf(each)}.`, `Write it like this: ${exampleOf(inner, each)}`);
+            else error(lineIn(issue.path.slice(0, -1)) ?? keyLine(key), `${where} needs '${inner}'.`, `Add it to that item, like this: ${exampleOf(inner, each)}`);
+          } else if (field) {
+            error(lineIn(issue.path) ?? keyLine(key), `${where} must be ${field.fields ? `a group with ${group.join(', ')}` : kindOf(field)}.`, `Write the field like this:\n${exampleOf(key, field)}`);
+          } else {
+            error(keyLine(key), `Metadata field '${key}' must be ${all[key]?.kind ?? 'one value'}.`, `Write it like this: ${all[key]?.example ?? `${key}: value`}`);
+          }
+          continue;
+        }
         if (issue.code === 'unrecognized_keys') {
           for (const key of issue.keys) {
             error(
@@ -653,6 +701,13 @@ export function checkPage(
   visit(document, []);
 
   const [first, ...others] = headings;
+  // An entry that is only shown in a list is drawn inside the page that shows it, under its title from the metadata.
+  if (isShownOnly(file, settings.lists)) {
+    for (const heading of headings) {
+      error(lineOf(heading), `This entry is shown inside a list, and has a '# ' heading.`, `Change it to '## ', or take it out. The entry's title comes from its metadata.`);
+    }
+    return sorted(found, file);
+  }
   if (!first) {
     error(
       // The line after the closing --- of the metadata.
@@ -669,7 +724,5 @@ export function checkPage(
     );
   }
 
-  return found
-    .sort((a, b) => a.line - b.line)
-    .map((problem) => ({ level: problem.level, file, line: problem.line, message: problem.message, fix: problem.fix }));
+  return sorted(found, file);
 }

@@ -76,6 +76,8 @@ export interface StatementInput {
   stopped?: string;
   /** What the change does to where the forms send their answers, a line each. Empty when it does nothing to them. */
   forms?: readonly string[];
+  /** What the change does to the site's lists of things, a line each. Empty when it does nothing to them. */
+  lists?: readonly string[];
   /** Set when the default branch has no rule that holds it. */
   unprotected?: { repo: string; branch: string };
 }
@@ -109,7 +111,7 @@ export function touched(changed: readonly string[]): { content: number; groups: 
 }
 
 /** The statement, as Markdown, for a comment on the pull request and the run's summary. */
-export function statement({ changed, pages, errors, warnings, problems, failure, stopped, forms = [], unprotected }: StatementInput): string {
+export function statement({ changed, pages, errors, warnings, problems, failure, stopped, forms = [], lists = [], unprotected }: StatementInput): string {
   const { content, groups } = touched(changed);
   const outside = groups.reduce((sum, { files }) => sum + files.length, 0);
   const lines = ['<!-- carapace-statement -->', '### What this change touches', ''];
@@ -133,6 +135,7 @@ export function statement({ changed, pages, errors, warnings, problems, failure,
 
   // Pointing a form somewhere new is how customer details leak, so it is never just one file among others.
   if (forms.length > 0) lines.push('', '### Where the forms send what visitors type', '', ...forms);
+  if (lists.length > 0) lines.push('', '### The site’s lists of things', '', ...lists);
 
   lines.push('', '### What the checks found', '');
   if (errors === 0 && !failure) {

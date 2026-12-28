@@ -1,0 +1,64 @@
+{
+  "lists": {
+    "drinks": {
+      "pages": true,
+      "fields": {
+        "serves": {
+          "type": "number",
+          "description": "How many glasses the recipe makes.",
+          "required": true
+        },
+        "minutes": {
+          "type": "number",
+          "description": "How long it takes, start to finish."
+        },
+        "kind": {
+          "type": "string",
+          "description": "Served hot or cold.",
+          "values": [
+            "hot",
+            "cold"
+          ],
+          "required": true
+        },
+        "tags": {
+          "type": "string",
+          "description": "Words to find it by.",
+          "many": true
+        },
+        "ingredients": {
+          "description": "What goes in, in the order it is used.",
+          "many": true,
+          "required": true,
+          "fields": {
+            "amount": {
+              "type": "number"
+            },
+            "unit": {
+              "type": "string",
+              "values": [
+                "ml",
+                "g",
+                "tsp",
+                "whole"
+              ]
+            },
+            "name": {
+              "type": "string",
+              "required": true
+            }
+          }
+        }
+      }
+    },
+    "team": {
+      "pages": false,
+      "fields": {
+        "role": {
+          "type": "string",
+          "required": true
+        }
+      }
+    }
+  }
+}
