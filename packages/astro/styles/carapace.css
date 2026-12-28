@@ -306,6 +306,76 @@ hr {
   background: var(--paper-2);
 }
 
+/* An item with links under it. It is a `details`, and the stylesheet styles a bare one for the block of
+   that name, so the box, the space and the fill are undone here. */
+.site-nav details {
+  position: relative;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+}
+
+.site-nav summary {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.4rem 0.7rem;
+  border-radius: 999px;
+  color: var(--muted);
+  font-size: 0.95rem;
+  font-weight: 500;
+  list-style: none;
+}
+
+.site-nav summary::-webkit-details-marker {
+  display: none;
+}
+
+/* A small mark that points down, and up while the list is open. */
+.site-nav summary::after {
+  content: '';
+  width: 0.4rem;
+  height: 0.4rem;
+  margin-top: -0.2rem;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: rotate(45deg);
+}
+
+.site-nav details[open] summary::after {
+  margin-top: 0.2rem;
+  transform: rotate(-135deg);
+}
+
+.site-nav summary:hover,
+.site-nav details[open] summary,
+.site-nav .site-nav-current summary {
+  color: var(--ink);
+  background: var(--paper-2);
+}
+
+/* The list hangs under its item, over the page, and is as wide as its longest link. */
+.site-nav details ul {
+  position: absolute;
+  top: calc(100% + 0.4rem);
+  left: 0;
+  z-index: 30;
+  display: block;
+  min-width: 12rem;
+  padding: 0.35rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--paper);
+  box-shadow: var(--shadow);
+}
+
+.site-nav details a {
+  border-radius: calc(var(--radius-sm) - 2px);
+  white-space: nowrap;
+}
+
 /* A menu too long for the screen wraps under the name, and the header then scrolls away with the page. */
 .header-inner,
 .site-nav ul {
@@ -406,6 +476,25 @@ hr {
   color: var(--accent-ink);
 }
 
+/* An item that only names a list: the same row as a link, in the quieter colour. */
+.site-menu-name {
+  display: flex;
+  align-items: center;
+  min-height: 2.75rem;
+  padding: 0 0.25rem;
+  color: var(--muted);
+  font-weight: 500;
+}
+
+/* The links under an item sit inside its row, stepped in. */
+.site-menu .site-menu-under {
+  padding: 0 0 0.25rem 1rem;
+}
+
+.site-menu .site-menu-under li + li {
+  border-top: 0;
+}
+
 @media (max-width: 52rem) {
   .site-nav-folds {
     display: none;
@@ -455,9 +544,15 @@ hr {
     background: var(--paper);
   }
 
-  .site-menu a {
+  .site-menu a,
+  .site-menu-name {
     min-height: 3.25rem;
     font-size: 1.15rem;
+  }
+
+  .site-menu .site-menu-under a {
+    min-height: 2.75rem;
+    font-size: 1.05rem;
   }
 
   /* The button stays where a thumb found it, over the menu, and is now a cross that closes it. */

@@ -50,11 +50,31 @@ export interface DrawnBusiness {
   map?: string;
 }
 
+/** A link in the menu. */
+export interface NavLink {
+  label: string;
+  href: string;
+}
+
+/** An item of the menu: a link, a name with links under it, or a link with links under it. */
+export interface NavItem {
+  label: string;
+  href?: string;
+  children?: readonly NavLink[];
+}
+
+/** Every link of the menu in reading order, an item's own before the ones under it. */
+export const navLinks = (nav: readonly NavItem[]): NavLink[] =>
+  nav.flatMap(({ label, href, children = [] }) => [...(href === undefined ? [] : [{ label, href }]), ...children]);
+
 export interface SiteDetails {
   /** The site's name: in the header, the footer and after each page's title. */
   name: string;
-  /** The menu, in order. */
-  nav: readonly { label: string; href: string }[];
+  /**
+   * The menu, in order. An item leads somewhere (`href`), or holds a list of links under it (`children`), or both.
+   * One level and no deeper: a menu inside a menu inside a menu is more than a visitor can hold.
+   */
+  nav: readonly NavItem[];
   /** One line of text in the footer. */
   footer: string;
   /** Whether the footer ends with "Built with Carapace". On unless the file says `"credit": false`. */
@@ -100,12 +120,33 @@ export function siteDetails(raw: unknown): SiteDetails {
     throw wrong('"currency" must be a three-letter code in capitals, such as "currency": "CAD".');
   }
   if (!Array.isArray(nav)) throw wrong('"nav" must be a list, such as "nav": [{ "label": "Home", "href": "/" }].');
-  const links = nav.map((item: unknown, index) => {
-    const { label, href } = (typeof item === 'object' && item !== null ? item : {}) as Record<string, unknown>;
-    if (typeof label !== 'string' || label === '' || typeof href !== 'string' || href === '') {
-      throw wrong(`item ${index + 1} of "nav" needs a "label" and an "href", such as { "label": "About", "href": "/about/" }.`);
+  const filled = (value: unknown): value is string => typeof value === 'string' && value !== '';
+  const links = nav.map((item: unknown, index): NavItem => {
+    const { label, href, children } = (typeof item === 'object' && item !== null ? item : {}) as Record<string, unknown>;
+    const place = `item ${index + 1} of "nav"`;
+    if (children === undefined) {
+      if (!filled(label) || !filled(href)) {
+        throw wrong(`${place} needs a "label" and an "href", such as { "label": "About", "href": "/about/" }.`);
+      }
+      return { label, href };
     }
-    return { label, href };
+    const example = '{ "label": "Sessions", "children": [{ "label": "Family", "href": "/sessions/family/" }] }';
+    if (!filled(label)) throw wrong(`${place} needs a "label", such as ${example}.`);
+    if (href !== undefined && !filled(href)) throw wrong(`"href" of ${place} must be an address, such as "/sessions/". Leave it out if the item only opens its list.`);
+    if (!Array.isArray(children) || children.length === 0) {
+      throw wrong(`"children" of ${place} must be a list with at least one link, such as ${example}. Take "children" out if the item has none.`);
+    }
+    const under = children.map((child: unknown, at): NavLink => {
+      const each = (typeof child === 'object' && child !== null ? child : {}) as Record<string, unknown>;
+      if ('children' in each) {
+        throw wrong(`link ${at + 1} under ${place} has "children" of its own. The menu goes one level deep. Move those links up beside it, or give them an item of their own.`);
+      }
+      if (!filled(each.label) || !filled(each.href)) {
+        throw wrong(`link ${at + 1} under ${place} needs a "label" and an "href", such as { "label": "Family", "href": "/sessions/family/" }.`);
+      }
+      return { label: each.label, href: each.href };
+    });
+    return { label, ...(href === undefined ? {} : { href }), children: under };
   });
   return {
     name,

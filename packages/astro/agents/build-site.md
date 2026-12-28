@@ -55,6 +55,8 @@ Do not ask about tone when their words already show it. Do not ask about anythin
    }
    ```
 
+   A menu item can hold links under it, one level deep, when the site has more pages than fit in a row: `{ "label": "Sessions", "children": [{ "label": "Family", "href": "/sessions/family/" }] }`. Give the item an `href` too if it has a page of its own. Keep the top row to five items or fewer, with short labels.
+
    `action` is the one thing the site most wants a visitor to do, as a button in the header. Its `href` is a page (`/book/`), a phone number (`tel:`) or an email address (`mailto:`). Every part of `business` is optional. The footer draws them on every page, with a phone link that dials, and the build tells search engines the same details. `type` is the kind of business in schema.org's word (`Restaurant`, `Dentist`, `BikeStore`). Leave it out if you aren't sure. A day in no `hours` entry is closed. The `business` block draws the same details in a page, with a link to a map: a search for the address, or `"map"`, an https link the person gives you. A button or a card in a page takes `tel:` and `mailto:` too.
 
    Nothing for search engines is written by hand. The build writes it from what the page already says: `details` blocks whose `summary` ends with a question mark (two or more) are the page's questions and answers, each `plan` is an offer, a page with `shape: article` and a `date` is an article, and `updated` is the day the sitemap says the page changed. So write a question as a question, and set `updated` when a page's facts change. A price such as `$60` goes into that data only when the site says which dollars: `"currency": "CAD"` in `content/site.json`, a three-letter code. Ask the person. Never guess it.
