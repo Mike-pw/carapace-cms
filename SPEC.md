@@ -512,6 +512,8 @@ Read for it, from each library's own docs: Mantine, Chakra UI, shadcn/ui, daisyU
 | Getting a response | `button`, `form`, `business`, `callout`, `badge` | `business`, `badge` |
 | Folding content | `details`, `tabs` | `tabs` |
 
+**The group is a field of the registry entry (step C4b, built 2026-12-28).** `group` is one of `layout`, `opening`, `showing`, `case`, `people`, `response`, `folding`, and `blockGroups` holds their titles and order. `entries` is under Showing things, and `person` and `plan` are with the blocks that hold them. The list an agent reads (`agents/blocks.md`), the page that shows every block in dev, and the library on carapace-cms.com are all written under these groups, in this order, from that one field. A site's own block may name a group, and is listed under "This site's own" when it names none. A group that isn't one of the seven is an error that lists them.
+
 `business` shows the phone, email, address and hours from `content/site.json`, and offers a map. It was called `contact` when it was proposed, and that is the name most sites give their form, so it takes the name of the data it draws. An FAQ is a group of `details`. A call-to-action band is a `section` in the accent colour. `carousel` is a row that scrolls sideways and snaps, with every slide in the page, no autoplay, and no script needed. Left out, and possible as a site's own block: dialog, tooltip, toast, drawer, rating, countdown, chat bubble, mockups. One that is added later uses the browser's own `<dialog>` and popover.
 
 **Behaviours, 6.** The only scripts Carapace ships: `tabs`, `copy` (a code block), `filter`, `toggle`, `reveal` and `sum`. Each works as plain HTML first: with scripts off, tabs are sections one under the other, and a filter shows everything.

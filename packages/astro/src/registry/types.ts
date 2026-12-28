@@ -9,6 +9,9 @@ export type AttributeType = 'string' | 'number' | 'boolean' | 'url' | 'link';
 
 export type AttributeValue = string | number | boolean;
 
+/** The groups the blocks are listed under, by what a page uses them for. */
+export type BlockGroup = 'layout' | 'opening' | 'showing' | 'case' | 'people' | 'response' | 'folding';
+
 export interface RegistryAttribute {
   type: AttributeType;
   /** What it does, in one line, for the generated docs. */
@@ -60,6 +63,11 @@ export interface RegistryEntry {
   ) => string;
   /** The script the block loads. No block has one in v0.1. */
   behaviour: null;
+  /**
+   * Which group the block is listed under. Every block of Carapace's has one. A site's own
+   * block may name one, and is listed under the site's own when it doesn't.
+   */
+  group?: BlockGroup;
 }
 
 export type Registry = Readonly<Record<string, RegistryEntry>>;

@@ -296,6 +296,13 @@ describe('a config error', () => {
     expect(config(tag('shouting', 'PullQuote'))).toThrow("A tag's name is lower case letters, digits and hyphens, and starts with a letter.");
   });
 
+  test('a tag in a group that isn’t one', () => {
+    expect(config({ name: 'quotes', components: { pullquote: { ...pullquote, group: 'quotes' } } })).toThrow(
+      "The tag 'pullquote' of plugin 'quotes' names the group 'quotes', which is not one. Leave group out, or make it one of: layout, opening, showing, case, people, response, folding.",
+    );
+    expect(config({ name: 'quotes', components: { pullquote: { ...pullquote, group: 'case' } } })).not.toThrow();
+  });
+
   test('a tag without a component, or that isn’t a whole registry entry', () => {
     const { component: _, ...entry } = pullquote;
     expect(config({ name: 'quotes', components: { pullquote: entry } })).toThrow(

@@ -9,7 +9,7 @@
 // Node 24 reads the registry's TypeScript directly.
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { registry } from '../packages/astro/src/registry/index.ts';
+import { grouped, registry } from '../packages/astro/src/registry/index.ts';
 
 const folder = 'packages/astro/agents';
 const at = (name) => fileURLToPath(new URL(`../${folder}/${name}`, import.meta.url));
@@ -44,7 +44,6 @@ const entry = (name, block) =>
     '```',
   ].join('\n')}\n`;
 
-const cell = (text) => text.replaceAll('|', '\\|');
 const names = Object.keys(registry);
 
 /** The list: one line for each block, and where its entry is. */
@@ -52,12 +51,11 @@ const list = `# Blocks
 
 Pages are Markdown plus these ${names.length} blocks. Nothing else is accepted. An unknown tag, attribute or value fails \`npm run check\` with the file, the line and what to change.
 
-Find what the page wants to show in the table. Then read the file of each block it uses, in \`blocks/\` beside this file: \`blocks/card.md\` holds card's attributes and an example. Read only those.
+Find what the page wants to show in the lists. Then read the file of each block it uses, in \`blocks/\` beside this file: \`blocks/card.md\` holds card's attributes and an example. Read only those.
 
-| When | Block |
-| --- | --- |
-${names.map((name) => `| ${cell(registry[name].useWhen)} | \`${name}\` |`).join('\n')}
-
+${grouped(registry)
+  .map(({ title, names: inGroup }) => `## ${title}\n\n${inGroup.map((name) => `- \`${name}\`: ${registry[name].useWhen}`).join('\n')}\n`)
+  .join('\n')}
 Put a block tag on its own line, with a blank line before and after its content. \`icon\` is the one exception, because it sits inside a line of text.
 
 These files are written from Carapace's block registry by \`scripts/starter-blocks.mjs\` in the Carapace repo. Don't edit them. They hold the blocks of the version in \`.carapace-version\`.

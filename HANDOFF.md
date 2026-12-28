@@ -268,6 +268,13 @@ Added by Mike, 2026-12-27 (a brain dump, with "we don't have to do this" on the 
 - **Not in this step: a playground** where a visitor changes a block's attributes and sees it redrawn. That needs Markdoc in the browser, which is a script and a build of its own. What is cheap and is in this step: a theme switch on the website's block pages (a few sets of token values, and light or dark), since every block reads only tokens. It is a script on the website, and nothing in the package.
 Done when: a block added to the registry shows on the website with no page written by hand.
 
+**C4b, first part, built 2026-12-28 on `c4b-groups`: the group is in the registry.** Found on scoping: the registry had no `group`, and the website was still on 0.1.7 with 13 blocks. So C4b is two pull requests, and the website's can only read `group` from a published package, which is `0.2.0-beta.5`.
+- Each of the 28 blocks has a `group`. `blockGroups` and `grouped()` are exported beside `registry`.
+- `agents/blocks.md` is seven short lists under the groups' names, in place of one table. A list line is shorter than a table row, so the page-change reading budget (5,000 tokens) still holds with the seven headings added.
+- The dev page (`/_carapace/blocks/`) has a heading for each group and each block under it, one level down from before.
+- Decided by the agent: `entries` goes under Showing things, and `person` and `plan` go with `people` and `plans`. The spec's table named neither. A site's own block names a group or is listed under "This site's own".
+- Tried on the website before any of this: on `0.2.0-beta.4` its check passes with 7 warnings and no error, with its own 0.1 layout untouched. So the website's move to the 0.2 package is one line in `package.json`, and its move to the 0.2 shape (no layout of its own where the default does, the settings file) is step W1.
+
 **Step C5. The theme contract, and fonts.**
 The top block of `src/styles/custom.css` is the theme: the token groups in the spec, each with a light and a dark value. The check fails a token name it doesn't know (with the nearest name), a colour with no dark value, and text under 4.5:1 on its background in either. A `theme.md` guide. A site's own font is a file in `src/assets/`, named in the theme.
 Find out first: how to read the tokens from the CSS with no browser, and what the check does with a value it can't work out (a `color-mix`, a `var` of a `var`). How many font files a page loads today and how. What a site made on 0.1 has to change, which is a migration (step 21).
