@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { keepList } from './addresses.js';
 import { listingChanges } from './check/listing.js';
@@ -16,12 +17,14 @@ import { harden } from './harden.js';
 import { loadSettings } from './load-settings.js';
 import { checkResultVariable } from './settings.js';
 import { unprotectedMain, unprotectedLines } from './protection.js';
+import { axeInstalled, axeLines, type AxeResult } from './axe.js';
 import { changedFiles, statement } from './statement.js';
 import { afterEdit, changedAgainstMain, levelLines } from './told.js';
 import { updateLine } from './update-line.js';
 
 const usage = `carapace check [--json] [--no-build] [--no-update-line] [--root <folder>]
                [--changed <file> --statement <file>] [--main <folder>]
+               [--axe <folder>]
 
   Checks every page in content/ against the block registry, the front
   matter schema and the site's settings in its Astro config. When the
@@ -41,6 +44,11 @@ const usage = `carapace check [--json] [--no-build] [--no-update-line] [--root <
 
   --main <folder>     For CI. The folder main is checked out in. With it,
                       check writes nothing into the site.
+
+  --axe <folder>      For CI. A folder with axe-core and jsdom installed.
+                      With it, axe-core looks at the built pages too, and
+                      what it finds is in the statement. It never fails
+                      the check.
 
   --no-update-line    Don't ask npm whether a newer Carapace is out.
 
@@ -161,12 +169,27 @@ function workFolder(root: string): string {
   return mkdtempSync(path.join(tmpdir(), 'carapace-check-'));
 }
 
+/** The longest the second opinion may take, in milliseconds. It stops starting pages after one minute, so this is only reached by a page it can't finish. */
+const axeTimeLimit = 180_000;
+
+/** axe-core's opinion of the built pages, as lines for the statement. It never fails the check, whatever happens to it. */
+async function secondOpinion(dist: string, folder: string): Promise<string[]> {
+  if (!axeInstalled(folder)) return axeLines({ failure: 'It couldn’t be installed. Running the job again usually fixes that.' });
+  try {
+    // A program of its own, with a time limit: a page axe-core never finishes ends that program, and the check goes on.
+    const { stdout } = await promisify(execFile)(process.execPath, [fileURLToPath(new URL('./axe-run.js', import.meta.url)), dist, folder], { timeout: axeTimeLimit, maxBuffer: 16 * 1024 * 1024 });
+    return axeLines(JSON.parse(stdout) as AxeResult);
+  } catch (error) {
+    return axeLines({ failure: (error as { killed?: boolean }).killed ? `It took more than ${axeTimeLimit / 60_000} minutes, so it was stopped.` : 'It stopped before it had looked at the built pages.' });
+  }
+}
+
 /**
  * Builds the site into a temporary folder, the way `astro build` does, and
  * returns what the check on the built HTML found. The integration does the
  * checking: it writes its result to a file here, in place of stopping the build.
  */
-async function checkBuild(root: string): Promise<{ built: BuiltResult } | { failure: string }> {
+async function checkBuild(root: string, axeFolder?: string): Promise<{ built: BuiltResult; axe?: string[] } | { failure: string }> {
   let astro: string;
   try {
     // The site's own Astro. It doesn't export its bin, so find it next to its package.json.
@@ -197,7 +220,9 @@ async function checkBuild(root: string): Promise<{ built: BuiltResult } | { fail
           `Add carapace() to integrations in astro.config.mjs.\n\n${tail(stdout + stderr)}`,
       };
     }
-    return { built: JSON.parse(readFileSync(resultFile, 'utf8')) as BuiltResult };
+    const built = JSON.parse(readFileSync(resultFile, 'utf8')) as BuiltResult;
+    // The second opinion reads the built pages, which are gone when this function ends.
+    return axeFolder === undefined ? { built } : { built, axe: await secondOpinion(path.join(work, 'dist'), axeFolder) };
   } catch (error) {
     const { stdout = '', stderr = '', message = '' } = error as { stdout?: string; stderr?: string; message?: string };
     return { failure: `The build failed, so the built pages weren't checked.\n\n${tail(stdout + stderr) || message}` };
@@ -309,12 +334,15 @@ async function main(args: string[]): Promise<number> {
   let statementFile: string | undefined;
   // The folder main is checked out in. Given by carapace ci, where the check judges a change and writes nothing into it.
   let mainFolder: string | undefined;
+  // The folder axe-core is installed in. Given by carapace ci, on a change to what draws every page.
+  let axeFolder: string | undefined;
   for (let index = 0; index < rest.length; index++) {
     const arg = rest[index];
     if (arg === '--json') json = true;
     else if (arg === '--changed' && rest[index + 1]) changedFile = path.resolve(rest[++index] ?? '');
     else if (arg === '--statement' && rest[index + 1]) statementFile = path.resolve(rest[++index] ?? '');
     else if (arg === '--main' && rest[index + 1]) mainFolder = path.resolve(rest[++index] ?? '');
+    else if (arg === '--axe' && rest[index + 1]) axeFolder = path.resolve(rest[++index] ?? '');
     else if (arg === '--no-build') build = false;
     else if (arg === '--no-update-line') update = false;
     else if (arg === '--root' && rest[index + 1]) root = path.resolve(rest[++index] ?? '');
@@ -349,7 +377,7 @@ async function main(args: string[]): Promise<number> {
   const warnings = result.problems.length - contentErrors;
 
   // The build stops on a content error too, so there are no built pages to check until the content is right.
-  const second = build && contentErrors === 0 ? await checkBuild(root) : undefined;
+  const second = build && contentErrors === 0 ? await checkBuild(root, axeFolder) : undefined;
   // A plugin's check runs both times. What it said about the content isn't said again.
   const built = second && 'built' in second ? withoutRepeats(second.built, result.problems) : undefined;
   // The address list. By hand the check keeps it up to date. In CI it only reads it, and a change that left it behind fails.
@@ -360,6 +388,7 @@ async function main(args: string[]): Promise<number> {
   const listing = built && mainFolder !== undefined ? listingChanges(root, mainFolder) : undefined;
   if (built && listing) built.problems.push(...listing.problems);
   const failure = second && 'failure' in second ? second.failure : undefined;
+  const axe = second && 'built' in second && second.axe?.length ? second.axe : undefined;
   const builtErrors = built?.problems.filter(({ level }) => level === 'error').length ?? 0;
   const errors = contentErrors + builtErrors;
   const allWarnings = warnings + (built?.problems.length ?? 0) - builtErrors;
@@ -369,7 +398,7 @@ async function main(args: string[]): Promise<number> {
 
   if (json) {
     process.stdout.write(
-      `${JSON.stringify({ pages: result.pages, errors, warnings: allWarnings, problems: result.problems, built: built ?? null, ...(failure ? { failure } : {}), ...(unprotected ? { unprotected } : {}) }, null, 2)}\n`,
+      `${JSON.stringify({ pages: result.pages, errors, warnings: allWarnings, problems: result.problems, built: built ?? null, ...(failure ? { failure } : {}), ...(axe ? { axe } : {}), ...(unprotected ? { unprotected } : {}) }, null, 2)}\n`,
     );
   } else {
     process.stdout.write(report(result));
@@ -378,6 +407,7 @@ async function main(args: string[]): Promise<number> {
     if (failure) process.stderr.write(`\n${failure}\n`);
     if (list?.said) process.stdout.write(`\n${list.said}\n`);
     if (listing?.said) process.stdout.write(`\n${listing.said}\n`);
+    if (axe) process.stdout.write(`\n${axe.join('\n')}\n`);
     if (unprotected) process.stdout.write(`\n${unprotectedLines(unprotected).join('\n')}\n`);
     // Help for the agent that made the change, before it pushes. Never a reason to fail.
     const touches = levelLines(changedFile ? changed : changedAgainstMain(root));
@@ -398,6 +428,7 @@ async function main(args: string[]): Promise<number> {
         ...(failure ? { failure: failure.split('\n')[0] ?? failure } : {}),
         // Against main's copy of the settings, when the check was told where main is.
         ...(mainFolder !== undefined ? { forms: formChanges(formsIn(mainFolder), formsIn(root)), lists: listChanges(listsIn(mainFolder), listsIn(root)) } : {}),
+        ...(axe ? { axe } : {}),
         ...(unprotected ? { unprotected } : {}),
       }),
     );

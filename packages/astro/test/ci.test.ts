@@ -6,7 +6,7 @@ import { ci, withoutGitHub, type Command, type Run } from '../src/ci.js';
 import { answerFromCi, unprotectedMain } from '../src/protection.js';
 
 /** One run of the job: a folder for the change, the runner's own, and a stand-in for every command it starts. */
-function job(answers: { files?: string; list?: number; install?: number; check?: number; statement?: string | false; comment?: number[] } = {}) {
+function job(answers: { files?: string; list?: number; install?: number; axeInstall?: number; check?: number; statement?: string | false; comment?: number[] } = {}) {
   const dir = mkdtempSync(path.join(tmpdir(), 'carapace-ci-test-'));
   const change = mkdtempSync(path.join(dir, 'change-'));
   writeFileSync(path.join(change, 'package.json'), '{}');
@@ -26,6 +26,7 @@ function job(answers: { files?: string; list?: number; install?: number; check?:
     commands.push(command);
     const { args } = command;
     if (args[0] === 'api') return { code: answers.list ?? 0, output: answers.files ?? 'content/index.mdoc\n' };
+    if (args[0] === 'ci' && path.basename(command.cwd) === 'axe') return { code: answers.axeInstall ?? 0, output: '' };
     if (args[0] === 'ci') return { code: answers.install ?? 0, output: '' };
     if (args[0] === 'pr') {
       commented = readFileSync(args.at(-1) ?? '', 'utf8');
@@ -62,6 +63,35 @@ describe('carapace ci', () => {
     expect(it.summary()).toBe('The statement.\n');
     expect(it.commented()).toBe('The statement.\n');
     expect(readdirSync(it.runner)).toEqual([]);
+  });
+
+  test('a change to a layout installs axe-core in a folder of its own, scripts off and no token, and tells check where', async () => {
+    const it = job({ files: 'content/index.mdoc\nsrc/layouts/Shop.astro\n' });
+    expect(await it.start()).toBe(0);
+    expect(it.commands).toHaveLength(5);
+    const [, install, axe, check] = it.commands;
+    expect(install?.cwd).toBe(it.change);
+    expect([axe?.command, ...(axe?.args ?? [])]).toEqual(['npm', 'ci', '--no-audit', '--no-fund', '--ignore-scripts']);
+    // Never in the site's own folder, and gone with the run's work folder.
+    expect(axe?.cwd.startsWith(it.runner)).toBe(true);
+    expect(axe?.cwd.startsWith(it.change)).toBe(false);
+    expect(axe?.env.GH_TOKEN).toBeUndefined();
+    expect(check?.args.slice(-2)).toEqual(['--axe', axe?.cwd]);
+    expect(existsSync(axe?.cwd ?? '')).toBe(false);
+  });
+
+  test('a change to content alone runs no axe-core', async () => {
+    const it = job({ files: 'content/index.mdoc\ncontent/about.mdoc\ncontent/hero.jpg\n' });
+    expect(await it.start()).toBe(0);
+    expect(it.commands).toHaveLength(4);
+    expect(it.commands.filter(({ args }) => args[0] === 'ci')).toHaveLength(1);
+    expect(it.commands[2]?.args).not.toContain('--axe');
+  });
+
+  test('axe-core that can’t be installed never fails the job: check is still run, and is told the folder', async () => {
+    const it = job({ files: 'src/layouts/Shop.astro\n', axeInstall: 1 });
+    expect(await it.start()).toBe(0);
+    expect(it.commands[3]?.args).toContain('--axe');
   });
 
   test('the change’s code is never handed GitHub’s token', async () => {

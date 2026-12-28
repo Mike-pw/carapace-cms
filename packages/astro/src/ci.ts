@@ -3,6 +3,7 @@ import { appendFileSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFil
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { prepareAxe, wantsAxe } from './axe.js';
 import { checkPackages, touchesPackages } from './packages.js';
 import { answerFromCi, unprotectedMain, type Env, type Unprotected } from './protection.js';
 import { changedFiles, statement } from './statement.js';
@@ -155,9 +156,21 @@ export async function ci({ change, main = fileURLToPath(new URL('../../../../', 
       );
     } else {
       const bin = fileURLToPath(new URL('../bin/carapace.js', import.meta.url));
+      // A second opinion on accessibility, only for a change to what draws every page (step C12b).
+      // axe-core goes in a folder of its own, pinned by the lockfile this package ships, so it is
+      // never in the site's install. If it can't be installed the check says so and carries on.
+      const axe = wantsAxe(changedFiles(listed.output)) ? path.join(work, 'axe') : undefined;
+      if (axe) {
+        try {
+          prepareAxe(axe);
+        } catch {
+          // Nothing to install from. `check` finds the folder empty and says the second opinion couldn't be installed.
+        }
+        await start({ command: 'npm', args: ['ci', '--no-audit', '--no-fund', '--ignore-scripts'], cwd: axe, env: quiet });
+      }
       ({ code } = await start({
         command: process.execPath,
-        args: [bin, 'check', '--root', change, '--changed', changedFile, '--statement', statementFile, '--main', main, '--no-update-line'],
+        args: [bin, 'check', '--root', change, '--changed', changedFile, '--statement', statementFile, '--main', main, '--no-update-line', ...(axe ? ['--axe', axe] : [])],
         cwd: change,
         // `check` holds no token to ask GitHub with, so it is told the answer.
         env: { ...quiet, [answerFromCi]: JSON.stringify(unprotected ?? null) },

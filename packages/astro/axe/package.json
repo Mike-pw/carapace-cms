@@ -1,0 +1,9 @@
+{
+  "name": "carapace-second-opinion",
+  "private": true,
+  "description": "What `carapace ci` installs, in a folder of its own, to run axe-core on a change to a site's layout, blocks or styles. Never part of a site's install.",
+  "dependencies": {
+    "axe-core": "4.14.1",
+    "jsdom": "31.3.0"
+  }
+}

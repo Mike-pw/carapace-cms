@@ -396,6 +396,24 @@ A content change gets Carapace's own rules and nothing else. A change at the lev
 Find out first: the seconds the step adds to a real site's CI run, how it is installed there without touching the site's `package.json`, and how its findings read to a person who is not a developer. If the findings can't be said in plain words, stop and tell Mike.
 Done when: a pull request that changes a layout shows a pass or a list of faults in plain words, a content-only pull request runs no axe-core, and both have a test.
 
+Built 2026-12-28, on `c12b-axe-in-ci` (SPEC.md, "A second opinion in a site's CI"). What was found first:
+- **The seconds.** A clean `npm ci --ignore-scripts` of the two packages took 0.6 seconds on this machine with a warm cache, 30 packages and 25 MB. axe-core read 42 built pages of carapace-cms.com in 2.3 seconds, and 30 of them in 1.7. A runner with a cold cache downloads about 8 MB first. Not measured on a GitHub runner.
+- **How it is installed.** The package ships `axe/package.json` and `axe/package-lock.json`, which pin axe-core 4.14.1, jsdom 31.3.0 and the 28 packages jsdom brings, each with its hash. `carapace ci` copies the two files into the run's own work folder and runs `npm ci` there with install scripts off and without GitHub's token. The site's `package.json`, lockfile and `node_modules` are never touched, and the folder is gone when the run ends.
+- **How the findings read.** In plain words. The 27 rules a site is most likely to meet have a sentence of Carapace's own ("A picture has no words for someone who can't see it."), and any other rule is said in axe-core's own sentence, which reads well enough ("ARIA roles used must conform to valid values."). Each finding names the pages, one element and axe-core's name for the rule, to search for.
+
+Decided by the agent, for Mike to see:
+1. **It never stops a change.** The step says "the result goes on the pull request", and Carapace's own rules are the ones with a file, a line and a fix. axe-core's finding names an element of a built page. So it is a section of the statement, "Accessibility, a second opinion", that says "This doesn't stop the change. Read them before you merge." If axe-core can't be installed or stops, the statement says so and the job still passes or fails on the check alone.
+2. **Which changes get it.** A layout, a block of the site's own, a page in `src/pages/`, a script, a stylesheet, and also the build's settings and the packages. The last two are more than the step names: a new version of Carapace or Astro redraws every page with no layout of the site's touched, and that is when a second look is worth 3 seconds. A change to content, to `carapace.settings.json` or to notes gets none.
+3. **100 pages at most**, the home page and the shortest addresses first, and the statement says "100 of the 340 built pages". A layout is on every page, so the first hundred show what the rest would.
+4. **No script of a page is run and nothing is fetched.** The pages are read as built. Colour contrast is off, as in this repository's own run, since jsdom draws nothing.
+5. **It is beside the check's result, not the guard's line.** The guard's line is a check on the pull request. This is in the statement, the one comment the owner already reads.
+
+A separate review, 2026-12-28, found no blocker and six real things, all fixed with a test: a file's name could write lines of its own into the statement (now one line, 120 characters at most); one page axe-core couldn't get through lost every other page's findings (now counted and said); nothing bounded the time (now a program of its own, no new page after 1 minute, stopped after 3, and frames are not waited on); a copy that failed could fail the job; the home page wasn't always first; and a site with no page got "all 0 built pages". The review also said what is true of the whole design: the change's build runs as the same user as the check, so it could already forge the check's result, and axe-core in the work folder is one more file it could swap. It adds no new power.
+
+Known and left: jsdom 31 asks for Node 22.22.2, 24.15 or 26 and up. On another Node `npm ci` warns, and with `engine-strict` it fails, which the section then says.
+
+Not tried: a real pull request on a real site. The tests run `carapace ci` with every command stood in for, and `carapace check --axe` for real on a built fixture.
+
 **Added to step C12, agreed with Mike 2026-12-27 and 28: search warnings that compare with `main`.** The check already compares a change with `main` for addresses that went away. The same for search:
 - A page that was listed and now says `noindex`, or is no longer in the sitemap: a warning that names the pages, "These pages will no longer be listed by search engines." It never blocks.
 - A new page that starts as `noindex`: nothing.

@@ -53,7 +53,8 @@
     "styles",
     "fonts",
     "workflows",
-    "agents"
+    "agents",
+    "axe"
   ],
   "publishConfig": {
     "access": "public"
