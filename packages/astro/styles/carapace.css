@@ -54,8 +54,19 @@
   --measure: 44rem; /* a column of text */
   --wide: 72rem; /* the header and the footer */
 
+  /* Motion. Every transition of Carapace's own runs at this speed, with this easing. */
+  --speed: 120ms;
+  --ease: ease;
+
   /* Form fields and scrollbars follow the visitor's setting too. */
   color-scheme: light dark;
+}
+
+/* A visitor who asks for less motion gets none from Carapace: every transition reads the speed from here. */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --speed: 0s;
+  }
 }
 
 /* The same colours for a visitor whose device is set to dark. Fonts, corners and spacing stay. */
@@ -332,7 +343,7 @@ hr {
   font-size: 1rem;
   line-height: 1.2;
   text-decoration: none;
-  transition: transform 120ms ease, background 120ms ease;
+  transition: transform var(--speed) var(--ease), background var(--speed) var(--ease);
   background: var(--accent);
   color: var(--on-accent);
 }
@@ -620,7 +631,7 @@ hr {
 }
 
 a.card {
-  transition: border-color 120ms ease, transform 120ms ease, box-shadow 120ms ease;
+  transition: border-color var(--speed) var(--ease), transform var(--speed) var(--ease), box-shadow var(--speed) var(--ease);
 }
 
 a.card:hover {

@@ -280,7 +280,17 @@ We are closed on public holidays.
 We reply within two working days.
 {% /form %}
 `,
-    markdown: ({ type }, children) => blocks([...children, `*This page has a ${type === 'signup' ? 'signup' : 'contact'} form.*`]),
+    // The copy says what the form asks for, in the visitor's words. Where it posts is no part of the page.
+    markdown: ({ name, type, submit }, children, { forms } = { forms: {} }) => {
+      const form = typeof name === 'string' && Object.hasOwn(forms, name) ? forms[name] : undefined;
+      // A form with no fields of its own has the ones its type gives (`presetFields`). This file imports nothing that runs, so they are named here.
+      const asked = form?.fields
+        ? form.fields
+            .filter((field) => field.type !== 'hidden')
+            .map(({ label, required, options }) => `- ${label}${options.length > 0 ? `, one of ${options.map((option) => option.label).join(', ')}` : ''}${required ? ' (required)' : ''}`)
+        : (type === 'signup' ? ['Email'] : ['Name', 'Email', 'Message']).map((label) => `- ${label} (required)`);
+      return blocks([...children, `*A form on this page asks for:*`, asked.join('\n'), `*Its button says “${text(submit) || form?.submit || 'Send'}”.*`]);
+    },
     behaviour: null,
   },
 

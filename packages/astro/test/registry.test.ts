@@ -128,7 +128,7 @@ describe('as Markdown', () => {
     expect(entry('figure').markdown({ caption: 'In 2026.' }, ['Quote.'])).toBe('Quote.\n\n*In 2026.*');
     expect(entry('details').markdown({ summary: 'Why?' }, ['Because.'])).toBe('**Why?**\n\nBecause.');
     expect(entry('form').markdown({ type: 'signup' }, ['Join us.'])).toBe(
-      'Join us.\n\n*This page has a signup form.*',
+      'Join us.\n\n*A form on this page asks for:*\n\n- Email (required)\n\n*Its button says “Send”.*',
     );
   });
 });
