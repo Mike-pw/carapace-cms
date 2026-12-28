@@ -54,9 +54,12 @@ const patience = 15_000;
 
 /**
  * Sends the fields as a plain form does, and asks for the answer as data.
- * A service took the message when it answers with a 2xx status and its
- * answer doesn't say otherwise: Web3Forms says `"success": false`, and
- * Formspree `"ok": false`.
+ * A service took the message when its answer says so in a way a script can
+ * read: a 2xx answer that is JSON and names no failure (Web3Forms says
+ * `"success": false`, Formspree `"ok": false` or `"errors"`), a 204, or a
+ * redirect, which is how a service answers a plain form it has taken. Any
+ * other answer counts as not taken, because a message that arrives twice
+ * costs less than one that is lost.
  */
 export const browserPost: Post = async (address, fields) => {
   try {
@@ -64,17 +67,22 @@ export const browserPost: Post = async (address, fields) => {
       method: 'POST',
       headers: { Accept: 'application/json' },
       body: new URLSearchParams(fields.map(([name, value]) => [name, value])),
+      // A redirect is not followed: its page is on a host the policy doesn't let a script reach.
+      redirect: 'manual',
       signal: AbortSignal.timeout(patience),
     });
+    if (answer.type === 'opaqueredirect' || (answer.status >= 300 && answer.status < 400) || answer.status === 204) return true;
     if (!answer.ok) return false;
-    const said = (await answer.json().catch(() => undefined)) as { success?: unknown; ok?: unknown } | undefined;
-    return !(said && typeof said === 'object' && (said.success === false || said.ok === false));
+    const said: unknown = await answer.json().catch(() => undefined);
+    if (typeof said !== 'object' || said === null || Array.isArray(said)) return false;
+    const { success, ok, error, errors } = said as Record<string, unknown>;
+    return success !== false && ok !== false && !error && !errors;
   } catch {
     return false;
   }
 };
 
-const list = (text: string | undefined): unknown[] => {
+const list = (text: string | null): unknown[] => {
   try {
     const read: unknown = JSON.parse(text ?? '[]');
     return Array.isArray(read) ? read : [];
@@ -86,54 +94,70 @@ const list = (text: string | undefined): unknown[] => {
 /**
  * Takes over the sending of every form on the page that has a fallback.
  * `go` moves the visitor to the thank-you page. Each form is taken once,
- * however often this runs.
+ * however often this runs. In a browser too old to send this way, nothing
+ * is taken over, and the form posts the plain way.
+ *
+ * A field of a form shadows the form's own properties: one named `action`
+ * makes `form.action` that field. So the form is only ever read through the
+ * methods of its type, never through a property of its own.
  */
 export function watchForms(page: Document, post: Post = browserPost, go: (address: string) => void = (address) => page.defaultView?.location.assign(address)): void {
+  const view = page.defaultView;
+  if (!view || (post === browserPost && (typeof fetch !== 'function' || typeof AbortSignal?.timeout !== 'function'))) return;
+  const element = view.Element.prototype;
+  const get = (form: Element, name: string): string | null => element.getAttribute.call(form, name);
+  const find = <Found extends Element>(form: Element, selector: string): Found | null => element.querySelector.call(form, selector) as Found | null;
   for (const form of page.querySelectorAll<HTMLFormElement>('form[data-fallback]')) {
-    if (form.dataset.watched !== undefined) continue;
-    form.dataset.watched = '';
-    form.addEventListener('submit', (event) => {
+    if (get(form, 'data-watched') !== null) continue;
+    element.setAttribute.call(form, 'data-watched', '');
+    view.EventTarget.prototype.addEventListener.call(form, 'submit', (event) => {
       event.preventDefault();
-      const status = form.querySelector<HTMLElement>('.form-status');
-      const button = form.querySelector<HTMLButtonElement>('button[type="submit"]');
+      const status = find<HTMLElement>(form, '.form-status');
+      const button = find<HTMLButtonElement>(form, 'button[type="submit"]');
       // One sending at a time: a second press while the first is on its way does nothing.
-      if (form.dataset.sending !== undefined) return;
-      form.dataset.sending = '';
-      if (button) button.disabled = true;
+      if (get(form, 'data-sending') !== null) return;
+      element.setAttribute.call(form, 'data-sending', '');
+      // Not `disabled`, which would drop the keyboard's place on the page.
+      button?.setAttribute('aria-disabled', 'true');
       if (status) status.textContent = '';
-      // The page's own FormData, so the form is read by the window it belongs to.
-      const Data = page.defaultView?.FormData ?? FormData;
-      const fields = [...new Data(form)].flatMap(([name, value]): Pair[] => (typeof value === 'string' ? [[name, value]] : []));
-      void deliver(
+      const fields = [...new view.FormData(form)].flatMap(([name, value]): Pair[] => (typeof value === 'string' ? [[name, value]] : []));
+      const over = (): void => {
+        element.removeAttribute.call(form, 'data-sending');
+        button?.removeAttribute('aria-disabled');
+      };
+      /** Says how it went, under the form, and takes the keyboard and a screen reader there. */
+      const tell = (words: string | null): void => {
+        over();
+        if (!status) return;
+        status.textContent = words ?? '';
+        status.focus();
+      };
+      deliver(
         {
-          main: form.action,
-          fallback: form.dataset.fallback ?? '',
+          main: new URL(get(form, 'action') ?? '', page.baseURI).href,
+          fallback: get(form, 'data-fallback') ?? '',
           fields,
-          own: list(form.dataset.own).map(String),
-          fallbackFields: list(form.dataset.fallbackFields).flatMap((field): Pair[] => {
+          own: list(get(form, 'data-own')).map(String),
+          fallbackFields: list(get(form, 'data-fallback-fields')).flatMap((field): Pair[] => {
             const { name, value } = (field ?? {}) as { name?: unknown; value?: unknown };
             return typeof name === 'string' && typeof value === 'string' ? [[name, value]] : [];
           }),
-          note: form.dataset.note ?? '',
-          thanksField: form.dataset.thanksField,
-          trap: form.dataset.trap,
+          note: get(form, 'data-note') ?? '',
+          thanksField: get(form, 'data-thanks-field') ?? undefined,
+          trap: get(form, 'data-trap') ?? undefined,
         },
         post,
-      ).then((sent) => {
-        delete form.dataset.sending;
-        if (button) button.disabled = false;
-        if (sent === 'failed') {
+      )
+        .catch((): Sent => 'failed')
+        .then((sent) => {
           // What the visitor typed stays where it is.
-          if (status) status.textContent = form.dataset.failed ?? '';
-          return;
-        }
-        if (form.dataset.thanks) {
-          go(form.dataset.thanks);
-          return;
-        }
-        form.reset();
-        if (status) status.textContent = form.dataset.sent ?? '';
-      });
+          if (sent === 'failed') return tell(get(form, 'data-failed'));
+          view.HTMLFormElement.prototype.reset.call(form);
+          const thanks = get(form, 'data-thanks');
+          // On the way to the thank-you page the form stays as it is, so a second press sends nothing.
+          if (thanks) return go(thanks);
+          tell(get(form, 'data-sent'));
+        });
     });
   }
 }

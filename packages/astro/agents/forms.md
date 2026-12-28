@@ -100,13 +100,13 @@ A form service can stop taking messages: a plan runs out, a key is deleted, the 
 ```
 
 - `endpoint` is the second address. `fields` holds only `hidden` fields: the fixed values the second place asks for, such as its own key. What the visitor typed is sent as it is.
-- A form with a fallback is sent by a small script, the only one a form has. When the first address refuses the message or doesn't answer, the same message goes to the fallback, with one more field, `carapace_note`, that tells the owner the main form didn't take it. When both fail, the visitor is told it wasn't sent, and what they typed stays in the form.
+- A form with a fallback is sent by a small script, the only one a form has. When the first address refuses the message or doesn't answer, the same message goes to the fallback, with one more field, `carapace_note`, that tells the owner the main form may not have taken it. When both fail, the visitor is told it wasn't sent, and what they typed stays in the form.
 - With scripts off the form posts the plain way, to `endpoint` only.
-- Both services must answer a form sent by a script. Their docs say so under "AJAX" or "JavaScript". Web3Forms and Formspree both do. A CRM's form address often doesn't: leave the fallback out there.
-- At the same service, the fallback needs the key of a second account, or it is the same place twice, which the check refuses.
+- Both services must answer a form sent by a script, and both addresses are https. Their docs say so under "AJAX" or "JavaScript". Web3Forms and Formspree both do. A CRM's form address often doesn't: there the script can't read the answer, so every message would go to both places. Leave the fallback out.
+- At the same service, the fallback needs the key of a second account. The same address with no fixed value of its own is the same place twice, which the check refuses. A fallback's field can't reuse the name of a field the visitor fills in.
 - After it is sent, the visitor goes to `thanks` when the form has one, and otherwise reads "Thank you. Your message was sent." under the form. The words are `formSent` and `formFailed` in the site's words.
 
-Tell the person to send themselves one message after the site is live, and to send another with the main key broken on a preview if they want to see the fallback work.
+Tell the person to send themselves one message after the site is live, and to look in both places: it should arrive at the first only. If it arrives at both, the first service doesn't answer a script, so take the fallback out.
 
 ## What each service needs
 

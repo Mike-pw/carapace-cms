@@ -51,6 +51,6 @@ const sending = fallback
   {form.thanks && <input type="hidden" name={form.thanks.name} value={form.thanks.value} />}
   {form.trap && <div class="form-trap" aria-hidden="true"><label>{words.leaveEmpty} <input type="text" name={form.trap} tabindex="-1" autocomplete="off" /></label></div>}
   <button type="submit">{submit ?? form.submit ?? words.send}</button>
-  {fallback && <p class="form-status" role="status"></p>}
+  {fallback && <p class="form-status" role="status" tabindex="-1"></p>}
 </form>
 {fallback && <FormSend />}

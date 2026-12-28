@@ -84,13 +84,14 @@ describe('where a message goes', () => {
 
 describe('two real addresses, one that refuses', () => {
   const got: Record<string, string[]> = { main: [], fallback: [] };
-  const answers = { main: { status: 403, body: '{"success":false,"message":"This method is not allowed."}' }, fallback: { status: 200, body: '{"ok":true}' } };
+  const answers: Record<string, { status: number; body: string; to?: string }> = { main: { status: 403, body: '{"success":false,"message":"This method is not allowed."}' }, fallback: { status: 200, body: '{"ok":true}' } };
   const listen = async (which: 'main' | 'fallback'): Promise<http.Server> => {
     const server = http.createServer((request, response) => {
       let body = '';
       request.setEncoding('utf8').on('data', (chunk: string) => (body += chunk)).on('end', () => {
         got[which]?.push(body);
-        response.writeHead(answers[which].status, { 'content-type': 'application/json' }).end(answers[which].body);
+        const { status, body: text, to } = answers[which] ?? { status: 500, body: '' };
+        response.writeHead(status, { 'content-type': 'application/json', ...(to ? { location: to } : {}) }).end(text);
       });
     });
     await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
@@ -117,13 +118,28 @@ describe('two real addresses, one that refuses', () => {
     });
   });
 
-  test('a 200 that says it failed is a failure, an answer that is no data is taken as sent, and no answer at all is a failure', async () => {
-    answers.main = { status: 200, body: '{"success":false}' };
-    expect(await browserPost(address(servers[0]), [['a', 'b']])).toBe(false);
-    answers.main = { status: 200, body: '<html>Thanks</html>' };
-    expect(await browserPost(address(servers[0]), [['a', 'b']])).toBe(true);
-    answers.main = { status: 500, body: '{"error":"down"}' };
-    expect(await browserPost(address(servers[0]), [['a', 'b']])).toBe(false);
+  const taken = async (answer: { status: number; body: string; to?: string }): Promise<boolean> => {
+    answers.main = answer;
+    return browserPost(address(servers[0]), [['a', 'b']]);
+  };
+
+  test('a message is taken when the answer says so as data, is empty by design, or sends the visitor on', async () => {
+    expect(await taken({ status: 200, body: '{"success":true,"message":"Form submitted successfully!"}' })).toBe(true);
+    expect(await taken({ status: 200, body: '{"ok":true}' })).toBe(true);
+    expect(await taken({ status: 204, body: '' })).toBe(true);
+    // How a service answers a plain form it has taken. The page it names is never fetched.
+    expect(await taken({ status: 303, body: '', to: 'http://127.0.0.1:1/thanks/' })).toBe(true);
+  });
+
+  test('it is not taken when the answer says it failed, in any of the shapes services use, or can’t be read as data', async () => {
+    expect(await taken({ status: 200, body: '{"success":false}' })).toBe(false);
+    expect(await taken({ status: 200, body: '{"ok":false}' })).toBe(false);
+    expect(await taken({ status: 200, body: '{"errors":[{"message":"no"}]}' })).toBe(false);
+    expect(await taken({ status: 200, body: '{"error":"no"}' })).toBe(false);
+    // A page in place of an answer: a sign-in page, a challenge, a host's own "not found" that says 200.
+    expect(await taken({ status: 200, body: '<html>Thanks</html>' })).toBe(false);
+    expect(await taken({ status: 500, body: '{"error":"down"}' })).toBe(false);
+    expect(await taken({ status: 429, body: '{"success":false}' })).toBe(false);
     expect(await browserPost('http://127.0.0.1:1/submit', [['a', 'b']])).toBe(false);
   });
 });
@@ -132,7 +148,9 @@ describe('the form on the page, with the script', () => {
   const html = (thanks = ''): string =>
     `<!doctype html><html><body><form class="form" method="post" action="https://one.example/submit" data-fallback="https://two.example/f/abc" data-fallback-fields='[{"name":"access_key","value":"key-two"}]' data-own='["access_key"]' data-trap="botcheck" data-note="Check the main form." data-sent="Sent." data-failed="Not sent."${thanks}>` +
     '<label>Email <input type="email" name="email" required></label><label>Message <textarea name="message" required></textarea></label>' +
-    '<input type="hidden" name="access_key" value="key-one"><input type="text" name="botcheck"><button type="submit">Send</button><p class="form-status" role="status"></p></form></body></html>';
+    // A service's own field names can be anything, and these three shadow what a form has by itself.
+    '<input type="hidden" name="action" value="subscribe"><input type="hidden" name="reset" value="1"><input type="hidden" name="dataset" value="x">' +
+    '<input type="hidden" name="access_key" value="key-one"><input type="text" name="botcheck"><button type="submit">Send</button><p class="form-status" role="status" tabindex="-1"></p></form></body></html>';
   const page = (thanks?: string) => {
     const { window } = new JSDOM(html(thanks), { url: 'https://bikes.example/contact/' });
     const { document } = window;
@@ -156,7 +174,43 @@ describe('the form on the page, with the script', () => {
     expect(status()).toBe('Not sent.');
     expect((form.elements.namedItem('email') as HTMLInputElement).value).toBe('ada@example.com');
     expect((form.elements.namedItem('message') as HTMLTextAreaElement).value).toBe('A flat tyre.');
-    expect((form.querySelector('button') as HTMLButtonElement).disabled).toBe(false);
+    // The button is never disabled, so the keyboard keeps its place, and the status line gets it once there is something to read.
+    expect(form.querySelector('button')?.hasAttribute('aria-disabled')).toBe(false);
+    expect(document.activeElement).toBe(form.querySelector('.form-status'));
+    expect(got[0]?.address).toBe('https://one.example/submit');
+  });
+
+  test('a field named like something a form has (action, reset, dataset) changes nothing', async () => {
+    const { document, form, send, status } = page();
+    const { got, post } = services({ main: true, fallback: true });
+    watchForms(document, post);
+    await send();
+    expect(got).toEqual([{ address: 'https://one.example/submit', fields: expect.arrayContaining([['action', 'subscribe'], ['reset', '1'], ['dataset', 'x'], ['email', 'ada@example.com']]) }]);
+    expect(status()).toBe('Sent.');
+    expect((form.elements.namedItem('message') as HTMLTextAreaElement).value).toBe('');
+  });
+
+  test('a stand-in that throws counts as not sent, and the form can be sent again', async () => {
+    const { document, form, send, status } = page();
+    watchForms(document, async () => {
+      throw new Error('down');
+    });
+    await send();
+    expect(status()).toBe('Not sent.');
+    expect(form.hasAttribute('data-sending')).toBe(false);
+  });
+
+  test('in a browser too old to send this way, the form is left to post the plain way', () => {
+    const { document, form } = page();
+    const timeout = AbortSignal.timeout;
+    try {
+      // @ts-expect-error A browser from before 2022 has no such function.
+      AbortSignal.timeout = undefined;
+      watchForms(document);
+      expect(form.hasAttribute('data-watched')).toBe(false);
+    } finally {
+      AbortSignal.timeout = timeout;
+    }
   });
 
   test('the fallback takes it: the visitor is told it was sent, and the form is empty again', async () => {
@@ -164,7 +218,7 @@ describe('the form on the page, with the script', () => {
     const { got, post } = services({ main: false, fallback: true });
     watchForms(document, post);
     await send();
-    expect(got[1]?.fields).toEqual([['email', 'ada@example.com'], ['message', 'A flat tyre.'], ['access_key', 'key-two'], [noteField, 'Check the main form.']]);
+    expect(got[1]?.fields).toEqual([['email', 'ada@example.com'], ['message', 'A flat tyre.'], ['action', 'subscribe'], ['reset', '1'], ['dataset', 'x'], ['access_key', 'key-two'], [noteField, 'Check the main form.']]);
     expect(status()).toBe('Sent.');
     expect((form.elements.namedItem('message') as HTMLTextAreaElement).value).toBe('');
   });
@@ -219,6 +273,10 @@ describe('a fallback in the settings', () => {
     ['has a setting it doesn’t take', { endpoint: 'https://two.example/f', thanks: '/thanks/' }, "The form 'contact' has a fallback with \"thanks\", which a fallback doesn't take."],
     ['has a field a visitor would fill in', { endpoint: 'https://two.example/f', fields: [{ name: 'phone', label: 'Phone', type: 'phone' }] }, "The form 'contact' has a fallback with a field that isn't a hidden field with a name and a value."],
     ['is the same place as the form', { endpoint: contact.endpoint, fields: [{ name: 'access_key', type: 'hidden', value: 'key-one' }] }, "The form 'contact' has a fallback that is the same place as the form itself."],
+    ['is the same address with nothing of its own', { endpoint: `${contact.endpoint}/` }, "The form 'contact' has a fallback that is the same place as the form itself."],
+    ['has a fixed value under the name of a field a visitor fills in', { endpoint: 'https://two.example/f', fields: [{ name: 'email', type: 'hidden', value: 'owner@example.com' }] }, "has a fallback with a field 'email', and that name is a field a visitor fills in."],
+    ['has a fixed value under the name of the trap', { endpoint: 'https://two.example/f', fields: [{ name: 'botcheck', type: 'hidden', value: 'x' }] }, "has a fallback with a field 'botcheck', and that name is the form's trap field."],
+    ['is not https', { endpoint: 'http://two.example/f' }, "has a fallback that posts to 'http://two.example/f', which isn't https."],
   ])('one that %s is an error', (_, fallback, message) => {
     const found = problems(withFallback(fallback));
     expect(found).toHaveLength(1);
@@ -318,7 +376,8 @@ describe('a built site with a form that has a fallback', () => {
     expect(form).toContain('data-fallback-fields="[{&quot;name&quot;:&quot;access_key&quot;,&quot;value&quot;:&quot;key-two&quot;}]"');
     expect(form).toContain('data-own="[&quot;access_key&quot;]"');
     expect(form).toContain(`data-failed="${defaultWords.formFailed}"`);
-    expect(form).toContain('<p class="form-status" role="status"></p>');
+    // The line is on the page from the start, empty, so a screen reader reads its words out when they arrive.
+    expect(form).toContain('<p class="form-status" role="status" tabindex="-1"></p>');
   });
 
   test('the page of the form with a fallback has the script, and the page of the form without one has none', () => {

@@ -400,9 +400,34 @@ export function formProblems(root: string, forms: Forms): Problem[] {
             );
           }
         });
-        // The same place twice is no fallback: when the first is down, so is the second.
-        const same = (a: Map<string, string>, b: Map<string, string>): boolean => a.size === b.size && [...a].every(([key, value]) => b.get(key) === value);
-        if (isText(fallback.endpoint) && fallback.endpoint === setting.endpoint && same(fixedValues(setting), fixedValues(fallback as FormSetting))) {
+        // A fallback's fixed value under a name the form already uses would be sent twice, and the service keeps one of them.
+        const taken = new Map<string, string>([
+          ...(Array.isArray(setting.fields) ? setting.fields : []).flatMap((field: FieldSetting): [string, string][] => (isObject(field) && isText(field.name) && field.type !== 'hidden' ? [[field.name, 'a field a visitor fills in']] : [])),
+          ...(isText(setting.trap) ? ([[setting.trap, "the form's trap field"]] as [string, string][]) : []),
+          ...(isText(setting.thanksField) ? ([[setting.thanksField, "the form's thank-you field"]] as [string, string][]) : []),
+          ['carapace_note', 'the note Carapace sends with a message that reaches the fallback'],
+        ]);
+        fields.forEach((field, index) => {
+          const used = isObject(field) && isText(field.name) ? taken.get(field.name) : undefined;
+          if (used && isObject(field)) error([form, 'fallback', 'fields', index, 'name'], `${said} has a fallback with a field '${String(field.name)}', and that name is ${used}.`, 'Give the fallback\'s field another name, or take it out.');
+        });
+        // A script on an https page can't send to an http address, so the main address would always look down.
+        for (const [where, address] of [['', setting.endpoint], ['a fallback that ', fallback.endpoint]] as const) {
+          if (isText(address) && origin(address)?.startsWith('http://')) {
+            error([form, ...(where ? ['fallback'] : []), 'endpoint'], `${said} has ${where || 'a fallback, and '}posts to '${address}', which isn't https.`, 'A form with a fallback is sent by a script, and a script can only send to an https address. Use the https address.');
+          }
+        }
+        // The same place twice is no fallback: when the first is down, so is the second. It is the same
+        // place when the address is the same and the fallback has no fixed value that differs from the form's.
+        const whole = (address: unknown): string | undefined => {
+          try {
+            return new URL(String(address)).href.replace(/\/$/, '');
+          } catch {
+            return undefined;
+          }
+        };
+        const [mine, theirs] = [fixedValues(setting), fixedValues(fallback as FormSetting)];
+        if (isText(fallback.endpoint) && whole(fallback.endpoint) !== undefined && whole(fallback.endpoint) === whole(setting.endpoint) && [...theirs].every(([key, value]) => mine.get(key) === value)) {
           error([form, 'fallback'], `${said} has a fallback that is the same place as the form itself.`, 'Name a second form service, or the same service with the fixed values of a second account, or take the fallback out.');
         }
         if (isText(setting.endpoint) && origin(setting.endpoint) === undefined) {

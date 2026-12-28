@@ -173,7 +173,8 @@ export default function carapace(options: CarapaceOptions = {}): AstroIntegratio
         if (twice) {
           throw new Error(
             `Carapace writes ${ownDirectives.join(', ')} itself. Remove "${twice}" from security.csp.directives ` +
-              `in astro.config.mjs. To allow an embed host, add it to "embeds" in ${settingsFile}. A form's host comes from "forms" there.`,
+              `in astro.config.mjs. To allow an embed host, add it to "embeds" in ${settingsFile}. A form's host comes from "forms" there. ` +
+              `A script on the site can call the site itself and no other host.`,
           );
         }
 
