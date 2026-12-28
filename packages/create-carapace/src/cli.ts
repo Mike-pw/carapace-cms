@@ -1,8 +1,9 @@
 import { spawn } from 'node:child_process';
+import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { emitKeypressEvents } from 'node:readline';
 import { createInterface } from 'node:readline/promises';
-import { create, type Options, type Paint, type Ran, type World } from './create.js';
+import { create, windowsHomes, type Options, type Paint, type Ran, type World } from './create.js';
 
 const usage = `npm create carapace [name] [-- --local] [--public | --private] [--no-guard] [--yes]
 
@@ -43,6 +44,15 @@ const show = (command: string, args: string[], cwd?: string): Promise<number | n
     child.on('error', () => done(null));
     child.on('close', (code) => done(code ?? 1));
   });
+
+/** Finds a tool that was just installed, in the folder its Windows installer uses, and adds the folder to this run's path. */
+function look(tool: 'git' | 'gh'): boolean {
+  if (process.platform !== 'win32') return false;
+  const home = windowsHomes(tool, process.env).find((folder) => existsSync(path.join(folder, `${tool}.exe`)));
+  if (!home) return false;
+  process.env.PATH = `${home}${path.delimiter}${process.env.PATH ?? ''}`;
+  return true;
+}
 
 function open(url: string): void {
   const [command, args] = process.platform === 'darwin' ? ['open', [url]] : process.platform === 'win32' ? ['cmd', ['/c', 'start', '', url]] : ['xdg-open', [url]];
@@ -170,6 +180,7 @@ async function main(args: string[]): Promise<number> {
     copy,
     sleep: (ms) => new Promise((wake) => setTimeout(wake, ms)),
     open,
+    look,
     platform: process.platform,
     node: process.versions.node,
     template: path.join(import.meta.dirname, '..', 'template'),
