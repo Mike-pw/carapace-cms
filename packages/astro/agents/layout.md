@@ -31,7 +31,7 @@ It wraps Carapace's own layout, which draws the header, the menu and the footer,
 
 ## Examples
 
-A logo. Put the file in `src/assets/` and give it its real width and height:
+A logo. Put the file in `src/assets/`, name it `logo.svg` (or `.png`, `.webp`, `.jpg`), and give it its real width and height. Under that name it is also drawn on the picture a shared link shows, on white, so use the one made for a light background:
 
 ```astro
 ---

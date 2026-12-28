@@ -79,19 +79,44 @@ export interface ShareWords {
   name: string;
   title: string;
   description: string;
-  /** The colour of the bar across the top, and of the name when it reads on white. `#rgb` or `#rrggbb`. */
+  /** The colour of the panel on the right, of the button, and of the name when it reads on white. `#rgb` or `#rrggbb`. */
   accent?: string;
+  /** The words on the button at the foot: what a person who follows the link does next. With none, no button. */
+  action?: string;
+  /** True when the site's logo is laid over the top left afterwards, so the name is left out. */
+  logo?: boolean;
+}
+
+/** Where the words stop and the graphic starts, and the box a logo is fitted into. */
+const graphicFrom = 820;
+export const logoBox = { left: pad, top: 64, width: 360, height: 64 };
+
+/** The graphic on the right: a panel in the site's colour, with rings and discs cut from its own tints. No picture is read. */
+function graphic(accent: string): string {
+  const light = readsOnWhite(accent) ? '#ffffff' : ink;
+  const [w, h] = [shareWidth - graphicFrom, shareHeight];
+  return (
+    `<clipPath id="panel"><rect x="${graphicFrom}" width="${w}" height="${h}"/></clipPath>` +
+    `<g clip-path="url(#panel)"><g transform="translate(${graphicFrom} 0)">` +
+    `<rect width="${w}" height="${h}" fill="${accent}"/>` +
+    `<circle cx="${w}" cy="0" r="250" fill="${light}" fill-opacity="0.12"/>` +
+    `<circle cx="${w}" cy="0" r="150" fill="${light}" fill-opacity="0.14"/>` +
+    `<circle cx="70" cy="${h - 60}" r="190" fill="none" stroke="${light}" stroke-opacity="0.22" stroke-width="28"/>` +
+    `<circle cx="${w - 110}" cy="${h / 2 + 20}" r="62" fill="${light}" fill-opacity="0.9"/>` +
+    `</g></g>`
+  );
 }
 
 /**
- * The picture as SVG, or undefined when the font can't draw the words. A long
- * title gets smaller letters, down to three sizes, and then an ellipsis.
+ * The picture as SVG, or undefined when the font can't draw the words. The
+ * words are on the left: the name, the title, the description and a button.
+ * A long title gets smaller letters, down to three sizes, and then an ellipsis.
  */
-export function shareSvg({ name, title, description, accent = defaultAccent }: ShareWords): string | undefined {
-  if (!drawable(`${name}${title}${description}…`)) return undefined;
-  const width = shareWidth - pad * 2;
+export function shareSvg({ name, title, description, accent = defaultAccent, action = '', logo = false }: ShareWords): string | undefined {
+  if (!drawable(`${name}${title}${description}${action}…`)) return undefined;
+  const width = graphicFrom - pad * 2;
   const shapes: string[] = [];
-  let y = pad + 20;
+  let y = logoBox.top;
   const draw = (lines: readonly string[], size: number, colour: string, weight: number, gap: number): void => {
     font().variation.set({ wght: weight });
     for (const line of lines) {
@@ -100,19 +125,31 @@ export function shareSvg({ name, title, description, accent = defaultAccent }: S
     }
     y += gap;
   };
-  font().variation.set({ wght: 700 });
-  const size = [68, 58, 50].find((letters) => wrap(title, letters, width, 99).length <= 3) ?? 50;
-  const heading = wrap(title, size, width, 3);
   // The name is in the site's colour when that reads on white, and in the heading's colour when it doesn't.
-  if (name && name !== title) draw(wrap(name, 30, width, 1), 30, readsOnWhite(accent) ? accent : ink, 700, 36);
-  draw(heading, size, ink, 700, 26);
+  if (logo) y += logoBox.height + 44;
+  else if (name && name !== title) draw(wrap(name, 30, width, 1), 30, readsOnWhite(accent) ? accent : ink, 700, 40);
+  else y += 20;
+  font().variation.set({ wght: 700 });
+  const size = [64, 54, 46].find((letters) => wrap(title, letters, width, 99).length <= 3) ?? 46;
+  draw(wrap(title, size, width, 3), size, ink, 700, 26);
+
+  // The button sits at the foot, and the description takes the room that is left above it.
+  const button = action ? { height: 64, size: 28 } : undefined;
+  const foot = shareHeight - pad - (button ? button.height + 44 : 0);
   font().variation.set({ wght: 400 });
-  const room = Math.max(0, Math.min(3, Math.floor((shareHeight - pad - y) / (32 * 1.15))));
-  if (description && room > 0) draw(wrap(description, 32, width, room), 32, quiet, 400, 0);
+  const room = Math.max(0, Math.min(3, Math.floor((foot - y) / (30 * 1.15))));
+  if (description && room > 0) draw(wrap(description, 30, width, room), 30, quiet, 400, 0);
+  if (button) {
+    font().variation.set({ wght: 700 });
+    const [words] = wrap(action, button.size, width - 72, 1);
+    const wide = font().getAdvanceWidth(words ?? '', button.size) + 72;
+    const top = shareHeight - pad - button.height;
+    shapes.push(`<rect x="${pad}" y="${top}" width="${Math.round(wide)}" height="${button.height}" rx="${button.height / 2}" fill="${accent}"/>`);
+    shapes.push(`<path fill="${readsOnWhite(accent) ? '#ffffff' : ink}" d="${font().getPath(words ?? '', pad + 36, top + button.height / 2 + button.size * 0.35, button.size).toPathData(1)}"/>`);
+  }
   return (
     `<svg xmlns="http://www.w3.org/2000/svg" width="${shareWidth}" height="${shareHeight}">` +
-    `<rect width="${shareWidth}" height="${shareHeight}" fill="#ffffff"/>` +
-    `<rect width="${shareWidth}" height="14" fill="${accent}"/>${shapes.join('')}</svg>`
+    `<rect width="${shareWidth}" height="${shareHeight}" fill="#ffffff"/>${graphic(accent)}${shapes.join('')}</svg>`
   );
 }
 
@@ -124,7 +161,29 @@ export function siteAccent(root: string): string | undefined {
   return found?.[1];
 }
 
-type Sharp = (input: Buffer) => { png(): { toBuffer(): Promise<Buffer> } };
+interface Drawing {
+  png(): Drawing;
+  resize(options: { width: number; height: number; fit: 'inside'; withoutEnlargement?: boolean }): Drawing;
+  composite(over: { input: Buffer; left: number; top: number }[]): Drawing;
+  toBuffer(): Promise<Buffer>;
+}
+type Sharp = (input: Buffer, options?: { density?: number }) => Drawing;
+
+/** Where a site keeps its logo, by the layout guide: `src/assets/logo.svg`, or a `.png`, `.webp` or `.jpg` of the same name. */
+export function logoFile(root: string): string | undefined {
+  return ['svg', 'png', 'webp', 'jpg'].map((kind) => path.resolve(root, 'src/assets', `logo.${kind}`)).find((file) => existsSync(file));
+}
+
+/** The logo as a picture that fits its box, or undefined when the file can't be read as one. */
+async function logoPicture(sharp: Sharp, file: string): Promise<Buffer | undefined> {
+  try {
+    // A drawing is read at four times its size, so its edges are sharp once it is fitted.
+    const read = sharp(readFileSync(file), file.endsWith('.svg') ? { density: 288 } : undefined);
+    return await read.resize({ width: logoBox.width, height: logoBox.height, fit: 'inside' }).png().toBuffer();
+  } catch {
+    return undefined;
+  }
+}
 
 /** `sharp`, from where the site or Astro has it. Astro installs it for its own images, and may not. */
 async function loadSharp(root: string): Promise<Sharp | undefined> {
@@ -164,6 +223,14 @@ export interface Shared {
   why?: string;
 }
 
+/** What the picture's button says. A page with neither gets no button. */
+export interface ShareActions {
+  /** On an article: "Read more", in the site's words. */
+  article?: string;
+  /** On any other page: the words of the site's own main button, from `action` in `content/site.json`. */
+  site?: string;
+}
+
 /**
  * Draws a share image for every page of a built site that names none, and
  * writes its tags into the page's head. `site` is the site's address, which
@@ -173,7 +240,7 @@ export interface Shared {
  * address, a page that says `noindex`, and a page whose words the font can't
  * draw.
  */
-export async function writeShareImages(dir: string, root: string, site: string | undefined, base: string, name: string): Promise<Shared> {
+export async function writeShareImages(dir: string, root: string, site: string | undefined, base: string, name: string, actions: ShareActions = {}): Promise<Shared> {
   if (!site) return { drawn: 0 };
   const pages = builtPages(dir)
     .filter((file) => file !== '404.html')
@@ -184,16 +251,21 @@ export async function writeShareImages(dir: string, root: string, site: string |
   if (!sharp) return { drawn: 0, why: 'No share images: sharp is not installed. Astro adds it with a normal install.' };
 
   const accent = siteAccent(root);
+  const logoAt = logoFile(root);
+  const logo = logoAt ? await logoPicture(sharp, logoAt) : undefined;
   let drawn = 0;
   for (const { file, html } of pages) {
     const title = meta(html, 'og:title') ?? plain(/<title>([^<]*)<\/title>/i.exec(html)?.[1] ?? '');
     if (!title) continue;
-    const svg = shareSvg({ name, title, description: meta(html, 'description') ?? '', accent });
+    // An article is a page the build marked as one for search engines: it has a date.
+    const action = /"@type":\s*"Article"/.test(html) ? actions.article : actions.site;
+    const svg = shareSvg({ name, title, description: meta(html, 'description') ?? '', accent, action, logo: logo !== undefined });
     if (!svg) continue;
     const slug = address(file).replace(/^\/|\/$/g, '') || 'index';
     const picture = `${shareFolder}/${slug}.png`;
     mkdirSync(path.dirname(path.join(dir, picture)), { recursive: true });
-    writeFileSync(path.join(dir, picture), await sharp(Buffer.from(svg)).png().toBuffer());
+    const page = sharp(Buffer.from(svg));
+    writeFileSync(path.join(dir, picture), await (logo ? page.composite([{ input: logo, left: logoBox.left, top: logoBox.top }]) : page).png().toBuffer());
     const url = new URL(`${base.replace(/\/$/, '')}/${picture}`, site).href;
     const tags =
       `<meta property="og:image" content="${escaped(url)}">` +
