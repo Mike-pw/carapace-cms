@@ -164,11 +164,14 @@ describe('the levels, on recorded pull requests', () => {
 
   // The sentences are the table's own and the same for every site. Nothing of the change's is in them.
   it('names no file of the change, at any level', async () => {
-    const files = ['src/styles/q3-launch.css', 'src/pages/secret-plan.astro', 'public/q3-prices.pdf', 'q3-notes.txt'];
+    const files = ['src/styles/quarter-launch.css', 'src/pages/secret-plan.astro', 'public/quarter-prices.pdf', 'quarter-notes.txt'];
     const w = world({ files: { 2: files.map((filename) => ({ filename })) } });
     await send(w, webhook('pull_request', code));
     expect(w.checks[0]).toMatchObject({ conclusion: 'action_required' });
-    for (const word of ['q3', 'secret', 'launch', 'prices']) expect(JSON.stringify(w.checks[0])).not.toContain(word);
+    // The check holds a sealed token, random letters and digits, in more than one place. A word of two characters
+    // turns up in one by chance about one run in twenty, so every word looked for here is six letters or more.
+    const said = JSON.stringify(w.checks[0]);
+    for (const word of ['quarter', 'secret', 'launch', 'prices']) expect(said).not.toContain(word);
   });
 
   it.each([
