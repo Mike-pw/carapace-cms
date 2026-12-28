@@ -87,8 +87,20 @@ Use a list when there are several of a thing and they share fields. For three ca
 - `draft: true` keeps an entry out of the built site and out of every list.
 - The order is the block's `sort`: by title, newest first by `date`, or by `order`.
 
+## A long list
+
+Past a few dozen entries, split the list over pages with `perPage`:
+
+```markdoc
+{% entries from="recipes" sort="newest" perPage=12 /%}
+```
+
+The page at `/recipes/` then shows the first twelve, `/recipes/2/` the next, and a row of links under the list leads from one to the next. Each is a real page with its own title ("Recipes (Page 2)"), and the Markdown copy at `/recipes/index.md` holds every entry. One split list to a page, and never with `limit`. A file named only with a number, such as `content/recipes/2.mdoc`, would take a later page's address, so the check refuses it.
+
+To show only the newest few on another page, such as the home page, use `limit` there and link to the page that shows them all.
+
 ## What a list is not
 
-A list has no search, no filter and no page numbers of its own. A page with many entries is a long page. Show the newest few with `limit` and link to the rest, or make two lists.
+A list has no search and no filter.
 
 A change under `lists` is a change to the site's settings, so the pull request names it for the owner: a new list, a field that came or went.

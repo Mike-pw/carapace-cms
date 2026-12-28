@@ -290,7 +290,8 @@ export function writeFound(dir: string, site: string | undefined, base: string, 
 
   const llms = !existsSync(at('llms.txt')) && pages.length > 0;
   if (llms) {
-    const listed = pages.map(({ file, html }) => ({
+    // A later page of a list split over pages has no copy of its own: the first page's copy holds every entry.
+    const listed = pages.filter(({ file, html }) => existsSync(at(copyOf(file))) || !/<link\s[^>]*type="text\/markdown"/i.test(html)).map(({ file, html }) => ({
       // An AI tool is sent to the Markdown copy when the page has one.
       url: existsSync(at(copyOf(file))) ? fileAt(copyOf(file)) : where(file),
       // The title a shared link gets is the page's own, without the site's name after it.

@@ -437,7 +437,7 @@ Repairs, parts and honest advice since 1987.
       },
       show: {
         type: 'string',
-        description: 'The list’s fields to show on each card, by name, with commas between: `show="serves, minutes"`. The title, the description, the picture and the date are always shown.',
+        description: 'The list’s fields to show on each card: `show="serves, minutes"`. The title, description, picture and date are always shown.',
         required: false,
       },
       sort: {
@@ -449,7 +449,12 @@ Repairs, parts and honest advice since 1987.
       },
       limit: {
         type: 'number',
-        description: 'Show only this many, from the top of the order. Left out, every entry is shown.',
+        description: 'Show only this many, from the top of the order.',
+        required: false,
+      },
+      perPage: {
+        type: 'number',
+        description: 'Split the list over pages, this many to each: `/drinks/`, then `/drinks/2/`, with links between them under the list. One such list to a page, and not with `limit`.',
         required: false,
       },
       columns: {
@@ -461,7 +466,7 @@ Repairs, parts and honest advice since 1987.
       },
       heading: {
         type: 'number',
-        description: 'The level of each entry’s title. 2 under the page’s `#`, 3 when the list sits under a `##`.',
+        description: 'The level of each entry’s title: 3 when the list sits under a `##`.',
         required: false,
         values: [2, 3],
         default: 2,

@@ -24,6 +24,9 @@ const { lang, words } = siteWords(site);
 // The address as lines: the street, then the town with its region and postcode, then the country.
 const addressLines = lines(business?.address);
 const path = Astro.url.pathname;
+// A later page of a list split over pages says so after its title and description, so no two pages share either.
+const part = Astro.locals.carapacePart && Astro.locals.carapacePart.number > 1 ? Astro.locals.carapacePart : undefined;
+const numbered = (text) => (part ? `${text} (${words.page} ${part.number})` : text);
 const home = page.id === 'index';
 // A class for the part of the site the page is in: page-home, page-about, page-docs.
 const section = home ? 'home' : page.id.split('/')[0];
@@ -62,8 +65,8 @@ const data =
     ? structuredData({
         site: new URL(import.meta.env.BASE_URL.replace(/\/?$/, '/'), Astro.site).href,
         name,
-        title,
-        description,
+        title: numbered(title),
+        description: numbered(description),
         url: canonical,
         crumbs: crumbs(page.id, all.map((entry) => ({ id: entry.id, title: entry.data.title })), name || words.homePage),
         // The business is described once, on the home page.
@@ -83,19 +86,19 @@ const data =
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>{seoTitle ?? (home || !name || title === name ? title : `${title} | ${name}`)}</title>
-    <meta name="description" content={description} />
+    <title>{numbered(seoTitle ?? title) + (seoTitle || home || !name || title === name ? '' : ` | ${name}`)}</title>
+    <meta name="description" content={numbered(description)} />
     {noindex && <meta name="robots" content="noindex" />}
     {canonical && !theirs('rel="canonical"') && <link rel="canonical" href={canonical} />}
     {/* What a link to this page shows when it is shared. */}
-    {!theirs('property="og:title"') && <meta property="og:title" content={seoTitle ?? title} />}
-    {!theirs('property="og:description"') && <meta property="og:description" content={description} />}
+    {!theirs('property="og:title"') && <meta property="og:title" content={numbered(seoTitle ?? title)} />}
+    {!theirs('property="og:description"') && <meta property="og:description" content={numbered(description)} />}
     {!theirs('property="og:type"') && <meta property="og:type" content="website" />}
     {canonical && !theirs('property="og:url"') && <meta property="og:url" content={canonical} />}
     {name && !theirs('property="og:site_name"') && <meta property="og:site_name" content={name} />}
     {!theirs('name="twitter:card"') && <meta name="twitter:card" content="summary" />}
     {/* The page as Markdown, which the build writes next to it, for an AI tool that reads the site. */}
-    {!noindex && page.id !== '404' && !theirs('type="text/markdown"') && <link rel="alternate" type="text/markdown" href={`${path.replace(/\/?$/, '/')}index.md`} />}
+    {!noindex && page.id !== '404' && !theirs('type="text/markdown"') && <link rel="alternate" type="text/markdown" href={`${(part ? part.first : path).replace(/\/?$/, '/')}index.md`} />}
     {data && <script type="application/ld+json" set:html={dataBlock(data)} />}
     <Fragment set:html={head} />
   </head>

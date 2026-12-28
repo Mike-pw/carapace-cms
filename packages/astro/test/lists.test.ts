@@ -7,7 +7,8 @@ import { promisify } from 'node:util';
 import { beforeAll, describe, expect, test } from 'vitest';
 import { checkPage } from '../src/check/page.js';
 import { blockPageSource } from '../src/block-page.js';
-import { entriesMarkdown, inOrder, isShownOnly, labelOf, listChanges, listOf, listsFrom, listsIn, readEntries, shown, showNames } from '../src/lists.js';
+import { check } from '../src/check/index.js';
+import { entriesMarkdown, inOrder, isShownOnly, labelOf, listChanges, listOf, listsFrom, listsIn, pagedBlock, partAddress, partsOf, readEntries, shown, showNames } from '../src/lists.js';
 import { registry } from '../src/registry/index.js';
 import { withSettingsFile } from '../src/settings-file.js';
 import { settingsFrom } from '../src/settings.js';
@@ -220,6 +221,47 @@ describe('the lists fixture, built', () => {
     expect(html).not.toContain('href="/team/');
   });
 
+  describe('a list split over pages', () => {
+    const cards = (file: string): string[] => [...page(file).matchAll(/<a class="card card-plain card-span-1 entry" href="\/drinks\/([^"]+)\/">/g)].map(([, name]) => name ?? '');
+
+    test('is a real page for each share of it, at the page’s address and then by number', () => {
+      expect(cards('menu/index.html')).toEqual(['cranberry-spritz', 'eggnog', 'hot-buttered-rum', 'hot-chocolate']);
+      expect(cards('menu/2/index.html')).toEqual(['hot-toddy', 'irish-coffee', 'chai', 'mulled-cider']);
+      expect(cards('menu/3/index.html')).toEqual(['mulled-wine', 'snowball']);
+      expect(existsSync(path.join(root, 'dist/menu/4'))).toBe(false);
+    });
+
+    test('has a row of links under it: the page before, each page by number, the page after, and no script', () => {
+      const row = (file: string): string => /<nav class="pages".*?<\/nav>/s.exec(page(file))?.[0] ?? '';
+      expect(row('menu/2/index.html')).toBe(
+        '<nav class="pages" aria-label="Pages"><a class="pages-step" rel="prev" href="/menu/">Previous</a><ol><li><a href="/menu/" aria-label="Page 1">1</a></li><li><a href="/menu/2/" aria-current="page" aria-label="Page 2">2</a></li><li><a href="/menu/3/" aria-label="Page 3">3</a></li></ol><a class="pages-step" rel="next" href="/menu/3/">Next</a></nav>',
+      );
+      // The first has no page before it, and the last none after.
+      expect(row('menu/index.html')).not.toContain('rel="prev"');
+      expect(row('menu/3/index.html')).not.toContain('rel="next"');
+      expect(page('menu/2/index.html')).not.toMatch(/<script(?![^>]*application\/ld\+json)/);
+      // A list on one page has no row.
+      expect(page('drinks/index.html')).not.toContain('class="pages"');
+    });
+
+    test('a later page says which it is in its title and description, and is its own address to a search engine', () => {
+      const second = page('menu/2/index.html');
+      expect(second).toContain('<title>The menu (Page 2) | Winter Drinks</title>');
+      expect(second).toContain('for a visitor who pages through them. (Page 2)">');
+      expect(second).toContain('<link rel="canonical" href="https://drinks.example/menu/2/">');
+      expect(page('menu/index.html')).toContain('<title>The menu | Winter Drinks</title>');
+      expect(page('sitemap.xml')).toContain('<loc>https://drinks.example/menu/3/</loc>');
+    });
+
+    test('the Markdown copy is one file with every entry, and each page points to it', () => {
+      expect(page('menu/index.md').match(/^## \[/gm)).toHaveLength(10);
+      expect(existsSync(path.join(root, 'dist/menu/2/index.md'))).toBe(false);
+      expect(page('menu/2/index.html')).toContain('<link rel="alternate" type="text/markdown" href="/menu/index.md">');
+      // The list for AI tools names the page once.
+      expect(page('llms.txt').match(/\/menu\//g)).toHaveLength(1);
+    });
+  });
+
   test('the Markdown copy of the page has the same entries, in the same order, with the same words', () => {
     const copy = page('drinks/index.md');
     expect([...copy.matchAll(/^## \[([^\]]+)\]\(([^)]+)\)$/gm)].map(([, title, href]) => `${title} ${href}`).slice(0, 2)).toEqual(['Cranberry spritz /drinks/cranberry-spritz/', 'Eggnog /drinks/eggnog/']);
@@ -326,6 +368,17 @@ describe('the entries block, in the check', () => {
     expect(said('{% entries from="drinks" limit=2.5 /%}').map(({ message }) => message)).toEqual(["'limit' must be a whole number, 1 or more."]);
   });
 
+  test('a list split over pages: the number is 1 or more, never with a limit, and one such list to a page', () => {
+    expect(said('{% entries from="drinks" perPage=4 /%}')).toEqual([]);
+    expect(said('{% entries from="drinks" perPage=0 /%}').map(({ message }) => message)).toEqual(["'perPage' must be a whole number, 1 or more."]);
+    expect(said('{% entries from="drinks" perPage=4 limit=8 /%}').map(({ message }) => message)).toEqual(["'entries' has both 'limit' and 'perPage'."]);
+    expect(said('{% entries from="drinks" perPage=4 /%}\n\n{% entries from="team" perPage=1 /%}')).toEqual([
+      { line: 10, level: 'error', message: "This page splits two lists over pages, and a page's address can count only one.", fix: "Take 'perPage' off one of them, or show it on a page of its own." },
+    ]);
+    // A second list that is whole is fine.
+    expect(said('{% entries from="drinks" perPage=4 /%}\n\n{% entries from="team" /%}')).toEqual([]);
+  });
+
   test('a sort, a column count or a heading level outside the block’s own is refused', () => {
     expect(said('{% entries from="drinks" sort="random" columns=5 heading=4 /%}').map(({ level }) => level)).toEqual(['error', 'error', 'error']);
   });
@@ -388,5 +441,48 @@ describe('the page of every block', () => {
     expect(blockPageSource(registry, [], ['team', 'drinks'])).toContain('## entries\n\n' + registry.entries?.description + '\n\n{% entries from="team" /%}\n');
     expect(blockPageSource(registry, [])).toContain('*This site has no list yet. Add one under `lists` in `carapace.settings.json` and it shows here.*');
     expect(blockPageSource(registry, [])).not.toContain('{% entries');
+  });
+});
+
+describe('a list split over pages, in numbers', () => {
+  test('the block that splits a page is found in its source, and one in a code sample is not', () => {
+    expect(pagedBlock('# Drinks\n\n{% entries from="drinks" perPage=4 /%}\n')).toEqual({ from: 'drinks', perPage: 4, line: 3 });
+    expect(pagedBlock('# Drinks\n\n{% entries from="drinks" /%}\n')).toBeUndefined();
+    expect(pagedBlock('# Drinks\n\n```markdoc {% process=false %}\n{% entries from="drinks" perPage=4 /%}\n```\n')).toBeUndefined();
+  });
+
+  test('ten entries, four to a page, is three pages, and none is still one', () => {
+    expect(partsOf(10, 4)).toBe(3);
+    expect(partsOf(8, 4)).toBe(2);
+    expect(partsOf(0, 4)).toBe(1);
+  });
+
+  test('the first page is the page’s own address, and the rest add their number', () => {
+    expect(partAddress('/drinks/', 1)).toBe('/drinks/');
+    expect(partAddress('/drinks/', 3)).toBe('/drinks/3/');
+    expect(partAddress('/', 2)).toBe('/2/');
+  });
+
+  test('a page whose address is a number beside a split list is an error, since the list uses that address', () => {
+    const site = mkdtempSync(path.join(tmpdir(), 'carapace-parts-'));
+    try {
+      const write = (file: string, text: string): void => {
+        mkdirSync(path.dirname(path.join(site, file)), { recursive: true });
+        writeFileSync(path.join(site, file), text);
+      };
+      const body = (title: string, rest: string): string => `---\ntitle: ${title}\ndescription: A page of the site that is here for the test of a list split over pages.\n---\n\n# ${title}\n\n${rest}\n`;
+      write('content/site.json', JSON.stringify({ name: 'Events', setup: false }));
+      write('carapace.settings.json', JSON.stringify({ lists: { events: { pages: true } } }));
+      write('content/events/index.mdoc', body('Events', '{% entries from="events" perPage=2 /%}'));
+      write('content/events/fair.mdoc', body('Fair', 'In July.'));
+      write('content/events/2.mdoc', body('Second', 'In August.'));
+      write('content/about/2.mdoc', body('About two', 'Not beside a list.'));
+      const found = check(site, settingsFrom(withSettingsFile(site, {}))).problems.filter(({ message }) => message.includes('later page'));
+      expect(found).toEqual([
+        { level: 'error', file: 'content/events/2.mdoc', line: 1, message: "This page's address is one that content/events/index.mdoc uses for a later page of its list.", fix: 'Give the file a name that is not only a number.' },
+      ]);
+    } finally {
+      rmSync(site, { recursive: true, force: true });
+    }
   });
 });

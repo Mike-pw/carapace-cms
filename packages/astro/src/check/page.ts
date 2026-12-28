@@ -294,6 +294,7 @@ export function checkPage(
   }
 
   let heroes = 0;
+  let paged = 0;
   /** True for a list item whose first words are bold: `- **38** years`. */
   const startsBold = (item: Node): boolean => {
     let first: Node | undefined = item.children[0];
@@ -581,7 +582,12 @@ export function checkPage(
       if (tag === 'media' && (type === undefined || type === 'image') && typeof src === 'string' && src.startsWith('/')) picture(lineOf(node), src);
       // A list the site's settings don't have, or a field the list doesn't have.
       if (tag === 'entries' && typeof node.attributes.from === 'string') {
-        const { from, show, limit } = node.attributes as { from: string; show?: unknown; limit?: unknown };
+        const { from, show, limit, perPage } = node.attributes as { from: string; show?: unknown; limit?: unknown; perPage?: unknown };
+        if (typeof perPage === 'number') {
+          if (!Number.isInteger(perPage) || perPage < 1) error(lineOf(node), `'perPage' must be a whole number, 1 or more.`, 'Write it like perPage=12, or take it out to show every entry on one page.');
+          else if (limit !== undefined) error(lineOf(node), `'entries' has both 'limit' and 'perPage'.`, `Keep 'limit' to show only the top few, or 'perPage' to show them all over several pages.`);
+          else if (++paged > 1) error(lineOf(node), `This page splits two lists over pages, and a page's address can count only one.`, `Take 'perPage' off one of them, or show it on a page of its own.`);
+        }
         if (typeof limit === 'number' && (!Number.isInteger(limit) || limit < 1)) {
           error(lineOf(node), `'limit' must be a whole number, 1 or more.`, 'Write it like limit=3, or take it out to show every entry.');
         }
