@@ -116,8 +116,8 @@ describe('the basic fixture', () => {
       '<div class="stack stack-row stack-gap-lg"><p><a href="/guides/">See the plans</a></p>' +
         '<p><a href="/about/">Talk to us</a></p></div>',
     ],
-    ['callout', '<aside class="callout callout-warning"><p>We are closed on public holidays.</p></aside>'],
-    ['callout, default type', '<aside class="callout callout-note"><p>Ring the bell.</p></aside>'],
+    ['callout', '<div class="callout callout-warning" role="note"><p>We are closed on public holidays.</p></div>'],
+    ['callout, default type', '<div class="callout callout-note" role="note"><p>Ring the bell.</p></div>'],
     [
       'icon, inside a sentence',
       `<p>Delivery <svg class="icon icon-check" ${svg} role="img" aria-label="Included">` +
@@ -333,7 +333,7 @@ describe('a site with nothing of its own but content', () => {
   test('the home page has cards in a grid and a callout', () => {
     const html = built('index.html');
     expect(html).toContain('<div class="grid grid-3"><a class="card card-plain card-span-1" href="/repairs/">');
-    expect(html).toContain('<aside class="callout callout-warning"><p>We are closed on public holidays.</p></aside>');
+    expect(html).toContain('<div class="callout callout-warning" role="note"><p>We are closed on public holidays.</p></div>');
   });
 
   test('every page links one stylesheet, a file, and it styles the frame and the blocks', () => {
@@ -861,7 +861,7 @@ describe('a site with a plugin', () => {
 
   test('the block the plugin adds renders with the plugin’s component, next to Carapace’s own', () => {
     expect(built('index.html')).toContain('<blockquote class="pullquote"><p>It builds in a second.</p><footer>Dana</footer></blockquote>');
-    expect(built('index.html')).toContain('<aside class="callout callout-tip">');
+    expect(built('index.html')).toContain('<div class="callout callout-tip" role="note">');
   });
 
   test('the metadata field the plugin adds passes the schema, and the layout can read it', () => {
