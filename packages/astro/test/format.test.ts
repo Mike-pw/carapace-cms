@@ -7,7 +7,8 @@ import Markdoc from '@markdoc/markdoc';
 import { describe, expect, test } from 'vitest';
 // From the source, not the package name: typecheck runs before anything is built.
 import { check } from '../src/check/index.js';
-import { formatPage } from '../src/format.js';
+import { parse as parseYaml } from 'yaml';
+import { formatPage, quoteColons } from '../src/format.js';
 import { packageVersion, versionFile } from '../src/version.js';
 
 const fixtures = path.join(import.meta.dirname, 'fixtures');
@@ -212,5 +213,45 @@ describe('carapace format', () => {
     const result = await carapace('format', '--root', root);
     expect(result.stderr).toBe(`There is no content/ folder in ${root}. Run carapace format from the site's root, or pass --root.\n`);
     expect(result.code).toBe(1);
+  });
+});
+
+describe('a metadata value with a colon', () => {
+  const withTitle = (line: string, rest = 'description: What the page is about, in one plain sentence for a visitor.') => `---\n${line}\n${rest}\n---\n\n# Page\n\nText.\n`;
+
+  test('is put in double quotes when YAML can’t read it as written', () => {
+    expect(formatPage(withTitle('title: Sessions: family'))).toEqual({ status: 'changed', line: 2, text: withTitle('title: "Sessions: family"') });
+    expect(quoteColons(withTitle('title: Ends with a colon:'))).toBe(withTitle('title: "Ends with a colon:"'));
+    // Two on one page, and the second is quoted too.
+    expect(quoteColons(withTitle('title: Sessions: family', 'description: Mon: 9 to 5, Tue: closed'))).toBe(
+      withTitle('title: "Sessions: family"', 'description: "Mon: 9 to 5, Tue: closed"'),
+    );
+  });
+
+  test('keeps a quote and a backslash inside it as they were written', () => {
+    const fixed = quoteColons(withTitle('title: Say "hi": a C:\\path'));
+    expect(fixed).toBe(withTitle('title: "Say \\"hi\\": a C:\\\\path"'));
+    expect(parseYaml(/^---\n([\s\S]*?)\n---/.exec(fixed)?.[1] ?? '')).toMatchObject({ title: 'Say "hi": a C:\\path' });
+  });
+
+  test('is formatted again to the same text', () => {
+    const once = formatPage(withTitle('title: Sessions: family'));
+    expect(once.status === 'changed' && formatPage(once.text)).toEqual({ status: 'formatted' });
+  });
+
+  test('is left alone when YAML reads it, so its meaning can’t change', () => {
+    for (const line of ['title: Time 10:30 start', 'title: a:b', 'title: https://bikes.example', 'title: "Quoted: fine"', "title: 'Quoted: fine'"]) {
+      expect(quoteColons(withTitle(line))).toBe(withTitle(line));
+      expect(formatPage(withTitle(line))).toEqual({ status: 'formatted' });
+    }
+  });
+
+  test('is left for the check when quoting isn’t the whole fix', () => {
+    // A list on the key's line, and a fault on another line: neither is a colon to quote.
+    for (const source of [withTitle('title: - a: b'), withTitle('title: Sessions: family', 'description: [never closed')]) {
+      expect(quoteColons(source)).toBe(source);
+    }
+    // A page with no metadata, and metadata with nothing wrong.
+    expect(quoteColons('# Page\n')).toBe('# Page\n');
   });
 });

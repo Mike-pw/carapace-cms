@@ -8,14 +8,14 @@ Don't edit this file. Notes about this one site go in `SITE.md`. Read it before 
 
 | Path | Whose | Rule |
 | --- | --- | --- |
-| `content/*.mdoc` | The site's | Pages. Edit and add freely. `content/about.mdoc` becomes `/about/`, and `content/games/tag.mdoc` becomes `/games/tag/`. Images and `.json` data sit next to the page that uses them. |
+| `content/*.mdoc` | The site's | Pages. `content/about.mdoc` becomes `/about/`, and `content/games/tag.mdoc` becomes `/games/tag/`. Images and `.json` data sit next to the page that uses them. |
 | `content/site.json` | The site's | `name`, `url` (the site's address, which turns on the sitemap, share pictures and `llms.txt`), `nav` (each a `label` and an `href`), `footer` (one line of text, optional), `action` (one button in the header, such as Book or Call), `business` (phone, email, address, hours, drawn in the footer), `lang` (when the site isn't in English) and the `setup` flag. The `build-site.md` guide shows both. |
 | `content/redirects.json`, `content/addresses.txt` | The site's | Old addresses. When a page moves or goes, `npm run check` fails until `redirects.json` says where its address leads now, and it gives the line to add. The check keeps `addresses.txt` itself. Commit it, and never take a line out. |
 | `src/styles/custom.css`, `src/assets/` | The site's | Colours, fonts and any extra styling go in `custom.css` and nowhere else. A font file or a picture the stylesheet uses goes in `src/assets/`. |
 | `src/layouts/Site.astro` | The site's | The frame around every page: a logo, extra tags in the head, a footer with links. Read the `layout.md` guide first. |
 | `carapace.settings.json`, `src/blocks.mjs` | The site's | The settings Carapace offers (`layout`, `forms`, `embeds`, `analytics`), and blocks of the site's own. A form's fields and where it sends answers are here, never in a page: read the `forms.md` guide. Read the `own-blocks.md` guide before you add a block. |
-| `SITE.md` | The site's | What the next agent needs to know about this site. Keep it short. |
-| Everything else | Carapace's | Leave these alone. Carapace Guard refuses a pull request that changes one, and there is no button to approve it. The check after an edit and `npm run check` both say where the change belongs instead. |
+| `public/`, `SITE.md` | The site's | `public/` holds files served as they are, such as a favicon. A photo goes beside its page. `SITE.md` is what the next agent needs to know, kept short. |
+| Everything else | Carapace's | Leave these alone. Carapace Guard refuses a pull request that changes one, and there is no button to approve it. `npm run check` says where the change belongs. |
 
 ## Writing pages
 

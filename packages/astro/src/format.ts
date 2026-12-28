@@ -1,4 +1,5 @@
 import Markdoc, { type Node } from '@markdoc/markdoc';
+import { parse as parseYaml } from 'yaml';
 
 /** What `carapace format` would do with one page. */
 export type Formatted =
@@ -92,19 +93,64 @@ function refusal(node: Node, lines: readonly string[]): Extract<Formatted, { sta
   };
 }
 
+const metadata = /^---\r?\n([\s\S]*?)\r?\n---(?=\r?\n|$)/;
+/** One field on one line, with a plain value: no quote, list, map, block or anchor starts it. */
+const plainField = /^([A-Za-z_][\w-]*):[ \t]+([^\s"'[{|>&*!#%@`-].*?)[ \t]*$/;
+
+/**
+ * Puts double quotes round a metadata value that holds a colon YAML can't
+ * read, such as `title: Sessions: family`. Only when the metadata doesn't
+ * parse as it is, parses once those values are quoted, and each quoted value
+ * comes back as the very text that was written. Anything else is left for the
+ * check to name. A value YAML does read is never touched, so its meaning can't change.
+ */
+export function quoteColons(source: string): string {
+  const found = metadata.exec(source);
+  if (!found) return source;
+  const raw = found[1] ?? '';
+  try {
+    parseYaml(raw);
+    return source;
+  } catch {
+    // Not valid as it is. Below, see whether quoting is the whole fix.
+  }
+  const wanted = new Map<string, string>();
+  const lines = raw.split(/\r?\n/).map((line) => {
+    const [, key, value] = plainField.exec(line) ?? [];
+    if (key === undefined || value === undefined || !/:(\s|$)/.test(value)) return line;
+    wanted.set(key, value);
+    return `${key}: "${value.replaceAll('\\', '\\\\').replaceAll('"', '\\"')}"`;
+  });
+  if (wanted.size === 0) return source;
+  let data: unknown;
+  try {
+    data = parseYaml(lines.join('\n'));
+  } catch {
+    return source;
+  }
+  if (typeof data !== 'object' || data === null) return source;
+  for (const [key, value] of wanted) if ((data as Record<string, unknown>)[key] !== value) return source;
+  const eol = raw.includes('\r\n') ? '\r\n' : '\n';
+  return source.replace(raw, () => lines.join(eol));
+}
+
 /**
  * Formats one page with `Markdoc.format` and its default options, behind a
  * guard: the page is rewritten only when Markdoc reads it without errors, the
  * formatted text reads as the same tree, and formatting it again gives the
  * same bytes. The formatter drops some backslashes and closes tags that were
- * never closed, and either would change the page.
+ * never closed, and either would change the page. A metadata value with a
+ * colon YAML can't read is put in double quotes first (`quoteColons`).
  */
-export function formatPage(source: string): Formatted {
+export function formatPage(written: string): Formatted {
+  // The metadata first: Markdoc's formatter keeps it as it is, so its one fix is made here.
+  const source = quoteColons(written);
+  const quoted = source !== written;
   const document = Markdoc.parse(source);
   const error = firstError(document);
   if (error !== undefined) return { status: 'unreadable', line: error };
   const text = Markdoc.format(document);
-  if (text === source) return { status: 'formatted' };
+  if (text === source) return quoted ? { status: 'changed', text, line: firstChangedLine(written, text) } : { status: 'formatted' };
 
   const lines = source.split('\n');
   const again = Markdoc.parse(text);
@@ -120,5 +166,5 @@ export function formatPage(source: string): Formatted {
       fix: 'Write the lines from here on another way, in plain Markdown or a block from the registry, then run carapace format.',
     };
   }
-  return { status: 'changed', text, line: firstChangedLine(source, text) };
+  return { status: 'changed', text, line: firstChangedLine(written, text) };
 }

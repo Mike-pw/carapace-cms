@@ -372,7 +372,7 @@ export function checkPage(
       error(
         at + 1,
         `The metadata is not valid YAML: ${problem instanceof Error ? (problem.message.split('\n')[0] ?? '') : String(problem)}`,
-        'Write each field as name: value on its own line, between the two --- lines. Put a value that holds a colon in double quotes.',
+        'Write each field as name: value on its own line, between the two --- lines. A value that holds a colon goes in double quotes, and carapace format adds them.',
       );
     }
     if (data !== undefined) {
