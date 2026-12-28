@@ -1,0 +1,9 @@
+---
+// The script behind a carousel's two buttons (src/carousel-move.ts). Only a page with a carousel draws this,
+// so no other page sends it. Astro bundles the script once a page and writes its hash into the page's policy.
+---
+<script>
+  import { watchCarousels } from '../dist/carousel-move.js';
+
+  watchCarousels(document);
+</script>

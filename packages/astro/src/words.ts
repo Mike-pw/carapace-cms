@@ -58,6 +58,9 @@ export const defaultWords = {
   readMore: 'Read more',
   /** The name of the button that closes a gallery's picture once it is open large. */
   close: 'Close',
+  /** A picture open large, in a gallery of several: which one it is, such as "3 of 12", and the name of the button that fills the screen with it. `{n}` and `{total}` are the two numbers. */
+  countOf: '{n} of {total}',
+  fullScreen: 'Full screen',
   /** A list split over pages: the name of the row of links under it, the two links at its ends, and "Page 2" after a title. */
   pages: 'Pages',
   previous: 'Previous',

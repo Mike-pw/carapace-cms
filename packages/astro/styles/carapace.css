@@ -1935,6 +1935,74 @@ aside {
   line-height: 1;
 }
 
+/* The bar under a picture that is open large: the one before, which one it is, the next, and full screen.
+   The build draws it hidden and the script shows it. Each part has the band's own colour behind it, so its
+   words read whatever the picture is. */
+.lightbox-bar {
+  position: absolute;
+  inset-inline: 0;
+  bottom: var(--gap-md);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--gap-sm);
+  pointer-events: none;
+}
+
+.lightbox-bar[hidden],
+.lightbox-bar [hidden] {
+  display: none;
+}
+
+.lightbox-bar > * {
+  pointer-events: auto;
+}
+
+.lightbox-button {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  padding: 0;
+  border: 1px solid var(--on-ink-faint);
+  border-radius: 50%;
+  background: var(--band);
+  color: var(--on-ink);
+  font: inherit;
+  font-size: 1.15rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.lightbox-button:hover {
+  border-color: var(--on-ink);
+}
+
+.lightbox-count {
+  min-width: 4.5rem;
+  padding: 0.35rem 0.75rem;
+  border-radius: 999px;
+  background: var(--band);
+  color: var(--on-ink);
+  font-size: 0.9rem;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+/* With the bar showing, the picture stops above it, so the bar never covers a part of the picture. */
+.lightbox:has(.lightbox-bar:not([hidden])) .lightbox-close {
+  padding-bottom: calc(var(--gap-md) + 3.5rem);
+}
+
+.lightbox:has(.lightbox-bar:not([hidden])) .lightbox-picture {
+  max-height: calc(100dvh - 2 * var(--gap-md) - 3.5rem);
+}
+
+/* A picture that fills the screen has the band behind it, whatever the browser would put there. */
+.lightbox:fullscreen {
+  background: var(--band);
+}
+
 /* carousel: a row that scrolls sideways and stops at each item. No script, and nothing moves by itself. */
 .carousel {
   display: flex;
@@ -1973,6 +2041,45 @@ aside {
   .carousel {
     scroll-behavior: smooth;
   }
+}
+
+/* The two buttons under a carousel. The build draws them hidden and the script shows them, so with scripts off there are none. */
+.carousel-buttons {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--gap-sm);
+  margin: -0.75rem 0 1.5rem;
+}
+
+.carousel-buttons[hidden] {
+  display: none;
+}
+
+.carousel-button {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  padding: 0;
+  border: 1px solid var(--line-strong);
+  border-radius: 50%;
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  font-size: 1.15rem;
+  line-height: 1;
+  cursor: pointer;
+  transition: border-color var(--speed) var(--ease), color var(--speed) var(--ease);
+}
+
+.carousel-button:hover {
+  border-color: var(--ink);
+}
+
+.carousel-button[aria-disabled='true'] {
+  color: var(--muted);
+  border-color: var(--line-strong);
+  cursor: default;
 }
 
 /* people: a picture, a name and a line, in a grid */
@@ -2226,6 +2333,7 @@ table :is(td, th):last-child :is(code, a) {
   .site-footer,
   .skip,
   .button,
+  .carousel-buttons,
   form {
     display: none;
   }

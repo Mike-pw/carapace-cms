@@ -61,8 +61,12 @@ export interface RegistryEntry {
     /** What the site's settings hold that a block draws from, so the copy can say what the page shows. */
     site?: MarkdownSite,
   ) => string;
-  /** The script the block loads. No block has one in v0.1. */
-  behaviour: null;
+  /**
+   * The script every use of the block brings, by the name of its file in the package's `src/`, or null.
+   * A block is whole without it: the script adds to HTML that already works. A script that only one option
+   * brings (a form's fallback, a gallery's `lightbox`) is not named here, since the block's example has none.
+   */
+  behaviour: string | null;
   /**
    * Which group the block is listed under. Every block of Carapace's has one. A site's own
    * block may name one, and is listed under the site's own when it doesn't.
