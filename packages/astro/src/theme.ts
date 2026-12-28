@@ -1,0 +1,270 @@
+import { existsSync, readFileSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { closest, isNear } from './closest.js';
+import { siteStylesFile } from './folders.js';
+import type { Problem } from './check/page.js';
+
+/**
+ * The theme: the names in the top block of Carapace's stylesheet, which a site
+ * sets again in `src/styles/custom.css`. The check reads both files as text,
+ * with no browser, and holds the site's values to what a visitor can read.
+ */
+
+/** One `--name: value` in a `:root` block. `dark` is the block for a device set to dark. */
+export interface Token {
+  name: string;
+  value: string;
+  line: number;
+  dark: boolean;
+}
+
+/** The text with every comment blanked, so a line number still counts the same lines. */
+const withoutComments = (css: string): string => css.replace(/\/\*[\s\S]*?\*\//g, (comment) => comment.replace(/[^\n]/g, ' '));
+
+interface Block {
+  /** What comes before the `{`, as written. */
+  prelude: string;
+  /** The preludes of the blocks this one is in, outermost first. */
+  within: string[];
+  body: string;
+  /** Where the body starts in the text. */
+  start: number;
+}
+
+/** Every block that holds declarations and no block of its own, with the at-rules it sits in. */
+function blocks(css: string): Block[] {
+  const found: Block[] = [];
+  const open: { prelude: string; start: number; nested: boolean }[] = [];
+  let since = 0;
+  for (let at = 0; at < css.length; at += 1) {
+    const char = css[at];
+    if (char === '{') {
+      const parent = open.at(-1);
+      if (parent) parent.nested = true;
+      open.push({ prelude: css.slice(since, at).trim(), start: at + 1, nested: false });
+      since = at + 1;
+    } else if (char === '}') {
+      const closed = open.pop();
+      if (closed && !closed.nested) {
+        found.push({ prelude: closed.prelude, within: open.map(({ prelude }) => prelude), body: css.slice(closed.start, at), start: closed.start });
+      }
+      since = at + 1;
+    } else if (char === ';') {
+      since = at + 1;
+    }
+  }
+  return found;
+}
+
+const isDark = (prelude: string): boolean => /^@media\b[^{]*prefers-color-scheme\s*:\s*dark/.test(prelude);
+
+/** The tokens a stylesheet sets on `:root`, for every visitor and for a device set to dark. Any other block is no part of the theme. */
+export function tokensOf(source: string): Token[] {
+  const css = withoutComments(source);
+  return blocks(css).flatMap(({ prelude, within, body, start }) => {
+    const root = prelude.split(',').some((selector) => selector.trim() === ':root');
+    const dark = within.length === 1 && isDark(within[0] ?? '');
+    if (!root || (within.length > 0 && !dark)) return [];
+    return [...body.matchAll(/(?:^|;)\s*(--[\w-]+)\s*:\s*([^;]+)/g)].map((match) => ({
+      name: match[1] ?? '',
+      value: (match[2] ?? '').trim(),
+      line: css.slice(0, start + (match.index ?? 0) + match[0].indexOf('--')).split('\n').length,
+      dark,
+    }));
+  });
+}
+
+/** How many font files a stylesheet names in its `@font-face` rules, each with the line of its rule. */
+export function fontFiles(source: string): { file: string; line: number }[] {
+  const css = withoutComments(source);
+  const seen = new Set<string>();
+  return blocks(css)
+    .filter(({ prelude }) => prelude === '@font-face')
+    .flatMap(({ body, start }) =>
+      [...body.matchAll(/url\(\s*(['"]?)([^'")]+)\1\s*\)/g)].map((match) => ({ file: match[2] ?? '', line: css.slice(0, start).split('\n').length })),
+    )
+    .filter(({ file }) => (seen.has(file) ? false : (seen.add(file), true)));
+}
+
+type Rgb = readonly [number, number, number];
+
+const channel = (text: string, whole: number): number => (text.endsWith('%') ? (Number.parseFloat(text) / 100) * whole : Number.parseFloat(text));
+
+/** A colour as red, green and blue from 0 to 255: a hex colour, `rgb()`, `hsl()`, `white` or `black`. Anything else, or anything see-through, is undefined. */
+export function colourOf(value: string): Rgb | undefined {
+  const text = value.trim().toLowerCase();
+  if (text === 'white') return [255, 255, 255];
+  if (text === 'black') return [0, 0, 0];
+  const hex = /^#([0-9a-f]{3,8})$/.exec(text)?.[1];
+  if (hex && [3, 4, 6, 8].includes(hex.length)) {
+    const pairs = hex.length <= 4 ? [...hex].map((digit) => digit + digit) : (hex.match(/../g) ?? []);
+    const [r = 0, g = 0, b = 0, a = 255] = pairs.map((pair) => Number.parseInt(pair, 16));
+    return a === 255 ? [r, g, b] : undefined;
+  }
+  const call = /^(rgba?|hsla?)\(([^()]+)\)$/.exec(text);
+  if (!call) return undefined;
+  const parts = (call[2] ?? '').split(/[\s,/]+/).filter(Boolean);
+  if (parts.length < 3 || parts.length > 4 || parts.some((part) => !/^-?[\d.]+(%|deg)?$/.test(part))) return undefined;
+  if (parts[3] !== undefined && channel(parts[3], 1) < 1) return undefined;
+  if (call[1]?.startsWith('rgb')) {
+    return [channel(parts[0] ?? '', 255), channel(parts[1] ?? '', 255), channel(parts[2] ?? '', 255)];
+  }
+  const h = ((Number.parseFloat(parts[0] ?? '') % 360) + 360) % 360;
+  const s = Number.parseFloat(parts[1] ?? '') / 100;
+  const l = Number.parseFloat(parts[2] ?? '') / 100;
+  const part = (n: number): number => {
+    const k = (n + h / 30) % 12;
+    return 255 * (l - s * Math.min(l, 1 - l) * Math.max(-1, Math.min(k - 3, 9 - k, 1)));
+  };
+  return [part(0), part(8), part(4)];
+}
+
+const light = ([r, g, b]: Rgb): number => {
+  const linear = (value: number): number => {
+    const share = value / 255;
+    return share <= 0.04045 ? share / 12.92 : ((share + 0.055) / 1.055) ** 2.4;
+  };
+  return 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b);
+};
+
+/** The contrast of two colours, as WCAG counts it: from 1 (the same) to 21 (black on white). */
+export function contrast(a: Rgb, b: Rgb): number {
+  const [high, low] = [light(a), light(b)].sort((x, y) => y - x) as [number, number];
+  return (high + 0.05) / (low + 0.05);
+}
+
+/**
+ * Text and what it sits on, as Carapace's stylesheet draws them. Each pair needs
+ * 4.5:1 for every visitor and for a device set to dark.
+ */
+export const pairs: readonly (readonly [text: string, on: string])[] = [
+  ['--text', '--paper'],
+  ['--text', '--paper-2'],
+  ['--muted', '--paper'],
+  ['--muted', '--paper-2'],
+  ['--ink', '--paper'],
+  ['--ink', '--paper-2'],
+  ['--ink', '--accent-soft'],
+  ['--text', '--accent-soft'],
+  ['--accent-ink', '--paper'],
+  ['--accent-ink', '--paper-2'],
+  ['--accent-ink', '--accent-soft'],
+  ['--on-accent', '--accent'],
+  ['--on-ink', '--band'],
+  ['--on-ink-soft', '--band'],
+  ['--on-ink-muted', '--band'],
+  ['--on-ink-faint', '--band'],
+  ['--code-text', '--band'],
+  ['--text', '--note-soft'],
+  ['--text', '--tip-soft'],
+  ['--text', '--warn-soft'],
+];
+
+/** The least contrast text may have against what it sits on. */
+export const leastContrast = 4.5;
+/** The most font files a site's stylesheet may name before the check warns. */
+export const fontBudget = 2;
+
+const ownSheet = fileURLToPath(new URL('../styles/carapace.css', import.meta.url));
+let own: Token[] | undefined;
+/** The tokens of Carapace's own stylesheet: every name a theme can set. */
+export const ownTokens = (): Token[] => (own ??= tokensOf(readFileSync(ownSheet, 'utf8')));
+
+/** What each name holds once both files are read, in the order a browser reads them: a later line wins. */
+function values(sheets: readonly Token[][], dark: boolean): Map<string, string> {
+  const held = new Map<string, string>();
+  for (const sheet of sheets) for (const token of sheet) if (dark || !token.dark) held.set(token.name, token.value);
+  return held;
+}
+
+/** The colour a name ends at, through any `var()` it holds. */
+function resolved(name: string, held: ReadonlyMap<string, string>, depth = 0): Rgb | undefined {
+  const value = held.get(name);
+  if (value === undefined || depth > 8) return undefined;
+  const through = /^var\(\s*(--[\w-]+)\s*(?:,\s*(.+))?\)$/.exec(value);
+  if (!through) return colourOf(value);
+  return held.has(through[1] ?? '') ? resolved(through[1] ?? '', held, depth + 1) : colourOf(through[2] ?? '');
+}
+
+/** What is wrong with the theme in a site's stylesheet, as text. `file` is its name in the site. */
+export function themeProblemsIn(source: string, file: string = siteStylesFile): Problem[] {
+  const site = tokensOf(source);
+  const known = [...new Set(ownTokens().map(({ name }) => name))];
+  const found: Problem[] = [];
+
+  // A name Carapace doesn't have, close to one it has, that nothing in the file reads: a typo, which
+  // would change nothing and say nothing. A name the file reads with var() is the site's own.
+  const read = new Set([...withoutComments(source).matchAll(/var\(\s*(--[\w-]+)/g)].map((match) => match[1]));
+  for (const { name, line } of site) {
+    if (known.includes(name) || read.has(name)) continue;
+    const near = closest(name.slice(2), known.map((each) => each.slice(2)));
+    if (isNear(name.slice(2), near)) {
+      found.push({ level: 'error', file, line, message: `Carapace has no '${name}', so this line changes nothing.`, fix: `Did you mean '--${near}'? The names are at the top of node_modules/@carapace-cms/astro/styles/carapace.css.` });
+    }
+  }
+
+  const set = new Set(site.map(({ name }) => name));
+  const said = new Set<string>();
+  for (const dark of [false, true]) {
+    const held = values([ownTokens(), site], dark);
+    // The line to point at: where the site sets the name for this look, or where it sets it at all.
+    const lineOf = (name: string): number | undefined =>
+      (site.filter((token) => token.name === name && token.dark === dark).at(-1) ?? site.filter((token) => token.name === name).at(-1))?.line;
+    for (const [text, on] of pairs) {
+      // A pair the site left alone is Carapace's own, and its tests hold it.
+      if (!set.has(text) && !set.has(on)) continue;
+      const [front, back] = [resolved(text, held), resolved(on, held)];
+      if (!front || !back) {
+        for (const name of [text, on]) {
+          if (!set.has(name) || resolved(name, held) || said.has(name)) continue;
+          said.add(name);
+          found.push({
+            level: 'warn',
+            file,
+            line: lineOf(name) ?? 1,
+            message: `The check can't work out the colour of '${name}' (${held.get(name)}), so nobody has checked that text on it can be read.`,
+            fix: `Write it as a hex colour, rgb() or hsl(). Or check it yourself: '${text}' on '${on}' needs ${leastContrast}:1, in light and in dark.`,
+          });
+        }
+        continue;
+      }
+      // Rounded down where it is shown, so 4.48 never reads as the 4.5 it falls short of.
+      const ratio = contrast(front, back);
+      if (ratio >= leastContrast) continue;
+      const look = dark ? 'dark' : 'light';
+      // The one to change: the text when the site set it, or else what it sits on.
+      const change = set.has(text) ? text : on;
+      const inDark = site.some((token) => token.name === change && token.dark);
+      found.push({
+        level: 'error',
+        file,
+        line: lineOf(change) ?? 1,
+        message: `'${text}' on '${on}' is ${(Math.floor(ratio * 10) / 10).toFixed(1)}:1 in ${look}. Text needs ${leastContrast}:1 to be read.`,
+        fix:
+          dark && !inDark
+            ? `'${change}' has no dark value in this file, so a device set to dark gets the light one. Set it again inside @media (prefers-color-scheme: dark) { :root { } }, with a value that reads on '${change === text ? on : text}' there.`
+            : `Change '${change}' in the ${look} block until it reads on '${change === text ? on : text}'.`,
+      });
+    }
+  }
+
+  const fonts = fontFiles(source);
+  const extra = fonts[fontBudget];
+  if (extra) {
+    found.push({
+      level: 'warn',
+      file,
+      line: extra.line,
+      message: `This stylesheet names ${fonts.length} font files, and a page waits for each one it uses. ${fontBudget} is the budget.`,
+      fix: 'Use one variable font file for headings and at most one for text, or leave the text in the visitor\'s own font.',
+    });
+  }
+  return found.sort((a, b) => a.line - b.line);
+}
+
+/** What is wrong with the theme of the site at `root`. A site with no stylesheet of its own has Carapace's, which passes. */
+export function themeProblems(root: string): Problem[] {
+  const file = path.join(root, siteStylesFile);
+  return existsSync(file) ? themeProblemsIn(readFileSync(file, 'utf8')) : [];
+}

@@ -1,0 +1,56 @@
+# The site's look
+
+Use this when the person asks for a colour, a font, rounder or squarer corners, or more or less space.
+
+The look is a set of named values, the theme. Carapace's stylesheet reads every colour, font and size from a name, so changing a name's value changes it on every page and in every block. The names and what each one changes are in the first block of `node_modules/@carapace-cms/astro/styles/carapace.css`. Read that block. Don't edit that file.
+
+## Where a value goes
+
+In `src/styles/custom.css`, inside `:root { }`. Set only the names you change.
+
+| Group | Names | What they change |
+| --- | --- | --- |
+| Brand | `--accent`, `--on-accent`, `--accent-ink`, `--accent-soft` | Buttons and the words on them, links, a pale wash |
+| Surfaces | `--paper`, `--paper-2`, `--line`, `--line-strong`, `--text`, `--muted`, `--ink`, `--band`, `--on-ink` and the rest of its family | The page, quiet boxes, borders, text, headings, the dark bands |
+| Status | `--note`, `--tip`, `--warn`, each with `-soft` and `-line` | The three callouts |
+| Type | `--font`, `--font-heading`, `--mono` | Text, headings, code |
+| Shape | `--radius`, `--radius-sm` | Corners |
+| Space | `--gap-sm`, `--gap-md`, `--gap-lg`, `--measure`, `--wide` | Gaps, the width of a column of text and of the header |
+| Motion | `--speed`, `--ease` | How fast anything moves. A visitor who asks for less motion gets none |
+
+## Light and dark
+
+Every site has both. A visitor's device picks.
+
+A colour set in `:root` is used in dark too, unless the file sets it again here:
+
+```css
+@media (prefers-color-scheme: dark) {
+  :root {
+    --accent: #ff8a9b;
+  }
+}
+```
+
+So when you change a colour, set its dark value in that block as well. The same value is fine when it reads in both.
+
+## What the check holds
+
+`npm run check` reads `custom.css` and fails with the line and the fix when:
+
+1. Text can't be read: a pair of text and what it sits on is under 4.5:1, in light or in dark. The message names the pair, such as `'--on-accent' on '--accent'`.
+2. A name is a typo of one of Carapace's, such as `--acent`. That line would change nothing.
+
+It warns when it can't work out a colour, such as a `color-mix()`. Write colours as hex, `rgb()` or `hsl()` and it can.
+
+A name of your own, such as `--brand-green`, is fine when a rule in the file reads it with `var()`.
+
+## A font
+
+A font is a file in the repo, never a link to another site's server. Put the `.woff2` file in `src/assets/fonts/` with its licence beside it, add one `@font-face` rule at the top of `custom.css`, and name the family in `--font-heading` or `--font`, followed by the fallbacks already there. Ask the person for the file or for a font whose licence allows it. A variable font is one file for every weight.
+
+Two font files is the budget, one for headings and one for text. The check warns at a third, because a page waits for each one it uses.
+
+## Anything else
+
+A rule that isn't a named value goes in `custom.css` too, below the theme. Read colours, sizes and speeds from the names (`var(--accent)`, `var(--speed)`), so the rule follows light, dark and the next change of colour.

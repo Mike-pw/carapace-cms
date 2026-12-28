@@ -257,6 +257,11 @@ Done when: a block added to the registry shows on the website with no page writt
 The top block of `src/styles/custom.css` is the theme: the token groups in the spec, each with a light and a dark value. The check fails a token name it doesn't know (with the nearest name), a colour with no dark value, and text under 4.5:1 on its background in either. A `theme.md` guide. A site's own font is a file in `src/assets/`, named in the theme.
 Find out first: how to read the tokens from the CSS with no browser, and what the check does with a value it can't work out (a `color-mix`, a `var` of a `var`). How many font files a page loads today and how. What a site made on 0.1 has to change, which is a migration (step 21).
 Done when: each failure has a test with its file, line and fix. The starter's `custom.css` passes. A page that loads more fonts than the budget gets a warning.
+Built 2026-12-27, on the branch `c5-theme`. Three things differ from the step as written, each from what was measured.
+1. A colour with no dark value is no failure by itself. The site's file loads after Carapace's dark block, so a light-only colour is used in dark too. The check fails it only when it can't be read there, and then says to set a dark value. The starter's own accent is the same in both and passes.
+2. An unknown name fails only when it is one typo from one of Carapace's and nothing in the file reads it with `var()`. A site may have names of its own.
+3. The font budget counts the font files the stylesheet names (2), not what a built page loads.
+A value the check can't work out (`color-mix()`, a see-through colour, `oklch()`) is a warning that names the pair to check by hand. For step 21 (migration): a site on 0.1 that set a colour for light only now fails the check where that colour can't be read in dark. The fixture `own-styles` was such a site. No name changed.
 
 **Step C6. The site's language, and its words in one place.**
 `lang` in `content/site.json`. The words a component writes by itself ("Send", "Leave this empty", "Menu") come from one table in the package, and a site sets its own in `site.json`.
@@ -293,6 +298,7 @@ Done when: the contract passes for all four. These four are said to be able to c
 The menu on a phone folds into a `<details>`, so it needs no script. A notice across the top of every page is one line in `site.json`. A breadcrumb is written from the page's address. A page picks its shape in its metadata: a landing page with no side column, an article with a table of contents, docs with a side menu.
 Find out first: how the header behaves today with eight links at 390 px. How a site with its own layout gets these, since `layout.md` teaches slots.
 Done when: each has a test, and the style guide page shows the three shapes.
+Added 2026-12-27 (Mike): a link to each section, easy to copy and share. Every `##` and `###` heading already has an id. The layout's prose gains a small link mark beside each one, shown on hover and on keyboard focus, a plain `<a href="#id">` with the name "Link to this section" (from the words table of C6), and no script. On by default, and `site.json` can turn it off. The Markdown copy holds no mark.
 
 **Step C11. Search-engine data from the blocks.**
 A group of `details` that is an FAQ, `plans` and the breadcrumb each write the structured data search engines read for them, into the page's one JSON-LD block (`src/structured.ts`).

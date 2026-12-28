@@ -29,7 +29,7 @@ It can't see these, so they are yours:
 2. **Real links.** A link to another site goes to a page that exists. No placeholder links (`#`). A link to a heading on a page, such as `/menu/#drinks`, is fine.
 3. **No HTML in a page.** It isn't an error. It shows up as text on the page.
 4. **Headings in order** (`##` then `###`, inside a card too), and a `description` of 50 to 160 characters. Put a `title` or `description` that holds a colon in double quotes.
-5. **Contrast.** When you change a colour, text needs at least 4.5:1 against its background, in light and dark: links on the page, and the words on a button. A colour set in `custom.css` holds in both, so set its dark value too, in the dark block of that file.
+5. **Contrast in a rule of your own.** The check holds the theme's colours to 4.5:1. A colour you write into a rule of your own is yours to check, in light and in dark.
 
 ## Something interactive
 
@@ -57,4 +57,4 @@ This site sends no script to visitors. A quiz, a calculator, a filter or a game 
 | --- | --- |
 | Their site built for the first time | `build-site.md` |
 | A change to a site that is already built | `change-site.md` |
-| A form, something interactive, a block of their own, or a count of visitors | `forms.md`, `interactive.md`, `own-blocks.md`, `analytics.md` |
+| A colour or a font, a form, something interactive, a block of their own, or a count of visitors | `theme.md`, `forms.md`, `interactive.md`, `own-blocks.md`, `analytics.md` |
