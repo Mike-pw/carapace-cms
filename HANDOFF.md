@@ -317,6 +317,23 @@ Built 2026-12-27, on the branch `c10-frame`. SPEC.md has the table and the decis
 A group of `details` that is an FAQ, `plans` and the breadcrumb each write the structured data search engines read for them, into the page's one JSON-LD block (`src/structured.ts`).
 Find out first: what Google's docs say each type needs today, and whether it still shows FAQ results for every site.
 Done when: each has a test against the fields those docs name.
+Found first, 2026-12-27, from Google's Search Central docs, and it changes the step, so it waits for Mike (rule 5). No code is written.
+- **FAQ.** Google's changelog says of the FAQ rich result: "This feature will no longer appear in Google Search starting May 7, 2026", and the guide's page is gone (its address now shows the changelog). So `FAQPage` data earns nothing in Google today.
+- **Plans.** The product snippet guide says: "Currently, product rich results only support pages that focus on a single product (or multiple variants of the same product)." A `plans` block is several things on one page, and often services. The two product pages name no feature for `Service`, `OfferCatalog` or `makesOffer`. Other guides were not read.
+- **Breadcrumb.** Already written since `0.1.4`, and it matches the guide: a `BreadcrumbList` of at least two `ListItem`s, each with `position`, `name` and `item`. The guide lets the last one leave `item` out. Ours keeps it.
+Mike, 2026-12-27: that proposal was wrong, and the first one made here (write neither) is withdrawn. Search is not only Google, and a display feature going away in one engine says nothing of who else reads the data. The rule from now on: tried and true practice across engines, and no hype. A crawlable page, links between pages, redirects, a meta description and the other metadata, and JSON-LD where it makes sense and adds context. So the step is:
+- **FAQ:** a group of `details` writes `FAQPage`. It repeats words a visitor can read, so it can't mislead.
+- **Plans:** each plan is an `Offer` the business makes, with its name and what it includes. A price goes in only when the build can read a number and a currency from it with no guess. No `Product`, which Google keeps for a page about one product.
+- **Breadcrumb:** as it is.
+Not found: what Bing documents. Its two help pages on structured data came back with a title and no text (2026-12-27), and its webmaster blog's first page has no post on the subject. Try again by another route before 1.0.
+
+Built 2026-12-27, on the branch `c11-search-data`. SPEC.md has the table, under "Search data from the blocks". Two things went past the step as written, both from Mike's answers the same day: a page's `date` and `updated` are in its data (an `Article` when its shape is `article`), and `updated` is the page's `lastmod` in the sitemap. One thing is new that the step didn't name: `"currency"` in `content/site.json`, because "$60" doesn't say which dollars and the rule is no guess. What a fresh agent no longer works out: `build-site.md` says nothing for search engines is typed by hand, that a question is written as a question, and to ask the person for the currency.
+
+Mike's other answers, 2026-12-27, each with the step it goes to:
+- **A check for metadata** (two pages with the same title or description, one very short or very long) and **a check for a page nothing links to**: step C12, as warnings.
+- **Headings and elements**: one `h1`, levels in order, and the blocks between them use the elements that mean something (`main`, `section`, `article`, `aside`, `nav`, `header`, `footer`, `figure`). Step C12 starts with a count of which each block and the layout draw today, and fixes what is missing.
+- **The share image** is drawn today from the name, the title and the description. Mike wants the logo on the left, a graphic on the right, the title, the description under it, and a call to action that fits the kind of page. A step of its own after C13, with pictures for Mike before it is merged.
+- **IndexNow**: an option and never a default, after 1.0 unless it turns out small. It needs a key file on the site and one request after a deploy, so the host is part of it.
 
 **Step C12. Accessibility rules and budgets in the check.**
 Rules of Carapace's own on the built pages. Fail what is certainly wrong: a picture with no alt text, a field with no label, a link with no words, a page with no language, the same id twice. Warn on a judgement: a heading level skipped, link text such as "click here". Budgets as warnings: a page's weight, a picture's size, the number of fonts, a script that blocks the page.

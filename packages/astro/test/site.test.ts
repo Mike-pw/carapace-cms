@@ -125,4 +125,10 @@ describe('which menu link is marked', () => {
     expect(isCurrent('/', '/')).toBe('page');
     expect(isCurrent('/', '/about/')).toBeUndefined();
   });
+
+  test('the money the prices are in is a three-letter code', () => {
+    expect(siteDetails({ currency: 'CAD' }).currency).toBe('CAD');
+    expect(siteDetails({})).not.toHaveProperty('currency');
+    expect(() => siteDetails({ currency: '$' })).toThrow('"currency" must be a three-letter code in capitals, such as "currency": "CAD".');
+  });
 });

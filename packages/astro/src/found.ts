@@ -87,9 +87,21 @@ const noindex = (html: string): boolean => /<meta\s[^>]*name=["']?robots["']?[^>
 const escaped = (text: string): string =>
   text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&apos;');
 
-/** The file for search engines: one address a line, in the order of the addresses. */
-export function sitemap(addresses: readonly string[]): string {
-  const lines = addresses.map((url) => `  <url><loc>${escaped(url)}</loc></url>`);
+/** The day a built page says it last changed (`updated`, or else `date`), as the page's own data block holds it. */
+export const changedOn = (html: string): string | undefined =>
+  (/"dateModified":"(\d{4}-\d{2}-\d{2})"/.exec(html) ?? /"datePublished":"(\d{4}-\d{2}-\d{2})"/.exec(html))?.[1];
+
+/**
+ * The file for search engines: one address a line, in the order of the
+ * addresses. `changed` holds the day a page last changed, by its address, for
+ * the pages that say one. A page that says none has no `lastmod`, because the
+ * day of the build is not the day the page changed.
+ */
+export function sitemap(addresses: readonly string[], changed: ReadonlyMap<string, string> = new Map()): string {
+  const lines = addresses.map((url) => {
+    const day = changed.get(url);
+    return `  <url><loc>${escaped(url)}</loc>${day ? `<lastmod>${day}</lastmod>` : ''}</url>`;
+  });
   return ['<?xml version="1.0" encoding="UTF-8"?>', '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">', ...lines, '</urlset>', ''].join('\n');
 }
 
@@ -249,7 +261,11 @@ export function writeFound(dir: string, site: string | undefined, base: string, 
     if (addresses.length > 0) {
       name = sitemapFiles[0];
       listed = addresses.length;
-      writeFileSync(at(name), sitemap(addresses));
+      const changed = new Map(pages.flatMap(({ file, html }) => {
+        const day = changedOn(html);
+        return day ? [[where(file), day] as const] : [];
+      }));
+      writeFileSync(at(name), sitemap(addresses, changed));
     }
   }
 

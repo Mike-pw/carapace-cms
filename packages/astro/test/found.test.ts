@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync, existsSync
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
-import { llmsFull, llmsTxt, siteUrl, sitemap, writeCopies, writeFound } from '../src/found.js';
+import { changedOn, llmsFull, llmsTxt, siteUrl, sitemap, writeCopies, writeFound } from '../src/found.js';
 import { registry } from '../src/registry/index.js';
 
 let dir: string;
@@ -193,5 +193,20 @@ describe('the Markdown copy of each page', () => {
     writeFound(out(), 'https://example.com', '/');
     expect(existsSync(path.join(out(), 'llms-full.txt'))).toBe(false);
     expect(llmsFull([])).toBe('');
+  });
+});
+
+describe('the day a page last changed', () => {
+  test('a page that says a day has it in the sitemap, and a page that says none has no lastmod', () => {
+    const changed = new Map([['https://example.com/about/', '2026-08-01']]);
+    expect(sitemap(['https://example.com/', 'https://example.com/about/'], changed)).toContain(
+      '  <url><loc>https://example.com/</loc></url>\n  <url><loc>https://example.com/about/</loc><lastmod>2026-08-01</lastmod></url>',
+    );
+  });
+
+  test('the day is the page’s `updated`, or else its `date`, as its data block holds them', () => {
+    expect(changedOn('{"datePublished":"2026-07-10","dateModified":"2026-08-01"}')).toBe('2026-08-01');
+    expect(changedOn('{"datePublished":"2026-07-10"}')).toBe('2026-07-10');
+    expect(changedOn('<p>No data.</p>')).toBeUndefined();
   });
 });

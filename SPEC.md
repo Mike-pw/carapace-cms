@@ -595,7 +595,7 @@ Decided here:
 
 - **`person` and `plan` are blocks of their own, and go only inside `people` and `plans`.** A person and a plan each have named parts (a name, a price, a button), and a list item can't hold those without a rule about what comes first. The check fails one outside its block, and fails anything else inside.
 - **`timeline` is one Markdown list.** A moment has only a date and words, so bold first is enough, as it is in `steps`. A page with no styles still reads in order.
-- **A price is words.** `price="$60"`, `price="Free"`, `price="From £40"`. Carapace does no sums with it and writes no currency. The author writes it as it should read.
+- **A price is words.** `price="$60"`, `price="Free"`, `price="From £40"`. Carapace does no sums with it. The author writes it as it should read. The data for search engines holds a price only when a number and its money can be read with no guess (see “Search data from the blocks”).
 - **A plan with a link needs the words for its button**, `action`. There is no default such as "Choose", since the right words differ on every site. With no `href` there is no button.
 - **One plan may be `featured`.** The check doesn't count them: two is a choice an author can make.
 - **A logo is not cut to a shape**, where a gallery's picture is. It is written for one, two and three dots to the pixel at 160 px wide.
@@ -690,7 +690,7 @@ As built (step C4, 2026-12-27): the two levels are files. `agents/blocks.md` is 
 
 **How a block ends up as JSON-LD.** The component never writes it. A component only draws HTML. Three things make it work:
 
-1. **Most blocks say nothing.** A section, a grid, a card or a callout is layout, and structured data is about what a page is. Of today’s 12, only `media` with a video carries a meaning worth writing. Questions and answers in `details` would be an `FAQPage`, which Google no longer shows, so that one waits until a site needs it.
+1. **Most blocks say nothing.** A section, a grid, a card or a callout is layout, and structured data is about what a page is. Of today’s 12, only `media` with a video carries a meaning worth writing. Questions and answers in `details` are an `FAQPage`, and each `plan` is an offer (built in step C11, see “Search data from the blocks”).
 2. **A block’s registry entry can say what it means.** One more field on the entry names the schema.org type and which attribute fills which property (for `media`, the name from `title` and the address from `src`). It is data, like the rest of the entry, and a site’s own block can carry it too.
 3. **The build already reads every page into a tree** for `check`. The same pass collects the blocks whose entry has that field and writes one JSON-LD block into the page’s head. The HTML and the JSON-LD come from one tag in one file, so they can’t differ.
 
@@ -702,6 +702,23 @@ A menu item, an event, a product or a review isn’t a block. It is an entry of 
 - **It isn’t a skill.** A guide can’t keep two copies in step, and a build that writes one copy doesn’t have to. The `build-site` guide asks for the business details once, and that is the agent’s whole part.
 
 What others do: Wix writes `LocalBusiness` from the business details by itself. Squarespace, Framer and Webflow leave it as code pasted into a page, which is where it goes out of date.
+
+**Search data from the blocks (step C11, built 2026-12-27).** The rule, from Mike: search is not only Google, so nothing here is judged by what one engine shows. It is tried and true practice, schema.org’s own types, and only words a visitor can read on the page. Nobody types any of it. `blockFacts` in `src/structured.ts` reads the page’s body, and the layout adds what it finds to the page’s one data block.
+
+| What the page has | What the build writes | The rule |
+|---|---|---|
+| Two or more `details` whose `summary` ends with a question mark | The page’s type is `WebPage` and `FAQPage`, and `mainEntity` holds a `Question` for each, with its `name` and an `acceptedAnswer` (`Answer`, `text`) | One question is not a list. A `details` with any other summary is left out. The answer is the block’s words as plain text |
+| `plan` blocks | `makesOffer` on the business (`#business`), one `Offer` each: `name`, `description` (what it includes), `url` (its button) | No `Product`. The business node is the full one on the home page. On any other page it holds its `@id`, its kind and its name, so the two join. A site with no business details is an `Organization` |
+| A price that can be read | `price` and `priceCurrency` on the offer. With `per`, a `UnitPriceSpecification` that also holds `unitText` | See below. A price that can’t be read leaves the offer with no price |
+| `date`, `updated` | `datePublished` and `dateModified` on the page, as days | |
+| `shape: article` and a `date` | An `Article` about the page: `headline`, `description`, the two dates, `mainEntityOfPage` | No author and no publisher, because the page names neither |
+| `updated`, or else `date` | `<lastmod>` for the page in `sitemap.xml` | A page with neither has no `lastmod`. The day of the build is not the day a page changed |
+
+**Reading a price with no guess.** The price must be one number and one mark of its money, and nothing else. A three-letter code names the money (`CAD 60`). So does a sign that means one kind: `€`, `£`, `₹`, `₩`, `₪`, `₺`, `₴`, `₫`, `₱`. Any other sign (`$`, `CA$`, `¥`) or a bare number needs `"currency"` in `content/site.json`, a three-letter code the owner gives. `From $60`, `$60 to $80`, `Free` and a mark in letters such as `kr` are not read. `1,200`, `1.200` and `1 200` are twelve hundred, and `60,50` is sixty and a half.
+
+**The breadcrumb** is unchanged, and a test now names the fields: at least two `ListItem`s, each with `position`, `name` and `item`.
+
+**Not found:** what Bing documents for these types. Its help pages could not be read on 2026-12-27. To try again before 1.0.
 
 This is the `aeo` plugin’s JSON-LD, moved to the front of what follows the plan’s last step. The fields land in `site.json` earlier, with the data files, so nothing is typed twice.
 
