@@ -37,6 +37,7 @@ describe('logging', () => {
       await send(w, new Request(yesUrl));
       await send(w, new Request(`${ORIGIN}/yes?t=made-up`));
       await send(w, new Request(`${ORIGIN}/callback?code=made-up&state=${state}`));
+      await send(w, new Request(`${ORIGIN}/callback?error=access_denied&state=${state}`));
       await send(w, new Request(`${ORIGIN}/callback?code=sign-in-code&installation_id=3003&setup_action=install`));
       const review = (await send(w, new Request(`${ORIGIN}/callback?code=sign-in-code&state=${state}`))).res.headers.get('Location')!;
       await send(w, new Request(`${ORIGIN}/review?g=made-up`));
@@ -57,7 +58,7 @@ describe('logging', () => {
       for (const word of [...SENSITIVE, sha, state, grant]) expect(line).not.toContain(word);
     }
     expect(lines.map((line) => JSON.parse(line).outcome)).toEqual(
-      expect.arrayContaining(['bad-signature', 'not-json', 'ignored', 'passed', 'held', 'shown', 'bad-link', 'no-sign-in', 'installed', 'may', 'yes', 'github-failed']),
+      expect.arrayContaining(['bad-signature', 'not-json', 'ignored', 'passed', 'held', 'shown', 'bad-link', 'sign-in-again', 'no-sign-in', 'installed', 'may', 'yes', 'github-failed']),
     );
   });
 });

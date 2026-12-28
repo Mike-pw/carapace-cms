@@ -113,7 +113,8 @@ ${agents}`,
 export async function handleCallback(url: URL, env: Env, deps: Deps): Promise<Response> {
   const startedAt = deps.now();
   const state = url.searchParams.get('state');
-  const held = state ? readHeld(await unseal(env, deps, state)) : null;
+  const opened = state ? await unseal(env, deps, state) : null;
+  const held = readHeld(opened);
   if (!held && (!state || url.searchParams.has('setup_action'))) {
     const installation = Number(url.searchParams.get('installation_id'));
     log('install.callback', Number.isInteger(installation) && installation > 0 ? installation : null, 'installed', deps.now() - startedAt);
@@ -134,8 +135,23 @@ export async function handleCallback(url: URL, env: Env, deps: Deps): Promise<Re
   const code = url.searchParams.get('code');
   const login = code ? await loginFromCode(env, deps, code) : null;
   if (!login) {
+    // GitHub's code works once. A reload, a restored tab, or a tool in the browser that asks for the
+    // address a second time uses it up, and the person sees a dead end though nothing is wrong. So
+    // the sign-in is started again, once: `again` is sealed in the state, and the second miss stops.
+    // Someone who pressed Cancel on GitHub comes back with `error`, and is not sent round again.
+    if (opened?.again !== true && !url.searchParams.has('error')) {
+      log('yes.callback', held.a, 'sign-in-again', deps.now() - startedAt);
+      return go(signInUrl(env, url.origin, await seal(env, { ...held, again: true })));
+    }
     log('yes.callback', held.a, 'no-sign-in', deps.now() - startedAt);
-    return page('The sign-in didn’t finish', again, 400);
+    // The link starts a sign-in for the same held change. It approves nothing, as the check's link doesn't.
+    return page(
+      'The sign-in didn’t finish',
+      `<p>Nothing was approved. You can start the sign-in again from here.</p>
+<p><a class="button" href="/yes?t=${escapeHtml(await seal(env, held))}">Sign in again</a></p>
+${agents}`,
+      400,
+    );
   }
 
   const plan = planFor(held.a);
