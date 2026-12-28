@@ -2,6 +2,7 @@
 import { forms } from 'virtual:carapace/settings';
 import site from 'virtual:carapace/site';
 import { siteWords } from '../dist/words.js';
+import FormSend from './FormSend.astro';
 
 const { words } = siteWords(site);
 
@@ -16,8 +17,23 @@ if (!form) {
   );
 }
 const inputs = { text: 'text', email: 'email', phone: 'tel', number: 'number', date: 'date' };
+// A form with a fallback is sent by a script, which reads all it needs from the form itself. With scripts off it posts the plain way.
+const fallback = form.fallback;
+const sending = fallback
+  ? {
+      'data-fallback': fallback.action,
+      'data-fallback-fields': JSON.stringify(fallback.fields),
+      'data-own': JSON.stringify(form.fields.filter((field) => field.type === 'hidden').map((field) => field.name)),
+      'data-thanks-field': form.thanks?.name,
+      'data-thanks': form.thanksPage,
+      'data-trap': form.trap,
+      'data-note': words.formNote,
+      'data-sent': words.formSent,
+      'data-failed': words.formFailed,
+    }
+  : {};
 ---
-<form class="form" method="post" action={form.action}>
+<form class="form" method="post" action={form.action} {...sending}>
   <slot />
   {form.fields.map((field) =>
     field.type === 'hidden' ? (
@@ -35,4 +51,6 @@ const inputs = { text: 'text', email: 'email', phone: 'tel', number: 'number', d
   {form.thanks && <input type="hidden" name={form.thanks.name} value={form.thanks.value} />}
   {form.trap && <div class="form-trap" aria-hidden="true"><label>{words.leaveEmpty} <input type="text" name={form.trap} tabindex="-1" autocomplete="off" /></label></div>}
   <button type="submit">{submit ?? form.submit ?? words.send}</button>
+  {fallback && <p class="form-status" role="status"></p>}
 </form>
+{fallback && <FormSend />}

@@ -8,7 +8,7 @@ import { check, checkBuilt, pageFiles, report, withoutRepeats, type Problem } fr
 import { writeRedirects } from './addresses.js';
 import { blockPageAddress, blockPageFile, blockPictureAddress, blockPageSource } from './block-page.js';
 import { frameSrc } from './embeds.js';
-import { drawnForms, formAction } from './forms.js';
+import { connectSrc, drawnForms, formAction } from './forms.js';
 import { drawnLists, siteActionAt, siteBusinessAt, siteLangAt, siteName, siteUrl, siteWordsAt, writeCopies, writeFound } from './found.js';
 import { writeHeaders } from './headers.js';
 import { siteStylesFile } from './folders.js';
@@ -60,7 +60,9 @@ const ownStyles = fileURLToPath(new URL('../styles/carapace.css', import.meta.ur
 export const siteStyles = siteStylesFile;
 
 /** The directives Carapace writes itself. A site that sets one too would end up with two. */
-const ownDirectives = ['frame-src', 'object-src', 'base-uri', 'form-action'];
+const ownDirectives = ['frame-src', 'object-src', 'base-uri', 'form-action', 'connect-src'];
+/** Where Cloudflare's beacon sends its count, when the site turned analytics on. */
+const beaconHost = 'https://cloudflareinsights.com';
 
 /**
  * The Carapace integration. It routes every page in `content/` (the site has
@@ -199,7 +201,7 @@ export default function carapace(options: CarapaceOptions = {}): AstroIntegratio
               // Google's "strict CSP": hashes, strict-dynamic, and the first two directives.
               algorithm: typeof csp === 'object' ? csp.algorithm : 'SHA-256',
               scriptDirective: { strictDynamic: true },
-              directives: ["object-src 'none'", "base-uri 'none'", frameSrc(settings.embeds), formAction(settings.forms, site)],
+              directives: ["object-src 'none'", "base-uri 'none'", frameSrc(settings.embeds), formAction(settings.forms, site), connectSrc(settings.forms, settings.analytics.cloudflare ? [beaconHost] : [])],
             },
           },
           vite: {

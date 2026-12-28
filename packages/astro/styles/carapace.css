@@ -1322,6 +1322,21 @@ a.card-accent h3::after {
   padding: 0;
 }
 
+/* What a form that a script sends says once it has been sent, or hasn't. Empty until then. */
+.form-status {
+  margin: 0;
+  font-weight: 600;
+}
+
+.form-status:empty {
+  display: none;
+}
+
+.form button:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+
 /* The trap field: off the page for a person, there for a robot that fills in every field. */
 .form-trap {
   position: absolute;

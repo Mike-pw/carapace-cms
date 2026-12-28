@@ -84,11 +84,20 @@ export interface FormSetting {
   thanksField?: string;
   /** The name of the trap field the form service reads: one a person never sees and a spam robot fills in. */
   trap?: string;
+  /** A second place for the message when `endpoint` refuses it or can't be reached: a second service, or a second account at the same one. */
+  fallback?: FallbackSetting;
+}
+
+/** A form's fallback as the site writes it. Its fields are hidden ones only: the fixed values the second place asks for. */
+export interface FallbackSetting {
+  endpoint?: unknown;
+  fields?: unknown;
 }
 
 export type Forms = Readonly<Record<string, FormSetting>>;
 
-const formKeys = ['endpoint', 'fields', 'submit', 'thanks', 'thanksField', 'trap'] as const;
+const formKeys = ['endpoint', 'fields', 'submit', 'thanks', 'thanksField', 'trap', 'fallback'] as const;
+const fallbackKeys = ['endpoint', 'fields'] as const;
 const fieldKeys = ['name', 'label', 'type', 'required', 'options', 'value', 'autocomplete'] as const;
 
 /** A field name is the receiver's to choose (`EMAIL`, `00N5e00000abcde`, `entry.1234`), so only what would break the HTML is refused. */
@@ -167,12 +176,15 @@ export function drawnForms(forms: Forms, site: string | undefined, base = '/'): 
         })
       : [];
     const address = isText(form.thanks) && isText(form.thanksField) ? thanksAddress(site, base, form.thanks) : undefined;
+    const fallback = isObject(form.fallback) && isText(form.fallback.endpoint) && isSafeUrl(form.fallback.endpoint) ? form.fallback : undefined;
     drawn[name] = {
       action: form.endpoint,
       fields,
       ...(isText(form.submit) ? { submit: form.submit } : {}),
       ...(isText(form.trap) ? { trap: form.trap } : {}),
       ...(address && isText(form.thanksField) ? { thanks: { name: form.thanksField, value: address } } : {}),
+      ...(isText(form.thanks) && form.thanks.startsWith('/') && !form.thanks.startsWith('//') ? { thanksPage: base.replace(/\/$/, '') + form.thanks } : {}),
+      ...(fallback ? { fallback: { action: String(fallback.endpoint), fields: [...fixedValues(fallback as FormSetting)].map(([field, value]) => ({ name: field, value })) } } : {}),
     };
   }
   return drawn;
@@ -207,6 +219,22 @@ export function formAction(forms: Forms, site?: string): `form-action ${string}`
   const own = hosts.size > 0 ? origin(site) : undefined;
   if (own) hosts.add(own);
   return `form-action ${["'self'", ...[...hosts].sort()].join(' ')}`;
+}
+
+/**
+ * The policy's `connect-src`: where a script on a page may send or fetch.
+ * The site itself, both addresses of each form that has a fallback, since a
+ * script sends that form, and whatever else Carapace's own scripts call
+ * (`also`). A script can reach no other host.
+ */
+export function connectSrc(forms: Forms, also: readonly string[] = []): `connect-src ${string}` {
+  const hosts = new Set<string>(also);
+  for (const form of Object.values(forms)) {
+    const second = isObject(form) && isObject(form.fallback) ? origin(form.fallback.endpoint) : undefined;
+    const first = second ? origin(form.endpoint) : undefined;
+    if (first && second) hosts.add(first).add(second);
+  }
+  return `connect-src ${["'self'", ...[...hosts].sort()].join(' ')}`;
 }
 
 /**
@@ -346,6 +374,41 @@ export function formProblems(root: string, forms: Forms): Problem[] {
         `${said} tells its form service where to send the visitor, and the site's address isn't set, so there is no whole address to give.`,
         `Add "url": "https://..." to ${siteFile}, with the address the site is live at.`,
       );
+    }
+
+    // A second place for the message. It is written like the first: an address, and the fixed values it asks for.
+    if (setting.fallback !== undefined) {
+      const fallback = setting.fallback as unknown;
+      const sample = `"fallback": { "endpoint": "https://...", "fields": [{ "name": "access_key", "type": "hidden", "value": "..." }] }`;
+      if (!isObject(fallback)) {
+        error([form, 'fallback'], `${said} has a "fallback" that doesn't hold its settings.`, `Write it like ${sample}, or take it out.`);
+      } else {
+        const oddKey = Object.keys(fallback).find((name) => !(fallbackKeys as readonly string[]).includes(name));
+        if (oddKey !== undefined) error([form, 'fallback', oddKey], `${said} has a fallback with "${oddKey}", which a fallback doesn't take.`, `A fallback takes ${listed(fallbackKeys)}. It sends the same fields as the form.`);
+        if (!isText(fallback.endpoint)) {
+          error([form, 'fallback'], `${said} has a fallback with nowhere to go.`, `Add "endpoint": "https://...", the address of the second form service or the second account, or take the fallback out.`);
+        } else if (!isSafeUrl(fallback.endpoint) || origin(fallback.endpoint) === undefined) {
+          error([form, 'fallback', 'endpoint'], `${said} has a fallback that posts to '${fallback.endpoint}', which isn't an address a form can post to.`, 'Use the https address the form service gives.');
+        }
+        const fields: unknown[] = fallback.fields === undefined ? [] : Array.isArray(fallback.fields) ? fallback.fields : [undefined];
+        fields.forEach((field, index) => {
+          if (!isObject(field) || !isText(field.name) || !fieldName.test(field.name) || field.type !== 'hidden' || typeof field.value !== 'string' || Object.keys(field).some((key) => !['name', 'type', 'value'].includes(key))) {
+            error(
+              [form, 'fallback', 'fields', ...(Array.isArray(fallback.fields) ? [index] : [])],
+              `${said} has a fallback with a field that isn't a hidden field with a name and a value.`,
+              `A fallback sends what the visitor typed, and adds only fixed values of its own. Write each like { "name": "access_key", "type": "hidden", "value": "..." }.`,
+            );
+          }
+        });
+        // The same place twice is no fallback: when the first is down, so is the second.
+        const same = (a: Map<string, string>, b: Map<string, string>): boolean => a.size === b.size && [...a].every(([key, value]) => b.get(key) === value);
+        if (isText(fallback.endpoint) && fallback.endpoint === setting.endpoint && same(fixedValues(setting), fixedValues(fallback as FormSetting))) {
+          error([form, 'fallback'], `${said} has a fallback that is the same place as the form itself.`, 'Name a second form service, or the same service with the fixed values of a second account, or take the fallback out.');
+        }
+        if (isText(setting.endpoint) && origin(setting.endpoint) === undefined) {
+          error([form, 'endpoint'], `${said} has a fallback, and posts to '${setting.endpoint}', which a script can't send to.`, 'A form with a fallback needs the whole https address of its form service. Use it, or take the fallback out.');
+        }
+      }
     }
 
     // One way to write a form: its fields are in its definition. Before 0.2 the block's `type` gave them.
@@ -498,7 +561,8 @@ export function formChanges(before: Record<string, FormSetting>, after: Record<s
   for (const [name, form] of Object.entries(after)) {
     const was = Object.hasOwn(before, name) ? before[name] : undefined;
     if (!was) {
-      lines.push(`- **The form ${quoted(name)} is new.** What a visitor types into it goes to ${goes(form)}.`);
+      const spare = isObject(form.fallback) && isText(form.fallback.endpoint) ? ` When that refuses a message, it goes to ${quoted(form.fallback.endpoint)}.` : '';
+      lines.push(`- **The form ${quoted(name)} is new.** What a visitor types into it goes to ${goes(form)}.${spare}`);
       continue;
     }
     if (was.endpoint !== form.endpoint) {
@@ -511,6 +575,22 @@ export function formChanges(before: Record<string, FormSetting>, after: Record<s
       lines.push(
         `- **The form ${quoted(name)} sends ${moved.length === 1 ? 'a different fixed value' : 'different fixed values'} for ${moved.map(quoted).join(', ')}.** At some form services a value like this decides whose inbox the answers reach, so check it is the owner’s.`,
       );
+    }
+    // The fallback gets the same words, so a change to it is said the same way.
+    const second = (each: FormSetting): string | undefined => (isObject(each.fallback) && isText(each.fallback.endpoint) ? each.fallback.endpoint : undefined);
+    const [wasSecond, nowSecond] = [second(was), second(form)];
+    if (wasSecond !== nowSecond) {
+      lines.push(
+        nowSecond === undefined
+          ? `- The form ${quoted(name)} no longer has a fallback. Before, a message its form service refused went to ${quoted(wasSecond ?? '')}.`
+          : `- **The form ${quoted(name)} now sends a message its form service refuses to ${quoted(nowSecond)}.** ${wasSecond === undefined ? 'Before, it had no fallback.' : `Before, that was ${quoted(wasSecond)}.`}`,
+      );
+    } else if (nowSecond !== undefined) {
+      const [oldSecond, newSecond] = [fixedValues(was.fallback as FormSetting), fixedValues(form.fallback as FormSetting)];
+      const changed = [...new Set([...oldSecond.keys(), ...newSecond.keys()])].filter((field) => oldSecond.get(field) !== newSecond.get(field));
+      if (changed.length > 0) {
+        lines.push(`- **The fallback of the form ${quoted(name)} sends ${changed.length === 1 ? 'a different fixed value' : 'different fixed values'} for ${changed.map(quoted).join(', ')}.** At some form services a value like this decides whose inbox the answers reach, so check it.`);
+      }
     }
     if (was.thanks !== form.thanks && (isText(was.thanks) || isText(form.thanks))) {
       lines.push(`- The form ${quoted(name)} now sends the visitor on to ${isText(form.thanks) ? quoted(form.thanks) : 'no page of the site'} after sending.`);

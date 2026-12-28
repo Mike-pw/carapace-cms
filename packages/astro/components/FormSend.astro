@@ -1,0 +1,9 @@
+---
+// The script that sends a form with a fallback (src/form-send.ts). A form with none never draws this,
+// so its page sends no script. Astro bundles the script and writes its hash into the page's policy.
+---
+<script>
+  import { watchForms } from '../dist/form-send.js';
+
+  watchForms(document);
+</script>
