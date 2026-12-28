@@ -47,7 +47,7 @@ describe('every example works', () => {
   });
 
   test('an example may name a form: which forms a site has is the site’s to say', () => {
-    const nested = withExample('{% pullquote by="Dana" %}\n{% form name="feedback" type="contact" /%}\n{% /pullquote %}');
+    const nested = withExample('{% pullquote by="Dana" %}\n{% form name="feedback" /%}\n{% /pullquote %}');
     expect(exampleProblems(settingsFrom({ plugins: [nested] }))).toEqual([]);
   });
 });

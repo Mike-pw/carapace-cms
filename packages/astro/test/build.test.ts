@@ -153,8 +153,8 @@ describe('the basic fixture', () => {
         '<tr><td>Saturday</td><td>10 to 2</td></tr></tbody></table>',
     ],
     [
-      'form, contact',
-      '<form class="form form-contact" method="post" action="https://forms.example.com/contact">' +
+      'form, with three fields',
+      '<form class="form" method="post" action="https://forms.example.com/contact">' +
         '<p>We reply within two working days.</p>' +
         '<label>Name <input type="text" name="name" autocomplete="name" required></label>' +
         email +
@@ -162,8 +162,8 @@ describe('the basic fixture', () => {
         '<button type="submit">Send message</button></form>',
     ],
     [
-      'form, signup',
-      '<form class="form form-signup" method="post" action="https://forms.example.com/newsletter">' +
+      'form, with one field',
+      '<form class="form" method="post" action="https://forms.example.com/newsletter">' +
         `${email}<button type="submit">Send</button></form>`,
     ],
   ])('%s renders as plain HTML', (_, expected) => {

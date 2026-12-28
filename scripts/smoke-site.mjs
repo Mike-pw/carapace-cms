@@ -51,7 +51,7 @@ export default defineConfig({
   integrations: [
     markdoc(),
     carapace({
-      forms: { newsletter: { endpoint: 'https://forms.example.com/signup' } },
+      forms: { newsletter: { endpoint: 'https://forms.example.com/signup', fields: [{ name: 'email', label: 'Email', type: 'email', required: true }] } },
       // Not on the default embed list, so \`carapace check\` passes the page only if it reads this file.
       embeds: ['www.loom.com'],
       plugins: [badges],
@@ -93,7 +93,7 @@ Built from the packed package.
 
 An icon {% icon name="check" /%} reads the icon set from the package.
 
-{% form name="newsletter" type="signup" /%}
+{% form name="newsletter" /%}
 
 {% badge label="From a plugin" /%}
 
@@ -156,7 +156,7 @@ const html = readFileSync(page, 'utf8');
 const blocks = [
   '<aside class="callout callout-warning"><p>Built from the packed package.</p></aside>',
   '<svg class="icon icon-check"',
-  '<form class="form form-signup" method="post" action="https://forms.example.com/signup">',
+  '<form class="form" method="post" action="https://forms.example.com/signup">',
   '<title>Pack smoke</title>',
   // The default layout, with the name and the menu from content/site.json.
   '<a class="brand" href="/" aria-label="Smoke site, home">Smoke site</a>',

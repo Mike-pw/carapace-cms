@@ -10,7 +10,7 @@ import { siteFile } from './site.js';
 import { fieldTypes, type DrawnField, type DrawnForm, type FieldType } from './form-fields.js';
 import { isSafeUrl } from './url.js';
 
-export { fieldTypes, presetFields, type DrawnField, type DrawnForm, type FieldType } from './form-fields.js';
+export { fieldTypes, type DrawnField, type DrawnForm, type FieldType } from './form-fields.js';
 
 /** The settings file, named here too: `settings-file.ts` reads this file's types. */
 const settingsFile = 'carapace.settings.json';
@@ -74,7 +74,7 @@ export interface FieldSetting {
 export interface FormSetting {
   /** Where it posts. The address a form service gives the owner. */
   endpoint?: string;
-  /** The fields, in order. Left out, the form has the fields of the block's `type`: the form a site made before 0.2. */
+  /** The fields, in order. */
   fields?: readonly FieldSetting[];
   /** The words on the button. */
   submit?: string;
@@ -165,11 +165,11 @@ export function drawnForms(forms: Forms, site: string | undefined, base = '/'): 
             },
           ];
         })
-      : undefined;
+      : [];
     const address = isText(form.thanks) && isText(form.thanksField) ? thanksAddress(site, base, form.thanks) : undefined;
     drawn[name] = {
       action: form.endpoint,
-      ...(fields ? { fields } : {}),
+      fields,
       ...(isText(form.submit) ? { submit: form.submit } : {}),
       ...(isText(form.trap) ? { trap: form.trap } : {}),
       ...(address && isText(form.thanksField) ? { thanks: { name: form.thanksField, value: address } } : {}),
@@ -348,7 +348,15 @@ export function formProblems(root: string, forms: Forms): Problem[] {
       );
     }
 
-    if (setting.fields === undefined) continue;
+    // One way to write a form: its fields are in its definition. Before 0.2 the block's `type` gave them.
+    if (setting.fields === undefined) {
+      error(
+        [form],
+        `${said} has no fields.`,
+        `Add the fields a visitor fills in. A contact form has: "fields": [{ "name": "name", "label": "Name", "type": "text", "required": true }, ${example}, { "name": "message", "label": "Message", "type": "long-text", "required": true }].`,
+      );
+      continue;
+    }
     if (!Array.isArray(setting.fields) || setting.fields.length === 0) {
       error([form, 'fields'], `${said} needs its fields as a list with at least one field.`, `Write it like "fields": [${example}].`);
       continue;

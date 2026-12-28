@@ -127,7 +127,8 @@ describe('as Markdown', () => {
     expect(entry('icon').markdown({ name: 'check' }, [])).toBe('');
     expect(entry('figure').markdown({ caption: 'In 2026.' }, ['Quote.'])).toBe('Quote.\n\n*In 2026.*');
     expect(entry('details').markdown({ summary: 'Why?' }, ['Because.'])).toBe('**Why?**\n\nBecause.');
-    expect(entry('form').markdown({ type: 'signup' }, ['Join us.'])).toBe(
+    const forms = { news: { action: 'https://f.example', fields: [{ name: 'email', label: 'Email', type: 'email' as const, required: true, options: [], value: '' }] } };
+    expect(entry('form').markdown({ name: 'news' }, ['Join us.'], { forms })).toBe(
       'Join us.\n\n*A form on this page asks for:*\n\n- Email (required)\n\n*Its button says “Send”.*',
     );
   });

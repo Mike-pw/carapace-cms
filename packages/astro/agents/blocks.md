@@ -138,7 +138,6 @@ Self-closing. It takes no content.
 A form a visitor fills in and sends. Its fields and where it goes are in the site’s settings, under its name. Visitors should send a message or join a list from the page itself.
 
 - `name` (string, required). Which form in carapace.settings.json, such as contact. Its fields, its button and the address it posts to are set there, never in the page.
-- `type` (string, optional). Only for a form whose settings list no fields: contact asks for name, email and message, signup for email only. Leave it out when the settings list the fields. One of `"contact"`, `"signup"`.
 - `submit` (string, optional). The words on the button, when this page wants other words than the settings give.
 
 Holds Markdown and other blocks.

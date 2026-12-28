@@ -13,7 +13,7 @@ const anyForm: Settings['forms'] = new Proxy(
   {},
   {
     getOwnPropertyDescriptor: () => ({
-      value: { endpoint: 'https://forms.example.com/' },
+      value: { endpoint: 'https://forms.example.com/', fields: [{ name: 'email', label: 'Email', type: 'email' }] },
       configurable: true,
       enumerable: true,
       writable: false,

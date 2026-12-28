@@ -491,7 +491,7 @@ describe('a form', () => {
   const settings = settingsFrom({
     forms: { contact: { endpoint: 'https://forms.example.com/contact' }, newsletter: { endpoint: '/api/newsletter' } },
   });
-  const form = (name: string): string => page(`{% form name="${name}" type="contact" /%}\n`);
+  const form = (name: string): string => page(`{% form name="${name}" /%}\n`);
   const add = (name: string): string =>
     `the site owner sets it in carapace.settings.json: "forms": { "${name}": { "endpoint": "https://..." } }.`;
 
@@ -592,7 +592,7 @@ describe('a file next to the page', () => {
   });
 
   test('a form and a file that are both wrong are both reported, in one run', () => {
-    const source = page('{% form name="signup" type="signup" /%}\n\n{% media src="./photo.jpg" alt="A bicycle" /%}\n');
+    const source = page('{% form name="signup" /%}\n\n{% media src="./photo.jpg" alt="A bicycle" /%}\n');
     expect(using(source, beside())).toEqual([
       `${bodyStarts}: The site has no form named 'signup'.`,
       `${bodyStarts + 2}: 'media' names './photo.jpg', and there is no file at content/photo.jpg.`,

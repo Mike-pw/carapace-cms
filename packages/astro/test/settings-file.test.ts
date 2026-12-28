@@ -85,11 +85,11 @@ describe('a site whose config is two lines', () => {
     writeFileSync(path.join(root, 'src/layouts/Own.astro'), '<html lang="en"><head><meta charset="utf-8" /><title>Own</title></head><body data-own><main><slot /></main></body></html>\n');
     writeFileSync(
       path.join(root, 'content/index.mdoc'),
-      '---\ntitle: Home\ndescription: A page with a form and an embed.\n---\n\n# Home\n\n{% form name="contact" type="contact" /%}\n\n{% media type="embed" src="https://www.loom.com/embed/abc" alt="A film" /%}\n',
+      '---\ntitle: Home\ndescription: A page with a form and an embed.\n---\n\n# Home\n\n{% form name="contact" /%}\n\n{% media type="embed" src="https://www.loom.com/embed/abc" alt="A film" /%}\n',
     );
     writeFileSync(
       path.join(root, settingsFile),
-      JSON.stringify({ layout: './src/layouts/Own.astro', forms: { contact: { endpoint: 'https://forms.example/abc' } }, embeds: ['www.loom.com'], analytics: { cloudflare: '0123456789abcdef0123456789abcdef' } }),
+      JSON.stringify({ layout: './src/layouts/Own.astro', forms: { contact: { endpoint: 'https://forms.example/abc', fields: [{ name: 'email', label: 'Email', type: 'email' }] } }, embeds: ['www.loom.com'], analytics: { cloudflare: '0123456789abcdef0123456789abcdef' } }),
     );
   });
   afterAll(() => rmSync(path.dirname(root), { recursive: true, force: true }));

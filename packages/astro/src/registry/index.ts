@@ -262,13 +262,6 @@ We are closed on public holidays.
           'Which form in carapace.settings.json, such as contact. Its fields, its button and the address it posts to are set there, never in the page.',
         required: true,
       },
-      type: {
-        type: 'string',
-        description:
-          'Only for a form whose settings list no fields: contact asks for name, email and message, signup for email only. Leave it out when the settings list the fields.',
-        required: false,
-        values: ['contact', 'signup'],
-      },
       submit: {
         type: 'string',
         description: 'The words on the button, when this page wants other words than the settings give.',
@@ -281,15 +274,12 @@ We reply within two working days.
 {% /form %}
 `,
     // The copy says what the form asks for, in the visitor's words. Where it posts is no part of the page.
-    markdown: ({ name, type, submit }, children, { forms } = { forms: {} }) => {
+    markdown: ({ name, submit }, children, { forms } = { forms: {} }) => {
       const form = typeof name === 'string' && Object.hasOwn(forms, name) ? forms[name] : undefined;
-      // A form with no fields of its own has the ones its type gives (`presetFields`). This file imports nothing that runs, so they are named here.
-      const asked = form?.fields
-        ? form.fields
-            .filter((field) => field.type !== 'hidden')
-            .map(({ label, required, options }) => `- ${label}${options.length > 0 ? `, one of ${options.map((option) => option.label).join(', ')}` : ''}${required ? ' (required)' : ''}`)
-        : (type === 'signup' ? ['Email'] : ['Name', 'Email', 'Message']).map((label) => `- ${label} (required)`);
-      return blocks([...children, `*A form on this page asks for:*`, asked.join('\n'), `*Its button says “${text(submit) || form?.submit || 'Send'}”.*`]);
+      const asked = (form?.fields ?? [])
+        .filter((field) => field.type !== 'hidden')
+        .map(({ label, required, options }) => `- ${label}${options.length > 0 ? `, one of ${options.map((option) => option.label).join(', ')}` : ''}${required ? ' (required)' : ''}`);
+      return blocks([...children, asked.length > 0 ? '*A form on this page asks for:*' : '*This page has a form.*', asked.join('\n'), `*Its button says “${text(submit) || form?.submit || 'Send'}”.*`]);
     },
     behaviour: null,
   },
