@@ -168,7 +168,9 @@ describe('the levels, on recorded pull requests', () => {
     const w = world({ files: { 2: files.map((filename) => ({ filename })) } });
     await send(w, webhook('pull_request', code));
     expect(w.checks[0]).toMatchObject({ conclusion: 'action_required' });
-    for (const word of ['q3', 'secret', 'launch', 'prices']) expect(JSON.stringify(w.checks[0])).not.toContain(word);
+    // The link's token is left out: it is sealed, random letters and digits, and about one run in twenty it holds "q3" by chance.
+    const said = JSON.stringify({ ...w.checks[0], details_url: '' });
+    for (const word of ['q3', 'secret', 'launch', 'prices']) expect(said).not.toContain(word);
   });
 
   it.each([
