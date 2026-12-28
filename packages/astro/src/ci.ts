@@ -161,7 +161,11 @@ export async function ci({ change, main = fileURLToPath(new URL('../../../../', 
       // never in the site's install. If it can't be installed the check says so and carries on.
       const axe = wantsAxe(changedFiles(listed.output)) ? path.join(work, 'axe') : undefined;
       if (axe) {
-        prepareAxe(axe);
+        try {
+          prepareAxe(axe);
+        } catch {
+          // Nothing to install from. `check` finds the folder empty and says the second opinion couldn't be installed.
+        }
         await start({ command: 'npm', args: ['ci', '--no-audit', '--no-fund', '--ignore-scripts'], cwd: axe, env: quiet });
       }
       ({ code } = await start({

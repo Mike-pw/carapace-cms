@@ -56,6 +56,8 @@ export interface AxeResult {
   /** How many pages were looked at, and how many the site has. */
   looked: number;
   pages: number;
+  /** How many pages axe-core couldn't get through. They are not among the ones looked at. */
+  unread: number;
   findings: AxeFinding[];
 }
 
@@ -105,8 +107,18 @@ interface Dom {
   window: { eval(source: string): void; document: unknown; close(): void; axe: Axe };
 }
 
-/** `index.html` is `/`, and `about/index.html` is `/about/`. */
-const addressOf = (file: string): string => `/${file.split(path.sep).join('/').replace(/(^|\/)index\.html$/, '$1')}`;
+/**
+ * `index.html` is `/`, and `about/index.html` is `/about/`. A file's name is the change's to
+ * pick, and it ends up in a comment on the pull request: so one line, with no control
+ * characters, and no longer than an address ever is.
+ */
+const addressOf = (file: string): string => `/${file.replace(/(^|\/)index\.html$/, '$1')}`.replace(/[\s\p{C}]+/gu, ' ').slice(0, 120);
+
+/** The home page, then the shortest addresses: the top of each part of the site. `builtPages` gives forward slashes on every system. */
+const depth = (file: string): number => (file === 'index.html' ? 0 : file.split('/').length);
+
+/** How long the pages are looked at, in milliseconds. Past it no new page is started, and the result says how many were looked at. */
+export const axeTime = 60_000;
 
 /**
  * Runs axe-core on the built pages in `dist`, with the axe-core and jsdom
@@ -115,21 +127,27 @@ const addressOf = (file: string): string => `/${file.split(path.sep).join('/').r
  * sure of is a finding. jsdom draws nothing, so colour contrast is left to
  * the theme check.
  */
-export async function axePages(dist: string, installed: string, limit = axePageLimit): Promise<AxeResult> {
+export async function axePages(dist: string, installed: string, limit = axePageLimit, time = axeTime): Promise<AxeResult> {
   const require = createRequire(path.join(installed, 'package.json'));
   const source = readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8');
   const { JSDOM, VirtualConsole } = require('jsdom') as { JSDOM: new (html: string, options: object) => Dom; VirtualConsole: new () => unknown };
-  // The home page first, then the shortest addresses: the top of each part of the site.
   const all = builtPages(dist).filter((file) => file !== '404.html');
-  const files = [...all].sort((a, b) => a.split(path.sep).length - b.split(path.sep).length || (a < b ? -1 : 1)).slice(0, limit);
+  const files = [...all].sort((a, b) => depth(a) - depth(b) || (a < b ? -1 : 1)).slice(0, limit);
   const found = new Map<string, AxeFinding>();
+  const started = Date.now();
+  let looked = 0;
+  let unread = 0;
   for (const file of files) {
-    const dom = new JSDOM(readFileSync(path.join(dist, file), 'utf8'), { runScripts: 'outside-only', virtualConsole: new VirtualConsole() });
+    if (Date.now() - started > time) break;
+    let dom: Dom | undefined;
     try {
+      dom = new JSDOM(readFileSync(path.join(dist, file), 'utf8'), { runScripts: 'outside-only', virtualConsole: new VirtualConsole() });
       dom.window.eval(source);
       const { violations } = await dom.window.axe.run(dom.window.document, {
         // Without this a page with a video waits for a file that is never loaded.
         preload: false,
+        // A frame holds another site's page, which is never loaded here. Without this each one is waited on for half a second.
+        iframes: false,
         rules: { 'color-contrast': { enabled: false } },
         resultTypes: ['violations'],
       });
@@ -139,14 +157,19 @@ export async function axePages(dist: string, installed: string, limit = axePageL
         finding.count += nodes.length;
         found.set(id, finding);
       }
+      looked++;
+    } catch {
+      // A page axe-core or jsdom can't get through, such as one nested thousands deep. The others still count.
+      unread++;
     } finally {
-      dom.window.close();
+      dom?.window.close();
     }
   }
-  return { looked: files.length, pages: all.length, findings: [...found.values()].sort((a, b) => b.pages.length - a.pages.length || (a.rule < b.rule ? -1 : 1)) };
+  return { looked, pages: all.length, unread, findings: [...found.values()].sort((a, b) => b.pages.length - a.pages.length || (a.rule < b.rule ? -1 : 1)) };
 }
 
-const code = (text: string): string => `\`${text.replaceAll('`', "'")}\``;
+/** As code in a line of Markdown. Whatever it holds, it stays one line inside one pair of backticks. */
+const code = (text: string): string => `\`${text.replace(/[\s\p{C}]+/gu, ' ').replaceAll('`', "'")}\``;
 
 /**
  * The second opinion as lines for the statement on a pull request. It never
@@ -155,8 +178,11 @@ const code = (text: string): string => `\`${text.replaceAll('`', "'")}\``;
 export function axeLines(result: AxeResult | { failure: string }): string[] {
   const heading = ['### Accessibility, a second opinion', ''];
   if ('failure' in result) return [...heading, `axe-core couldn’t be run on this change, so it has no second opinion. ${result.failure}`];
+  // A site with no page to look at gets no section: there is nothing to say of it.
+  if (result.pages === 0) return [];
   const pages = result.looked === result.pages ? `${result.looked === 1 ? 'the 1 built page' : `all ${result.looked} built pages`}` : `${result.looked} of the ${result.pages} built pages`;
-  const why = `This change touches what draws every page, so axe-core, a widely used accessibility checker, looked at ${pages}.`;
+  const skipped = result.unread === 0 ? '' : ` It couldn’t get through ${result.unread === 1 ? '1 page' : `${result.unread} pages`}, so ${result.unread === 1 ? 'that one is' : 'those are'} not looked at.`;
+  const why = `This change touches what draws every page, so axe-core, a widely used accessibility checker, looked at ${pages}.${skipped}`;
   if (result.findings.length === 0) return [...heading, `${why} **It found nothing wrong.**`];
   return [
     ...heading,

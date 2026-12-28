@@ -88,7 +88,7 @@ describe('carapace ci', () => {
     expect(it.commands[2]?.args).not.toContain('--axe');
   });
 
-  test('axe-core that can’t be installed never fails the job: check is still run, and says so', async () => {
+  test('axe-core that can’t be installed never fails the job: check is still run, and is told the folder', async () => {
     const it = job({ files: 'src/layouts/Shop.astro\n', axeInstall: 1 });
     expect(await it.start()).toBe(0);
     expect(it.commands[3]?.args).toContain('--axe');

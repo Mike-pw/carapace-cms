@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { keepList } from './addresses.js';
 import { listingChanges } from './check/listing.js';
@@ -16,7 +17,7 @@ import { harden } from './harden.js';
 import { loadSettings } from './load-settings.js';
 import { checkResultVariable } from './settings.js';
 import { unprotectedMain, unprotectedLines } from './protection.js';
-import { axeInstalled, axeLines, axePages } from './axe.js';
+import { axeInstalled, axeLines, type AxeResult } from './axe.js';
 import { changedFiles, statement } from './statement.js';
 import { afterEdit, changedAgainstMain, levelLines } from './told.js';
 import { updateLine } from './update-line.js';
@@ -43,6 +44,11 @@ const usage = `carapace check [--json] [--no-build] [--no-update-line] [--root <
 
   --main <folder>     For CI. The folder main is checked out in. With it,
                       check writes nothing into the site.
+
+  --axe <folder>      For CI. A folder with axe-core and jsdom installed.
+                      With it, axe-core looks at the built pages too, and
+                      what it finds is in the statement. It never fails
+                      the check.
 
   --no-update-line    Don't ask npm whether a newer Carapace is out.
 
@@ -163,13 +169,18 @@ function workFolder(root: string): string {
   return mkdtempSync(path.join(tmpdir(), 'carapace-check-'));
 }
 
+/** The longest the second opinion may take, in milliseconds. It stops starting pages after one minute, so this is only reached by a page it can't finish. */
+const axeTimeLimit = 180_000;
+
 /** axe-core's opinion of the built pages, as lines for the statement. It never fails the check, whatever happens to it. */
 async function secondOpinion(dist: string, folder: string): Promise<string[]> {
   if (!axeInstalled(folder)) return axeLines({ failure: 'It couldn’t be installed. Running the job again usually fixes that.' });
   try {
-    return axeLines(await axePages(dist, folder));
-  } catch {
-    return axeLines({ failure: 'It stopped on one of the built pages.' });
+    // A program of its own, with a time limit: a page axe-core never finishes ends that program, and the check goes on.
+    const { stdout } = await promisify(execFile)(process.execPath, [fileURLToPath(new URL('./axe-run.js', import.meta.url)), dist, folder], { timeout: axeTimeLimit, maxBuffer: 16 * 1024 * 1024 });
+    return axeLines(JSON.parse(stdout) as AxeResult);
+  } catch (error) {
+    return axeLines({ failure: (error as { killed?: boolean }).killed ? `It took more than ${axeTimeLimit / 60_000} minutes, so it was stopped.` : 'It stopped before it had looked at the built pages.' });
   }
 }
 
@@ -377,7 +388,7 @@ async function main(args: string[]): Promise<number> {
   const listing = built && mainFolder !== undefined ? listingChanges(root, mainFolder) : undefined;
   if (built && listing) built.problems.push(...listing.problems);
   const failure = second && 'failure' in second ? second.failure : undefined;
-  const axe = second && 'built' in second ? second.axe : undefined;
+  const axe = second && 'built' in second && second.axe?.length ? second.axe : undefined;
   const builtErrors = built?.problems.filter(({ level }) => level === 'error').length ?? 0;
   const errors = contentErrors + builtErrors;
   const allWarnings = warnings + (built?.problems.length ?? 0) - builtErrors;
@@ -387,7 +398,7 @@ async function main(args: string[]): Promise<number> {
 
   if (json) {
     process.stdout.write(
-      `${JSON.stringify({ pages: result.pages, errors, warnings: allWarnings, problems: result.problems, built: built ?? null, ...(failure ? { failure } : {}), ...(unprotected ? { unprotected } : {}) }, null, 2)}\n`,
+      `${JSON.stringify({ pages: result.pages, errors, warnings: allWarnings, problems: result.problems, built: built ?? null, ...(failure ? { failure } : {}), ...(axe ? { axe } : {}), ...(unprotected ? { unprotected } : {}) }, null, 2)}\n`,
     );
   } else {
     process.stdout.write(report(result));

@@ -408,6 +408,10 @@ Decided by the agent, for Mike to see:
 4. **No script of a page is run and nothing is fetched.** The pages are read as built. Colour contrast is off, as in this repository's own run, since jsdom draws nothing.
 5. **It is beside the check's result, not the guard's line.** The guard's line is a check on the pull request. This is in the statement, the one comment the owner already reads.
 
+A separate review, 2026-12-28, found no blocker and six real things, all fixed with a test: a file's name could write lines of its own into the statement (now one line, 120 characters at most); one page axe-core couldn't get through lost every other page's findings (now counted and said); nothing bounded the time (now a program of its own, no new page after 1 minute, stopped after 3, and frames are not waited on); a copy that failed could fail the job; the home page wasn't always first; and a site with no page got "all 0 built pages". The review also said what is true of the whole design: the change's build runs as the same user as the check, so it could already forge the check's result, and axe-core in the work folder is one more file it could swap. It adds no new power.
+
+Known and left: jsdom 31 asks for Node 22.22.2, 24.15 or 26 and up. On another Node `npm ci` warns, and with `engine-strict` it fails, which the section then says.
+
 Not tried: a real pull request on a real site. The tests run `carapace ci` with every command stood in for, and `carapace check --axe` for real on a built fixture.
 
 **Added to step C12, agreed with Mike 2026-12-27 and 28: search warnings that compare with `main`.** The check already compares a change with `main` for addresses that went away. The same for search:
