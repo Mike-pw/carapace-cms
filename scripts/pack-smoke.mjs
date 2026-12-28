@@ -29,7 +29,7 @@ if (files.length !== packages.length) throw new Error(`Expected ${packages.lengt
 
 // `tsc` doesn't compile .astro files or the stylesheet, so they ship as source.
 // Every one of them has to be in the tarball.
-const sources = ['components', 'routes', 'layouts', 'styles', 'workflows', 'agents'].flatMap((folder) =>
+const sources = ['components', 'routes', 'layouts', 'styles', 'workflows', 'agents', 'axe'].flatMap((folder) =>
   // Every file, at any depth: the block list has a folder with one file for each block.
   readdirSync(path.join(root, 'packages/astro', folder), { recursive: true, withFileTypes: true })
     .filter((entry) => entry.isFile())
@@ -39,7 +39,7 @@ const packed = execFileSync('tar', ['-tzf', path.join(tarballs, files[0])], { en
 
 // Nothing from this repo but the package itself reaches a site: no research notes, tests,
 // fixtures or website. Each entry's top folder or file has to be one of these.
-const allowedFolders = ['bin', 'dist', 'components', 'routes', 'layouts', 'styles', 'fonts', 'workflows', 'agents'];
+const allowedFolders = ['bin', 'dist', 'components', 'routes', 'layouts', 'styles', 'fonts', 'workflows', 'agents', 'axe'];
 const allowedFiles = ['README.md', 'LICENSE', 'package.json'];
 const outside = (entries) =>
   entries

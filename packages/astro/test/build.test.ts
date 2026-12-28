@@ -1,6 +1,7 @@
 import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { promisify } from 'node:util';
@@ -751,6 +752,30 @@ describe('carapace check builds the site, and checks the built pages too', () =>
     expect(result.stderr).toBe('');
     expect(result.stdout).toBe('No problems in 1 page.\n\nNo problems in 1 built page.\n');
     expect(result.code).toBe(0);
+  });
+
+  test('with --axe, axe-core looks at the built pages, and what it says is in the statement and never fails the check', { timeout: 120_000 }, async () => {
+    const work = mkdtempSync(path.join(tmpdir(), 'carapace-axe-'));
+    const changed = path.join(work, 'changed.txt');
+    const out = path.join(work, 'statement.md');
+    writeFileSync(changed, 'src/layouts/Shop.astro\n');
+    // This package's own install has axe-core and jsdom. A site's never does: carapace ci installs them apart.
+    const result = await carapaceCheck('--root', fixture('embeds'), '--changed', changed, '--statement', out, '--axe', path.join(import.meta.dirname, '..'));
+    expect(result.code).toBe(0);
+    expect(result.stdout).toContain('### Accessibility, a second opinion');
+    const text = readFileSync(out, 'utf8');
+    expect(text).toContain('so axe-core, a widely used accessibility checker, looked at the 1 built page. **It found nothing wrong.**');
+    expect(text).toContain('Every check passed, on 1 page.');
+
+    // No install to run from: said, and still a pass.
+    const none = await carapaceCheck('--root', fixture('embeds'), '--changed', changed, '--statement', out, '--axe', work);
+    expect(none.code).toBe(0);
+    expect(readFileSync(out, 'utf8')).toContain('axe-core couldn’t be run on this change, so it has no second opinion. It couldn’t be installed.');
+
+    // Without the option, nothing is said of it.
+    const plain = await carapaceCheck('--root', fixture('embeds'), '--changed', changed, '--statement', out);
+    expect(plain.stdout).not.toContain('second opinion');
+    expect(readFileSync(out, 'utf8')).not.toContain('second opinion');
   });
 
   test('what only a layout adds is found, which the content alone can’t show', { timeout: 60_000 }, async () => {

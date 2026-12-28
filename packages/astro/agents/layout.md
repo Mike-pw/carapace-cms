@@ -77,4 +77,4 @@ The same things it refuses in a page, because the frame is on every page.
 
 Run `npm run check` after every change to this file. It builds the site and checks every page, so a mistake here shows up at once.
 
-The check's accessibility rules are few and sure: a picture with no alt text, a field with no label, a link with no words. They can't judge how a layout or a component of your own looks or reads aloud. If the person wants more, tell them to run Lighthouse or axe on the live site, both free, and bring you what it says.
+The check's accessibility rules are few and sure: a picture with no alt text, a field with no label, a link with no words. They can't judge how a layout or a component of your own looks or reads aloud. A change to a layout, a block, a script or the styles also gets axe-core's opinion of the built pages, on the pull request. It never stops the change, so read it there and fix what it found. If the person wants more, tell them to run Lighthouse or axe on the live site, both free, and bring you what it says.
