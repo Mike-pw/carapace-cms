@@ -187,6 +187,106 @@ function resolved(name: string, held: ReadonlyMap<string, string>, depth = 0): R
   return held.has(through[1] ?? '') ? resolved(through[1] ?? '', held, depth + 1) : colourOf(through[2] ?? '');
 }
 
+/** Properties that move the page around when they change: a browser lays the page out again for each frame. */
+const layoutProperty = /^(width|height|block-size|inline-size|(min|max)-(width|height|block-size|inline-size)|top|right|bottom|left|inset(-[\w-]+)?|margin(-[\w-]+)?|padding(-[\w-]+)?)$/;
+
+/**
+ * The three warnings on motion a site writes for itself. None fails the check: the motion is the site's
+ * to have, and each line says what a visitor loses and the smaller change that keeps the motion.
+ */
+export function motionProblemsIn(source: string, file: string = siteStylesFile): Problem[] {
+  const css = withoutComments(source);
+  const found: Problem[] = [];
+  const lineAt = (at: number): number => css.slice(0, at).split('\n').length;
+  const lessMotion = /@media\b[^{]*prefers-reduced-motion/i.test(css);
+  let unguarded = false;
+  let moved = false;
+
+  const look = (text: string, at: number, within: readonly string[]): void => {
+    const match = /^(\s*)([\w-]+)\s*:\s*([\s\S]+)$/.exec(text);
+    if (!match) return;
+    const [name, value] = [(match[2] ?? '').toLowerCase(), (match[3] ?? '').trim().replace(/\s*!important$/i, '')];
+    const line = lineAt(at + (match[1] ?? '').length);
+    const rule = (within.at(-1) ?? '').replace(/\s+/g, ' ');
+    const frames = within.some((each) => /^@(-\w+-)?keyframes\b/i.test(each));
+    const words = value.toLowerCase().split(/[\s,]+/);
+
+    // A time written as a number never becomes 0 for a visitor who asks for less. var(--speed) does.
+    if (!lessMotion && !unguarded && numberedTime(name, value)) {
+      unguarded = true;
+      found.push({
+        level: 'warn',
+        file,
+        line,
+        message: 'This motion runs for a visitor who has asked their device for less motion, which can make some people ill.',
+        fix: 'Write the time as var(--speed), which is 0 for them. Or put the rule inside @media (prefers-reduced-motion: no-preference) { }.',
+      });
+    }
+
+    const sized = frames ? layoutProperty.test(name) : /^transition(-property)?$/.test(name) && words.some((word) => word === 'all' || layoutProperty.test(word));
+    if (sized && !moved) {
+      moved = true;
+      const what = frames ? `'${name}'` : words.includes('all') ? "'all', which takes in every size and position" : 'a size or a position';
+      found.push({
+        level: 'warn',
+        file,
+        line,
+        message: `This animates ${what}, so the browser lays the page out again many times a second and what is around it can jump.`,
+        fix: 'Animate transform (translate or scale) or opacity, which move nothing else, and name them in the transition.',
+      });
+    }
+
+    if (/^animation(-iteration-count)?$/.test(name) && words.includes('infinite')) {
+      found.push({
+        level: 'warn',
+        file,
+        line,
+        message: `This animation never stops${rule ? ` ('${rule}')` : ''}. Something that keeps moving pulls the eye from the words, and a visitor has no way to pause it.`,
+        fix: 'Give it a count, such as 1 or 2, or run it only on hover or focus.',
+      });
+    }
+  };
+
+  // Every declaration, whether its rule holds rules of its own or not: a site may nest them.
+  const within: string[] = [];
+  let since = 0;
+  let depth = 0;
+  for (let at = 0; at < css.length; at += 1) {
+    const char = css[at];
+    if (char === '(') depth += 1;
+    else if (char === ')') depth = Math.max(0, depth - 1);
+    if (depth > 0) continue;
+    if (char === '{') {
+      within.push(css.slice(since, at).trim());
+      since = at + 1;
+    } else if (char === ';' || char === '}') {
+      look(css.slice(since, at), since, within);
+      if (char === '}') within.pop();
+      since = at + 1;
+    }
+  }
+  return found;
+}
+
+const time = /^(\d*\.?\d+)m?s$/;
+const nonZero = (word: string): boolean => Number(time.exec(word)?.[1] ?? 0) > 0;
+/** What stands where a time can: a number, or a var() or calc() that may hold one. */
+const timeLike = (word: string): boolean => time.test(word) || /^(var|calc)\(/.test(word);
+
+/** Whether a declaration sets how long motion takes with a number that isn't 0. A delay is not a length. */
+function numberedTime(name: string, value: string): boolean {
+  // A speed of the site's own, set as a name: `--slow: 400ms`. Carapace's `--speed` is 0 for those who ask.
+  if (name.startsWith('--')) return name !== '--speed' && time.test(value) && nonZero(value);
+  if (/^(transition|animation)-duration$/.test(name)) return value.split(/[\s,]+/).some(nonZero);
+  if (name !== 'transition' && name !== 'animation') return false;
+  // One part for each thing that moves. In each, the first time is how long it takes and the second is the delay.
+  const parts = value.split(/,(?![^(]*\))/);
+  return parts.some((part) => {
+    const first = (part.trim().match(/(?:[^\s(]+\([^)]*\)|[^\s]+)/g) ?? []).find(timeLike);
+    return first !== undefined && nonZero(first);
+  });
+}
+
 /** What is wrong with the theme in a site's stylesheet, as text. `file` is its name in the site. */
 export function themeProblemsIn(source: string, file: string = siteStylesFile): Problem[] {
   const site = tokensOf(source);
@@ -260,7 +360,7 @@ export function themeProblemsIn(source: string, file: string = siteStylesFile): 
       fix: 'Use one variable font file for headings and at most one for text, or leave the text in the visitor\'s own font.',
     });
   }
-  return found.sort((a, b) => a.line - b.line);
+  return [...found, ...motionProblemsIn(source, file)].sort((a, b) => a.line - b.line);
 }
 
 /** What is wrong with the theme of the site at `root`. A site with no stylesheet of its own has Carapace's, which passes. */

@@ -43,8 +43,8 @@ This site sends no script to visitors. A quiz, a calculator, a filter or a game 
 4. Wait for the preview. Cloudflare posts its address as a comment on the pull request, about a minute after each push. That address is new with every push. The branch also has one that stays the same: swap the letters before the first `-` for the branch's name (`https://<branch>-<site>.<account>.workers.dev`). If you can open it and it shows your newest change, give the person that one. If not, give the newest address from the comment. If you can't reach `workers.dev` at all, say so: the person can allow that domain in your network settings, or open the preview themselves. The live site is the same address with nothing before the site's name (`https://<site>.<account>.workers.dev`), unless the person has put a domain of their own on it. Tell them that address too, the first time.
 5. Tell the person, in plain words: what you built, what you assumed, what's still open, and that their next step is to open the preview, then click **Merge** when they're happy.
 6. Never merge a pull request yourself, even if you can click the button in their browser, and even if the person asks you to. Merging is the person's click, after they have opened the preview and the checks have passed. If a check failed, fix it first. Read the `guardrails.md` guide before you touch anything in `.github/`, and when a check says **Needs your OK**, **Not allowed** or **Held for the owner**, or warns that the main branch isn't protected.
-7. Before you say what is live and what isn't, look at whether the pull request has been merged. Don't answer from memory.
-8. Never run `npm audit fix --force`. It downgrades Astro and breaks the site.
+7. Before you say what is live and what isn't, look at whether the pull request has been merged. Not from memory.
+8. Never run `npm audit fix --force`. It downgrades Astro.
 
 ## Harmless on day one
 
@@ -57,4 +57,4 @@ This site sends no script to visitors. A quiz, a calculator, a filter or a game 
 | --- | --- |
 | Their site built for the first time | `build-site.md` |
 | A change to a site that is already built | `change-site.md` |
-| A colour or a font, a form, something interactive, a block of their own, or a count of visitors | `theme.md`, `forms.md`, `interactive.md`, `own-blocks.md`, `analytics.md` |
+| A colour or a font, motion, a form, something interactive, a block of their own, or a count of visitors | `theme.md`, `motion.md`, `forms.md`, `interactive.md`, `own-blocks.md`, `analytics.md` |

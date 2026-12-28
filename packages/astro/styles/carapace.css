@@ -62,10 +62,11 @@
   color-scheme: light dark;
 }
 
-/* A visitor who asks for less motion gets none from Carapace: every transition reads the speed from here. */
+/* A visitor who asks for less motion gets none from Carapace: every transition reads the speed from here.
+   It is marked important so it holds when a site sets a speed of its own in a later file. */
 @media (prefers-reduced-motion: reduce) {
   :root {
-    --speed: 0s;
+    --speed: 0s !important;
   }
 }
 
@@ -134,6 +135,7 @@ a {
   color: var(--accent-ink);
   text-underline-offset: 0.18em;
   text-decoration-thickness: 1px;
+  transition: color var(--speed) var(--ease), background-color var(--speed) var(--ease), text-decoration-thickness var(--speed) var(--ease);
 }
 
 a:hover {
@@ -885,13 +887,19 @@ hr {
   font-size: 1rem;
   line-height: 1.2;
   text-decoration: none;
-  transition: transform var(--speed) var(--ease), background var(--speed) var(--ease);
+  transition: transform var(--speed) var(--ease), background var(--speed) var(--ease), box-shadow var(--speed) var(--ease);
   background: var(--accent);
   color: var(--on-accent);
 }
 
 .button:hover {
   background: color-mix(in srgb, var(--accent) 85%, var(--paper));
+}
+
+/* The one attention style: the main button lifts under the pointer. Nothing on a page moves by itself. */
+.button-accent:hover {
+  transform: translateY(-1px);
+  box-shadow: var(--shadow);
 }
 
 .button-small {
@@ -1363,6 +1371,17 @@ summary {
   font-weight: 650;
   color: var(--ink);
   padding: 0.9rem 0;
+}
+
+/* A details in a page opens with a fade. A browser that doesn't know the rule opens it at once.
+   The header's menus are left alone. */
+details:not([name='site-nav'], .site-menu)::details-content {
+  opacity: 0;
+  transition: opacity var(--speed) var(--ease), content-visibility var(--speed) allow-discrete;
+}
+
+details:not([name='site-nav'], .site-menu)[open]::details-content {
+  opacity: 1;
 }
 
 aside {
@@ -1969,5 +1988,81 @@ table :is(td, th):last-child :is(code, a) {
     display: block;
     max-width: 100%;
     overflow-x: auto;
+  }
+}
+
+/* A soft fade from one page to the next, for a visitor who hasn't asked for less motion. A browser
+   that doesn't know the rule goes to the next page as it always has. */
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition {
+    navigation: auto;
+  }
+
+  ::view-transition-group(root) {
+    animation-duration: calc(var(--speed) * 2);
+    animation-timing-function: var(--ease);
+  }
+}
+
+/* On paper: the words, dark on white, with no header, menu or buttons, and a link's address after its words. */
+@media print {
+  /* These win over a site's own colours, so a site that is dark on a screen is still dark words on white paper.
+     The accent prints as black, with its fill kept, so a badge or a mark in it still shows. */
+  :root {
+    color-scheme: light;
+    print-color-adjust: exact;
+    --paper: #fff !important;
+    --paper-2: #fff !important;
+    --band: #fff !important;
+    --accent: #000 !important;
+    --accent-soft: #fff !important;
+    --note-soft: #fff !important;
+    --tip-soft: #fff !important;
+    --warn-soft: #fff !important;
+    --text: #000 !important;
+    --ink: #000 !important;
+    --on-ink: #000 !important;
+    --on-ink-soft: #000 !important;
+    --on-ink-muted: #000 !important;
+    --on-accent: #fff !important;
+    --accent-ink: #000 !important;
+    --code-text: #000 !important;
+    --muted: #333 !important;
+    --on-ink-faint: #333 !important;
+    --line: #999 !important;
+    --line-strong: #666 !important;
+  }
+
+  .site-header,
+  .site-footer,
+  .skip,
+  .button,
+  form {
+    display: none;
+  }
+
+  /* Paper can't be clicked, so a closed details shows what it holds. */
+  details:not([name='site-nav'], .site-menu)::details-content {
+    content-visibility: visible;
+    opacity: 1;
+  }
+
+  .prose :is(p, li) > a[href^='http']:not(:has(img))::after {
+    content: ' (' attr(href) ')';
+    font-size: 0.9em;
+    overflow-wrap: anywhere;
+  }
+
+  h1,
+  h2,
+  h3 {
+    break-after: avoid;
+  }
+
+  figure,
+  picture,
+  table,
+  .card {
+    break-inside: avoid;
   }
 }

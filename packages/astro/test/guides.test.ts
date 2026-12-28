@@ -8,8 +8,8 @@ const guides = readdirSync(folder).filter((name) => name.endsWith('.md')).sort()
 const read = (name: string): string => readFileSync(path.join(folder, name), 'utf8');
 
 describe('the guides agents read, in the package', () => {
-  test('are the nine guides and the block list', () => {
-    expect(guides).toEqual(['analytics.md', 'blocks.md', 'build-site.md', 'change-site.md', 'forms.md', 'guardrails.md', 'interactive.md', 'layout.md', 'own-blocks.md', 'theme.md']);
+  test('are the ten guides and the block list', () => {
+    expect(guides).toEqual(['analytics.md', 'blocks.md', 'build-site.md', 'change-site.md', 'forms.md', 'guardrails.md', 'interactive.md', 'layout.md', 'motion.md', 'own-blocks.md', 'theme.md']);
   });
 
   test('the examples in the guide to a site’s own blocks are the ones the tests build', () => {

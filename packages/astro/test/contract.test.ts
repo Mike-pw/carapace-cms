@@ -131,7 +131,41 @@ describe('the stylesheet’s side of the contract', () => {
     expect(fixed).toEqual([]);
   });
 
-  test('a visitor who asks for less motion gets none', () => {
-    expect(css).toMatch(/@media \(prefers-reduced-motion: reduce\)/);
+  test('a visitor who asks for less motion gets none, whatever speed a site sets after', () => {
+    expect(css).toMatch(/@media \(prefers-reduced-motion: reduce\) \{\s*:root \{\s*--speed: 0s !important;/);
+  });
+
+  // The built-in set, one test each. The speed is the theme's, by the test above.
+  const bodyOf = (selector: string): string => rules.find((rule) => rule.selector === selector)?.body ?? '';
+
+  test.each(['a', '.button', 'a.card'])('%s fades under the pointer', (selector) => {
+    expect(bodyOf(selector)).toMatch(/transition:[^;]*var\(--speed\) var\(--ease\)/);
+  });
+
+  test('the main button is the one thing that lifts, and only under the pointer', () => {
+    expect(bodyOf('.button-accent:hover')).toContain('transform: translateY(-1px)');
+    expect(css).not.toMatch(/infinite/);
+  });
+
+  test('a details in a page fades open, and the header’s menus are left alone', () => {
+    const closed = bodyOf("details:not([name='site-nav'], .site-menu)::details-content");
+    expect(closed).toContain('opacity: 0');
+    expect(closed).toMatch(/transition: opacity var\(--speed\) var\(--ease\), content-visibility var\(--speed\) allow-discrete/);
+    expect(bodyOf("details:not([name='site-nav'], .site-menu)[open]::details-content")).toContain('opacity: 1');
+  });
+
+  test('one page fades into the next, only for a visitor who hasn’t asked for less motion', () => {
+    const at = css.indexOf('@view-transition');
+    expect(css.slice(css.lastIndexOf('@media', at), at)).toMatch(/^@media \(prefers-reduced-motion: no-preference\) \{\s*$/);
+    expect(css.match(/@view-transition/g)).toHaveLength(1);
+    expect(bodyOf('::view-transition-group(root)')).toContain('animation-duration: calc(var(--speed) * 2)');
+  });
+
+  test('on paper there is no header, footer, button or form, and a link’s address follows its words', () => {
+    const print = css.slice(css.indexOf('@media print'));
+    expect(print).toMatch(/\.site-header,\s*\.site-footer,\s*\.skip,\s*\.button,\s*form \{\s*display: none;/);
+    expect(print).toContain("content: ' (' attr(href) ')'");
+    expect(print).toContain('--text: #000 !important');
+    expect(print).toMatch(/details:not\(\[name='site-nav'\], \.site-menu\)::details-content \{\s*content-visibility: visible;/);
   });
 });
