@@ -49,6 +49,8 @@ export const defaultWords = {
   leaveEmpty: 'Leave this empty',
   /** The name of a video's captions, in the player's menu. */
   captions: 'Captions',
+  /** The name of the button that closes a gallery's picture once it is open large. */
+  close: 'Close',
   /** The link to a map, in the `business` block. */
   directions: 'Get directions',
   /** The three callouts, as the Markdown copy of a page names them. */

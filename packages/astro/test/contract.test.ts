@@ -154,6 +154,10 @@ describe('the stylesheet’s side of the contract', () => {
     expect(bodyOf("details:not([name='site-nav'], .site-menu)[open]::details-content")).toContain('opacity: 1');
   });
 
+  test('a browser with no popover draws no large picture in the page', () => {
+    expect(css).toMatch(/@supports not selector\(:popover-open\) \{\s*\.lightbox \{\s*display: none;/);
+  });
+
   test('one page fades into the next, only for a visitor who hasn’t asked for less motion', () => {
     const at = css.indexOf('@view-transition');
     expect(css.slice(css.lastIndexOf('@media', at), at)).toMatch(/^@media \(prefers-reduced-motion: no-preference\) \{\s*$/);

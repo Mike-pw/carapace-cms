@@ -1746,6 +1746,96 @@ aside {
   }
 }
 
+/* A gallery with lightbox=true: each picture is a button that opens it large, over the page, in the
+   browser's own popover. No script. Escape closes it, and so does a press anywhere. */
+.gallery-open {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  font: inherit;
+  cursor: zoom-in;
+}
+
+.gallery-whole .gallery-open {
+  margin: 0 0 var(--gap-sm);
+  break-inside: avoid;
+}
+
+.gallery-whole .gallery-open picture {
+  margin: 0;
+}
+
+.lightbox {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: color-mix(in srgb, var(--band) 92%, transparent);
+  opacity: 0;
+  transition: opacity var(--speed) var(--ease), display var(--speed) allow-discrete, overlay var(--speed) allow-discrete;
+}
+
+.lightbox:popover-open {
+  display: block;
+  opacity: 1;
+}
+
+@starting-style {
+  .lightbox:popover-open {
+    opacity: 0;
+  }
+}
+
+/* A browser with no popover would draw the large picture in the page. It draws none, and the gallery is as it was. */
+@supports not selector(:popover-open) {
+  .lightbox {
+    display: none;
+  }
+}
+
+.lightbox-close {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  padding: var(--gap-md);
+  border: 0;
+  background: none;
+  color: var(--on-ink);
+  font: inherit;
+  cursor: zoom-out;
+}
+
+.lightbox-close picture {
+  display: contents;
+}
+
+.lightbox-picture {
+  display: block;
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: calc(100dvh - 2 * var(--gap-md));
+  border-radius: var(--radius-sm);
+}
+
+.lightbox-mark {
+  position: absolute;
+  top: var(--gap-sm);
+  right: var(--gap-md);
+  font-size: 2rem;
+  line-height: 1;
+}
+
 /* carousel: a row that scrolls sideways and stops at each item. No script, and nothing moves by itself. */
 .carousel {
   display: flex;
