@@ -19,9 +19,9 @@ Don't edit this file. Notes about this one site go in `SITE.md`. Read it before 
 
 ## Writing pages
 
-Pages are Markdown plus Carapace's blocks. The `blocks.md` guide lists every block with its attributes and an example. Read it before you write a page.
+Pages are Markdown plus Carapace's blocks. The `blocks.md` guide lists them, one line each. Read it before you write a page, then the file it names for each block you use.
 
-`npm run check` reads every page and says what is wrong, with the file, the line and the fix. It catches an unknown block, attribute or value, a missing `title` or `description`, a second `# Heading`, an image with no alt text, an image whose file isn't there, a link to a page the site doesn't have, and a page that moved with no redirect. Fix what it names. Don't work around it. When it says a page is "not in canonical form", run `npm run format`. That tidies how the page is laid out in the file, most often a table, and changes no words.
+`npm run check` reads every page and says what is wrong, with the file, the line and the fix. It catches an unknown block, attribute or value, a missing `title` or `description`, a second `# Heading`, an image with no alt text, an image whose file isn't there, a link to a page the site doesn't have, and a page that moved with no redirect. Fix what it names. Don't work around it. When it says a page is "not in canonical form", run `npm run format`. It tidies the file and changes no words.
 
 It can't see these, so they are yours:
 

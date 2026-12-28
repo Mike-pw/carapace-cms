@@ -1,0 +1,17 @@
+# card
+
+A bordered box for one idea: title, text, optional link. One idea should stand apart from the text around it. Put several in a grid.
+
+- `href` (link, optional). Where the card goes when clicked.
+- `tone` (string, optional). Use accent to make one card stand out from the others. One of `"plain"`, `"accent"`. Default `"plain"`.
+- `span` (number, optional). How many grid columns the card takes up. Only matters inside a grid. One of `1`, `2`, `3`, `4`. Default `1`.
+
+Holds Markdown and other blocks.
+
+```markdoc
+{% card href="/pricing/" tone="accent" %}
+### Pricing
+
+Simple plans for small sites.
+{% /card %}
+```
