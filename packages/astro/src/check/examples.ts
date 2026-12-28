@@ -21,12 +21,16 @@ const anyForm: Settings['forms'] = new Proxy(
   },
 );
 
+/** The same for a list: every name is a list the site has, with the fields the `entries` example shows. */
+const exampleList = { pages: true, fields: { serves: { type: 'number' }, minutes: { type: 'number' } } } as const;
+const anyList: Settings['lists'] = new Proxy({}, { getOwnPropertyDescriptor: () => ({ value: exampleList, configurable: true, enumerable: true, writable: false }), get: () => exampleList });
+
 /** What the check says about a page that holds a block's example and nothing else, or undefined when it passes. */
 function blockProblem(tag: string, { example }: RegistryEntry, settings: Settings): string | undefined {
   if (!new RegExp(`\\{%\\s*${tag}[\\s/%]`).test(example)) return `It doesn't use '${tag}'.`;
   // An example that holds the page's heading, as hero's does, is the whole page.
   const page = `---\ntitle: Example\ndescription: An example.\n---\n\n${/^# /m.test(example) ? '' : '# Example\n\n'}${example}\n`;
-  return checkPage(page, 'example', { ...settings, forms: anyForm }).find(({ level }) => level === 'error')?.message;
+  return checkPage(page, 'example', { ...settings, forms: anyForm, lists: anyList }).find(({ level }) => level === 'error')?.message;
 }
 
 /** Whether a field takes its own example: the line parses, sets that field and nothing else, and the value is of the field's type. */

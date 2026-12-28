@@ -426,6 +426,54 @@ Repairs, parts and honest advice since 1987.
     behaviour: null,
   },
 
+  entries: {
+    description: 'The entries of one of the site’s lists, each as a card: recipes, events, people, posts.',
+    useWhen: 'A page shows every entry of one of the site’s lists, or the newest few. Read the `lists.md` guide first.',
+    attributes: {
+      from: {
+        type: 'string',
+        description: 'The list’s name, which is its folder in `content/`.',
+        required: true,
+      },
+      show: {
+        type: 'string',
+        description: 'The list’s fields to show on each card, by name, with commas between: `show="serves, minutes"`. The title, the description, the picture and the date are always shown.',
+        required: false,
+      },
+      sort: {
+        type: 'string',
+        description: 'The order: by title, newest first by `date`, or by `order`, low numbers first.',
+        required: false,
+        values: ['title', 'newest', 'order'],
+        default: 'title',
+      },
+      limit: {
+        type: 'number',
+        description: 'Show only this many, from the top of the order. Left out, every entry is shown.',
+        required: false,
+      },
+      columns: {
+        type: 'number',
+        description: 'How many columns on a wide screen.',
+        required: false,
+        values: [2, 3, 4],
+        default: 3,
+      },
+      heading: {
+        type: 'number',
+        description: 'The level of each entry’s title. 2 under the page’s `#`, 3 when the list sits under a `##`.',
+        required: false,
+        values: [2, 3],
+        default: 2,
+      },
+    },
+    children: 'none',
+    example: `{% entries from="drinks" show="serves, minutes" /%}
+`,
+    // What a list holds is the site's, so the site's data writes it. This file imports nothing, since the guides are written from it as it stands.
+    markdown: (attributes, _children, site) => site?.entries?.(attributes) ?? '',
+    behaviour: null,
+  },
   business: {
     description: 'The business’s address, phone, email and opening hours, from `content/site.json`, with a link to a map.',
     useWhen: 'A contact or visit page says where the business is and when it is open. The details are typed once, in `content/site.json`, so they can’t differ from the footer.',

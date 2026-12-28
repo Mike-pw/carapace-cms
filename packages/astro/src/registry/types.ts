@@ -26,6 +26,8 @@ export interface MarkdownSite {
   forms: Readonly<Record<string, DrawnForm>>;
   /** The business's details as the `business` block draws them, when `content/site.json` has any. */
   business?: DrawnBusiness;
+  /** What an `entries` block with these attributes reads as: the entries of one of the site's lists, in the order asked for. */
+  entries?: (attributes: Readonly<Record<string, AttributeValue | undefined>>) => string;
   /** The site's own words for what Carapace writes by itself, by the names in `words.ts`. English for any left out. */
   words?: Readonly<Record<string, string>>;
 }

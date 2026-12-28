@@ -1,8 +1,11 @@
 ---
 title: Drinks
 description: Every drink on the site, hot and cold, with how many it serves and how long it takes.
+shape: landing
 ---
 
 # Drinks
 
 Every drink, hot and cold.
+
+{% entries from="drinks" show="serves, minutes, ingredients" /%}

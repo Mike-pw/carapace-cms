@@ -10,7 +10,8 @@
         },
         "minutes": {
           "type": "number",
-          "description": "How long it takes, start to finish."
+          "description": "How long it takes, start to finish.",
+          "label": "Takes (minutes)"
         },
         "kind": {
           "type": "string",

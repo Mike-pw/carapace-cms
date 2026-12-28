@@ -72,8 +72,11 @@ describe('axe-core, on the pages Carapace draws', () => {
       { name: 'message', label: 'Message', type: 'long-text', required: true },
       { name: 'news', label: 'Send me the newsletter', type: 'checkbox' },
     ];
-    writeFileSync(path.join(root, 'carapace.settings.json'), JSON.stringify({ forms: { contact: { endpoint: 'https://forms.example.com/contact', fields } } }));
-    const every = blockPageSource(registry, ['contact']).replaceAll(blockPictureAddress, '/sample.svg');
+    // And a list, so the block that shows one has entries to draw.
+    const { lists } = JSON.parse(readFileSync(path.join(import.meta.dirname, 'fixtures/lists/carapace.settings.json'), 'utf8')) as { lists: Record<string, unknown> };
+    cpSync(path.join(import.meta.dirname, 'fixtures/lists/content/drinks'), path.join(root, 'content/drinks'), { recursive: true });
+    writeFileSync(path.join(root, 'carapace.settings.json'), JSON.stringify({ forms: { contact: { endpoint: 'https://forms.example.com/contact', fields } }, lists: { drinks: lists.drinks } }));
+    const every = blockPageSource(registry, ['contact'], ['drinks']).replaceAll(blockPictureAddress, '/sample.svg');
     writeFileSync(path.join(root, 'content/every-block.mdoc'), `---\ntitle: Every block\ndescription: The example of each block Carapace has, on one page, for the tests to look at.\n---\n\n# Every block\n\n${every}`);
     // An example links to pages of its own invention. Each gets a short page, so the build's link check passes.
     for (const [, name] of every.matchAll(/(?:href="|\]\()\/([a-z0-9-]+)\/[")#]/g)) {

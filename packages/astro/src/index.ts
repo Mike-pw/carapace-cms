@@ -9,10 +9,11 @@ import { writeRedirects } from './addresses.js';
 import { blockPageAddress, blockPageFile, blockPictureAddress, blockPageSource } from './block-page.js';
 import { frameSrc } from './embeds.js';
 import { drawnForms, formAction } from './forms.js';
-import { siteActionAt, siteBusinessAt, siteName, siteUrl, siteWordsAt, writeCopies, writeFound } from './found.js';
+import { drawnLists, siteActionAt, siteBusinessAt, siteLangAt, siteName, siteUrl, siteWordsAt, writeCopies, writeFound } from './found.js';
 import { writeHeaders } from './headers.js';
 import { siteStylesFile } from './folders.js';
 import { legacyFiles } from './legacy.js';
+import { entriesMarkdown } from './lists.js';
 import { writeShareImages } from './share.js';
 import { settingsFile, withSettingsFile } from './settings-file.js';
 import { blocksFile, readBlocksFile } from './site-blocks.js';
@@ -178,7 +179,7 @@ export default function carapace(options: CarapaceOptions = {}): AstroIntegratio
           // The page that shows every block. Its Markdoc is a file, so Astro renders it the way it renders a page.
           const file = path.join(root, blockPageFile);
           mkdirSync(path.dirname(file), { recursive: true });
-          writeFileSync(file, blockPageSource(settings.registry, Object.keys(settings.forms)));
+          writeFileSync(file, blockPageSource(settings.registry, Object.keys(settings.forms), Object.keys(settings.lists)));
           modules[blocksModule] = `export { Content, getHeadings } from ${JSON.stringify(file)};\nexport const file = ${JSON.stringify(file)};`;
           // The page, and the same page in each shape a page can pick: /_carapace/blocks/article/.
           injectRoute({ pattern: `${blockPageAddress}/[...shape]`, entrypoint: '@carapace-cms/astro/routes/Blocks.astro', prerender: true });
@@ -283,7 +284,10 @@ export default function carapace(options: CarapaceOptions = {}): AstroIntegratio
         else if (shared.why) logger.info(shared.why);
 
         // For search engines and AI tools, once the pages are known to be good.
-        writeCopies(out, root, pageFiles(root), settings.registry, { forms: drawnForms(settings.forms, site, base), words: siteWordsAt(root), business: siteBusinessAt(root) });
+        const drawn = { forms: drawnForms(settings.forms, site, base), words: siteWordsAt(root), business: siteBusinessAt(root) };
+        const lists = drawnLists(root, settings.lists, settings.registry, base, drawn);
+        const lang = siteLangAt(root);
+        writeCopies(out, root, pageFiles(root), settings.registry, { ...drawn, entries: (attributes) => entriesMarkdown(lists, lang, attributes) });
         const found = writeFound(out, site, base, theirSitemap, siteName(root));
         if (found.listed > 0) logger.info(`sitemap.xml lists ${found.listed} ${found.listed === 1 ? 'page' : 'pages'}, and robots.txt points to it.`);
         else if (!found.sitemap) logger.info(`No sitemap: the site's address isn't set. Add "url": "https://..." to ${siteFile}.`);

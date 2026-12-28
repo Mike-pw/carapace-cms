@@ -9,7 +9,7 @@ import { isEmbed, listed } from '../embeds.js';
 import { contentFolder } from '../folders.js';
 import { allFields, frontmatterFields, frontmatterShape } from '../frontmatter.js';
 import { iconSetName } from '../icons.js';
-import { exampleOf, isShownOnly, kindOf, listFields, listOf, listShape } from '../lists.js';
+import { exampleOf, isShownOnly, kindOf, listFields, listOf, listShape, showNames } from '../lists.js';
 import { tagSchemas } from '../markdoc/schema.js';
 import type { Registry } from '../registry/index.js';
 import { settingsFrom, type Settings } from '../settings.js';
@@ -579,6 +579,31 @@ export function checkPage(
         }
       }
       if (tag === 'media' && (type === undefined || type === 'image') && typeof src === 'string' && src.startsWith('/')) picture(lineOf(node), src);
+      // A list the site's settings don't have, or a field the list doesn't have.
+      if (tag === 'entries' && typeof node.attributes.from === 'string') {
+        const { from, show, limit } = node.attributes as { from: string; show?: unknown; limit?: unknown };
+        if (typeof limit === 'number' && (!Number.isInteger(limit) || limit < 1)) {
+          error(lineOf(node), `'limit' must be a whole number, 1 or more.`, 'Write it like limit=3, or take it out to show every entry.');
+        }
+        const names = Object.keys(settings.lists);
+        const add = `add it to carapace.settings.json: "lists": { "${from}": { "pages": true, "fields": { } } }, and put its entries in ${contentFolder}/${from}/. The lists.md guide has the steps.`;
+        if (!Object.hasOwn(settings.lists, from)) {
+          error(
+            lineOf(node),
+            `The site has no list named '${from}'.` + (names.length ? ` Its lists are: ${list(names)}.` : ''),
+            names.length ? `${didYouMean(from, names)}Use one of those names. To make a new list, ${add}` : `The site has no lists yet. To make one, ${add}`,
+          );
+        } else {
+          const fields = Object.keys(settings.lists[from]?.fields ?? {});
+          for (const name of showNames(show).filter((each) => !fields.includes(each))) {
+            error(
+              lineOf(node),
+              `The list '${from}' has no field '${name}' to show.`,
+              `${didYouMean(name, fields)}${fields.length ? `Its fields are: ${list(fields)}.` : 'It has no fields of its own.'} The title, the description, the picture and the date are always shown, so leave those out.`,
+            );
+          }
+        }
+      }
       // A form the site's config doesn't have.
       const { name } = node.attributes;
       if (tag === 'form' && typeof name === 'string' && !Object.hasOwn(settings.forms, name)) {
@@ -703,8 +728,14 @@ export function checkPage(
   const [first, ...others] = headings;
   // An entry that is only shown in a list is drawn inside the page that shows it, under its title from the metadata.
   if (isShownOnly(file, settings.lists)) {
-    for (const heading of headings) {
-      error(lineOf(heading), `This entry is shown inside a list, and has a '# ' heading.`, `Change it to '## ', or take it out. The entry's title comes from its metadata.`);
+    // Its words go in a card, among the other entries'. A heading or a block there would repeat an id on the page, or look for its files from the wrong folder.
+    const pages = `Or give the list pages of its own, with "pages": true in carapace.settings.json.`;
+    for (const node of document.walk()) {
+      if (node.type === 'heading') {
+        error(lineOf(node), `This entry is shown inside a list, and has a heading.`, `Take the heading out, or write it as a line of bold text. The entry's title comes from its metadata. ${pages}`);
+      } else if (node.type === 'tag') {
+        error(lineOf(node), `This entry is shown inside a list, and holds the block '${node.tag ?? ''}'.`, `An entry with no page of its own holds words only: paragraphs, lists, links and pictures. Take the block out. ${pages}`);
+      }
     }
     return sorted(found, file);
   }

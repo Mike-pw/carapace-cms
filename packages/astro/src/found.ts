@@ -3,6 +3,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { address, builtPages } from './check/html.js';
 import { contentFolder } from './folders.js';
+import { readEntries, type DrawnList, type Lists } from './lists.js';
 import { toMarkdown } from './markdown.js';
 import type { Registry } from './registry/index.js';
 import type { MarkdownSite } from './registry/types.js';
@@ -71,7 +72,40 @@ export function siteBusinessAt(root: string): DrawnBusiness | undefined {
   }
 }
 
-/** The site's name from `content/site.json`, or an empty string. */
+/** The site's language, from `lang` in `content/site.json`. English when it says none. */
+export function siteLangAt(root: string): string {
+  try {
+    return siteWords(JSON.parse(readFileSync(path.resolve(root, siteFile), 'utf8'))).lang;
+  } catch {
+    return 'en';
+  }
+}
+
+/**
+ * The site's lists as the `entries` block draws them, read from disk for the
+ * Markdown copies. An entry with a page of its own has its address. One with
+ * none has its own words, as Markdown, since they are drawn where the list is.
+ */
+export function drawnLists(root: string, lists: Lists, registry: Registry, base: string, site: MarkdownSite): Record<string, DrawnList> {
+  return Object.fromEntries(
+    Object.entries(lists).map(([name, list]) => [
+      name,
+      {
+        fields: list.fields,
+        entries: readEntries(root, name, lists).map(({ id, title, description, date, order, data, source }) => ({
+          id,
+          title,
+          description,
+          date,
+          order,
+          data,
+          ...(list.pages ? { href: `${base.replace(/\/$/, '')}/${id}/` } : { body: toMarkdown(source, registry, site).trim() }),
+        })),
+      },
+    ]),
+  );
+}
+
 /** The words on the site's own main button, from `action` in `content/site.json`, or undefined when it has none. */
 export function siteActionAt(root: string): string | undefined {
   try {
@@ -81,6 +115,7 @@ export function siteActionAt(root: string): string | undefined {
   }
 }
 
+/** The site's name from `content/site.json`, or an empty string. */
 export function siteName(root: string): string {
   try {
     const raw = JSON.parse(readFileSync(path.resolve(root, siteFile), 'utf8')) as { name?: unknown };
