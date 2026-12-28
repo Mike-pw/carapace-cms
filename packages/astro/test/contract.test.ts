@@ -61,7 +61,7 @@ describe('the block contract', () => {
       const example = (registry[tag]?.example ?? '').replaceAll('./workshop.jpg', './workshop.png');
       writeFileSync(
         path.join(root, 'content/blocks', `${tag}.mdoc`),
-        `---\ntitle: The ${tag} block\ndescription: A page that holds the example of the ${tag} block and nothing else, for the contract.\n---\n\n# The ${tag} block\n\n${example}`,
+        `---\ntitle: The ${tag} block\ndescription: A page that holds the example of the ${tag} block and nothing else, for the contract.\n---\n\n${/^# /m.test(example) ? '' : `# The ${tag} block\n\n`}${example}`,
       );
     }
     // A page for every address an example links to, since a link to a page the site lacks fails the check.

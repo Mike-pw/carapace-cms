@@ -1,0 +1,12 @@
+---
+// One plan, inside plans: its name, its price, what it includes, and a button.
+// Props come from the block registry, through the Markdoc schema, with defaults filled in.
+const { name, price, per, href, action, featured } = Astro.props;
+if (href && !action) throw new Error(`The plan '${name}' has a link with no words for its button. Add action="...".`);
+---
+<li class={`plan${featured ? ' plan-featured' : ''}`}>
+  <p class="plan-name"><strong>{name}</strong></p>
+  <p class="plan-price"><strong>{price}</strong>{per && <span>{per}</span>}</p>
+  <div class="plan-holds"><slot /></div>
+  {href && <a class={`button ${featured ? 'button-accent' : 'button-plain'}`} href={href}>{action}</a>}
+</li>

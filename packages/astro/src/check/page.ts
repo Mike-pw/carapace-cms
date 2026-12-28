@@ -247,17 +247,31 @@ function embedHint(src: string, embeds: readonly string[]): string | undefined {
   return undefined;
 }
 
+/** The widest a picture is drawn inside a gallery or a carousel, and beside a quote's name, in CSS pixels. */
+const thumbWidth = 352;
+const portraitWidth = 48;
+const personWidth = 96;
+const logoWidth = 160;
+
+/** What a page's check reads of `content/site.json`. Left out, nothing about the file is checked. */
+export interface SiteFacts {
+  /** True when the file holds something the `business` block can draw. */
+  business: boolean;
+}
+
 /**
  * Finds every problem in one page. `file` is only the label in the result.
  * `settings` are the site's, from its Astro config, with the blocks and the
  * metadata fields its plugins add. `find` looks for a file
  * the page names. Without it, the files a page names aren't looked for.
+ * `site` is what `content/site.json` holds that a block draws from.
  */
 export function checkPage(
   source: string,
   file: string,
   settings: Settings = settingsFrom(),
   find?: FindFile,
+  site?: SiteFacts,
 ): Problem[] {
   const lines = source.split('\n');
   const { registry } = settings;
@@ -272,6 +286,14 @@ export function checkPage(
     error(1, `The folder ${contentFolder}${ownFolder}/ is Carapace's own. In dev it holds the page that shows every block.`, 'Move the page to a folder with another name.');
   }
 
+  let heroes = 0;
+  /** True for a list item whose first words are bold: `- **38** years`. */
+  const startsBold = (item: Node): boolean => {
+    let first: Node | undefined = item.children[0];
+    while (first && ['paragraph', 'inline'].includes(first.type)) first = first.children[0];
+    return first?.type === 'strong';
+  };
+
   const warn = (line: number, message: string, fix: string): void => {
     found.push({ level: 'warn', line, message, fix });
   };
@@ -280,7 +302,7 @@ export function checkPage(
    * A picture a page draws, as a file. None of these stops a build: each is a picture that will look
    * worse than it could, or cost more than it should.
    */
-  const picture = (line: number, src: string): void => {
+  const picture = (line: number, src: string, shown: number = columnWidth): void => {
     if (!isSafeUrl(src)) return;
     if (src.startsWith('/') && !src.startsWith('//') && !/\.svg$/i.test(src)) {
       warn(line, `'${src}' is a picture in public/, so it is sent as it is: one size for every screen, and the page jumps as it loads.`, `Put the file next to the page and name it './${src.split('/').pop()}'. Then it is sent in the size and format each screen needs.`);
@@ -295,8 +317,9 @@ export function checkPage(
     } else if (facts.format === 'png' && facts.opaque && facts.bytes > heavyPng) {
       warn(line, `'${src}' is a PNG of ${megabytes} with no see-through part, which is what a photo saved as a PNG looks like.`, 'Save a photo as a JPEG. A PNG is for a drawing, a screenshot or a picture with a see-through part.');
     }
-    if (facts.format !== 'gif' && facts.format !== 'png' && facts.width < columnWidth) {
-      warn(line, `'${src}' is ${facts.width} px wide. A picture in a column of text is drawn ${columnWidth} px wide, and from ${columnWidth * 2} px of file on a sharp screen, so this one is drawn smaller and looks soft there.`, `Use a file at least ${columnWidth * 2} px wide if there is one. A small logo is fine as it is.`);
+    if (facts.format !== 'gif' && facts.format !== 'png' && facts.width < shown) {
+      const where = shown === columnWidth ? 'A picture in a column of text' : 'A picture here';
+      warn(line, `'${src}' is ${facts.width} px wide. ${where} is drawn ${shown} px wide, and from ${shown * 2} px of file on a sharp screen, so this one is drawn smaller and looks soft there.`, `Use a file at least ${shown * 2} px wide if there is one.${shown === columnWidth ? ' A small logo is fine as it is.' : ''}`);
     }
   };
 
@@ -521,8 +544,83 @@ export function checkPage(
             : `The site has no forms yet. To add one, ${add}`,
         );
       }
+      // hero: its picture is checked the way media's is, and it opens a page once.
+      if (tag === 'hero') {
+        const { image } = node.attributes;
+        if (image !== undefined && !isText(alt) && decorative !== true && !Markdoc.Ast.isAst(alt)) {
+          error(lineOf(node), `'hero' has a picture with no alt text.`, 'Add alt="..." saying what it shows. For a picture that adds nothing to the meaning, add decorative=true.');
+        }
+        if (typeof image === 'string' && isSafeUrl(image)) {
+          if (!/\.(png|jpe?g|webp|avif|gif|svg)$/i.test(image.split(/[?#]/)[0] ?? '')) {
+            error(lineOf(node), `'hero' takes a picture as its image. Got '${image}'.`, `Name a ${list(mediaFiles.image ?? []).replace(/, ([^,]+)$/, ' or $1')} file next to the page.`);
+          } else if (!isLocal(image) || !missing(lineOf(node), `'hero'`, image)) {
+            picture(lineOf(node), image);
+          }
+        }
+        heroes += 1;
+        if (heroes === 2) error(lineOf(node), 'The page has a second hero.', 'A hero opens a page, once. Use a section for the rest.');
+      }
+      // steps and stats each draw one list, which is the page's own Markdown.
+      if (tag === 'steps' || tag === 'stats') {
+        const lists = node.children.filter((child) => child.type === 'list');
+        const ordered = tag === 'steps';
+        const sample = ordered ? '1. **Book a time.** Online or by phone.' : '- **38** years on Mill Lane';
+        if (lists.length !== 1 || node.children.length !== 1 || (lists[0]?.attributes.ordered === true) !== ordered) {
+          error(lineOf(node), `'${tag}' holds one ${ordered ? 'numbered ' : ''}list and nothing else.`, `Write each ${ordered ? 'step' : 'figure'} as a list item between the tags, such as: ${sample}`);
+        } else if (!ordered && lists[0]?.children.some((item) => !startsBold(item))) {
+          error(lineOf(node), `An item in 'stats' doesn't start with its figure in bold.`, `Write the figure in bold and then its label, such as: ${sample}`);
+        }
+      }
+      // business draws from content/site.json, which has to hold something to draw.
+      if (tag === 'business' && site && !site.business) {
+        error(lineOf(node), `'business' draws the business's details, and content/site.json has none.`, 'Add them to content/site.json: "business": { "phone": "+1 555 0100", "address": { "street": "12 Harbour Road", "city": "Halifax" } }. Or take the block out.');
+      }
       if (node.type === 'image' && typeof node.attributes.src === 'string') {
-        if (!missing(lineWith(node, '!['), 'The image', node.attributes.src)) picture(lineWith(node, '!['), node.attributes.src);
+        // Inside a gallery or a carousel a picture is drawn small, so a smaller file is enough.
+        const small = parents.some((parent) => parent.type === 'tag' && (parent.tag === 'gallery' || parent.tag === 'carousel'));
+        const logo = parents.some((parent) => parent.type === 'tag' && parent.tag === 'logos');
+        if (!missing(lineWith(node, '!['), 'The image', node.attributes.src)) picture(lineWith(node, '!['), node.attributes.src, logo ? logoWidth : small ? thumbWidth : columnWidth);
+      }
+      // gallery: Markdown images and nothing else, so every item is a picture with alt text.
+      if (tag === 'gallery' || tag === 'logos') {
+        const leaves = (each: Node): Node[] => (['paragraph', 'inline'].includes(each.type) ? each.children.flatMap(leaves) : [each]);
+        const items = node.children.flatMap(leaves).filter((each) => each.type !== 'softbreak' && !(each.type === 'text' && String(each.attributes.content ?? '').trim() === ''));
+        if (items.length === 0 || items.some((each) => each.type !== 'image')) {
+          error(lineOf(node), `'${tag}' holds Markdown images and nothing else.`, tag === 'gallery' ? 'Write each picture on a line of its own between the tags, such as: ![Two people repairing a bicycle](./workshop.jpg). For a picture with a caption, use figure.' : 'Write each logo on a line of its own between the tags, with the name as its alt text, such as: ![Shimano](./shimano.svg).');
+        }
+      }
+      // people and plans each hold their own item and nothing else, and the item goes nowhere else.
+      for (const [outer, item] of [['people', 'person'], ['plans', 'plan']] as const) {
+        if (tag === outer && (node.children.length === 0 || node.children.some((child) => child.type !== 'tag' || child.tag !== item))) {
+          error(lineOf(node), `'${outer}' holds '${item}' blocks and nothing else.`, `Write one {% ${item} %} for each, between the tags.`);
+        }
+        if (tag === item && parents.at(-1)?.tag !== outer) {
+          error(lineOf(node), `'${item}' goes inside '${outer}'.`, `Put it between {% ${outer} %} and {% /${outer} %}.`);
+        }
+      }
+      if (tag === 'plan' && node.attributes.href !== undefined && !isText(node.attributes.action) && !Markdoc.Ast.isAst(node.attributes.action)) {
+        error(lineOf(node), `'plan' has a link with no words for its button.`, 'Add action="..." with the words on the button, such as action="Book a tune-up".');
+      }
+      // timeline: one list, each item a date or a label in bold and then what happened.
+      if (tag === 'timeline') {
+        const lists = node.children.filter((child) => child.type === 'list');
+        const sample = '- **1987** The shop opens.';
+        if (lists.length !== 1 || node.children.length !== 1) {
+          error(lineOf(node), `'timeline' holds one list and nothing else.`, `Write each moment as a list item between the tags, such as: ${sample}`);
+        } else if (lists[0]?.children.some((item) => !startsBold(item))) {
+          error(lineOf(node), `An item in 'timeline' doesn't start with its date in bold.`, `Write the date or a label in bold and then what happened, such as: ${sample}`);
+        }
+      }
+      // quote and person: the picture is a small portrait next to the page. The name beside it is its alt text.
+      if (tag === 'quote' || tag === 'person') {
+        const { image } = node.attributes;
+        if (typeof image === 'string' && isSafeUrl(image)) {
+          if (!/\.(png|jpe?g|webp|avif|gif|svg)$/i.test(image.split(/[?#]/)[0] ?? '')) {
+            error(lineOf(node), `'${tag}' takes a picture as its image. Got '${image}'.`, `Name a ${list(mediaFiles.image ?? []).replace(/, ([^,]+)$/, ' or $1')} file next to the page.`);
+          } else if (!isLocal(image) || !missing(lineOf(node), `'${tag}'`, image)) {
+            picture(lineOf(node), image, tag === 'person' ? personWidth : portraitWidth);
+          }
+        }
       }
       if (node.type === 'image' && !isText(node.attributes.alt)) {
         error(

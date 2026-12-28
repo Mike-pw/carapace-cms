@@ -5,6 +5,9 @@ import { tagSchemas } from './schema.js';
 
 export { componentFile } from '../blocks.js';
 
+/** The blocks that draw the Markdown images inside them their own way. `MarkdownImage.astro` reads how from `pictures.ts`. */
+const pictureBlocks = { gallery: true, carousel: true, logos: true } as const;
+
 /** The name the page's route hands the Markdown image's component over under, as a Markdoc variable. */
 export const imageVariable = 'carapaceImage';
 
@@ -40,19 +43,41 @@ export default function carapaceMarkdoc(): ResolvedAstroMarkdocConfig {
           // tell: Astro draws the parts of a page side by side (measured 2026-12-27).
           let seen = false;
           const first = (): { first: true } | undefined => (seen ? undefined : ((seen = true), { first: true }));
-          const media = config.tags?.media;
-          const tags = media?.render
-            ? {
-                ...config.tags,
-                media: {
-                  ...media,
-                  transform: (each: Node, inner: Config) => {
-                    const attributes = each.transformAttributes(inner);
-                    return new Markdoc.Tag(media.render, { ...attributes, ...(attributes.type === 'image' ? first() : undefined) }, each.transformChildren(inner));
-                  },
-                } satisfies Schema,
-              }
-            : config.tags;
+          // The blocks that draw a picture of the page's own, and when each does.
+          const draws: Record<string, (attributes: Record<string, unknown>) => boolean> = {
+            media: ({ type }) => type === 'image',
+            hero: ({ image }) => image !== undefined,
+          };
+          const tags = { ...config.tags };
+          // A Markdown image inside one of these is drawn the block's way: cropped to its shape, at its size.
+          // The page is walked in order, so the block being walked is the one an image is inside.
+          let inside: string | undefined;
+          for (const name of Object.keys(pictureBlocks)) {
+            const schema = config.tags?.[name];
+            if (!schema?.render) continue;
+            tags[name] = {
+              ...schema,
+              transform: (each: Node, inner: Config) => {
+                const attributes = each.transformAttributes(inner);
+                const outer = inside;
+                inside = name;
+                const children = each.transformChildren(inner);
+                inside = outer;
+                return new Markdoc.Tag(schema.render, attributes, children);
+              },
+            } satisfies Schema;
+          }
+          for (const [name, hasPicture] of Object.entries(draws)) {
+            const schema = config.tags?.[name];
+            if (!schema?.render) continue;
+            tags[name] = {
+              ...schema,
+              transform: (each: Node, inner: Config) => {
+                const attributes = each.transformAttributes(inner);
+                return new Markdoc.Tag(schema.render, { ...attributes, ...(hasPicture(attributes) ? first() : undefined) }, each.transformChildren(inner));
+              },
+            } satisfies Schema;
+          }
           const drawn: unknown = config.variables?.[imageVariable];
           // A Markdown image with no component handed over is drawn as the Markdoc integration draws it.
           const image: Schema | undefined = drawn
@@ -61,7 +86,7 @@ export default function carapaceMarkdoc(): ResolvedAstroMarkdocConfig {
                 transform: (each) => {
                   const { src, alt, title, __optimizedSrc: file } = each.attributes as Record<string, unknown>;
                   // `file` is the picture as Astro read it, when it is beside the page. `src` is the address as written.
-                  return new Markdoc.Tag(drawn as string, { src: file ?? src, alt, title, ...first() });
+                  return new Markdoc.Tag(drawn as string, { src: file ?? src, alt, title, ...first(), ...(inside ? { block: inside } : undefined) });
                 },
               }
             : undefined;

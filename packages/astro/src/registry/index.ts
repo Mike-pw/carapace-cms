@@ -24,7 +24,7 @@ const quote = (markdown: string): string => markdown.replace(/^/gm, '> ').replac
 
 const calloutLabels: Record<string, string> = { note: 'Note', tip: 'Tip', warning: 'Warning' };
 
-/** The core set: 9 blocks and the 4 semantic tags. It is the whole grammar: a tag that isn't here fails. Everything else is an add-on. */
+/** The core set. It is the whole grammar: a tag that isn't here fails. Everything else is a site's own block or an add-on. */
 export const registry: Registry = {
   section: {
     description: 'A full-width band of the page.',
@@ -342,6 +342,378 @@ Yes, up to a day before.
     example: `{% aside %}
 The shop opened in 1987 in a converted stable.
 {% /aside %}
+`,
+    markdown: (_, children) => blocks(children),
+    behaviour: null,
+  },
+
+  hero: {
+    description: 'The opening of a page: its heading, a line or two, a button, and a picture beside or under them.',
+    useWhen: 'A page, most often the home page, opens with what the site is for and the one thing to do next. Once a page, at its top, holding the page’s `# Heading`.',
+    attributes: {
+      image: {
+        type: 'url',
+        description: 'The picture: a file next to the page. It is cropped to a fixed shape, so nothing jumps as it loads.',
+        required: false,
+      },
+      alt: {
+        type: 'string',
+        description: 'What the picture shows, for people who cannot see it. Needed with image, unless decorative is true.',
+        required: false,
+      },
+      decorative: {
+        type: 'boolean',
+        description: 'True for a picture that adds nothing to the meaning. Then leave alt out.',
+        required: false,
+        default: false,
+      },
+      layout: {
+        type: 'string',
+        description: '`split` puts the picture beside the words. `stacked` centres the words and puts a wide picture under them.',
+        required: false,
+        values: ['split', 'stacked'],
+        default: 'split',
+      },
+      focus: {
+        type: 'string',
+        description: 'The part of the picture to keep in view when it is cropped.',
+        required: false,
+        values: ['center', 'top', 'bottom', 'left', 'right'],
+        default: 'center',
+      },
+    },
+    children: 'flow',
+    example: `{% hero image="./workshop.jpg" alt="Two people repairing a bicycle" %}
+# Bikes fixed while you wait
+
+Repairs, parts and honest advice since 1987.
+
+{% button href="/contact/" label="Book a repair" /%}
+{% /hero %}
+`,
+    markdown: ({ image, alt, decorative }, children) =>
+      blocks([...children, image !== undefined && decorative !== true ? `!${link(alt, image)}` : '']),
+    behaviour: null,
+  },
+
+  steps: {
+    description: 'A numbered list drawn as steps, each with its number in a circle.',
+    useWhen: 'A visitor does things in order: how to book, how an order works, what happens next. Holds one numbered list. `carapace format` writes each number as `1.`, and the page counts them.',
+    attributes: {},
+    children: 'flow',
+    example: `{% steps %}
+1. **Book a time.** Online or by phone.
+1. **Bring your bike in.** We look it over while you wait.
+1. **Ride home.** Most repairs take under an hour.
+{% /steps %}
+`,
+    markdown: (_, children) => blocks(children),
+    behaviour: null,
+  },
+
+  stats: {
+    description: 'A few figures in a row, each a large number over a short label.',
+    useWhen: 'Two to four numbers make the case: years open, jobs done, a rating. Holds one list, each item a figure in bold and then its label.',
+    attributes: {},
+    children: 'flow',
+    example: `{% stats %}
+- **1,200** bikes repaired a year
+- **38** years on Mill Lane
+- **4.9** out of 5 from our customers
+{% /stats %}
+`,
+    markdown: (_, children) => blocks(children),
+    behaviour: null,
+  },
+
+  business: {
+    description: 'The business’s address, phone, email and opening hours, from `content/site.json`, with a link to a map.',
+    useWhen: 'A contact or visit page says where the business is and when it is open. The details are typed once, in `content/site.json`, so they can’t differ from the footer.',
+    attributes: {
+      map: {
+        type: 'boolean',
+        description: 'False leaves out the link to a map.',
+        required: false,
+        default: true,
+      },
+    },
+    children: 'none',
+    example: `{% business /%}
+`,
+    markdown: ({ map }, _children, site) => {
+      const drawn = site?.business;
+      if (!drawn) return '';
+      const directions = site?.words?.directions ?? 'Get directions';
+      return blocks([
+        drawn.address.map(text).join(', '),
+        [drawn.phone ? link(drawn.phone.label, drawn.phone.href) : '', drawn.email ? link(drawn.email.label, drawn.email.href) : ''].filter(Boolean).join(', '),
+        drawn.hours.map((line) => `- ${text(line)}`).join('\n'),
+        map !== false && drawn.map ? link(directions, drawn.map) : '',
+      ]);
+    },
+    behaviour: null,
+  },
+
+  quote: {
+    description: 'What someone said about the business, with their name under it.',
+    useWhen: 'A customer’s own words make the case. The words go between the tags. Never invent one: use only what the person gave you.',
+    attributes: {
+      by: {
+        type: 'string',
+        description: 'Who said it.',
+        required: true,
+      },
+      role: {
+        type: 'string',
+        description: 'Who they are to the business, such as "Customer since 2019" or their job and company.',
+        required: false,
+      },
+      image: {
+        type: 'url',
+        description: 'A small picture of the person: a file next to the page. It needs no alt text, since the name is beside it.',
+        required: false,
+      },
+    },
+    children: 'flow',
+    example: `{% quote by="Maya Okafor" role="Customer since 2019" %}
+They had my bike back on the road the same day.
+{% /quote %}
+`,
+    markdown: ({ by, role }, children) => blocks([quote(blocks(children)), `— ${text(by)}${role ? `, ${text(role)}` : ''}`]),
+    behaviour: null,
+  },
+
+  badge: {
+    description: 'A word or two in a small pill, inside a line of text or a heading.',
+    useWhen: 'One item needs a short label, such as New, Popular or Sold out. Goes inside a line, like icon.',
+    attributes: {
+      label: {
+        type: 'string',
+        description: 'The words in the pill. One or two.',
+        required: true,
+      },
+      tone: {
+        type: 'string',
+        description: 'The colour: plain, the accent colour, or the colour of a tip or a warning.',
+        required: false,
+        values: ['plain', 'accent', 'success', 'warning'],
+        default: 'plain',
+      },
+    },
+    children: 'none',
+    example: `### Tune-up {% badge label="Popular" tone="accent" /%}
+`,
+    markdown: ({ label }) => `(${text(label)})`,
+    behaviour: null,
+  },
+
+  gallery: {
+    description: 'Pictures in a grid, each cropped to the same shape.',
+    useWhen: 'Several pictures of the same kind are shown together, such as finished work or the premises. Holds Markdown images and nothing else.',
+    attributes: {
+      columns: {
+        type: 'number',
+        description: 'How many columns on a wide screen. A phone gets two.',
+        required: false,
+        values: [2, 3, 4],
+        default: 3,
+      },
+    },
+    children: 'flow',
+    example: `{% gallery columns=2 %}
+![Two people repairing a bicycle](./workshop.jpg)
+![The same bicycle, repaired](./workshop.jpg)
+{% /gallery %}
+`,
+    markdown: (_, children) => blocks(children),
+    behaviour: null,
+  },
+
+  carousel: {
+    description: 'A row that scrolls sideways and stops at each item. Every item is in the page, and nothing moves by itself.',
+    useWhen: 'More items of one kind than fit in a row, where the first few matter most: pictures, cards or quotes. Each picture, block or paragraph between the tags is one item. For a few items, use grid.',
+    attributes: {
+      label: {
+        type: 'string',
+        description: 'What the row holds, for a screen reader, such as "Photos of the workshop".',
+        required: true,
+      },
+    },
+    children: 'flow',
+    example: `{% carousel label="What customers say" %}
+{% quote by="Maya Okafor" %}
+Back on the road the same day.
+{% /quote %}
+
+{% quote by="Sam Reyes" %}
+Honest advice, and a fair price.
+{% /quote %}
+{% /carousel %}
+`,
+    markdown: (_, children) => blocks(children),
+    behaviour: null,
+  },
+
+  people: {
+    description: 'The people behind the business, in a grid: a picture, a name, what they do and a line about them.',
+    useWhen: 'A page introduces a team or a few named people. Holds `person` blocks and nothing else. May change before 1.0.',
+    attributes: {},
+    children: 'flow',
+    example: `{% people %}
+{% person name="Ana Ruiz" role="Head mechanic" %}
+Twenty years of building wheels.
+{% /person %}
+
+{% person name="Tom Becker" role="Front of shop" %}
+Knows every part number by heart.
+{% /person %}
+{% /people %}
+`,
+    markdown: (_, children) => children.filter(Boolean).map(listItem).join('\n'),
+    behaviour: null,
+  },
+
+  person: {
+    description: 'One person, inside `people`.',
+    useWhen: 'Only inside `people`: one for each person. Use only what the person gave you, and never invent someone.',
+    attributes: {
+      name: {
+        type: 'string',
+        description: 'The person’s name.',
+        required: true,
+      },
+      role: {
+        type: 'string',
+        description: 'What they do.',
+        required: false,
+      },
+      image: {
+        type: 'url',
+        description: 'A picture of the person: a file next to the page, cropped square. It needs no alt text, since the name is beside it.',
+        required: false,
+      },
+    },
+    children: 'flow',
+    example: `{% people %}
+{% person name="Ana Ruiz" role="Head mechanic" %}
+Twenty years of building wheels.
+{% /person %}
+{% /people %}
+`,
+    markdown: ({ name, role }, children) => blocks([`**${text(name)}**${role ? `, ${text(role)}` : ''}`, ...children]),
+    behaviour: null,
+  },
+
+  timeline: {
+    description: 'Dated moments in order, down a line.',
+    useWhen: 'A story has dates: the history of the business, or what happens when. Holds one list, each item a date or a label in bold and then what happened. May change before 1.0.',
+    attributes: {},
+    children: 'flow',
+    example: `{% timeline %}
+- **1987** The shop opens in a converted stable.
+- **2004** We start building wheels to order.
+- **2026** The workshop doubles in size.
+{% /timeline %}
+`,
+    markdown: (_, children) => blocks(children),
+    behaviour: null,
+  },
+
+  plans: {
+    description: 'Prices side by side: each plan’s name, its price, what it includes and a button.',
+    useWhen: 'A page compares two to four things a visitor can buy or book. Holds `plan` blocks and nothing else. May change before 1.0.',
+    attributes: {},
+    children: 'flow',
+    example: `{% plans %}
+{% plan
+   name="Tune-up"
+   price="$60"
+   per="per bike"
+   href="/contact/"
+   action="Book a tune-up" %}
+- Gears and brakes adjusted
+- Chain cleaned and oiled
+{% /plan %}
+
+{% plan
+   name="Full service"
+   price="$140"
+   per="per bike"
+   href="/contact/"
+   action="Book a service"
+   featured=true %}
+- Everything in a tune-up
+- Bearings stripped and regreased
+{% /plan %}
+{% /plans %}
+`,
+    markdown: (_, children) => children.filter(Boolean).map(listItem).join('\n'),
+    behaviour: null,
+  },
+
+  plan: {
+    description: 'One plan, inside `plans`.',
+    useWhen: 'Only inside `plans`: one for each price. What it includes goes between the tags, as a list. Use the prices the person gave you, and never invent one.',
+    attributes: {
+      name: {
+        type: 'string',
+        description: 'What the plan is called.',
+        required: true,
+      },
+      price: {
+        type: 'string',
+        description: 'The price as it should read, with its currency, such as "$60" or "Free".',
+        required: true,
+      },
+      per: {
+        type: 'string',
+        description: 'What the price is for, such as "per month" or "per bike".',
+        required: false,
+      },
+      href: {
+        type: 'link',
+        description: 'Where the plan’s button goes. With no href there is no button.',
+        required: false,
+      },
+      action: {
+        type: 'string',
+        description: 'The words on the button. Needed with href.',
+        required: false,
+      },
+      featured: {
+        type: 'boolean',
+        description: 'True for the one plan to draw the eye to.',
+        required: false,
+        default: false,
+      },
+    },
+    children: 'flow',
+    example: `{% plans %}
+{% plan
+   name="Tune-up"
+   price="$60"
+   per="per bike"
+   href="/contact/"
+   action="Book a tune-up" %}
+- Gears and brakes adjusted
+- Chain cleaned and oiled
+{% /plan %}
+{% /plans %}
+`,
+    markdown: ({ name, price, per, href, action }, children) =>
+      blocks([`**${text(name)}**: ${text(price)}${per ? ` ${text(per)}` : ''}`, ...children, href !== undefined && action ? link(action, href) : '']),
+    behaviour: null,
+  },
+
+  logos: {
+    description: 'A row of small logos, all the same height.',
+    useWhen: 'A page names the brands a business stocks, its clients or where it has been written about. Holds Markdown images and nothing else, each with the name as its alt text. Use only logos the person has the right to show. May change before 1.0.',
+    attributes: {},
+    children: 'flow',
+    example: `{% logos %}
+![Shimano](./workshop.jpg)
+![Brompton](./workshop.jpg)
+{% /logos %}
 `,
     markdown: (_, children) => blocks(children),
     behaviour: null,

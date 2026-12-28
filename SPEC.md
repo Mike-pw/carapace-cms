@@ -544,11 +544,70 @@ Two things found on the way. A Markdown image was squashed on a phone, because n
 
 Not built here: a block that crops and its `ratio`. It comes with `hero` in step C7, the first block that crops.
 
+**The first four blocks of the core (step C7, built 2026-12-27).** Each is the page's own Markdown in a box of its own, so it reads the same with no styles and its Markdown copy is what the author wrote.
+
+| Block | What an author writes | What Carapace decides |
+| --- | --- | --- |
+| `hero` | The page's `# Heading`, a line or two and a button between the tags. `image` with `alt` (or `decorative=true`), `layout` (`split` or `stacked`) and `focus` (the part of the picture to keep) | It is as wide as the header, whatever the column it is written in. The picture is four by three beside the words and sixteen by nine under them. It is the page's first picture, so it loads at once. One to a page |
+| `steps` | One numbered list | Each number in a circle in the accent colour |
+| `stats` | One list, each item a figure in bold and then its label | Large figures in a row that wraps |
+| `business` | Nothing: `{% business /%}`, or `map=false` | The address, phone, email and hours from `content/site.json`, in the site's words, and a link to a map |
+
+Decided here, each on purpose:
+
+- **No words over a picture.** A hero's words sit beside its picture or above it. Words on a photo can't be held to 4.5:1 by a check, since the photo is the background.
+- **The build crops.** `Pic.astro` takes `ratio` (`4:3`, `16:9`, `1:1`) and `focus`, and Astro's image service cuts each size to the shape. A visitor downloads only what is shown, and the width and height on the picture are the shape drawn, so nothing jumps. A file too short for the shape is drawn narrower and never made bigger. A drawing, an animation or a picture at another address is cropped by the stylesheet. An author never types a ratio: the block names it.
+- **A picture that is as wide as the screen on a phone** is written in even steps (480, 800, 1200, 1600…) up to twice the widest it is drawn, and `sizes` says where it stops being as wide as the screen.
+- **The map is a link.** Measured first, in a browser with nothing stored: Google's map in a frame sets no cookie and loads 173 KB from three hosts, and OpenStreetMap's sets one short-lived cookie and loads 327 KB. Neither is the reason. An entry in the embed list is one exact host, so a map in a frame would put the whole of `www.google.com` on every site's list. No map host is on the default list. The link is a search for the address on Google Maps, or `"map"` in `content/site.json`, an https link of the owner's choosing. A site that wants the map in the page adds the host to its own embed list and uses `media`.
+- **A block's example may hold the page's heading.** `hero`'s does, since that is how it is used. The checks that put an example in a page leave their own heading out for it, and the dev page that shows every block draws it two levels down.
+
+The check says: a hero's picture with no alt text, an `image` that isn't a picture file or isn't there, a second hero on a page, `steps` or `stats` holding anything but its one list, a figure not in bold, and `business` on a site whose `site.json` has nothing for it to draw. `content/site.json` gained one word, `directions` ("Get directions"), which makes 26.
+
+**The second four (step C8, built 2026-12-27).**
+
+| Block | What an author writes | What Carapace decides |
+| --- | --- | --- |
+| `quote` | The person's words between the tags, `by`, and if there is one a `role` and an `image` | A figure: the words, then the name. The picture is 48 px, round, and says nothing to a screen reader, since the name is beside it |
+| `badge` | `label` and a `tone` (`plain`, `accent`, `success`, `warning`), inside a line or a heading | A pill. The tones are the theme's accent, tip and warning colours |
+| `gallery` | Markdown images, one to a line, and `columns` (2, 3 or 4) | Each is cut to four by three by the build, at the size a thumbnail needs. A phone gets two columns |
+| `carousel` | `label`, and pictures, blocks or paragraphs between the tags, each one an item | A row that scrolls sideways and stops at each item. Every item is in the page. No script, no arrows, no dots, and nothing moves by itself |
+
+Decided here:
+
+- **A gallery and a carousel hold Markdown images.** That is the least an author can type, the alt text is already checked, and the Markdown copy is what was written. The page is walked in order when it is read, so an image knows which block it is inside and is drawn that block's way.
+- **A carousel is a region with a name that takes the keyboard.** Measured in Chrome on a built page: with the row in focus, two presses of the right arrow moved it 366 px and it stopped with an item at its edge. The page sent no script. The accessibility tree holds the region under its label with all four pictures in it, and all three quotes in the second one. Safari on a phone is Mike's to try.
+- **No lightbox yet.** A picture in a gallery is not a link and opens nothing. Mike, 2026-12-27: he likes them and people expect one, mostly on a desktop, where a phone already zooms. No strong feeling. So it is wanted and not in the first version of the block: when it is built it is a behaviour, with the browser's own `<dialog>`, and the gallery works as it does now with scripts off.
+- **A small picture is written for one, two and three dots to the pixel** (48, 96 and 144 px for a portrait), since it is the same size on every screen. The check's "too small to look sharp" warning goes by where the picture is drawn: 352 px in a gallery or a carousel, 48 px beside a quote.
+- **`badge` sits inside a line**, as `icon` does. Its Markdown copy is its words in brackets.
+
+The check says: a quote with no `by`, a quote's `image` that isn't a picture file or isn't there, and a gallery that holds anything but Markdown images.
+
+**The third four (step C9, built 2026-12-27).** These four may change until 1.0, and the block list says so on each.
+
+| Block | What an author writes | What Carapace decides |
+| --- | --- | --- |
+| `people` | One `person` for each: `name`, and if there is one a `role` and an `image`, with a line about them between the tags | A list in a grid. The picture is 96 px, round, cut square by the build, and says nothing to a screen reader, since the name is beside it |
+| `timeline` | One list. Each item is a date or a label in bold, then what happened | The list down a line, with a dot at each date. It is still a list to a screen reader |
+| `plans` | One `plan` for each: `name`, `price`, and if wanted `per`, `href` with `action`, and `featured`. What it includes is a list between the tags | A list of cards side by side, one column on a phone. The featured one has the accent outline and the filled button |
+| `logos` | Markdown images, one to a line, each with the name as its alt text | A row that wraps. Each logo keeps its own shape and is drawn 40 px high |
+
+Decided here:
+
+- **`person` and `plan` are blocks of their own, and go only inside `people` and `plans`.** A person and a plan each have named parts (a name, a price, a button), and a list item can't hold those without a rule about what comes first. The check fails one outside its block, and fails anything else inside.
+- **`timeline` is one Markdown list.** A moment has only a date and words, so bold first is enough, as it is in `steps`. A page with no styles still reads in order.
+- **A price is words.** `price="$60"`, `price="Free"`, `price="From £40"`. Carapace does no sums with it and writes no currency. The author writes it as it should read.
+- **A plan with a link needs the words for its button**, `action`. There is no default such as "Choose", since the right words differ on every site. With no `href` there is no button.
+- **One plan may be `featured`.** The check doesn't count them: two is a choice an author can make.
+- **A logo is not cut to a shape**, where a gallery's picture is. It is written for one, two and three dots to the pixel at 160 px wide.
+- **The Markdown copy** writes each person as a list item, `**Name**, role`, then the line about them, and each plan as `**Name**: price per`, its list, and its link.
+
+The check says: `people` or `plans` that holds anything but its own item, a `person` or a `plan` outside its block, a plan with `href` and no `action`, a timeline that isn't one list or has an item with no bold start, a person's `image` that isn't a picture file or isn't there, and `logos` that holds anything but Markdown images.
+
 **A page that shows every block (step C3, built 2026-12-27).** `astro dev` serves `/_carapace/blocks/`: each block of the site, Carapace's and its own, drawn from its example in the site's own layout and styles. It follows the browser's light or dark setting, as every page does. An example that names a picture beside the page gets a sample picture, and the form example is drawn with a form the site has. `astro build` never gets the route, so the page is in no built site, sitemap or address list. Measured first: a route added only when the command is `dev` leaves no file and no word in a build, and a site could put a page of its own at the same address, so `carapace check` fails a page in `content/_carapace/`.
 
 **The theme check (step C5, built 2026-12-27).** `carapace check` reads `src/styles/custom.css` as text, with no browser: the names set on `:root`, for every visitor and inside `@media (prefers-color-scheme: dark)`, laid over the names of Carapace's own stylesheet in the order a browser reads them. It fails a pair of text and what it sits on under 4.5:1 in light or in dark (20 pairs, taken from what the stylesheet draws), and a name one typo from one of Carapace's that nothing in the file reads. It warns about a colour it can't work out (`color-mix()`, a see-through colour, any colour space but hex, `rgb()` and `hsl()`) and about a third font file. Measured first: a colour a site sets with no dark value is used in dark too, since the site's file loads after Carapace's dark block. So "no dark value" is no failure by itself. It fails when the light value can't be read in dark, and the fix line says to set it there. Fonts today: the starter names one file, a variable Manrope for headings, in an `@font-face` rule in `custom.css`, and text is the visitor's own font. The token names are the ones 0.1 has. None was renamed.
 
-**The site's language and words (step C6, built 2026-12-27).** `content/site.json` takes `"lang"`, a language tag that the layout writes on `<html>`, and `"words"`, the site's own for each word Carapace writes by itself. English and Carapace's words for whatever is left out. The words are in one table, `src/words.ts`, 24 of them when this was built (a video's captions label made 25 in step C6b): the skip link, the two menus' names, the home link's name, "Built with", the seven days and "to", a form's button and its hidden field's label, and what the Markdown copy says of a callout and a form. Found first, by a search of `components/` and `layouts/`: those were every word a component or the layout wrote. A name that isn't in the table stops the build with the nearest one and the whole list. Left in English on purpose: what search engines read as schema.org values (`Monday`), and `robots.txt`.
+**The site's language and words (step C6, built 2026-12-27).** `content/site.json` takes `"lang"`, a language tag that the layout writes on `<html>`, and `"words"`, the site's own for each word Carapace writes by itself. English and Carapace's words for whatever is left out. The words are in one table, `src/words.ts`, 24 of them when this was built (a video's captions label made 25 in step C6b, and the map link's words 26 in step C7): the skip link, the two menus' names, the home link's name, "Built with", the seven days and "to", a form's button and its hidden field's label, and what the Markdown copy says of a callout and a form. Found first, by a search of `components/` and `layouts/`: those were every word a component or the layout wrote. A name that isn't in the table stops the build with the nearest one and the whole list. Left in English on purpose: what search engines read as schema.org values (`Monday`), and `robots.txt`.
 
 **What an agent has to read stays small.** `AGENTS.md` at or under 2,000 tokens, and a page change at or under 5,000 in all, each held by a test. The block list has two levels: one line for each block first, then the whole entry of the ones a page uses.
 

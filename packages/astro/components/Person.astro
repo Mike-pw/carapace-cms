@@ -1,0 +1,12 @@
+---
+// One person, inside people: a picture, the name, what they do, and a line about them.
+import PagePic from './PagePic.astro';
+
+// Props come from the block registry, through the Markdoc schema.
+const { name, role, image } = Astro.props;
+---
+<li class="person">
+  {image && <PagePic block="person" class="person-picture" src={image} alt="" ratio="1:1" shown={96} />}
+  <p class="person-name"><strong>{name}</strong>{role && <span>{role}</span>}</p>
+  <slot />
+</li>

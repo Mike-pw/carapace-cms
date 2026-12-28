@@ -1,0 +1,29 @@
+---
+// The business's details, from content/site.json: the same fields the footer and the search engines' data read.
+import site from 'virtual:carapace/site';
+import { drawnBusiness, siteDetails } from '../dist/site.js';
+import { siteWords } from '../dist/words.js';
+
+// Props come from the block registry, through the Markdoc schema, with defaults filled in.
+const { map } = Astro.props;
+const { words } = siteWords(site);
+const drawn = drawnBusiness(siteDetails(site).business, words);
+if (!drawn) {
+  throw new Error(
+    `A page uses the business block, and content/site.json has no details for it to draw. ` +
+      `Add them: "business": { "phone": "+1 555 0100", "address": { "street": "12 Harbour Road", "city": "Halifax" } }.`,
+  );
+}
+---
+<div class="business">
+  {drawn.address.length > 0 && <address>{drawn.address.map((line, index) => <>{index > 0 && <br />}{line}</>)}</address>}
+  {(drawn.phone || drawn.email) && (
+    <p>
+      {drawn.phone && <a href={drawn.phone.href}>{drawn.phone.label}</a>}
+      {drawn.phone && drawn.email && <br />}
+      {drawn.email && <a href={drawn.email.href}>{drawn.email.label}</a>}
+    </p>
+  )}
+  {drawn.hours.length > 0 && <ul class="business-hours">{drawn.hours.map((line) => <li>{line}</li>)}</ul>}
+  {map && drawn.map && <p><a class="business-map" href={drawn.map}>{words.directions}</a></p>}
+</div>

@@ -24,7 +24,8 @@ const anyForm: Settings['forms'] = new Proxy(
 /** What the check says about a page that holds a block's example and nothing else, or undefined when it passes. */
 function blockProblem(tag: string, { example }: RegistryEntry, settings: Settings): string | undefined {
   if (!new RegExp(`\\{%\\s*${tag}[\\s/%]`).test(example)) return `It doesn't use '${tag}'.`;
-  const page = `---\ntitle: Example\ndescription: An example.\n---\n\n# Example\n\n${example}\n`;
+  // An example that holds the page's heading, as hero's does, is the whole page.
+  const page = `---\ntitle: Example\ndescription: An example.\n---\n\n${/^# /m.test(example) ? '' : '# Example\n\n'}${example}\n`;
   return checkPage(page, 'example', { ...settings, forms: anyForm }).find(({ level }) => level === 'error')?.message;
 }
 

@@ -856,6 +856,515 @@ aside:not(.callout) {
   }
 }
 
+/* A picture a block crops. The build cuts a photo to the shape, and these hold the shape for a file the build
+   leaves as it is: a drawing, an animation, a picture at another address. */
+.pic-4x3 {
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+}
+
+.pic-16x9 {
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+}
+
+.pic-1x1 {
+  aspect-ratio: 1;
+  object-fit: cover;
+}
+
+.pic-top {
+  object-position: top;
+}
+
+.pic-bottom {
+  object-position: bottom;
+}
+
+.pic-left {
+  object-position: left;
+}
+
+.pic-right {
+  object-position: right;
+}
+
+/* hero: the opening of a page, as wide as the header, whatever the width of the column it is written in */
+.hero {
+  --hero-width: min(100vw - 2.5rem, var(--wide));
+  width: var(--hero-width);
+  margin: 0 calc((100% - var(--hero-width)) / 2) 3rem;
+  display: grid;
+  gap: var(--gap-lg);
+  align-items: center;
+}
+
+.hero-words > :first-child {
+  margin-top: 0;
+}
+
+.hero-words > :last-child {
+  margin-bottom: 0;
+}
+
+.hero-words > :is(h1, h2, h3):first-child {
+  font-size: clamp(2.2rem, 1.4rem + 3.2vw, 3.5rem);
+  line-height: 1.08;
+}
+
+.hero-words > p {
+  font-size: 1.2rem;
+  color: var(--muted);
+  max-width: 34rem;
+}
+
+.hero picture {
+  display: block;
+}
+
+.hero-picture {
+  display: block;
+  width: 100%;
+  border-radius: var(--radius);
+}
+
+.hero-stacked {
+  text-align: center;
+}
+
+.hero-stacked .hero-words {
+  max-width: var(--measure);
+  margin-inline: auto;
+}
+
+.hero-stacked .hero-words > p {
+  margin-inline: auto;
+}
+
+.hero-stacked .stack-row {
+  justify-content: center;
+}
+
+@media (min-width: 52rem) {
+  .hero-split:not(.hero-plain) {
+    grid-template-columns: 1fr 1fr;
+    gap: 3rem;
+  }
+}
+
+/* steps: a numbered list, each number in a circle. An empty marker, and not none, so a screen reader still says it is a list. */
+.steps ol {
+  list-style-type: '';
+  counter-reset: step;
+  padding: 0;
+  margin: 0 0 1.5rem;
+  display: grid;
+  gap: 1.25rem;
+}
+
+.steps li {
+  counter-increment: step;
+  position: relative;
+  padding: 0.2rem 0 0 3.25rem;
+  min-height: 2.25rem;
+  margin: 0;
+}
+
+.steps li::before {
+  content: counter(step);
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 650;
+  line-height: 1;
+}
+
+.steps li strong {
+  color: var(--ink);
+}
+
+/* stats: a few figures in a row, each a large number over its label */
+.stats ul {
+  list-style-type: '';
+  padding: 0;
+  margin: 0 0 1.5rem;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+  gap: var(--gap-lg) var(--gap-md);
+}
+
+.stats li {
+  margin: 0;
+  color: var(--muted);
+  line-height: 1.4;
+}
+
+.stats li > strong:first-child {
+  display: block;
+  margin-bottom: 0.2rem;
+  font-family: var(--font-heading);
+  font-size: clamp(2rem, 1.5rem + 2vw, 2.75rem);
+  line-height: 1.1;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+/* business: where it is, how to reach it and when it is open */
+.business {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  gap: var(--gap-md) var(--gap-lg);
+  margin: 0 0 1.5rem;
+  padding: 1.25rem 1.5rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+.business :is(address, p, ul) {
+  margin: 0;
+}
+
+.business address {
+  font-style: normal;
+}
+
+.business-hours {
+  list-style-type: '';
+  padding: 0;
+}
+
+.business-hours li {
+  margin: 0;
+}
+
+/* quote: what someone said, and who */
+.quote {
+  margin: 0 0 1.5rem;
+  padding: 1.5rem 1.75rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--paper-2);
+}
+
+.quote blockquote {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  color: var(--ink);
+  font-size: 1.15rem;
+  line-height: 1.5;
+}
+
+.quote blockquote > :first-child {
+  margin-top: 0;
+}
+
+.quote blockquote > :last-child {
+  margin-bottom: 0;
+}
+
+.quote figcaption {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-top: 1rem;
+  font-size: 0.95rem;
+}
+
+.quote cite {
+  display: block;
+  font-style: normal;
+  font-weight: 650;
+  color: var(--ink);
+}
+
+.quote-picture {
+  display: block;
+  width: 3rem;
+  height: 3rem;
+  border-radius: 50%;
+}
+
+/* badge: a word or two in a pill */
+.badge {
+  display: inline-block;
+  padding: 0.1em 0.6em;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  font-family: var(--font);
+  font-size: 0.75rem;
+  font-weight: 650;
+  line-height: 1.5;
+  letter-spacing: 0.01em;
+  vertical-align: middle;
+  color: var(--text);
+  background: var(--paper-2);
+}
+
+.badge-accent {
+  border-color: transparent;
+  color: var(--on-accent);
+  background: var(--accent);
+}
+
+.badge-success {
+  border-color: var(--tip-line);
+  color: var(--tip);
+  background: var(--tip-soft);
+}
+
+.badge-warning {
+  border-color: var(--warn-line);
+  color: var(--warn);
+  background: var(--warn-soft);
+}
+
+/* gallery: pictures in a grid. A paragraph of Markdown images is the grid's own row of items. */
+.gallery {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: var(--gap-sm);
+  margin: 0 0 1.5rem;
+}
+
+.gallery > p {
+  display: contents;
+}
+
+.gallery picture {
+  display: block;
+}
+
+.gallery-picture {
+  display: block;
+  width: 100%;
+  border-radius: var(--radius-sm);
+}
+
+@media (min-width: 40rem) {
+  .gallery-3 {
+    grid-template-columns: repeat(3, 1fr);
+  }
+
+  .gallery-4 {
+    grid-template-columns: repeat(4, 1fr);
+  }
+}
+
+/* carousel: a row that scrolls sideways and stops at each item. No script, and nothing moves by itself. */
+.carousel {
+  display: flex;
+  gap: var(--gap-md);
+  margin: 0 0 1.5rem;
+  padding-bottom: 0.75rem;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scroll-padding-inline: 2px;
+}
+
+.carousel > p {
+  display: contents;
+}
+
+.carousel > :not(p),
+.carousel > p > * {
+  flex: 0 0 min(85%, 22rem);
+  margin: 0;
+  scroll-snap-align: start;
+}
+
+.carousel picture {
+  display: block;
+}
+
+.carousel-picture {
+  display: block;
+  width: 100%;
+  border-radius: var(--radius-sm);
+}
+
+/* A visitor who hasn't asked for less motion gets a glide between items. */
+@media (prefers-reduced-motion: no-preference) {
+  .carousel {
+    scroll-behavior: smooth;
+  }
+}
+
+/* people: a picture, a name and a line, in a grid */
+.people {
+  list-style-type: '';
+  padding: 0;
+  margin: 0 0 1.5rem;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 12rem), 1fr));
+  gap: var(--gap-lg) var(--gap-md);
+}
+
+.person {
+  margin: 0;
+}
+
+.person picture {
+  display: block;
+}
+
+.person-picture {
+  display: block;
+  width: 6rem;
+  height: 6rem;
+  margin-bottom: 0.75rem;
+  border-radius: 50%;
+}
+
+.person-name {
+  margin: 0 0 0.35rem;
+  line-height: 1.35;
+}
+
+.person-name strong {
+  display: block;
+  color: var(--ink);
+}
+
+.person-name span,
+.quote-role {
+  display: block;
+  color: var(--muted);
+  font-size: 0.95rem;
+}
+
+.person > p:not(.person-name) {
+  margin: 0;
+  font-size: 0.95rem;
+}
+
+/* timeline: dated moments down a line */
+.timeline ul {
+  list-style-type: '';
+  margin: 0 0 1.5rem;
+  padding: 0 0 0 1.5rem;
+  border-left: 2px solid var(--line-strong);
+  display: grid;
+  gap: 1.25rem;
+}
+
+.timeline li {
+  position: relative;
+  margin: 0;
+}
+
+.timeline li::before {
+  content: '';
+  position: absolute;
+  left: calc(-1.5rem - 1px - 0.375rem);
+  top: 0.55em;
+  width: 0.75rem;
+  height: 0.75rem;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 3px var(--paper);
+}
+
+.timeline li > strong:first-child {
+  display: block;
+  color: var(--ink);
+  font-family: var(--font-heading);
+}
+
+/* plans: prices side by side */
+.plans {
+  list-style-type: '';
+  padding: 0;
+  margin: 0 0 1.5rem;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  gap: var(--gap-md);
+  align-items: stretch;
+}
+
+.plan {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 1.5rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--paper);
+}
+
+.plan-featured {
+  border: 2px solid var(--accent);
+  padding: calc(1.5rem - 1px);
+}
+
+.plan-name {
+  margin: 0;
+  color: var(--ink);
+}
+
+.plan-price {
+  margin: 0.35rem 0 1rem;
+  color: var(--muted);
+  font-size: 0.95rem;
+}
+
+.plan-price strong {
+  margin-right: 0.4rem;
+  font-family: var(--font-heading);
+  font-size: 2rem;
+  line-height: 1.1;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.plan-holds {
+  flex: 1;
+  font-size: 0.95rem;
+}
+
+.plan-holds > :first-child {
+  margin-top: 0;
+}
+
+.plan-holds ul {
+  padding-left: 1.1rem;
+  list-style: disc;
+}
+
+.plan .button {
+  margin-top: 0.5rem;
+  text-align: center;
+}
+
+/* logos: a row of small logos, all the same height */
+.logos {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--gap-md) var(--gap-lg);
+  margin: 0 0 1.5rem;
+}
+
+.logos > p {
+  display: contents;
+}
+
+.logos-picture {
+  display: block;
+  width: auto;
+  height: 2.5rem;
+  max-width: 10rem;
+  object-fit: contain;
+}
+
 /* table */
 table {
   width: 100%;

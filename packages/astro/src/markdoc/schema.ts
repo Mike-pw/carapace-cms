@@ -101,7 +101,7 @@ export const markdocOwnTags: Readonly<Record<string, Schema>> = {
 };
 
 /** The tags that sit inside a line of text. Every other tag goes on its own lines. */
-export const inlineTags: readonly string[] = ['icon'];
+export const inlineTags: readonly string[] = ['icon', 'badge'];
 
 function tag(name: string, entry: RegistryEntry): Schema {
   return {

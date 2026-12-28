@@ -1,4 +1,5 @@
 import type { DrawnForm } from '../form-fields.js';
+import type { DrawnBusiness } from '../site.js';
 
 /**
  * The value types an attribute can hold. `url` is a string checked as an address: a site path, a
@@ -23,6 +24,8 @@ export interface RegistryAttribute {
 export interface MarkdownSite {
   /** The site's forms as they are drawn, by name. */
   forms: Readonly<Record<string, DrawnForm>>;
+  /** The business's details as the `business` block draws them, when `content/site.json` has any. */
+  business?: DrawnBusiness;
   /** The site's own words for what Carapace writes by itself, by the names in `words.ts`. English for any left out. */
   words?: Readonly<Record<string, string>>;
 }

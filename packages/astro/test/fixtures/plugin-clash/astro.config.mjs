@@ -3,15 +3,15 @@ import carapace from '@carapace-cms/astro';
 import { defineConfig } from 'astro/config';
 
 // Two plugins that register the same tag. The config can't be loaded, so nothing is checked or built.
-const badge = (name) => ({
+const sticker = (name) => ({
   name,
   components: {
-    badge: {
+    sticker: {
       description: 'A short label.',
       useWhen: 'A word or two should stand out as a label.',
-      attributes: { label: { type: 'string', description: 'The words on the badge.', required: true } },
+      attributes: { label: { type: 'string', description: 'The words on the sticker.', required: true } },
       children: 'none',
-      example: '{% badge label="New" /%}',
+      example: '{% sticker label="New" /%}',
       markdown: ({ label }) => String(label),
       behaviour: null,
       component: './src/blocks/Badge.astro',
@@ -20,5 +20,5 @@ const badge = (name) => ({
 });
 
 export default defineConfig({
-  integrations: [markdoc(), carapace({ plugins: [badge('labels'), badge('stickers')] })],
+  integrations: [markdoc(), carapace({ plugins: [sticker('labels'), sticker('stickers')] })],
 });

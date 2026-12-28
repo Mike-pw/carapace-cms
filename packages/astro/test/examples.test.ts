@@ -106,7 +106,7 @@ test('carapace check fails on two plugins that register the same tag, and names 
   );
   expect(result.code).toBe(1);
   expect(result.stderr).toBe(
-    "carapace check couldn't read astro.config.mjs: Plugins 'labels' and 'stickers' both register the tag 'badge'. " +
+    "carapace check couldn't read astro.config.mjs: Plugins 'labels' and 'stickers' both register the tag 'sticker'. " +
       'A tag comes from one plugin: remove one of them, or rename its tag.\n',
   );
 });

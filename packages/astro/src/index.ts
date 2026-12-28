@@ -9,7 +9,7 @@ import { writeRedirects } from './addresses.js';
 import { blockPageAddress, blockPageFile, blockPictureAddress, blockPageSource } from './block-page.js';
 import { frameSrc } from './embeds.js';
 import { drawnForms, formAction } from './forms.js';
-import { siteName, siteUrl, siteWordsAt, writeCopies, writeFound } from './found.js';
+import { siteBusinessAt, siteName, siteUrl, siteWordsAt, writeCopies, writeFound } from './found.js';
 import { writeHeaders } from './headers.js';
 import { siteStylesFile } from './folders.js';
 import { legacyFiles } from './legacy.js';
@@ -280,7 +280,7 @@ export default function carapace(options: CarapaceOptions = {}): AstroIntegratio
         else if (shared.why) logger.info(shared.why);
 
         // For search engines and AI tools, once the pages are known to be good.
-        writeCopies(out, root, pageFiles(root), settings.registry, { forms: drawnForms(settings.forms, site, base), words: siteWordsAt(root) });
+        writeCopies(out, root, pageFiles(root), settings.registry, { forms: drawnForms(settings.forms, site, base), words: siteWordsAt(root), business: siteBusinessAt(root) });
         const found = writeFound(out, site, base, theirSitemap, siteName(root));
         if (found.listed > 0) logger.info(`sitemap.xml lists ${found.listed} ${found.listed === 1 ? 'page' : 'pages'}, and robots.txt points to it.`);
         else if (!found.sitemap) logger.info(`No sitemap: the site's address isn't set. Add "url": "https://..." to ${siteFile}.`);

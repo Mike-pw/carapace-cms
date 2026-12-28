@@ -104,7 +104,7 @@ describe('what the schema refuses', () => {
       "tag-placement-invalid: 'card' tag should be block",
     ]);
     // An icon belongs inside text, and may also stand on its own line.
-    expect(inlineTags).toEqual(['icon']);
+    expect(inlineTags).toEqual(['icon', 'badge']);
     expect(problems('Free {% icon name="check" /%} delivery.\n\n{% icon name="check" /%}\n')).toEqual([]);
   });
 
@@ -195,6 +195,10 @@ describe('the url type', () => {
       ['media', 'poster'],
       ['media', 'captions'],
       ['button', 'href'],
+      ['hero', 'image'],
+      ['quote', 'image'],
+      ['person', 'image'],
+      ['plan', 'href'],
     ]);
 
     for (const [name, attribute] of urls) {
@@ -240,9 +244,9 @@ describe('the preset', () => {
       });
       expect(existsSync(path.join(components, componentFile(name))), name).toBe(true);
     }
-    // Three files here are not blocks: the analytics loader, which the page route adds and content can't name,
-    // the one drawer of pictures every block uses, and the Markdown image that goes through it.
-    const notBlocks = ['Analytics.astro', 'MarkdownImage.astro', 'Pic.astro'];
+    // Four files here are not blocks: the analytics loader, which the page route adds and content can't name,
+    // the one drawer of pictures every block uses, the Markdown image that goes through it, and the picture a block names.
+    const notBlocks = ['Analytics.astro', 'MarkdownImage.astro', 'PagePic.astro', 'Pic.astro'];
     expect(readdirSync(components).sort()).toEqual([...withComponent.map(componentFile), ...notBlocks].sort());
   });
 
