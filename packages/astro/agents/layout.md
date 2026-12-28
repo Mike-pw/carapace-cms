@@ -16,7 +16,7 @@ It wraps Carapace's own layout, which draws the header, the menu and the footer,
   | A list of the page's sections beside a long page | `shape: article` |
   | That list and a menu of the pages in the same folder | `shape: docs` on each page of the folder. `order: 2` in the metadata puts a page second in that menu. |
 
-  Carapace also does three things by itself. A menu of more than three links folds behind a button on a phone. A page inside a folder shows the way back up, and `"breadcrumb": false` in `content/site.json` turns that off. Each `##` and `###` heading has a small link to itself, and `"sectionLinks": false` turns that off.
+  Carapace also does three things by itself. A menu of more than three links folds behind a button on a phone. A page inside a folder shows the way back up, and `"breadcrumb": false` in `content/site.json` turns that off. Each `##` and `###` heading has a small link to itself, and `"sectionLinks": false` turns that off. An article with a `date` says the day it was published under its words, and the day it changed when it has `updated`.
 - **Keep what is there:** the icon line, the `<slot />`, and the `{site.setup && <Setup />}` line.
 - **One frame for the whole site.** A single page can't pick a different one.
 

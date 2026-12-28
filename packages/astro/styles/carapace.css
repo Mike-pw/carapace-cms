@@ -607,7 +607,7 @@ hr {
   display: grid;
   gap: 0 3rem;
   grid-template-columns: minmax(0, 1fr);
-  grid-template-areas: 'trail' 'sections' 'main' 'menu';
+  grid-template-areas: 'trail' 'sections' 'main' 'dates' 'menu';
 }
 
 .frame > .trail {
@@ -628,6 +628,26 @@ hr {
 .frame > .trail + .frame-sections + .prose,
 .frame > .trail + .prose {
   padding-top: 1.5rem;
+}
+
+/* The days an article was published and last changed, under its words. */
+.page-dates {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.5rem;
+  margin: 0;
+  padding: 1rem 0 2.5rem;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.frame > .page-dates {
+  grid-area: dates;
+}
+
+.page-dates-alone {
+  max-width: var(--measure);
 }
 
 .frame-sections,
@@ -702,13 +722,13 @@ hr {
   .frame {
     justify-content: center;
     grid-template-columns: minmax(0, var(--measure)) 14rem;
-    grid-template-areas: 'trail .' 'main sections';
+    grid-template-areas: 'trail .' 'main sections' 'dates .';
   }
 
   .shape-docs .frame {
     grid-template-columns: 14rem minmax(0, var(--measure));
-    grid-template-areas: 'menu trail' 'menu sections' 'menu main';
-    grid-template-rows: auto auto 1fr;
+    grid-template-areas: 'menu trail' 'menu sections' 'menu main' 'menu dates';
+    grid-template-rows: auto auto 1fr auto;
   }
 
   .shape-article .frame-sections,
@@ -734,8 +754,8 @@ hr {
 @media (min-width: 82rem) {
   .shape-docs .frame {
     grid-template-columns: 14rem minmax(0, var(--measure)) 14rem;
-    grid-template-areas: 'menu trail .' 'menu main sections';
-    grid-template-rows: auto 1fr;
+    grid-template-areas: 'menu trail .' 'menu main sections' 'menu dates .';
+    grid-template-rows: auto 1fr auto;
   }
 
   .shape-docs .frame-sections {

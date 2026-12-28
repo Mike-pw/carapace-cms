@@ -29,6 +29,9 @@ export const defaultWords = {
   inThisSection: 'In this section',
   /** The name of the small link beside a section's heading. */
   sectionLink: 'Link to this section',
+  /** Before the day an article was published, and the day it last changed. */
+  published: 'Published',
+  updated: 'Updated',
   /** Before "Carapace", in the footer's last line. */
   builtWith: 'Built with',
   /** Between two days or two times: "Mon to Fri", "09:00 to 17:00". */

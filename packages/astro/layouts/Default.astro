@@ -45,6 +45,9 @@ const trail = wantsTrail ? crumbs(page.id, titles, words.homePage) : [];
 const onThisPage = shape === 'article' || shape === 'docs' ? sections(Astro.props.headings ?? Astro.locals.carapaceHeadings) : [];
 // The pages in the same folder, beside a docs page.
 const inThisSection = shape === 'docs' ? folderMenu(page.id, titles) : [];
+// An article says when it was published and when it last changed, in the page's language. The data block holds the same days.
+const day = new Intl.DateTimeFormat(lang, { dateStyle: 'long', timeZone: 'UTC' });
+const dates = shape === 'article' && date ? [{ label: words.published, on: date }, ...(updated ? [{ label: words.updated, on: updated }] : [])] : [];
 // A menu of more than three links folds behind a button on a phone. A short one stays as it is.
 const folds = nav.length > 3;
 const data =
@@ -145,6 +148,8 @@ const data =
           <main id="content" class="prose">
             <slot />
           </main>
+          {/* Outside main, like the way back up: main holds the page's own words. */}
+          {dates.length > 0 && <p class="page-dates">{dates.map(({ label, on }) => <span>{label} <time datetime={on.toISOString().slice(0, 10)}>{day.format(on)}</time></span>)}</p>}
           {inThisSection.length > 0 && (
             <nav class="frame-menu" aria-label={words.inThisSection}>
               <p>{words.inThisSection}</p>
@@ -161,6 +166,7 @@ const data =
             </nav>
           )}
           <main id="content" class="wrap prose"><slot /></main>
+          {dates.length > 0 && <p class="wrap page-dates page-dates-alone">{dates.map(({ label, on }) => <span>{label} <time datetime={on.toISOString().slice(0, 10)}>{day.format(on)}</time></span>)}</p>}
         </>
       )}
     </slot>

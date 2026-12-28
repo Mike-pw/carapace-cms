@@ -128,8 +128,10 @@ describe('the frame in a built site', () => {
     write('guides/index.mdoc', 'Guides', 'shape: docs\n', sectionsOf(['Start here', 'What you need']));
     write('guides/chain.mdoc', 'Clean a chain', 'shape: docs\norder: 1\n', sectionsOf(['Clean it', 'Oil it']));
     write('guides/brakes.mdoc', 'Adjust the brakes', 'order: 2\n', 'One paragraph, and no sections.');
-    write('story.mdoc', 'Forty years', 'shape: article\n', `${sectionsOf(['The stable', 'The move'])}\n\n{% card %}\n### Inside a card\n\nWords.\n{% /card %}`);
+    write('story.mdoc', 'Forty years', 'shape: article\ndate: 2026-07-10\nupdated: 2026-08-01\n', `${sectionsOf(['The stable', 'The move'])}\n\n{% card %}\n### Inside a card\n\nWords.\n{% /card %}`);
     write('welcome.mdoc', 'Welcome', 'shape: landing\n', 'Some words.');
+    write('note.mdoc', 'A short note', 'shape: article\ndate: 2026-07-10\n', 'One paragraph, and no sections.');
+    write('dated.mdoc', 'A dated page', 'date: 2026-07-10\n', 'Not an article.');
     try {
       await promisify(execFile)(process.execPath, [astro, 'build', '--root', root], { env });
     } catch (error) {
@@ -208,5 +210,17 @@ describe('the frame in a built site', () => {
     expect(copy).not.toContain('Link to this section');
     expect(copy).not.toContain('On this page');
     expect(copy).not.toContain('Closed 24 December');
+  });
+
+  test('an article says the day it was published and the day it changed, under its words and outside main', () => {
+    const html = built('story/index.html');
+    expect(html).toContain('</main><p class="page-dates"><span>Published <time datetime="2026-07-10">July 10, 2026</time></span><span>Updated <time datetime="2026-08-01">August 1, 2026</time></span></p>');
+    // An article with no sections has no side column, and still says its day.
+    expect(built('note/index.html')).toContain('</main><p class="wrap page-dates page-dates-alone"><span>Published <time datetime="2026-07-10">July 10, 2026</time></span></p>');
+  });
+
+  test('a page that isn’t an article shows no day', () => {
+    expect(built('dated/index.html')).not.toContain('page-dates');
+    expect(built('guides/chain/index.html')).not.toContain('page-dates');
   });
 });
