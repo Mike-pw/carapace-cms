@@ -125,6 +125,11 @@ iframe {
   max-width: 100%;
 }
 
+/* A picture narrower than its file keeps its shape. Its width and height say the shape before it loads, so nothing jumps. */
+img {
+  height: auto;
+}
+
 a {
   color: var(--accent-ink);
   text-underline-offset: 0.18em;

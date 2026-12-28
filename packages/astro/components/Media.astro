@@ -1,10 +1,15 @@
 ---
-import { Image } from 'astro:assets';
+import { getImage } from 'astro:assets';
 import { embeds } from 'virtual:carapace/settings';
+import site from 'virtual:carapace/site';
 import { embedAttributes, isEmbed, listed } from '../dist/embeds.js';
+import { columnWidth } from '../dist/pictures.js';
+import { siteWords } from '../dist/words.js';
+import Pic from './Pic.astro';
 
 // Props come from the block registry, through the Markdoc schema, with defaults filled in.
-const { src, type, alt, decorative } = Astro.props;
+// `first` isn't an attribute an author writes: the page's Markdoc sets it on the first picture of the page.
+const { src, type, alt, decorative, poster, captions, first } = Astro.props;
 const classes = `media media-${type}`;
 
 // A file next to the page goes through Astro's pipeline, the same way ![alt](./file.png) does:
@@ -13,9 +18,10 @@ const images = import.meta.glob<{ default: ImageMetadata }>(
   '/content/**/*.{png,jpg,jpeg,webp,avif,gif,svg}',
   { eager: true },
 );
-const files = import.meta.glob<string>('/content/**/*.{mp4,webm,mp3,m4a,ogg,wav}', {
+const files = import.meta.glob<string>('/content/**/*.{mp4,webm,mp3,m4a,ogg,wav,vtt}', {
   eager: true,
-  query: '?url',
+  // Never as a data: address, which Vite writes for a small file and the check on the built page refuses.
+  query: '?url&no-inline',
   import: 'default',
 });
 
@@ -35,15 +41,26 @@ if (local) {
 const image = file && type === 'image' ? images[file]?.default : undefined;
 const url = file && type !== 'image' ? files[file] : src;
 
+// A video's poster is a picture like any other: one WebP, no wider than a sharp screen shows it. With one,
+// the player has something to show, so it downloads nothing of the video until a visitor presses play.
+const beside = (name: string): string => new URL(name, `file:///${Astro.locals.carapacePage}`).pathname;
+const posterFile = type === 'video' && poster ? images[beside(poster)]?.default : undefined;
+const shown = posterFile ? await getImage({ src: posterFile, width: Math.min(posterFile.width, columnWidth * 2), format: 'webp' }) : undefined;
+const track = type === 'video' && captions ? files[beside(captions)] : undefined;
+const { lang, words } = siteWords(site);
+
 // The embed list is the site's, from its config. `carapace check` says the same, with the line.
 const embed = type === 'embed';
 if (embed && !isEmbed(src, embeds)) {
   throw new Error(`An embed comes only from ${listed(embeds)}, over https. Got '${src}'.`);
 }
 ---
-{type === 'image' && image && <Image class={classes} src={image} alt={decorative ? '' : alt} />}
-{type === 'image' && !image && <img class={classes} src={src} alt={decorative ? '' : alt} />}
-{type === 'video' && <video class={classes} src={url} controls aria-label={alt}></video>}
+{type === 'image' && <Pic class={classes} first={first} image={image} src={image ? undefined : src} alt={decorative ? '' : alt} />}
+{type === 'video' && (
+  <video class={classes} src={url} controls aria-label={alt} preload={shown ? 'none' : 'metadata'} poster={shown?.src} width={shown?.attributes.width} height={shown?.attributes.height}>
+    {track && <track kind="captions" src={track} srclang={lang} label={words.captions} />}
+  </video>
+)}
 {type === 'audio' && <audio class={classes} src={url} controls aria-label={alt}></audio>}
 {
   embed && (

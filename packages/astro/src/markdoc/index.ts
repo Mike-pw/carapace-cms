@@ -1,8 +1,12 @@
-import { component, nodes, type ResolvedAstroMarkdocConfig } from '@astrojs/markdoc/config';
+import { component, Markdoc, nodes, type ResolvedAstroMarkdocConfig } from '@astrojs/markdoc/config';
+import type { Config, Node, Schema } from '@markdoc/markdoc';
 import { sharedSettings } from '../settings.js';
 import { tagSchemas } from './schema.js';
 
 export { componentFile } from '../blocks.js';
+
+/** The name the page's route hands the Markdown image's component over under, as a Markdoc variable. */
+export const imageVariable = 'carapaceImage';
 
 /**
  * The Carapace preset for Markdoc: every block in the registry as a tag, each
@@ -23,7 +27,48 @@ export default function carapaceMarkdoc(): ResolvedAstroMarkdocConfig {
   const { registry, components } = sharedSettings();
 
   return {
-    nodes: { document },
+    nodes: {
+      document: {
+        ...document,
+        // A Markdown image, ![alt](./file.jpg), is drawn by the component the page's route hands over, which is
+        // the one the media block draws with. A preset can't name that component under `nodes.image`: the
+        // Markdoc integration puts its own image node over a preset's (measured 2026-12-27). So the page's
+        // content is transformed with the image node below in its place.
+        transform: (node, config) => {
+          // The first picture of a page is the one a visitor sees first, so it alone loads at once. Which one
+          // that is, is read here, where the page is walked in the order it is written. A component can't
+          // tell: Astro draws the parts of a page side by side (measured 2026-12-27).
+          let seen = false;
+          const first = (): { first: true } | undefined => (seen ? undefined : ((seen = true), { first: true }));
+          const media = config.tags?.media;
+          const tags = media?.render
+            ? {
+                ...config.tags,
+                media: {
+                  ...media,
+                  transform: (each: Node, inner: Config) => {
+                    const attributes = each.transformAttributes(inner);
+                    return new Markdoc.Tag(media.render, { ...attributes, ...(attributes.type === 'image' ? first() : undefined) }, each.transformChildren(inner));
+                  },
+                } satisfies Schema,
+              }
+            : config.tags;
+          const drawn: unknown = config.variables?.[imageVariable];
+          // A Markdown image with no component handed over is drawn as the Markdoc integration draws it.
+          const image: Schema | undefined = drawn
+            ? {
+                ...config.nodes?.image,
+                transform: (each) => {
+                  const { src, alt, title, __optimizedSrc: file } = each.attributes as Record<string, unknown>;
+                  // `file` is the picture as Astro read it, when it is beside the page. `src` is the address as written.
+                  return new Markdoc.Tag(drawn as string, { src: file ?? src, alt, title, ...first() });
+                },
+              }
+            : undefined;
+          return node.transformChildren({ ...config, tags, nodes: image ? { ...config.nodes, image } : config.nodes });
+        },
+      },
+    },
     tags: Object.fromEntries(
       Object.entries(tagSchemas(registry)).map(([name, schema]) => {
         const file = components[name];

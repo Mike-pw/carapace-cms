@@ -577,7 +577,7 @@ describe('a file next to the page', () => {
   });
 
   test('a site path or an address on another host is not looked for', () => {
-    const source = page('{% media src="/logo.png" alt="The logo" /%}\n\n![A wheel](https://images.example.com/wheel.png)\n');
+    const source = page('{% media src="/logo.svg" alt="The logo" /%}\n\n![A wheel](https://images.example.com/wheel.png)\n');
     expect(using(source, beside())).toEqual([]);
   });
 

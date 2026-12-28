@@ -19,6 +19,7 @@ const findFrom =
   (src) => {
     const file = path.resolve(root, path.dirname(page), src.replace(/[?#].*$/, ''));
     return {
+      file,
       path: path.relative(root, file).split(path.sep).join('/'),
       exists: statSync(file, { throwIfNoEntry: false })?.isFile() ?? false,
     };

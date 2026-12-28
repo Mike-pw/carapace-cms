@@ -170,7 +170,9 @@ const blocks = [
   `<meta http-equiv="content-security-policy" content="object-src 'none';base-uri 'none';frame-src https://www.loom.com;`,
   `'strict-dynamic'; style-src 'self' ;">`,
 ];
-if (!/<img src="\/_astro\/workshop\.[\w-]+\.webp" alt="A picture next to the page"[^>]* width="80" height="60"/.test(html)) {
+// A picture next to the page: AVIF first with WebP behind it, its width and height, and loaded at once as the page's first.
+const picture = html.match(/<picture><source srcset="\/_astro\/workshop\.[\w-]+\.avif[^"]*" type="image\/avif"[^>]*><img [^>]*>/)?.[0] ?? '';
+if (!/src="\/_astro\/workshop\.[\w-]+\.webp"/.test(picture) || !['alt="A picture next to the page"', 'width="80"', 'height="60"', 'fetchpriority="high"'].every((part) => picture.includes(part)) || picture.includes('loading="lazy"')) {
   throw new Error(`The built page has no optimised media image:\n${html}`);
 }
 for (const block of blocks) {

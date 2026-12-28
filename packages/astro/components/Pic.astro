@@ -1,0 +1,17 @@
+---
+// One picture, drawn the same way wherever a block or a page puts it: several sizes for a file
+// of the site, in AVIF with WebP for a browser without it, its width and height so nothing
+// jumps, and the first one on a page loaded first. Every other one waits until it is near the screen.
+import { Image, Picture } from 'astro:assets';
+import { sizesFor, takesFormats, wideSizes } from '../dist/pictures.js';
+
+// `image` is a file of the site, as Astro imports it. `src` is an address, for a picture from elsewhere.
+// `shown` is the widest the block draws it, in CSS pixels. `wide` is a picture as wide as the screen.
+// No `layout` is given to Astro: it would add its own attributes and styles, and the package's stylesheet already keeps a picture inside its column.
+// `first` is true for the first picture of a page, which the page's Markdoc says (see markdoc/index.ts).
+const { image, src, alt, class: classes, shown, wide = false, first = false } = Astro.props;
+const several = image && takesFormats(image.format) ? (wide ? wideSizes(image.width) : sizesFor(image.width, shown)) : undefined;
+---
+{image && several && <Picture class={classes} src={image} alt={alt} formats={['avif']} fallbackFormat="webp" width={several.width} widths={several.widths} sizes={several.sizes} priority={first} />}
+{image && !several && <Image class={classes} src={image} alt={alt} priority={first} />}
+{!image && <img class={classes} src={src} alt={alt} loading={first ? 'eager' : 'lazy'} decoding="async" fetchpriority={first ? 'high' : undefined} />}

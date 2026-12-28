@@ -281,10 +281,12 @@ Today `media` and a Markdown image go through Astro's `<Image>` once: one size, 
 
 Find out first, in Astro 7's own docs (rule 2): what `<Image>` and `<Picture>` give today for sizes and formats, what the responsive image options do, and what each costs in build time on a site with 50 pictures. What Lighthouse says about the starter's home page with one large photo, before and after. What quality settings look right: build one page with the same photo at three settings and put the screenshots in the pull request for Mike to judge.
 Done when: a test reads the built page of each case above. The build time for 50 pictures, and the weight of a page before and after, are in the pull request.
+Built 2026-12-27, on the branch `c6b-pictures`. What was measured and what was built are in SPEC.md, "Pictures as built". In short: AVIF with WebP behind it in four widths, 31 s for 50 photos cold and 1.4 s after, 29 KB to a laptop and 79 KB to a phone where it was 390 KB, and a phone on slow 4G sees the first photo at 1.7 s where it took 4.1 s. Three things differ from the lines above. `ratio` and the part to keep in view move to step C7, with `hero`, the first block that crops. "Captions when the site has them" is a `captions` file on `media`, with `poster` beside it. And the check gained a fourth warning, a photo in `public/`, which the build can't resize. A site that moves to this version and keeps photos in `public/` sees that warning: the migration note for step 20 has to say so. The strip of one photo at three quality settings is not in the repository, because the photo was downloaded as a sample. It goes in the pull request.
 
 **Step C7. Blocks, first batch: `hero`, `business`, `steps`, `stats`.**
 For each: the registry entry, the component, the styles from tokens, the Markdown form, an example.
 Find out first: for `business`, which map host goes on the embed list and what it sets in a visitor's browser. A link to a map needs neither, and is the default.
+`hero` is the first block that crops a picture, so `Pic.astro` gains `ratio` and the part to keep in view here (moved from step C6b), with a test that the built picture has that shape and nothing jumps.
 Done when: the contract passes for all four, with nothing left out of it.
 
 **Step C8. Blocks, second batch: `quote`, `badge`, `gallery`, `carousel`.**

@@ -169,6 +169,16 @@ Simple plans for small sites.
         required: false,
         default: false,
       },
+      poster: {
+        type: 'url',
+        description: 'For a video: the picture shown before it plays, a file next to the page. With one, nothing of the video is downloaded until a visitor presses play.',
+        required: false,
+      },
+      captions: {
+        type: 'url',
+        description: 'For a video: its captions, a .vtt file next to the page.',
+        required: false,
+      },
     },
     children: 'none',
     example: `{% media src="./workshop.jpg" alt="Two people repairing a bicycle" /%}
