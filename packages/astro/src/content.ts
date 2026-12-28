@@ -1,3 +1,4 @@
+import { looseShape } from './lists.js';
 import { defineCollection } from 'astro/content/config';
 import { glob } from 'astro/loaders';
 import { z } from 'astro/zod';
@@ -22,9 +23,9 @@ export const collectionName = 'pages';
  * ```
  */
 export function pages() {
-  const { fields } = sharedSettings();
+  const { fields, lists } = sharedSettings();
   return defineCollection({
     loader: glob({ pattern: '**/*.mdoc', base: `./${contentFolder}` }),
-    schema: ({ image }) => z.strictObject(frontmatterShape(image, fields)),
+    schema: ({ image }) => z.strictObject({ ...looseShape(lists), ...frontmatterShape(image, fields) }),
   });
 }

@@ -7,6 +7,7 @@ import { promisify } from 'node:util';
 import { keepList } from './addresses.js';
 import { listingChanges } from './check/listing.js';
 import { formChanges, formsIn } from './forms.js';
+import { listChanges, listsIn } from './lists.js';
 import { reportBuilt, type BuiltResult } from './check/html.js';
 import { check, pageFiles, report, withoutRepeats } from './check/index.js';
 import { ci } from './ci.js';
@@ -396,7 +397,7 @@ async function main(args: string[]): Promise<number> {
         problems: [...result.problems, ...(built?.problems ?? [])].filter(({ level }) => level === 'error').map(line),
         ...(failure ? { failure: failure.split('\n')[0] ?? failure } : {}),
         // Against main's copy of the settings, when the check was told where main is.
-        ...(mainFolder !== undefined ? { forms: formChanges(formsIn(mainFolder), formsIn(root)) } : {}),
+        ...(mainFolder !== undefined ? { forms: formChanges(formsIn(mainFolder), formsIn(root)), lists: listChanges(listsIn(mainFolder), listsIn(root)) } : {}),
         ...(unprotected ? { unprotected } : {}),
       }),
     );

@@ -9,7 +9,7 @@ import type { CarapaceOptions } from './settings.js';
  */
 export const settingsFile = 'carapace.settings.json';
 
-type FromFile = Pick<CarapaceOptions, 'layout' | 'forms' | 'embeds' | 'analytics'>;
+type FromFile = Pick<CarapaceOptions, 'layout' | 'forms' | 'embeds' | 'analytics' | 'lists'>;
 
 const wrong = (what: string, fix: string): Error => new Error(`${settingsFile}: ${what}\n  fix: ${fix}`);
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -39,6 +39,10 @@ const shapes: { [name in keyof Required<FromFile>]: (value: unknown) => void } =
   },
   embeds(value) {
     if (!Array.isArray(value)) throw wrong('"embeds" must be a list of hosts.', 'Write it like "embeds": ["player.vimeo.com"].');
+  },
+  lists(value) {
+    // Only the outline is read here. What a list may hold is checked in `lists.ts`, once the page fields are known.
+    if (!isObject(value)) throw wrong('"lists" must hold each list by the name of its folder in content/.', 'Write it like "lists": { "recipes": { "pages": true, "fields": { } } }.');
   },
   analytics(value) {
     const example = '"analytics": { "cloudflare": "<token>" }';

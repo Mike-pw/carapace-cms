@@ -9,7 +9,9 @@
 // can wrap this one and fill its named slots: `head`, `brand`, `header-end`, `main` and `footer`.
 import { getCollection } from 'astro:content';
 import site from 'virtual:carapace/site';
+import { lists } from 'virtual:carapace/settings';
 import { folderMenu, sections, shapeClass } from '../dist/frame.js';
+import { isShownOnly } from '../dist/lists.js';
 import { addressLines as lines, creditLink, daysSaid, dial, isCurrent, navLinks, profileName, siteDetails } from '../dist/site.js';
 import { blockFacts, crumbs, dataBlock, structuredData } from '../dist/structured.js';
 import { siteWords } from '../dist/words.js';
@@ -36,7 +38,7 @@ const canonical = Astro.site && !noindex ? new URL(path, Astro.site).href : unde
 // Every page of the site, when something drawn here needs them: the trail, or a docs page's menu.
 const deep = page.id.replace(/\/index$/, '').includes('/');
 const wantsTrail = breadcrumb && deep && shape !== 'landing';
-const pages = (canonical && !theirs('application/ld+json')) || wantsTrail || shape === 'docs' ? await getCollection('pages', ({ data }) => !data.draft) : undefined;
+const pages = (canonical && !theirs('application/ld+json')) || wantsTrail || shape === 'docs' ? await getCollection('pages', ({ id, data }) => !data.draft && !isShownOnly(id, lists)) : undefined;
 const all = canonical && !theirs('application/ld+json') ? pages : undefined;
 const titles = (pages ?? []).map((entry) => ({ id: entry.id, title: entry.data.title, order: entry.data.order }));
 // The way back up, for a page inside a folder. The page itself is its last step, and is not a link.

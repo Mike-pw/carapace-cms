@@ -145,6 +145,8 @@ export default function carapace(options: CarapaceOptions = {}): AstroIntegratio
             // The forms as the component draws them, and never the settings as written.
             `export const forms = ${JSON.stringify(drawnForms(settings.forms, site, config.base))};`,
             `export const embeds = ${JSON.stringify(settings.embeds)};`,
+            // The site's lists of things, for the page route and for the block that shows one.
+            `export const lists = ${JSON.stringify(settings.lists)};`,
             // Drafts render in dev and never in build.
             `export const showDrafts = ${JSON.stringify(command === 'dev')};`,
             // Counted on the built site only, so a visit in dev is never one.

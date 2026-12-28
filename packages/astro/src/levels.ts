@@ -85,7 +85,7 @@ export const kinds = {
   settings: kind(
     3,
     'The site’s settings',
-    'Which layout the site uses, where its forms send answers, which other sites it may embed, and whether visits are counted.',
+    'Which layout the site uses, where its forms send answers, which other sites it may embed, whether visits are counted, and its lists of things with the fields each entry has.',
     'What the check’s comment says was added or taken away, by name. Then the page with the form or the embed.',
     'Nothing. A form’s address, an embed’s host and analytics go in carapace.settings.json.',
   ),
