@@ -176,7 +176,11 @@ export async function create(options: Options, world: World): Promise<Result> {
   let id = '';
   if (!local) {
   for (const tool of ['git', 'gh'] as const) {
-    if ((await run(tool, ['--version'])).code === 0) {
+    // A terminal that was open before a tool was installed doesn't know its folder yet, so this run looks there itself:
+    // before it offers to install one that is already here, and again after it installs one.
+    const there = async (): Promise<boolean> => (await run(tool, ['--version'])).code === 0;
+    const found = async (): Promise<boolean> => (await there()) || (world.look?.(tool) === true && (await there()));
+    if (await found()) {
       done(tool === 'git' ? 'git' : 'gh, GitHub’s command-line tool');
       continue;
     }
@@ -190,9 +194,9 @@ export async function create(options: Options, world: World): Promise<Result> {
       return stop(`fix: Install it from ${way.link}, then run this again.`);
     }
     const code = await show(way.command[0], way.command[1]);
-    // A terminal that was open before the install doesn't know the tool's folder yet, so this run looks there itself.
-    const there = async (): Promise<boolean> => (await run(tool, ['--version'])).code === 0;
-    if (code !== 0 || !((await there()) || (world.look?.(tool) === true && (await there())))) {
+    // What counts is whether the tool is here now, not what the installer said. winget says no when
+    // the tool was already installed and has nothing newer, and the tool is there all the same.
+    if (!(await found())) {
       // On Windows a new program is often only found by a terminal opened after it was installed.
       return stop(
         code === 0 ? `${tool} is installed, and this terminal can’t see it yet.` : `${tool} didn’t install.`,
