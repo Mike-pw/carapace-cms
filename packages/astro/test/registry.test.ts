@@ -1,7 +1,7 @@
 import Markdoc, { type Node } from '@markdoc/markdoc';
 import { describe, expect, test } from 'vitest';
 import { inlineTags } from '../src/markdoc/schema.js';
-import { registry, type RegistryAttribute, type RegistryEntry } from '../src/registry/index.js';
+import { blockGroups, registry, type RegistryAttribute, type RegistryEntry } from '../src/registry/index.js';
 
 const coreSet = [
   'section', 'grid', 'stack', 'card', 'media', 'callout', 'button', 'icon', 'form',
@@ -33,8 +33,10 @@ describe.each(coreSet)('%s', (name) => {
   test('has every field', () => {
     const block = entry(name);
     expect(Object.keys(block).sort()).toEqual([
-      'attributes', 'behaviour', 'children', 'description', 'example', 'markdown', 'useWhen',
+      'attributes', 'behaviour', 'children', 'description', 'example', 'group', 'markdown', 'useWhen',
     ]);
+    // Every block of Carapace's is in one of the groups, so the lists made from them leave none out.
+    expect(blockGroups.map(({ id }) => id)).toContain(block.group);
     expect(block.description.trim()).not.toBe('');
     expect(block.useWhen.trim()).not.toBe('');
     expect(['flow', 'none']).toContain(block.children);

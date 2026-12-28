@@ -38,7 +38,9 @@ test('a page change reads 5,000 tokens or fewer: AGENTS.md, the guide to a chang
 
 test('the block list is one line for each block, and each block has a file of its own', () => {
   const list = readFileSync(`${repo}${guides}/blocks.md`, 'utf8');
-  const named = [...list.matchAll(/\| `([a-z-]+)` \|$/gm)].map(([, name]) => `${name}.md`);
+  const named = [...list.matchAll(/^- `([a-z-]+)`: /gm)].map(([, name]) => `${name}.md`);
   expect(named.sort()).toEqual(readdirSync(`${repo}${guides}/blocks`).sort());
   expect(list).not.toContain('```');
+  // Under the groups, in the registry's order of them.
+  expect([...list.matchAll(/^## (.+)$/gm)].map(([, title]) => title)).toEqual(['Layout', 'Opening a page', 'Showing things', 'Making a case', 'People and prices', 'Getting a response', 'Folding content']);
 });

@@ -1,4 +1,5 @@
 import type { Problem } from './check/page.js';
+import { blockGroups } from './registry/index.js';
 import type { Registry, RegistryEntry } from './registry/types.js';
 
 /** The value types a metadata field can hold. `url` is text checked as a link, and `date` is a day such as 2026-07-10. */
@@ -187,6 +188,12 @@ export function resolvePlugins(
         throw new Error(
           `The tag '${tag}' of plugin '${name}' is not a whole registry entry. It needs attributes (an object, empty for none) ` +
             `and children ('flow' or 'none'), with a description, useWhen, example and markdown.`,
+        );
+      }
+      if (block.group !== undefined && !blockGroups.some(({ id }) => id === block.group)) {
+        throw new Error(
+          `The tag '${tag}' of plugin '${name}' names the group '${String(block.group)}', which is not one. ` +
+            `Leave group out, or make it one of: ${blockGroups.map(({ id }) => id).join(', ')}.`,
         );
       }
       const { component, ...entry } = block as unknown as Block;

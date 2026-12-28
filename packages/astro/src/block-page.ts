@@ -1,3 +1,4 @@
+import { grouped } from './registry/index.js';
 import type { Registry } from './registry/types.js';
 
 /**
@@ -23,7 +24,8 @@ const listName = /\{% entries from="([^"]+)"[^%]*%\}/;
  * one that names a form gets a form the site has.
  */
 export function blockPageSource(registry: Registry, forms: readonly string[], lists: readonly string[] = []): string {
-  const parts = Object.entries(registry).map(([tag, { description, example }]) => {
+  const part = (tag: string): string => {
+    const { description, example } = registry[tag] ?? { description: '', example: '' };
     const named = [...example.matchAll(formName)].map((match) => match[2] ?? '');
     const drawn =
       named.length > 0 && forms.length === 0
@@ -36,12 +38,16 @@ export function blockPageSource(registry: Registry, forms: readonly string[], li
           : example
             .replace(localPicture, `$1${blockPictureAddress}$2`)
             .replace(/(\]\()\.\/[^)\s]+\.(?:png|jpe?g|webp|avif|gif|svg)(\))/g, `$1${blockPictureAddress}$2`)
-            // The page has its heading, and each block is under its own, so an example's `# ` is drawn two levels down.
-            .replace(/^# /gm, '### ')
+            // The page has its heading, each group its own and each block one under that. So an example's headings start
+            // at level 4, and one level 3 under a level 2 stays a level under it: the outline never skips a level.
+            .replace(/^#{1,3} /gm, (hashes) => (hashes === '### ' && /^## /m.test(example) ? '##### ' : '#### '))
             .replace(formName, (whole, before: string, name: string, after: string) => (forms.includes(name) ? whole : `${before}${forms[0]}${after}`));
-    return `## ${tag}\n\n${description}\n\n${drawn.trim()}\n`;
-  });
-  return `${parts.join('\n')}`;
+    return `### ${tag}\n\n${description}\n\n${drawn.trim()}\n`;
+  };
+  // Under the groups the list an agent reads has, in the same order.
+  return grouped(registry)
+    .map(({ title, names }) => `## ${title}\n\n${names.map(part).join('\n')}`)
+    .join('\n');
 }
 
 /** The sample picture: three to two, in greys that read in light and in dark. */
