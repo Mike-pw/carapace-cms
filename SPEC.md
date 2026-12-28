@@ -731,7 +731,18 @@ A part of the page that is `hidden` or `aria-hidden="true"` is left alone. Measu
 | A description under 50 characters, or over 160 | On the page, with its length |
 | No other page links to the page | On the page. The menu's links count, a link to itself doesn't, and the home page is never named |
 
-Measured on carapace-cms.com's 43 built pages: 3 warnings, each a description of 177 to 183 characters. Still to come in this step: the warnings that compare with `main` (a page that was listed and no longer is, and a change of the site's address).
+Measured on carapace-cms.com's 43 built pages: 3 warnings, each a description of 177 to 183 characters. The fix lines say to put what matters in the first 120 characters, since a phone shows about that many (Mike, 2026-12-28). That is advice and never a warning: 30 of the website's 43 descriptions are over 125 characters, and a warning on most pages is one nobody reads. No search engine documents a limit.
+
+**Against `main`, in `carapace ci` only** (`src/check/listing.ts`). Mike, 2026-12-28: a page that was indexed and stops is a different risk from a new page that starts unlisted. Nothing here stops a change. It makes the change say so.
+
+| The change | What the check says |
+|---|---|
+| A page that `main` lists now says `noindex: true` | One warning that names the pages: "will no longer be listed by search engines" |
+| A new page that says `noindex: true` | Nothing |
+| A page that said `noindex: true` on `main` no longer does | One plain line under the report, and no warning: "will now be listed by search engines" |
+| `"url"` in `content/site.json` changes from one address to another | A warning. Setting it for the first time is none |
+
+A page that is removed is not here: the address list already fails a change that takes an address away with no redirect.
 
 **Search data from the blocks (step C11, built 2026-12-27).** The rule, from Mike: search is not only Google, so nothing here is judged by what one engine shows. It is tried and true practice, schema.org’s own types, and only words a visitor can read on the page. Nobody types any of it. `blockFacts` in `src/structured.ts` reads the page’s body, and the layout adds what it finds to the page’s one data block.
 

@@ -21,6 +21,8 @@ export interface SearchPage {
 export const shortest = 50;
 /** Past this a search result cuts the description off. */
 export const longest = 160;
+/** About what a search result shows on a phone. Advice in the fix, and never a warning: most good descriptions are longer. */
+export const phone = 120;
 
 const plain = (text: string): string =>
   text
@@ -77,9 +79,9 @@ export function searchProblems(pages: readonly SearchPage[], base = '/'): Proble
     } else descriptions.set(description, address);
 
     if (description.length < shortest) {
-      warn(file, `This page’s description is ${description.length} characters. That says too little to choose the page by.`, `Write one or two sentences that say what the page is for, ${shortest} to ${longest} characters, in the page’s metadata: description: ...`);
+      warn(file, `This page’s description is ${description.length} characters. That says too little to choose the page by.`, `Write one or two sentences that say what the page is for, ${shortest} to ${longest} characters, in the page’s metadata: description: ... Put what matters in the first ${phone}, since a phone shows about that many.`);
     } else if (description.length > longest) {
-      warn(file, `This page’s description is ${description.length} characters. A search result cuts it off after about ${longest}.`, `Put what matters in the first ${longest} characters, or shorten it, in the page’s metadata: description: ...`);
+      warn(file, `This page’s description is ${description.length} characters. A search result cuts it off after about ${longest}.`, `Shorten it to ${longest} or fewer, in the page’s metadata: description: ... Put what matters in the first ${phone}, since a phone shows about that many.`);
     }
   }
 

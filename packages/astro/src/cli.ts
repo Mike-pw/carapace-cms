@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { keepList } from './addresses.js';
+import { listingChanges } from './check/listing.js';
 import { formChanges, formsIn } from './forms.js';
 import { reportBuilt, type BuiltResult } from './check/html.js';
 import { check, pageFiles, report, withoutRepeats } from './check/index.js';
@@ -354,6 +355,9 @@ async function main(args: string[]): Promise<number> {
   // The tests run the command on fixtures in this repository, which it must not write into.
   const list = built && (mainFolder !== undefined || !process.env.CARAPACE_NO_ADDRESS_LIST) ? keepList(root, built, mainFolder) : undefined;
   if (built && list) built.problems.push(...list.problems);
+  // Against main only: a page that was listed by search engines and no longer is, and a change of the site's address.
+  const listing = built && mainFolder !== undefined ? listingChanges(root, mainFolder) : undefined;
+  if (built && listing) built.problems.push(...listing.problems);
   const failure = second && 'failure' in second ? second.failure : undefined;
   const builtErrors = built?.problems.filter(({ level }) => level === 'error').length ?? 0;
   const errors = contentErrors + builtErrors;
@@ -372,6 +376,7 @@ async function main(args: string[]): Promise<number> {
     else if (build && contentErrors > 0) process.stdout.write(`\nThe built pages are checked once the content has no errors.\n`);
     if (failure) process.stderr.write(`\n${failure}\n`);
     if (list?.said) process.stdout.write(`\n${list.said}\n`);
+    if (listing?.said) process.stdout.write(`\n${listing.said}\n`);
     if (unprotected) process.stdout.write(`\n${unprotectedLines(unprotected).join('\n')}\n`);
     // Help for the agent that made the change, before it pushes. Never a reason to fail.
     const touches = levelLines(changedFile ? changed : changedAgainstMain(root));
