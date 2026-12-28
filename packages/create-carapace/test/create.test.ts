@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { describe, expect, test } from 'vitest';
-import { cloudflarePage, create, guardPage, needsPackage, siteName, type Options, type Ran, type World } from '../src/create.js';
+import { cloudflarePage, create, guardPage, needsPackage, siteName, windowsHomes, type Options, type Ran, type World } from '../src/create.js';
 
 /** A small stand-in for the starter. */
 function template(): string {
@@ -385,6 +385,32 @@ describe('npm create carapace', () => {
     const result = await create(named, w.it);
     expect(result.ok).toBe(false);
     expect(w.text()).toContain('Close this terminal, open a new one, and run the same command again.');
+  });
+
+  test('a tool that installed where this terminal can’t see it is looked for in its own folder, and the run carries on', async () => {
+    const w = world({ answers: ['y', '', ''], platform: 'win32' });
+    // winget says yes, and gh stays missing until this run looks in the folder winget put it in.
+    let found = false;
+    let looked = 0;
+    const run = w.it.run;
+    w.it.run = async (command, args, cwd) => (command === 'gh' && !found ? { code: null, out: '' } : run(command, args, cwd));
+    w.it.look = (tool) => {
+      looked += 1;
+      expect(tool).toBe('gh');
+      found = true;
+      return true;
+    };
+    await create(named, w.it);
+    expect(looked).toBe(1);
+    expect(w.text()).toContain('gh is installed');
+    expect(w.text()).not.toContain('open a new one');
+  });
+
+  test('where the Windows installers put a tool, from the machine’s own folders', () => {
+    const env = { ProgramFiles: 'C:\\Program Files', ProgramW6432: 'C:\\Program Files', 'ProgramFiles(x86)': 'C:\\Program Files (x86)', LOCALAPPDATA: 'C:\\Users\\ada\\AppData\\Local' };
+    expect(windowsHomes('gh', env)).toEqual(['C:\\Program Files\\GitHub CLI', 'C:\\Program Files (x86)\\GitHub CLI', 'C:\\Users\\ada\\AppData\\Local\\Programs\\GitHub CLI']);
+    expect(windowsHomes('git', env)[0]).toBe('C:\\Program Files\\Git\\cmd');
+    expect(windowsHomes('gh', {})).toEqual([]);
   });
 
   test('no standard installer on the machine: the link, and nothing is run', async () => {

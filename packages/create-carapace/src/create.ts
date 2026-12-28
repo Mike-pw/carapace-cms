@@ -34,6 +34,12 @@ export interface World {
   open: (url: string) => void | Promise<void>;
   /** Puts text on the clipboard. False when this machine has no way to. */
   copy: (text: string) => Promise<boolean>;
+  /**
+   * Looks for a tool that was just installed in the folder its installer puts it in, and adds that folder to
+   * where this run looks for programs. On Windows a terminal that was open before the install can't see the
+   * tool by itself. True when it found one.
+   */
+  look?: (tool: 'git' | 'gh') => boolean;
   /** Waits this many milliseconds. */
   sleep: (ms: number) => Promise<void>;
   platform: NodeJS.Platform;
@@ -99,6 +105,16 @@ async function wayToInstall(tool: 'git' | 'gh', world: World): Promise<Way> {
     return { ...about, command: ['brew', ['install', tool]] };
   }
   return about;
+}
+
+/**
+ * The folders the standard Windows installers put a tool's program in, from the machine's environment.
+ * winget installs gh to `Program Files\GitHub CLI` and git to `Program Files\Git\cmd`.
+ */
+export function windowsHomes(tool: 'git' | 'gh', env: Readonly<Record<string, string | undefined>>): string[] {
+  const roots = [env.ProgramFiles, env.ProgramW6432, env['ProgramFiles(x86)'], env.LOCALAPPDATA ? `${env.LOCALAPPDATA}\\Programs` : undefined].filter((root): root is string => Boolean(root));
+  const inside = tool === 'gh' ? ['GitHub CLI'] : ['Git\\cmd'];
+  return [...new Set(roots.flatMap((root) => inside.map((folder) => `${root}\\${folder}`)))];
 }
 
 export interface Result {
@@ -174,7 +190,9 @@ export async function create(options: Options, world: World): Promise<Result> {
       return stop(`fix: Install it from ${way.link}, then run this again.`);
     }
     const code = await show(way.command[0], way.command[1]);
-    if (code !== 0 || (await run(tool, ['--version'])).code !== 0) {
+    // A terminal that was open before the install doesn't know the tool's folder yet, so this run looks there itself.
+    const there = async (): Promise<boolean> => (await run(tool, ['--version'])).code === 0;
+    if (code !== 0 || !((await there()) || (world.look?.(tool) === true && (await there())))) {
       // On Windows a new program is often only found by a terminal opened after it was installed.
       return stop(
         code === 0 ? `${tool} is installed, and this terminal can’t see it yet.` : `${tool} didn’t install.`,
