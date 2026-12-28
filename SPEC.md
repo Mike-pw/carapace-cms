@@ -721,6 +721,18 @@ What others do: Wix writes `LocalBusiness` from the business details by itself. 
 
 A part of the page that is `hidden` or `aria-hidden="true"` is left alone. Measured on carapace-cms.com's 43 built pages: no error and 3 warnings, each a level-3 heading straight under the top one. The `callout` block is `<div role="note">` and not `<aside>`, because an `<aside>` is a landmark and a page with two callouts had two with no name (axe-core found it).
 
+**Found by search: the warnings (step C12, built 2026-12-28).** `src/check/search.ts` looks across every built page. All of it is a warning, since each takes a judgement, and all of it is practice every search engine shares. A page that says `noindex` and the 404 page are left out.
+
+| Across the site | The warning |
+|---|---|
+| Two pages with the same `<title>` | On the second, naming the first |
+| Two pages with the same description | On the second, naming the first |
+| No description | On the page |
+| A description under 50 characters, or over 160 | On the page, with its length |
+| No other page links to the page | On the page. The menu's links count, a link to itself doesn't, and the home page is never named |
+
+Measured on carapace-cms.com's 43 built pages: 3 warnings, each a description of 177 to 183 characters. Still to come in this step: the warnings that compare with `main` (a page that was listed and no longer is, and a change of the site's address).
+
 **Search data from the blocks (step C11, built 2026-12-27).** The rule, from Mike: search is not only Google, so nothing here is judged by what one engine shows. It is tried and true practice, schema.org’s own types, and only words a visitor can read on the page. Nobody types any of it. `blockFacts` in `src/structured.ts` reads the page’s body, and the layout adds what it finds to the page’s one data block.
 
 | What the page has | What the build writes | The rule |
