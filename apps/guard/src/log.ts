@@ -29,6 +29,7 @@ export type Outcome =
   | 'check-refused'
   | 'bad-link'
   | 'shown'
+  | 'sign-in-again'
   | 'no-sign-in'
   | 'may'
   | 'may-not'

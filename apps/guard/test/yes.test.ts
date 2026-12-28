@@ -160,10 +160,47 @@ describe('after the sign-in', () => {
     expect(res.status).toBe(200);
   });
 
-  it('answers 400 when the sign-in code is wrong or missing', async () => {
+  it('starts the sign-in again, once, when the code is wrong, used up or missing', async () => {
     const { w, yesUrl } = await heldWorld();
-    expect((await send(w, callback(yesUrl, 'made-up'))).res.status).toBe(400);
-    expect((await send(w, get(`${ORIGIN}/callback?state=${stateOf(yesUrl)}`))).res.status).toBe(400);
+    for (const first of [callback(yesUrl, 'made-up'), get(`${ORIGIN}/callback?state=${stateOf(yesUrl)}`)]) {
+      const { res } = await send(w, first);
+      expect(res.status).toBe(302);
+      const to = new URL(res.headers.get('Location')!);
+      expect(`${to.origin}${to.pathname}`).toBe('https://github.com/login/oauth/authorize');
+      const state = to.searchParams.get('state')!;
+      expect(state).not.toBe(stateOf(yesUrl));
+
+      // The second try works like the first would have.
+      const good = await send(w, get(`${ORIGIN}/callback?code=sign-in-code&state=${state}`));
+      expect(good.res.status).toBe(303);
+      expect(good.res.headers.get('Location')).toContain('/review?g=');
+
+      // A second miss stops, with a way to start over that is the check's own kind of link.
+      const { res: stopped } = await send(w, get(`${ORIGIN}/callback?code=made-up&state=${state}`));
+      expect(stopped.status).toBe(400);
+      const html = await stopped.text();
+      expect(html).toContain('The sign-in didn’t finish');
+      expect(html).toContain(AGENT_LINE);
+      const link = html.match(/href="(\/yes\?t=[A-Za-z0-9_-]+)"/)![1]!;
+      const restart = await send(w, get(`${ORIGIN}${link}`));
+      expect(restart.res.status).toBe(302);
+      expect(restart.res.headers.get('Location')).toContain('https://github.com/login/oauth/authorize');
+    }
+  });
+
+  it('does not send someone round again who pressed Cancel on GitHub', async () => {
+    const { w, yesUrl } = await heldWorld();
+    const { res } = await send(w, get(`${ORIGIN}/callback?error=access_denied&state=${stateOf(yesUrl)}`));
+    expect(res.status).toBe(400);
+    expect(await res.text()).toContain('Sign in again');
+  });
+
+  it('never approves by a retry: a visitor is still refused after one', async () => {
+    const { w, yesUrl } = await heldWorld({ access: { visitor: 'read' }, codes: { 'visitor-code': 'visitor', 'sign-in-code': 'octo-owner' } });
+    const { res } = await send(w, callback(yesUrl, 'made-up'));
+    const state = new URL(res.headers.get('Location')!).searchParams.get('state')!;
+    expect((await send(w, get(`${ORIGIN}/callback?code=visitor-code&state=${state}`))).res.status).toBe(403);
+    expect(w.checks.filter((check) => check.conclusion === 'success')).toHaveLength(0);
   });
 
   it('answers 409 when a newer commit was pushed after the link was made', async () => {
