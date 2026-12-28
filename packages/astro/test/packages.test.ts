@@ -209,7 +209,7 @@ describe('carapace ci, on a change to the packages', () => {
     };
     const said: string[] = [];
     const env = { PATH: '/bin', GITHUB_ACTIONS: 'true', GITHUB_REPOSITORY: 'someone/site', GITHUB_EVENT_PATH: event, RUNNER_TEMP: runner, GH_TOKEN: 'made-up' };
-    const start = () => ci({ change: changeDir, main: mainDir, ask: npm(registryHas).ask, env, run, unprotected: async () => undefined, say: (line) => said.push(line) });
+    const start = () => ci({ change: changeDir, main: mainDir, ask: npm(registryHas).ask, now: NOW, env, run, unprotected: async () => undefined, say: (line) => said.push(line) });
     return { start, commands, said, commented: () => commented };
   }
 
