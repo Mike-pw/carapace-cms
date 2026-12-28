@@ -3,6 +3,7 @@ import path from 'node:path';
 import { addressProblems, readRedirects } from '../addresses.js';
 import { contentFolder } from '../folders.js';
 import { formatPage } from '../format.js';
+import { pagedBlock } from '../lists.js';
 import { siteBusinessAt } from '../found.js';
 import { builtFormProblems, formProblems } from '../forms.js';
 import { themeProblems } from '../theme.js';
@@ -108,6 +109,21 @@ function versionProblems(root: string): Problem[] {
   return [];
 }
 
+/** `content/drinks/index.mdoc` and `content/drinks.mdoc` are both the folder `drinks`, and the home page is the empty one. */
+const folderOf = (file: string): string => file.replace(new RegExp(`^${contentFolder}/`), '').replace(/\.mdoc$/, '').replace(/(^|\/)index$/, '');
+
+function partClashes(pages: Site['pages']): Problem[] {
+  const paged = new Map(pages.flatMap(({ source, file }) => (pagedBlock(source) ? [[folderOf(file), file] as const] : [])));
+  if (paged.size === 0) return [];
+  return pages.flatMap(({ file }) => {
+    const [, folder = '', number] = /^(?:(.*)\/)?(\d+)$/.exec(folderOf(file)) ?? [];
+    const list = number === undefined ? undefined : paged.get(folder);
+    return list === undefined
+      ? []
+      : [{ level: 'error' as const, file, line: 1, message: `This page's address is one that ${list} uses for a later page of its list.`, fix: 'Give the file a name that is not only a number.' }];
+  });
+}
+
 /**
  * Carapace's own checks, as plugins. They run first, through the same `check`
  * hook a site's plugin uses, so nothing about them is special.
@@ -121,6 +137,11 @@ export function ownChecks(settings: Settings): CarapacePlugin[] {
         site.built
           ? []
           : ((facts) => site.pages.flatMap(({ source, file }) => checkPage(source, file, settings, findFrom(site.root, file), facts)))({ business: siteBusinessAt(site.root) !== undefined }),
+    },
+    {
+      // A page that splits a list over pages takes the addresses /drinks/2/, /drinks/3/. No other page may have one.
+      name: `${ownPrefix}parts`,
+      check: (site) => (site.built ? [] : partClashes(site.pages)),
     },
     {
       // Each page in the form carapace format writes.

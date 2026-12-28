@@ -1786,6 +1786,52 @@ aside {
   padding-left: 1.1rem;
 }
 
+/* A list split over pages: a row of links under it, to the page before, each page by number, and the page after. */
+.pages {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--gap-sm);
+  margin: var(--gap-lg) 0 0;
+}
+
+.pages ol {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gap-sm);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pages li + li {
+  margin: 0;
+}
+
+.pages a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  padding: 0 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  color: var(--text);
+  text-decoration: none;
+}
+
+.pages a:hover {
+  border-color: var(--accent);
+}
+
+.pages a[aria-current='page'] {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
 /* A gallery with lightbox=true: each picture is a button that opens it large, over the page, in the
    browser's own popover. No script. Escape closes it, and so does a press anywhere. */
 .gallery-open {

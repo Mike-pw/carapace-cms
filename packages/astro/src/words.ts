@@ -53,6 +53,11 @@ export const defaultWords = {
   readMore: 'Read more',
   /** The name of the button that closes a gallery's picture once it is open large. */
   close: 'Close',
+  /** A list split over pages: the name of the row of links under it, the two links at its ends, and "Page 2" after a title. */
+  pages: 'Pages',
+  previous: 'Previous',
+  next: 'Next',
+  page: 'Page',
   /** The link to a map, in the `business` block. */
   directions: 'Get directions',
   /** The three callouts, as the Markdown copy of a page names them. */

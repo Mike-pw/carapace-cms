@@ -245,6 +245,35 @@ export function inOrder<Entry extends Orderable>(entries: readonly Entry[], sort
   return limit === undefined ? sorted : sorted.slice(0, Math.max(0, limit));
 }
 
+/** A list split over pages: which page this is, how many there are, and the address of the first. */
+export interface Part {
+  number: number;
+  count: number;
+  /** The address of the first page, ending in a slash: `/drinks/`. Page 3 is `/drinks/3/`. */
+  first: string;
+}
+
+/**
+ * The `entries` block of a page that splits its list over pages, with
+ * `perPage`, or undefined when the page has none. The check holds a page to
+ * one such block.
+ */
+export function pagedBlock(source: string): { from: string; perPage: number; line: number } | undefined {
+  for (const node of Markdoc.parse(source).walk()) {
+    const { from, perPage } = node.attributes as { from?: unknown; perPage?: unknown };
+    if (node.type === 'tag' && node.tag === 'entries' && typeof from === 'string' && typeof perPage === 'number' && Number.isInteger(perPage) && perPage >= 1) {
+      return { from, perPage, line: (node.location?.start.line ?? 0) + 1 };
+    }
+  }
+  return undefined;
+}
+
+/** How many pages a list of `count` entries takes, `perPage` to a page. At least one. */
+export const partsOf = (count: number, perPage: number): number => Math.max(1, Math.ceil(count / perPage));
+
+/** The address of one page of a split list: the first is the page's own, and the rest add their number. */
+export const partAddress = (first: string, number: number): string => (number <= 1 ? first : `${first.replace(/\/?$/, '/')}${number}/`);
+
 /** The word a visitor reads before a field's value: its `label`, or its name with a capital and its words apart. */
 export const labelOf = (name: string, field: ListField): string => field.label ?? name.replace(/([a-z0-9])([A-Z])/g, '$1 $2').replace(/^./, (first) => first.toUpperCase()).replace(/ (.)/g, (_, next: string) => ` ${next.toLowerCase()}`);
 
