@@ -2,18 +2,21 @@
 // The layout a page gets until the site names its own: carapace({ layout }).
 // It receives the page entry and its headings, and the page's content as the slot.
 //
-// It draws a skip link, a header with the site's name and menu, the page, and a footer.
+// It draws a skip link, a notice if the site has one, a header with the site's name and menu, the page, and a footer.
+// On a phone a menu of more than three links folds behind a button. A page in a folder shows the way back up.
+// A page's `shape` adds a list of its sections (article) or its folder's menu as well (docs), or lets blocks run wide (landing).
 // The name, the menu and the footer's line come from content/site.json. A site's own layout
 // can wrap this one and fill its named slots: `head`, `brand`, `header-end`, `main` and `footer`.
 import { getCollection } from 'astro:content';
 import site from 'virtual:carapace/site';
+import { folderMenu, sections, shapeClass } from '../dist/frame.js';
 import { addressLines as lines, creditLink, daysSaid, dial, isCurrent, profileName, siteDetails } from '../dist/site.js';
 import { crumbs, dataBlock, structuredData } from '../dist/structured.js';
 import { siteWords } from '../dist/words.js';
 
 const { page } = Astro.props;
-const { title, description, seoTitle, noindex } = page.data;
-const { name, nav, footer, credit, action, business } = siteDetails(site);
+const { title, description, seoTitle, noindex, shape } = page.data;
+const { name, nav, footer, credit, action, business, notice, breadcrumb } = siteDetails(site);
 // The page's language, and the words Carapace writes by itself, in it.
 const { lang, words } = siteWords(site);
 // The address as lines: the street, then the town with its region and postcode, then the country.
@@ -30,7 +33,20 @@ const theirs = (tag: string): boolean => head.includes(tag);
 // `site` in the Astro config, or "url" in content/site.json. A page that says noindex has none.
 const canonical = Astro.site && !noindex ? new URL(path, Astro.site).href : undefined;
 // What the page is, for search engines and AI tools, from the fields that draw it.
-const all = canonical && !theirs('application/ld+json') ? await getCollection('pages', ({ data }) => !data.draft) : undefined;
+// Every page of the site, when something drawn here needs them: the trail, or a docs page's menu.
+const deep = page.id.replace(/\/index$/, '').includes('/');
+const wantsTrail = breadcrumb && deep && shape !== 'landing';
+const pages = (canonical && !theirs('application/ld+json')) || wantsTrail || shape === 'docs' ? await getCollection('pages', ({ data }) => !data.draft) : undefined;
+const all = canonical && !theirs('application/ld+json') ? pages : undefined;
+const titles = (pages ?? []).map((entry) => ({ id: entry.id, title: entry.data.title, order: entry.data.order }));
+// The way back up, for a page inside a folder. The page itself is its last step, and is not a link.
+const trail = wantsTrail ? crumbs(page.id, titles, words.homePage) : [];
+// A list of the page's sections, on an article and on a docs page. The page's route leaves the headings for it.
+const onThisPage = shape === 'article' || shape === 'docs' ? sections(Astro.props.headings ?? Astro.locals.carapaceHeadings) : [];
+// The pages in the same folder, beside a docs page.
+const inThisSection = shape === 'docs' ? folderMenu(page.id, titles) : [];
+// A menu of more than three links folds behind a button on a phone. A short one stays as it is.
+const folds = nav.length > 3;
 const data =
   canonical && all
     ? structuredData({
@@ -66,8 +82,13 @@ const data =
     {data && <script type="application/ld+json" set:html={dataBlock(data)} />}
     <Fragment set:html={head} />
   </head>
-  <body class={`page-${section}`}>
+  <body class={`page-${section}${shapeClass(shape)}`}>
     <a class="skip" href="#content">{words.skip}</a>
+    {notice && (
+      <div class="site-notice" role="region" aria-label={words.notice}>
+        <p class="wrap">{notice.text}{notice.href && <>{' '}<a href={notice.href}>{notice.label}</a></>}</p>
+      </div>
+    )}
     {(name || nav.length > 0 || action || Astro.slots.has('brand') || Astro.slots.has('header-end')) && (
       <header class="site-header">
         <div class="wrap header-inner">
@@ -75,7 +96,7 @@ const data =
             <a class="brand" href="/" aria-label={name ? `${name}, ${words.home}` : undefined}><slot name="brand">{name}</slot></a>
           )}
           {nav.length > 0 && (
-            <nav class="site-nav" aria-label={words.menu}>
+            <nav class={`site-nav${folds ? ' site-nav-folds' : ''}`} aria-label={words.menu}>
               <ul>
                 {nav.map((item) => (
                   <li><a href={item.href} aria-current={isCurrent(item.href, path)}>{item.label}</a></li>
@@ -83,11 +104,59 @@ const data =
               </ul>
             </nav>
           )}
+          {/* The same menu behind a button, for a phone. The stylesheet shows one of the two, so a screen reader meets one. It needs no script. */}
+          {folds && (
+            <details class="site-menu">
+              <summary>{words.menuButton}</summary>
+              <nav aria-label={words.menu}>
+                <ul>
+                  {nav.map((item) => (
+                    <li><a href={item.href} aria-current={isCurrent(item.href, path)}>{item.label}</a></li>
+                  ))}
+                </ul>
+              </nav>
+            </details>
+          )}
           <slot name="header-end">{action && <a class="button button-small header-action" href={action.href}>{action.label}</a>}</slot>
         </div>
       </header>
     )}
-    <slot name="main"><main id="content" class="wrap prose"><slot /></main></slot>
+    <slot name="main">
+      {onThisPage.length > 0 || inThisSection.length > 0 ? (
+        <div class="wrap frame">
+          {trail.length > 1 && (
+            <nav class="trail" aria-label={words.breadcrumb}>
+              <ol>{trail.map((step, index) => <li>{index < trail.length - 1 ? <a href={step.path}>{step.name}</a> : <span aria-current="page">{step.name}</span>}</li>)}</ol>
+            </nav>
+          )}
+          {onThisPage.length > 0 && (
+            <nav class="frame-sections" aria-label={words.onThisPage}>
+              <p>{words.onThisPage}</p>
+              <ul>{onThisPage.map((item) => <li><a href={item.href}>{item.text}</a></li>)}</ul>
+            </nav>
+          )}
+          <main id="content" class="prose">
+            <slot />
+          </main>
+          {inThisSection.length > 0 && (
+            <nav class="frame-menu" aria-label={words.inThisSection}>
+              <p>{words.inThisSection}</p>
+              <ul>{inThisSection.map((item) => <li class={item.depth > 1 ? 'frame-menu-inner' : undefined}><a href={item.href} aria-current={isCurrent(item.href, path) === 'page' ? 'page' : undefined}>{item.title}</a></li>)}</ul>
+            </nav>
+          )}
+        </div>
+      ) : (
+        <>
+          {/* Outside main, so main holds the page's own words and nothing else. */}
+          {trail.length > 1 && (
+            <nav class="wrap trail trail-alone" aria-label={words.breadcrumb}>
+              <ol>{trail.map((step, index) => <li>{index < trail.length - 1 ? <a href={step.path}>{step.name}</a> : <span aria-current="page">{step.name}</span>}</li>)}</ol>
+            </nav>
+          )}
+          <main id="content" class="wrap prose"><slot /></main>
+        </>
+      )}
+    </slot>
     <slot name="footer">
       {(name || footer || nav.length > 0 || credit || business) && (
         <footer class="site-footer">

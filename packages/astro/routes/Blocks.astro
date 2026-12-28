@@ -5,14 +5,23 @@ import 'virtual:carapace/styles';
 import Layout from 'virtual:carapace/layout';
 import { Content, getHeadings, file } from 'virtual:carapace/blocks';
 import MarkdownImage from '../components/MarkdownImage.astro';
+import { shapes } from '../dist/frontmatter.js';
+
+// The page can be looked at in each shape a page can pick: /_carapace/blocks/article/.
+export function getStaticPaths() {
+  return [undefined, ...shapes].map((shape) => ({ params: { shape } }));
+}
+const shape = shapes.find((each) => each === Astro.params.shape);
+const address = '/_carapace/blocks/';
 
 // A layout takes a page of the site. This one stands in for it, and no search engine lists it.
 const page = {
   id: '_carapace/blocks',
   collection: 'pages',
   filePath: file,
-  data: { title: 'Every block', description: 'Each block of this site, drawn from its own example.', noindex: true, draft: false },
+  data: { title: 'Every block', description: 'Each block of this site, drawn from its own example.', noindex: true, draft: false, ...(shape ? { shape } : {}) },
 };
 Astro.locals.carapacePage = file;
+Astro.locals.carapaceHeadings = getHeadings();
 ---
-<Layout page={page} headings={getHeadings()}><h1>Every block</h1><p>Each block this site has, drawn from its own example, in the site's own theme. Only <code>astro dev</code> serves this page.</p><Content carapaceImage={MarkdownImage} /></Layout>
+<Layout page={page} headings={getHeadings()}><h1>Every block</h1><p>Each block this site has, drawn from its own example, in the site's own theme. Only <code>astro dev</code> serves this page.</p><p class="block-page-shapes">This page in each shape a page can pick: <a href={address} aria-current={shape ? undefined : 'true'}>plain</a>{shapes.map((each) => <>, <a href={`${address}${each}/`} aria-current={shape === each ? 'true' : undefined}>{each}</a></>)}. A docs page also shows its folder's menu.</p><Content carapaceImage={MarkdownImage} /></Layout>

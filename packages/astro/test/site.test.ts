@@ -5,13 +5,13 @@ import { daysSaid, dial, isCurrent, profileName, siteDetails } from '../src/site
 
 describe('what the default layout reads from content/site.json', () => {
   test('a site with no file gets no name, no menu, no footer line and the link to Carapace', () => {
-    expect(siteDetails(undefined)).toEqual({ name: '', nav: [], footer: '', credit: true });
+    expect(siteDetails(undefined)).toEqual({ name: '', nav: [], footer: '', credit: true, breadcrumb: true, sectionLinks: true });
   });
 
   test('name, nav, footer and credit are read, and any other key is left alone', () => {
     expect(
       siteDetails({ name: 'My site', nav: [{ label: 'Home', href: '/', extra: 1 }], footer: 'Open daily.', credit: false, setup: true }),
-    ).toEqual({ name: 'My site', nav: [{ label: 'Home', href: '/' }], footer: 'Open daily.', credit: false });
+    ).toEqual({ name: 'My site', nav: [{ label: 'Home', href: '/' }], footer: 'Open daily.', credit: false, breadcrumb: true, sectionLinks: true });
   });
 
   test.each([

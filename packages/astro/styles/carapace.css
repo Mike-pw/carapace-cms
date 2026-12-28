@@ -338,6 +338,428 @@ hr {
   }
 }
 
+/* The menu behind a button, for a phone. A wide screen shows the row of links and hides this. */
+.site-menu {
+  display: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+}
+
+.site-menu summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+  padding: 0 0.9rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--ink);
+  font-size: 0.95rem;
+  font-weight: 600;
+  cursor: pointer;
+  list-style: none;
+}
+
+.site-menu summary::-webkit-details-marker {
+  display: none;
+}
+
+/* Three lines, drawn from one: the mark people know for a menu. */
+.site-menu summary::before {
+  content: '';
+  width: 1rem;
+  height: 2px;
+  background: currentColor;
+  box-shadow: 0 -5px 0 currentColor, 0 5px 0 currentColor;
+}
+
+.site-menu[open] summary {
+  background: var(--paper-2);
+}
+
+.site-menu ul {
+  list-style: none;
+  margin: 0;
+  padding: 0.5rem 0 0.75rem;
+}
+
+.site-menu li + li {
+  margin: 0;
+  border-top: 1px solid var(--line);
+}
+
+/* Each link is a full row, tall enough for a thumb. */
+.site-menu a {
+  display: flex;
+  align-items: center;
+  min-height: 2.75rem;
+  padding: 0 0.25rem;
+  color: var(--ink);
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.site-menu a[aria-current] {
+  color: var(--accent-ink);
+}
+
+@media (max-width: 52rem) {
+  .site-nav-folds {
+    display: none;
+  }
+
+  .site-header:has(.site-menu) {
+    position: relative;
+  }
+
+  .header-inner:has(.site-menu) {
+    gap: 0.75rem;
+    padding-block: 0.75rem;
+  }
+
+  .header-inner:has(.site-menu) .header-action {
+    margin-block: 0;
+  }
+
+  /* The button sits at the far end of the first row. The one action comes after it when there is room,
+     and takes a row of its own under the name when there isn't. */
+  .site-menu {
+    display: block;
+    order: 2;
+    margin-left: auto;
+  }
+
+  .header-inner:has(.site-menu) .header-action {
+    order: 3;
+    margin-left: 0;
+  }
+
+  /* Open, the menu is the whole screen: every link a full row, and a long list scrolls inside it.
+     The header doesn't stay in view on a phone, so it needs no blur, and a blur would hold the menu inside it. */
+  .site-header:has(.site-menu) {
+    background: var(--paper);
+    backdrop-filter: none;
+  }
+
+  .site-menu nav {
+    position: fixed;
+    inset: 0;
+    z-index: 20;
+    height: 100dvh;
+    padding: 4.75rem 1.25rem 2rem;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    background: var(--paper);
+  }
+
+  .site-menu a {
+    min-height: 3.25rem;
+    font-size: 1.15rem;
+  }
+
+  /* The button stays where a thumb found it, over the menu, and is now a cross that closes it. */
+  .site-menu[open] summary {
+    position: fixed;
+    top: 0.75rem;
+    right: 1.25rem;
+    z-index: 21;
+    width: 2.75rem;
+    padding: 0;
+    justify-content: center;
+    gap: 0;
+    font-size: 0;
+  }
+
+  .site-menu[open] summary::before,
+  .site-menu[open] summary::after {
+    content: '';
+    position: absolute;
+    width: 1.1rem;
+    height: 2px;
+    background: currentColor;
+    box-shadow: none;
+    transform: rotate(45deg);
+  }
+
+  .site-menu[open] summary::after {
+    transform: rotate(-45deg);
+  }
+
+  /* The page behind an open menu stays still. */
+  html:has(.site-menu[open]) {
+    overflow: hidden;
+  }
+}
+
+/* Beside the one action on a narrow phone, the button is its three lines alone. A screen reader still hears its word. */
+@media (max-width: 30rem) {
+  .header-inner:has(.header-action) .site-menu summary {
+    width: 2.75rem;
+    padding: 0;
+    justify-content: center;
+    gap: 0;
+    font-size: 0;
+  }
+
+  .header-inner:has(.site-menu) {
+    column-gap: 0.5rem;
+  }
+
+  .header-inner:has(.site-menu) .header-action {
+    padding-inline: 0.85rem;
+    font-size: 0.875rem;
+  }
+}
+
+/* One line across the top of every page, from "notice" in content/site.json. */
+.site-notice {
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: 0.95rem;
+  text-align: center;
+}
+
+.site-notice p {
+  margin-block: 0;
+  padding-block: 0.6rem;
+  color: inherit;
+}
+
+.site-notice a {
+  color: inherit;
+  font-weight: 600;
+}
+
+/* The way back up from a page inside a folder. */
+.trail ol {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.5rem;
+  list-style: none;
+  margin: 0 0 1.25rem;
+  padding: 0;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.trail li + li {
+  margin: 0;
+}
+
+/* On a page that is a column of text, it sits over that column. */
+.trail-alone {
+  max-width: var(--measure);
+  padding-top: 2.5rem;
+}
+
+.trail-alone ol {
+  margin-bottom: 0;
+}
+
+.trail-alone + .prose {
+  padding-top: 1.5rem;
+}
+
+.trail li + li::before {
+  content: '/';
+  margin-right: 0.5rem;
+  color: var(--line);
+}
+
+.trail a {
+  color: inherit;
+}
+
+/* The small link beside a section's heading, to copy and share. It shows when the heading is pointed at, or when the keyboard reaches it. */
+.heading-link {
+  margin-left: 0.4rem;
+  color: var(--muted);
+  font-weight: 400;
+  text-decoration: none;
+  opacity: 0;
+  transition: opacity var(--speed) var(--ease);
+}
+
+.heading-link::before {
+  content: '#';
+}
+
+:is(h2, h3):hover > .heading-link,
+.heading-link:focus-visible {
+  opacity: 1;
+}
+
+/* A screen with no pointer to hover with shows the mark all the time, faintly. */
+@media (hover: none) {
+  .heading-link {
+    opacity: 0.55;
+  }
+}
+
+/* ---------- Page shapes ---------- */
+
+/* An article and a docs page: the column of text, with a list of the page's sections and, on docs, the folder's menu.
+   On a phone they stack: the way back up, the sections, the text, then the folder's menu. */
+.frame {
+  display: grid;
+  gap: 0 3rem;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: 'trail' 'sections' 'main' 'menu';
+}
+
+.frame > .trail {
+  grid-area: trail;
+  padding-top: 2.5rem;
+}
+
+.frame > .trail ol {
+  margin-bottom: 0;
+}
+
+.frame > .prose {
+  grid-area: main;
+  width: 100%;
+  max-width: none;
+}
+
+.frame > .trail + .frame-sections + .prose,
+.frame > .trail + .prose {
+  padding-top: 1.5rem;
+}
+
+.frame-sections,
+.frame-menu {
+  font-size: 0.9rem;
+}
+
+.frame-sections {
+  grid-area: sections;
+  margin-top: 1.5rem;
+  padding: 1rem 1.25rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+.frame-menu {
+  grid-area: menu;
+  margin-top: 3rem;
+  padding-top: 1.5rem;
+  border-top: 1px solid var(--line);
+}
+
+.frame-sections p,
+.frame-menu p {
+  margin: 0 0 0.5rem;
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.frame-sections ul,
+.frame-menu ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.frame-sections li + li,
+.frame-menu li + li {
+  margin: 0;
+}
+
+.frame-sections a,
+.frame-menu a {
+  display: block;
+  padding: 0.3rem 0;
+  color: var(--muted);
+  text-decoration: none;
+}
+
+.frame-sections a:hover,
+.frame-menu a:hover,
+.frame-menu a[aria-current] {
+  color: var(--accent-ink);
+}
+
+.frame-menu a[aria-current] {
+  font-weight: 600;
+}
+
+.frame-menu-inner {
+  padding-left: 1rem;
+}
+
+/* Inside a frame a hero keeps to the column. */
+.frame .hero {
+  --hero-width: 100%;
+}
+
+/* Wide enough for a side column. An article's sections sit to the right of the text and stay in view.
+   A docs page's menu sits to the left, and its sections stay above the text until there is room for three columns. */
+@media (min-width: 64rem) {
+  .frame {
+    justify-content: center;
+    grid-template-columns: minmax(0, var(--measure)) 14rem;
+    grid-template-areas: 'trail .' 'main sections';
+  }
+
+  .shape-docs .frame {
+    grid-template-columns: 14rem minmax(0, var(--measure));
+    grid-template-areas: 'menu trail' 'menu sections' 'menu main';
+    grid-template-rows: auto auto 1fr;
+  }
+
+  .shape-article .frame-sections,
+  .frame-menu {
+    align-self: start;
+    position: sticky;
+    top: 5.5rem;
+    margin-top: 2.5rem;
+    border: 0;
+    border-radius: 0;
+  }
+
+  .shape-article .frame-sections {
+    padding: 0 0 0 1.25rem;
+    border-left: 1px solid var(--line);
+  }
+
+  .frame-menu {
+    padding: 0 1.25rem 0 0;
+  }
+}
+
+@media (min-width: 82rem) {
+  .shape-docs .frame {
+    grid-template-columns: 14rem minmax(0, var(--measure)) 14rem;
+    grid-template-areas: 'menu trail .' 'menu main sections';
+    grid-template-rows: auto 1fr;
+  }
+
+  .shape-docs .frame-sections {
+    align-self: start;
+    position: sticky;
+    top: 5.5rem;
+    margin-top: 2.5rem;
+    padding: 0 0 0 1.25rem;
+    border: 0;
+    border-left: 1px solid var(--line);
+    border-radius: 0;
+  }
+}
+
+/* A landing page is as wide as the header. Its words keep to a line a person can read, and the blocks that
+   hold several things side by side take the whole width. */
+.shape-landing .prose {
+  max-width: none;
+}
+
+.shape-landing .prose > :not(.hero, .section, .grid, .stats, .gallery, .carousel, .people, .plans, .logos) {
+  max-width: var(--measure);
+}
+
 .button {
   display: inline-flex;
   align-items: center;

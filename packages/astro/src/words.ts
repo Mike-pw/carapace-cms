@@ -17,6 +17,18 @@ export const defaultWords = {
   menu: 'Main',
   /** And the one in the footer. */
   footerMenu: 'Footer',
+  /** The button that opens the menu on a phone. */
+  menuButton: 'Menu',
+  /** The name a screen reader gives the line across the top of every page. */
+  notice: 'Notice',
+  /** The name a screen reader gives the way back up from a page. */
+  breadcrumb: 'Breadcrumb',
+  /** Over the list of a page's sections. */
+  onThisPage: 'On this page',
+  /** Over the list of the pages in the same folder. */
+  inThisSection: 'In this section',
+  /** The name of the small link beside a section's heading. */
+  sectionLink: 'Link to this section',
   /** Before "Carapace", in the footer's last line. */
   builtWith: 'Built with',
   /** Between two days or two times: "Mon to Fri", "09:00 to 17:00". */

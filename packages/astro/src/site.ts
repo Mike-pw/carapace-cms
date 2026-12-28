@@ -62,6 +62,19 @@ export interface SiteDetails {
   /** The one thing the site most wants a visitor to do, as a button in the header: Book, Call, Get a quote. */
   action?: { label: string; href: string };
   business?: Business;
+  /** One line across the top of every page, with a link if it has one: holiday hours, a sale, a move. */
+  notice?: Notice;
+  /** Whether a page inside a folder shows the way back up. On unless the file says `"breadcrumb": false`. */
+  breadcrumb: boolean;
+  /** Whether each section heading has a link to itself, to copy and share. On unless the file says `"sectionLinks": false`. */
+  sectionLinks: boolean;
+}
+
+export interface Notice {
+  text: string;
+  /** Where the notice's link goes, with the words on it. Both or neither. */
+  href?: string;
+  label?: string;
 }
 
 const wrong = (what: string): Error => new Error(`${siteFile}: ${what}`);
@@ -73,12 +86,14 @@ const wrong = (what: string): Error => new Error(`${siteFile}: ${what}`);
  * A value of the wrong kind stops the build, in plain words.
  */
 export function siteDetails(raw: unknown): SiteDetails {
-  if (raw === undefined || raw === null) return { name: '', nav: [], footer: '', credit: true };
+  if (raw === undefined || raw === null) return { name: '', nav: [], footer: '', credit: true, breadcrumb: true, sectionLinks: true };
   if (typeof raw !== 'object' || Array.isArray(raw)) throw wrong('the file must hold one object, such as { "name": "My site", "nav": [] }.');
-  const { name = '', nav = [], footer = '', credit = true, action, business } = raw as Record<string, unknown>;
+  const { name = '', nav = [], footer = '', credit = true, action, business, notice, breadcrumb = true, sectionLinks = true } = raw as Record<string, unknown>;
   if (typeof name !== 'string') throw wrong('"name" must be text, such as "name": "My site".');
   if (typeof footer !== 'string') throw wrong('"footer" must be one line of text.');
   if (typeof credit !== 'boolean') throw wrong('"credit" must be true or false.');
+  if (typeof breadcrumb !== 'boolean') throw wrong('"breadcrumb" must be true or false.');
+  if (typeof sectionLinks !== 'boolean') throw wrong('"sectionLinks" must be true or false.');
   if (!Array.isArray(nav)) throw wrong('"nav" must be a list, such as "nav": [{ "label": "Home", "href": "/" }].');
   const links = nav.map((item: unknown, index) => {
     const { label, href } = (typeof item === 'object' && item !== null ? item : {}) as Record<string, unknown>;
@@ -87,11 +102,34 @@ export function siteDetails(raw: unknown): SiteDetails {
     }
     return { label, href };
   });
-  return { name, nav: links, footer, credit, ...(action === undefined ? {} : { action: actionOf(action) }), ...(business === undefined ? {} : { business: businessOf(business) }) };
+  return {
+    name,
+    nav: links,
+    footer,
+    credit,
+    breadcrumb,
+    sectionLinks,
+    ...(action === undefined ? {} : { action: actionOf(action) }),
+    ...(business === undefined ? {} : { business: businessOf(business) }),
+    ...(notice === undefined ? {} : { notice: noticeOf(notice) }),
+  };
 }
 
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 const isText = (value: unknown): value is string => typeof value === 'string' && value.trim() !== '';
+
+/** `"notice": "Closed 24 December to 2 January."`, or the same with a link: `{ "text": ..., "href": "/hours/", "label": "Our hours" }`. */
+function noticeOf(raw: unknown): Notice {
+  const sample = 'such as "notice": "Closed 24 December to 2 January." or "notice": { "text": "Closed 24 December to 2 January.", "href": "/contact/", "label": "Our hours" }.';
+  if (isText(raw)) return { text: raw.trim() };
+  if (!isObject(raw) || !isText(raw.text)) throw wrong(`"notice" is one line of text, or a "text" with an "href" and a "label", ${sample}`);
+  const extra = Object.keys(raw).find((each) => !['text', 'href', 'label'].includes(each));
+  if (extra !== undefined) throw wrong(`"notice" has "${extra}", and takes only "text", "href" and "label", ${sample}`);
+  if (raw.href === undefined && raw.label === undefined) return { text: raw.text.trim() };
+  if (!isText(raw.href) || !isText(raw.label)) throw wrong(`a "notice" with a link needs both an "href" and a "label", ${sample}`);
+  if (!isSafeLink(raw.href)) throw wrong(`the "href" of "notice" must be ${linkRule}. Got "${raw.href}" instead.`);
+  return { text: raw.text.trim(), href: raw.href, label: raw.label.trim() };
+}
 
 function actionOf(raw: unknown): { label: string; href: string } {
   const sample = 'such as "action": { "label": "Book a table", "href": "/book/" }.';

@@ -19,7 +19,13 @@ export const frontmatterFields = {
   updated: { kind: 'a date', example: 'updated: 2026-07-10' },
   draft: { kind: 'true or false', example: 'draft: true' },
   noindex: { kind: 'true or false', example: 'noindex: true' },
+  shape: { kind: 'one of: landing, article, docs', example: 'shape: article' },
+  order: { kind: 'a number', example: 'order: 2' },
 } as const;
+
+/** The shapes a page can pick: a landing page with wide blocks, an article with a list of its sections, docs with its folder's menu. */
+export const shapes = ['landing', 'article', 'docs'] as const;
+export type Shape = (typeof shapes)[number];
 
 export type FrontmatterField = keyof typeof frontmatterFields;
 
@@ -80,5 +86,9 @@ export function frontmatterShape<Image extends z.ZodType>(image: () => Image, ad
     /** Shown in `dev`, left out of `build`. */
     draft: z.boolean().default(false),
     noindex: z.boolean().default(false),
+    /** How the page is laid out. With none it is a column of text. */
+    shape: z.literal([...shapes]).optional(),
+    /** Where the page comes in its folder's menu, on a docs page. Low numbers first. */
+    order: z.number().optional(),
   };
 }
