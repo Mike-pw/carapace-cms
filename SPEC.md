@@ -744,6 +744,15 @@ Measured on carapace-cms.com's 43 built pages: 3 warnings, each a description of
 
 A page that is removed is not here: the address list already fails a change that takes an address away with no redirect.
 
+**Budgets in the check (step C12, built 2026-12-28).** `src/check/budget.ts`, on the built pages. Each is a warning. Measured first on carapace-cms.com's 43 built pages: the heaviest page is 46 KB with its stylesheet, the largest picture is 200 KB, there is one font file and no script that holds a page. So each budget is far above what a site built from the blocks weighs, and a warning means something was added by hand.
+
+| The budget | The warning |
+|---|---|
+| A page's HTML with the stylesheets and scripts it loads from the site: 500 KB | On the page. Pictures are not in the number, and neither is a file from another site, whose size isn't known |
+| One picture file: 500 KB | Once, on the first page that shows it. `src` and every `srcset` address are read |
+| Font files named by a page's stylesheets: 4 | On the page |
+| A `<script src>` in the head with no `defer`, no `async` and not a module | On the script's line |
+
 **Search data from the blocks (step C11, built 2026-12-27).** The rule, from Mike: search is not only Google, so nothing here is judged by what one engine shows. It is tried and true practice, schema.org’s own types, and only words a visitor can read on the page. Nobody types any of it. `blockFacts` in `src/structured.ts` reads the page’s body, and the layout adds what it finds to the page’s one data block.
 
 | What the page has | What the build writes | The rule |

@@ -11,6 +11,7 @@ import { ownPrefix, type CarapacePlugin, type Site } from '../plugin.js';
 import type { Settings } from '../settings.js';
 import { isVersion, packageVersion, versionFile } from '../version.js';
 import { a11yProblems } from './a11y.js';
+import { budgetProblems } from './budget.js';
 import { searchProblems } from './search.js';
 import { fileReader, htmlProblems } from './html.js';
 import { checkPage, type FindFile, type Problem } from './page.js';
@@ -149,6 +150,11 @@ export function ownChecks(settings: Settings): CarapacePlugin[] {
       // Across the built pages: a title and a description of each page's own, and a link to each from another.
       name: `${ownPrefix}search`,
       check: (site) => (site.built ? searchProblems(site.built.pages, site.built.base) : []),
+    },
+    {
+      // What makes a built page slow on a phone: its weight, a large picture, many fonts, a script that holds the page.
+      name: `${ownPrefix}budgets`,
+      check: (site) => (site.built ? budgetProblems(site.built.pages, fileReader(site.built.dir, site.built.base)) : []),
     },
     {
       // Old addresses keep answering. Before the build, the redirect list as written. After it, against the pages the site has.
