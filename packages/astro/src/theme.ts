@@ -187,6 +187,66 @@ function resolved(name: string, held: ReadonlyMap<string, string>, depth = 0): R
   return held.has(through[1] ?? '') ? resolved(through[1] ?? '', held, depth + 1) : colourOf(through[2] ?? '');
 }
 
+/** Properties that move the page around when they change: a browser lays the page out again for each frame. */
+const layoutProperty = /^(width|height|block-size|inline-size|(min|max)-(width|height|block-size|inline-size)|top|right|bottom|left|inset(-[\w-]+)?|margin(-[\w-]+)?|padding(-[\w-]+)?)$/;
+
+/**
+ * The three warnings on motion a site writes for itself. None fails the check: the motion is the site's
+ * to have, and each line says what a visitor loses and the smaller change that keeps the motion.
+ */
+export function motionProblemsIn(source: string, file: string = siteStylesFile): Problem[] {
+  const css = withoutComments(source);
+  const found: Problem[] = [];
+  const lineAt = (at: number): number => css.slice(0, at).split('\n').length;
+  const lessMotion = /@media\b[^{]*prefers-reduced-motion/.test(css);
+  let unguarded = false;
+  let moved = false;
+
+  for (const { prelude, within, body, start } of blocks(css)) {
+    const frames = within.some((each) => /^@keyframes\b/.test(each));
+    for (const match of body.matchAll(/(?:^|;)\s*([\w-]+)\s*:\s*([^;]+)/g)) {
+      const [name, value] = [match[1] ?? '', (match[2] ?? '').trim()];
+      const line = lineAt(start + (match.index ?? 0) + match[0].indexOf(name));
+      const timed = /^(transition|animation)(-duration)?$/.test(name);
+
+      // A time written as a number never becomes 0 for a visitor who asks for less. var(--speed) does.
+      if (timed && !lessMotion && !unguarded && /\b\d*\.?\d+m?s\b/.test(value.replace(/var\([^)]*\)/g, '')) && !/^(none|0s|0ms)$/.test(value)) {
+        unguarded = true;
+        found.push({
+          level: 'warn',
+          file,
+          line,
+          message: 'This motion runs for a visitor who has asked their device for less motion, which can make some people ill.',
+          fix: 'Write the time as var(--speed), which is 0 for them. Or put the rule inside @media (prefers-reduced-motion: no-preference) { }.',
+        });
+      }
+
+      const sized = frames ? layoutProperty.test(name) : /^transition(-property)?$/.test(name) && value.split(/[\s,]+/).some((word) => layoutProperty.test(word));
+      if (sized && !moved) {
+        moved = true;
+        found.push({
+          level: 'warn',
+          file,
+          line,
+          message: `This animates ${frames ? `'${name}'` : 'a size or a position'}, so the browser lays the page out again many times a second and what is around it can jump.`,
+          fix: 'Animate transform (translate or scale) or opacity, which move nothing else.',
+        });
+      }
+
+      if (/^animation(-iteration-count)?$/.test(name) && /\binfinite\b/.test(value)) {
+        found.push({
+          level: 'warn',
+          file,
+          line,
+          message: `This animation never stops${prelude ? ` ('${prelude.replace(/\s+/g, ' ')}')` : ''}. Something that keeps moving pulls the eye from the words, and a visitor has no way to pause it.`,
+          fix: 'Give it a count, such as 1 or 2, or run it only on hover or focus.',
+        });
+      }
+    }
+  }
+  return found;
+}
+
 /** What is wrong with the theme in a site's stylesheet, as text. `file` is its name in the site. */
 export function themeProblemsIn(source: string, file: string = siteStylesFile): Problem[] {
   const site = tokensOf(source);
@@ -260,7 +320,7 @@ export function themeProblemsIn(source: string, file: string = siteStylesFile): 
       fix: 'Use one variable font file for headings and at most one for text, or leave the text in the visitor\'s own font.',
     });
   }
-  return found.sort((a, b) => a.line - b.line);
+  return [...found, ...motionProblemsIn(source, file)].sort((a, b) => a.line - b.line);
 }
 
 /** What is wrong with the theme of the site at `root`. A site with no stylesheet of its own has Carapace's, which passes. */

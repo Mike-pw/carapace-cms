@@ -16,7 +16,7 @@ In `src/styles/custom.css`, inside `:root { }`. Set only the names you change.
 | Type | `--font`, `--font-heading`, `--mono` | Text, headings, code |
 | Shape | `--radius`, `--radius-sm` | Corners |
 | Space | `--gap-sm`, `--gap-md`, `--gap-lg`, `--measure`, `--wide` | Gaps, the width of a column of text and of the header |
-| Motion | `--speed`, `--ease` | How fast anything moves. A visitor who asks for less motion gets none |
+| Motion | `--speed`, `--ease` | How fast anything moves. A visitor who asks for less motion gets none. The `motion.md` guide, beside this file, has what moves |
 
 ## Light and dark
 

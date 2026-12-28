@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, describe, expect, test } from 'vitest';
-import { colourOf, contrast, fontFiles, leastContrast, ownTokens, pairs, themeProblems, themeProblemsIn, tokensOf } from '../src/theme.js';
+import { colourOf, contrast, fontFiles, leastContrast, ownTokens, pairs, themeProblems, themeProblemsIn, tokensOf, motionProblemsIn } from '../src/theme.js';
 
 const repo = path.join(import.meta.dirname, '../../..');
 
@@ -171,5 +171,47 @@ describe('the theme of a site on disk', () => {
     mkdirSync(path.join(root, 'src/styles'), { recursive: true });
     writeFileSync(path.join(root, 'src/styles/custom.css'), ':root {\n  --acent: red;\n}\n');
     expect(themeProblems(root)).toMatchObject([{ file: 'src/styles/custom.css', line: 2, level: 'error' }]);
+  });
+});
+
+describe('motion a site writes for itself', () => {
+  const said = (css: string) => motionProblemsIn(css).map(({ level, line, message }) => `${level} ${line} ${message.split(',')[0]?.split('.')[0]}`);
+
+  test('motion at the theme’s speed, on colour, transform or opacity, says nothing', () => {
+    expect(motionProblemsIn('.box {\n  transition: opacity var(--speed) var(--ease), transform var(--speed);\n}\n.box:hover { transform: scale(1.02); }\n')).toEqual([]);
+  });
+
+  test('a time written as a number, with no rule for less motion, is one warning', () => {
+    const css = '.box {\n  transition: opacity 300ms ease;\n}\n.other { animation-duration: 2s; }\n';
+    const problems = motionProblemsIn(css);
+    expect(problems).toHaveLength(1);
+    expect(problems[0]).toMatchObject({ level: 'warn', line: 2 });
+    expect(problems[0]?.fix).toContain('var(--speed)');
+  });
+
+  test('the same time with a rule for less motion in the file says nothing', () => {
+    expect(motionProblemsIn('.box { transition: opacity 300ms ease; }\n@media (prefers-reduced-motion: reduce) {\n  .box { transition: none; }\n}\n')).toEqual([]);
+    expect(motionProblemsIn('@media (prefers-reduced-motion: no-preference) {\n  .box { transition: opacity 300ms ease; }\n}\n')).toEqual([]);
+  });
+
+  test('a transition on a size or a position is a warning, and so is one in keyframes', () => {
+    expect(said('.box {\n  transition: height var(--speed), opacity var(--speed);\n}\n')).toEqual(['warn 2 This animates a size or a position']);
+    expect(said('@keyframes grow {\n  from { margin-top: 0; }\n  to { margin-top: 2rem; }\n}\n')).toEqual(["warn 2 This animates 'margin-top'"]);
+    expect(motionProblemsIn('.box { height: 4rem; padding: 1rem; }\n')).toEqual([]);
+  });
+
+  test('an animation that loops for ever is a warning, each one', () => {
+    const css = '@media (prefers-reduced-motion: no-preference) {\n  .a { animation: spin var(--speed) linear infinite; }\n  .b { animation-iteration-count: infinite; }\n}\n';
+    expect(motionProblemsIn(css).map(({ level, line, message }) => `${level} ${line} ${message.split('. ')[0]}`)).toEqual(["warn 2 This animation never stops ('.a')", "warn 3 This animation never stops ('.b')"]);
+  });
+
+  test('none of the three fails the check, and they come with the theme’s problems in line order', () => {
+    const problems = themeProblemsIn(':root {\n  --acent: #b00020;\n}\n.box { transition: width 1s; }\n');
+    expect(problems.map(({ level, line }) => `${level} ${line}`)).toEqual(['error 2', 'warn 4', 'warn 4']);
+  });
+
+  test('Carapace’s own stylesheet passes its own three warnings', () => {
+    const own = readFileSync(path.join(import.meta.dirname, '../styles/carapace.css'), 'utf8');
+    expect(motionProblemsIn(own).map(({ line, message }) => `${line} ${message}`)).toEqual([]);
   });
 });
