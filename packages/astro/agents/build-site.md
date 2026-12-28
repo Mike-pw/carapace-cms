@@ -68,6 +68,15 @@ Do not ask about tone when their words already show it. Do not ask about anythin
 
 Follow every rule in `AGENTS.md`. Facts come only from the person. Anything missing becomes an open question, not placeholder text.
 
+### When the site is moving from another platform
+
+Do these as well, or people and search engines lose the old site.
+
+- **Every address that changes gets a redirect.** List the old site's addresses first. For each one that is different here, add a line to `content/redirects.json`: `{ "from": "/old-address", "to": "/new-address/" }`. The host then sends visitors and search engines on. The check fails a redirect that leads nowhere.
+- **Keep each page's title and description** unless the person wants new ones. Search engines know the old ones.
+- **Photos go beside the page that shows them**, at the size they came in. Don't shrink them by hand: the build makes each size a screen needs.
+- **`"credit": false`** in `content/site.json` takes "Built with Carapace" out of the footer, if the person asks.
+
 ## 5. Check
 
 Run `npm run check`. It checks the pages, builds the site and checks what was built. Fix anything it names and run it again.
