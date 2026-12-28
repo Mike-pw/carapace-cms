@@ -1,4 +1,4 @@
-import { spawn } from 'node:child_process';
+import { spawn, type ChildProcess, type SpawnOptions } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { emitKeypressEvents } from 'node:readline';
@@ -28,19 +28,33 @@ const usage = `npm create carapace [name] [-- --local] [--public | --private] [-
 // are started directly so that an argument with a space in it stays one argument.
 const shell = (command: string): boolean => process.platform === 'win32' && (command === 'npm' || command === 'npx');
 
+/** A word a shell reads as itself: letters, digits and the few marks a flag, a path or a package's name has. */
+const plain = /^[\w@./:=-]+$/;
+
+/**
+ * Starts a program. Through a shell it is one line and no list of arguments: Node joins a list
+ * without escaping it, and warns that it does (DEP0190). The line is only ever npm or npx with
+ * fixed words, and anything else is refused before a shell sees it.
+ */
+function start(command: string, args: string[], options: SpawnOptions): ChildProcess {
+  if (!shell(command)) return spawn(command, args, options);
+  if (!args.every((arg) => plain.test(arg))) throw new Error(`An argument of ${command} can't be passed through a shell.`);
+  return spawn([command, ...args].join(' '), { ...options, shell: true });
+}
+
 const run = (command: string, args: string[], cwd?: string): Promise<Ran> =>
   new Promise((done) => {
     let out = '';
-    const child = spawn(command, args, { cwd, shell: shell(command), stdio: ['ignore', 'pipe', 'pipe'] });
-    child.stdout.on('data', (chunk: Buffer) => (out += chunk.toString()));
-    child.stderr.on('data', (chunk: Buffer) => (out += chunk.toString()));
+    const child = start(command, args, { cwd, stdio: ['ignore', 'pipe', 'pipe'] });
+    child.stdout?.on('data', (chunk: Buffer) => (out += chunk.toString()));
+    child.stderr?.on('data', (chunk: Buffer) => (out += chunk.toString()));
     child.on('error', () => done({ code: null, out }));
     child.on('close', (code) => done({ code: code ?? 1, out }));
   });
 
 const show = (command: string, args: string[], cwd?: string): Promise<number | null> =>
   new Promise((done) => {
-    const child = spawn(command, args, { cwd, shell: shell(command), stdio: 'inherit' });
+    const child = start(command, args, { cwd, stdio: 'inherit' });
     child.on('error', () => done(null));
     child.on('close', (code) => done(code ?? 1));
   });

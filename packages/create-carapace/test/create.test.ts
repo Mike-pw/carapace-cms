@@ -389,21 +389,61 @@ describe('npm create carapace', () => {
 
   test('a tool that installed where this terminal can’t see it is looked for in its own folder, and the run carries on', async () => {
     const w = world({ answers: ['y', '', ''], platform: 'win32' });
-    // winget says yes, and gh stays missing until this run looks in the folder winget put it in.
+    // gh isn't on the machine until winget puts it there, and stays unseen until this run looks in winget's folder.
+    let installed = false;
     let found = false;
     let looked = 0;
     const run = w.it.run;
     w.it.run = async (command, args, cwd) => (command === 'gh' && !found ? { code: null, out: '' } : run(command, args, cwd));
+    w.it.show = async () => {
+      installed = true;
+      return 0;
+    };
     w.it.look = (tool) => {
       looked += 1;
       expect(tool).toBe('gh');
-      found = true;
-      return true;
+      found = installed;
+      return installed;
     };
     await create(named, w.it);
-    expect(looked).toBe(1);
+    // Once before it offers to install, and once after.
+    expect(looked).toBe(2);
     expect(w.text()).toContain('gh is installed');
     expect(w.text()).not.toContain('open a new one');
+  });
+
+  test('a tool already on the machine that this terminal can’t see is found, and nothing is installed', async () => {
+    const w = world({ answers: ['', ''], platform: 'win32' });
+    let found = false;
+    let shown = 0;
+    const run = w.it.run;
+    w.it.run = async (command, args, cwd) => (command === 'gh' && !found ? { code: null, out: '' } : run(command, args, cwd));
+    w.it.show = async () => {
+      shown += 1;
+      return 0;
+    };
+    w.it.look = () => (found = true);
+    await create(named, w.it);
+    expect(shown).toBe(0);
+    expect(w.text()).toContain('gh, GitHub’s command-line tool');
+    expect(w.text()).not.toContain('gh isn’t installed');
+  });
+
+  test('an installer that says no when the tool is already there doesn’t stop the run', async () => {
+    const w = world({ answers: ['y', '', ''], platform: 'win32' });
+    // winget ends with an error when there is nothing newer to install. The first look misses, as on a machine
+    // whose folders this run doesn't know, and the tool answers after the install.
+    let tried = false;
+    const run = w.it.run;
+    w.it.run = async (command, args, cwd) => (command === 'gh' && !tried ? { code: null, out: '' } : run(command, args, cwd));
+    w.it.show = async () => {
+      tried = true;
+      return 1;
+    };
+    w.it.look = () => false;
+    await create(named, w.it);
+    expect(w.text()).toContain('gh is installed');
+    expect(w.text()).not.toContain('didn’t install');
   });
 
   test('where the Windows installers put a tool, from the machine’s own folders', () => {
