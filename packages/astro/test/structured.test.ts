@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { crumbs, dataBlock, structuredData } from '../src/structured.js';
+import { blockFacts, crumbs, dataBlock, priceOf, structuredData } from '../src/structured.js';
 
 const pages = [
   { id: 'index', title: 'Riverside Bikes' },
@@ -112,5 +112,184 @@ describe('structured data', () => {
 
   test('a < in a title can’t close the data block', () => {
     expect(dataBlock({ name: '</script><b>' })).toBe('{"name":"\\u003c/script>\\u003cb>"}');
+  });
+});
+
+describe('what a page’s blocks say', () => {
+  const source = `# Prices
+
+{% section %}
+{% details summary="Can I change my booking?" %}
+Yes, up to a day before.
+
+- By phone
+- By **email**
+{% /details %}
+
+{% details summary="Do you fix e-bikes?" %}
+We do.
+{% /details %}
+
+{% details summary="Our terms" %}
+Not a question.
+{% /details %}
+{% /section %}
+
+{% plans %}
+{% plan name="Tune-up" price="$60" per="per bike" href="/contact/" action="Book" %}
+- Gears and brakes adjusted
+- Chain cleaned and oiled
+{% /plan %}
+
+{% plan name="Loan bike" price="Free" %}
+While yours is with us.
+{% /plan %}
+{% /plans %}
+`;
+
+  test('a details block whose summary is a question is a question, wherever it sits, and any other is not', () => {
+    expect(blockFacts(source).questions).toEqual([
+      { question: 'Can I change my booking?', answer: 'Yes, up to a day before.\nBy phone\nBy email' },
+      { question: 'Do you fix e-bikes?', answer: 'We do.' },
+    ]);
+  });
+
+  test('each plan is read with what it includes', () => {
+    expect(blockFacts(source).plans).toEqual([
+      { name: 'Tune-up', price: '$60', per: 'per bike', href: '/contact/', holds: 'Gears and brakes adjusted\nChain cleaned and oiled' },
+      { name: 'Loan bike', price: 'Free', holds: 'While yours is with us.' },
+    ]);
+  });
+
+  test('a page with neither says nothing', () => {
+    expect(blockFacts('# Hello\n\nSome words.\n')).toEqual({ questions: [], plans: [] });
+  });
+});
+
+describe('a price, read with no guess', () => {
+  test.each([
+    ['€60', undefined, { price: '60', currency: 'EUR' }],
+    ['60 €', undefined, { price: '60', currency: 'EUR' }],
+    ['£1,200', undefined, { price: '1200', currency: 'GBP' }],
+    ['CAD 60', undefined, { price: '60', currency: 'CAD' }],
+    ['60.5 USD', undefined, { price: '60.50', currency: 'USD' }],
+    ['1.200,50 €', undefined, { price: '1200.50', currency: 'EUR' }],
+    ['$60', 'CAD', { price: '60', currency: 'CAD' }],
+    ['CA$60', 'CAD', { price: '60', currency: 'CAD' }],
+    ['60', 'CAD', { price: '60', currency: 'CAD' }],
+    ['€60', 'CAD', { price: '60', currency: 'EUR' }],
+    ['1 200,50 €', undefined, { price: '1200.50', currency: 'EUR' }],
+  ])('%s with the site’s currency %s', (price, currency, read) => {
+    expect(priceOf(price, currency)).toEqual(read);
+  });
+
+  test.each(['$60', '¥900', 'Free', 'from €60', '€60 to €80', '€60 + tax', '€1.200.50', '€12,3456', '€1 20', 'Call us'])('%s is not read', (price) => {
+    expect(priceOf(price)).toBeUndefined();
+  });
+
+  test('words beside the number are not read even with the site’s currency', () => {
+    expect(priceOf('from $60', 'CAD')).toBeUndefined();
+    expect(priceOf('Free', 'CAD')).toBeUndefined();
+  });
+});
+
+describe('structured data from a page’s dates and blocks', () => {
+  const facts = {
+    site: 'https://example.com/',
+    name: 'Riverside Bikes',
+    title: 'Prices',
+    description: 'What a service costs.',
+    url: 'https://example.com/prices/',
+    crumbs: crumbs('about', pages, 'Home'),
+  };
+  const graphOf = (more: Partial<Parameters<typeof structuredData>[0]>) => structuredData({ ...facts, ...more })['@graph'] as Record<string, unknown>[];
+  const two = [
+    { question: 'Can I change my booking?', answer: 'Yes.' },
+    { question: 'Do you fix e-bikes?', answer: 'We do.' },
+  ];
+
+  test('two questions make the page an FAQPage, with the fields Google’s guide named: Question, name, acceptedAnswer, Answer, text', () => {
+    const page = graphOf({ blocks: { questions: two, plans: [] } })[1];
+    expect(page?.['@type']).toEqual(['WebPage', 'FAQPage']);
+    expect(page?.mainEntity).toEqual([
+      { '@type': 'Question', name: 'Can I change my booking?', acceptedAnswer: { '@type': 'Answer', text: 'Yes.' } },
+      { '@type': 'Question', name: 'Do you fix e-bikes?', acceptedAnswer: { '@type': 'Answer', text: 'We do.' } },
+    ]);
+  });
+
+  test('one question is not a list of questions', () => {
+    const page = graphOf({ blocks: { questions: two.slice(0, 1), plans: [] } })[1];
+    expect(page?.['@type']).toBe('WebPage');
+    expect(page).not.toHaveProperty('mainEntity');
+  });
+
+  test('a page’s dates are written as days', () => {
+    const page = graphOf({ published: new Date('2026-07-10'), updated: new Date('2026-08-01') })[1];
+    expect(page).toMatchObject({ datePublished: '2026-07-10', dateModified: '2026-08-01' });
+  });
+
+  test('an article with a date is an Article about the page, and one with no date is not', () => {
+    const graph = graphOf({ article: true, published: new Date('2026-07-10') });
+    expect(graph[2]).toEqual({
+      '@type': 'Article',
+      '@id': 'https://example.com/prices/#article',
+      headline: 'Prices',
+      description: 'What a service costs.',
+      datePublished: '2026-07-10',
+      mainEntityOfPage: { '@id': 'https://example.com/prices/' },
+      isPartOf: { '@id': 'https://example.com/#website' },
+    });
+    expect(graphOf({ article: true }).map((item) => item['@type'])).not.toContain('Article');
+    expect(graphOf({ published: new Date('2026-07-10') }).map((item) => item['@type'])).not.toContain('Article');
+  });
+
+  const plans = [
+    { name: 'Tune-up', price: '$60', per: 'per bike', href: '/contact/', holds: 'Gears adjusted' },
+    { name: 'Full service', price: '€140', holds: '' },
+    { name: 'Loan bike', price: 'Free', holds: 'While yours is with us.' },
+  ];
+
+  test('each plan is an offer the business makes, with a price only where one can be read', () => {
+    const graph = graphOf({ blocks: { questions: [], plans }, businessType: 'BikeStore', currency: 'CAD' });
+    expect(graph[2]).toEqual({
+      '@type': 'BikeStore',
+      '@id': 'https://example.com/#business',
+      name: 'Riverside Bikes',
+      makesOffer: [
+        {
+          '@type': 'Offer',
+          name: 'Tune-up',
+          description: 'Gears adjusted',
+          url: 'https://example.com/contact/',
+          priceSpecification: { '@type': 'UnitPriceSpecification', price: '60', priceCurrency: 'CAD', unitText: 'per bike' },
+        },
+        { '@type': 'Offer', name: 'Full service', price: '140', priceCurrency: 'EUR' },
+        { '@type': 'Offer', name: 'Loan bike', description: 'While yours is with us.' },
+      ],
+    });
+    expect(JSON.stringify(graph)).not.toContain('"Product"');
+  });
+
+  test('with no currency set a dollar price is left out, and a site with no business is an Organization', () => {
+    const [, , maker] = graphOf({ blocks: { questions: [], plans: plans.slice(0, 1) } });
+    expect(maker?.['@type']).toBe('Organization');
+    expect((maker?.makesOffer as Record<string, unknown>[])[0]).not.toHaveProperty('priceSpecification');
+  });
+
+  test('on the home page the offers join the business’s own details', () => {
+    const graph = graphOf({ blocks: { questions: [], plans: plans.slice(1, 2) }, business: { phone: '555 0100' } });
+    expect(graph.filter((item) => item['@id'] === 'https://example.com/#business')).toHaveLength(1);
+    expect(graph[2]).toMatchObject({ '@type': 'LocalBusiness', telephone: '555 0100', makesOffer: [{ name: 'Full service' }] });
+  });
+
+  test('a link under a base path keeps it', () => {
+    const [, , maker] = graphOf({ site: 'https://example.com/shop/', blocks: { questions: [], plans: plans.slice(0, 1) } });
+    expect((maker?.makesOffer as { url: string }[])[0]?.url).toBe('https://example.com/shop/contact/');
+  });
+
+  test('the breadcrumb has the fields Google’s guide names: at least two ListItems, each with position, name and item', () => {
+    const list = graphOf({}).find((item) => item['@type'] === 'BreadcrumbList') as { itemListElement: Record<string, unknown>[] };
+    expect(list.itemListElement.length).toBeGreaterThanOrEqual(2);
+    for (const step of list.itemListElement) expect(Object.keys(step)).toEqual(['@type', 'position', 'name', 'item']);
   });
 });

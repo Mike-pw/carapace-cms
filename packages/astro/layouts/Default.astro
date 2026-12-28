@@ -11,12 +11,12 @@ import { getCollection } from 'astro:content';
 import site from 'virtual:carapace/site';
 import { folderMenu, sections, shapeClass } from '../dist/frame.js';
 import { addressLines as lines, creditLink, daysSaid, dial, isCurrent, profileName, siteDetails } from '../dist/site.js';
-import { crumbs, dataBlock, structuredData } from '../dist/structured.js';
+import { blockFacts, crumbs, dataBlock, structuredData } from '../dist/structured.js';
 import { siteWords } from '../dist/words.js';
 
 const { page } = Astro.props;
-const { title, description, seoTitle, noindex, shape } = page.data;
-const { name, nav, footer, credit, action, business, notice, breadcrumb } = siteDetails(site);
+const { title, description, seoTitle, noindex, shape, date, updated } = page.data;
+const { name, nav, footer, credit, action, business, notice, breadcrumb, currency } = siteDetails(site);
 // The page's language, and the words Carapace writes by itself, in it.
 const { lang, words } = siteWords(site);
 // The address as lines: the street, then the town with its region and postcode, then the country.
@@ -58,6 +58,13 @@ const data =
         crumbs: crumbs(page.id, all.map((entry) => ({ id: entry.id, title: entry.data.title })), name || words.homePage),
         // The business is described once, on the home page.
         ...(home && business ? { business } : {}),
+        ...(business ? { businessType: business.type ?? 'LocalBusiness' } : {}),
+        ...(date ? { published: date } : {}),
+        ...(updated ? { updated } : {}),
+        article: shape === 'article',
+        // The questions the page answers and the plans it offers, read from its blocks.
+        ...(typeof page.body === 'string' ? { blocks: blockFacts(page.body) } : {}),
+        ...(currency ? { currency } : {}),
       })
     : undefined;
 ---

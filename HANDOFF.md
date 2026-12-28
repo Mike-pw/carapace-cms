@@ -327,6 +327,14 @@ Mike, 2026-12-27: that proposal was wrong, and the first one made here (write ne
 - **Breadcrumb:** as it is.
 Not found: what Bing documents. Its two help pages on structured data came back with a title and no text (2026-12-27), and its webmaster blog's first page has no post on the subject. Try again by another route before 1.0.
 
+Built 2026-12-27, on the branch `c11-search-data`. SPEC.md has the table, under "Search data from the blocks". Two things went past the step as written, both from Mike's answers the same day: a page's `date` and `updated` are in its data (an `Article` when its shape is `article`), and `updated` is the page's `lastmod` in the sitemap. One thing is new that the step didn't name: `"currency"` in `content/site.json`, because "$60" doesn't say which dollars and the rule is no guess. What a fresh agent no longer works out: `build-site.md` says nothing for search engines is typed by hand, that a question is written as a question, and to ask the person for the currency.
+
+Mike's other answers, 2026-12-27, each with the step it goes to:
+- **A check for metadata** (two pages with the same title or description, one very short or very long) and **a check for a page nothing links to**: step C12, as warnings.
+- **Headings and elements**: one `h1`, levels in order, and the blocks between them use the elements that mean something (`main`, `section`, `article`, `aside`, `nav`, `header`, `footer`, `figure`). Step C12 starts with a count of which each block and the layout draw today, and fixes what is missing.
+- **The share image** is drawn today from the name, the title and the description. Mike wants the logo on the left, a graphic on the right, the title, the description under it, and a call to action that fits the kind of page. A step of its own after C13, with pictures for Mike before it is merged.
+- **IndexNow**: an option and never a default, after 1.0 unless it turns out small. It needs a key file on the site and one request after a deploy, so the host is part of it.
+
 **Step C12. Accessibility rules and budgets in the check.**
 Rules of Carapace's own on the built pages. Fail what is certainly wrong: a picture with no alt text, a field with no label, a link with no words, a page with no language, the same id twice. Warn on a judgement: a heading level skipped, link text such as "click here". Budgets as warnings: a page's weight, a picture's size, the number of fonts, a script that blocks the page.
 Find out first: axe-core run on the built pages of the starter and the fixtures in jsdom. How many of its rules say something Carapace's own don't, the seconds it adds, and its size on disk. Then say whether it goes in. Its licence is MPL-2.0, and its docs say colour contrast doesn't work in jsdom.

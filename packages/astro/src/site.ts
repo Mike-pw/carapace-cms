@@ -68,6 +68,8 @@ export interface SiteDetails {
   breadcrumb: boolean;
   /** Whether each section heading has a link to itself, to copy and share. On unless the file says `"sectionLinks": false`. */
   sectionLinks: boolean;
+  /** The money the site's prices are in, as its three-letter code, such as "CAD". It lets a price such as "$60" go into the data search engines read. */
+  currency?: string;
 }
 
 export interface Notice {
@@ -88,12 +90,15 @@ const wrong = (what: string): Error => new Error(`${siteFile}: ${what}`);
 export function siteDetails(raw: unknown): SiteDetails {
   if (raw === undefined || raw === null) return { name: '', nav: [], footer: '', credit: true, breadcrumb: true, sectionLinks: true };
   if (typeof raw !== 'object' || Array.isArray(raw)) throw wrong('the file must hold one object, such as { "name": "My site", "nav": [] }.');
-  const { name = '', nav = [], footer = '', credit = true, action, business, notice, breadcrumb = true, sectionLinks = true } = raw as Record<string, unknown>;
+  const { name = '', nav = [], footer = '', credit = true, action, business, notice, breadcrumb = true, sectionLinks = true, currency } = raw as Record<string, unknown>;
   if (typeof name !== 'string') throw wrong('"name" must be text, such as "name": "My site".');
   if (typeof footer !== 'string') throw wrong('"footer" must be one line of text.');
   if (typeof credit !== 'boolean') throw wrong('"credit" must be true or false.');
   if (typeof breadcrumb !== 'boolean') throw wrong('"breadcrumb" must be true or false.');
   if (typeof sectionLinks !== 'boolean') throw wrong('"sectionLinks" must be true or false.');
+  if (currency !== undefined && (typeof currency !== 'string' || !/^[A-Z]{3}$/.test(currency))) {
+    throw wrong('"currency" must be a three-letter code in capitals, such as "currency": "CAD".');
+  }
   if (!Array.isArray(nav)) throw wrong('"nav" must be a list, such as "nav": [{ "label": "Home", "href": "/" }].');
   const links = nav.map((item: unknown, index) => {
     const { label, href } = (typeof item === 'object' && item !== null ? item : {}) as Record<string, unknown>;
@@ -109,6 +114,7 @@ export function siteDetails(raw: unknown): SiteDetails {
     credit,
     breadcrumb,
     sectionLinks,
+    ...(currency ? { currency } : {}),
     ...(action === undefined ? {} : { action: actionOf(action) }),
     ...(business === undefined ? {} : { business: businessOf(business) }),
     ...(notice === undefined ? {} : { notice: noticeOf(notice) }),

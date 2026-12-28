@@ -512,7 +512,32 @@ describe('a site that says its address in content/site.json', () => {
     mkdirSync(path.dirname(copy), { recursive: true });
     cpSync(fixture('site'), copy, { recursive: true, filter: (source) => !/[\\/](dist|\.astro|node_modules)$/.test(source) });
     const file = path.join(copy, 'content/site.json');
-    writeFileSync(file, JSON.stringify({ ...JSON.parse(readFileSync(file, 'utf8')), url: 'https://shop.example' }));
+    writeFileSync(file, JSON.stringify({ ...JSON.parse(readFileSync(file, 'utf8')), url: 'https://shop.example', currency: 'CAD' }));
+    // The prices page gains a day it changed, two questions and a plan, for the data block and the sitemap.
+    const prices = path.join(copy, 'content/prices.mdoc');
+    writeFileSync(
+      prices,
+      `${readFileSync(prices, 'utf8').replace(/^---\n/, '---\nupdated: 2026-08-01\n')}
+{% details summary="Do you fix e-bikes?" %}
+We do.
+{% /details %}
+
+{% details summary="Can I wait while you work?" %}
+Yes, for a tune-up.
+{% /details %}
+
+{% plans %}
+{% plan
+   name="Tune-up"
+   price="$60"
+   per="per bike"
+   href="/contact/"
+   action="Book a tune-up" %}
+- Gears and brakes adjusted
+{% /plan %}
+{% /plans %}
+`,
+    );
     result = await build(copy);
     return () => rmSync(path.dirname(copy), { recursive: true, force: true });
   }, 60_000);
@@ -558,6 +583,36 @@ describe('a site that says its address in content/site.json', () => {
     // The home page has no way down.
     expect(built('index.html').match(/"@type":"BreadcrumbList"/g)).toBeNull();
     expect(built('index.html')).toContain('application/ld+json');
+  });
+
+  test('a page’s questions, plans and the day it changed are in its data block, and the day is in the sitemap', () => {
+    const block = /<script type="application\/ld\+json">([^<]*)<\/script>/.exec(built('prices/index.html'))?.[1] ?? '';
+    const graph = (JSON.parse(block) as { '@graph': Record<string, unknown>[] })['@graph'];
+    expect(graph[1]).toMatchObject({
+      '@type': ['WebPage', 'FAQPage'],
+      dateModified: '2026-08-01',
+      mainEntity: [
+        { '@type': 'Question', name: 'Do you fix e-bikes?', acceptedAnswer: { '@type': 'Answer', text: 'We do.' } },
+        { '@type': 'Question', name: 'Can I wait while you work?', acceptedAnswer: { '@type': 'Answer', text: 'Yes, for a tune-up.' } },
+      ],
+    });
+    expect(graph[2]).toMatchObject({
+      '@id': 'https://shop.example/#business',
+      makesOffer: [
+        {
+          '@type': 'Offer',
+          name: 'Tune-up',
+          description: 'Gears and brakes adjusted',
+          url: 'https://shop.example/contact/',
+          priceSpecification: { '@type': 'UnitPriceSpecification', price: '60', priceCurrency: 'CAD', unitText: 'per bike' },
+        },
+      ],
+    });
+    // Every word of the data is a word a visitor can read on the page.
+    const page = built('prices/index.html');
+    for (const words of ['Do you fix e-bikes?', 'We do.', 'Tune-up', '$60', 'per bike', 'Gears and brakes adjusted']) expect(page.split('</head>')[1]).toContain(words);
+    expect(built('sitemap.xml')).toContain('<url><loc>https://shop.example/prices/</loc><lastmod>2026-08-01</lastmod></url>');
+    expect(built('sitemap.xml').match(/<lastmod>/g)).toHaveLength(1);
   });
 
   test('llms.txt lists the five pages by their whole addresses', () => {
