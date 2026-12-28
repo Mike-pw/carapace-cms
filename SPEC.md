@@ -523,6 +523,8 @@ A site's own block is held to the same six as warnings, never as failures (Mike:
 
 **Pictures.** Not an afterthought (Mike, 2026-12-27). A picture comes in several sizes and modern formats, the first one on a page loads first and the rest are lazy, nothing jumps as one loads, and the check warns about a source too small to look sharp or far bigger than a screen needs. The block decides the sizes from where it puts the picture, so an author types none of it.
 
+**A page that shows every block (step C3, built 2026-12-27).** `astro dev` serves `/_carapace/blocks/`: each block of the site, Carapace's and its own, drawn from its example in the site's own layout and styles. It follows the browser's light or dark setting, as every page does. An example that names a picture beside the page gets a sample picture, and the form example is drawn with a form the site has. `astro build` never gets the route, so the page is in no built site, sitemap or address list. Measured first: a route added only when the command is `dev` leaves no file and no word in a build, and a site could put a page of its own at the same address, so `carapace check` fails a page in `content/_carapace/`.
+
 **What an agent has to read stays small.** `AGENTS.md` at or under 2,000 tokens, and a page change at or under 5,000 in all, each held by a test. The block list has two levels: one line for each block first, then the whole entry of the ones a page uses.
 
 ## Recommended preset

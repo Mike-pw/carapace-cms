@@ -1,0 +1,17 @@
+---
+// Every block of the site, Carapace's and its own, each drawn from its example, in the site's
+// own layout and styles. Dev only: `astro build` never gets this route.
+import 'virtual:carapace/styles';
+import Layout from 'virtual:carapace/layout';
+import { Content, getHeadings, file } from 'virtual:carapace/blocks';
+
+// A layout takes a page of the site. This one stands in for it, and no search engine lists it.
+const page = {
+  id: '_carapace/blocks',
+  collection: 'pages',
+  filePath: file,
+  data: { title: 'Every block', description: 'Each block of this site, drawn from its own example.', noindex: true, draft: false },
+};
+Astro.locals.carapacePage = file;
+---
+<Layout page={page} headings={getHeadings()}><h1>Every block</h1><p>Each block this site has, drawn from its own example, in the site's own theme. Only <code>astro dev</code> serves this page.</p><Content /></Layout>

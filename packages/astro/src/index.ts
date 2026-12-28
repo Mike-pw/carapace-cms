@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { AstroIntegration } from 'astro';
@@ -6,6 +6,7 @@ import { legacyNote, reportBuilt, withoutPolicy } from './check/html.js';
 import { exampleProblems } from './check/examples.js';
 import { check, checkBuilt, pageFiles, report, withoutRepeats, type Problem } from './check/index.js';
 import { writeRedirects } from './addresses.js';
+import { blockPageAddress, blockPageFile, blockPictureAddress, blockPageSource } from './block-page.js';
 import { frameSrc } from './embeds.js';
 import { drawnForms, formAction } from './forms.js';
 import { siteName, siteUrl, writeCopies, writeFound } from './found.js';
@@ -50,6 +51,8 @@ const siteModule = 'virtual:carapace/site';
 const stylesModule = 'virtual:carapace/styles';
 /** What the analytics loader reads: the site's token, or nothing. Its own module, so no other setting reaches a browser. */
 const analyticsModule = 'virtual:carapace/analytics';
+/** The page that shows every block. In dev only. */
+const blocksModule = 'virtual:carapace/blocks';
 /** Carapace's stylesheet: the page frame and the blocks. This file is `dist/index.js`, next to `styles/`. */
 const ownStyles = fileURLToPath(new URL('../styles/carapace.css', import.meta.url));
 /** The site's own stylesheet, from its root. It loads after Carapace's when the file is there. */
@@ -169,6 +172,15 @@ export default function carapace(options: CarapaceOptions = {}): AstroIntegratio
           );
         }
 
+        if (command === 'dev') {
+          // The page that shows every block. Its Markdoc is a file, so Astro renders it the way it renders a page.
+          const file = path.join(root, blockPageFile);
+          mkdirSync(path.dirname(file), { recursive: true });
+          writeFileSync(file, blockPageSource(settings.registry, Object.keys(settings.forms)));
+          modules[blocksModule] = `export { Content, getHeadings } from ${JSON.stringify(file)};\nexport const file = ${JSON.stringify(file)};`;
+          injectRoute({ pattern: blockPageAddress, entrypoint: '@carapace-cms/astro/routes/Blocks.astro', prerender: true });
+          injectRoute({ pattern: blockPictureAddress, entrypoint: '@carapace-cms/astro/routes/picture.svg.js', prerender: true });
+        }
         injectRoute({
           pattern: '/[...slug]',
           entrypoint: '@carapace-cms/astro/routes/Page.astro',
