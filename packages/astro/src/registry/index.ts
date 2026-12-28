@@ -508,7 +508,7 @@ They had my bike back on the road the same day.
   },
 
   gallery: {
-    description: 'Pictures in a grid, each cropped to the same shape.',
+    description: 'Pictures in a grid, each cropped to the same shape, or in columns with each in its own shape.',
     useWhen: 'Several pictures of the same kind are shown together, such as finished work or the premises. Holds Markdown images and nothing else.',
     attributes: {
       columns: {
@@ -517,6 +517,12 @@ They had my bike back on the road the same day.
         required: false,
         values: [2, 3, 4],
         default: 3,
+      },
+      crop: {
+        type: 'boolean',
+        description: 'Whether each picture is cropped to the same shape. Set it to false for pictures of mixed shapes, tall and wide, such as a photographer’s: each keeps its own shape and they fill the columns.',
+        required: false,
+        default: true,
       },
     },
     children: 'flow',

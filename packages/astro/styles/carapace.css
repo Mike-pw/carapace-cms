@@ -1695,6 +1695,38 @@ aside {
   }
 }
 
+/* A gallery that doesn't crop: columns, each picture in its own shape, one under the other.
+   A picture carries its width and height, so its place is kept before it loads and nothing moves. */
+.gallery-whole {
+  display: block;
+  column-count: 2;
+  column-gap: var(--gap-sm);
+}
+
+.gallery-whole > p {
+  display: block;
+  margin: 0;
+}
+
+.gallery-whole picture {
+  margin: 0 0 var(--gap-sm);
+  break-inside: avoid;
+}
+
+.gallery-whole .gallery-picture {
+  height: auto;
+}
+
+@media (min-width: 40rem) {
+  .gallery-whole.gallery-3 {
+    column-count: 3;
+  }
+
+  .gallery-whole.gallery-4 {
+    column-count: 4;
+  }
+}
+
 /* carousel: a row that scrolls sideways and stops at each item. No script, and nothing moves by itself. */
 .carousel {
   display: flex;

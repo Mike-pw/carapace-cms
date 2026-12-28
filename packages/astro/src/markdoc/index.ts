@@ -8,6 +8,9 @@ export { componentFile } from '../blocks.js';
 /** The blocks that draw the Markdown images inside them their own way. `MarkdownImage.astro` reads how from `pictures.ts`. */
 const pictureBlocks = { gallery: true, carousel: true, logos: true } as const;
 
+/** What a Markdown image is told it is inside, in a gallery with `crop=false`: each picture keeps its own shape. */
+export const wholeGallery = 'gallery-whole';
+
 /** The name the page's route hands the Markdown image's component over under, as a Markdoc variable. */
 export const imageVariable = 'carapaceImage';
 
@@ -63,7 +66,8 @@ export default function carapaceMarkdoc(): ResolvedAstroMarkdocConfig {
               transform: (each: Node, inner: Config) => {
                 const attributes = each.transformAttributes(inner);
                 const outer = inside;
-                inside = name;
+                // A gallery that doesn't crop draws its pictures another way, so it goes by another name.
+                inside = name === 'gallery' && attributes.crop === false ? wholeGallery : name;
                 const children = each.transformChildren(inner);
                 inside = outer;
                 return new Markdoc.Tag(schema.render, attributes, children);

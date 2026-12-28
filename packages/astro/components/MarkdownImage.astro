@@ -9,6 +9,8 @@ const { src, alt = '', first, block } = Astro.props;
 const image = typeof src === 'object' ? src : undefined;
 const ways = {
   gallery: { class: 'gallery-picture', ratio: '4:3', shown: 352 },
+  // A gallery with crop=false: the same size, and the picture's own shape.
+  'gallery-whole': { class: 'gallery-picture', shown: 352 },
   carousel: { class: 'carousel-picture', ratio: '4:3', shown: 352 },
   // A logo keeps its own shape, and is drawn small.
   logos: { class: 'logos-picture', shown: 160 },
