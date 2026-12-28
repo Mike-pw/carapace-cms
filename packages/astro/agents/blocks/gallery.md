@@ -1,8 +1,9 @@
 # gallery
 
-Pictures in a grid, each cropped to the same shape. Several pictures of the same kind are shown together, such as finished work or the premises. Holds Markdown images and nothing else.
+Pictures in a grid, each cropped to the same shape, or in columns with each in its own shape. Several pictures of the same kind are shown together, such as finished work or the premises. Holds Markdown images and nothing else.
 
 - `columns` (number, optional). How many columns on a wide screen. A phone gets two. One of `2`, `3`, `4`. Default `3`.
+- `crop` (boolean, optional). Whether each picture is cropped to the same shape. Set it to false for pictures of mixed shapes, tall and wide, such as a photographer’s: each keeps its own shape and they fill the columns. Default `true`.
 
 Holds Markdown and other blocks.
 

@@ -87,7 +87,8 @@ describe('the second batch in a built site', () => {
         '### Tune-up {% badge label="Popular" tone="accent" /%}\n\n' +
         '{% gallery columns=2 %}\n![Hills, one](./hills.jpg)\n![Hills, two](./small.jpg)\n{% /gallery %}\n\n' +
         '{% carousel label="Photos of the workshop" %}\n![The bench](./hills.jpg)\n![The stand](./hills.jpg)\n{% /carousel %}\n\n' +
-        '![Hills, in the column](./hills.jpg)\n',
+        '![Hills, in the column](./hills.jpg)\n\n' +
+        '{% gallery columns=4 crop=false %}\n![Hills, whole](./hills.jpg)\n![Hills, small and whole](./small.jpg)\n{% /gallery %}\n',
     );
     try {
       await promisify(execFile)(process.execPath, [astro, 'build', '--root', root], { env });
@@ -125,6 +126,29 @@ describe('the second batch in a built site', () => {
       expect(each).toContain('class="gallery-picture pic-4x3 pic-center"');
     }
     expect(pictures[0]).toContain('alt="Hills, one"');
+  });
+
+  test('a gallery with crop=false keeps each picture’s own shape, in columns', () => {
+    const html = strip(built('second/index.html'));
+    const gallery = html.slice(html.indexOf('<div class="gallery gallery-4 gallery-whole">'));
+    expect(gallery.startsWith('<div class="gallery gallery-4 gallery-whole">')).toBe(true);
+    const pictures = gallery.slice(0, gallery.indexOf('</div>')).match(/<picture>.*?<\/picture>/g) ?? [];
+    expect(pictures).toHaveLength(2);
+    // The same sizes as a cropped one, and the file's own three by two where a cropped one is four by three.
+    expect(pictures[0]).toContain('srcset="avif 352w, avif 704w, avif 1056w"');
+    expect(pictures[0]).toContain(' width="352" height="235"');
+    expect(pictures[0]).toContain('alt="Hills, whole"');
+    for (const each of pictures) {
+      expect(each).toContain('class="gallery-picture"');
+      expect(each).not.toContain('pic-4x3');
+      expect(each).toContain('loading="lazy"');
+    }
+  });
+
+  test('crop is true or false and nothing else', () => {
+    expect(said('{% gallery crop=false %}\n![One](./one.jpg)\n{% /gallery %}')).toEqual([]);
+    expect(said('{% gallery crop=true %}\n![One](./one.jpg)\n{% /gallery %}')).toEqual([]);
+    expect(said('{% gallery crop="no" %}\n![One](./one.jpg)\n{% /gallery %}')).toHaveLength(1);
   });
 
   test('a carousel is a named region that takes the keyboard, with every item in the page and no script', () => {

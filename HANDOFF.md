@@ -382,6 +382,8 @@ Built 2026-12-28, on the branch `r2-menu`. SPEC.md has it under "A list under a 
 - The sizes a picture is made in follow the column's width, as they do now.
 - Done when: the contract passes, a test of the built HTML, the block's guide regenerated, and screenshots for Mike before merge. The lightbox stays where it is, after step C13.
 
+Built 2026-12-28, on the branch `r3-gallery`. The attribute is `crop`, true unless written, and `{% gallery crop=false %}` keeps each picture's shape. SPEC.md has it in the second group's notes. Found first, with 12 generated pictures of mixed shapes on a `landing` page in Chrome: CSS columns were chosen, since masonry in a grid is not in every current browser. The layout shift was 0 on load and after scrolling. Three columns at 1,280 px with each picture 379 px wide, two at 390 px with each 171 px wide, and no sideways scroll. The order in the page is the order written, and the eye goes down each column (1 to 4, 5 to 8, 9 to 12), so a gallery whose order matters reads better cropped. Screenshots are in `docs/research/core-2026-12-28/r3/`. Merged by the agent under the permission of 2026-12-28, and the screenshots wait for Mike at checkpoint 1.
+
 
 **Step C12b. axe-core on a site's own layout, components and CSS.** Agreed with Mike, 2026-12-27.
 A content change gets Carapace's own rules and nothing else. A change at the level the guard holds for a click (a layout, a component, CSS) also runs axe-core on the built pages in the site's CI, and the result goes on the pull request beside the guard's line. axe-core is never in a site's install.
