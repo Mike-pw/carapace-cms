@@ -352,6 +352,19 @@ A content change gets Carapace's own rules and nothing else. A change at the lev
 Find out first: the seconds the step adds to a real site's CI run, how it is installed there without touching the site's `package.json`, and how its findings read to a person who is not a developer. If the findings can't be said in plain words, stop and tell Mike.
 Done when: a pull request that changes a layout shows a pass or a list of faults in plain words, a content-only pull request runs no axe-core, and both have a test.
 
+**Added to step C12, agreed with Mike 2026-12-27 and 28: search warnings that compare with `main`.** The check already compares a change with `main` for addresses that went away. The same for search:
+- A page that was listed and now says `noindex`, or is no longer in the sitemap: a warning that names the pages, "These pages will no longer be listed by search engines." It never blocks.
+- A new page that starts as `noindex`: nothing.
+- A page that said `noindex` and no longer does: one plain line and not a warning, "This page will now be listed by search engines."
+- The site's address changes: a warning.
+Mike: a page that was indexed and stops is a different risk from a new page, and we can't solve every problem. Facts in a page are the owner's own and get no check.
+
+**Step F1. A form's optional fallback.** Agreed with Mike, 2026-12-28. Before `0.2.0` leaves beta, with the forms work.
+An optional `fallback` address in a form's definition: a second service, or a second account at the same one. A small script sends the form. When the main service refuses or can't be reached, it sends the same message to the fallback, marked as one the main form failed to take, so the owner gets the message and learns the main one is broken. When there is no fallback, or it fails too, the visitor is told it didn't send and what they typed stays in the form. With scripts off the form posts the plain way, as today, so the block contract holds.
+Left out, Mike's call: a warning for a form with no phone or email beside it, a monthly test message, and a button that opens the visitor's mail app. A person tests their own form.
+Find out first: how Web3Forms and one other service answer a script when they refuse a message, what the page's Content Security Policy needs for the send (`connect-src` for each address), and whether a fallback at the same service needs a second key. Never send a made-up message to a real service to find this out: read the docs, and ask Mike for a test key.
+Done when: a test has the main address fail and finds the message at the fallback, another has both fail and finds the words still in the form, and the built page's policy names both addresses and no other.
+
 **Step C13. Motion.**
 The built-in set in the spec, a `motion.md` guide, and the three warnings on a site's own CSS.
 Find out first: `::details-content` and `@view-transition` in Chrome, Safari and Firefox, and that a browser without them only loses the motion.
