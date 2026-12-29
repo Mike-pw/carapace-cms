@@ -4,6 +4,7 @@ Columns of equal or spanned items. Several items of the same kind sit side by si
 
 - `columns` (number, optional). How many columns on a wide screen. One of `2`, `3`, `4`. Default `3`.
 - `filter` (string, optional). A search box above the items, with this as its label, such as "Search the questions".
+- `reveal` (boolean, optional). Fades the items, one after the other, in when a visitor scrolls to it. Decoration: leave it out unless the person asks for motion. Default `false`.
 
 Holds Markdown and other blocks.
 

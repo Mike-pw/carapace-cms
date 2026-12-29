@@ -1,5 +1,8 @@
 ---
 // Props come from the block registry, through the Markdoc schema, with defaults filled in.
-const { tone } = Astro.props;
+import ScrollWatch from './ScrollWatch.astro';
+
+const { tone, reveal } = Astro.props;
 ---
-<section class={`section section-${tone}`}><slot /></section>
+<section class:list={['section', `section-${tone}`, reveal && 'reveal']}><slot /></section>
+{reveal && <ScrollWatch />}

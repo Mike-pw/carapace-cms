@@ -70,6 +70,12 @@ export const registry: Registry = {
         values: ['plain', 'accent'],
         default: 'plain',
       },
+      reveal: {
+        type: 'boolean',
+        description: 'Fades the section in when a visitor scrolls to it. Decoration: leave it out unless the person asks for motion.',
+        required: false,
+        default: false,
+      },
     },
     children: 'flow',
     example: `{% section tone="accent" %}
@@ -98,6 +104,12 @@ We are open Monday to Friday, 9 to 5.
         type: 'string',
         description: 'A search box above the items, with this as its label, such as "Search the questions".',
         required: false,
+      },
+      reveal: {
+        type: 'boolean',
+        description: 'Fades the items, one after the other, in when a visitor scrolls to it. Decoration: leave it out unless the person asks for motion.',
+        required: false,
+        default: false,
       },
     },
     children: 'flow',
@@ -357,6 +369,12 @@ We reply within two working days.
         description: 'The caption. Adds to the alt text, never repeats it.',
         required: true,
       },
+      reveal: {
+        type: 'boolean',
+        description: 'Fades the figure in when a visitor scrolls to it. Decoration: leave it out unless the person asks for motion.',
+        required: false,
+        default: false,
+      },
     },
     children: 'flow',
     example: `{% figure caption="Our workshop in 2026." %}
@@ -523,7 +541,14 @@ Repairs, parts and honest advice since 1987.
   stats: {
     description: 'A few figures in a row, each a large number over a short label.',
     useWhen: 'Two to four numbers make the case: years open, jobs done, a rating. Holds one list, each item a figure in bold and then its label.',
-    attributes: {},
+    attributes: {
+      count: {
+        type: 'boolean',
+        description: 'Counts each figure up from 0 when a visitor scrolls to it. Decoration: leave it out unless the person asks for motion.',
+        required: false,
+        default: false,
+      },
+    },
     children: 'flow',
     example: `{% stats %}
 - **1,200** bikes repaired a year

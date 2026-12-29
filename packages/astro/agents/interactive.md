@@ -7,6 +7,7 @@ For a quiz, a calculator, a filter, a game, or an effect on every page. This is 
 - **Tabs**: the `tabs` block. Sections one under the other with scripts off.
 - **A search box over a list**: `filter="Search the services"` on a `grid`, a `stack` or `entries`. The value is the box's label.
 - **A Copy button on a code block**: every code block has one. Add a line above the code that isn't part of it, such as the file or the folder a command runs in, with a title: ` ```sh {% title="In your site's folder" %} `.
+- **Fade in on scroll**: `reveal=true` on a `section`, a `grid` or a `figure`. **Figures that count up**: `count=true` on `stats`. Both are decoration, so add them only when the person asks for motion. To change how a block comes in, restyle `.reveal-wait` and `.reveal-in` in `src/styles/custom.css`.
 - **Show and hide**: the `details` block. **A row that scrolls**: `carousel`. **Pictures that open large**: `gallery`. **Light and dark**: `"colourSwitch": true` in `content/site.json`.
 
 Write a widget of your own only for something this list doesn't cover.

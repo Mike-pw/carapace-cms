@@ -1,5 +1,8 @@
 ---
 // Props come from the block registry, through the Markdoc schema, with defaults filled in.
-const { caption } = Astro.props;
+import ScrollWatch from './ScrollWatch.astro';
+
+const { caption, reveal } = Astro.props;
 ---
-<figure><slot /><figcaption>{caption}</figcaption></figure>
+<figure class={reveal ? 'reveal' : undefined}><slot /><figcaption>{caption}</figcaption></figure>
+{reveal && <ScrollWatch />}
