@@ -1712,38 +1712,27 @@ details[open] {
   padding-bottom: 1.1rem;
 }
 
-/* The room under the last line is the box's own, so that line's margin can't jump out when the box finishes opening. */
+/* The room under the last line is the box's own padding, the same whatever the last thing in it is. */
 details:not([name='site-nav'], .site-menu) > :last-child {
   margin-bottom: 0;
 }
 
-/* A details in a page slides open and shut: its height moves with its fade, so the box never jumps.
-   A browser that can't move a height to "auto" opens it at once. The header's menus are left alone. */
-details:not([name='site-nav'], .site-menu) {
-  interpolate-size: allow-keywords;
-  transition: padding-bottom calc(var(--speed) * 1.5) var(--ease);
-}
-
-summary {
-  cursor: pointer;
-  font-weight: 650;
-  color: var(--ink);
-  padding: 0.9rem 0;
-}
-
+/* A details in a page opens with a short fade and a small drop, and shuts at once: a fade on the way out
+   left the open box standing for a moment and then snapping shut. Its height is not animated, since that
+   lays the page out again on every frame. A browser that doesn't know the rule opens it at once.
+   The header's menus are left alone. */
 details:not([name='site-nav'], .site-menu)::details-content {
-  block-size: 0;
-  overflow: clip;
   opacity: 0;
-  transition:
-    block-size calc(var(--speed) * 1.5) var(--ease),
-    opacity calc(var(--speed) * 1.5) var(--ease),
-    content-visibility calc(var(--speed) * 1.5) allow-discrete;
+  translate: 0 -0.25rem;
 }
 
 details:not([name='site-nav'], .site-menu)[open]::details-content {
-  block-size: auto;
   opacity: 1;
+  translate: 0 0;
+  transition:
+    opacity var(--speed) var(--ease),
+    translate var(--speed) var(--ease),
+    content-visibility var(--speed) allow-discrete;
 }
 
 aside {
@@ -2752,8 +2741,8 @@ table :is(td, th):last-child :is(code, a) {
   /* Paper can't be clicked, so a closed details shows what it holds. */
   details:not([name='site-nav'], .site-menu)::details-content {
     content-visibility: visible;
-    block-size: auto;
     opacity: 1;
+    translate: 0 0;
   }
 
   .prose :is(p, li) > a[href^='http']:not(:has(img))::after {

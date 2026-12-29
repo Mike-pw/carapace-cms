@@ -83,7 +83,7 @@ describe('what the schema refuses', () => {
       "attribute-value-invalid: Attribute 'columns' must match one of [2,3,4]. Got '5' instead.",
     ]);
     expect(problems(block('callout type="danger"', 'callout'))).toEqual([
-      `attribute-value-invalid: Attribute 'type' must match one of ["note","tip","warning"]. Got 'danger' instead.`,
+      `attribute-value-invalid: Attribute 'type' must match one of ["note","tip","warning","error"]. Got 'danger' instead.`,
     ]);
   });
 
