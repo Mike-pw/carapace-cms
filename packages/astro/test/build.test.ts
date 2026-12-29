@@ -86,6 +86,12 @@ describe('the basic fixture', () => {
     expect(existsSync(path.join(root, 'dist/draft'))).toBe(false);
   });
 
+  test('the original of a picture a page shows is not in the built site, and the copies the page uses are', () => {
+    // Astro keeps the original of every picture a content file names. It still says where a photo was taken.
+    const pictures = readdirSync(path.join(root, 'dist/_astro')).filter((name) => name.startsWith('workshop.'));
+    expect(pictures.map((name) => name.slice(name.lastIndexOf('.'))).sort()).toEqual(['.avif', '.webp']);
+  });
+
   test('the default layout sets the title and description from metadata', () => {
     expect(built('about/index.html')).toMatch(
       /^<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>About<\/title><meta name="description" content="Who runs the workshop.">.*<\/head><body class="page-about"><a class="skip" href="#content">Skip to content<\/a><main id="content" class="wrap prose"><h1 id="about">/,
