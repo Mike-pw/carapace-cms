@@ -120,7 +120,8 @@ function markdocLine(line: string): Piece[] {
   const pieces: Piece[] = [];
   const heading = /^#{1,6} /.test(line);
   let at = 0;
-  for (const tag of line.matchAll(/\{%(.*?)%\}/g)) {
+  // A `%}` inside a quoted value doesn't end the tag.
+  for (const tag of line.matchAll(/\{%((?:"(?:[^"\\]|\\.)*"|[^"])*?)%\}/g)) {
     pieces.push({ text: line.slice(at, tag.index), kind: heading ? 'keyword' : 'plain' }, { text: '{%', kind: 'mark' }, ...tagPieces(tag[1] ?? ''), { text: '%}', kind: 'mark' });
     at = tag.index + tag[0].length;
   }
@@ -130,9 +131,11 @@ function markdocLine(line: string): Piece[] {
 
 /**
  * A code block as its lines, each a list of pieces. The pieces of a line, put together, are the line
- * as it was written: nothing is added, dropped or changed. A language that isn't known comes back plain.
+ * as it was written: nothing is added, dropped or changed, but a line's end, which is always read as
+ * one new line however the file wrote it. A language that isn't known comes back plain.
  */
-export function highlight(code: string, language: string | undefined): Piece[][] {
+export function highlight(written: string, language: string | undefined): Piece[][] {
+  const code = written.replace(/\r\n?/g, '\n');
   const lines = code.split('\n');
   const asked = (language ?? '').toLowerCase();
   if (asked === 'markdoc' || asked === 'mdoc') return lines.map((line) => joined(markdocLine(line)));

@@ -292,6 +292,17 @@ describe('a code block', () => {
     expect(draw('```\nplain\n```\n')).toBe('<article><pre><code>plain</code></pre></article>');
   });
 
+  test('keeps an id and a class the fence was given', () => {
+    expect(draw('```js {% process=false #myid .cls %}\nlet a;\n```\n')).toContain('<pre class="cls" id="myid" data-language="js">');
+  });
+
+  test('without process=false, still holds a variable’s value', () => {
+    const { fence } = carapaceMarkdoc().nodes ?? {};
+    const html = Markdoc.renderers.html(Markdoc.transform(Markdoc.parse('```js\nv = {% $version %}\n```\n'), { nodes: fence ? { fence } : {}, variables: { version: '1.2' } } as Config));
+    expect(html).toContain('1.2');
+    expect(html).not.toContain('$version');
+  });
+
   test('shows a Markdoc tag in colour when the fence says process=false', () => {
     const html = draw('```markdoc {% process=false %}\n{% card href="/pricing/" %}\n```\n');
     expect(html).toContain('<span class="code-name">card </span>');

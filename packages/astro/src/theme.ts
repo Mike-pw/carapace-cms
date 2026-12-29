@@ -168,6 +168,9 @@ export const pairs: readonly (readonly [text: string, on: string])[] = [
   ['--text', '--warn-soft'],
 ];
 
+/** The colour of one kind of piece in a code block: every `--code-` name but the block's own text. */
+const codeKind = /^--code-(?!text$)/;
+
 /** The least contrast text may have against what it sits on. */
 export const leastContrast = 4.5;
 /** The most font files a site's stylesheet may name before the check warns. */
@@ -344,7 +347,9 @@ export function themeProblemsIn(source: string, file: string = siteStylesFile): 
       const change = set.has(text) ? text : on;
       const inDark = site.some((token) => token.name === change && token.dark);
       found.push({
-        level: 'error',
+        // The colour of a kind of code that the site left alone, on a band the site changed: a site with no
+        // code on it has nothing to fix, so this is said and doesn't stop the build.
+        level: codeKind.test(text) && !set.has(text) ? 'warn' : 'error',
         file,
         line: lineOf(change) ?? 1,
         message: `'${text}' on '${on}' is ${(Math.floor(ratio * 10) / 10).toFixed(1)}:1 in ${look}. Text needs ${leastContrast}:1 to be read.`,

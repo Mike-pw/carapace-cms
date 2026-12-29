@@ -57,6 +57,17 @@ describe('highlight', () => {
     expect(highlight('', 'json')).toEqual([[]]);
   });
 
+  it('reads a line’s end the same way in every language, however the file wrote it', () => {
+    for (const language of ['ts', 'json', 'markdoc', 'klingon']) expect(text(highlight('a\r\nb\rc', language)), language).toBe('a\nb\nc');
+  });
+
+  it('doesn’t end a Markdoc tag at a %} inside a quoted value', () => {
+    const lines = highlight('{% a b="%}" c="q\\"r %} s" %} tail', 'markdoc');
+    expect(kindOf(lines, '"%}"')).toBe('string');
+    expect(kindOf(lines, 'c')).toBe('attribute');
+    expect(lines.flat().at(-1)).toEqual({ text: ' tail', kind: 'plain' });
+  });
+
   it('knows a language by any case of its name', () => {
     expect(highlight('{ "a": 1 }', 'JSON').flat().some((piece) => piece.kind !== 'plain')).toBe(true);
   });
