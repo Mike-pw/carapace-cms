@@ -1,0 +1,9 @@
+---
+// The script for a callout a visitor can close (src/notice-close.ts). Only a page with such a callout
+// draws this, so no other page sends it.
+---
+<script>
+  import { watchNotices } from '../dist/notice-close.js';
+
+  watchNotices(document);
+</script>
