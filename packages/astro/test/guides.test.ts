@@ -1,6 +1,11 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
+import Markdoc from '@markdoc/markdoc';
 import { describe, expect, test } from 'vitest';
+import { checkPage } from '../src/check/page.js';
+import { formatPage } from '../src/format.js';
+import { settingsFrom } from '../src/settings.js';
+import { pageSums } from '../src/sums.js';
 
 const folder = path.join(import.meta.dirname, '../agents');
 // The guides, and never the folder that holds one file for each block.
@@ -26,6 +31,21 @@ describe('the guides agents read, in the package', () => {
 
   test.each(guides)('%s points only at guides that are beside it', (name) => {
     for (const [, other] of read(name).matchAll(/`([\w-]+\.md)`, beside this file/g)) expect(guides).toContain(other);
+  });
+
+  test('each worked example of the built-in sums passes the check, is in canonical form and builds its answers', () => {
+    const shown = [...read('interactive.md').matchAll(/```markdoc\n([\s\S]*?)```/g)].map(([, text]) => text ?? '');
+    expect(shown).toHaveLength(5);
+    const answers: Record<string, number>[] = [];
+    for (const body of shown) {
+      const page = `---\ntitle: A worked example\ndescription: One of the worked examples from the guide to something interactive, checked as a page of its own.\n---\n\n# A worked example\n\n${body}`;
+      expect(checkPage(page, 'content/index.mdoc', settingsFrom(), () => ({ path: '', exists: true })).filter(({ level }) => level === 'error')).toEqual([]);
+      expect(formatPage(page)).toEqual({ status: 'formatted' });
+      answers.push({ ...pageSums(Markdoc.parse(body)).answers });
+    }
+    // The second is the score, with nothing ticked: salt is right and rye is not. The last is one loaf and no wrapping.
+    expect(answers[1]).toMatchObject({ score: 1 });
+    expect(answers[4]).toMatchObject({ due: 6 });
   });
 
   test('a settings file a guide shows is valid JSON', () => {
