@@ -247,7 +247,7 @@ describe('the preset', () => {
     // Seven files here are not blocks: the analytics loader, which the page route adds and content can't name,
     // the three scripts a block can bring (a form with a fallback, a carousel's buttons, a gallery's large pictures),
     // the one drawer of pictures every block uses, the Markdown image that goes through it, and the picture a block names.
-    const notBlocks = ['Analytics.astro', 'ColourSwitch.astro', 'CarouselMove.astro', 'FormSend.astro', 'LightboxMove.astro', 'MarkdownImage.astro', 'SectionLinkCopy.astro', 'TabsMove.astro', 'PagePic.astro', 'Pic.astro'];
+    const notBlocks = ['Analytics.astro', 'ColourSwitch.astro', 'CarouselMove.astro', 'FormSend.astro', 'LightboxMove.astro', 'MarkdownImage.astro', 'SectionLinkCopy.astro', 'CodeCopy.astro', 'Filter.astro', 'TabsMove.astro', 'PagePic.astro', 'Pic.astro'];
     expect(readdirSync(components).sort()).toEqual([...withComponent.map(componentFile), ...notBlocks].sort());
   });
 
@@ -294,6 +294,22 @@ describe('a code block', () => {
 
   test('keeps an id and a class the fence was given', () => {
     expect(draw('```js {% process=false #myid .cls %}\nlet a;\n```\n')).toContain('<pre class="cls" id="myid" data-language="js">');
+  });
+
+  test('with a title, sits in a box with the title in a bar above the code', () => {
+    expect(draw('```sh {% title="In your site’s folder" %}\nnpm run check\n```\n')).toBe(
+      '<article><div class="code-block"><div class="code-head"><span class="code-title">In your site’s folder</span></div><pre data-language="sh"><code><span class="code-name">npm </span><span class="code-string">run check</span></code></pre></div></article>',
+    );
+    // The title is words above the code and never an attribute of it, and an empty one is no title.
+    expect(draw('```sh {% title="  " %}\nls\n```\n')).not.toContain('code-block');
+    expect(draw('```sh {% title="A" %}\nls\n```\n')).not.toContain('title=');
+  });
+
+  test('on a page that has the copy word, gets a hidden button, in a bar that is hidden when there is no title', () => {
+    const { fence } = carapaceMarkdoc().nodes ?? {};
+    const withCopy = (source: string): string => Markdoc.renderers.html(Markdoc.transform(Markdoc.parse(source), { nodes: fence ? { fence } : {}, variables: { carapaceCodeCopy: 'Copy' } } as Config));
+    expect(withCopy('```\nplain\n```\n')).toBe('<article><div class="code-block"><div class="code-head" hidden="true"><button class="code-copy" type="button" hidden="true">Copy</button></div><pre><code>plain</code></pre></div></article>');
+    expect(withCopy('```js {% title="src/site.js" %}\nlet a;\n```\n')).toContain('<div class="code-head"><span class="code-title">src/site.js</span><button class="code-copy" type="button" hidden="true">Copy</button></div>');
   });
 
   test('without process=false, still holds a variable’s value', () => {

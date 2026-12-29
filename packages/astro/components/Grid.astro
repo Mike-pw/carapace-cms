@@ -1,5 +1,8 @@
 ---
 // Props come from the block registry, through the Markdoc schema, with defaults filled in.
-const { columns } = Astro.props;
+import Filter from './Filter.astro';
+
+const { columns, filter } = Astro.props;
 ---
+{filter && <Filter label={filter} />}
 <div class={`grid grid-${columns}`}><slot /></div>

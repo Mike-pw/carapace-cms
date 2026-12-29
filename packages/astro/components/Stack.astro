@@ -1,5 +1,8 @@
 ---
 // Props come from the block registry, through the Markdoc schema, with defaults filled in.
-const { direction, gap } = Astro.props;
+import Filter from './Filter.astro';
+
+const { direction, gap, filter } = Astro.props;
 ---
+{filter && <Filter label={filter} />}
 <div class={`stack stack-${direction} stack-gap-${gap}`}><slot /></div>

@@ -2,6 +2,15 @@
 
 For a quiz, a calculator, a filter, a game, or an effect on every page. This is a stopgap until Carapace ships behaviours, and it follows the same rules they will have, so the site moves over cleanly.
 
+**Look here first. Carapace already does these, with nothing to write:**
+
+- **Tabs**: the `tabs` block. Sections one under the other with scripts off.
+- **A search box over a list**: `filter="Search the services"` on a `grid`, a `stack` or `entries`. The value is the box's label.
+- **A Copy button on a code block**: every code block has one. Add a line above the code that isn't part of it, such as the file or the folder a command runs in, with a title: ` ```sh {% title="In your site's folder" %} `.
+- **Show and hide**: the `details` block. **A row that scrolls**: `carousel`. **Pictures that open large**: `gallery`. **Light and dark**: `"colourSwitch": true` in `content/site.json`.
+
+Write a widget of your own only for something this list doesn't cover.
+
 Tell the person first: this adds code that runs in their visitors' browsers. If they asked for the interactive thing themselves, don't stop to ask again. Build it, and say so in your summary and in the pull request's first line.
 
 ## The rules

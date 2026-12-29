@@ -1,5 +1,5 @@
 import { component, Markdoc, nodes, type ResolvedAstroMarkdocConfig } from '@astrojs/markdoc/config';
-import type { Config, Node, Schema } from '@markdoc/markdoc';
+import type { Config, Node, Schema, Tag } from '@markdoc/markdoc';
 import { highlight } from '../highlight.js';
 import { sharedSettings } from '../settings.js';
 import { tagSchemas } from './schema.js';
@@ -19,6 +19,9 @@ export const imageVariable = 'carapaceImage';
 
 /** The name the page's route hands over the words of a section's link under: "Link to this section". With none, no link is drawn. */
 export const sectionLinkVariable = 'carapaceSectionLink';
+
+/** The name the page's route hands over the word on a code block's copy button under: "Copy". With none, no button is drawn. */
+export const codeCopyVariable = 'carapaceCodeCopy';
 
 /**
  * The Carapace preset for Markdoc: every block in the registry as a tag, each
@@ -43,22 +46,36 @@ export default function carapaceMarkdoc(): ResolvedAstroMarkdocConfig {
       // A code block's colours are worked out here, at build, as a class on each piece. The stylesheet
       // gives each class one of the theme's colours, so the page holds no style and needs no script.
       fence: {
-        attributes: Markdoc.nodes.fence.attributes,
+        // `title` is a line above the code that isn't part of it: the file it goes in, or the folder a command is run from.
+        attributes: { ...Markdoc.nodes.fence.attributes, title: { type: String } },
         transform: (node, config) => {
           // The attributes as Markdoc draws them: the language, and an id or a class the fence was given.
-          const attributes = node.transformAttributes(config);
+          const { title, ...attributes } = node.transformAttributes(config);
+          const copy: unknown = config.variables?.[codeCopyVariable];
+          // A code block with a title or a copy button sits in a box with a bar above the code. The button is drawn
+          // hidden, and so is a bar that holds nothing else: the script that makes the button work shows them.
+          const boxed = (block: Tag): Tag => {
+            const named = typeof title === 'string' && title.trim() !== '';
+            const button = typeof copy === 'string' && copy !== '';
+            if (!named && !button) return block;
+            const bar = new Markdoc.Tag('div', { class: 'code-head', ...(named ? {} : { hidden: true }) }, [
+              ...(named ? [new Markdoc.Tag('span', { class: 'code-title' }, [title.trim()])] : []),
+              ...(button ? [new Markdoc.Tag('button', { class: 'code-copy', type: 'button', hidden: true }, [copy])] : []),
+            ]);
+            return new Markdoc.Tag('div', { class: 'code-block' }, [bar, block]);
+          };
           // What the fence holds once Markdoc has run it: a variable in a fence without `process=false` is its value by now.
           // With `process=false` it holds nothing to run, and its words are the fence as written.
           const { content, language } = node.attributes as { content?: unknown; language?: unknown };
           const held = node.children.length > 0 ? node.transformChildren(config) : [typeof content === 'string' ? content : ''];
           // Anything but text in there was put there on purpose, so it is drawn as it is, without colour.
-          if (!held.every((child) => typeof child === 'string')) return new Markdoc.Tag('pre', attributes, [new Markdoc.Tag('code', {}, held)]);
+          if (!held.every((child) => typeof child === 'string')) return boxed(new Markdoc.Tag('pre', attributes, [new Markdoc.Tag('code', {}, held)]));
           const lines = highlight(held.join('').replace(/\n$/, ''), typeof language === 'string' ? language : undefined);
           const drawn = lines.flatMap((line, at) => [
             ...line.map(({ text, kind }) => (kind === 'plain' ? text : new Markdoc.Tag('span', { class: `code-${kind}` }, [text]))),
             ...(at < lines.length - 1 ? ['\n'] : []),
           ]);
-          return new Markdoc.Tag('pre', attributes, [new Markdoc.Tag('code', {}, drawn)]);
+          return boxed(new Markdoc.Tag('pre', attributes, [new Markdoc.Tag('code', {}, drawn)]));
         },
       },
       document: {

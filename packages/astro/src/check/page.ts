@@ -79,11 +79,11 @@ const refused: Record<string, { why: string; fix: string }> = {
   },
 };
 
-/** What Markdoc validates against: its own Markdown nodes, and the registry's tags and nothing else. */
+/** What Markdoc validates against: its own Markdown nodes, and the registry's tags and nothing else. A code block also takes a `title`, the line in the bar above it. */
 const configs = new WeakMap<Registry, Config>();
 function configFor(registry: Registry): Config {
   let config = configs.get(registry);
-  if (!config) configs.set(registry, (config = { nodes: Markdoc.nodes, tags: tagSchemas(registry) }));
+  if (!config) configs.set(registry, (config = { nodes: { ...Markdoc.nodes, fence: { ...Markdoc.nodes.fence, attributes: { ...Markdoc.nodes.fence.attributes, title: { type: String } } } }, tags: tagSchemas(registry) }));
   return config;
 }
 
@@ -583,6 +583,7 @@ export function checkPage(
       // A list the site's settings don't have, or a field the list doesn't have.
       if (tag === 'entries' && typeof node.attributes.from === 'string') {
         const { from, show, limit, perPage } = node.attributes as { from: string; show?: unknown; limit?: unknown; perPage?: unknown };
+        if (typeof perPage === 'number' && node.attributes.filter !== undefined) error(lineOf(node), `'entries' has both 'filter' and 'perPage'.`, `A search box looks through the entries on the page, so it would miss the ones on the other pages. Take 'perPage' out to show and search them all, or take 'filter' out.`);
         if (typeof perPage === 'number') {
           if (!Number.isInteger(perPage) || perPage < 1) error(lineOf(node), `'perPage' must be a whole number, 1 or more.`, 'Write it like perPage=12, or take it out to show every entry on one page.');
           else if (limit !== undefined) error(lineOf(node), `'entries' has both 'limit' and 'perPage'.`, `Keep 'limit' to show only the top few, or 'perPage' to show them all over several pages.`);

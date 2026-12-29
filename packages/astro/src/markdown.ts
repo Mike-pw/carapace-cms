@@ -55,7 +55,10 @@ export function toMarkdown(source: string, entries: Entries, site: MarkdownSite 
       if (inner) return table(inner);
       return entry.markdown(node.attributes, node.children.map(block).filter(Boolean), site);
     }
-    return Markdoc.format(plain(node)).trim();
+    const written = Markdoc.format(plain(node)).trim();
+    // A code block's title is the line above it, since it is not part of the code.
+    const { title } = node.attributes as { title?: unknown };
+    return node.type === 'fence' && typeof title === 'string' && title.trim() !== '' ? `${title.trim()}:\n\n${written}` : written;
   }
 
   const body = Markdoc.parse(source).children.map(block).filter(Boolean).join('\n\n');

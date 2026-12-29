@@ -43,7 +43,7 @@ Find what the page wants to show in the lists. Then read the file of each block 
 - `plans`: A page compares two to four things a visitor can buy or book. Holds `plan` blocks and nothing else.
 - `plan`: Only inside `plans`: one for each price. What it includes goes between the tags, as a list. Use the prices the person gave you, and never invent one.
 - `timeline`: A story has dates: the history of the business, or what happens when. Holds one list, each item a date or a label in bold and then what happened.
-- `entries`: A page shows every entry of one of the site’s lists, or the newest few. Read the `lists.md` guide first.
+- `entries`: A page shows every entry of a list, or the newest few. Read the `lists.md` guide first.
 - `business`: A contact or visit page says where the business is and when it is open. The details are typed once, in `content/site.json`, so they can’t differ from the footer.
 
 ## People
