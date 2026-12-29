@@ -347,6 +347,7 @@ export function themeProblemsIn(source: string, file: string = siteStylesFile): 
       // The one to change: the text when the site set it, or else what it sits on.
       const change = set.has(text) ? text : on;
       const inDark = site.some((token) => token.name === change && token.dark);
+      const page = resolved('--paper', held);
       found.push({
         // The colour of a kind of code that the site left alone, on a band the site changed: a site with no
         // code on it has nothing to fix, so this is said and doesn't stop the build.
@@ -355,7 +356,11 @@ export function themeProblemsIn(source: string, file: string = siteStylesFile): 
         line: lineOf(change) ?? 1,
         message: `'${text}' on '${on}' is ${(Math.floor(ratio * 10) / 10).toFixed(1)}:1 in ${look}. Text needs ${leastContrast}:1 to be read.`,
         fix:
-          dark && !inDark
+          // The site's text reads on its page, and fails only on a surface the site left as Carapace's own,
+          // which was made for Carapace's own text. So the surface is the one to set.
+          set.has(text) && !set.has(on) && on !== '--paper' && page !== undefined && contrast(front, page) >= leastContrast
+            ? `'${on}' is Carapace's own colour here, made for its own '${text}'. Set '${on}' in the ${look} block of this file to a colour that '${text}' reads on.`
+            : dark && !inDark
             ? `'${change}' has no dark value in this file, so a device set to dark gets the light one. Set it again inside @media (prefers-color-scheme: dark) { :root { } }, with a value that reads on '${change === text ? on : text}' there.`
             : `Change '${change}' in the ${look} block until it reads on '${change === text ? on : text}'.`,
       });
