@@ -2432,6 +2432,14 @@ table :is(td, th):last-child :is(code, a) {
     --code-attribute: #000 !important;
     --code-mark: #000 !important;
     --code-comment: #333 !important;
+    /* A visitor who picked the dark colours has them set on the page itself, so the rest of them are set back here too. */
+    --note: #2f5bd3 !important;
+    --note-line: #cfdcfb !important;
+    --tip: #0f766e !important;
+    --tip-line: #c4ede2 !important;
+    --warn: #b45309 !important;
+    --warn-line: #f6dfb5 !important;
+    --shadow: none !important;
     --muted: #333 !important;
     --on-ink-faint: #333 !important;
     --line: #999 !important;

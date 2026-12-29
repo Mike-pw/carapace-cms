@@ -35,23 +35,29 @@ interface Sheet {
 const isRoot = (rule: Rule): boolean => (rule.selectorText ?? '').split(',').some((selector) => selector.trim() === ':root');
 const isDark = (rule: Rule): boolean => /prefers-color-scheme\s*:\s*dark/.test(rule.conditionText ?? rule.media?.mediaText ?? '');
 
-function into(held: Map<string, string>, rule: Rule): void {
+/** A value, and how far down the page's stylesheets it was written. */
+type Written = Map<string, { value: string; at: number }>;
+
+function into(held: Written, rule: Rule, at: number): void {
   const { style } = rule;
   if (!style) return;
   for (let index = 0; index < style.length; index += 1) {
     const name = style.item(index);
-    if (name.startsWith('--')) held.set(name, style.getPropertyValue(name).trim());
+    if (name.startsWith('--')) held.set(name, { value: style.getPropertyValue(name).trim(), at });
   }
 }
 
 /**
  * The theme's values as the stylesheets give them: every `--name` on `:root` for every visitor, and
- * the ones set again for a device set to dark. A later line wins, as in a browser. A stylesheet from
+ * the ones a device set to dark gets another value for. A later line wins, as in a browser, and it
+ * wins across the two: a site that sets `--accent` once, after Carapace's dark block, has that one
+ * accent on a dark device too, so it is no part of what the switch changes. A stylesheet from
  * another address can't be read, and is passed over.
  */
 export function themeOf(sheets: Iterable<Sheet>): { light: Map<string, string>; dark: Map<string, string> } {
-  const light = new Map<string, string>();
-  const dark = new Map<string, string>();
+  const all: Written = new Map();
+  const forDark: Written = new Map();
+  let at = 0;
   for (const sheet of sheets) {
     let rules: ArrayLike<Rule>;
     try {
@@ -60,23 +66,28 @@ export function themeOf(sheets: Iterable<Sheet>): { light: Map<string, string>; 
       continue;
     }
     for (const rule of Array.from(rules)) {
-      if (isRoot(rule)) into(light, rule);
-      else if (isDark(rule)) for (const inner of Array.from(rule.cssRules ?? [])) if (isRoot(inner)) into(dark, inner);
+      at += 1;
+      if (isRoot(rule)) into(all, rule, at);
+      else if (isDark(rule)) for (const inner of Array.from(rule.cssRules ?? [])) if (isRoot(inner)) into(forDark, inner, at);
     }
   }
+  const light = new Map([...all].map(([name, { value }]) => [name, value]));
+  // A dark value with a line for every visitor after it never shows, on any device.
+  const dark = new Map([...forDark].filter(([name, { at: written }]) => written > (all.get(name)?.at ?? 0)).map(([name, { value }]) => [name, value]));
   return { light, dark };
 }
 
 /**
  * What to set on the page for a choice, on a device set to `device`: nothing when they agree, and
- * otherwise each name the dark set holds, with its value in the look that was picked.
+ * otherwise each name the dark set holds, with its value in the look that was picked. A name the
+ * theme sets for dark alone is unset for light, as it is on a light device.
  */
 export function overrides(picked: Look | undefined, device: Look, theme: { light: Map<string, string>; dark: Map<string, string> }): Map<string, string> {
   const set = new Map<string, string>();
   if (!picked || picked === device) return set;
   for (const [name, value] of theme.dark) {
-    const to = picked === 'dark' ? value : theme.light.get(name);
-    if (to !== undefined && to !== '') set.set(name, to);
+    const to = picked === 'dark' ? value : theme.light.get(name) || 'initial';
+    if (to !== '') set.set(name, to);
   }
   return set;
 }
@@ -114,6 +125,11 @@ export function watchColourSwitch(root: Document): void {
   let set: string[] = [];
   const draw = (): void => {
     const of: Look = device.matches ? 'dark' : 'light';
+    // A choice the device has come to agree with is no longer a choice: the page follows the device again.
+    if (picked === of) {
+      picked = undefined;
+      store(undefined);
+    }
     for (const name of set) page.style.removeProperty(name);
     const next = overrides(picked, of, theme);
     for (const [name, value] of next) page.style.setProperty(name, value);
@@ -136,4 +152,15 @@ export function watchColourSwitch(root: Document): void {
   });
   // The device changes its setting while the page is open, at sunset for one.
   device.addEventListener?.('change', draw);
+  // The choice changed somewhere else: on another tab, or on a later page before the visitor came back to this one.
+  const again = (): void => {
+    picked = stored();
+    draw();
+  };
+  view.addEventListener('storage', (event) => {
+    if (event.key === null || event.key === storedAs) again();
+  });
+  view.addEventListener('pageshow', (event) => {
+    if (event.persisted) again();
+  });
 }

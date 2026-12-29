@@ -24,6 +24,16 @@ describe('the theme, read from the page’s stylesheets', () => {
     expect(Object.fromEntries(theme.dark)).toEqual({ '--paper': '#101010', '--text': '#eeeeee' });
   });
 
+  test('a value for every visitor written after a dark one wins on a dark device too, so the switch leaves it alone', () => {
+    // Carapace's sheet has a dark accent. The site sets one accent, once, with no dark value of its own.
+    const own = [{ cssRules: [root({ '--accent': '#2f5bd3', '--paper': '#fff' }), dark({ '--accent': '#8fb0ff', '--paper': '#0d1b2a' })] }, { cssRules: [root({ '--accent': '#b00020' })] }];
+    const theme = themeOf(own);
+    expect(Object.fromEntries(theme.dark)).toEqual({ '--paper': '#0d1b2a' });
+    expect(Object.fromEntries(overrides('dark', 'light', theme))).toEqual({ '--paper': '#0d1b2a' });
+    // And a dark block written before the light one in the same file never shows.
+    expect(themeOf([{ cssRules: [dark({ '--paper': '#111111' }), root({ '--paper': '#fafafa' })] }]).dark.size).toBe(0);
+  });
+
   test('passes over a stylesheet it isn’t allowed to read', () => {
     const closed = {
       get cssRules(): never {
@@ -47,9 +57,9 @@ describe('what a choice sets on the page', () => {
     expect(Object.fromEntries(overrides(picked, device, theme))).toEqual(expected);
   });
 
-  test('leaves alone a name with no light value', () => {
+  test('unsets a name the theme sets for dark alone, when light is picked', () => {
     const odd = { light: new Map<string, string>(), dark: new Map([['--only-dark', '#000']]) };
-    expect(overrides('light', 'dark', odd).size).toBe(0);
+    expect(Object.fromEntries(overrides('light', 'dark', odd))).toEqual({ '--only-dark': 'initial' });
   });
 });
 
@@ -108,11 +118,36 @@ describe('the button on the page', () => {
   });
 
   test('when the device changes to what was picked, nothing is left set on the page', () => {
-    const { button, html, device, changed } = page(false);
+    const { window, button, html, device, changed } = page(false);
     button.click();
     device.matches = true;
     changed();
     expect(html.style.getPropertyValue('--paper')).toBe('');
+    expect(button.getAttribute('aria-pressed')).toBe('true');
+    // The device agrees now, so the choice is forgotten, and the page follows the device from here.
+    expect(window.localStorage.getItem(storedAs)).toBeNull();
+    device.matches = false;
+    changed();
+    expect(button.getAttribute('aria-pressed')).toBe('false');
+    expect(html.style.getPropertyValue('--paper')).toBe('');
+  });
+
+  test('a page brought back by the Back button draws the choice made since', () => {
+    const { window, button, html } = page(false);
+    window.localStorage.setItem(storedAs, 'dark');
+    const shown = new window.Event('pageshow');
+    Object.defineProperty(shown, 'persisted', { value: true });
+    window.dispatchEvent(shown);
+    expect(button.getAttribute('aria-pressed')).toBe('true');
+    expect(html.style.getPropertyValue('--paper')).toBe('#101010');
+  });
+
+  test('a choice made on another tab is drawn on this one', () => {
+    const { window, button } = page(false);
+    window.localStorage.setItem(storedAs, 'dark');
+    const told = new window.Event('storage');
+    Object.defineProperty(told, 'key', { value: storedAs });
+    window.dispatchEvent(told);
     expect(button.getAttribute('aria-pressed')).toBe('true');
   });
 
