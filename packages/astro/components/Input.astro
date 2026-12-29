@@ -5,6 +5,8 @@ import SumsRun from './SumsRun.astro';
 
 // Props come from the block registry, through the Markdoc schema, with defaults filled in.
 const { name, label, value, min, max, step } = Astro.props;
+// A phone's keypad for decimals has no minus key, so it is asked for only where no number below 0 fits.
+const decimal = typeof min === 'number' && min >= 0;
 ---
-<p class="input"><label>{label} <input type="number" inputmode="decimal" value={value} min={min} max={max} step={step} data-sum={name} disabled /></label></p>
+<p class="input"><label>{label} <input type="number" inputmode={decimal ? 'decimal' : undefined} value={value} min={min} max={max} step={step} data-sum={name} disabled /></label></p>
 <SumsRun />

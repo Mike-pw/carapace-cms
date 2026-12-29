@@ -765,7 +765,10 @@ export function checkPage(
   visit(document, []);
 
   // The page's sums: every name is one the page has, every formula reads, and none goes round in a circle.
-  for (const { node, message, fix } of pageSums(document).problems) error(node.inline ? lineWith(node, `{% ${node.tag ?? ''}`) : lineOf(node), message, fix);
+  for (const { node, message, fix, find } of pageSums(document).problems) {
+    const own = find !== undefined && lines.slice(node.lines[0] ?? 0, node.lines.at(-1) ?? 0).some((line) => line.includes(find));
+    error(node.inline ? lineWith(node, own && find !== undefined ? find : `{% ${node.tag ?? ''}`) : lineOf(node), message, fix);
+  }
 
   const [first, ...others] = headings;
   // An entry that is only shown in a collection is drawn inside the page that shows it, under its title from the metadata.

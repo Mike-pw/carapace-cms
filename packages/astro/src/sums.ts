@@ -16,6 +16,8 @@ export interface SumProblem {
   node: Node;
   message: string;
   fix: string;
+  /** Words on the tag's own line, for a tag inside a paragraph that has others like it. */
+  find?: string;
 }
 
 export interface PageSums {
@@ -50,6 +52,8 @@ export function pageSums(document: Node): PageSums {
   const start: Record<string, number> = Object.create(null) as Record<string, number>;
   const formulas: Record<string, Formula> = Object.create(null) as Record<string, Formula>;
   const nodes = new Map<string, Node>();
+  /** Names that were refused, so what uses one isn't reported a second time. */
+  const refused: string[] = [];
   const shown: Node[] = [];
   const conditions: [Node, Formula][] = [];
   let any = false;
@@ -60,6 +64,7 @@ export function pageSums(document: Node): PageSums {
     if (name === undefined) return undefined;
     if (!isValueName(name)) {
       problems.push({ node, message: `'${name}' can’t be the name of a value.`, fix: nameFix });
+      refused.push(name);
       return undefined;
     }
     if (nodes.has(name)) {
@@ -78,13 +83,18 @@ export function pageSums(document: Node): PageSums {
       const value = number(node.attributes.value) ?? 0;
       const min = number(node.attributes.min);
       const max = number(node.attributes.max);
-      const step = number(node.attributes.step);
+      const step = number(node.attributes.step) ?? 1;
+      if (text(node.attributes.label)?.trim() === '') problems.push({ node, message: 'This input has no label.', fix: 'Write what the number is in label, such as label="Guests".' });
       if (min !== undefined && max !== undefined && min > max) {
         problems.push({ node, message: `This input's min (${min}) is more than its max (${max}).`, fix: 'Swap them, or leave one out.' });
       } else if ((min !== undefined && value < min) || (max !== undefined && value > max)) {
         problems.push({ node, message: `This input starts at ${value}, which is outside its ${min !== undefined && value < min ? `min (${min})` : `max (${max})`}.`, fix: 'Set value to a number the limits allow. With no value it starts at 0.' });
       }
-      if (step !== undefined && step <= 0) problems.push({ node, message: `This input's step is ${step}.`, fix: 'A step is more than 0, such as step=1 or step=0.5.' });
+      if (step <= 0) problems.push({ node, message: `This input's step is ${step}.`, fix: 'A step is more than 0, such as step=1 or step=0.5.' });
+      // A browser counts steps from min, and marks a field that starts between two of them as wrong.
+      else if (min !== undefined && value >= min && Math.abs((value - min) / step - Math.round((value - min) / step)) > 1e-9) {
+        problems.push({ node, message: `This input starts at ${value}, which steps of ${step} from its min (${min}) don’t reach.`, fix: 'Set step to the smallest change that makes sense, such as step=0.5, or start at a number the steps reach.' });
+      }
       if (name !== undefined) start[name] = value;
     } else if (node.tag === 'calc') {
       any = true;
@@ -106,15 +116,16 @@ export function pageSums(document: Node): PageSums {
 
   const known = [...Object.keys(start), ...Object.keys(formulas)];
   const values = known.length ? `The values on this page are ${known.join(', ')}.` : 'This page has no input and no calc yet. Add one with that name first.';
+  const waits = refused.length ? ` '${refused.join("', '")}' is not one until its name is put right.` : '';
   const placed = inOrder(Object.keys(start), formulas);
   for (const { name, message, fix } of placed.problems) problems.push({ node: nodes.get(name) ?? document, message, fix });
   for (const node of shown) {
     const name = text(node.attributes.value);
-    if (name !== undefined && !known.includes(name)) problems.push({ node, message: `'output' shows '${name}', and no value on this page has that name.`, fix: values });
+    if (name !== undefined && !known.includes(name) && !refused.includes(name)) problems.push({ node, message: `'output' shows '${name}', and no value on this page has that name.`, fix: values + waits, find: `value="${name}"` });
   }
   for (const [node, formula] of conditions) {
     for (const name of formula.names) {
-      if (!known.includes(name)) problems.push({ node, message: `The formula in 'visible' uses '${name}', and no value on this page has that name.`, fix: values });
+      if (!known.includes(name)) problems.push({ node, message: `The formula in 'visible' uses '${name}', and no value on this page has that name.`, fix: values + waits });
     }
   }
 

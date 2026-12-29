@@ -12,12 +12,15 @@ export const noAnswer = '–';
 /** A number as the page's language writes it. `percent` shows 0.25 as 25%. No answer is a dash. */
 export function say(value: number, format: string, lang: string): string {
   if (!Number.isFinite(value)) return noAnswer;
-  const options: Intl.NumberFormatOptions = format === 'percent' ? { style: 'percent', maximumFractionDigits: 1 } : { maximumFractionDigits: 2 };
+  const percent = format === 'percent';
+  const options: Intl.NumberFormatOptions = percent ? { style: 'percent', maximumFractionDigits: 1 } : { maximumFractionDigits: 2 };
+  // A number too small to show is 0, and never "-0".
+  const shown = Math.abs(value) < (percent ? 0.0005 : 0.005) ? 0 : value;
   try {
-    return new Intl.NumberFormat(lang || 'en', options).format(value);
+    return new Intl.NumberFormat(lang || 'en', options).format(shown);
   } catch {
     // A language the browser doesn't know.
-    return new Intl.NumberFormat('en', options).format(value);
+    return new Intl.NumberFormat('en', options).format(shown);
   }
 }
 
@@ -32,16 +35,32 @@ export function held(typed: string, min?: number, max?: number): number {
 /** Whether a block with `visible` shows: its formula has an answer, and the answer isn't 0. */
 export const shows = (answer: number): boolean => Number.isFinite(answer) && answer !== 0;
 
+/** The most of a block's words that are read out when it comes into the page. */
+const heard = 200;
+
 const limit = (written: string): number | undefined => (written === '' ? undefined : Number(written));
 
 export function watchSums(root: Document): void {
   const fields = [...root.querySelectorAll<HTMLInputElement>('input[data-sum]')];
   if (fields.length === 0) return;
   // The build numbers the formulas in the order to work them, since one can use another written further down the page.
-  const formulas = [...root.querySelectorAll<HTMLElement>('template[data-calc]')].sort((a, b) => Number(a.dataset.order) - Number(b.dataset.order));
+  const formulas = [...root.querySelectorAll<HTMLElement>('template[data-calc]')]
+    .filter((formula) => Number.isFinite(Number(formula.dataset.order ?? 'none')))
+    .sort((a, b) => Number(a.dataset.order) - Number(b.dataset.order));
   const outputs = [...root.querySelectorAll<HTMLElement>('output[data-value]')];
   const blocks = [...root.querySelectorAll<HTMLElement>('[data-visible]')];
   const lang = root.documentElement.lang;
+  // A block that comes into the page is read out: its own words, in a line nobody sees. Made at the first change.
+  let status: HTMLElement | undefined;
+  const announce = (words: string): void => {
+    if (!status) {
+      status = root.createElement('p');
+      status.className = 'sums-status';
+      status.setAttribute('role', 'status');
+      root.body.append(status);
+    }
+    status.textContent = words;
+  };
 
   const run = (): void => {
     const values = Object.create(null) as Record<string, number>;
@@ -52,7 +71,13 @@ export function watchSums(root: Document): void {
       // Written only when it changed, so a screen reader hears each new answer once.
       if (output.textContent !== said) output.textContent = said;
     }
-    for (const block of blocks) block.hidden = !shows(work(block.dataset.visible ?? '', values));
+    const came: string[] = [];
+    for (const block of blocks) {
+      const show = shows(work(block.dataset.visible ?? '', values));
+      if (show && block.hidden) came.push((block.textContent ?? '').replace(/\s+/g, ' ').trim().slice(0, heard));
+      block.hidden = !show;
+    }
+    if (came.length > 0) announce(came.join(' '));
   };
 
   for (const field of fields) {

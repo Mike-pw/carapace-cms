@@ -455,6 +455,12 @@ The first thing the test’s owner asked for was a game. The starter had no answ
 - **`<output>` is the browser's own element** for a result, and it tells a screen reader when its words change. The script writes it only when the answer changed.
 - **A number is written the page's language's way**, with at most two decimals. No answer shows as a dash. A field with nothing typed gives no answer, and a number outside `min` and `max` is worked out at the limit.
 - **The check** refuses a name that isn't one, two values with one name, a formula that can't be read, a name nobody has, a circle, an `output` of a name nobody has, and limits that can't hold the start.
+- **A block that comes into the page is read out.** The script copies its first 200 characters into one line nobody sees, with `role="status"`, made at the first change. A block that goes says nothing.
+- **Beside a search box** (`filter` on a `grid` or a `stack`): the sums hide a card with `hidden`, and the search marks a card that has `visible` with `data-out`, so neither undoes the other. A card the sums keep out is not counted.
+- **A picture inside a block that is out at the start** is never the page's first picture, so it doesn't load ahead of the one a visitor sees.
+- **The check also refuses** a label with no words, a start that steps from `min` don't reach (a browser marks such a field as wrong), and a function a formula doesn't have, by name.
+- **A phone's decimal keypad** is asked for only when `min` is 0 or more, since that keypad has no minus key.
+- **Known and left:** a heading inside a section that is out at the start is still in the list of the page's headings. A number typed outside the limits stays in the field while the sum uses the limit. The search box's count is not said again when a sum changes which cards show.
 - **Not built yet:** a money format (it needs the site's currency), a unit and its plural, the total and the count of a list, and kinds of `input` other than a number.
 
 **Every built-in piece keeps the same promises, so nobody has to remember them.** It works with scripts off. It can be reached and used from the keyboard. It tells a screen reader when something changed. It makes no network call. Its motion stops for a visitor who asked for less motion. In the first test the agent did each of these by hand, and a fresh agent in a hurry may not.

@@ -97,7 +97,9 @@ export default function carapaceMarkdoc(): ResolvedAstroMarkdocConfig {
           // that is, is read here, where the page is walked in the order it is written. A component can't
           // tell: Astro draws the parts of a page side by side (measured 2026-12-27).
           let seen = false;
-          const first = (): { first: true } | undefined => (seen ? undefined : ((seen = true), { first: true }));
+          // A picture inside a block that `visible` keeps out at the start is not one a visitor sees first.
+          let out = 0;
+          const first = (): { first: true } | undefined => (seen || out > 0 ? undefined : ((seen = true), { first: true }));
           // A picture that opens large is numbered in the page's order, so each has a name of its own on the page.
           let opened = 0;
           // The blocks that draw a picture of the page's own, and when each does.
@@ -191,13 +193,26 @@ export default function carapaceMarkdoc(): ResolvedAstroMarkdocConfig {
                 },
               } satisfies Schema;
             };
-            hand('calc', ({ name }) => (typeof name === 'string' && Object.hasOwn(sums.steps, name) ? { steps: sums.steps[name], order: sums.order[name] } : undefined));
+            // A formula with no place in the order, one of a circle, is not handed to the browser.
+            hand('calc', ({ name }) => (typeof name === 'string' && Object.hasOwn(sums.steps, name) && Object.hasOwn(sums.order, name) ? { steps: sums.steps[name], order: sums.order[name] } : undefined));
             hand('output', ({ value, format }) => ({ answer: say(typeof value === 'string' ? (sums.answers[value] ?? Number.NaN) : Number.NaN, String(format), lang) }));
             for (const name of visibleBlocks) {
-              hand(name, ({ visible }) => {
-                const at = visibleAt(visible, sums.answers);
-                return at ? { visibleSteps: at.steps, visibleHidden: !at.shown } : undefined;
-              });
+              const schema = tags[name];
+              if (!schema?.render) continue;
+              const before = schema.transform;
+              tags[name] = {
+                ...schema,
+                transform: (each: Node, inner: Config) => {
+                  // Read before what is inside is drawn, so a picture inside knows whether the block shows.
+                  const at = visibleAt(each.attributes.visible, sums.answers);
+                  const hides = at !== undefined && !at.shown;
+                  if (hides) out += 1;
+                  const made = before ? before(each, inner) : new Markdoc.Tag(schema.render, each.transformAttributes(inner), each.transformChildren(inner));
+                  if (hides) out -= 1;
+                  if (at && Markdoc.Tag.isTag(made)) Object.assign(made.attributes, { visibleSteps: at.steps, visibleHidden: hides });
+                  return made;
+                },
+              } satisfies Schema;
             }
           }
           const drawnNodes = { ...config.nodes, ...(image ? { image } : undefined), ...(heading ? { heading } : undefined) };

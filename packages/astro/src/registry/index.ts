@@ -418,7 +418,7 @@ You need {% output value="pizzas" /%} pizzas.
 Order a day ahead for a party this size.
 {% /callout %}
 `,
-    markdown: ({ label, value }) => `${text(label)}: ${text(value)}`,
+    markdown: ({ label, value }) => `${text(label)}: ${text(value ?? 0)}`,
     behaviour: 'sums-run',
     group: 'input',
   },

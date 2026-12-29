@@ -1,7 +1,10 @@
 import { JSDOM } from 'jsdom';
-import Markdoc from '@markdoc/markdoc';
+import { readFileSync } from 'node:fs';
+import Markdoc, { type Config } from '@markdoc/markdoc';
 import { describe, expect, test } from 'vitest';
 import { checkPage, type FindFile } from '../src/check/page.js';
+import { watchFilters } from '../src/filter-list.js';
+import carapaceMarkdoc from '../src/markdoc/index.js';
 import { toMarkdown } from '../src/markdown.js';
 import { registry } from '../src/registry/index.js';
 import { settingsFrom } from '../src/settings.js';
@@ -101,7 +104,35 @@ describe('sums, in the check', () => {
   });
 
   test('visible goes on a section, a card and a callout, and nowhere else', () => {
-    expect(said('{% input name="a" label="A" /%}\n\n{% grid visible="a > 1" %}\nWords.\n{% /grid %}')).toHaveLength(1);
+    const all = said('{% input name="a" label="A" /%}\n\n{% grid visible="a > 1" %}\nWords.\n{% /grid %}');
+    expect(all).toHaveLength(1);
+    expect(all[0]).toContain('visible');
+  });
+
+  test('each output in a paragraph of several lines is reported on its own line', () => {
+    const lines = found('{% calc name="t" formula="4" /%}\n\nIt is {% output value="t" /%},\nnot {% output value="nope" /%},\nnor {% output value="nix" /%}.').map(({ line }) => line);
+    expect(lines).toEqual([11, 12]);
+  });
+
+  test('an input needs a label with words in it', () => {
+    expect(said('{% input name="a" label="  " /%}')).toEqual(['This input has no label.']);
+  });
+
+  test('a start the steps don’t reach from min is refused, and one with no min is fine', () => {
+    expect(said('{% input name="a" label="A" value=2.5 min=0 /%}')).toEqual(['This input starts at 2.5, which steps of 1 from its min (0) don’t reach.']);
+    expect(said('{% input name="a" label="A" value=2.5 min=0 step=0.5 /%}')).toEqual([]);
+    expect(said('{% input name="a" label="A" value=0.3 min=0 step=0.1 /%}')).toEqual([]);
+    expect(said('{% input name="a" label="A" value=2.5 /%}')).toEqual([]);
+  });
+
+  test('a name that was refused is not reported again by the output that shows it', () => {
+    const all = found('{% input name="guest-count" label="Guests" /%}\n\nThere are {% output value="guest-count" /%}.\n\n{% callout visible="guests > 1" %}\nWords.\n{% /callout %}');
+    expect(all.map(({ message }) => message)).toEqual(['\'guest-count\' can’t be the name of a value.', 'The formula in \'visible\' uses \'guests\', and no value on this page has that name.']);
+    expect(all[1]?.fix).toContain('\'guest-count\' is not one until its name is put right.');
+  });
+
+  test('a function a formula doesn’t have is named', () => {
+    expect(said('{% input name="a" label="A" /%}\n\n{% calc name="b" formula="sum(a, 2)" /%}')).toEqual(['The formula for \'b\': \'sum\' is not a function a formula has.']);
   });
 
   test('output goes in a sentence, and input and calc on lines of their own', () => {
@@ -117,6 +148,14 @@ describe('sums, in the Markdown copy', () => {
     expect(copy).toContain('A party this size needs no notice.');
     expect(copy).not.toContain('Order a day ahead');
     expect(copy).not.toContain('roundup');
+  });
+
+  test('an input with no value starts at 0 in the copy too', () => {
+    expect(toMarkdown(page('{% input name="a" label="A" /%}'), registry)).toContain('A: 0');
+  });
+
+  test('an answer too small to show is 0, and never -0', () => {
+    expect([say(-0.004, 'number', 'en'), say(-0.0004, 'percent', 'en'), say(-0.006, 'number', 'en'), say(-0.0006, 'percent', 'en')]).toEqual(['0', '0%', '-0.01', '-0.1%']);
   });
 
   test('a number is written the site’s way', () => {
@@ -220,11 +259,101 @@ describe('sums in the browser', () => {
   });
 
   test('a name that is on every object is only a value when the page has it', () => {
-    const { window } = new JSDOM('<html lang="en"><body><input type="number" value="1" data-sum="a"><p><output data-value="constructor" data-format="number">x</output></p></body></html>');
+    // The values sit on an object with nothing behind it, so a field can even be named after what every object has.
+    const { window } = new JSDOM('<html lang="en"><body><input type="number" value="1" data-sum="__proto__"><p><output data-value="constructor" data-format="number">x</output> <output data-value="__proto__" data-format="number">x</output></p></body></html>');
     const field = window.document.querySelector('input') as HTMLInputElement;
     watchSums(window.document);
     field.value = '2';
     field.dispatchEvent(new window.Event('input'));
-    expect(window.document.querySelector('output')?.textContent).toBe(noAnswer);
+    expect([...window.document.querySelectorAll('output')].map((each) => each.textContent)).toEqual([noAnswer, '2']);
+    expect(({} as Record<string, unknown>).polluted).toBeUndefined();
+  });
+
+  test('a block that comes into the page is read out, once, in a line nobody sees', () => {
+    const { window, type } = open();
+    watchSums(window.document);
+    expect(window.document.querySelector('[role=status]')).toBeNull();
+    type('24');
+    const status = window.document.querySelector('[role=status]') as HTMLElement;
+    expect(status.className).toBe('sums-status');
+    expect(status.textContent).toBe('Order a day ahead.');
+    type('8');
+    expect(window.document.querySelectorAll('[role=status]')).toHaveLength(1);
+  });
+
+  test('a formula with no place in the order is not worked out', () => {
+    const { window } = new JSDOM(`<html lang="en"><body><input type="number" value="1" data-sum="n">
+<template data-calc="x" data-steps="y 1 +" data-order="1"></template>
+<template data-calc="a" data-steps="n 1 +"></template>
+<template data-calc="y" data-steps="n 1 +" data-order="0"></template>
+<p><output data-value="x" data-format="number">3</output> <output data-value="a" data-format="number">–</output></p></body></html>`);
+    const field = window.document.querySelector('input') as HTMLInputElement;
+    watchSums(window.document);
+    field.value = '5';
+    field.dispatchEvent(new window.Event('input'));
+    expect([...window.document.querySelectorAll('output')].map((each) => each.textContent)).toEqual(['7', noAnswer]);
+  });
+
+  test('the script holds no word of its own', () => {
+    const code = readFileSync(new URL('../src/sums-run.ts', import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '');
+    const strings = [...code.matchAll(/'([^']*)'|`([^`]*)`/g)].map((each) => each[1] ?? each[2] ?? '');
+    expect(strings.filter((value) => /[a-z] [a-z]/i.test(value))).toEqual([]);
+  });
+});
+
+describe('sums beside the rest of a page', () => {
+  test('a search box and the sums each hide a card their own way', () => {
+    const { window } = new JSDOM(`<html lang="en"><body><input type="number" value="10" data-sum="guests" disabled>
+<div class="filter" hidden data-some="{n} of {total}" data-none="None"><label>Find <input class="filter-input" type="search"></label><p class="filter-count" role="status"></p></div>
+<div class="grid"><div class="card" data-visible="guests 20 >" hidden>Big party</div><div class="card" data-visible="guests 20 <=">Small party</div><div class="card">Party hats</div></div></body></html>`);
+    const { document } = window;
+    const [big, small, hats] = [...document.querySelectorAll<HTMLElement>('.card')] as [HTMLElement, HTMLElement, HTMLElement];
+    const type = (into: HTMLInputElement, value: string): void => {
+      into.value = value;
+      into.dispatchEvent(new window.Event('input', { bubbles: true }));
+    };
+    watchFilters(document);
+    watchSums(document);
+    // At the start the card the sums keep out stays out.
+    expect([big.hidden, small.hidden, hats.hidden]).toEqual([true, false, false]);
+    type(document.querySelector('.filter-input') as HTMLInputElement, 'party');
+    expect(document.querySelector('.filter-count')?.textContent).toBe('2 of 2');
+    expect(big.hidden).toBe(true);
+    type(document.querySelector('.filter-input') as HTMLInputElement, 'hats');
+    expect([small.hasAttribute('data-out'), hats.hidden]).toEqual([true, false]);
+    // A change to the sum leaves what the search hid as it is.
+    type(document.querySelector('input[data-sum]') as HTMLInputElement, '30');
+    expect([big.hidden, small.hidden]).toEqual([false, true]);
+    expect([big.hasAttribute('data-out'), small.hasAttribute('data-out')]).toEqual([true, true]);
+  });
+
+  test('a picture in a block that is out at the start is not the page’s first', () => {
+    const config = carapaceMarkdoc();
+    const source = '{% input name="guests" label="Guests" value=10 /%}\n\n{% card visible="guests > 20" %}\n![Hills](./hills.jpg)\n{% /card %}\n\n{% card visible="guests <= 20" %}\n![Sea](./sea.jpg)\n{% /card %}\n\n![Sky](./sky.jpg)\n';
+    const made = Markdoc.transform(Markdoc.parse(source), { ...config, variables: { carapaceImage: 'img' } } as Config);
+    const pictures: Record<string, unknown>[] = [];
+    const walk = (node: unknown): void => {
+      if (Array.isArray(node)) return node.forEach(walk);
+      if (!Markdoc.Tag.isTag(node)) return;
+      if (node.name === 'img') pictures.push(node.attributes);
+      node.children.forEach(walk);
+    };
+    walk(made);
+    expect(pictures.map(({ alt, first }) => [alt, first])).toEqual([['Hills', undefined], ['Sea', true], ['Sky', undefined]]);
+  });
+
+  test('a formula in a circle gets no place, so the browser is handed nothing for it', () => {
+    const config = carapaceMarkdoc();
+    const source = '{% input name="n" label="N" /%}\n\n{% calc name="a" formula="b + 1" /%}\n\n{% calc name="b" formula="a + 1" /%}\n\n{% calc name="c" formula="n + 1" /%}\n';
+    const made = Markdoc.transform(Markdoc.parse(source), config as Config);
+    const calcs: Record<string, unknown>[] = [];
+    const walk = (node: unknown): void => {
+      if (Array.isArray(node)) return node.forEach(walk);
+      if (!Markdoc.Tag.isTag(node)) return;
+      if ('formula' in node.attributes) calcs.push(node.attributes);
+      node.children.forEach(walk);
+    };
+    walk(made);
+    expect(calcs.map(({ name, steps, order }) => [name, steps, order])).toEqual([['a', undefined, undefined], ['b', undefined, undefined], ['c', 'n 1 +', 0]]);
   });
 });

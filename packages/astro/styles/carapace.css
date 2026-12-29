@@ -1605,7 +1605,7 @@ a.card-accent h3::after {
 
 /* An item the search left out. Said this strongly because a card and an entry each set how they are drawn. On paper every item shows. */
 @media screen {
-  .filtered > :is(.grid, .stack) > [hidden] {
+  .filtered > :is(.grid, .stack) > :is([hidden], [data-out]) {
     display: none !important;
   }
 }
@@ -1644,6 +1644,17 @@ a.card-accent h3::after {
 /* A block whose `visible` is false. Said this strongly because a section, a card and a callout each set how they are drawn. */
 [data-visible][hidden] {
   display: none !important;
+}
+
+/* What a block that came into the page says to a screen reader: a line nobody sees. */
+.sums-status {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 /* Tabs. With no script each section sits under the one before, under its label. The script adds the row and the class. */
