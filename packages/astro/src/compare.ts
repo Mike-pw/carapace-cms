@@ -1,0 +1,366 @@
+import { readdirSync, readFileSync, statSync } from 'node:fs';
+import path from 'node:path';
+
+/**
+ * Two built sites, compared (step L5, point 11): the main branch's and a change's. It answers what a
+ * person approving a change asks: which pages came out differently, and what search engines and
+ * visitors will find differently. It reads built files and nothing else.
+ *
+ * Help, never a verdict: nothing found here fails a check.
+ */
+
+export interface ChangedPage {
+  /** The page's address on the site, such as `/about/`. */
+  address: string;
+  /** How many pieces of the page differ: elements and runs of words, in the body and the head. */
+  pieces: number;
+  /** The classes on the elements that differ, most frequent first. */
+  classes: string[];
+  /** The tags in the head that differ, such as `title` or `meta description`. */
+  head: string[];
+  /** The style rules that changed and that this page uses, as their selectors. */
+  rules: string[];
+  /** How long the built page is, in characters, and whether it holds a form. For picking pages that differ from each other. */
+  length: number;
+  form: boolean;
+}
+
+export interface Comparison {
+  /** How many pages the change's site has. */
+  pages: number;
+  /** Pages that are in both and differ, most changed first. */
+  changed: ChangedPage[];
+  /** Addresses only the change has. */
+  added: string[];
+  /** Addresses only main has, each with where a redirect sends it, when one does. */
+  gone: { address: string; redirect?: string }[];
+  /** Style rules that changed, by selector, each with how many pages use it. `every` is set when it has no class, so it can reach any page. */
+  rules: { selector: string; pages: number; every: boolean }[];
+  /** The theme's values that changed, by name, such as `--accent`. A rule that uses one counts as changed. */
+  tokens: string[];
+  /** Pages whose title changed. */
+  titles: { address: string; before: string; after: string }[];
+  /** Pages whose description changed. */
+  descriptions: string[];
+  /** Pages newly hidden from search engines, and pages no longer hidden. */
+  noindex: { hidden: string[]; shown: string[] };
+  /** Addresses the sitemap gained and lost. */
+  sitemap: { added: string[]; dropped: string[] };
+  /** Redirects the change adds, as `from → to`. */
+  redirects: string[];
+}
+
+function filesUnder(dir: string, under = ''): string[] {
+  if (!statSync(path.join(dir, under), { throwIfNoEntry: false })?.isDirectory()) return [];
+  return readdirSync(path.join(dir, under), { withFileTypes: true })
+    .sort((a, b) => (a.name < b.name ? -1 : 1))
+    .flatMap((entry) => {
+      const file = under ? `${under}/${entry.name}` : entry.name;
+      return entry.isDirectory() ? filesUnder(dir, file) : entry.isFile() ? [file] : [];
+    });
+}
+
+/** `about/index.html` is `/about/`. A page that is a file of its own, such as `404.html`, keeps its name. */
+export const addressOf = (file: string): string => `/${file.replace(/(^|\/)index\.html$/, '$1')}`;
+
+/**
+ * A built page with what changes on every build evened out: the hash in a built file's name, and the
+ * hashes in the policy. A site built twice from the same files then reads the same.
+ */
+export function evenOut(html: string): string {
+  return html
+    .replace(/(\/[\w-]+\/[^"'\s()<>]*?)\.[A-Za-z0-9_-]{8}(?:_[A-Za-z0-9_-]+)?(\.[a-z0-9]{2,5})(?=["'\s)?#]|$)/g, '$1$2')
+    .replace(/'sha(256|384|512)-[A-Za-z0-9+/=]+'/g, "'sha$1'");
+}
+
+/** A page as pieces: each tag and each run of words between tags. */
+const piecesOf = (html: string): string[] => html.split(/(?=<)|(?<=>)/).filter((piece) => piece.trim() !== '');
+
+const headOf = (html: string): string => /<head[\s>][\s\S]*?<\/head>/i.exec(html)?.[0] ?? '';
+const attribute = (tag: string, name: string): string | undefined => new RegExp(`\\s${name}\\s*=\\s*"([^"]*)"`, 'i').exec(tag)?.[1];
+const metaOf = (html: string, name: string): string | undefined => {
+  for (const [tag] of headOf(html).matchAll(/<meta\b[^>]*>/gi)) if (attribute(tag, 'name')?.toLowerCase() === name) return attribute(tag, 'content');
+  return undefined;
+};
+const titleOf = (html: string): string => (/<title[^>]*>([\s\S]*?)<\/title>/i.exec(html)?.[1] ?? '').trim();
+const hidden = (html: string): boolean => /\bnoindex\b/i.test(metaOf(html, 'robots') ?? '');
+const classesIn = (html: string): Set<string> => new Set([...html.matchAll(/\sclass\s*=\s*"([^"]*)"/gi)].flatMap((match) => (match[1] ?? '').split(/\s+/).filter(Boolean)));
+
+/** What a tag in the head is called, for a person: `title`, `meta description`, `link stylesheet`. */
+function headName(piece: string): string | undefined {
+  const tag = /^<\/?([a-z][\w-]*)/i.exec(piece)?.[1]?.toLowerCase();
+  if (!tag) return 'title';
+  if (tag === 'meta') return `meta ${attribute(piece, 'name') ?? attribute(piece, 'property') ?? attribute(piece, 'http-equiv') ?? ''}`.trim();
+  if (tag === 'link') return `link ${attribute(piece, 'rel') ?? ''}`.trim();
+  return tag;
+}
+
+/** The pieces one list has that the other doesn't, counting repeats. */
+function onlyIn(a: readonly string[], b: readonly string[]): string[] {
+  const left = new Map<string, number>();
+  for (const piece of b) left.set(piece, (left.get(piece) ?? 0) + 1);
+  return a.filter((piece) => {
+    const n = left.get(piece) ?? 0;
+    if (n > 0) left.set(piece, n - 1);
+    return n === 0;
+  });
+}
+
+/**
+ * A stylesheet as its rules: each selector, with the at-rules it sits in, and what it sets. Enough to tell
+ * which rules a change touched. It is not a CSS parser, and a rule it reads wrongly only makes the help less exact.
+ */
+export function rulesOf(css: string): Map<string, string> {
+  const rules = new Map<string, string>();
+  const text = css.replace(/\/\*[\s\S]*?\*\//g, '');
+  const walk = (from: number, to: number, context: string): void => {
+    let at = from;
+    while (at < to) {
+      const open = text.indexOf('{', at);
+      if (open === -1 || open >= to) return;
+      let depth = 1;
+      let close = open + 1;
+      while (close < to && depth > 0) {
+        if (text[close] === '{') depth++;
+        else if (text[close] === '}') depth--;
+        close++;
+      }
+      // What stands before the brace, after the last declaration: a rule's own declarations can come before a nested rule.
+      const prelude = (text.slice(at, open).split(';').pop() ?? '').replace(/^[\s}]+/, '').trim().replace(/\s+/g, ' ');
+      const body = text.slice(open + 1, close - 1);
+      const key = `${context}${prelude}`;
+      const sets = (declarations: string): void => void rules.set(key, `${rules.get(key) ?? ''}${declarations.replace(/\s+/g, ' ').trim()};`);
+      if (!body.includes('{')) {
+        sets(body);
+      } else if (prelude.startsWith('@')) {
+        // An at-rule that holds rules: they are read with it in front of their names.
+        walk(open + 1, close - 1, `${key} `);
+      } else {
+        // Nested rules: the outer rule's own declarations, then the rules inside it.
+        const cut = body.lastIndexOf(';', body.indexOf('{')) + 1;
+        sets(body.slice(0, cut));
+        walk(open + 1 + cut, close - 1, `${key} `);
+      }
+      at = close;
+    }
+  };
+  walk(0, text.length, '');
+  return rules;
+}
+
+function siteOf(dir: string): { pages: Map<string, string>; rules: Map<string, string>; sitemap: Set<string>; redirects: Map<string, string> } {
+  const files = filesUnder(dir);
+  const read = (file: string): string => readFileSync(path.join(dir, file), 'utf8');
+  const pages = new Map(files.filter((file) => file.endsWith('.html')).map((file) => [addressOf(file), evenOut(read(file))]));
+  const rules = new Map<string, string>();
+  for (const file of files.filter((each) => each.endsWith('.css'))) {
+    for (const [selector, sets] of rulesOf(read(file))) rules.set(selector, `${rules.get(selector) ?? ''}${sets}`);
+  }
+  const sitemap = new Set(
+    files
+      .filter((file) => /(^|\/)sitemap[\w-]*\.xml$/.test(file))
+      .flatMap((file) => [...read(file).matchAll(/<loc>\s*([^<\s]+)\s*<\/loc>/g)].map((match) => match[1] ?? ''))
+      .filter((address) => !address.endsWith('.xml')),
+  );
+  const redirects = new Map<string, string>();
+  if (files.includes('_redirects')) {
+    for (const line of read('_redirects').split('\n')) {
+      const [from, to] = line.trim().split(/\s+/);
+      if (from && to && !from.startsWith('#')) redirects.set(from, to);
+    }
+  }
+  return { pages, rules, sitemap, redirects };
+}
+
+/** The classes a selector names, without what its at-rules say. */
+const classesOf = (selector: string): string[] => [...selector.replace(/@[^{]*?\)\s|@[\w-]+ [\w-]* ?/g, ' ').matchAll(/\.(-?[_a-zA-Z][\w-]*)/g)].map((match) => match[1] ?? '');
+/** The custom properties a rule sets, with their values. */
+const tokensOf = (sets: string): Map<string, string> => new Map([...sets.matchAll(/(--[\w-]+)\s*:\s*([^;]+)/g)].map((match) => [match[1] ?? '', (match[2] ?? '').trim()]));
+
+/** Compares main's built site with a change's. */
+export function compareBuilt(mainDir: string, changeDir: string): Comparison {
+  const before = siteOf(mainDir);
+  const after = siteOf(changeDir);
+
+  // The rules that differ. A token that changed counts as a change to every rule that uses it.
+  const selectors = [...new Set([...before.rules.keys(), ...after.rules.keys()])];
+  const direct = selectors.filter((selector) => before.rules.get(selector) !== after.rules.get(selector));
+  const tokens = new Set<string>();
+  for (const selector of direct) {
+    const [was, now] = [tokensOf(before.rules.get(selector) ?? ''), tokensOf(after.rules.get(selector) ?? '')];
+    for (const name of new Set([...was.keys(), ...now.keys()])) if (was.get(name) !== now.get(name)) tokens.add(name);
+  }
+  const uses = (sets: string): boolean => [...tokens].some((name) => new RegExp(`var\\(\\s*${name}\\b`).test(sets));
+  const reached = selectors.filter((selector) => !direct.includes(selector) && uses(after.rules.get(selector) ?? ''));
+  // A rule that only sets tokens (`:root`) shows nothing itself. The rules that use the tokens do.
+  const onlyTokens = (selector: string): boolean => {
+    const sets = `${before.rules.get(selector) ?? ''}${after.rules.get(selector) ?? ''}`.split(';').filter((each) => each.trim() !== '');
+    return sets.length > 0 && sets.every((each) => each.trim().startsWith('--'));
+  };
+  const touched = [...direct.filter((selector) => !onlyTokens(selector)), ...reached];
+
+  const pageClasses = new Map([...after.pages].map(([address, html]) => [address, classesIn(html)]));
+  const ruleReach = touched.map((selector) => {
+    const classes = classesOf(selector);
+    const on = [...pageClasses].filter(([, has]) => classes.length === 0 || classes.every((name) => has.has(name))).map(([address]) => address);
+    return { selector, on, every: classes.length === 0 };
+  });
+
+  const changed: ChangedPage[] = [];
+  const titles: Comparison['titles'] = [];
+  const descriptions: string[] = [];
+  const noindex = { hidden: [] as string[], shown: [] as string[] };
+  for (const [address, now] of after.pages) {
+    const was = before.pages.get(address);
+    if (was === undefined) continue;
+    const rules = ruleReach.filter(({ on }) => on.includes(address)).map(({ selector }) => selector);
+    if (titleOf(was) !== titleOf(now)) titles.push({ address, before: titleOf(was), after: titleOf(now) });
+    if ((metaOf(was, 'description') ?? '') !== (metaOf(now, 'description') ?? '')) descriptions.push(address);
+    if (!hidden(was) && hidden(now)) noindex.hidden.push(address);
+    if (hidden(was) && !hidden(now)) noindex.shown.push(address);
+    if (was === now && rules.length === 0) continue;
+    const [headWas, headNow] = [headOf(was), headOf(now)];
+    const [bodyWas, bodyNow] = [piecesOf(was.replace(headWas, '')), piecesOf(now.replace(headNow, ''))];
+    const body = [...onlyIn(bodyNow, bodyWas), ...onlyIn(bodyWas, bodyNow)];
+    const head = [...onlyIn(piecesOf(headNow), piecesOf(headWas)), ...onlyIn(piecesOf(headWas), piecesOf(headNow))];
+    const counts = new Map<string, number>();
+    for (const piece of body) for (const name of classesIn(piece)) counts.set(name, (counts.get(name) ?? 0) + 1);
+    changed.push({
+      address,
+      pieces: body.length + head.length,
+      classes: [...counts].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1)).map(([name]) => name),
+      head: [...new Set(head.map(headName).filter((name): name is string => name !== undefined))].sort(),
+      rules,
+      length: now.length,
+      form: /<form\b/i.test(now),
+    });
+  }
+  changed.sort((a, b) => b.pieces - a.pieces || b.rules.length - a.rules.length || (a.address < b.address ? -1 : 1));
+
+  const origin = (address: string): string => address.replace(/^https?:\/\/[^/]+/, '');
+  const [mapWas, mapNow] = [new Set([...before.sitemap].map(origin)), new Set([...after.sitemap].map(origin))];
+  return {
+    pages: after.pages.size,
+    changed,
+    added: [...after.pages.keys()].filter((address) => !before.pages.has(address)).sort(),
+    gone: [...before.pages.keys()]
+      .filter((address) => !after.pages.has(address))
+      .sort()
+      .map((address) => {
+        const redirect = after.redirects.get(address) ?? after.redirects.get(address.replace(/\/$/, ''));
+        return redirect === undefined ? { address } : { address, redirect };
+      }),
+    tokens: [...tokens].sort(),
+    rules: ruleReach.map(({ selector, on, every }) => ({ selector, pages: on.length, every })),
+    titles,
+    descriptions,
+    noindex,
+    sitemap: { added: [...mapNow].filter((address) => !mapWas.has(address)).sort(), dropped: [...mapWas].filter((address) => !mapNow.has(address)).sort() },
+    redirects: [...after.redirects].filter(([from, to]) => before.redirects.get(from) !== to && !from.endsWith('/')).map(([from, to]) => `${from} → ${to}`),
+  };
+}
+
+const count = (n: number, word: string): string => `${n} ${word}${n === 1 ? '' : 's'}`;
+const code = (text: string): string => `\`${text.replaceAll('`', "'")}\``;
+
+/** Nothing differs: the two built sites are the same but for what every build changes. */
+export const same = (found: Comparison): boolean =>
+  found.changed.length === 0 &&
+  found.added.length === 0 &&
+  found.gone.length === 0 &&
+  found.titles.length === 0 &&
+  found.descriptions.length === 0 &&
+  found.noindex.hidden.length === 0 &&
+  found.noindex.shown.length === 0 &&
+  found.sitemap.added.length === 0 &&
+  found.sitemap.dropped.length === 0 &&
+  found.redirects.length === 0;
+
+/** One line on why the pages changed, when one thing explains most of it. */
+function why(found: Comparison): string | undefined {
+  if (found.changed.length < 2) return undefined;
+  const byRules = found.changed.filter(({ pieces, rules }) => pieces === 0 && rules.length > 0).length;
+  if (byRules === found.changed.length) {
+    const [first] = [...found.rules].sort((a, b) => Number(a.every) - Number(b.every) || b.pages - a.pages);
+    if (found.tokens.length > 0) {
+      return `Their words are the same. ${found.tokens.length === 1 ? 'A value of the theme changed' : 'Values of the theme changed'}, ${found.tokens.slice(0, 3).map(code).join(', ')}${found.tokens.length > 3 ? ` and ${found.tokens.length - 3} more` : ''}, and ${count(found.rules.length, 'style rule')} ${found.rules.length === 1 ? 'uses' : 'use'} ${found.tokens.length === 1 ? 'it' : 'them'}.`;
+    }
+    return first ? `Their words are the same. A style rule changed, ${code(first.selector)}${found.rules.length > 1 ? ` and ${found.rules.length - 1} more` : ''}.` : undefined;
+  }
+  const counts = new Map<string, number>();
+  for (const { classes } of found.changed) for (const name of classes.slice(0, 3)) counts.set(name, (counts.get(name) ?? 0) + 1);
+  const [top] = [...counts].sort((a, b) => b[1] - a[1]);
+  return top && top[1] >= found.changed.length * 0.8 ? `On most of them it is the part with the class ${code(top[0])}.` : undefined;
+}
+
+/**
+ * The short form, for a person about to approve: at most about ten lines, as Markdown. `link` turns an
+ * address into one that opens, such as the preview's. Empty when nothing differs.
+ */
+export function comparisonLines(found: Comparison, link: (address: string) => string = (address) => address): string[] {
+  if (same(found)) return [];
+  const lines: string[] = [];
+  const show = (address: string): string => (link(address) === address ? code(address) : `[${address}](${link(address)})`);
+  const everyRule = found.rules.some(({ every }) => every);
+  const total = found.changed.length;
+  if (total > 0 && (everyRule || total >= found.pages * 0.9) && total > 5) {
+    // Nearly every page: three that differ from each other say more than a list.
+    // The home page, the longest page and one with a form, as the handoff has it.
+    const longest = found.changed.filter(({ address }) => address !== '/').sort((a, b) => b.length - a.length)[0];
+    const pick = [found.changed.find(({ address }) => address === '/'), longest, found.changed.find(({ form, address }) => form && address !== '/' && address !== longest?.address)];
+    const three = [...new Set([...pick, ...found.changed].filter((page): page is ChangedPage => page !== undefined).map(({ address }) => address))].slice(0, 3);
+    lines.push(`- **This changes every page, or nearly.** Look at these first: ${three.map(show).join(', ')}.`);
+  } else if (total > 0) {
+    const first = found.changed.slice(0, 5).map(({ address }) => show(address));
+    lines.push(`- **This changes ${count(total, 'page')}.** ${total > 5 ? 'Look at these first' : 'Look at'}: ${first.join(', ')}.`);
+  }
+  const reason = why(found);
+  if (reason) lines.push(`- ${reason}`);
+  if (found.added.length > 0) lines.push(`- ${count(found.added.length, 'new page')}: ${found.added.slice(0, 5).map(show).join(', ')}${found.added.length > 5 ? ` and ${found.added.length - 5} more` : ''}.`);
+  const lost = found.gone.filter(({ redirect }) => redirect === undefined);
+  const sent = found.gone.filter(({ redirect }) => redirect !== undefined);
+  if (lost.length > 0) lines.push(`- **${count(lost.length, 'address')} ${lost.length === 1 ? 'is' : 'are'} gone with no redirect:** ${lost.slice(0, 5).map(({ address }) => code(address)).join(', ')}${lost.length > 5 ? ` and ${lost.length - 5} more` : ''}. A link to ${lost.length === 1 ? 'it' : 'one'} from another site now finds nothing.`);
+  if (sent.length > 0) lines.push(`- ${count(sent.length, 'address')} moved, and a redirect sends each on.`);
+  if (found.noindex.hidden.length > 0) lines.push(`- **Now hidden from search engines:** ${found.noindex.hidden.slice(0, 5).map(code).join(', ')}.`);
+  if (found.noindex.shown.length > 0) lines.push(`- No longer hidden from search engines: ${found.noindex.shown.slice(0, 5).map(code).join(', ')}.`);
+  if (found.titles.length > 0 || found.descriptions.length > 0) {
+    const pages = new Set([...found.titles.map(({ address }) => address), ...found.descriptions]);
+    lines.push(`- What a search result shows changed on ${count(pages.size, 'page')} (the title or the description).`);
+  }
+  const fromMap = found.sitemap.dropped.filter((address) => !found.gone.some((gone) => gone.address === address));
+  if (fromMap.length > 0) lines.push(`- **Left the sitemap:** ${fromMap.slice(0, 5).map(code).join(', ')}.`);
+  if (found.redirects.length > 0) lines.push(`- ${count(found.redirects.length, 'redirect')} added.`);
+  return lines;
+}
+
+/** The long form, for the agent that made the change, before it pushes: every page, what changed in it, and what to do. */
+export function comparisonReport(found: Comparison): string[] {
+  if (same(found)) return ['The built site is the same as the main branch’s. No page came out differently.'];
+  const lines = [`Against the main branch, this change makes ${count(found.changed.length, 'page')} of ${found.pages} come out differently.`];
+  for (const { address, pieces, classes, head, rules } of found.changed) {
+    const parts = [
+      pieces > 0 ? `${count(pieces, 'piece')} differ` : 'the same words',
+      classes.length > 0 ? `classes: ${classes.slice(0, 6).join(', ')}` : '',
+      head.length > 0 ? `in the head: ${head.join(', ')}` : '',
+      rules.length > 0 ? `style rules: ${rules.slice(0, 4).join(' | ')}${rules.length > 4 ? ` and ${rules.length - 4} more` : ''}` : '',
+    ].filter(Boolean);
+    lines.push(`  ${address}  ${parts.join('. ')}.`);
+  }
+  if (found.changed.length > 0) lines.push('  fix: Open these pages in the preview, on a phone and on a computer, and tell the person which ones to look at.');
+  const every = found.rules.filter((rule) => rule.every);
+  if (every.length > 0) lines.push('', `Style rules with no class, which can reach any page: ${every.map(({ selector }) => selector).slice(0, 8).join(' | ')}.`);
+  if (found.added.length > 0) lines.push('', `New pages: ${found.added.join(', ')}.`);
+  for (const { address, redirect } of found.gone) {
+    lines.push('', redirect ? `${address} is gone, and a redirect sends it to ${redirect}.` : `${address} is gone, and nothing sends its visitors on.`);
+    if (!redirect) lines.push(`  fix: Add a redirect in content/redirects.json, or say in the pull request that the page is meant to go.`);
+  }
+  for (const address of found.noindex.hidden) lines.push('', `${address} is now hidden from search engines (noindex).`, '  fix: If that is not meant, take noindex out of the page’s metadata.');
+  for (const address of found.noindex.shown) lines.push('', `${address} is no longer hidden from search engines.`);
+  for (const { address, before, after } of found.titles) lines.push('', `${address} has a new title: '${after}'. Before: '${before}'.`);
+  if (found.descriptions.length > 0) lines.push('', `A new description: ${found.descriptions.join(', ')}.`);
+  if (found.sitemap.added.length > 0) lines.push('', `Joined the sitemap: ${found.sitemap.added.join(', ')}.`);
+  const dropped = found.sitemap.dropped.filter((address) => !found.gone.some((gone) => gone.address === address));
+  if (dropped.length > 0) lines.push('', `Left the sitemap: ${dropped.join(', ')}.`, '  fix: A page leaves the sitemap when it is set to noindex or to a draft. Say in the pull request if that is meant.');
+  if (found.redirects.length > 0) lines.push('', `Redirects added: ${found.redirects.join(', ')}.`);
+  return lines;
+}

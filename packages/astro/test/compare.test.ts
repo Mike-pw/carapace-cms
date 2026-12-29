@@ -1,0 +1,139 @@
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { describe, expect, test } from 'vitest';
+import { addressOf, compareBuilt, comparisonLines, comparisonReport, evenOut, rulesOf, same } from '../src/compare.js';
+
+/** Two built sites, compared (step L5, point 11): which pages a change makes come out differently, and why. */
+
+const built = (files: Record<string, string>): string => {
+  const out = mkdtempSync(path.join(tmpdir(), 'carapace-compare-'));
+  for (const [file, text] of Object.entries(files)) {
+    mkdirSync(path.dirname(path.join(out, file)), { recursive: true });
+    writeFileSync(path.join(out, file), text);
+  }
+  return out;
+};
+const page = (title: string, body: string, head = ''): string =>
+  `<!DOCTYPE html><html><head><title>${title}</title><meta name="description" content="About ${title}.">${head}<link rel="stylesheet" href="/_astro/Page.AbCd1234.css"></head><body>${body}</body></html>`;
+const css = '.card{padding:1rem}.hero h1{font-size:3rem}a{color:var(--accent)}:root{--accent:#f60;--gap:1rem}@media (min-width:40rem){.card{padding:2rem}}';
+const main = {
+  'index.html': page('Home', '<section class="hero"><h1>Hello</h1></section><div class="card"><p>One</p></div>'),
+  'about/index.html': page('About', '<div class="card"><p>Us</p></div>'),
+  'contact/index.html': page('Contact', '<form class="form"><input name="email"></form>'),
+  'old/index.html': page('Old', '<p>Old</p>'),
+  '_astro/Page.AbCd1234.css': css,
+  'sitemap.xml': '<urlset><url><loc>https://shop.example/</loc></url><url><loc>https://shop.example/about/</loc></url><url><loc>https://shop.example/old/</loc></url></urlset>',
+  '_redirects': '# a note\n/was /about/ 301\n/was/ /about/ 301\n',
+};
+
+describe('what every build changes is evened out', () => {
+  test('the hash in a built file’s name and the hashes in the policy', () => {
+    expect(evenOut('<link href="/_astro/Page.AbCd1234.css"><img src="/_astro/hill.Zz99_x-1_Q2w3.webp" srcset="/_astro/hill.Zz99_x-1_ab.avif 80w"><a href="/about/team.html">')).toBe(
+      '<link href="/_astro/Page.css"><img src="/_astro/hill.webp" srcset="/_astro/hill.avif 80w"><a href="/about/team.html">',
+    );
+    expect(evenOut(`script-src 'self' 'sha256-P58KWaIsX01q9h4wK/ovTBau+Q=' 'sha256-AAAA'`)).toBe(`script-src 'self' 'sha256' 'sha256'`);
+  });
+
+  test('a site built again with new hashes reads as the same', () => {
+    const again = Object.fromEntries(Object.entries(main).map(([file, text]) => [file.replace('AbCd1234', 'Zz998877'), text.replace('AbCd1234', 'Zz998877')]));
+    const found = compareBuilt(built(main), built(again));
+    expect(same(found)).toBe(true);
+    expect(comparisonLines(found)).toEqual([]);
+    expect(comparisonReport(found)).toEqual(['The built site is the same as the main branch’s. No page came out differently.']);
+  });
+});
+
+describe('a stylesheet as its rules', () => {
+  test('each selector with the at-rules it sits in, nested rules too', () => {
+    const rules = rulesOf('/* note */ .a{color:red} @media (min-width:40rem){.a{color:blue}.b{margin:0}} .c{color:red;.d{color:blue}} @font-face{font-family:X}');
+    expect(Object.fromEntries(rules)).toEqual({
+      '.a': 'color:red;',
+      '@media (min-width:40rem) .a': 'color:blue;',
+      '@media (min-width:40rem) .b': 'margin:0;',
+      '.c': 'color:red;;',
+      '.c .d': 'color:blue;',
+      '@font-face': 'font-family:X;',
+    });
+  });
+});
+
+describe('pages', () => {
+  test('an address is the folder, and a page that is a file of its own keeps its name', () => {
+    expect(['index.html', 'about/index.html', '404.html'].map(addressOf)).toEqual(['/', '/about/', '/404.html']);
+  });
+
+  test('a changed block is named by its pages, most changed first, with the class that differs', () => {
+    const change = { ...main, 'index.html': main['index.html'].replace('<p>One</p>', '<p>One</p><p>Two</p><p>Three</p>').replace('class="card"', 'class="card card-accent"'), 'about/index.html': main['about/index.html'].replace('Us', 'We') };
+    const found = compareBuilt(built(main), built(change));
+    expect(found.changed.map(({ address, pieces }) => `${address} ${pieces}`)).toEqual(['/ 8', '/about/ 2']);
+    expect(found.changed[0]?.classes).toEqual(['card', 'card-accent']);
+    expect(comparisonLines(found)).toEqual(['- **This changes 2 pages.** Look at: `/`, `/about/`.']);
+    expect(comparisonLines(found, (address) => `https://preview.example${address}`)[0]).toContain('[/about/](https://preview.example/about/)');
+  });
+
+  test('a changed style rule is traced to the pages that have its class, and their words are the same', () => {
+    const change = { ...main, '_astro/Page.AbCd1234.css': css.replace('.card{padding:1rem}', '.card{padding:3rem}') };
+    const found = compareBuilt(built(main), built(change));
+    expect(found.rules).toEqual([{ selector: '.card', pages: 2, every: false }]);
+    expect(found.changed.map(({ address, pieces, rules }) => `${address} ${pieces} ${rules.join()}`)).toEqual(['/ 0 .card', '/about/ 0 .card']);
+    expect(comparisonLines(found)[1]).toBe('- Their words are the same. A style rule changed, `.card`.');
+  });
+
+  test('a changed value of the theme is traced to the rules that use it, and one with no class can reach every page', () => {
+    const change = { ...main, '_astro/Page.AbCd1234.css': css.replace('--accent:#f60', '--accent:#06f') };
+    const found = compareBuilt(built(main), built(change));
+    expect(found.tokens).toEqual(['--accent']);
+    expect(found.rules).toEqual([{ selector: 'a', pages: 4, every: true }]);
+    expect(found.changed).toHaveLength(4);
+    expect(comparisonReport(found).join('\n')).toContain('Style rules with no class, which can reach any page: a.');
+    expect(comparisonLines(found)[1]).toBe('- Their words are the same. A value of the theme changed, `--accent`, and 1 style rule uses it.');
+  });
+
+  test('when nearly every page changed it says so and names three, never a list of them all', () => {
+    const more = Object.fromEntries(['a', 'b', 'c', 'd', 'e', 'f'].map((name) => [`${name}/index.html`, page(name, '<p>Words</p>')]));
+    const before = { ...main, ...more };
+    const after = Object.fromEntries(Object.entries(before).map(([file, text]) => [file, text.replace('<body>', '<body><header class="site-header">New</header>')]));
+    const lines = comparisonLines(compareBuilt(built(before), built(after)));
+    expect(lines[0]).toMatch(/^- \*\*This changes every page, or nearly\.\*\* Look at these first: `\/`, `[^`]+`, `[^`]+`\.$/);
+    expect(lines[0]).toContain('`/contact/`');
+    expect(lines[1]).toBe('- On most of them it is the part with the class `site-header`.');
+  });
+});
+
+describe('what search engines and visitors find differently', () => {
+  test('a page gone with and without a redirect, a new page, noindex, a title, the sitemap and a redirect', () => {
+    const change: Record<string, string> = {
+      ...main,
+      'about/index.html': page('About us', '<div class="card"><p>Us</p></div>', '<meta name="robots" content="noindex, follow">'),
+      'new/index.html': page('New', '<p>New</p>'),
+      'sitemap.xml': '<urlset><url><loc>https://shop.example/</loc></url><url><loc>https://shop.example/new/</loc></url></urlset>',
+      '_redirects': `${main._redirects}/gone /new/ 301\n/gone/ /new/ 301\n/contact /new/ 301\n/contact/ /new/ 301\n`,
+    };
+    delete change['old/index.html'];
+    delete change['contact/index.html'];
+    const found = compareBuilt(built(main), built(change));
+    expect(found.added).toEqual(['/new/']);
+    expect(found.gone).toEqual([{ address: '/contact/', redirect: '/new/' }, { address: '/old/' }]);
+    expect(found.noindex).toEqual({ hidden: ['/about/'], shown: [] });
+    expect(found.titles).toEqual([{ address: '/about/', before: 'About', after: 'About us' }]);
+    expect(found.descriptions).toEqual(['/about/']);
+    expect(found.sitemap).toEqual({ added: ['/new/'], dropped: ['/about/', '/old/'] });
+    expect(found.redirects).toEqual(['/gone → /new/', '/contact → /new/']);
+    const lines = comparisonLines(found);
+    expect(lines).toEqual([
+      '- **This changes 1 page.** Look at: `/about/`.',
+      '- 1 new page: `/new/`.',
+      '- **1 address is gone with no redirect:** `/old/`. A link to it from another site now finds nothing.',
+      '- 1 address moved, and a redirect sends each on.',
+      '- **Now hidden from search engines:** `/about/`.',
+      '- What a search result shows changed on 1 page (the title or the description).',
+      '- **Left the sitemap:** `/about/`.',
+      '- 2 redirects added.',
+    ]);
+    expect(lines.length).toBeLessThanOrEqual(10);
+    const report = comparisonReport(found).join('\n');
+    for (const said of ['/old/ is gone, and nothing sends its visitors on.', 'fix: Add a redirect in content/redirects.json', "/about/ has a new title: 'About us'. Before: 'About'.", '/about/ is now hidden from search engines (noindex).']) expect(report).toContain(said);
+    expect(`${lines.join('\n')}${report}`).not.toMatch(/\bsafe\b/i);
+  });
+});
