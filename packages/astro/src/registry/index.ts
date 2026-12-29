@@ -33,11 +33,11 @@ const calloutLabels: Record<string, string> = { note: 'Note', tip: 'Tip', warnin
  */
 export const blockGroups: readonly { id: BlockGroup; title: string; blocks: readonly string[] }[] = [
   { id: 'layout', title: 'Layout', blocks: ['hero', 'section', 'grid', 'stack', 'aside'] },
-  { id: 'forms', title: 'Forms', blocks: ['button', 'form'] },
+  { id: 'input', title: 'Input', blocks: ['button', 'form'] },
   { id: 'text', title: 'Text', blocks: ['card', 'callout', 'details', 'tabs', 'tab', 'steps', 'badge', 'icon'] },
   { id: 'media', title: 'Media', blocks: ['figure', 'gallery', 'carousel', 'media', 'logos'] },
   { id: 'data', title: 'Data', blocks: ['table', 'stats', 'plans', 'plan', 'timeline', 'entries', 'business'] },
-  { id: 'people', title: 'People', blocks: ['people', 'person', 'quote'] },
+  { id: 'social', title: 'Social', blocks: ['people', 'person', 'quote'] },
 ];
 
 /** What a block with no group is listed under: a site's own block, or a plugin's, that names none. */
@@ -300,7 +300,7 @@ We are closed on public holidays.
 `,
     markdown: ({ href, label }) => link(label, href),
     behaviour: null,
-    group: 'forms',
+    group: 'input',
   },
   icon: {
     description: 'An icon from the Lucide set.',
@@ -357,7 +357,7 @@ We reply within two working days.
       return blocks([...children, asked.length > 0 ? `*${word('formAsks', 'A form on this page asks for:')}*` : `*${word('formHere', 'This page has a form.')}*`, asked.join('\n'), `*${word('formButton', 'Its button says')} “${text(submit) || form?.submit || word('send', 'Send')}”.*`]);
     },
     behaviour: null,
-    group: 'forms',
+    group: 'input',
   },
 
   figure: {
@@ -676,7 +676,7 @@ They had my bike back on the road the same day.
 `,
     markdown: ({ by, role }, children) => blocks([quote(blocks(children)), `— ${text(by)}${role ? `, ${text(role)}` : ''}`]),
     behaviour: null,
-    group: 'people',
+    group: 'social',
   },
 
   badge: {
@@ -782,7 +782,7 @@ Knows every part number by heart.
 `,
     markdown: (_, children) => children.filter(Boolean).map(listItem).join('\n'),
     behaviour: null,
-    group: 'people',
+    group: 'social',
   },
 
   person: {
@@ -814,7 +814,7 @@ Twenty years of building wheels.
 `,
     markdown: ({ name, role }, children) => blocks([`**${text(name)}**${role ? `, ${text(role)}` : ''}`, ...children]),
     behaviour: null,
-    group: 'people',
+    group: 'social',
   },
 
   timeline: {
