@@ -1,0 +1,12 @@
+---
+// The button that switches between the site's light and dark colours, and its script (src/colour-switch.ts).
+// The layout draws it when the site asks for it. It is drawn hidden: with no script it could do nothing,
+// and the page follows the device.
+const { label } = Astro.props;
+---
+<p class="colour-switch" hidden><button class="colour-switch-button" type="button" aria-pressed="false">{label}</button></p>
+<script>
+  import { watchColourSwitch } from '../dist/colour-switch.js';
+
+  watchColourSwitch(document);
+</script>

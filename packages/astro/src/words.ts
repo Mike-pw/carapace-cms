@@ -62,6 +62,7 @@ export const defaultWords = {
   countOf: '{n} of {total}',
   fullScreen: 'Full screen',
   linkCopied: 'Link copied',
+  darkColours: 'Dark colours',
   /** A list split over pages: the name of the row of links under it, the two links at its ends, and "Page 2" after a title. */
   pages: 'Pages',
   previous: 'Previous',

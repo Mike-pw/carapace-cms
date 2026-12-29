@@ -15,10 +15,11 @@ import { isShownOnly } from '../dist/lists.js';
 import { addressLines as lines, creditLink, daysSaid, dial, isCurrent, navLinks, profileName, siteDetails } from '../dist/site.js';
 import { blockFacts, crumbs, dataBlock, structuredData } from '../dist/structured.js';
 import { siteWords } from '../dist/words.js';
+import ColourSwitch from '../components/ColourSwitch.astro';
 
 const { page } = Astro.props;
 const { title, description, seoTitle, noindex, shape, date, updated } = page.data;
-const { name, nav, footer, credit, action, business, notice, breadcrumb, currency } = siteDetails(site);
+const { name, nav, footer, credit, action, business, notice, breadcrumb, currency, colourSwitch } = siteDetails(site);
 // The page's language, and the words Carapace writes by itself, in it.
 const { lang, words } = siteWords(site);
 // The address as lines: the street, then the town with its region and postcode, then the country.
@@ -212,6 +213,7 @@ const data =
               {name && <p class="footer-brand">{name}</p>}
               {footer && <p class="footer-tag">{footer}</p>}
               {credit && <p class="footer-small">{words.builtWith} <a href={creditLink}>Carapace</a></p>}
+              {colourSwitch && <ColourSwitch label={words.darkColours} />}
             </div>
             {business && (addressLines.length > 0 || business.phone || business.email || business.hours?.length || business.profiles?.length) && (
               <div class="footer-business">

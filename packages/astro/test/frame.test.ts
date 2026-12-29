@@ -35,6 +35,10 @@ describe('the settings of the frame, in content/site.json', () => {
     expect(siteDetails({ breadcrumb: false, sectionLinks: false })).toMatchObject({ breadcrumb: false, sectionLinks: false });
     expect(() => siteDetails({ breadcrumb: 'no' })).toThrow('"breadcrumb" must be true or false.');
     expect(() => siteDetails({ sectionLinks: 0 })).toThrow('"sectionLinks" must be true or false.');
+    // The switch between light and dark colours is off unless the site asks for it.
+    expect(siteDetails({})).not.toHaveProperty('colourSwitch');
+    expect(siteDetails({ colourSwitch: true })).toMatchObject({ colourSwitch: true });
+    expect(() => siteDetails({ colourSwitch: 'yes' })).toThrow('"colourSwitch" must be true or false.');
   });
 });
 
