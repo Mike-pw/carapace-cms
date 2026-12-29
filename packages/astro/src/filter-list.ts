@@ -1,5 +1,5 @@
 /**
- * A search box over the items of a grid, a stack or a list of entries. The build draws the box hidden,
+ * A search box over the items of a grid, a stack or a collection. The build draws the box hidden,
  * with its label and the two lines it can say, and this shows it and makes it work. With no script
  * there is no box and every item shows. It runs in the browser, imports nothing and holds no word.
  */

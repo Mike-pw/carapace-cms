@@ -1,69 +1,15 @@
 ---
-import { getImage } from 'astro:assets';
-import { embeds } from 'virtual:carapace/settings';
-import site from 'virtual:carapace/site';
-import { embedAttributes, isEmbed, listed } from '../dist/embeds.js';
-import { columnWidth } from '../dist/pictures.js';
-import { siteWords } from '../dist/words.js';
-import Pic from './Pic.astro';
+// The old block for a picture, a video, an audio clip or an embedded page. A page writes a picture as Markdown
+// and the rest with embed now. A picture is drawn here, and the rest by embed, told what it is.
+import Embed from './Embed.astro';
+import PagePic from './PagePic.astro';
 
 // Props come from the block registry, through the Markdoc schema, with defaults filled in.
 // `first` isn't an attribute an author writes: the page's Markdoc sets it on the first picture of the page.
 const { src, type, alt, decorative, poster, captions, first } = Astro.props;
-const classes = `media media-${type}`;
-
-// A file next to the page goes through Astro's pipeline, the same way ![alt](./file.png) does:
-// images are optimised, video and audio get a hashed address.
-const images = import.meta.glob<{ default: ImageMetadata }>(
-  '/content/**/*.{png,jpg,jpeg,webp,avif,gif,svg}',
-  { eager: true },
-);
-const files = import.meta.glob<string>('/content/**/*.{mp4,webm,mp3,m4a,ogg,wav,vtt}', {
-  eager: true,
-  // Never as a data: address, which Vite writes for a small file and the check on the built page refuses.
-  query: '?url&no-inline',
-  import: 'default',
-});
-
-const local = !/^(?:[a-z][a-z0-9+.-]*:|\/)/i.test(src);
-let file: string | undefined;
-if (local) {
-  const page = Astro.locals.carapacePage;
-  if (!page) throw new Error(`media can only load '${src}' from a page in content/.`);
-  file = new URL(src, `file:///${page}`).pathname;
-  if (!(type === 'image' ? images[file] : files[file])) {
-    throw new Error(
-      `media in ${page} names '${src}', but there is no ${type} file at ${file.slice(1)}. ` +
-        'Put the file next to the page, or fix the name.',
-    );
-  }
-}
-const image = file && type === 'image' ? images[file]?.default : undefined;
-const url = file && type !== 'image' ? files[file] : src;
-
-// A video's poster is a picture like any other: one WebP, no wider than a sharp screen shows it. With one,
-// the player has something to show, so it downloads nothing of the video until a visitor presses play.
-const beside = (name: string): string => new URL(name, `file:///${Astro.locals.carapacePage}`).pathname;
-const posterFile = type === 'video' && poster ? images[beside(poster)]?.default : undefined;
-const shown = posterFile ? await getImage({ src: posterFile, width: Math.min(posterFile.width, columnWidth * 2), format: 'webp' }) : undefined;
-const track = type === 'video' && captions ? files[beside(captions)] : undefined;
-const { lang, words } = siteWords(site);
-
-// The embed list is the site's, from its config. `carapace check` says the same, with the line.
-const embed = type === 'embed';
-if (embed && !isEmbed(src, embeds)) {
-  throw new Error(`An embed comes only from ${listed(embeds)}, over https. Got '${src}'.`);
-}
 ---
-{type === 'image' && <Pic class={classes} first={first} image={image} src={image ? undefined : src} alt={decorative ? '' : alt} />}
-{type === 'video' && (
-  <video class={classes} src={url} controls aria-label={alt} preload={shown ? 'none' : 'metadata'} poster={shown?.src} width={shown?.attributes.width} height={shown?.attributes.height}>
-    {track && <track kind="captions" src={track} srclang={lang} label={words.captions} />}
-  </video>
+{type === 'image' ? (
+  <PagePic block="media" class="media media-image" first={first} src={src} alt={decorative ? '' : alt} />
+) : (
+  <Embed block="media" kind={type === 'embed' ? 'page' : type} src={src} alt={alt} poster={poster} captions={captions} />
 )}
-{type === 'audio' && <audio class={classes} src={url} controls aria-label={alt}></audio>}
-{
-  embed && (
-    <iframe class={classes} src={src} title={alt} loading="lazy" {...embedAttributes}></iframe>
-  )
-}

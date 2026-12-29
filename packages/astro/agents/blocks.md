@@ -1,6 +1,6 @@
 # Blocks
 
-Pages are Markdown plus these 30 blocks and nothing else. An unknown tag, attribute or value fails `npm run check` with the file, the line and what to change.
+Pages are Markdown plus these 28 blocks and nothing else. An unknown tag, attribute or value fails `npm run check` with the file, the line and what to change.
 
 Find what the page wants to show in the lists. Then read the file of each block it uses, in `blocks/` beside this file: `blocks/card.md` holds card's attributes and an example. Read only those.
 
@@ -8,9 +8,9 @@ Find what the page wants to show in the lists. Then read the file of each block 
 
 - `hero`: A page, most often the home page, opens with what the site is for and the one thing to do next. Once a page, at its top, holding the page’s `# Heading`.
 - `section`: A page has distinct parts and one needs its own background or breathing room.
-- `grid`: Several items of the same kind sit side by side, such as plans, features or people.
+- `grid`: Several items of the same kind sit side by side, such as cards, plans, people or stats.
 - `stack`: A few unlike items belong together in a line. For matching items in columns, use grid.
-- `aside`: Background or a side story the page still makes sense without. For a warning or tip, use callout.
+- `aside`: Background or a side story the page still makes sense without. For a point the reader must not miss, use callout, a coloured box.
 
 ## Input
 
@@ -20,7 +20,7 @@ Find what the page wants to show in the lists. Then read the file of each block 
 ## Text
 
 - `card`: One idea should stand apart from the text around it. Put several in a grid.
-- `callout`: The reader must not miss one short point. Use sparingly, or none of them stand out.
+- `callout`: The reader must not miss one short point. Use sparingly, or none of them stand out. For a quiet side remark with no colour, use aside.
 - `details`: Only some readers need the detail, such as an answer in a list of questions.
 - `tabs`: A visitor wants one of a few ways to do a thing, such as by phone or online. Holds `tab` blocks and nothing else.
 - `tab`: Only inside `tabs`: one for each choice.
@@ -30,26 +30,24 @@ Find what the page wants to show in the lists. Then read the file of each block 
 
 ## Media
 
-- `figure`: Something needs a caption or credit that stays attached to it.
+- `figure`: Something needs a caption or credit that stays attached to it. A picture with no caption is plain Markdown, `![alt](./file.jpg)`.
 - `gallery`: Several pictures of the same kind are shown together, such as finished work or the premises. Holds Markdown images and nothing else.
 - `carousel`: More items of one kind than fit in a row, where the first few matter most: pictures, cards or quotes. Each picture, block or paragraph between the tags is one item. For a few items, use grid.
-- `media`: The page shows a picture, plays something or embeds a page. Wrap it in figure for a caption.
+- `embed`: The page plays something, or shows a map or a video from a video host. A picture is plain Markdown, `![alt](./file.jpg)`, and a picture with a caption is figure.
 - `logos`: A page names the brands a business stocks, its clients or where it has been written about. Holds Markdown images and nothing else, each with the name as its alt text. Use only logos the person has the right to show.
 
 ## Data
 
 - `table`: Every item has the same fields, such as prices or opening hours. Not for layout: use grid for that.
-- `stats`: Two to four numbers make the case: years open, jobs done, a rating. Holds one list, each item a figure in bold and then its label.
-- `plans`: A page compares two to four things a visitor can buy or book. Holds `plan` blocks and nothing else.
-- `plan`: Only inside `plans`: one for each price. What it includes goes between the tags, as a list. Use the prices the person gave you, and never invent one.
+- `stat`: A number makes the case: years open, jobs done, a rating. Put two to four in a grid. Use only numbers the person gave you.
+- `plan`: A page shows a price, or compares two to four side by side in a grid. What it includes goes between the tags, as a list. Use the prices the person gave you, and never invent one.
 - `timeline`: A story has dates: the history of the business, or what happens when. Holds one list, each item a date or a label in bold and then what happened.
-- `entries`: A page shows every entry of a list, or the newest few. Read the `lists.md` guide first.
+- `collection`: A page shows every entry of a collection, or the newest few. Read the `collections.md` guide first.
 - `business`: A contact or visit page says where the business is and when it is open. The details are typed once, in `content/site.json`, so they can’t differ from the footer.
 
 ## Social
 
-- `people`: A page introduces a team or a few named people. Holds `person` blocks and nothing else.
-- `person`: Only inside `people`: one for each person. Use only what the person gave you, and never invent someone.
+- `person`: A page introduces a team or a few named people. One for each person, in a grid. Use only what the person gave you, and never invent someone.
 - `quote`: A customer’s own words make the case. The words go between the tags. Never invent one: use only what the person gave you.
 
 Put a block tag on its own line, with a blank line before and after its content. `icon` is the one exception, because it sits inside a line of text.

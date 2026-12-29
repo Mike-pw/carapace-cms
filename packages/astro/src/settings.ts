@@ -4,6 +4,7 @@ import type { Forms } from './forms.js';
 import { frontmatterFields } from './frontmatter.js';
 import { legacyList } from './legacy.js';
 import { listsFrom, type Lists } from './lists.js';
+import { settingsFile } from './settings-file.js';
 import { resolvePlugins, type Plugins, type Resolved } from './plugin.js';
 import { isSafeUrl, urlRule } from './url.js';
 
@@ -58,11 +59,13 @@ export interface CarapaceOptions {
    */
   analytics?: { cloudflare?: string };
   /**
-   * The site's lists of things, by the name of each one's folder in
+   * The site's collections, by the name of each one's folder in
    * `content/`: `{ recipes: { pages: true, fields: { serves: { type: 'number' } } } }`.
-   * Every `.mdoc` file in the folder is one entry, held to the list's fields
-   * by the check. See SPEC.md, "Lists of things".
+   * Every `.mdoc` file in the folder is one entry, held to the collection's fields
+   * by the check. See SPEC.md, "Collections".
    */
+  collections?: unknown;
+  /** The old name of `collections`. It is still read, with a warning, and it stops working in 1.0. */
   lists?: unknown;
 }
 
@@ -73,8 +76,10 @@ export interface Settings extends Resolved {
   legacy: readonly string[];
   /** The analytics the site asked for. Empty when it asked for none. */
   analytics: { cloudflare?: string };
-  /** The site's lists of things, by folder name. Empty when it has none. */
+  /** The site's collections, by folder name. Empty when it has none. */
   lists: Lists;
+  /** True when the site still sets its collections under the old name, `lists`. The check warns. */
+  oldListsName: boolean;
 }
 
 export function settingsFrom(options: CarapaceOptions = {}): Settings {
@@ -94,13 +99,17 @@ export function settingsFrom(options: CarapaceOptions = {}): Settings {
         `Got '${token}' instead. In Cloudflare, open Web Analytics, pick the site, and copy the token from the snippet.`,
     );
   }
+  if (options.collections !== undefined && options.lists !== undefined) {
+    throw new Error(`${settingsFile}: "collections" and "lists" are both set, and "lists" is the old name of "collections".\n  fix: Move what is under "lists" into "collections", and take "lists" out.`);
+  }
   const resolved = resolvePlugins(options.plugins, ownBlocks);
   return {
     forms,
     analytics: token === undefined ? {} : { cloudflare: token },
     embeds: embedList(options.embeds),
     legacy: legacyList(options.legacy),
-    lists: listsFrom(options.lists, [...Object.keys(frontmatterFields), ...Object.keys(resolved.fields)]),
+    lists: listsFrom(options.collections ?? options.lists, [...Object.keys(frontmatterFields), ...Object.keys(resolved.fields)]),
+    oldListsName: options.lists !== undefined,
     ...resolved,
   };
 }

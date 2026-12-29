@@ -38,8 +38,8 @@ export function watchCarousels(root: ParentNode): void {
     const move = (button: HTMLButtonElement, way: 1 | -1): void => {
       button.addEventListener('click', () => {
         if (button.getAttribute('aria-disabled') === 'true') return;
-        // One item and the gap after it: the distance between the first two items, or the row's width when it holds one.
-        const [first, second] = row.querySelectorAll<HTMLElement>(':scope > :not(p), :scope > p > *');
+        // A paragraph holds the items inside it, but a stat is a paragraph and one item. One item and the gap after it: the distance between the first two items, or the row's width when it holds one.
+        const [first, second] = row.querySelectorAll<HTMLElement>(':scope > :not(p), :scope > p.stat, :scope > p:not(.stat) > *');
         const step = first && second ? Math.abs(second.getBoundingClientRect().left - first.getBoundingClientRect().left) : row.clientWidth;
         // The glide, and its absence for a visitor who asked for less motion, are the stylesheet's.
         row.scrollBy({ left: way * turned() * step });

@@ -27,7 +27,7 @@ import {
   type Settings,
 } from './settings.js';
 
-export { blockGroups, grouped, registry } from './registry/index.js';
+export { blockGroups, currentBlocks, grouped, registry } from './registry/index.js';
 export type {
   AttributeType,
   BlockGroup,
@@ -149,7 +149,7 @@ export default function carapace(options: CarapaceOptions = {}): AstroIntegratio
             // The forms as the component draws them, and never the settings as written.
             `export const forms = ${JSON.stringify(drawnForms(settings.forms, site, config.base))};`,
             `export const embeds = ${JSON.stringify(settings.embeds)};`,
-            // The site's lists of things, for the page route and for the block that shows one.
+            // The site's collections, for the page route and for the block that shows one.
             `export const lists = ${JSON.stringify(settings.lists)};`,
             // Drafts render in dev and never in build.
             `export const showDrafts = ${JSON.stringify(command === 'dev')};`,
@@ -183,7 +183,7 @@ export default function carapace(options: CarapaceOptions = {}): AstroIntegratio
           // The page that shows every block. Its Markdoc is a file, so Astro renders it the way it renders a page.
           const file = path.join(root, blockPageFile);
           mkdirSync(path.dirname(file), { recursive: true });
-          writeFileSync(file, blockPageSource(settings.registry, Object.keys(settings.forms), Object.keys(settings.lists)));
+          writeFileSync(file, blockPageSource(settings.registry, Object.keys(settings.forms), Object.keys(settings.lists), settings.embeds));
           modules[blocksModule] = `export { Content, getHeadings } from ${JSON.stringify(file)};\nexport const file = ${JSON.stringify(file)};`;
           // The page, and the same page in each shape a page can pick: /_carapace/blocks/article/.
           injectRoute({ pattern: `${blockPageAddress}/[...shape]`, entrypoint: '@carapace-cms/astro/routes/Blocks.astro', prerender: true });

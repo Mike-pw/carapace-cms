@@ -82,7 +82,7 @@ export function siteLangAt(root: string): string {
 }
 
 /**
- * The site's lists as the `entries` block draws them, read from disk for the
+ * The site's collections as the `collection` block draws them, read from disk for the
  * Markdown copies. An entry with a page of its own has its address. One with
  * none has its own words, as Markdown, since they are drawn where the list is.
  */

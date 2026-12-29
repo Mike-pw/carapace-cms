@@ -16,12 +16,12 @@ import { hasCodeBlock, hasSectionLinks, siteDetails } from '../dist/site.js';
 import { siteWords } from '../dist/words.js';
 
 export async function getStaticPaths() {
-  // An entry of a list whose entries have no page of their own is drawn where a block shows the list, and nowhere else.
+  // An entry of a collection whose entries have no page of their own is drawn where a block shows the collection, and nowhere else.
   const pages = await getCollection('pages', ({ id, data }) => (showDrafts || !data.draft) && !isShownOnly(id, lists));
   const all = await getCollection('pages', ({ data }) => showDrafts || !data.draft);
   return pages.flatMap((page) => {
     const slug = page.id === 'index' ? undefined : page.id.replace(/\/index$/, '');
-    // A page that splits a list over pages is built once for each: /drinks/, /drinks/2/, /drinks/3/.
+    // A page that splits a collection over pages is built once for each: /drinks/, /drinks/2/, /drinks/3/.
     const paged = typeof page.body === 'string' ? pagedBlock(page.body) : undefined;
     const count = paged ? partsOf(all.filter(({ id }) => listOf(id, lists) === paged.from).length, paged.perPage) : 1;
     return Array.from({ length: count }, (_, index) => ({
@@ -38,7 +38,7 @@ const first = `${base}/${page.id === 'index' ? '' : `${page.id.replace(/\/index$
 Astro.locals.carapacePart = part ? { ...part, first } : undefined;
 const { Content, headings } = await render(page);
 
-// Blocks that load a file next to the page (media) need to know where the page is.
+// Blocks that load a file next to the page (embed) need to know where the page is.
 Astro.locals.carapacePage = page.filePath;
 // The page's headings, for a layout that lists them. A site's own layout wraps Carapace's and needn't pass them on.
 Astro.locals.carapaceHeadings = headings;

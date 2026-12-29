@@ -1,6 +1,6 @@
 # aside
 
-Related content that is not part of the main text. Background or a side story the page still makes sense without. For a warning or tip, use callout.
+A quiet side remark, set apart from the main text with no colour. Background or a side story the page still makes sense without. For a point the reader must not miss, use callout, a coloured box.
 
 No attributes.
 

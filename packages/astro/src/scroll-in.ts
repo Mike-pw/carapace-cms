@@ -1,6 +1,6 @@
 /**
  * Two things that happen when a part of the page scrolls into view: a block with `reveal` fades in,
- * and the figures of a `stats` block with `count` count up. Both are decoration. The page is whole
+ * and the figure of a `stat` with `count` counts up. Both are decoration. The page is whole
  * without them: with no script, with a browser that can't watch for it, or for a visitor who asks
  * their device for less motion, every block is simply there and every figure is its real value.
  * It runs in the browser, imports nothing and holds no word.
@@ -89,7 +89,7 @@ export function watchCounts(root: Document): void {
   const view = root.defaultView;
   if (!view) return;
   const figures = new Map<Element, Figure>();
-  for (const element of root.querySelectorAll<HTMLElement>('.stats-count li > strong:first-child')) {
+  for (const element of root.querySelectorAll<HTMLElement>('.stat-count > strong, .stats-count li > strong:first-child')) {
     const figure = figureOf(element.textContent ?? '');
     // A figure with markup inside it, and one that reads as nothing to count, stay as written.
     if (figure && element.children.length === 0 && figure.value > 0) figures.set(element, figure);

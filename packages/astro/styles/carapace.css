@@ -1384,7 +1384,7 @@ a.card-accent h3::after {
   color: var(--on-ink);
 }
 
-/* media */
+/* embed, and a Markdown image: a video, an audio clip, an embedded page or a picture */
 .media {
   display: block;
   border-radius: var(--radius-sm);
@@ -1563,7 +1563,7 @@ a.card-accent h3::after {
   white-space: nowrap;
 }
 
-/* The search box over a grid, a stack or a list of entries. The build draws it hidden, and a script shows it. */
+/* The search box over a grid, a stack or a collection. The build draws it hidden, and a script shows it. */
 .filter {
   display: flex;
   flex-wrap: wrap;
@@ -1904,7 +1904,13 @@ aside {
   color: var(--ink);
 }
 
-/* stats: a few figures in a row, each a large number over its label */
+/* stat: one figure, a large number over its label. The old stats block draws a list of them in a row. */
+.stat {
+  margin: 0 0 1.5rem;
+  color: var(--muted);
+  line-height: 1.4;
+}
+
 .stats ul {
   list-style-type: '';
   padding: 0;
@@ -1920,6 +1926,7 @@ aside {
   line-height: 1.4;
 }
 
+.stat > strong,
 .stats li > strong:first-child {
   display: block;
   margin-bottom: 0.2rem;
@@ -1928,6 +1935,23 @@ aside {
   line-height: 1.1;
   color: var(--ink);
   font-variant-numeric: tabular-nums;
+}
+
+/* A stat, a plan or a person inside another block takes that block's gaps, and none of its own. */
+:is(.grid, .stack, .card, .plans, .people) > :is(.stat, .plan, .person) {
+  margin: 0;
+}
+
+/* Figures and people have no box around them, so their rows need more room between them than cards do. */
+.grid:has(> :is(.stat, .person)) {
+  row-gap: var(--gap-lg);
+}
+
+/* A figure is narrow, so on a small screen two sit side by side. */
+@media (max-width: 59.99rem) {
+  .grid:has(> .stat) {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+  }
 }
 
 /* business: where it is, how to reach it and when it is open */
@@ -2110,7 +2134,7 @@ aside {
   }
 }
 
-/* entries: the entries of a list, each a card in a grid. */
+/* collection: its entries, each a card in a grid. */
 .entry .entry-picture {
   display: block;
   width: 100%;
@@ -2150,7 +2174,7 @@ aside {
   padding-left: 1.1rem;
 }
 
-/* A list split over pages: a row of links under it, to the page before, each page by number, and the page after. */
+/* A collection split over pages: a row of links under it, to the page before, each page by number, and the page after. */
 .pages {
   display: flex;
   flex-wrap: wrap;
@@ -2372,12 +2396,14 @@ aside {
   scroll-padding-inline: 2px;
 }
 
-.carousel > p {
+/* A stat is a paragraph too, and is one item. */
+.carousel > p:not(.stat) {
   display: contents;
 }
 
 .carousel > :not(p),
-.carousel > p > * {
+.carousel > .stat,
+.carousel > p:not(.stat) > * {
   flex: 0 0 min(85%, 22rem);
   margin: 0;
   scroll-snap-align: start;
@@ -2439,10 +2465,8 @@ aside {
   cursor: default;
 }
 
-/* people: a picture, a name and a line, in a grid */
+/* person: a picture, a name and a line. The old people block is a grid of them. */
 .people {
-  list-style-type: '';
-  padding: 0;
   margin: 0 0 1.5rem;
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 12rem), 1fr));
@@ -2450,7 +2474,7 @@ aside {
 }
 
 .person {
-  margin: 0;
+  margin: 0 0 1.5rem;
 }
 
 .person picture {
@@ -2520,10 +2544,8 @@ aside {
   font-family: var(--font-heading);
 }
 
-/* plans: prices side by side */
+/* plan: a price in a box. In a grid the boxes of a row are one height. The old plans block is a grid of them. */
 .plans {
-  list-style-type: '';
-  padding: 0;
   margin: 0 0 1.5rem;
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
@@ -2534,7 +2556,7 @@ aside {
 .plan {
   display: flex;
   flex-direction: column;
-  margin: 0;
+  margin: 0 0 1.5rem;
   padding: 1.5rem;
   border: 1px solid var(--line);
   border-radius: var(--radius);

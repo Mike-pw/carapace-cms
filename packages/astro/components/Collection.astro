@@ -1,5 +1,5 @@
 ---
-// The entries of one of the site's lists (SPEC.md, "Lists of things"), each as a card. With pages, a card is a
+// The entries of one of the site's collections (SPEC.md, "Collections"), each as a card. With pages, a card is a
 // link to the entry's page. With none, the entry's own words are drawn in its card.
 import { getCollection, render } from 'astro:content';
 import { lists, showDrafts } from 'virtual:carapace/settings';
@@ -13,8 +13,8 @@ import Pic from './Pic.astro';
 // Props come from the block registry, through the Markdoc schema, with defaults filled in.
 const { from, show, sort, limit, perPage, columns, heading, filter } = Astro.props;
 const list = lists[from];
-// The check stops a page that names a list the site doesn't have. This is for a page the check never read.
-if (!list) throw new Error(`The site has no list named '${from}'. Add it under "lists" in carapace.settings.json.`);
+// The check stops a page that names a collection the site doesn't have. This is for a page the check never read.
+if (!list) throw new Error(`The site has no collection named '${from}'. Add it under "collections" in carapace.settings.json.`);
 
 const found = await getCollection('pages', ({ id, data }) => (showDrafts || !data.draft) && listOf(id, lists) === from);
 const every = inOrder(
@@ -22,7 +22,7 @@ const every = inOrder(
   sort,
   limit,
 );
-// A list split over pages shows this page's share. The route says which page this is.
+// A collection split over pages shows this page's share. The route says which page this is.
 const part = perPage ? Astro.locals.carapacePart : undefined;
 const entries = part ? every.slice((part.number - 1) * perPage, part.number * perPage) : every;
 const words = siteWords(site).words;
@@ -31,7 +31,7 @@ const names = showNames(show).filter((name) => list.fields[name]);
 const day = new Intl.DateTimeFormat(siteWords(site).lang, { dateStyle: 'long', timeZone: 'UTC' });
 const Heading = `h${heading}`;
 const base = import.meta.env.BASE_URL.replace(/\/$/, '');
-// A list with a search box sits in one box with it, so the two stay together wherever the list is put.
+// A collection with a search box sits in one box with it, so the two stay together wherever it is put.
 const searched = typeof filter === 'string' && filter.trim() !== '' ? filter.trim() : undefined;
 const Box = searched ? 'div' : Fragment;
 const boxed = searched ? { class: 'filtered' } : {};

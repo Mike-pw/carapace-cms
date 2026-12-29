@@ -1,6 +1,6 @@
 # callout
 
-A note, warning or tip. The reader must not miss one short point. Use sparingly, or none of them stand out.
+A note, tip, warning or error in a coloured box. The reader must not miss one short point. Use sparingly, or none of them stand out. For a quiet side remark with no colour, use aside.
 
 - `type` (string, optional). What kind of point it is. `error` is for what is wrong or must not be done. One of `"note"`, `"tip"`, `"warning"`, `"error"`. Default `"note"`.
 

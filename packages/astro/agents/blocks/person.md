@@ -1,6 +1,6 @@
 # person
 
-One person, inside `people`. Only inside `people`: one for each person. Use only what the person gave you, and never invent someone.
+One person: a picture, a name, what they do and a line about them. A page introduces a team or a few named people. One for each person, in a grid. Use only what the person gave you, and never invent someone.
 
 - `name` (string, required). The person’s name.
 - `role` (string, optional). What they do.
@@ -9,9 +9,13 @@ One person, inside `people`. Only inside `people`: one for each person. Use only
 Holds Markdown and other blocks.
 
 ```markdoc
-{% people %}
+{% grid columns=2 %}
 {% person name="Ana Ruiz" role="Head mechanic" %}
 Twenty years of building wheels.
 {% /person %}
-{% /people %}
+
+{% person name="Tom Becker" role="Front of shop" %}
+Knows every part number by heart.
+{% /person %}
+{% /grid %}
 ```

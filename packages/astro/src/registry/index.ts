@@ -1,4 +1,4 @@
-import type { BlockGroup, Registry } from './types.js';
+import type { BlockGroup, Registry, RegistryEntry } from './types.js';
 
 export type {
   AttributeType,
@@ -35,17 +35,26 @@ export const blockGroups: readonly { id: BlockGroup; title: string; blocks: read
   { id: 'layout', title: 'Layout', blocks: ['hero', 'section', 'grid', 'stack', 'aside'] },
   { id: 'input', title: 'Input', blocks: ['button', 'form'] },
   { id: 'text', title: 'Text', blocks: ['card', 'callout', 'details', 'tabs', 'tab', 'steps', 'badge', 'icon'] },
-  { id: 'media', title: 'Media', blocks: ['figure', 'gallery', 'carousel', 'media', 'logos'] },
-  { id: 'data', title: 'Data', blocks: ['table', 'stats', 'plans', 'plan', 'timeline', 'entries', 'business'] },
-  { id: 'social', title: 'Social', blocks: ['people', 'person', 'quote'] },
+  { id: 'media', title: 'Media', blocks: ['figure', 'gallery', 'carousel', 'embed', 'logos'] },
+  { id: 'data', title: 'Data', blocks: ['table', 'stat', 'plan', 'timeline', 'collection', 'business'] },
+  { id: 'social', title: 'Social', blocks: ['person', 'quote'] },
 ];
 
 /** What a block with no group is listed under: a site's own block, or a plugin's, that names none. */
 export const ownGroup = 'This site’s own';
 
-/** The blocks of a registry under their groups, in the groups' order. Inside a group, Carapace's blocks come in the group's own order, then any other in the registry's. A group with no block is left out. */
+/**
+ * The blocks a page is written with today: every one but the old names (`replacedBy`). It is what a person
+ * or an agent is shown. The whole registry is what a page may still hold.
+ */
+export const currentBlocks = (blocks: Registry): Registry => Object.fromEntries(Object.entries(blocks).filter(([, entry]) => entry.replacedBy === undefined));
+
+/** An old name that is the same block under a new one, so both are drawn by one component. */
+export const renamedTags: Readonly<Record<string, string>> = { entries: 'collection' };
+
+/** The blocks of a registry under their groups, in the groups' order, without the old names. Inside a group, Carapace's blocks come in the group's own order, then any other in the registry's. A group with no block is left out. */
 export function grouped(blocks: Registry): { title: string; names: string[] }[] {
-  const names = Object.keys(blocks);
+  const names = Object.keys(currentBlocks(blocks));
   const place = (order: readonly string[], name: string): number => (order.includes(name) ? order.indexOf(name) : order.length);
   return [
     ...blockGroups.map(({ id, title, blocks: order }) => ({
@@ -57,8 +66,8 @@ export function grouped(blocks: Registry): { title: string; names: string[] }[] 
   ].filter((group) => group.names.length > 0);
 }
 
-/** The core set. It is the whole grammar: a tag that isn't here fails. Everything else is a site's own block or an add-on. */
-export const registry: Registry = {
+/** The core set, as a page is written today. */
+const core: Registry = {
   section: {
     description: 'A full-width band of the page.',
     useWhen: 'A page has distinct parts and one needs its own background or breathing room.',
@@ -91,7 +100,7 @@ We are open Monday to Friday, 9 to 5.
 
   grid: {
     description: 'Columns of equal or spanned items.',
-    useWhen: 'Several items of the same kind sit side by side, such as plans, features or people.',
+    useWhen: 'Several items of the same kind sit side by side, such as cards, plans, people or stats.',
     attributes: {
       columns: {
         type: 'number',
@@ -201,32 +210,19 @@ Simple plans for small sites.
     group: 'text',
   },
 
-  media: {
-    description: 'An image, video, audio clip or embed, by reference.',
-    useWhen: 'The page shows a picture, plays something or embeds a page. Wrap it in figure for a caption.',
+  embed: {
+    description: 'A video, an audio clip, or a page of another site such as a map.',
+    useWhen: 'The page plays something, or shows a map or a video from a video host. A picture is plain Markdown, `![alt](./file.jpg)`, and a picture with a caption is figure.',
     attributes: {
       src: {
         type: 'url',
-        description: 'The file next to the page, or the address on the video, audio or embed host.',
+        description: 'What to show. A file next to the page or an address that ends in mp4 or webm is a video. One that ends in mp3, m4a, ogg or wav is audio. Anything else is an embedded page, at an https address on the site’s `embeds` list.',
         required: true,
-      },
-      type: {
-        type: 'string',
-        description: 'What the source is.',
-        required: false,
-        values: ['image', 'video', 'audio', 'embed'],
-        default: 'image',
       },
       alt: {
         type: 'string',
-        description: 'What it shows, for people who cannot see it. Needed unless decorative is true.',
-        required: false,
-      },
-      decorative: {
-        type: 'boolean',
-        description: 'True for an image that adds nothing to the meaning. Then leave alt out.',
-        required: false,
-        default: false,
+        description: 'What it is, for people who cannot see it. A screen reader reads it as the name of the player or the frame.',
+        required: true,
       },
       poster: {
         type: 'url',
@@ -240,19 +236,18 @@ Simple plans for small sites.
       },
     },
     children: 'none',
-    example: `{% media src="./workshop.jpg" alt="Two people repairing a bicycle" /%}
+    example: `{% embed
+   src="https://www.youtube-nocookie.com/embed/M7lc1UVf-VE"
+   alt="A tour of the workshop" /%}
 `,
-    markdown: ({ src, type, alt, decorative }) => {
-      if (decorative === true) return '';
-      return type === 'image' ? `!${link(alt, src)}` : link(alt ?? src, src);
-    },
+    markdown: ({ src, alt }) => link(alt ?? src, src),
     behaviour: null,
     group: 'media',
   },
 
   callout: {
-    description: 'A note, warning or tip.',
-    useWhen: 'The reader must not miss one short point. Use sparingly, or none of them stand out.',
+    description: 'A note, tip, warning or error in a coloured box.',
+    useWhen: 'The reader must not miss one short point. Use sparingly, or none of them stand out. For a quiet side remark with no colour, use aside.',
     attributes: {
       type: {
         type: 'string',
@@ -362,7 +357,7 @@ We reply within two working days.
 
   figure: {
     description: 'A picture, quote or table with a caption.',
-    useWhen: 'Something needs a caption or credit that stays attached to it.',
+    useWhen: 'Something needs a caption or credit that stays attached to it. A picture with no caption is plain Markdown, `![alt](./file.jpg)`.',
     attributes: {
       caption: {
         type: 'string',
@@ -378,7 +373,7 @@ We reply within two working days.
     },
     children: 'flow',
     example: `{% figure caption="Our workshop in 2026." %}
-{% media src="./workshop.jpg" alt="Two people repairing a bicycle" /%}
+![Two people repairing a bicycle](./workshop.jpg)
 {% /figure %}
 `,
     markdown: ({ caption }, children) => blocks([...children, `*${text(caption)}*`]),
@@ -459,8 +454,8 @@ Pick a day on the booking page.
   },
 
   aside: {
-    description: 'Related content that is not part of the main text.',
-    useWhen: 'Background or a side story the page still makes sense without. For a warning or tip, use callout.',
+    description: 'A quiet side remark, set apart from the main text with no colour.',
+    useWhen: 'Background or a side story the page still makes sense without. For a point the reader must not miss, use callout, a coloured box.',
     attributes: {},
     children: 'flow',
     example: `{% aside %}
@@ -538,41 +533,53 @@ Repairs, parts and honest advice since 1987.
     group: 'text',
   },
 
-  stats: {
-    description: 'A few figures in a row, each a large number over a short label.',
-    useWhen: 'Two to four numbers make the case: years open, jobs done, a rating. Holds one list, each item a figure in bold and then its label.',
+  stat: {
+    description: 'One figure: a large number over a short label.',
+    useWhen: 'A number makes the case: years open, jobs done, a rating. Put two to four in a grid. Use only numbers the person gave you.',
     attributes: {
+      value: {
+        type: 'string',
+        description: 'The figure as it should read, such as "1,200", "4.9" or "38%".',
+        required: true,
+      },
+      label: {
+        type: 'string',
+        description: 'What the figure counts, in a few words.',
+        required: true,
+      },
       count: {
         type: 'boolean',
-        description: 'Counts each figure up from 0 when a visitor scrolls to it. Decoration: leave it out unless the person asks for motion.',
+        description: 'Counts the figure up from 0 when a visitor scrolls to it. Decoration: leave it out unless the person asks for motion.',
         required: false,
         default: false,
       },
     },
-    children: 'flow',
-    example: `{% stats %}
-- **1,200** bikes repaired a year
-- **38** years on Mill Lane
-- **4.9** out of 5 from our customers
-{% /stats %}
+    children: 'none',
+    example: `{% grid columns=3 %}
+{% stat value="1,200" label="bikes repaired a year" /%}
+
+{% stat value="38" label="years on Mill Lane" /%}
+
+{% stat value="4.9" label="out of 5 from our customers" /%}
+{% /grid %}
 `,
-    markdown: (_, children) => blocks(children),
+    markdown: ({ value, label }) => `**${text(value)}** ${text(label)}`,
     behaviour: null,
     group: 'data',
   },
 
-  entries: {
-    description: 'The entries of one of the site’s lists, each as a card: recipes, events, people, posts.',
-    useWhen: 'A page shows every entry of a list, or the newest few. Read the `lists.md` guide first.',
+  collection: {
+    description: 'The entries of one of the site’s collections, each as a card: recipes, events, people, posts.',
+    useWhen: 'A page shows every entry of a collection, or the newest few. Read the `collections.md` guide first.',
     attributes: {
       from: {
         type: 'string',
-        description: 'The list’s folder in `content/`.',
+        description: 'The collection’s folder in `content/`.',
         required: true,
       },
       show: {
         type: 'string',
-        description: 'The list’s fields to show on each card: `show="serves, minutes"`. The title, description, picture and date are always shown.',
+        description: 'The collection’s fields to show on each card: `show="serves, minutes"`. The title, description, picture and date are always shown.',
         required: false,
       },
       sort: {
@@ -589,7 +596,7 @@ Repairs, parts and honest advice since 1987.
       },
       perPage: {
         type: 'number',
-        description: 'Split the list over pages, this many to each: `/drinks/`, then `/drinks/2/`, with links under the list. One such list to a page, and not with `limit`.',
+        description: 'Split the collection over pages, this many to each: `/drinks/`, then `/drinks/2/`, with links under it. One such collection to a page, and not with `limit`.',
         required: false,
       },
       columns: {
@@ -613,9 +620,9 @@ Repairs, parts and honest advice since 1987.
       },
     },
     children: 'none',
-    example: `{% entries from="drinks" show="serves, minutes" /%}
+    example: `{% collection from="drinks" show="serves, minutes" /%}
 `,
-    // What a list holds is the site's, so the site's data writes it. This file imports nothing, since the guides are written from it as it stands.
+    // What a collection holds is the site's, so the site's data writes it. This file imports nothing, since the guides are written from it as it stands.
     markdown: (attributes, _children, site) => site?.entries?.(attributes) ?? '',
     behaviour: null,
     group: 'data',
@@ -765,29 +772,9 @@ Honest advice, and a fair price.
     group: 'media',
   },
 
-  people: {
-    description: 'The people behind the business, in a grid: a picture, a name, what they do and a line about them.',
-    useWhen: 'A page introduces a team or a few named people. Holds `person` blocks and nothing else. May change before 1.0.',
-    attributes: {},
-    children: 'flow',
-    example: `{% people %}
-{% person name="Ana Ruiz" role="Head mechanic" %}
-Twenty years of building wheels.
-{% /person %}
-
-{% person name="Tom Becker" role="Front of shop" %}
-Knows every part number by heart.
-{% /person %}
-{% /people %}
-`,
-    markdown: (_, children) => children.filter(Boolean).map(listItem).join('\n'),
-    behaviour: null,
-    group: 'social',
-  },
-
   person: {
-    description: 'One person, inside `people`.',
-    useWhen: 'Only inside `people`: one for each person. Use only what the person gave you, and never invent someone.',
+    description: 'One person: a picture, a name, what they do and a line about them.',
+    useWhen: 'A page introduces a team or a few named people. One for each person, in a grid. Use only what the person gave you, and never invent someone.',
     attributes: {
       name: {
         type: 'string',
@@ -806,11 +793,15 @@ Knows every part number by heart.
       },
     },
     children: 'flow',
-    example: `{% people %}
+    example: `{% grid columns=2 %}
 {% person name="Ana Ruiz" role="Head mechanic" %}
 Twenty years of building wheels.
 {% /person %}
-{% /people %}
+
+{% person name="Tom Becker" role="Front of shop" %}
+Knows every part number by heart.
+{% /person %}
+{% /grid %}
 `,
     markdown: ({ name, role }, children) => blocks([`**${text(name)}**${role ? `, ${text(role)}` : ''}`, ...children]),
     behaviour: null,
@@ -833,42 +824,9 @@ Twenty years of building wheels.
     group: 'data',
   },
 
-  plans: {
-    description: 'Prices side by side: each plan’s name, its price, what it includes and a button.',
-    useWhen: 'A page compares two to four things a visitor can buy or book. Holds `plan` blocks and nothing else. May change before 1.0.',
-    attributes: {},
-    children: 'flow',
-    example: `{% plans %}
-{% plan
-   name="Tune-up"
-   price="$60"
-   per="per bike"
-   href="/contact/"
-   action="Book a tune-up" %}
-- Gears and brakes adjusted
-- Chain cleaned and oiled
-{% /plan %}
-
-{% plan
-   name="Full service"
-   price="$140"
-   per="per bike"
-   href="/contact/"
-   action="Book a service"
-   featured=true %}
-- Everything in a tune-up
-- Bearings stripped and regreased
-{% /plan %}
-{% /plans %}
-`,
-    markdown: (_, children) => children.filter(Boolean).map(listItem).join('\n'),
-    behaviour: null,
-    group: 'data',
-  },
-
   plan: {
-    description: 'One plan, inside `plans`.',
-    useWhen: 'Only inside `plans`: one for each price. What it includes goes between the tags, as a list. Use the prices the person gave you, and never invent one.',
+    description: 'One thing to buy or book: its name, its price, what it includes and a button.',
+    useWhen: 'A page shows a price, or compares two to four side by side in a grid. What it includes goes between the tags, as a list. Use the prices the person gave you, and never invent one.',
     attributes: {
       name: {
         type: 'string',
@@ -903,17 +861,21 @@ Twenty years of building wheels.
       },
     },
     children: 'flow',
-    example: `{% plans %}
+    example: `{% grid columns=2 %}
+{% plan name="Tune-up" price="$60" per="per bike" %}
+- Gears and brakes adjusted
+{% /plan %}
+
 {% plan
-   name="Tune-up"
-   price="$60"
+   name="Full service"
+   price="$140"
    per="per bike"
    href="/contact/"
-   action="Book a tune-up" %}
-- Gears and brakes adjusted
-- Chain cleaned and oiled
+   action="Book a service"
+   featured=true %}
+- Everything in a tune-up
 {% /plan %}
-{% /plans %}
+{% /grid %}
 `,
     markdown: ({ name, price, per, href, action }, children) =>
       blocks([`**${text(name)}**: ${text(price)}${per ? ` ${text(per)}` : ''}`, ...children, href !== undefined && action ? link(action, href) : '']),
@@ -965,3 +927,148 @@ Twenty years of building wheels.
     group: 'data',
   },
 };
+
+/**
+ * The names a block had before 2026-12-29. A page that uses one is still drawn as it was, and the check warns
+ * with what to write. None is in the guides. They stop working in 1.0.
+ */
+const replaced: Registry = {
+  media: {
+    description: 'An image, video, audio clip or embed, by reference.',
+    useWhen: 'Never on a new page.',
+    attributes: {
+      src: {
+        type: 'url',
+        description: 'The file next to the page, or the address on the video, audio or embed host.',
+        required: true,
+      },
+      type: {
+        type: 'string',
+        description: 'What the source is.',
+        required: false,
+        values: ['image', 'video', 'audio', 'embed'],
+        default: 'image',
+      },
+      alt: {
+        type: 'string',
+        description: 'What it shows, for people who cannot see it. Needed unless decorative is true.',
+        required: false,
+      },
+      decorative: {
+        type: 'boolean',
+        description: 'True for an image that adds nothing to the meaning. Then leave alt out.',
+        required: false,
+        default: false,
+      },
+      poster: {
+        type: 'url',
+        description: 'For a video: the picture shown before it plays, a file next to the page. With one, nothing of the video is downloaded until a visitor presses play.',
+        required: false,
+      },
+      captions: {
+        type: 'url',
+        description: 'For a video: its captions, a .vtt file next to the page.',
+        required: false,
+      },
+    },
+    children: 'none',
+    example: `{% media src="./workshop.jpg" alt="Two people repairing a bicycle" /%}
+`,
+    markdown: ({ src, type, alt, decorative }) => {
+      if (decorative === true) return '';
+      return type === 'image' ? `!${link(alt, src)}` : link(alt ?? src, src);
+    },
+    behaviour: null,
+    group: 'media',
+    replacedBy: 'For a picture write ![alt](./file.jpg). For a video, audio or an embedded page use embed, such as {% embed src="./tour.mp4" alt="A tour of the workshop" /%}. It takes no type.',
+  },
+
+  stats: {
+    description: 'A few figures in a row, each a large number over a short label.',
+    useWhen: 'Never on a new page.',
+    attributes: {
+      count: {
+        type: 'boolean',
+        description: 'Counts each figure up from 0 when a visitor scrolls to it. Decoration: leave it out unless the person asks for motion.',
+        required: false,
+        default: false,
+      },
+    },
+    children: 'flow',
+    example: `{% stats %}
+- **1,200** bikes repaired a year
+- **38** years on Mill Lane
+- **4.9** out of 5 from our customers
+{% /stats %}
+`,
+    markdown: (_, children) => blocks(children),
+    behaviour: null,
+    group: 'data',
+    replacedBy: 'Write one {% stat value="38" label="years on Mill Lane" /%} for each figure, between {% grid columns=3 %} and {% /grid %}. To count up, set count=true on each stat.',
+  },
+
+  people: {
+    description: 'The people behind the business, in a grid: a picture, a name, what they do and a line about them.',
+    useWhen: 'Never on a new page.',
+    attributes: {},
+    children: 'flow',
+    example: `{% people %}
+{% person name="Ana Ruiz" role="Head mechanic" %}
+Twenty years of building wheels.
+{% /person %}
+
+{% person name="Tom Becker" role="Front of shop" %}
+Knows every part number by heart.
+{% /person %}
+{% /people %}
+`,
+    markdown: (_, children) => children.filter(Boolean).map(listItem).join('\n'),
+    behaviour: null,
+    group: 'social',
+    replacedBy: 'Write {% grid columns=3 %} in place of {% people %}, and {% /grid %} in place of {% /people %}. The person blocks inside stay as they are.',
+  },
+
+  plans: {
+    description: 'Prices side by side: each plan’s name, its price, what it includes and a button.',
+    useWhen: 'Never on a new page.',
+    attributes: {},
+    children: 'flow',
+    example: `{% plans %}
+{% plan
+   name="Tune-up"
+   price="$60"
+   per="per bike"
+   href="/contact/"
+   action="Book a tune-up" %}
+- Gears and brakes adjusted
+- Chain cleaned and oiled
+{% /plan %}
+
+{% plan
+   name="Full service"
+   price="$140"
+   per="per bike"
+   href="/contact/"
+   action="Book a service"
+   featured=true %}
+- Everything in a tune-up
+- Bearings stripped and regreased
+{% /plan %}
+{% /plans %}
+`,
+    markdown: (_, children) => children.filter(Boolean).map(listItem).join('\n'),
+    behaviour: null,
+    group: 'data',
+    replacedBy: 'Write {% grid columns=3 %} in place of {% plans %}, and {% /grid %} in place of {% /plans %}. The plan blocks inside stay as they are.',
+  },
+
+  entries: {
+    ...(core.collection as RegistryEntry),
+    example: `{% entries from="drinks" show="serves, minutes" /%}
+`,
+    replacedBy: 'Write {% collection from="..." /%} in its place. It takes the same attributes.',
+  },
+};
+
+/** Every block a page may hold. It is the whole grammar: a tag that isn't here fails. Everything else is a site's own block or an add-on. */
+export const registry: Registry = { ...core, ...replaced };

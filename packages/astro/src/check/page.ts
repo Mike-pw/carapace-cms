@@ -5,13 +5,13 @@ import { ownFolder } from '../block-page.js';
 import { columnWidth, wideWidths } from '../pictures.js';
 import { pictureFile } from './picture-file.js';
 import { closest, isNear } from '../closest.js';
-import { isEmbed, listed } from '../embeds.js';
+import { isEmbed, listed, mediaFiles, sourceKind } from '../embeds.js';
 import { contentFolder } from '../folders.js';
 import { allFields, frontmatterFields, frontmatterShape } from '../frontmatter.js';
 import { iconSetName } from '../icons.js';
 import { exampleOf, isShownOnly, kindOf, listFields, listOf, listShape, showNames } from '../lists.js';
 import { tagSchemas } from '../markdoc/schema.js';
-import type { Registry } from '../registry/index.js';
+import { currentBlocks, renamedTags, type Registry } from '../registry/index.js';
 import { settingsFrom, type Settings } from '../settings.js';
 import { isSafeUrl, linkRule, urlRule } from '../url.js';
 
@@ -40,17 +40,6 @@ const tooWide = 5120;
 const tooHeavy = 4_000_000;
 /** A PNG with no see-through part, past this size, is most likely a photo. */
 const heavyPng = 500_000;
-
-/** The files each type of media loads, as Astro's pipeline takes them. */
-const mediaFiles: Record<string, readonly string[]> = {
-  image: ['png', 'jpg', 'jpeg', 'webp', 'avif', 'gif', 'svg'],
-  video: ['mp4', 'webm'],
-  audio: ['mp3', 'm4a', 'ogg', 'wav'],
-};
-const typeOfFile = (src: string): string | undefined => {
-  const extension = /\.([a-z0-9]+)$/i.exec(src)?.[1]?.toLowerCase() ?? '';
-  return Object.keys(mediaFiles).find((type) => mediaFiles[type]?.includes(extension));
-};
 
 /** An HTML tag written into prose, such as `<div class="box">` or `</script>`. Not `1 < 2`, and not an address in angle brackets. */
 const htmlTag = /<\/?[a-z][a-z0-9-]*(?:\s[^<>]*)?\/?>/i;
@@ -107,7 +96,8 @@ const didYouMean = (name: string, candidates: readonly string[]): string => {
 
 /** Markdoc's finding, as a message and a fix. Markdoc says what is wrong; this adds what to do. */
 function explain(registry: Registry, error: ValidationError, node: Node): Pick<Found, 'message' | 'fix'> {
-  const tagNames = Object.keys(registry);
+  // An old name still works, and is never offered.
+  const tagNames = Object.keys(currentBlocks(registry));
   const tag = node.tag ?? '';
   const entry = registry[tag];
   const name = /'([^']+)'/.exec(error.message)?.[1] ?? '';
@@ -384,7 +374,7 @@ export function checkPage(
       );
     }
     if (data !== undefined) {
-      // An entry of a list has the page's fields and its list's.
+      // An entry of a collection has the page's fields and its collection's.
       const listName = listOf(file, settings.lists);
       const ofList = listName === undefined ? undefined : settings.lists[listName];
       const all = { ...allFields(settings.fields), ...(ofList ? listFields(ofList) : {}) };
@@ -534,6 +524,13 @@ export function checkPage(
         });
       }
 
+      // An old name is drawn as it always was until 1.0, and each use says what to write.
+      const instead = registry[tag]?.replacedBy;
+      if (instead !== undefined) {
+        const now = renamedTags[tag];
+        warn(lineOf(node), now ? `'${tag}' is now '${now}'. The old name stops working in 1.0.` : `'${tag}' is an old block. It stops working in 1.0.`, instead);
+      }
+
       const { alt, decorative } = node.attributes;
       if (tag === 'media' && !isText(alt) && decorative !== true && !Markdoc.Ast.isAst(alt)) {
         error(
@@ -542,70 +539,87 @@ export function checkPage(
           'Add alt="..." saying what it shows. For a picture that adds nothing to the meaning, add decorative=true.',
         );
       }
-      // An embed from a host that isn't on the list. An address that isn't safe at all is Markdoc's to report.
-      const { src, type } = node.attributes;
-      if (tag === 'media' && type === 'embed' && typeof src === 'string' && isSafeUrl(src) && !isEmbed(src, settings.embeds)) {
-        error(
-          lineOf(node),
-          `An embed comes only from ${listed(settings.embeds)}, over https. Got '${src}'.`,
-          embedHint(src, settings.embeds) ??
-            'Use an address on one of those hosts. To allow another host, the site owner adds it to the embed list ' +
-              `in carapace.settings.json: "embeds": ["..."].`,
-        );
+      if (tag === 'embed' && typeof alt === 'string' && !isText(alt)) {
+        error(lineOf(node), `'embed' needs alt text.`, 'Write alt="..." with what it is, such as alt="A tour of the workshop".');
       }
-      // A media file next to the page: it has to be there, and be a file its type loads.
-      if (tag === 'media' && type !== 'embed' && typeof src === 'string' && isSafeUrl(src) && isLocal(src)) {
-        const kind = typeof type === 'string' && mediaFiles[type] ? type : 'image';
-        const actual = typeOfFile(src);
-        const there = !missing(lineOf(node), `'media'`, src);
-        if (there && kind === 'image' && actual === 'image') picture(lineOf(node), src);
-        if (there && find && actual !== kind) {
+      const { src, type } = node.attributes;
+      // What an embed's address points to. One that isn't safe at all is Markdoc's to report.
+      const kind = tag === 'embed' && typeof src === 'string' && isSafeUrl(src) ? sourceKind(src) : undefined;
+      if (kind === 'image') {
+        error(lineOf(node), `'embed' takes no picture. Got '${src}'.`, `Write it as Markdown, ![${isText(alt) ? alt : 'What it shows'}](${src}). For a caption, put that line inside a figure.`);
+      }
+      // An embedded page from a host that isn't on the list.
+      if (((tag === 'media' && type === 'embed') || kind === 'page') && typeof src === 'string' && isSafeUrl(src) && !isEmbed(src, settings.embeds)) {
+        if (kind === 'page' && !/^https?:/i.test(src)) {
           error(
             lineOf(node),
-            `'media' with type="${kind}" loads a ${list(mediaFiles[kind] ?? []).replace(/, ([^,]+)$/, ' or $1')} file. Got '${src}'.`,
-            actual ? `Set type="${actual}", or name ${kind === 'image' ? 'an image' : `a ${kind}`} file.` : `Name ${kind === 'image' ? 'an image' : `a ${kind}`} file.`,
+            `'embed' takes a video, an audio file or a page of another site. Got '${src}'.`,
+            `Name a ${list([...mediaFiles.video, ...mediaFiles.audio]).replace(/, ([^,]+)$/, ' or $1')} file, or the https address of a page on ${listed(settings.embeds)}.`,
+          );
+        } else {
+          error(
+            lineOf(node),
+            `An embed comes only from ${listed(settings.embeds)}, over https. Got '${src}'.`,
+            embedHint(src, settings.embeds) ??
+              'Use an address on one of those hosts. To allow another host, the site owner adds it to the embed list ' +
+                `in carapace.settings.json: "embeds": ["..."].`,
+          );
+        }
+      }
+      if ((kind === 'video' || kind === 'audio') && isLocal(src as string)) missing(lineOf(node), `'embed'`, src as string);
+      // A media file next to the page: it has to be there, and be a file its type loads.
+      if (tag === 'media' && type !== 'embed' && typeof src === 'string' && isSafeUrl(src) && isLocal(src)) {
+        const wanted = typeof type === 'string' && Object.hasOwn(mediaFiles, type) ? (type as keyof typeof mediaFiles) : 'image';
+        const actual = sourceKind(src);
+        const there = !missing(lineOf(node), `'media'`, src);
+        if (there && wanted === 'image' && actual === 'image') picture(lineOf(node), src);
+        if (there && find && actual !== wanted) {
+          error(
+            lineOf(node),
+            `'media' with type="${wanted}" loads a ${list(mediaFiles[wanted]).replace(/, ([^,]+)$/, ' or $1')} file. Got '${src}'.`,
+            actual === 'page' ? `Name ${wanted === 'image' ? 'an image' : `a ${wanted}`} file.` : `Set type="${actual}", or name ${wanted === 'image' ? 'an image' : `a ${wanted}`} file.`,
           );
         }
       }
       // What a video shows before it plays, and its captions: for a video only, and files that are there.
-      for (const [name, files, what] of [['poster', mediaFiles.image ?? [], 'an image'], ['captions', ['vtt'], 'a .vtt'] ] as const) {
-        const value = tag === 'media' ? node.attributes[name] : undefined;
+      for (const [name, files, what] of [['poster', mediaFiles.image, 'an image'], ['captions', ['vtt'], 'a .vtt']] as const) {
+        const value = tag === 'media' || (kind !== undefined && kind !== 'image') ? node.attributes[name] : undefined;
         if (typeof value !== 'string') continue;
-        if (type !== 'video') {
-          error(lineOf(node), `'media' has ${name}, and only a video takes one.`, `Take ${name} out, or set type="video".`);
-        } else if (isSafeUrl(value) && isLocal(value) && !missing(lineOf(node), `'media'`, value) && find && !(files as readonly string[]).includes(/\.([a-z0-9]+)$/i.exec(value)?.[1]?.toLowerCase() ?? '')) {
-          error(lineOf(node), `'media' takes ${what} file as its ${name}. Got '${value}'.`, `Name ${what} file next to the page.`);
+        if ((kind ?? type) !== 'video') {
+          error(lineOf(node), `'${tag}' has ${name}, and only a video takes one.`, tag === 'media' ? `Take ${name} out, or set type="video".` : `Take ${name} out. A video is a src that ends in ${mediaFiles.video.join(' or ')}.`);
+        } else if (isSafeUrl(value) && isLocal(value) && !missing(lineOf(node), `'${tag}'`, value) && find && !(files as readonly string[]).includes(/\.([a-z0-9]+)$/i.exec(value)?.[1]?.toLowerCase() ?? '')) {
+          error(lineOf(node), `'${tag}' takes ${what} file as its ${name}. Got '${value}'.`, `Name ${what} file next to the page.`);
         } else if (!isLocal(value)) {
-          error(lineOf(node), `'media' takes a file next to the page as its ${name}. Got '${value}'.`, `Put the file next to the page and name it, such as ${name}="./${name === 'poster' ? 'poster.jpg' : 'captions.vtt'}".`);
+          error(lineOf(node), `'${tag}' takes a file next to the page as its ${name}. Got '${value}'.`, `Put the file next to the page and name it, such as ${name}="./${name === 'poster' ? 'poster.jpg' : 'captions.vtt'}".`);
         }
       }
       if (tag === 'media' && (type === undefined || type === 'image') && typeof src === 'string' && src.startsWith('/')) picture(lineOf(node), src);
-      // A list the site's settings don't have, or a field the list doesn't have.
-      if (tag === 'entries' && typeof node.attributes.from === 'string') {
+      // A collection the site's settings don't have, or a field the collection doesn't have.
+      if ((tag === 'collection' || tag === 'entries') && typeof node.attributes.from === 'string') {
         const { from, show, limit, perPage } = node.attributes as { from: string; show?: unknown; limit?: unknown; perPage?: unknown };
-        if (typeof perPage === 'number' && node.attributes.filter !== undefined) error(lineOf(node), `'entries' has both 'filter' and 'perPage'.`, `A search box looks through the entries on the page, so it would miss the ones on the other pages. Take 'perPage' out to show and search them all, or take 'filter' out.`);
+        if (typeof perPage === 'number' && node.attributes.filter !== undefined) error(lineOf(node), `'${tag}' has both 'filter' and 'perPage'.`, `A search box looks through the entries on the page, so it would miss the ones on the other pages. Take 'perPage' out to show and search them all, or take 'filter' out.`);
         if (typeof perPage === 'number') {
           if (!Number.isInteger(perPage) || perPage < 1) error(lineOf(node), `'perPage' must be a whole number, 1 or more.`, 'Write it like perPage=12, or take it out to show every entry on one page.');
-          else if (limit !== undefined) error(lineOf(node), `'entries' has both 'limit' and 'perPage'.`, `Keep 'limit' to show only the top few, or 'perPage' to show them all over several pages.`);
-          else if (++paged > 1) error(lineOf(node), `This page splits two lists over pages, and a page's address can count only one.`, `Take 'perPage' off one of them, or show it on a page of its own.`);
+          else if (limit !== undefined) error(lineOf(node), `'${tag}' has both 'limit' and 'perPage'.`, `Keep 'limit' to show only the top few, or 'perPage' to show them all over several pages.`);
+          else if (++paged > 1) error(lineOf(node), `This page splits two collections over pages, and a page's address can count only one.`, `Take 'perPage' off one of them, or show it on a page of its own.`);
         }
         if (typeof limit === 'number' && (!Number.isInteger(limit) || limit < 1)) {
           error(lineOf(node), `'limit' must be a whole number, 1 or more.`, 'Write it like limit=3, or take it out to show every entry.');
         }
         const names = Object.keys(settings.lists);
-        const add = `add it to carapace.settings.json: "lists": { "${from}": { "pages": true, "fields": { } } }, and put its entries in ${contentFolder}/${from}/. The lists.md guide has the steps.`;
+        const add = `add it to carapace.settings.json: "collections": { "${from}": { "pages": true, "fields": { } } }, and put its entries in ${contentFolder}/${from}/. The collections.md guide has the steps.`;
         if (!Object.hasOwn(settings.lists, from)) {
           error(
             lineOf(node),
-            `The site has no list named '${from}'.` + (names.length ? ` Its lists are: ${list(names)}.` : ''),
-            names.length ? `${didYouMean(from, names)}Use one of those names. To make a new list, ${add}` : `The site has no lists yet. To make one, ${add}`,
+            `The site has no collection named '${from}'.` + (names.length ? ` Its collections are: ${list(names)}.` : ''),
+            names.length ? `${didYouMean(from, names)}Use one of those names. To make a new collection, ${add}` : `The site has no collections yet. To make one, ${add}`,
           );
         } else {
           const fields = Object.keys(settings.lists[from]?.fields ?? {});
           for (const name of showNames(show).filter((each) => !fields.includes(each))) {
             error(
               lineOf(node),
-              `The list '${from}' has no field '${name}' to show.`,
+              `The collection '${from}' has no field '${name}' to show.`,
               `${didYouMean(name, fields)}${fields.length ? `Its fields are: ${list(fields)}.` : 'It has no fields of its own.'} The title, the description, the picture and the date are always shown, so leave those out.`,
             );
           }
@@ -624,7 +638,7 @@ export function checkPage(
             : `The site has no forms yet. To add one, ${add}`,
         );
       }
-      // hero: its picture is checked the way media's is, and it opens a page once.
+      // hero: its picture is checked as any picture is, and it opens a page once.
       if (tag === 'hero') {
         const { image } = node.attributes;
         if (image !== undefined && !isText(alt) && decorative !== true && !Markdoc.Ast.isAst(alt)) {
@@ -632,7 +646,7 @@ export function checkPage(
         }
         if (typeof image === 'string' && isSafeUrl(image)) {
           if (!/\.(png|jpe?g|webp|avif|gif|svg)$/i.test(image.split(/[?#]/)[0] ?? '')) {
-            error(lineOf(node), `'hero' takes a picture as its image. Got '${image}'.`, `Name a ${list(mediaFiles.image ?? []).replace(/, ([^,]+)$/, ' or $1')} file next to the page.`);
+            error(lineOf(node), `'hero' takes a picture as its image. Got '${image}'.`, `Name a ${list(mediaFiles.image).replace(/, ([^,]+)$/, ' or $1')} file next to the page.`);
           } else if (!isLocal(image) || !missing(lineOf(node), `'hero'`, image)) {
             picture(lineOf(node), image);
           }
@@ -640,7 +654,7 @@ export function checkPage(
         heroes += 1;
         if (heroes === 2) error(lineOf(node), 'The page has a second hero.', 'A hero opens a page, once. Use a section for the rest.');
       }
-      // steps and stats each draw one list, which is the page's own Markdown.
+      // steps and the old stats each draw one list, which is the page's own Markdown.
       if (tag === 'steps' || tag === 'stats') {
         const lists = node.children.filter((child) => child.type === 'list');
         const ordered = tag === 'steps';
@@ -669,12 +683,13 @@ export function checkPage(
           error(lineOf(node), `'${tag}' holds Markdown images and nothing else.`, tag === 'gallery' ? 'Write each picture on a line of its own between the tags, such as: ![Two people repairing a bicycle](./workshop.jpg). For a picture with a caption, use figure.' : 'Write each logo on a line of its own between the tags, with the name as its alt text, such as: ![Shimano](./shimano.svg).');
         }
       }
-      // people, plans and tabs each hold their own item and nothing else, and the item goes nowhere else.
+      // tabs holds tab blocks and nothing else, and a tab goes nowhere else. The old people and plans hold only their own
+      // item too, but a person or a plan goes anywhere.
       for (const [outer, item] of [['people', 'person'], ['plans', 'plan'], ['tabs', 'tab']] as const) {
         if (tag === outer && (node.children.length === 0 || node.children.some((child) => child.type !== 'tag' || child.tag !== item))) {
           error(lineOf(node), `'${outer}' holds '${item}' blocks and nothing else.`, `Write one {% ${item} %} for each, between the tags.`);
         }
-        if (tag === item && parents.at(-1)?.tag !== outer) {
+        if (tag === item && item === 'tab' && parents.at(-1)?.tag !== outer) {
           error(lineOf(node), `'${item}' goes inside '${outer}'.`, `Put it between {% ${outer} %} and {% /${outer} %}.`);
         }
       }
@@ -696,7 +711,7 @@ export function checkPage(
         const { image } = node.attributes;
         if (typeof image === 'string' && isSafeUrl(image)) {
           if (!/\.(png|jpe?g|webp|avif|gif|svg)$/i.test(image.split(/[?#]/)[0] ?? '')) {
-            error(lineOf(node), `'${tag}' takes a picture as its image. Got '${image}'.`, `Name a ${list(mediaFiles.image ?? []).replace(/, ([^,]+)$/, ' or $1')} file next to the page.`);
+            error(lineOf(node), `'${tag}' takes a picture as its image. Got '${image}'.`, `Name a ${list(mediaFiles.image).replace(/, ([^,]+)$/, ' or $1')} file next to the page.`);
           } else if (!isLocal(image) || !missing(lineOf(node), `'${tag}'`, image)) {
             picture(lineOf(node), image, tag === 'person' ? personWidth : portraitWidth);
           }
@@ -733,15 +748,15 @@ export function checkPage(
   visit(document, []);
 
   const [first, ...others] = headings;
-  // An entry that is only shown in a list is drawn inside the page that shows it, under its title from the metadata.
+  // An entry that is only shown in a collection is drawn inside the page that shows it, under its title from the metadata.
   if (isShownOnly(file, settings.lists)) {
     // Its words go in a card, among the other entries'. A heading or a block there would repeat an id on the page, or look for its files from the wrong folder.
-    const pages = `Or give the list pages of its own, with "pages": true in carapace.settings.json.`;
+    const pages = `Or give the collection pages of its own, with "pages": true in carapace.settings.json.`;
     for (const node of document.walk()) {
       if (node.type === 'heading') {
-        error(lineOf(node), `This entry is shown inside a list, and has a heading.`, `Take the heading out, or write it as a line of bold text. The entry's title comes from its metadata. ${pages}`);
+        error(lineOf(node), `This entry is shown inside a collection, and has a heading.`, `Take the heading out, or write it as a line of bold text. The entry's title comes from its metadata. ${pages}`);
       } else if (node.type === 'tag') {
-        error(lineOf(node), `This entry is shown inside a list, and holds the block '${node.tag ?? ''}'.`, `An entry with no page of its own holds words only: paragraphs, lists, links and pictures. Take the block out. ${pages}`);
+        error(lineOf(node), `This entry is shown inside a collection, and holds the block '${node.tag ?? ''}'.`, `An entry with no page of its own holds words only: paragraphs, lists, links and pictures. Take the block out. ${pages}`);
       }
     }
     return sorted(found, file);
