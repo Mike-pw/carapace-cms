@@ -1,27 +1,22 @@
 ---
-// The box on a new site that opens Claude with the first message already written.
+// The box on a new site that says how to get it built: the message to give an AI agent, whichever one it is.
 // It shows while content/site.json has "setup": true.
+// The kinds of site in ideas.json are ways to finish the message's last sentence.
 import ideas from './ideas.json';
 import { getRepoSlug } from '../lib/repo';
 import './setup.css';
 
 const repo = getRepoSlug();
-const prompt = 'Build my website. Follow the build-site skill in this repo. My site is for: ';
-// One address per idea in ideas.json, with the sentence already finished.
-// encodeURIComponent, not URLSearchParams: spaces as %20 rather than +.
-const claudeUrl = (what: string) =>
-  `https://claude.ai/code?prompt=${encodeURIComponent(prompt + what)}` + (repo ? `&repositories=${repo}` : '');
+const prompt = 'Build my website. Follow the build-site instructions in this repo. My site is for: ';
 ---
 <section class="setup" aria-labelledby="setup-heading">
-  <h2 id="setup-heading">Next: build your site with Claude</h2>
-  <p class="setup-small">Already working with an AI agent that has this repository? Tell it to follow the build-site instructions.</p>
-  <p>Pick what your site is for. Claude opens with a message already written{repo ? <> and your site selected</> : <>. Choose this site's repository from the list</>}. Press Enter, answer its questions, and it builds your pages and shows you a preview.</p>
+  <h2 id="setup-heading">Next: build your site with an AI agent</h2>
+  <p>Open this site's repository{repo && <>, <a href={`https://github.com/${repo}`}><code>{repo}</code></a>,</>} in the AI agent you use, and give it this message. Finish the last sentence in your own words.</p>
+  <pre class="setup-message"><code>{prompt}…</code></pre>
+  <p>It asks a few questions, builds your pages and shows you a preview. Nothing goes live until you approve it.</p>
+  <p class="setup-small">Some ways to finish the sentence:</p>
   <ul class="setup-ideas">
-    {ideas.map((idea) => (
-      <li><a class={idea.for ? 'button' : 'button setup-quiet'} href={claudeUrl(idea.for)}>{idea.label}</a></li>
-    ))}
+    {ideas.map((idea) => <li>{idea.for}</li>)}
   </ul>
-  <p class="setup-small">With “Something else”, finish the sentence yourself before you press Enter.</p>
-  <p class="setup-small"><strong>Only if Claude says it can't save changes:</strong> open <a href="https://github.com/apps/claude/installations/new">Claude's page on GitHub</a>, choose “Only select repositories”, and pick {repo ? <code>{repo}</code> : <>this site's repository</>}. That app is made by Anthropic, the company that makes Claude. It isn't part of Carapace.</p>
-  <p class="setup-small">Using another AI tool? Open this site's repository in it and say: “{prompt}…”</p>
+  <p class="setup-small">Any agent that can work in a GitHub repository will do. It needs permission to save changes to this one, and it will tell you if it hasn't got it.</p>
 </section>

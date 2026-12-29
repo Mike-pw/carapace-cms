@@ -6,19 +6,19 @@ It is built on [Carapace](https://carapace-cms.com), which checks every page bef
 
 ## Start here
 
-The easiest way is to let Claude walk you through it: [carapace-cms.com/get-started](https://carapace-cms.com/get-started/).
+The easiest way is to let an AI agent walk you through it: [carapace-cms.com/get-started](https://carapace-cms.com/get-started/).
 
 Or do it by hand:
 
 [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/Mike-pw/carapace-cms/tree/main/starter)
 
 1. **Click the button.** Cloudflare copies this starter into your own GitHub account and puts it online. Change the name if you like, click Deploy, ignore the rest. You need a free Cloudflare account and a free GitHub account.
-2. **Open your new site.** It shows a few kinds of site as buttons. Pick the nearest one, or "Something else".
-3. **Tell Claude what your site is for.** Claude opens with the message already written. It asks a few questions, builds your pages and gives you a preview link. When you're happy, you click Merge and it's live.
+2. **Open your new site.** It shows the message to give your AI agent.
+3. **Tell your agent what your site is for.** Open the site's repository in the agent you use and give it that message. It asks a few questions, builds your pages and gives you a preview link. When you're happy, you click Merge and it's live.
 
 ## Next: build your site
 
-Already deployed? Open your site's address and click one of the buttons, or open [Claude Code on the web](https://claude.ai/code), choose this repository and say: "Build my website. Follow the build-site skill in this repo. My site is for: …"
+Already deployed? Open this repository in the AI agent you use and say: "Build my website. Follow the build-site instructions in this repo. My site is for: …"
 
 ## Harmless on day one
 
