@@ -19,7 +19,11 @@ interface Answer {
   status: number;
   ok: boolean;
   json: unknown;
+  /** Whether GitHub said to slow down: a 429, or a 403 that carries its own sign of a limit. An ordinary 403 is not one. */
+  limited: boolean;
 }
+
+const slowDown = (res: Response): boolean => res.status === 429 || (res.status === 403 && (res.headers.has('retry-after') || res.headers.get('x-ratelimit-remaining') === '0'));
 
 async function call(deps: Deps, pathname: string, token: string, init: { method?: string; body?: unknown } = {}): Promise<Answer> {
   const res = await deps.fetch(`${API}${pathname}`, {
@@ -41,7 +45,7 @@ async function call(deps: Deps, pathname: string, token: string, init: { method?
   } catch {
     // Not JSON, or no body. The status is what the caller reads.
   }
-  return { status: res.status, ok: res.ok, json };
+  return { status: res.status, ok: res.ok, json, limited: slowDown(res) };
 }
 
 const field = (value: unknown, key: string): unknown => (typeof value === 'object' && value !== null ? (value as Record<string, unknown>)[key] : undefined);
@@ -142,23 +146,38 @@ export type Access = 'admin' | 'write' | 'read' | 'none';
  * (measured in step G1).
  */
 export async function accessOf(deps: Deps, token: string, repo: string, login: string): Promise<Access> {
+  const found = await accessNow(deps, token, repo, login);
+  if (!found) throw new GitHubFailed('permission', 404);
+  return found.access;
+}
+
+/**
+ * The same, with the number of the account GitHub answered for, for a login that was remembered and may have
+ * changed hands since. Null when GitHub knows no such person on this repository now.
+ */
+export async function accessNow(deps: Deps, token: string, repo: string, login: string): Promise<{ access: Access; id: number | null } | null> {
   const res = await call(deps, `/repos/${repoPath(repo)}/collaborators/${encodeURIComponent(login)}/permission`, token);
+  if (!res.ok) return null;
   const permission = field(res.json, 'permission');
-  if (!res.ok) throw new GitHubFailed('permission', res.status);
-  return permission === 'admin' || permission === 'write' || permission === 'read' ? permission : 'none';
+  const id = field(field(res.json, 'user'), 'id');
+  return { access: permission === 'admin' || permission === 'write' || permission === 'read' ? permission : 'none', id: typeof id === 'number' ? id : null };
+}
+
+/** Why a sign-in gave nobody: the code was wrong or used, the app's own details were refused, GitHub said to slow down, the person couldn't be read, or something else. */
+export type Miss = 'miss-code' | 'miss-app' | 'miss-limit' | 'miss-user' | 'miss-other';
+
+/** Someone who signed in: their login, and the number of their account, which a rename doesn't change. */
+export interface Person {
+  login: string;
+  id: number;
 }
 
 /**
  * Who signed in. The code from GitHub is swapped for the person's token, the
- * token is used once to ask their login, and then it is dropped. Null when
- * the sign-in didn't finish.
+ * token is used once to ask who they are, and then it is dropped. When the
+ * sign-in gives nobody, the reason is one of a fixed few, and never GitHub's words.
  */
-/** Why a sign-in gave nobody: the code was wrong or used, the app's own details were refused, GitHub said to slow down, the person couldn't be read, or something else. */
-export type Miss = 'miss-code' | 'miss-app' | 'miss-limit' | 'miss-user' | 'miss-other';
-
-const slowDown = (status: number): boolean => status === 429 || status === 403;
-
-export async function signIn(env: Env, deps: Deps, code: string): Promise<{ login: string } | { miss: Miss }> {
+export async function signIn(env: Env, deps: Deps, code: string): Promise<Person | { miss: Miss }> {
   const res = await deps.fetch('https://github.com/login/oauth/access_token', {
     method: 'POST',
     headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'User-Agent': USER_AGENT },
@@ -166,7 +185,7 @@ export async function signIn(env: Env, deps: Deps, code: string): Promise<{ logi
   });
   // GitHub being down is not the same as a wrong code: one is a 502, the other a 400.
   if (res.status >= 500) throw new GitHubFailed('sign-in', res.status);
-  if (slowDown(res.status)) return { miss: 'miss-limit' };
+  if (slowDown(res)) return { miss: 'miss-limit' };
   let json: unknown = null;
   try {
     json = await res.json();
@@ -178,13 +197,14 @@ export async function signIn(env: Env, deps: Deps, code: string): Promise<{ logi
     const error = field(json, 'error');
     if (error === 'bad_verification_code') return { miss: 'miss-code' };
     if (error === 'incorrect_client_credentials' || error === 'redirect_uri_mismatch') return { miss: 'miss-app' };
-    return { miss: typeof error === 'string' && /rate|slow|limit|abuse/.test(error) ? 'miss-limit' : 'miss-other' };
+    return { miss: typeof error === 'string' && /rate|slow|limit|abuse/i.test(error) ? 'miss-limit' : 'miss-other' };
   }
   const me = await call(deps, '/user', token);
   if (me.status >= 500) throw new GitHubFailed('sign-in', me.status);
   const login = field(me.json, 'login');
-  if (me.ok && typeof login === 'string') return { login };
-  return { miss: slowDown(me.status) ? 'miss-limit' : 'miss-user' };
+  const id = field(me.json, 'id');
+  if (me.ok && typeof login === 'string' && typeof id === 'number') return { login, id };
+  return { miss: me.limited ? 'miss-limit' : 'miss-user' };
 }
 
 /** The address that starts the sign-in on GitHub. `state` comes back unchanged to /callback. */

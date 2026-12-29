@@ -10,7 +10,7 @@
 // "Who the guard protects, and from what").
 import { canBeApproved, changesPackages, classify, explain, LOOK_FIRST, type Verdict } from './classify.js';
 import type { Deps, Env } from './env.js';
-import { accessOf, jobResult, listFiles, signIn, postCheck, pullNow, repositoryToken, signInUrl, JOB_NAME, type Access, type JobResult } from './github.js';
+import { accessNow, accessOf, jobResult, listFiles, signIn, postCheck, pullNow, repositoryToken, signInUrl, JOB_NAME, type Access, type JobResult } from './github.js';
 import { log } from './log.js';
 import { AGENT_LINE, escapeHtml, go, page } from './pages.js';
 import { planFor, type Plan } from './plan.js';
@@ -22,16 +22,18 @@ const WHO_GOOD_FOR_MS = 60 * 60 * 1000;
 /** The cookie that remembers it. `__Host-` makes a browser hold it to this address alone, over https. */
 const WHO = '__Host-who';
 
-/** The login a browser was handed after a sign-in here, if it still holds one that hasn't run out. */
-async function remembered(request: Request, env: Env, deps: Deps): Promise<string | null> {
+const forget = `${WHO}=; Path=/; Max-Age=0; Secure; HttpOnly; SameSite=Lax`;
+
+/** Whoever a browser was handed after a sign-in here, if it still holds one that hasn't run out. */
+async function remembered(request: Request, env: Env, deps: Deps): Promise<{ login: string; id: number } | null> {
   const held = (request.headers.get('Cookie') ?? '').split(';').map((part) => part.trim()).find((part) => part.startsWith(`${WHO}=`));
   const opened = held ? await unseal(env, deps, held.slice(WHO.length + 1)) : null;
   // `k` keeps this apart from a link and from a grant, which are sealed with the same secret.
-  return opened?.k === 'who' && typeof opened.w === 'string' && typeof opened.exp === 'number' ? opened.w : null;
+  return opened?.k === 'who' && typeof opened.w === 'string' && typeof opened.u === 'number' && typeof opened.exp === 'number' ? { login: opened.w, id: opened.u } : null;
 }
 
-async function remember(response: Response, env: Env, deps: Deps, login: string): Promise<Response> {
-  const sealed = await seal(env, { k: 'who', w: login, exp: deps.now() + WHO_GOOD_FOR_MS });
+async function remember(response: Response, env: Env, deps: Deps, who: { login: string; id: number }): Promise<Response> {
+  const sealed = await seal(env, { k: 'who', w: who.login, u: who.id, exp: deps.now() + WHO_GOOD_FOR_MS });
   response.headers.append('Set-Cookie', `${WHO}=${sealed}; Path=/; Max-Age=${WHO_GOOD_FOR_MS / 1000}; Secure; HttpOnly; SameSite=Lax`);
   return response;
 }
@@ -64,15 +66,22 @@ export async function handleYes(request: Request, url: URL, env: Env, deps: Deps
   }
   // Someone who signed in here within the hour isn't sent to GitHub again. GitHub is still asked, now, whether
   // they may approve changes to this site. Anyone else, and anyone who may not, signs in as before.
-  const login = await remembered(request, env, deps);
-  const token = login ? await repositoryToken(env, deps, held.a, held.i) : null;
-  if (login && token && maySayYes(await accessOf(deps, token, held.r, login), planFor(held.a))) {
-    const ready = await toReview(url, env, deps, held, token);
-    log('yes.page', held.a, ready.status === 303 ? 'remembered' : 'stale-commit', deps.now() - startedAt);
-    return ready;
+  const who = await remembered(request, env, deps);
+  if (who) {
+    const token = await repositoryToken(env, deps, held.a, held.i);
+    const now = await accessNow(deps, token, held.r, who.login);
+    // The login must still be the account that signed in: a name can be given up and taken by someone else.
+    if (now && now.id === who.id && maySayYes(now.access, planFor(held.a))) {
+      const ready = await toReview(url, env, deps, held, token);
+      log('yes.page', held.a, ready.status === 303 ? 'remembered' : 'stale-commit', deps.now() - startedAt);
+      return ready;
+    }
   }
   log('yes.page', held.a, 'shown', deps.now() - startedAt);
-  return go(signInUrl(env, url.origin, sealed ?? ''));
+  const start = go(signInUrl(env, url.origin, sealed ?? ''));
+  // A remembered sign-in that didn't serve is dropped, so it can't stand in anyone's way for the rest of its hour.
+  if (who) start.headers.append('Set-Cookie', forget);
+  return start;
 }
 
 function heldList(verdict: Verdict): string {
@@ -174,8 +183,9 @@ export async function handleCallback(url: URL, env: Env, deps: Deps): Promise<Re
   }
   const code = url.searchParams.get('code');
   const found = code ? await signIn(env, deps, code) : { miss: 'miss-code' as const };
-  const login = 'login' in found ? found.login : null;
-  if (!login) {
+  const who = 'login' in found ? found : null;
+  const login = who?.login;
+  if (!who || !login) {
     // Why, as one of a fixed few words, so the next person to read the log doesn't have to guess.
     if ('miss' in found && code) log('yes.callback', held.a, found.miss, deps.now() - startedAt);
     // GitHub's code works once. A reload, a restored tab, or a tool in the browser that asks for the
@@ -203,10 +213,12 @@ ${agents}`,
   const token = await repositoryToken(env, deps, held.a, held.i);
   if (!maySayYes(await accessOf(deps, token, held.r, login), plan)) {
     log('yes.callback', held.a, 'may-not', deps.now() - startedAt);
-    return page('You can’t approve changes to this site', '<p>Only someone who can change the site’s repository can. Ask its owner.</p>', 403);
+    const no = page('You can’t approve changes to this site', '<p>Only someone who can change the site’s repository can. Ask its owner.</p>', 403);
+    no.headers.append('Set-Cookie', forget);
+    return no;
   }
 
-  const ready = await remember(await toReview(url, env, deps, held, token), env, deps, login);
+  const ready = await remember(await toReview(url, env, deps, held, token), env, deps, who);
   log('yes.callback', held.a, ready.status === 303 ? 'may' : 'stale-commit', deps.now() - startedAt);
   return ready;
 }

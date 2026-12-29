@@ -49,6 +49,12 @@ export interface World {
   down: boolean;
   /** Set to make GitHub refuse a sign-in the way it does when an app asks too often. */
   limited?: boolean;
+  /** The number of each login's account. Anyone not listed is 7001. */
+  ids?: Record<string, number>;
+  /** Logins GitHub no longer knows on the repository. */
+  gone?: string[];
+  /** What `/user` answers, in place of the usual. */
+  user?: Response;
   calls: Call[];
   checks: any[];
 }
@@ -79,7 +85,8 @@ export function fakeGitHub(w: World): typeof fetch {
     const p = url.pathname;
     if (p === '/user') {
       const login = auth.match(/^Bearer USER-TOKEN-VALUE:(.+)$/)?.[1];
-      return login ? json({ login }) : json({ message: 'Bad credentials' }, 401);
+      if (w.user) return w.user;
+      return login ? json({ login, id: w.ids?.[login] ?? 7001 }) : json({ message: 'Bad credentials' }, 401);
     }
     const tokenFor = p.match(/^\/app\/installations\/(\d+)\/access_tokens$/);
     if (tokenFor && method === 'POST') {
@@ -105,7 +112,11 @@ export function fakeGitHub(w: World): typeof fetch {
       return now ? json({ head: { sha: now.sha }, changed_files: now.changed_files, state: now.state }) : json({ message: 'Not Found' }, 404);
     }
     const access = repo.match(/^collaborators\/([^/]+)\/permission$/);
-    if (access) return json({ permission: w.access[decodeURIComponent(access[1]!)] ?? 'read' });
+    if (access) {
+      const login = decodeURIComponent(access[1]!);
+      if (w.gone?.includes(login)) return json({ message: 'Not Found' }, 404);
+      return json({ permission: w.access[login] ?? 'read', user: { login, id: w.ids?.[login] ?? 7001 } });
+    }
     const job = repo.match(/^commits\/([0-9a-f]+)\/check-runs$/);
     if (job) return json({ check_runs: (w.jobs[job[1]!] ?? []).map((run) => ({ name: 'check', app: { id: 15368 }, ...run })) });
     if (repo === 'check-runs' && method === 'POST') {
