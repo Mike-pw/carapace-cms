@@ -78,6 +78,9 @@ export default function carapaceMarkdoc(): ResolvedAstroMarkdocConfig {
           return boxed(new Markdoc.Tag('pre', attributes, [new Markdoc.Tag('code', {}, drawn)]));
         },
       },
+      // A line that holds a picture and nothing else can end {% decorative=true %}: the picture adds nothing to the
+      // meaning, and its empty alt is drawn as alt="". The check holds the rules, and nothing is drawn for the word.
+      paragraph: { ...Markdoc.nodes.paragraph, attributes: { ...Markdoc.nodes.paragraph.attributes, decorative: { type: Boolean, render: false } } },
       document: {
         ...document,
         // A Markdown image, ![alt](./file.jpg), is drawn by the component the page's route hands over, which is

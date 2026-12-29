@@ -22,7 +22,7 @@ const said = (body: string) => checkPage(page(body), 'content/index.mdoc', setti
 describe('an old name, in the check', () => {
   test.each([
     ['entries', '{% entries from="drinks" /%}', "'entries' is now 'collection'. The old name stops working in 1.0.", '{% collection from="..." /%}'],
-    ['media', '{% media src="./a.jpg" alt="A door" /%}', "'media' is an old block. It stops working in 1.0.", 'For a picture write ![alt](./file.jpg). For a video, audio or an embedded page use embed'],
+    ['media', '{% media src="./a.jpg" alt="A door" /%}', "'media' is an old block. It stops working in 1.0.", 'For a picture write ![alt](./file.jpg), and for one that was decorative write ![](./file.jpg){% decorative=true %} on a line of its own. For a video, audio or an embedded page use embed'],
     ['stats', '{% stats %}\n- **38** years on Mill Lane\n{% /stats %}', "'stats' is an old block. It stops working in 1.0.", '{% stat value="38" label="years on Mill Lane" /%}'],
     ['people', '{% people %}\n{% person name="Ana Ruiz" /%}\n{% /people %}', "'people' is an old block. It stops working in 1.0.", 'Write {% grid columns=3 %} in place of {% people %}'],
     ['plans', '{% plans %}\n{% plan name="Safety check" price="Free" /%}\n{% /plans %}', "'plans' is an old block. It stops working in 1.0.", 'Write {% grid columns=3 %} in place of {% plans %}'],

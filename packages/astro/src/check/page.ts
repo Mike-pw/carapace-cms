@@ -68,11 +68,11 @@ const refused: Record<string, { why: string; fix: string }> = {
   },
 };
 
-/** What Markdoc validates against: its own Markdown nodes, and the registry's tags and nothing else. A code block also takes a `title`, the line in the bar above it. */
+/** What Markdoc validates against: its own Markdown nodes, and the registry's tags and nothing else. A code block also takes a `title`, the line in the bar above it, and a line of pictures takes `decorative`. */
 const configs = new WeakMap<Registry, Config>();
 function configFor(registry: Registry): Config {
   let config = configs.get(registry);
-  if (!config) configs.set(registry, (config = { nodes: { ...Markdoc.nodes, fence: { ...Markdoc.nodes.fence, attributes: { ...Markdoc.nodes.fence.attributes, title: { type: String } } } }, tags: tagSchemas(registry) }));
+  if (!config) configs.set(registry, (config = { nodes: { ...Markdoc.nodes, fence: { ...Markdoc.nodes.fence, attributes: { ...Markdoc.nodes.fence.attributes, title: { type: String } } }, paragraph: { ...Markdoc.nodes.paragraph, attributes: { ...Markdoc.nodes.paragraph.attributes, decorative: { type: Boolean, render: false } } } }, tags: tagSchemas(registry) }));
   return config;
 }
 
@@ -717,12 +717,28 @@ export function checkPage(
           }
         }
       }
-      if (node.type === 'image' && !isText(node.attributes.alt)) {
+      // A picture's line that ends {% decorative=true %} is the one way a picture in the page goes without alt text.
+      const decorated = parents.at(-2)?.type === 'paragraph' && parents.at(-2)?.attributes.decorative === true;
+      if (node.type === 'image' && !isText(node.attributes.alt) && !decorated) {
         error(
           lineWith(node, '!['),
           'The image has no alt text.',
-          'Say what it shows between the square brackets: ![Two people repairing a bicycle](./photo.jpg).',
+          'Say what it shows between the square brackets: ![Two people repairing a bicycle](./photo.jpg). A picture that adds nothing to the meaning goes on a line of its own that ends {% decorative=true %}.',
         );
+      }
+      // The rules for that line. Each is a way the word would hide something from a person who can't see the picture.
+      if (node.type === 'paragraph' && node.attributes.decorative === true) {
+        const held = node.children.flatMap((each) => (each.type === 'inline' ? each.children : [each])).filter((each) => each.type !== 'softbreak' && !(each.type === 'text' && String(each.attributes.content ?? '').trim() === ''));
+        const holder = [...parents].reverse().find((parent) => parent.type === 'tag' && ['gallery', 'carousel', 'logos', 'figure'].includes(parent.tag ?? ''));
+        if (held.some((each) => each.type === 'link' && each.children.some((inner) => inner.type === 'image'))) {
+          error(lineOf(node), `A picture that is a link can't be decorative.`, 'The picture is all the link has to say where it goes. Say that between the square brackets, and remove {% decorative=true %}.');
+        } else if (held.length === 0 || held.some((each) => each.type !== 'image')) {
+          error(lineOf(node), `'decorative' goes on a line that holds a picture and nothing else.`, 'Put the picture on a line of its own and end that line with {% decorative=true %}. Or remove it and give the picture alt text.');
+        } else if (held.some((each) => isText(each.attributes.alt))) {
+          error(lineOf(node), 'A decorative picture has alt text.', 'Keep one. Remove the words between the square brackets, or remove {% decorative=true %}.');
+        } else if (holder) {
+          error(lineOf(node), `A picture in '${holder.tag}' can't be decorative.`, holder.tag === 'figure' ? 'A figure is a picture worth a caption. Say what it shows between the square brackets, or take it out of the figure.' : holder.tag === 'logos' ? 'Write the name between the square brackets, such as ![Acme](./acme.svg).' : 'Each picture there is one a visitor looks at. Say what it shows between the square brackets.');
+        }
       }
 
       const all = Markdoc.validator(node, { ...config, validation: { parents } }) as ValidationError[];

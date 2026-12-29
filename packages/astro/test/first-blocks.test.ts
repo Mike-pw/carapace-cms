@@ -149,6 +149,7 @@ describe('the four blocks in a built site', () => {
     write('stacked', '{% hero image="./hills.jpg" alt="Green hills" layout="stacked" %}\n# Bikes fixed while you wait\n{% /hero %}');
     write('short', '{% hero image="./small.jpg" decorative=true %}\n# Bikes fixed while you wait\n{% /hero %}');
     write('plain', '{% hero %}\n# Bikes fixed while you wait\n\nSince 1987.\n{% /hero %}');
+    write('swirl', '# Bikes fixed while you wait\n\n![](./small.jpg){% decorative=true %}\n\nSince 1987.');
     try {
       await promisify(execFile)(process.execPath, [astro, 'build', '--root', root], { env });
     } catch (error) {
@@ -157,6 +158,13 @@ describe('the four blocks in a built site', () => {
     }
   }, 240_000);
   afterAll(() => rmSync(path.dirname(root), { recursive: true, force: true }));
+
+  test('a decorative picture in the page builds with an empty alt, and its word is not drawn', () => {
+    const html = built('swirl/index.html');
+    expect(html).toMatch(/<p><picture>.*?<img[^>]* alt(=""|(?= ))[^>]*>.*?<\/picture><\/p>/s);
+    expect(html).not.toContain('decorative');
+    expect(built('swirl/index.md')).not.toContain('small.jpg');
+  });
 
   test('a hero holds the page’s heading, its words, and the picture after them', () => {
     const html = built('split/index.html');
