@@ -19,11 +19,12 @@ export function watchFilters(root: Document): void {
   for (const box of root.querySelectorAll<HTMLElement>('.filter[hidden]')) {
     const input = box.querySelector<HTMLInputElement>('input');
     const count = box.querySelector<HTMLElement>('.filter-count');
-    // The list is the next thing on the page that isn't the build's own script, which sits after the first box.
+    // The list is the next thing after the box that isn't the build's own script, which sits after the first box.
     let list = box.nextElementSibling;
     while (list?.localName === 'script') list = list.nextElementSibling;
     if (!input || !count || !list) continue;
-    const items = [...list.children] as HTMLElement[];
+    // An item is something the page put in the list. A script, and the buttons a carousel keeps hidden or shown itself, are not.
+    const items = ([...list.children] as HTMLElement[]).filter((child) => !child.matches('script, style, template, .carousel-buttons'));
     const { some = '', none = '' } = box.dataset;
     const look = (): void => {
       let shown = 0;

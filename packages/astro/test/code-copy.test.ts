@@ -95,6 +95,7 @@ describe('which pages have a code block', () => {
     ['backticks', 'Words.\n\n```js\nconst a = 1;\n```\n', true],
     ['tildes', 'Words.\n\n~~~\nplain\n~~~\n', true],
     ['inside a list, indented', '- One\n\n   ```sh\n   npm run check\n   ```\n', true],
+    ['inside a quote', '> ```js\n> let a;\n> ```\n', true],
     ['code in a line', 'Run `npm run check` first.', false],
     ['no code', '# A page\n\nWords.', false],
   ])('%s', (_name, written, expected) => {

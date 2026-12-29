@@ -28,12 +28,19 @@ function rows(node: Node): Node[] {
 }
 
 export function toMarkdown(source: string, entries: Entries, site: MarkdownSite = { forms: {} }): string {
+  /** The title of a code block that sits inside a list or a quote, as a line of its own above the code. */
+  const titleOf = (node: Node): Node[] => {
+    const { title } = node.attributes as { title?: unknown };
+    if (node.type !== 'fence' || typeof title !== 'string' || title.trim() === '') return [];
+    return [new Markdoc.Ast.Node('paragraph', {}, [new Markdoc.Ast.Node('inline', {}, [new Markdoc.Ast.Node('text', { content: `${title.trim()}:` })])])];
+  };
+
   /** A node that is already Markdown, with each tag inside it replaced by what the tag reads as. */
   const plain = (node: Node): Node =>
     withChildren(
       node,
-      node.children.map((child) =>
-        child.type === 'tag' ? new Markdoc.Ast.Node('text', { content: oneLine(block(child)) }) : plain(child),
+      node.children.flatMap((child) =>
+        child.type === 'tag' ? [new Markdoc.Ast.Node('text', { content: oneLine(block(child)) })] : [...titleOf(child), plain(child)],
       ),
     );
 

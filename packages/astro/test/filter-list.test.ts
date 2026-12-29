@@ -82,6 +82,17 @@ describe('the search box on the page', () => {
     expect(said()).toBe('1 of 3');
   });
 
+  test('a script and a carousel’s buttons in the list are not items, and are left as they were', () => {
+    const { document, type, shown, said } = page(`${box}<div class="stack"><div class="card">Wheel build</div><div class="carousel">Photos of wheels</div><p class="carousel-buttons" hidden></p><script type="module">document.title</script></div>`);
+    type('document');
+    expect(said()).toBe('Nothing matches');
+    type('wheel');
+    expect(said()).toBe('2 of 2');
+    type('');
+    expect((document.querySelector('.carousel-buttons') as HTMLElement).hidden).toBe(true);
+    expect(shown(document.querySelector('.stack') as HTMLElement)).toEqual([true, true, false, true]);
+  });
+
   test('two boxes on a page each search their own list', () => {
     const { document, window, type, shown } = page(`${box}<div class="grid">${cards}</div>${box}<div class="stack">${cards}</div>`);
     const second = document.querySelectorAll('input')[1] as HTMLInputElement;

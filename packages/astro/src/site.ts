@@ -339,7 +339,7 @@ export function hasSectionLinks(site: { sectionLinks: boolean }, page: { section
   return site.sectionLinks && (page.sectionLinks ?? (page.shape === 'article' || page.shape === 'docs'));
 }
 
-/** Whether a page, as written, has a fenced code block: three or more backticks or tildes at the start of a line. */
+/** Whether a page, as written, has a fenced code block: three or more backticks or tildes at the start of a line, or of a line of a quote. */
 export function hasCodeBlock(written: string): boolean {
-  return /^[ \t]*(`{3,}|~{3,})/m.test(written);
+  return /^(?:[ \t]*>)*[ \t]*(`{3,}|~{3,})/m.test(written);
 }

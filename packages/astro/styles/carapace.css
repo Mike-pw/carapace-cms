@@ -246,7 +246,8 @@ pre code {
   align-items: center;
   gap: 1rem;
   min-height: 2.5rem;
-  padding: 0.3rem 0.5rem 0.3rem 1.25rem;
+  padding-block: 0.3rem;
+  padding-inline: 1.25rem 0.5rem;
   /* The line that says the bar is not part of the code. */
   border-bottom: 1px solid color-mix(in srgb, var(--code-text) 22%, transparent);
   font-family: var(--mono);
@@ -1550,9 +1551,11 @@ a.card-accent h3::after {
   font-size: 0.92rem;
 }
 
-/* An item the search left out. Said this strongly because a card and an entry each set how they are drawn. */
-:is(.grid, .stack) > [hidden] {
-  display: none !important;
+/* An item the search left out. Said this strongly because a card and an entry each set how they are drawn. On paper every item shows. */
+@media screen {
+  .filtered > :is(.grid, .stack) > [hidden] {
+    display: none !important;
+  }
 }
 
 /* Tabs. With no script each section sits under the one before, under its label. The script adds the row and the class. */
@@ -2636,6 +2639,11 @@ table :is(td, th):last-child :is(code, a) {
   .carousel-buttons,
   form {
     display: none;
+  }
+
+  /* Paper can't be searched, so an item the search box left out prints with the others. */
+  .filtered > :is(.grid, .stack) > [hidden] {
+    display: block;
   }
 
   /* Paper can't be clicked, so every tab's section prints, each under its label. And nothing copies from paper. */
