@@ -46,7 +46,9 @@ export function blockPageSource(registry: Registry, forms: readonly string[], li
   };
   // Under the groups the list an agent reads has, in the same order.
   return grouped(registry)
-    .map(({ title, names }) => `## ${title}\n\n${names.map(part).join('\n')}`)
+    // A group's heading says "blocks" after its name: a group and a block can share a word (Media and `media`), and a
+    // heading's id is made from its words, so the block keeps the plain one.
+    .map(({ title, names }) => `## ${title} blocks\n\n${names.map(part).join('\n')}`)
     .join('\n');
 }
 

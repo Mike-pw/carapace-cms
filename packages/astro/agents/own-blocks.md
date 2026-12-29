@@ -37,7 +37,7 @@ export const blocks = {
 ```
 
 - **The tag's name** is lower case letters, digits and hyphens. It can't be one Carapace has.
-- **`group`** is optional: `layout`, `opening`, `showing`, `case`, `people`, `response` or `folding` lists the block with Carapace's of that kind. Left out, it is listed under the site's own.
+- **`group`** is optional: `layout`, `forms`, `text`, `media`, `data` or `people` lists the block with Carapace's of that kind. Left out, it is listed under the site's own.
 - **`children`** is `'flow'` for a block that holds Markdown, or `'none'` for one that closes itself.
 - **An attribute's `type`** is `string`, `number`, `boolean` or `url`. Add `values: [...]` for a fixed set, and `default` for the one used when it is left out.
 - **`example`** has to pass the check as a page of its own, so make it real.
