@@ -1,6 +1,6 @@
 # plan
 
-One thing to buy or book: its name, its price, what it includes and a button. A page shows a price, or compares two to four side by side in a grid. What it includes goes between the tags, as a list. Use the prices the person gave you, and never invent one.
+One thing to buy or book: its name, its price, what it includes and a button. A page shows a price, or compares two to four in a grid. What it includes goes between the tags, as a list. Never invent a price.
 
 - `name` (string, required). What the plan is called.
 - `price` (string, required). The price as it should read, with its currency, such as "$60" or "Free".

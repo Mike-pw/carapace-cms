@@ -2,19 +2,21 @@ import { existsSync } from 'node:fs';
 import Markdoc, { type Node } from '@markdoc/markdoc';
 import { describe, expect, test } from 'vitest';
 import { inlineTags } from '../src/markdoc/schema.js';
-import { blockGroups, registry, type RegistryAttribute, type RegistryEntry } from '../src/registry/index.js';
+import { blockGroups, currentBlocks, grouped, registry, type RegistryAttribute, type RegistryEntry } from '../src/registry/index.js';
 
 const coreSet = [
-  'section', 'grid', 'stack', 'card', 'media', 'callout', 'button', 'icon', 'form',
+  'section', 'grid', 'stack', 'card', 'embed', 'callout', 'button', 'icon', 'form',
   'figure', 'details', 'aside', 'table',
   // The first batch of the core's own blocks (step C7).
-  'hero', 'steps', 'stats', 'entries', 'business',
+  'hero', 'steps', 'stat', 'collection', 'business',
   // The second batch (step C8).
   'quote', 'badge', 'gallery', 'carousel',
-  'people', 'person', 'timeline', 'plans', 'plan', 'logos',
+  'person', 'timeline', 'plan', 'logos',
   // Step 19: sections of which a visitor wants one.
   'tabs', 'tab',
 ];
+/** The names from before 2026-12-29, which still work and warn (block-grammar.test.ts). */
+const oldNames = ['media', 'stats', 'people', 'plans', 'entries'];
 
 const entry = (name: string): RegistryEntry => {
   const found = registry[name];
@@ -28,15 +30,21 @@ const jsType = (attribute: RegistryAttribute): 'string' | 'number' | 'boolean' =
 const tagsIn = (source: string): Node[] =>
   [...Markdoc.parse(source).walk()].filter((node) => node.type === 'tag');
 
-test('the registry is exactly the core set', () => {
-  expect(Object.keys(registry).sort()).toEqual([...coreSet].sort());
+test('the registry is exactly the core set and the old names', () => {
+  expect(Object.keys(registry).sort()).toEqual([...coreSet, ...oldNames].sort());
+  expect(Object.keys(currentBlocks(registry)).sort()).toEqual([...coreSet].sort());
 });
 
-describe.each(coreSet)('%s', (name) => {
+test('the groups list every block of today once, and no old name', () => {
+  expect(blockGroups.flatMap(({ blocks }) => blocks).sort()).toEqual([...coreSet].sort());
+  expect(grouped(registry).flatMap(({ names }) => names)).toEqual(blockGroups.flatMap(({ blocks }) => blocks));
+});
+
+describe.each([...coreSet, ...oldNames])('%s', (name) => {
   test('has every field', () => {
     const block = entry(name);
     expect(Object.keys(block).sort()).toEqual([
-      'attributes', 'behaviour', 'children', 'description', 'example', 'group', 'markdown', 'useWhen',
+      'attributes', 'behaviour', 'children', 'description', 'example', 'group', 'markdown', ...(oldNames.includes(name) ? ['replacedBy'] : []), 'useWhen',
     ]);
     // Every block of Carapace's is in one of the groups, so the lists made from them leave none out.
     expect(blockGroups.map(({ id }) => id)).toContain(block.group);
@@ -64,8 +72,8 @@ describe.each(coreSet)('%s', (name) => {
 
   test('has an example that uses only declared tags, attributes and values', () => {
     const tags = tagsIn(entry(name).example);
-    // An item that only goes inside another block shows itself inside that block.
-    expect(tags[0]?.tag).toBe({ person: 'people', plan: 'plans', tab: 'tabs' }[name] ?? name);
+    // An item that goes inside another block shows itself inside one.
+    expect(tags[0]?.tag).toBe({ person: 'grid', plan: 'grid', stat: 'grid', tab: 'tabs' }[name] ?? name);
     expect(tags.some(({ tag }) => tag === name)).toBe(true);
 
     for (const tag of tags) {
@@ -114,7 +122,12 @@ describe('as Markdown', () => {
     );
   });
 
-  test('media is an image or a link, and nothing when decorative', () => {
+  test('an embed is a link, and a stat is its figure in bold and its label', () => {
+    expect(entry('embed').markdown({ src: './tour.mp4', alt: 'A tour' }, [])).toBe('[A tour](./tour.mp4)');
+    expect(entry('stat').markdown({ value: '1,200', label: 'bikes repaired a year' }, [])).toBe('**1,200** bikes repaired a year');
+  });
+
+  test('the old media is an image or a link, and nothing when decorative', () => {
     const { markdown } = entry('media');
     expect(markdown({ src: './a.jpg', type: 'image', alt: 'A [red] door' }, [])).toBe(
       '![A \\[red\\] door](./a.jpg)',

@@ -1,6 +1,6 @@
 # person
 
-One person: a picture, a name, what they do and a line about them. A page introduces a team or a few named people. One for each person, in a grid. Use only what the person gave you, and never invent someone.
+One person: a picture, a name, what they do and a line about them. A page introduces a team or a few people. One for each, in a grid. Never invent someone.
 
 - `name` (string, required). The person’s name.
 - `role` (string, optional). What they do.

@@ -98,14 +98,16 @@ An icon {% icon name="check" /%} reads the icon set from the package.
 
 {% sticker label="From a plugin" /%}
 
-{% media src="./workshop.png" alt="A picture next to the page" /%}
+![A picture next to the page](./workshop.png)
 
-{% media
-   type="embed"
+{% embed src="./bell.mp3" alt="The shop bell" /%}
+
+{% embed
    src="https://www.loom.com/embed/0281766fa2d04bb788eaf19e65135184"
    alt="A walk through the settings" /%}
 `,
 );
+write('content/bell.mp3', 'not a real sound, and the build never opens it');
 copyFileSync(path.join(root, 'packages/astro/test/fixtures/basic/content/workshop.png'), path.join(site, 'content/workshop.png'));
 run('npm', ['install', '--no-audit', '--no-fund', 'astro@^7.5.3', '@astrojs/markdoc@^2.1.7', ...packages], site);
 // The `carapace` command comes from the package's `bin`, which npm links on install.
@@ -152,12 +154,13 @@ if (!existsSync(page)) throw new Error('Build produced no dist/index.html');
 const html = readFileSync(page, 'utf8');
 // The page comes from the injected route and the default layout. callout is a
 // plain component. icon imports the package's compiled code and Lucide, form
-// reads the site's settings, and media finds a file next to the page through
+// reads the site's settings, and embed finds a file next to the page through
 // import.meta.glob, so each proves a different kind of import.
 const blocks = [
   '<div class="callout callout-warning" role="note"><p>Built from the packed package.</p></div>',
   '<svg class="icon icon-check"',
   '<form class="form" method="post" action="https://forms.example.com/signup">',
+  '<audio class="media media-audio" src="/_astro/bell.',
   '<title>Pack smoke</title>',
   // The default layout, with the name and the menu from content/site.json.
   '<a class="brand" href="/" aria-label="Smoke site, home">Smoke site</a>',
@@ -173,7 +176,7 @@ const blocks = [
 // A picture next to the page: AVIF first with WebP behind it, its width and height, and loaded at once as the page's first.
 const picture = html.match(/<picture><source srcset="\/_astro\/workshop\.[\w-]+\.avif[^"]*" type="image\/avif"[^>]*><img [^>]*>/)?.[0] ?? '';
 if (!/src="\/_astro\/workshop\.[\w-]+\.webp"/.test(picture) || !['alt="A picture next to the page"', 'width="80"', 'height="60"', 'fetchpriority="high"'].every((part) => picture.includes(part)) || picture.includes('loading="lazy"')) {
-  throw new Error(`The built page has no optimised media image:\n${html}`);
+  throw new Error(`The built page has no optimised image:\n${html}`);
 }
 for (const block of blocks) {
   if (!html.includes(block)) throw new Error(`The built page is missing a block. Expected ${block} in:\n${html}`);

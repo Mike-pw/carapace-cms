@@ -57,4 +57,4 @@ This site sends no script to visitors. A quiz, a calculator, a filter or a game 
 | --- | --- |
 | Their site built for the first time | `build-site.md` |
 | A change to a built site | `change-site.md` |
-| A colour or a font, motion, a form, a collection (recipes, events), something interactive, their own block, or a count of visitors | `theme.md`, `motion.md`, `forms.md`, `collections.md`, `interactive.md`, `own-blocks.md`, `analytics.md` |
+| A colour or a font, motion, a form, a collection (recipes), something interactive, their own block, or a count of visitors | `theme.md`, `motion.md`, `forms.md`, `collections.md`, `interactive.md`, `own-blocks.md`, `analytics.md` |

@@ -56,8 +56,8 @@ describe('the block contract', () => {
       path.join(root, settingsFile),
       JSON.stringify({
         forms: { contact: { endpoint: 'https://forms.example/f', fields: [{ name: 'email', label: 'Email', type: 'email', required: true }], submit: 'Send message' } },
-        // And a list, for the block that shows one.
-        lists: (JSON.parse(readFileSync(path.join(import.meta.dirname, 'fixtures/lists', settingsFile), 'utf8')) as { lists: unknown }).lists,
+        // And a collection, for the block that shows one.
+        collections: (JSON.parse(readFileSync(path.join(import.meta.dirname, 'fixtures/lists', settingsFile), 'utf8')) as { collections: unknown }).collections,
       }),
     );
     cpSync(path.join(import.meta.dirname, 'fixtures/lists/content/drinks'), path.join(root, 'content/drinks'), { recursive: true });

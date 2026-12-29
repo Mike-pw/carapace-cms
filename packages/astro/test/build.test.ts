@@ -92,9 +92,9 @@ describe('the basic fixture', () => {
     );
   });
 
-  test('media optimises a file next to the page, the same way ![alt](./file.png) does', () => {
+  test('a Markdown image next to the page is optimised, in a figure as anywhere', () => {
     expect(built('about/index.html')).toMatch(
-      /<figure><picture><source srcset="\/_astro\/workshop\.[\w-]+\.avif 80w" type="image\/avif" sizes="[^"]+"><img src="\/_astro\/workshop\.[\w-]+\.webp" srcset="[^"]+" alt="Two people repairing a bicycle" sizes="[^"]+" loading="eager" decoding="sync" fetchpriority="high"[^>]* width="80" height="60" class="media media-image"><\/picture><figcaption>Our workshop in 2026\.<\/figcaption><\/figure>/,
+      /<figure><p><picture><source srcset="\/_astro\/workshop\.[\w-]+\.avif 80w" type="image\/avif" sizes="[^"]+"><img src="\/_astro\/workshop\.[\w-]+\.webp" srcset="[^"]+" alt="Two people repairing a bicycle" sizes="[^"]+" loading="eager" decoding="sync" fetchpriority="high"[^>]* width="80" height="60" class="media media-image"><\/picture><\/p>\s*<figcaption>Our workshop in 2026\.<\/figcaption><\/figure>/,
     );
   });
 
@@ -127,18 +127,17 @@ describe('the basic fixture', () => {
         ' at a glance.</p>',
     ],
     [
-      'figure and media',
-      '<figure><img class="media media-image" src="/workshop.svg" alt="Two people repairing a bicycle" loading="eager" decoding="async" fetchpriority="high">' +
+      'figure and a Markdown image',
+      '<figure><p><img class="media media-image" src="/workshop.svg" alt="Two people repairing a bicycle" loading="eager" decoding="async" fetchpriority="high"></p>' +
         '<figcaption>Our workshop in 2026.</figcaption></figure>',
     ],
-    ['media, decorative', '<img class="media media-image" src="/divider.svg" alt loading="lazy" decoding="async">'],
     [
-      'media, video',
+      'embed, a video',
       '<video class="media media-video" src="/tour.mp4" controls aria-label="A tour of the workshop" preload="metadata"></video>',
     ],
-    ['media, audio', '<audio class="media media-audio" src="/bell.mp3" controls aria-label="The shop bell"></audio>'],
+    ['embed, an audio clip', '<audio class="media media-audio" src="/bell.mp3" controls aria-label="The shop bell"></audio>'],
     [
-      'media, embed',
+      'embed, a page',
       '<iframe class="media media-embed" src="https://www.youtube-nocookie.com/embed/M7lc1UVf-VE" ' +
         'title="A tour of the workshop" loading="lazy" ' +
         'sandbox="allow-scripts allow-same-origin allow-presentation allow-popups" ' +
@@ -480,10 +479,10 @@ test('a page that names a form the site config does not have fails the build, wi
   );
 });
 
-test('a media file that is not next to the page fails the build, with its line', { timeout: 60_000 }, async () => {
+test('an embed file that is not next to the page fails the build, with its line', { timeout: 60_000 }, async () => {
   expect(await failure('missing-file')).toContain(
     'The content has problems, so nothing was built.\n\n' +
-      "content/index.mdoc:8  error  'media' names './nowhere.png', and there is no file at content/nowhere.png.\n" +
+      "content/index.mdoc:8  error  'embed' names './nowhere.mp4', and there is no file at content/nowhere.mp4.\n" +
       '  fix: Put the file there, next to the page, or fix the name.\n',
   );
 });
@@ -530,7 +529,6 @@ We do.
 Yes, for a tune-up.
 {% /details %}
 
-{% plans %}
 {% plan
    name="Tune-up"
    price="$60"
@@ -539,7 +537,6 @@ Yes, for a tune-up.
    action="Book a tune-up" %}
 - Gears and brakes adjusted
 {% /plan %}
-{% /plans %}
 `,
     );
     result = await build(copy);

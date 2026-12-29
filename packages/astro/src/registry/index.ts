@@ -212,7 +212,7 @@ Simple plans for small sites.
 
   embed: {
     description: 'A video, an audio clip, or a page of another site such as a map.',
-    useWhen: 'The page plays something, or shows a map or a video from a video host. A picture is plain Markdown, `![alt](./file.jpg)`, and a picture with a caption is figure.',
+    useWhen: 'The page plays something, or shows a map or a video from its host. A picture is plain Markdown, `![alt](./file.jpg)`.',
     attributes: {
       src: {
         type: 'url',
@@ -247,7 +247,7 @@ Simple plans for small sites.
 
   callout: {
     description: 'A note, tip, warning or error in a coloured box.',
-    useWhen: 'The reader must not miss one short point. Use sparingly, or none of them stand out. For a quiet side remark with no colour, use aside.',
+    useWhen: 'The reader must not miss one short point, so it gets a coloured box. Use sparingly, or none of them stand out. For a quiet side remark, use aside.',
     attributes: {
       type: {
         type: 'string',
@@ -357,7 +357,7 @@ We reply within two working days.
 
   figure: {
     description: 'A picture, quote or table with a caption.',
-    useWhen: 'Something needs a caption or credit that stays attached to it. A picture with no caption is plain Markdown, `![alt](./file.jpg)`.',
+    useWhen: 'Something needs a caption or credit that stays attached to it. A picture with none is plain Markdown.',
     attributes: {
       caption: {
         type: 'string',
@@ -455,7 +455,7 @@ Pick a day on the booking page.
 
   aside: {
     description: 'A quiet side remark, set apart from the main text with no colour.',
-    useWhen: 'Background or a side story the page still makes sense without. For a point the reader must not miss, use callout, a coloured box.',
+    useWhen: 'A quiet side remark the page still makes sense without. For a point the reader must not miss, use callout.',
     attributes: {},
     children: 'flow',
     example: `{% aside %}
@@ -535,7 +535,7 @@ Repairs, parts and honest advice since 1987.
 
   stat: {
     description: 'One figure: a large number over a short label.',
-    useWhen: 'A number makes the case: years open, jobs done, a rating. Put two to four in a grid. Use only numbers the person gave you.',
+    useWhen: 'A number makes the case: years open, jobs done, a rating. Put two to four in a grid. Never invent one.',
     attributes: {
       value: {
         type: 'string',
@@ -596,7 +596,7 @@ Repairs, parts and honest advice since 1987.
       },
       perPage: {
         type: 'number',
-        description: 'Split the collection over pages, this many to each: `/drinks/`, then `/drinks/2/`, with links under it. One such collection to a page, and not with `limit`.',
+        description: 'Split the collection over pages, this many to each: `/drinks/`, then `/drinks/2/`. One such collection to a page, and not with `limit`.',
         required: false,
       },
       columns: {
@@ -774,7 +774,7 @@ Honest advice, and a fair price.
 
   person: {
     description: 'One person: a picture, a name, what they do and a line about them.',
-    useWhen: 'A page introduces a team or a few named people. One for each person, in a grid. Use only what the person gave you, and never invent someone.',
+    useWhen: 'A page introduces a team or a few people. One for each, in a grid. Never invent someone.',
     attributes: {
       name: {
         type: 'string',
@@ -826,7 +826,7 @@ Knows every part number by heart.
 
   plan: {
     description: 'One thing to buy or book: its name, its price, what it includes and a button.',
-    useWhen: 'A page shows a price, or compares two to four side by side in a grid. What it includes goes between the tags, as a list. Use the prices the person gave you, and never invent one.',
+    useWhen: 'A page shows a price, or compares two to four in a grid. What it includes goes between the tags, as a list. Never invent a price.',
     attributes: {
       name: {
         type: 'string',

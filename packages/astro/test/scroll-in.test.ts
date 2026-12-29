@@ -123,6 +123,14 @@ describe('figures that count up', () => {
     expect([...watched].map((element) => element.id)).toEqual(['a', 'c']);
   });
 
+  test('a stat with count is watched by its figure, and one without is left alone', () => {
+    const { document, watched, show } = page('<p class="stat stat-count"><strong id="a">1,200</strong> <span>bikes <strong id="b">3</strong></span></p><p class="stat"><strong id="c">38</strong> <span>years</span></p>');
+    watchCounts(document);
+    expect([...watched].map((element) => element.id)).toEqual(['a']);
+    show(document.getElementById('a') as HTMLElement);
+    expect(document.querySelector('#a [aria-hidden="true"]')?.textContent).toBe('0');
+  });
+
   test('the page holds the real figure until it is seen, then it counts up and ends exactly as written', () => {
     const { document, show, frame } = page(stats);
     watchCounts(document);
@@ -165,9 +173,10 @@ describe('in the check, the stylesheet and the script', () => {
       .filter(({ level }) => level === 'error')
       .map(({ message }) => message);
 
-  test('section, grid and figure take reveal, and stats takes count', () => {
+  test('section, grid and figure take reveal, and stat and the old stats take count', () => {
     expect(said('{% section reveal=true %}\nWords.\n{% /section %}')).toEqual([]);
     expect(said('{% grid reveal=true %}\n{% card %}\nOne.\n{% /card %}\n{% /grid %}')).toEqual([]);
+    expect(said('{% stat value="38" label="years on Mill Lane" count=true /%}')).toEqual([]);
     expect(said('{% stats count=true %}\n- **38** years on Mill Lane\n{% /stats %}')).toEqual([]);
     expect(said('{% card reveal=true %}\nOne.\n{% /card %}')).toHaveLength(1);
   });

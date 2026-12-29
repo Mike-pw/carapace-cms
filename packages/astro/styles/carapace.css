@@ -1694,6 +1694,11 @@ figure {
   margin: 0 0 1.6rem;
 }
 
+/* A Markdown image is in a paragraph of its own. The caption sits as close to it as to anything else. */
+figure > p:has(> :is(img, picture)) {
+  margin: 0;
+}
+
 figcaption {
   color: var(--muted);
   font-size: 0.9rem;

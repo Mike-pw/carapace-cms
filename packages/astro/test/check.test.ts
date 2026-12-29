@@ -34,6 +34,8 @@ const page = (body: string): string => `${frontmatter}\n# Opening hours\n\n${bod
 const bodyStarts = 8;
 
 const problemsIn = (source: string): Problem[] => checkPage(source, 'content/index.mdoc');
+/** The same, with no warning: an old block has one of its own on each use (block-grammar.test.ts). */
+const errors = (source: string): string[] => problemsIn(source).filter(({ level }) => level === 'error').map(({ line, message }) => `${line}: ${message}`);
 /** Every problem in a page, as `line: message`. */
 const found = (source: string): string[] => problemsIn(source).map(({ line, message }) => `${line}: ${message}`);
 
@@ -200,8 +202,8 @@ describe('block tags go on their own lines', () => {
   });
 
   test('so is a block in the middle of a sentence', () => {
-    expect(found(page('See the photo {% media src="./a.jpg" alt="A door" /%} here.\n'))).toEqual([
-      `${bodyStarts}: 'media' must have its opening and closing tags on their own lines.`,
+    expect(found(page('See the film {% embed src="./a.mp4" alt="A door" /%} here.\n'))).toEqual([
+      `${bodyStarts}: 'embed' must have its opening and closing tags on their own lines.`,
     ]);
   });
 
@@ -245,18 +247,24 @@ describe('HTML written into a page', () => {
 });
 
 describe('alt text', () => {
-  test('media needs alt', () => {
-    const [problem, ...rest] = problemsIn(page('{% media src="./a.jpg" /%}\n'));
+  test('embed needs alt', () => {
+    expect(found(page('{% embed src="./a.mp4" /%}\n'))).toEqual([`${bodyStarts}: 'embed' needs the attribute 'alt'.`]);
+    expect(found(page('{% embed src="./a.mp4" alt="  " /%}\n'))).toEqual([`${bodyStarts}: 'embed' needs alt text.`]);
+    expect(found(page('{% embed src="./a.mp4" alt="A tour" /%}\n'))).toEqual([]);
+  });
+
+  test('the old media needs alt', () => {
+    const [problem, ...rest] = problemsIn(page('{% media src="./a.jpg" /%}\n')).filter(({ level }) => level === 'error');
     expect(problem).toMatchObject({ line: bodyStarts, message: "'media' needs alt text." });
     expect(problem?.fix).toContain('decorative=true');
     expect(rest).toEqual([]);
-    expect(found(page('{% media src="./a.jpg" alt="  " /%}\n'))).toEqual([`${bodyStarts}: 'media' needs alt text.`]);
+    expect(errors(page('{% media src="./a.jpg" alt="  " /%}\n'))).toEqual([`${bodyStarts}: 'media' needs alt text.`]);
   });
 
   test('or decorative=true', () => {
-    expect(found(page('{% media src="./a.jpg" decorative=true /%}\n'))).toEqual([]);
-    expect(found(page('{% media src="./a.jpg" alt="A red door" /%}\n'))).toEqual([]);
-    expect(found(page('{% media src="./a.jpg" decorative=false /%}\n'))).toEqual([`${bodyStarts}: 'media' needs alt text.`]);
+    expect(errors(page('{% media src="./a.jpg" decorative=true /%}\n'))).toEqual([]);
+    expect(errors(page('{% media src="./a.jpg" alt="A red door" /%}\n'))).toEqual([]);
+    expect(errors(page('{% media src="./a.jpg" decorative=false /%}\n'))).toEqual([`${bodyStarts}: 'media' needs alt text.`]);
   });
 
   test('a Markdown image needs it too', () => {
@@ -323,7 +331,7 @@ describe('the registry is the whole grammar', () => {
     const [problem] = problemsIn(page('{% callot %}\nText.\n{% /callot %}\n'));
     expect(problem?.message).toBe("'callot' is not a tag in the registry.");
     expect(problem?.fix).toBe(
-      "Did you mean 'callout'? Use one of: section, grid, stack, card, media, callout, button, icon, form, figure, details, tabs, tab, aside, hero, steps, stats, entries, business, quote, badge, gallery, carousel, people, person, timeline, plans, plan, logos, table. Or write it as plain Markdown.",
+      "Did you mean 'callout'? Use one of: section, grid, stack, card, embed, callout, button, icon, form, figure, details, tabs, tab, aside, hero, steps, stat, collection, business, quote, badge, gallery, carousel, person, timeline, plan, logos, table. Or write it as plain Markdown.",
     );
   });
 
@@ -370,7 +378,7 @@ describe('one problem for one mistake', () => {
   });
 
   test('a tag that takes no content, written without its slash', () => {
-    expect(found(page('{% media src="./a.jpg" alt="A door" %}\n\nMore text.\n'))).toEqual([`${bodyStarts}: 'media' is not closed.`]);
+    expect(found(page('{% embed src="./a.mp4" alt="A door" %}\n\nMore text.\n'))).toEqual([`${bodyStarts}: 'embed' is not closed.`]);
   });
 
   test('a tag that is never closed', () => {
@@ -407,7 +415,7 @@ describe('one problem for one mistake', () => {
 });
 
 describe('the embed list', () => {
-  const embed = (src: string): string => page(`{% media type="embed" src="${src}" alt="A tour of the workshop" /%}\n`);
+  const embed = (src: string): string => page(`{% embed src="${src}" alt="A tour of the workshop" /%}\n`);
   const list = 'www.youtube-nocookie.com and player.vimeo.com';
 
   test.each(['https://www.youtube-nocookie.com/embed/M7lc1UVf-VE', 'https://player.vimeo.com/video/76979871'])(
@@ -432,7 +440,6 @@ describe('the embed list', () => {
     'https://evil.player.vimeo.com/video/1',
     'https://youtube-nocookie.com/embed/M7lc1UVf-VE',
     'http://player.vimeo.com/video/1',
-    '/embed/1',
   ])('so does %s', (src) => {
     expect(found(embed(src))).toEqual([`${bodyStarts}: An embed comes only from ${list}, over https. Got '${src}'.`]);
   });
@@ -446,8 +453,9 @@ describe('the embed list', () => {
     );
   });
 
-  test('an image or a video from another host is not an embed, and passes', () => {
-    expect(found(page('{% media src="https://images.example.com/a.jpg" alt="A bicycle" /%}\n'))).toEqual([]);
+  test('a video or an audio file from another host is no embedded page, and passes', () => {
+    expect(found(embed('https://videos.example.com/a.mp4'))).toEqual([]);
+    expect(found(embed('https://videos.example.com/a.mp3?v=2'))).toEqual([]);
   });
 
   test('a site’s own list replaces the default', () => {
@@ -536,17 +544,17 @@ describe('a file next to the page', () => {
   const using = (source: string, find: FindFile): string[] =>
     checkPage(source, 'content/index.mdoc', settingsFrom(), find).map(({ line, message }) => `${line}: ${message}`);
 
-  test('that is there passes, in media and in a Markdown image', () => {
-    const source = page('{% media src="./photo.jpg" alt="A bicycle" /%}\n\n![A wheel](./wheel.png)\n');
-    expect(using(source, beside('./photo.jpg', './wheel.png'))).toEqual([]);
+  test('that is there passes, in embed and in a Markdown image', () => {
+    const source = page('{% embed src="./tour.mp4" alt="A tour" /%}\n\n![A wheel](./wheel.png)\n');
+    expect(using(source, beside('./tour.mp4', './wheel.png'))).toEqual([]);
   });
 
   test('that is missing fails, with the line and where it was looked for', () => {
-    const source = page('{% media src="./photo.jpg" alt="A bicycle" /%}\n\n![A wheel](./wheel.png)\n');
+    const source = page('{% embed src="./tour.mp4" alt="A tour" /%}\n\n![A wheel](./wheel.png)\n');
     expect(checkPage(source, 'content/index.mdoc', settingsFrom(), beside())).toMatchObject([
       {
         line: bodyStarts,
-        message: "'media' names './photo.jpg', and there is no file at content/photo.jpg.",
+        message: "'embed' names './tour.mp4', and there is no file at content/tour.mp4.",
         fix: 'Put the file there, next to the page, or fix the name.',
       },
       { line: bodyStarts + 2, message: "The image names './wheel.png', and there is no file at content/wheel.png." },
@@ -561,30 +569,31 @@ describe('a file next to the page', () => {
     expect(using(source, beside('./share.png'))).toEqual([]);
   });
 
-  test('has to be a file its type of media loads', () => {
+  test('of the old media has to be a file its type loads', () => {
     const find = beside('./tour.mp4', './notes.pdf');
-    expect(checkPage(page('{% media src="./tour.mp4" alt="A tour" /%}\n'), 'content/index.mdoc', settingsFrom(), find)).toMatchObject([
+    expect(checkPage(page('{% media src="./tour.mp4" alt="A tour" /%}\n'), 'content/index.mdoc', settingsFrom(), find).filter(({ level }) => level === 'error')).toMatchObject([
       {
         line: bodyStarts,
         message: `'media' with type="image" loads a png, jpg, jpeg, webp, avif, gif or svg file. Got './tour.mp4'.`,
         fix: 'Set type="video", or name an image file.',
       },
     ]);
-    expect(using(page('{% media src="./tour.mp4" type="video" alt="A tour" /%}\n'), find)).toEqual([]);
-    expect(using(page('{% media src="./notes.pdf" type="audio" alt="Notes" /%}\n'), find)).toEqual([
+    const wrong = (source: string): string[] => using(source, find).filter((each) => !each.includes("'media' is an old block"));
+    expect(wrong(page('{% media src="./tour.mp4" type="video" alt="A tour" /%}\n'))).toEqual([]);
+    expect(wrong(page('{% media src="./notes.pdf" type="audio" alt="Notes" /%}\n'))).toEqual([
       `${bodyStarts}: 'media' with type="audio" loads a mp3, m4a, ogg or wav file. Got './notes.pdf'.`,
     ]);
   });
 
   test('a site path or an address on another host is not looked for', () => {
-    const source = page('{% media src="/logo.svg" alt="The logo" /%}\n\n![A wheel](https://images.example.com/wheel.png)\n');
+    const source = page('{% embed src="/tour.mp4" alt="A tour" /%}\n\n![A wheel](https://images.example.com/wheel.png)\n');
     expect(using(source, beside())).toEqual([]);
   });
 
   test('is found by the command, in the real folder', async () => {
     const result = await carapace('check', '--root', fixture('missing-file'));
     expect(result.stdout).toContain(
-      "content/index.mdoc:8  error  'media' names './nowhere.png', and there is no file at content/nowhere.png.",
+      "content/index.mdoc:8  error  'embed' names './nowhere.mp4', and there is no file at content/nowhere.mp4.",
     );
     expect(result.code).toBe(1);
     // The basic fixture has its file: content/workshop.png, named by content/about.mdoc.
@@ -592,10 +601,10 @@ describe('a file next to the page', () => {
   });
 
   test('a form and a file that are both wrong are both reported, in one run', () => {
-    const source = page('{% form name="signup" /%}\n\n{% media src="./photo.jpg" alt="A bicycle" /%}\n');
+    const source = page('{% form name="signup" /%}\n\n{% embed src="./tour.mp4" alt="A tour" /%}\n');
     expect(using(source, beside())).toEqual([
       `${bodyStarts}: The site has no form named 'signup'.`,
-      `${bodyStarts + 2}: 'media' names './photo.jpg', and there is no file at content/photo.jpg.`,
+      `${bodyStarts + 2}: 'embed' names './tour.mp4', and there is no file at content/tour.mp4.`,
     ]);
   });
 });

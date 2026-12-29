@@ -1,6 +1,6 @@
 # stat
 
-One figure: a large number over a short label. A number makes the case: years open, jobs done, a rating. Put two to four in a grid. Use only numbers the person gave you.
+One figure: a large number over a short label. A number makes the case: years open, jobs done, a rating. Put two to four in a grid. Never invent one.
 
 - `value` (string, required). The figure as it should read, such as "1,200", "4.9" or "38%".
 - `label` (string, required). What the figure counts, in a few words.

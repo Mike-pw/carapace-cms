@@ -191,14 +191,18 @@ describe('the url type', () => {
     );
     expect(urls).toEqual([
       ['card', 'href'],
-      ['media', 'src'],
-      ['media', 'poster'],
-      ['media', 'captions'],
+      ['embed', 'src'],
+      ['embed', 'poster'],
+      ['embed', 'captions'],
       ['button', 'href'],
       ['hero', 'image'],
       ['quote', 'image'],
       ['person', 'image'],
       ['plan', 'href'],
+      // The old block.
+      ['media', 'src'],
+      ['media', 'poster'],
+      ['media', 'captions'],
     ]);
 
     for (const [name, attribute] of urls) {
@@ -244,11 +248,13 @@ describe('the preset', () => {
       });
       expect(existsSync(path.join(components, componentFile(name))), name).toBe(true);
     }
+    // The old `entries` is drawn by the component of its new name.
+    expect(componentFile('entries')).toBe('Collection.astro');
     // Seven files here are not blocks: the analytics loader, which the page route adds and content can't name,
     // the three scripts a block can bring (a form with a fallback, a carousel's buttons, a gallery's large pictures),
     // the one drawer of pictures every block uses, the Markdown image that goes through it, and the picture a block names.
     const notBlocks = ['Analytics.astro', 'ColourSwitch.astro', 'CarouselMove.astro', 'FormSend.astro', 'LightboxMove.astro', 'MarkdownImage.astro', 'SectionLinkCopy.astro', 'CodeCopy.astro', 'ScrollWatch.astro', 'Filter.astro', 'TabsMove.astro', 'PagePic.astro', 'Pic.astro'];
-    expect(readdirSync(components).sort()).toEqual([...withComponent.map(componentFile), ...notBlocks].sort());
+    expect(readdirSync(components).sort()).toEqual([...new Set(withComponent.map(componentFile)), ...notBlocks].sort());
   });
 
   test('leaves table to Markdoc, which builds the rows and cells itself', () => {

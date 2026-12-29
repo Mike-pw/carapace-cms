@@ -5,7 +5,7 @@ import { checkPage, type FindFile } from '../src/check/page.js';
 import { matches, plain, watchFilters } from '../src/filter-list.js';
 import { settingsFrom } from '../src/settings.js';
 
-/** The search box over a grid, a stack or a list of entries (step 19): drawn hidden by the build, shown by this script. */
+/** The search box over a grid, a stack or a collection (step 19): drawn hidden by the build, shown by this script. */
 
 describe('how words are compared', () => {
   test('small letters, no accents, one space', () => {
@@ -119,16 +119,16 @@ describe('the search box on the page', () => {
 describe('filter, in the check', () => {
   const page = (body: string): string => `---\ntitle: A page\ndescription: A page that holds one block, to read what the check says about it.\n---\n\n# A page\n\n${body}\n`;
   const there: FindFile = (name) => ({ path: `content/${name.replace('./', '')}`, exists: true });
-  const settings = settingsFrom({ lists: { drinks: { pages: true, fields: {} } } });
+  const settings = settingsFrom({ collections: { drinks: { pages: true, fields: {} } } });
   const said = (body: string): string[] => checkPage(page(body), 'content/index.mdoc', settings, there).filter(({ level }) => level === 'error').map(({ message }) => message);
 
-  test('a grid, a stack and a list of entries take it', () => {
+  test('a grid, a stack and a collection take it', () => {
     expect(said('{% grid filter="Search the services" %}\n{% card %}\nA tune-up.\n{% /card %}\n{% /grid %}')).toEqual([]);
     expect(said('{% stack filter="Search the questions" %}\n{% details summary="Hours" %}\nNine to five.\n{% /details %}\n{% /stack %}')).toEqual([]);
-    expect(said('{% entries from="drinks" filter="Search the drinks" /%}')).toEqual([]);
+    expect(said('{% collection from="drinks" filter="Search the drinks" /%}')).toEqual([]);
   });
 
   test('a list split over pages can’t have one, since it would search one page', () => {
-    expect(said('{% entries from="drinks" perPage=12 filter="Search the drinks" /%}')).toEqual([`'entries' has both 'filter' and 'perPage'.`]);
+    expect(said('{% collection from="drinks" perPage=12 filter="Search the drinks" /%}')).toEqual([`'collection' has both 'filter' and 'perPage'.`]);
   });
 });

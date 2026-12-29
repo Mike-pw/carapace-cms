@@ -1,6 +1,6 @@
 # aside
 
-A quiet side remark, set apart from the main text with no colour. Background or a side story the page still makes sense without. For a point the reader must not miss, use callout, a coloured box.
+A quiet side remark, set apart from the main text with no colour. A quiet side remark the page still makes sense without. For a point the reader must not miss, use callout.
 
 No attributes.
 

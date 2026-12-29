@@ -30,7 +30,7 @@ describe('carapace.settings.json', () => {
   });
 
   test.each([
-    ['a name it doesn’t know', { embed: [] }, 'it has "embed", which isn\'t a setting.\n  fix: Use "layout", "forms", "embeds", "lists", "analytics", or take it out.'],
+    ['a name it doesn’t know', { embed: [] }, 'it has "embed", which isn\'t a setting.\n  fix: Use "layout", "forms", "embeds", "collections", "analytics", or take it out.'],
     ['a list, not an object', [], 'it must hold one object.'],
     ['plugins, which are code', { plugins: [] }, '"plugins" can\'t be set here, because a plugin is code.\n  fix: Put it in src/blocks.mjs'],
     ['the legacy list, which loosens a check', { legacy: ['src/pages/**'] }, '"legacy" can\'t be set here.'],
@@ -85,7 +85,7 @@ describe('a site whose config is two lines', () => {
     writeFileSync(path.join(root, 'src/layouts/Own.astro'), '<html lang="en"><head><meta charset="utf-8" /><title>Own</title></head><body data-own><main><slot /></main></body></html>\n');
     writeFileSync(
       path.join(root, 'content/index.mdoc'),
-      '---\ntitle: Home\ndescription: A page with a form and an embed.\n---\n\n# Home\n\n{% form name="contact" /%}\n\n{% media type="embed" src="https://www.loom.com/embed/abc" alt="A film" /%}\n',
+      '---\ntitle: Home\ndescription: A page with a form and an embed.\n---\n\n# Home\n\n{% form name="contact" /%}\n\n{% embed src="https://www.loom.com/embed/abc" alt="A film" /%}\n',
     );
     writeFileSync(
       path.join(root, settingsFile),
