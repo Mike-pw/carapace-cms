@@ -1709,7 +1709,12 @@ details {
 }
 
 details[open] {
-  padding-bottom: 0.4rem;
+  padding-bottom: 1.1rem;
+}
+
+/* The room under the last line is the box's own, so that line's margin can't jump out when the box finishes opening. */
+details:not([name='site-nav'], .site-menu) > :last-child {
+  margin-bottom: 0;
 }
 
 /* A details in a page slides open and shut: its height moves with its fade, so the box never jumps.
