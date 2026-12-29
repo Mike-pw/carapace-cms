@@ -57,7 +57,7 @@ describe('the two rulesets', () => {
   test('protect main has four rules, asks for no approval, and lets nobody round it', () => {
     expect(protectMain.rules.map(({ type }) => type)).toEqual(['deletion', 'non_fast_forward', 'pull_request', 'required_status_checks']);
     expect(protectMain.rules[2]?.parameters?.required_approving_review_count).toBe(0);
-    expect(protectMain.rules[3]?.parameters?.required_status_checks).toEqual([{ context: 'check' }]);
+    expect(protectMain.rules[3]?.parameters?.required_status_checks).toEqual([{ context: 'check', integration_id: 15368 }]);
     expect(protectMain.bypass_actors).toEqual([]);
     expect(protectMain.conditions.ref_name.include).toEqual(['~DEFAULT_BRANCH']);
   });
@@ -246,7 +246,8 @@ describe('carapace harden with no option: both rules, and the guard by default',
     const real = github();
     let left = refusals;
     const gh: Gh = async (args, input) => {
-      if (args[2] === 'POST' && (input ?? '').includes('integration_id')) {
+      // The rule on the main branch names GitHub Actions, which every repository has. Only the guard's app can be missing.
+      if (args[2] === 'POST' && (input ?? '').includes(`"integration_id":${guardApp.id}`)) {
         if (other) throw new Error(other);
         if (left-- > 0) throw new Error(refusal);
       }
@@ -362,6 +363,19 @@ describe('carapace harden with no option: both rules, and the guard by default',
     expect(result.ok).toBe(true);
     expect(opened).toHaveLength(1);
     expect(rulesets.map(({ name }) => name)).toEqual(['Carapace: guard']);
+  });
+
+  test('if GitHub won’t tie the check to GitHub Actions, the rule still goes on, by name, and says so', async () => {
+    const real = github();
+    const gh: Gh = async (args, input) => {
+      if (args[2] === 'POST' && (input ?? '').includes('"integration_id":15368')) throw new Error(refusal);
+      return real.gh(args, input);
+    };
+    const result = await harden({ root: site(), guard: false, gh });
+    expect(result.ok).toBe(true);
+    expect(real.rulesets.map(({ name }) => name)).toEqual(['Carapace: protect main']);
+    expect(JSON.stringify(real.rulesets[0])).not.toContain('integration_id');
+    expect(result.lines.join('\n')).toContain('asks for it by name');
   });
 
   test('--no-guard never asks about the app', async () => {
