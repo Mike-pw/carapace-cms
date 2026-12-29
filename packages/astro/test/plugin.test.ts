@@ -150,7 +150,7 @@ describe('a block from a plugin', () => {
       {
         line: 12,
         fix:
-          "Did you mean 'pullquote'? Use one of: section, grid, stack, card, media, callout, button, icon, form, figure, details, aside, hero, steps, stats, entries, business, quote, badge, gallery, carousel, people, person, timeline, plans, plan, logos, table, pullquote. " +
+          "Did you mean 'pullquote'? Use one of: section, grid, stack, card, media, callout, button, icon, form, figure, details, tabs, tab, aside, hero, steps, stats, entries, business, quote, badge, gallery, carousel, people, person, timeline, plans, plan, logos, table, pullquote. " +
           'Or write it as plain Markdown.',
       },
     ]);
@@ -332,7 +332,7 @@ describe('a config error', () => {
   test('a plugin with no name, a name twice, or one of Carapace’s own names', () => {
     expect(config({ check: () => [] })).toThrow('Every plugin in carapace({ plugins: [...] }) is an object with a name. Got one without a name.');
     // The usual slip: the function, not what it returns.
-    expect(config(() => reviews())).toThrow('A plugin that takes options is a function: call it, as in plugins: [tabs()].');
+    expect(config(() => reviews())).toThrow('A plugin that takes options is a function: call it, as in plugins: [shop()].');
     expect(config(reviews(), reviews())).toThrow("Two plugins are named 'reviews'. Give each plugin its own name.");
     expect(config({ name: 'carapace:content' })).toThrow("A plugin can't be named 'carapace:content'. Names that start with 'carapace:' are Carapace's own.");
     expect(config({ name: 'reviews', check: 'yes' })).toThrow("The check of plugin 'reviews' must be a function that returns a list of problems.");

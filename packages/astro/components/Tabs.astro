@@ -1,0 +1,9 @@
+---
+// A few sections of which a visitor wants one. With no script they sit one under the other, each under its label.
+// Props come from the block registry, through the Markdoc schema.
+import TabsMove from './TabsMove.astro';
+
+const { label } = Astro.props;
+---
+<div class="tabs" data-label={label}><slot /></div>
+<TabsMove />

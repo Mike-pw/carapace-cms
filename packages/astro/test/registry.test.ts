@@ -12,6 +12,8 @@ const coreSet = [
   // The second batch (step C8).
   'quote', 'badge', 'gallery', 'carousel',
   'people', 'person', 'timeline', 'plans', 'plan', 'logos',
+  // Step 19: sections of which a visitor wants one.
+  'tabs', 'tab',
 ];
 
 const entry = (name: string): RegistryEntry => {
@@ -63,7 +65,7 @@ describe.each(coreSet)('%s', (name) => {
   test('has an example that uses only declared tags, attributes and values', () => {
     const tags = tagsIn(entry(name).example);
     // An item that only goes inside another block shows itself inside that block.
-    expect(tags[0]?.tag).toBe({ person: 'people', plan: 'plans' }[name] ?? name);
+    expect(tags[0]?.tag).toBe({ person: 'people', plan: 'plans', tab: 'tabs' }[name] ?? name);
     expect(tags.some(({ tag }) => tag === name)).toBe(true);
 
     for (const tag of tags) {

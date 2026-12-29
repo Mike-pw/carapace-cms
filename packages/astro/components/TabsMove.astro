@@ -1,0 +1,9 @@
+---
+// The script that turns a tabs block's sections into tabs (src/tabs-move.ts). Only a page with a tabs
+// block draws this, so no other page sends it. Astro bundles the script once a page and writes its hash into the page's policy.
+---
+<script>
+  import { watchTabs } from '../dist/tabs-move.js';
+
+  watchTabs(document);
+</script>

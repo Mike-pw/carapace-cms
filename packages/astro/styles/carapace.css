@@ -1451,6 +1451,74 @@ a.card-accent h3::after {
   cursor: pointer;
 }
 
+/* Tabs. With no script each section sits under the one before, under its label. The script adds the row and the class. */
+.tabs {
+  margin: 0 0 1.6rem;
+}
+
+.tab + .tab {
+  margin-top: 1.4rem;
+  padding-top: 1.2rem;
+  border-top: 1px solid var(--line);
+}
+
+.tab-label {
+  margin: 0 0 0.5rem;
+  color: var(--ink);
+  font-weight: 650;
+}
+
+.tab > :last-child {
+  margin-bottom: 0;
+}
+
+.tab-label + :is(h2, h3, h4) {
+  margin-top: 0;
+}
+
+.tab-list {
+  display: flex;
+  gap: 0.25rem;
+  margin-bottom: 1.2rem;
+  border-bottom: 1px solid var(--line);
+  overflow-x: auto;
+}
+
+.tab-button {
+  flex: none;
+  min-height: 2.75rem;
+  padding: 0.5rem 0.9rem;
+  margin-bottom: -1px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  transition: color var(--speed) var(--ease), border-color var(--speed) var(--ease);
+}
+
+.tab-button:hover {
+  color: var(--ink);
+}
+
+/* The row scrolls sideways when it is too long, which would cut a ring drawn outside the tab. */
+.tab-button:focus-visible {
+  outline-offset: -2px;
+}
+
+.tab-button[aria-selected='true'] {
+  color: var(--ink);
+  border-bottom-color: var(--accent);
+}
+
+.tabs-on > .tab + .tab {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}
+
 /* figure, details, aside */
 figure {
   margin: 0 0 1.6rem;
@@ -2453,6 +2521,22 @@ table :is(td, th):last-child :is(code, a) {
   .carousel-buttons,
   form {
     display: none;
+  }
+
+  /* Paper can't be clicked, so every tab's section prints, each under its label. */
+  .tab-list {
+    display: none;
+  }
+
+  .tabs-on > .tab[hidden],
+  .tabs-on > .tab > .tab-label[hidden] {
+    display: block;
+  }
+
+  .tabs-on > .tab + .tab {
+    margin-top: 1.4rem;
+    padding-top: 1.2rem;
+    border-top: 1px solid var(--line);
   }
 
   /* Paper can't be clicked, so a closed details shows what it holds. */

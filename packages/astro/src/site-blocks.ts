@@ -11,7 +11,7 @@ import type { CarapacePlugin, Plugins } from './plugin.js';
  * ```js
  * // src/blocks.mjs
  * export const blocks = { quiz: { ..., component: './src/blocks/Quiz.astro' } };
- * export const plugins = [tabs()]; // from a package, when there is one
+ * export const plugins = [shop()]; // from a package, when there is one
  * ```
  */
 export const blocksFile = 'src/blocks.mjs';
@@ -39,7 +39,7 @@ export async function readBlocksFile(root: string): Promise<Plugins> {
   }
   const { blocks, plugins } = module;
   if (blocks !== undefined && !isObject(blocks)) throw wrong('blocks must hold each block by its tag.', "Write it like export const blocks = { quiz: { ..., component: './src/blocks/Quiz.astro' } }.");
-  if (plugins !== undefined && !Array.isArray(plugins)) throw wrong('plugins must be a list.', 'Write it like export const plugins = [tabs()].');
+  if (plugins !== undefined && !Array.isArray(plugins)) throw wrong('plugins must be a list.', 'Write it like export const plugins = [shop()].');
   const own: CarapacePlugin[] = blocks && Object.keys(blocks).length > 0 ? [{ name: blocksFile, components: blocks as CarapacePlugin['components'] }] : [];
   return [...((plugins as Plugins | undefined) ?? []), ...own];
 }

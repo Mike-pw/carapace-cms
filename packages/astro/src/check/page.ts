@@ -668,8 +668,8 @@ export function checkPage(
           error(lineOf(node), `'${tag}' holds Markdown images and nothing else.`, tag === 'gallery' ? 'Write each picture on a line of its own between the tags, such as: ![Two people repairing a bicycle](./workshop.jpg). For a picture with a caption, use figure.' : 'Write each logo on a line of its own between the tags, with the name as its alt text, such as: ![Shimano](./shimano.svg).');
         }
       }
-      // people and plans each hold their own item and nothing else, and the item goes nowhere else.
-      for (const [outer, item] of [['people', 'person'], ['plans', 'plan']] as const) {
+      // people, plans and tabs each hold their own item and nothing else, and the item goes nowhere else.
+      for (const [outer, item] of [['people', 'person'], ['plans', 'plan'], ['tabs', 'tab']] as const) {
         if (tag === outer && (node.children.length === 0 || node.children.some((child) => child.type !== 'tag' || child.tag !== item))) {
           error(lineOf(node), `'${outer}' holds '${item}' blocks and nothing else.`, `Write one {% ${item} %} for each, between the tags.`);
         }

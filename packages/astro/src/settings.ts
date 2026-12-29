@@ -44,7 +44,7 @@ export interface CarapaceOptions {
    * The site's plugins, in the order they run. Each one can add metadata
    * fields (`schema`), blocks (`components`) and a check (`check`). A preset
    * is a plugin list, so a list can sit in the list:
-   * `plugins: [recommended, tabs()]`. Two plugins that register the same tag
+   * `plugins: [recommended, shop()]`. Two plugins that register the same tag
    * are a config error.
    */
   plugins?: Plugins;
