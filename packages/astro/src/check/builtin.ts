@@ -18,6 +18,7 @@ import { searchProblems } from './search.js';
 import { fileReader, htmlProblems } from './html.js';
 import { checkPage, type FindFile, type Problem } from './page.js';
 import { fileProblems } from './files.js';
+import { builtKeyProblems, keyProblems } from './keys.js';
 import { linkProblems, svgProblems } from './svg.js';
 
 /** A file a page names, looked for from the page's own folder. */
@@ -221,6 +222,11 @@ export function ownChecks(settings: Settings): CarapacePlugin[] {
       // from another site, a data file that doesn't parse, an SVG with a script. New, so each is a warning.
       name: `${ownPrefix}files`,
       check: (site) => (site.built ? [] : fileProblems(site.root)),
+    },
+    {
+      // A key in a known format, in any file of the site and in any built file, and a file that is a secret by its name.
+      name: `${ownPrefix}keys`,
+      check: (site) => (site.built ? builtKeyProblems(site.built.dir) : keyProblems(site.root)),
     },
     {
       // An SVG image is a document that can hold a script. Before the build, the ones in content/. After it, every one a browser can ask for.
