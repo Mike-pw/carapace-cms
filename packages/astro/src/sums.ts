@@ -24,6 +24,8 @@ export interface SumProblem {
 export interface PageSums {
   /** Whether the page has any of the four. */
   any: boolean;
+  /** Every value's name, in the order written. */
+  names: readonly string[];
   /** The answer for every value, from the fields' starting values. A sum with no answer is NaN. */
   answers: Readonly<Record<string, number>>;
   /** Each formula's steps, by the value's name. */
@@ -38,9 +40,9 @@ const text = (value: unknown): string | undefined => (typeof value === 'string' 
 const number = (value: unknown): number | undefined => (typeof value === 'number' && Number.isFinite(value) ? value : undefined);
 
 /** A formula read, or the problem with it. */
-function readFor(node: Node, what: string, written: string, problems: SumProblem[]): Formula | undefined {
+function readFor(node: Node, what: string, written: string, problems: SumProblem[], values: readonly string[]): Formula | undefined {
   try {
-    return read(written);
+    return read(written, values);
   } catch (error) {
     if (!(error instanceof FormulaError)) throw error;
     problems.push({ node, message: `${what}: ${error.message}`, fix: error.fix });
@@ -57,6 +59,9 @@ export function pageSums(document: Node): PageSums {
   const refused: string[] = [];
   const shown: Node[] = [];
   const conditions: [Node, Formula][] = [];
+  /** Formulas wait until every name on the page is known, since `total` and `count` are over names. */
+  const calcs: [Node, string | undefined, string][] = [];
+  const visibles: [Node, string][] = [];
   let any = false;
 
   /** A name nothing else on the page has, or a problem. */
@@ -119,8 +124,7 @@ export function pageSums(document: Node): PageSums {
       any = true;
       const name = fresh(node, 'calc');
       const written = text(node.attributes.formula);
-      const formula = written === undefined ? undefined : readFor(node, `The formula${name ? ` for '${name}'` : ''}`, written, problems);
-      if (name !== undefined && formula) formulas[name] = formula;
+      if (written !== undefined) calcs.push([node, name, written]);
     } else if (node.tag === 'output') {
       any = true;
       shown.push(node);
@@ -128,9 +132,18 @@ export function pageSums(document: Node): PageSums {
     const condition = text(node.attributes.visible);
     if (condition !== undefined && visibleBlocks.includes(node.tag ?? '')) {
       any = true;
-      const formula = readFor(node, `The formula in 'visible'`, condition, problems);
-      if (formula) conditions.push([node, formula]);
+      visibles.push([node, condition]);
     }
+  }
+
+  const every = [...nodes.keys()];
+  for (const [node, name, written] of calcs) {
+    const formula = readFor(node, `The formula${name ? ` for '${name}'` : ''}`, written, problems, every);
+    if (name !== undefined && formula) formulas[name] = formula;
+  }
+  for (const [node, condition] of visibles) {
+    const formula = readFor(node, `The formula in 'visible'`, condition, problems, every);
+    if (formula) conditions.push([node, formula]);
   }
 
   const known = [...Object.keys(start), ...Object.keys(formulas)];
@@ -150,6 +163,7 @@ export function pageSums(document: Node): PageSums {
 
   return {
     any,
+    names: every,
     answers: workAll(start, formulas, placed.order),
     steps: Object.fromEntries(Object.entries(formulas).map(([name, formula]) => [name, formula.steps])),
     order: Object.fromEntries(placed.order.map((name, at) => [name, at])),
@@ -158,10 +172,10 @@ export function pageSums(document: Node): PageSums {
 }
 
 /** A block's `visible`, as the build draws it: the steps for the browser, and whether it shows at the start. Nothing for a formula that can't be read. */
-export function visibleAt(written: unknown, answers: Readonly<Record<string, number>>): { steps: string; shown: boolean } | undefined {
+export function visibleAt(written: unknown, { answers, names }: Pick<PageSums, 'answers' | 'names'>): { steps: string; shown: boolean } | undefined {
   if (typeof written !== 'string') return undefined;
   try {
-    const { steps } = read(written);
+    const { steps } = read(written, names);
     return { steps, shown: shows(work(steps, answers)) };
   } catch {
     return undefined;
