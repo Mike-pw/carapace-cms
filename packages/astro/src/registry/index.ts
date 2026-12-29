@@ -980,7 +980,7 @@ const replaced: Registry = {
     },
     behaviour: null,
     group: 'media',
-    replacedBy: 'For a picture write ![alt](./file.jpg). For a video, audio or an embedded page use embed, such as {% embed src="./tour.mp4" alt="A tour of the workshop" /%}. It takes no type.',
+    replacedBy: 'For a picture write ![alt](./file.jpg), and for one that was decorative write ![](./file.jpg){% decorative=true %} on a line of its own. For a video, audio or an embedded page use embed, such as {% embed src="./tour.mp4" alt="A tour of the workshop" /%}. It takes no type.',
   },
 
   stats: {
