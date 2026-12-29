@@ -9,21 +9,14 @@
 .setup h2 {
   margin-top: 1rem;
 }
+.setup-message {
+  white-space: pre-wrap;
+}
 .setup-ideas {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.6rem;
-  list-style: none;
   margin: 0 0 1.1em;
-  padding: 0;
-}
-.setup-ideas li {
-  margin: 0;
-}
-.setup-quiet {
-  background: none;
-  color: var(--ink);
-  box-shadow: inset 0 0 0 2px var(--line-strong);
+  padding-inline-start: 1.2rem;
+  font-size: 0.9rem;
+  color: var(--muted);
 }
 .setup-small {
   font-size: 0.9rem;
