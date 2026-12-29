@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { describe, expect, test } from 'vitest';
-import { dataProblems, fileProblems, largestServed, redirectProblems, repoFiles, robotsProblems, stylesheetProblems } from '../src/check/files.js';
+import { dataProblems, fileProblems, largestServed, redirectProblems, repoFiles, robotsProblems, saysWhere, stylesheetProblems } from '../src/check/files.js';
 import { check } from '../src/check/index.js';
 
 /** What the files that can't run code hold (step L5, points 1 and 2). Each finding is a warning, since each is new. */
@@ -148,5 +148,36 @@ describe('harm an owner wouldn’t notice', () => {
       'warn content/index.mdoc:3 The home page is hidden from search engines.',
       'warn public/hill.jpg:1 This picture is 500 KB, and a file in public/ is sent to every visitor exactly as it is.',
     ]);
+  });
+});
+
+describe('a photo in public/ that says where it was taken', () => {
+  /** A JPEG's first bytes with an Exif block whose first folder holds these tags. Made here, so no real photo is in the repository. */
+  const jpeg = (...tags: number[]): Buffer => {
+    const folder = Buffer.alloc(2 + tags.length * 12 + 4);
+    folder.writeUInt16LE(tags.length, 0);
+    tags.forEach((tag, n) => {
+      folder.writeUInt16LE(tag, 2 + n * 12);
+      folder.writeUInt16LE(4, 4 + n * 12);
+      folder.writeUInt32LE(1, 6 + n * 12);
+    });
+    const tiff = Buffer.concat([Buffer.from('II*\0', 'latin1'), Buffer.from([8, 0, 0, 0]), folder]);
+    return Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe1, 0, tiff.length + 8]), Buffer.from('Exif\0\0', 'latin1'), tiff, Buffer.from([0xff, 0xd9])]);
+  };
+
+  test('a GPS entry is found, and a photo with a camera name alone or no Exif at all passes', () => {
+    expect(saysWhere(jpeg(0x010f, 0x8825))).toBe(true);
+    expect(saysWhere(jpeg(0x010f, 0x0110))).toBe(false);
+    expect(saysWhere(Buffer.from([0xff, 0xd8, 0xff, 0xd9]))).toBe(false);
+    expect(saysWhere(Buffer.from('Exif\0\0II', 'latin1'))).toBe(false);
+  });
+
+  test('the check says it for a JPEG in public/, and not for one in content/, which the build strips', () => {
+    const root = site();
+    mkdirSync(path.join(root, 'public'), { recursive: true });
+    writeFileSync(path.join(root, 'public/shop.jpg'), jpeg(0x8825));
+    writeFileSync(path.join(root, 'public/plain.jpeg'), jpeg(0x010f));
+    writeFileSync(path.join(root, 'content/shop.jpg'), jpeg(0x8825));
+    expect(said(root)).toEqual(['warn public/shop.jpg:1 This photo still says where it was taken, and a file in public/ is sent to every visitor exactly as it is.']);
   });
 });
