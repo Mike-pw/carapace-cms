@@ -50,6 +50,9 @@ describe('hero, in the check', () => {
 
   test('a page has one hero', () => {
     expect(said('{% hero %}\n# One\n{% /hero %}\n\n{% hero %}\nTwo\n{% /hero %}')).toEqual(['The page has a second hero.']);
+    // A cover is a picture behind the words, so it needs the picture.
+    expect(said('{% hero layout="cover" %}\n# One\n{% /hero %}')).toEqual([`'hero' has layout="cover" and no picture to put behind the words.`]);
+    expect(said('# One\n\n{% section width="wide" %}\nWords.\n{% /section %}')).toHaveLength(1);
   });
 });
 
@@ -147,6 +150,7 @@ describe('the four blocks in a built site', () => {
       '{% hero image="./hills.jpg" alt="Green hills" focus="top" %}\n# Bikes fixed while you wait\n\nSince 1987.\n\n{% button href="/contact/" label="Book a repair" /%}\n{% /hero %}\n\n![The same hills, further down](./hills.jpg)\n\n{% stats %}\n- **1,200** bikes a year\n- **38** years on Mill Lane\n{% /stats %}\n\n{% steps %}\n1. **Book a time.** Online or by phone.\n1. **Ride home.** Within the hour.\n{% /steps %}\n\n{% business /%}',
     );
     write('stacked', '{% hero image="./hills.jpg" alt="Green hills" layout="stacked" %}\n# Bikes fixed while you wait\n{% /hero %}');
+    write('cover', '{% hero image="./hills.jpg" alt="Green hills" layout="cover" %}\n# Bikes fixed while you wait\n{% /hero %}\n\n{% section tone="accent" width="full" %}\n## Opening hours\n\nMonday to Friday.\n{% /section %}\n\n{% section %}\n## Prices\n\nFair ones.\n{% /section %}');
     write('short', '{% hero image="./small.jpg" decorative=true %}\n# Bikes fixed while you wait\n{% /hero %}');
     write('plain', '{% hero %}\n# Bikes fixed while you wait\n\nSince 1987.\n{% /hero %}');
     write(
@@ -217,6 +221,17 @@ describe('the four blocks in a built site', () => {
     expect(hero).toContain(' width="1152" height="648"');
     expect(hero).toContain('sizes="(min-width: 1192px) 1152px, 100vw"');
     expect(hero).toContain('class="hero-picture pic-16x9 pic-center"');
+  });
+
+  test('a cover draws the picture behind the words, as wide as the screen, and a full band says so', () => {
+    const html = built('cover/index.html');
+    const [hero = ''] = pictures('cover/index.html');
+    expect(html).toContain('<div class="hero hero-cover">');
+    expect(hero).toContain('sizes="100vw"');
+    expect(hero).toContain('alt="Green hills"');
+    expect(hero).toContain('fetchpriority="high"');
+    expect(html).toContain('<section class="section section-accent section-full">');
+    expect(html).toContain('<section class="section section-plain">');
   });
 
   test('a file too short for the shape is drawn narrower, never made bigger, and a decorative one has empty alt text', () => {

@@ -152,6 +152,7 @@ export const pairs: readonly (readonly [text: string, on: string])[] = [
   ['--accent-ink', '--accent-soft'],
   ['--on-accent', '--accent'],
   ['--on-ink', '--band'],
+  ['--on-cover', '--cover'],
   ['--on-ink-soft', '--band'],
   ['--on-ink-muted', '--band'],
   ['--on-ink-faint', '--band'],
@@ -171,6 +172,13 @@ export const pairs: readonly (readonly [text: string, on: string])[] = [
 
 /** The colour of one kind of piece in a code block: every `--code-` name but the block's own text. */
 const codeKind = /^--code-(?!text$)/;
+
+/** How much of `--cover` the layer over a cover's picture is. The stylesheet draws it at the same share. */
+export const coverShare = 0.6;
+/** The layer over a picture that is all of one colour. */
+const over = (layer: Rgb, picture: number): Rgb => layer.map((part) => part * coverShare + picture * (1 - coverShare)) as unknown as Rgb;
+/** Words on what they sit on. On a cover that is a picture nobody has seen, so it is the worse of an all-white and an all-black one. */
+const contrastOn = (front: Rgb, back: Rgb, on: string): number => (on === '--cover' ? Math.min(contrast(front, over(back, 255)), contrast(front, over(back, 0))) : contrast(front, back));
 
 /** The least contrast text may have against what it sits on. */
 export const leastContrast = 4.5;
@@ -341,7 +349,7 @@ export function themeProblemsIn(source: string, file: string = siteStylesFile): 
         continue;
       }
       // Rounded down where it is shown, so 4.48 never reads as the 4.5 it falls short of.
-      const ratio = contrast(front, back);
+      const ratio = contrastOn(front, back, on);
       if (ratio >= leastContrast) continue;
       const look = dark ? 'dark' : 'light';
       // The one to change: the text when the site set it, or else what it sits on.

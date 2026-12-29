@@ -79,6 +79,13 @@ const core: Registry = {
         values: ['plain', 'accent'],
         default: 'plain',
       },
+      width: {
+        type: 'string',
+        description: '`full` runs the band from edge to edge of the screen. What it holds keeps to the page’s width.',
+        required: false,
+        values: ['default', 'full'],
+        default: 'default',
+      },
       reveal: {
         type: 'boolean',
         description: 'Fades the section in when a visitor scrolls to it. Decoration: leave it out unless the person asks for motion.',
@@ -541,12 +548,12 @@ The shop opened in 1987 in a converted stable.
     attributes: {
       image: {
         type: 'url',
-        description: 'The picture: a file next to the page. It is cropped to a fixed shape, so nothing jumps as it loads.',
+        description: 'The picture: a file next to the page, cropped to a fixed shape.',
         required: false,
       },
       alt: {
         type: 'string',
-        description: 'What the picture shows, for people who cannot see it. Needed with image, unless decorative is true.',
+        description: 'What the picture shows. Needed with image, unless decorative is true.',
         required: false,
       },
       decorative: {
@@ -557,9 +564,9 @@ The shop opened in 1987 in a converted stable.
       },
       layout: {
         type: 'string',
-        description: '`split` puts the picture beside the words. `stacked` centres the words and puts a wide picture under them.',
+        description: 'Where the picture goes: `split` beside the words, `stacked` under them, `cover` behind them, darkened, from edge to edge.',
         required: false,
-        values: ['split', 'stacked'],
+        values: ['split', 'stacked', 'cover'],
         default: 'split',
       },
       focus: {

@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, describe, expect, test } from 'vitest';
-import { colourOf, contrast, fontFiles, leastContrast, ownTokens, pairs, themeProblems, themeProblemsIn, tokensOf, motionProblemsIn } from '../src/theme.js';
+import { colourOf, contrast, coverShare, fontFiles, leastContrast, ownTokens, pairs, themeProblems, themeProblemsIn, tokensOf, motionProblemsIn } from '../src/theme.js';
 
 const repo = path.join(import.meta.dirname, '../../..');
 
@@ -253,5 +253,21 @@ describe('motion a site writes for itself', () => {
   test('Carapace’s own stylesheet passes its own three warnings', () => {
     const own = readFileSync(path.join(import.meta.dirname, '../styles/carapace.css'), 'utf8');
     expect(motionProblemsIn(own).map(({ line, message }) => `${line} ${message}`)).toEqual([]);
+  });
+});
+
+describe('the words on a cover', () => {
+  test('the layer and the words are held on a picture that is all white and on one that is all black', () => {
+    // Carapace's own: white on 60% black is 5.7:1 on white.
+    expect(themeProblemsIn(':root {\n  --cover: #000000;\n  --on-cover: #ffffff;\n}\n')).toEqual([]);
+    // A grey layer at 60% over a white picture is too pale for white words.
+    expect(themeProblemsIn(':root {\n  --cover: #333333;\n}\n')).toMatchObject([{ level: 'error', message: "'--on-cover' on '--cover' is 3.7:1 in light. Text needs 4.5:1 to be read." }, { level: 'error' }]);
+    // Dark words on a white layer read on a black picture too.
+    expect(themeProblemsIn(':root {\n  --cover: #ffffff;\n  --on-cover: #000000;\n}\n')).toEqual([]);
+  });
+
+  test('the stylesheet draws the layer at the share the check counts with', () => {
+    const css = readFileSync(path.join(repo, 'packages/astro/styles/carapace.css'), 'utf8');
+    expect(css).toMatch(new RegExp(`\\.hero-cover::before \\{[^}]*background: var\\(--cover\\);\\s*opacity: ${coverShare};`));
   });
 });

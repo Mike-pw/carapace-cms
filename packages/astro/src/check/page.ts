@@ -652,6 +652,9 @@ export function checkPage(
             picture(lineOf(node), image);
           }
         }
+        if (node.attributes.layout === 'cover' && image === undefined) {
+          error(lineOf(node), `'hero' has layout="cover" and no picture to put behind the words.`, 'Add image="./file.jpg" with alt="...", or take layout="cover" out.');
+        }
         heroes += 1;
         if (heroes === 2) error(lineOf(node), 'The page has a second hero.', 'A hero opens a page, once. Use a section for the rest.');
       }
