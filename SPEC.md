@@ -332,7 +332,7 @@ In Astro, each block is its registry entry plus one Astro component. The Markdoc
 | `stack` | Items in a row or column, with spacing |
 | `card` | One idea in a box |
 | `media` | Image, video, audio or embed, by reference only |
-| `callout` | A note, warning or tip |
+| `callout` | A note, tip, warning or error. `error` joined on 2026-12-28 with its three colours (`--error`, `--error-soft`, `--error-line`), and `badge` takes it as a tone |
 | `button` | A link drawn as a button, for the one thing a page wants people to do (added 2026-12-24) |
 | `icon` | An icon from the Lucide set |
 | `form` | A contact or signup form, posting to an endpoint named in the site config |

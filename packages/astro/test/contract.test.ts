@@ -152,11 +152,16 @@ describe('the stylesheet’s side of the contract', () => {
     expect(css).not.toMatch(/infinite/);
   });
 
-  test('a details in a page fades open, and the header’s menus are left alone', () => {
+  test('a details in a page fades open and shuts at once, and the header’s menus are left alone', () => {
     const closed = bodyOf("details:not([name='site-nav'], .site-menu)::details-content");
     expect(closed).toContain('opacity: 0');
-    expect(closed).toMatch(/transition: opacity var\(--speed\) var\(--ease\), content-visibility var\(--speed\) allow-discrete/);
-    expect(bodyOf("details:not([name='site-nav'], .site-menu)[open]::details-content")).toContain('opacity: 1');
+    // The line that is always there keeps its own room and weight (a change once dropped this rule, and no test saw it).
+    expect(bodyOf('summary')).toMatch(/font-weight: 650;[\s\S]*padding: 0\.9rem 0/);
+    // It shuts at once: the transition is on the open state only.
+    expect(closed).not.toContain('transition');
+    const open = bodyOf("details:not([name='site-nav'], .site-menu)[open]::details-content");
+    expect(open).toContain('opacity: 1');
+    expect(open).toMatch(/transition:\s*opacity var\(--speed\) var\(--ease\),\s*translate var\(--speed\) var\(--ease\),\s*content-visibility var\(--speed\) allow-discrete/);
   });
 
   test('a browser with no popover draws no large picture in the page', () => {

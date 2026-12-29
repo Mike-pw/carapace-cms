@@ -43,6 +43,9 @@
   --warn: #b45309;
   --warn-soft: #fff8eb;
   --warn-line: #f6dfb5;
+  --error: #b91c1c; /* a callout and a badge that say something is wrong or must not be done */
+  --error-soft: #fef2f2;
+  --error-line: #f5c6c6;
   --shadow: 0 1px 2px rgb(13 27 42 / 6%), 0 8px 24px rgb(13 27 42 / 6%); /* under a card that is a link */
 
   /* Fonts. */
@@ -102,6 +105,9 @@
     --warn: #f2b25c;
     --warn-soft: #33260f;
     --warn-line: #5e461d;
+    --error: #ff9a9a;
+    --error-soft: #3a1717;
+    --error-line: #6e2c2c;
     --shadow: 0 1px 2px rgb(0 0 0 / 30%), 0 8px 24px rgb(0 0 0 / 30%);
   }
 }
@@ -1426,6 +1432,12 @@ a.card-accent h3::after {
   border-left-color: var(--warn);
 }
 
+.callout-error {
+  background: var(--error-soft);
+  border-color: var(--error-line);
+  border-left-color: var(--error);
+}
+
 /* icon: sits in a line of text */
 .icon {
   display: inline-block;
@@ -1697,7 +1709,12 @@ details {
 }
 
 details[open] {
-  padding-bottom: 0.4rem;
+  padding-bottom: 1.1rem;
+}
+
+/* The room under the last line is the box's own padding, the same whatever the last thing in it is. */
+details:not([name='site-nav'], .site-menu) > :last-child {
+  margin-bottom: 0;
 }
 
 summary {
@@ -1707,15 +1724,22 @@ summary {
   padding: 0.9rem 0;
 }
 
-/* A details in a page opens with a fade. A browser that doesn't know the rule opens it at once.
+/* A details in a page opens with a short fade and a small drop, and shuts at once: a fade on the way out
+   left the open box standing for a moment and then snapping shut. Its height is not animated, since that
+   lays the page out again on every frame. A browser that doesn't know the rule opens it at once.
    The header's menus are left alone. */
 details:not([name='site-nav'], .site-menu)::details-content {
   opacity: 0;
-  transition: opacity var(--speed) var(--ease), content-visibility var(--speed) allow-discrete;
+  translate: 0 -0.25rem;
 }
 
 details:not([name='site-nav'], .site-menu)[open]::details-content {
   opacity: 1;
+  translate: 0 0;
+  transition:
+    opacity var(--speed) var(--ease),
+    translate var(--speed) var(--ease),
+    content-visibility var(--speed) allow-discrete;
 }
 
 aside {
@@ -2014,6 +2038,12 @@ aside {
   border-color: var(--warn-line);
   color: var(--warn);
   background: var(--warn-soft);
+}
+
+.badge-error {
+  border-color: var(--error-line);
+  color: var(--error);
+  background: var(--error-soft);
 }
 
 /* gallery: pictures in a grid. A paragraph of Markdown images is the grid's own row of items. */
@@ -2643,6 +2673,7 @@ table :is(td, th):last-child :is(code, a) {
     --note-soft: #fff !important;
     --tip-soft: #fff !important;
     --warn-soft: #fff !important;
+    --error-soft: #fff !important;
     --text: #000 !important;
     --ink: #000 !important;
     --on-ink: #000 !important;
@@ -2665,6 +2696,8 @@ table :is(td, th):last-child :is(code, a) {
     --tip-line: #c4ede2 !important;
     --warn: #b45309 !important;
     --warn-line: #f6dfb5 !important;
+    --error: #b91c1c !important;
+    --error-line: #f5c6c6 !important;
     --shadow: none !important;
     --muted: #333 !important;
     --on-ink-faint: #333 !important;
@@ -2716,6 +2749,7 @@ table :is(td, th):last-child :is(code, a) {
   details:not([name='site-nav'], .site-menu)::details-content {
     content-visibility: visible;
     opacity: 1;
+    translate: 0 0;
   }
 
   .prose :is(p, li) > a[href^='http']:not(:has(img))::after {

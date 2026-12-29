@@ -7,8 +7,8 @@ content/index.mdoc:7  error  'lightbox' is not a tag in the registry.
 content/index.mdoc:11  error  'card' has no attribute 'colour'.
   fix: Remove it, or use one of: href, tone, span.
 
-content/index.mdoc:15  error  Attribute 'type' must match one of ["note","tip","warning"]. Got 'danger' instead.
-  fix: Set type to one of: "note", "tip", "warning".
+content/index.mdoc:15  error  Attribute 'type' must match one of ["note","tip","warning","error"]. Got 'danger' instead.
+  fix: Set type to one of: "note", "tip", "warning", "error".
 
 content/index.mdoc:19  error  The page has more than one '# ' heading.
   fix: Change this one to '## '. A page has one '# ' heading, its title, on line 5.

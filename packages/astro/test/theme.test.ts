@@ -140,6 +140,16 @@ describe('what the check says about a site’s theme', () => {
     expect(problem?.message).toMatch(/^'--text' on '--paper' is \d\.\d:1 in dark\./);
   });
 
+  test('text that reads on the page and not on a surface the site left alone: the fix says to set the surface', () => {
+    // A site that keeps its light colours on a dark device, and hasn't set the error callout's fill there.
+    const light = '--paper: #ffffff;\n    --paper-2: #f6f8fa;\n    --text: #1c2733;\n    --accent-soft: #fff1ec;\n    --note-soft: #eef3ff;\n    --tip-soft: #ecfdf8;\n    --warn-soft: #fff8eb;';
+    const found = themeProblemsIn(`@media (prefers-color-scheme: dark) {\n  :root {\n    ${light}\n  }\n}\n`);
+    expect(found.find(({ message }) => message.startsWith("'--text' on '--error-soft'"))).toMatchObject({
+      level: 'error',
+      fix: "'--error-soft' is Carapace's own colour here, made for its own '--text'. Set '--error-soft' in the dark block of this file to a colour that '--text' reads on.",
+    });
+  });
+
   test('a colour the check can’t work out is a warning, said once, and no failure', () => {
     const found = themeProblemsIn(':root {\n  --accent: color-mix(in srgb, red 50%, blue);\n}\n');
     expect(found).toEqual([
