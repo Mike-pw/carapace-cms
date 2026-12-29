@@ -13,7 +13,7 @@ In `src/styles/custom.css`, inside `:root { }`. Set only the names you change.
 | Brand | `--accent`, `--on-accent`, `--accent-ink`, `--accent-soft` | Buttons and the words on them, links, a pale wash |
 | Surfaces | `--paper`, `--paper-2`, `--line`, `--line-strong`, `--text`, `--muted`, `--ink`, `--band`, `--on-ink` and the rest of its family | The page, quiet boxes, borders, text, headings, the dark bands |
 | Code | `--code-text`, and `--code-keyword`, `--code-string`, `--code-number`, `--code-name`, `--code-attribute`, `--code-comment`, `--code-mark` | The words in a code block, and the colour of each kind of piece. Each needs 4.5:1 on `--band` |
-| Status | `--note`, `--tip`, `--warn`, each with `-soft` and `-line` | The three callouts |
+| Status | `--note`, `--tip`, `--warn`, `--error`, each with `-soft` and `-line` | The four callouts, and a badge |
 | Type | `--font`, `--font-heading`, `--mono` | Text, headings, code |
 | Shape | `--radius`, `--radius-sm` | Corners |
 | Space | `--gap-sm`, `--gap-md`, `--gap-lg`, `--measure`, `--wide` | Gaps, the width of a column of text and of the header |

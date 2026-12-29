@@ -74,10 +74,11 @@ export const defaultWords = {
   page: 'Page',
   /** The link to a map, in the `business` block. */
   directions: 'Get directions',
-  /** The three callouts, as the Markdown copy of a page names them. */
+  /** The four callouts, as the Markdown copy of a page names them. */
   note: 'Note',
   tip: 'Tip',
   warning: 'Warning',
+  error: 'Important',
   /** What the Markdown copy says of a form. */
   formAsks: 'A form on this page asks for:',
   formHere: 'This page has a form.',

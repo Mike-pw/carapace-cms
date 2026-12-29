@@ -56,6 +56,7 @@ const french: Record<Word, string> = {
   note: 'Remarque',
   tip: 'Astuce',
   warning: 'Attention',
+  error: 'Important',
   formAsks: 'Un formulaire sur cette page demande :',
   formHere: 'Cette page a un formulaire.',
   formButton: 'Son bouton dit',

@@ -23,7 +23,7 @@ const listItem = (child: string): string => `- ${child.replace(/\n(?=[^\n])/g, '
 
 const quote = (markdown: string): string => markdown.replace(/^/gm, '> ').replace(/ +$/gm, '');
 
-const calloutLabels: Record<string, string> = { note: 'Note', tip: 'Tip', warning: 'Warning' };
+const calloutLabels: Record<string, string> = { note: 'Note', tip: 'Tip', warning: 'Warning', error: 'Important' };
 
 /**
  * The groups a block can be in, in the order they are listed everywhere: the list an agent
@@ -256,9 +256,9 @@ Simple plans for small sites.
     attributes: {
       type: {
         type: 'string',
-        description: 'What kind of point it is.',
+        description: 'What kind of point it is. `error` is for what is wrong or must not be done.',
         required: false,
-        values: ['note', 'tip', 'warning'],
+        values: ['note', 'tip', 'warning', 'error'],
         default: 'note',
       },
     },
@@ -690,9 +690,9 @@ They had my bike back on the road the same day.
       },
       tone: {
         type: 'string',
-        description: 'The colour: plain, the accent colour, or the colour of a tip or a warning.',
+        description: 'The colour: plain, the accent colour, or the colour of a tip, a warning or an error.',
         required: false,
-        values: ['plain', 'accent', 'success', 'warning'],
+        values: ['plain', 'accent', 'success', 'warning', 'error'],
         default: 'plain',
       },
     },

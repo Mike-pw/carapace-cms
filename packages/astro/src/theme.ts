@@ -166,6 +166,7 @@ export const pairs: readonly (readonly [text: string, on: string])[] = [
   ['--text', '--note-soft'],
   ['--text', '--tip-soft'],
   ['--text', '--warn-soft'],
+  ['--text', '--error-soft'],
 ];
 
 /** The colour of one kind of piece in a code block: every `--code-` name but the block's own text. */
