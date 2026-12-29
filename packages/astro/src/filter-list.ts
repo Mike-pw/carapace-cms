@@ -28,13 +28,22 @@ export function watchFilters(root: Document): void {
     const { some = '', none = '' } = box.dataset;
     const look = (): void => {
       let shown = 0;
+      let total = 0;
       for (const item of items) {
         const keep = matches(item.textContent ?? '', input.value);
-        item.hidden = !keep;
+        // An item with `visible` is hidden and shown by the page's sums, so the search marks it another way,
+        // and one the sums have out is not counted.
+        if (item.dataset.visible !== undefined) {
+          item.toggleAttribute('data-out', !keep);
+          if (item.hidden) continue;
+        } else {
+          item.hidden = !keep;
+        }
+        total += 1;
         if (keep) shown += 1;
       }
       // With nothing typed everything shows, and there is nothing to say.
-      count.textContent = plain(input.value) === '' ? '' : shown === 0 ? none : some.replace('{n}', String(shown)).replace('{total}', String(items.length));
+      count.textContent = plain(input.value) === '' ? '' : shown === 0 ? none : some.replace('{n}', String(shown)).replace('{total}', String(total));
     };
     input.addEventListener('input', look);
     box.hidden = false;

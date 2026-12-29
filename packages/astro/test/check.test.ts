@@ -331,7 +331,7 @@ describe('the registry is the whole grammar', () => {
     const [problem] = problemsIn(page('{% callot %}\nText.\n{% /callot %}\n'));
     expect(problem?.message).toBe("'callot' is not a tag in the registry.");
     expect(problem?.fix).toBe(
-      "Did you mean 'callout'? Use one of: section, grid, stack, card, embed, callout, button, icon, form, figure, details, tabs, tab, aside, hero, steps, stat, collection, business, quote, badge, gallery, carousel, person, timeline, plan, logos, table. Or write it as plain Markdown.",
+      "Did you mean 'callout'? Use one of: section, grid, stack, card, embed, callout, button, icon, form, input, figure, details, tabs, tab, aside, hero, steps, stat, calc, output, collection, business, quote, badge, gallery, carousel, person, timeline, plan, logos, table. Or write it as plain Markdown.",
     );
   });
 

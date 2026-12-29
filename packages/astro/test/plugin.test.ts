@@ -150,7 +150,7 @@ describe('a block from a plugin', () => {
       {
         line: 12,
         fix:
-          "Did you mean 'pullquote'? Use one of: section, grid, stack, card, embed, callout, button, icon, form, figure, details, tabs, tab, aside, hero, steps, stat, collection, business, quote, badge, gallery, carousel, person, timeline, plan, logos, table, pullquote. " +
+          "Did you mean 'pullquote'? Use one of: section, grid, stack, card, embed, callout, button, icon, form, input, figure, details, tabs, tab, aside, hero, steps, stat, calc, output, collection, business, quote, badge, gallery, carousel, person, timeline, plan, logos, table, pullquote. " +
           'Or write it as plain Markdown.',
       },
     ]);

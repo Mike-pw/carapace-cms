@@ -242,6 +242,10 @@ export function read(text: string): Formula {
   either();
   const left = peek();
   if (left) {
+    const before = list[next - 1];
+    if (left.text === '(' && before?.kind === 'name') {
+      throw new FormulaError(`'${before.text}' is not a function a formula has.`, `The functions are ${Object.keys(functions).join(', ')}. Anything else is written out with + - * / and comparisons.`, before.at);
+    }
     throw new FormulaError(
       `The formula has '${left.text}' where it should end or carry on with + - * /.`,
       left.text === ')'

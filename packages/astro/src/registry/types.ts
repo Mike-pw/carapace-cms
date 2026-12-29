@@ -31,6 +31,8 @@ export interface MarkdownSite {
   business?: DrawnBusiness;
   /** What a `collection` block with these attributes reads as: the entries of one of the site's collections, in the order asked for. */
   entries?: (attributes: Readonly<Record<string, AttributeValue | undefined>>) => string;
+  /** The site's language, for a number an `output` shows. English when left out. */
+  lang?: string;
   /** The site's own words for what Carapace writes by itself, by the names in `words.ts`. English for any left out. */
   words?: Readonly<Record<string, string>>;
 }

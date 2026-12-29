@@ -38,7 +38,7 @@ describe('an old name, in the check', () => {
   test('is never offered to someone who writes an unknown tag', () => {
     const [problem] = said('{% entrys from="drinks" /%}');
     expect(problem?.fix).not.toMatch(/entries|media|stats|people|plans/);
-    expect(Object.keys(currentBlocks(registry))).toHaveLength(28);
+    expect(Object.keys(currentBlocks(registry))).toHaveLength(31);
   });
 
   test('what each old name is told to write passes with nothing said', () => {

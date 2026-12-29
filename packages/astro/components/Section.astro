@@ -2,7 +2,8 @@
 // Props come from the block registry, through the Markdoc schema, with defaults filled in.
 import ScrollWatch from './ScrollWatch.astro';
 
-const { tone, reveal } = Astro.props;
+// `visibleSteps` and `visibleHidden` come from the build, for a section with `visible`.
+const { tone, reveal, visibleSteps, visibleHidden } = Astro.props;
 ---
-<section class:list={['section', `section-${tone}`, reveal && 'reveal']}><slot /></section>
+<section class:list={['section', `section-${tone}`, reveal && 'reveal']} data-visible={visibleSteps} hidden={visibleHidden}><slot /></section>
 {reveal && <ScrollWatch />}

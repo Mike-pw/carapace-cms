@@ -1,6 +1,8 @@
 import Markdoc, { type Node } from '@markdoc/markdoc';
 import type { RegistryEntry } from './registry/index.js';
 import type { MarkdownSite } from './registry/types.js';
+import { say } from './sums-run.js';
+import { pageSums, visibleAt, visibleBlocks } from './sums.js';
 
 /**
  * A page as plain Markdown, for the `.md` copy an AI tool reads. Markdoc's
@@ -51,6 +53,8 @@ export function toMarkdown(source: string, entries: Entries, site: MarkdownSite 
     return entries.table ? entries.table.markdown({}, lines, site) : lines.join('\n');
   };
 
+  let sums = pageSums(new Markdoc.Ast.Node('document'));
+
   function block(node: Node): string {
     if (node.type === 'table') return table(node);
     if (node.type === 'tag') {
@@ -60,7 +64,12 @@ export function toMarkdown(source: string, entries: Entries, site: MarkdownSite 
       // Markdoc's own table tag holds one table. Its rule gets the rows.
       const inner = node.children.find((child) => child.type === 'table');
       if (inner) return table(inner);
-      return entry.markdown(node.attributes, node.children.map(block).filter(Boolean), site);
+      // The copy reads as the page does with no script: a block whose `visible` is false at the start is left out,
+      // and an output holds the answer for the starting values.
+      if (visibleBlocks.includes(node.tag ?? '') && visibleAt(node.attributes.visible, sums.answers)?.shown === false) return '';
+      const { value, format } = node.attributes as { value?: unknown; format?: unknown };
+      const attributes = node.tag === 'output' ? { ...node.attributes, answer: say(typeof value === 'string' ? (sums.answers[value] ?? Number.NaN) : Number.NaN, String(format ?? 'number'), site.lang ?? 'en') } : node.attributes;
+      return entry.markdown(attributes, node.children.map(block).filter(Boolean), site);
     }
     // A line of decorative pictures says nothing, so the copy leaves it out.
     if (node.type === 'paragraph' && node.attributes.decorative === true) return '';
@@ -70,6 +79,8 @@ export function toMarkdown(source: string, entries: Entries, site: MarkdownSite 
     return node.type === 'fence' && typeof title === 'string' && title.trim() !== '' ? `${title.trim()}:\n\n${written}` : written;
   }
 
-  const body = Markdoc.parse(source).children.map(block).filter(Boolean).join('\n\n');
+  const page = Markdoc.parse(source);
+  sums = pageSums(page);
+  const body = page.children.map(block).filter(Boolean).join('\n\n');
   return `${body}\n`;
 }

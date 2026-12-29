@@ -1,0 +1,6 @@
+---
+// A value shown in a sentence. The build hands over the answer for the starting values, so the sentence
+// reads right with no script. <output> tells a screen reader when its words change.
+const { value, format, answer } = Astro.props;
+---
+<output class="output" data-value={value} data-format={format}>{answer}</output>

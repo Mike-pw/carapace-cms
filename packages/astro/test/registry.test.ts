@@ -14,6 +14,8 @@ const coreSet = [
   'person', 'timeline', 'plan', 'logos',
   // Step 19: sections of which a visitor wants one.
   'tabs', 'tab',
+  // Step 19: sums.
+  'input', 'calc', 'output',
 ];
 /** The names from before 2026-12-29, which still work and warn (block-grammar.test.ts). */
 const oldNames = ['media', 'stats', 'people', 'plans', 'entries'];
