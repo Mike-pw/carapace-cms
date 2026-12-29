@@ -1542,6 +1542,17 @@ a.card-accent h3::after {
   }
 }
 
+/* While a figure counts up, the real one stays for a screen reader: a span nobody sees. */
+.count-said {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 /* The search box over a grid, a stack or a list of entries. The build draws it hidden, and a script shows it. */
 .filter {
   display: flex;

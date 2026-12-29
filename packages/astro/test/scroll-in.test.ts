@@ -20,7 +20,7 @@ describe('reading a figure', () => {
     expect(figureOf(written)).toEqual(expected);
   });
 
-  test.each(['24/7', '9 to 5', 'Free', '1.200,50', '-4', '−4', '1,20', ''])('%s is left alone', (written) => {
+  test.each(['24/7', '9 to 5', 'Free', '1.200,50', '-4', '−4', '1,20', '007', '٢٤/7', ''])('%s is left alone', (written) => {
     expect(figureOf(written)).toBeUndefined();
   });
 
@@ -61,8 +61,11 @@ const page = (body: string, { lessMotion = false, watcher = true, tops = {} as R
   const frames: ((now: number) => void)[] = [];
   window.requestAnimationFrame = ((step: (now: number) => void) => frames.push(step)) as typeof window.requestAnimationFrame;
   const frame = (now: number): void => frames.shift()?.(now);
+  const later: (() => void)[] = [];
+  window.setTimeout = ((run: () => void) => later.push(run)) as unknown as typeof window.setTimeout;
+  const wait = (): void => later.splice(0).forEach((run) => run());
   const show = (element: Element): void => seen?.([{ target: element, isIntersecting: true }]);
-  return { document, watched, show, frame };
+  return { document, watched, show, frame, wait };
 };
 
 describe('a block that fades in', () => {
@@ -83,6 +86,15 @@ describe('a block that fades in', () => {
     show(low);
     expect(low.className).toBe('section reveal reveal-in');
     expect(watched.size).toBe(0);
+  });
+
+  test('once it is in, the class goes, so a card in it keeps its own hover transition', () => {
+    const { document, show, wait } = page(two, { tops: { top: 100 } });
+    watchReveals(document);
+    const low = document.getElementById('low') as HTMLElement;
+    show(low);
+    wait();
+    expect(low.className).toBe('section reveal');
   });
 
   test('a visitor who asks for less motion, and a browser that can’t watch, get the page as the build drew it', () => {
@@ -117,15 +129,26 @@ describe('figures that count up', () => {
     const figure = document.getElementById('a') as HTMLElement;
     expect(figure.textContent).toBe('1,200');
     show(figure);
+    const moving = (): string | null | undefined => figure.querySelector('[aria-hidden="true"]')?.textContent;
+    // The moving figure is kept from a screen reader, which still finds the real one.
+    expect(moving()).toBe('0');
+    expect(figure.querySelector('.count-said')?.textContent).toBe('1,200');
     frame(0);
-    expect(figure.textContent).toBe('0');
     frame(countFor / 2);
-    expect(figure.textContent).toBe('1,050');
+    expect(moving()).toBe('1,050');
     frame(countFor);
+    expect(figure.children.length).toBe(0);
     expect(figure.textContent).toBe('1,200');
     // Nothing more is asked of the browser once it is there.
     frame(countFor + 16);
     expect(figure.textContent).toBe('1,200');
+  });
+
+  test('a figure on the screen when the page opens starts at once', () => {
+    const { document, watched } = page(stats, { tops: { a: 100 } });
+    watchCounts(document);
+    expect(document.querySelector('#a [aria-hidden="true"]')?.textContent).toBe('0');
+    expect([...watched].map((element) => element.id)).toEqual(['c']);
   });
 
   test('a visitor who asks for less motion gets no counting', () => {
