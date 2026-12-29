@@ -33,6 +33,15 @@ export interface Formula {
 /** The functions, and how many values each takes. */
 const functions: Readonly<Record<string, number>> = { round: 1, roundup: 1, rounddown: 1, min: 2, max: 2 };
 const words = ['and', 'or', 'not', ...Object.keys(functions)];
+/**
+ * The two that take a list. `total(basket)` adds every value on the page whose name starts `basket_`, and
+ * `count(basket)` is how many of them are not 0. Neither is a word a value can't be named: `total` alone is a name.
+ */
+const lists = ['total', 'count'];
+const everyFunction = [...Object.keys(functions), ...lists].join(', ');
+
+/** The values of a list, by its name: every one whose name is the list's, a `_` and something more. */
+export const listed = (list: string, values: readonly string[]): string[] => values.filter((name) => name.startsWith(`${list}_`) && name.length > list.length + 1);
 
 /** A value's name: a lower-case letter, then letters, digits or `_`. No `-`, which is "minus" here. */
 export const valueName = /^[a-z][a-z0-9_]*$/;
@@ -64,7 +73,7 @@ function tokens(text: string): Token[] {
         `A formula can't hold ${shown}.`,
         char === '.'
           ? 'Write a number with digits and one point, such as 2.5, with a digit on both sides of the point.'
-          : 'Use numbers, + - * /, brackets, = != < <= > >=, and, or, not, round, roundup, rounddown, min, max and the names of other values.',
+          : 'Use numbers, + - * /, brackets, = != < <= > >=, and, or, not, round, roundup, rounddown, min, max, total, count and the names of other values.',
         start,
       );
     }
@@ -80,8 +89,11 @@ function tokens(text: string): Token[] {
  * Reads a formula and gives back its steps and the values it names. It throws a `FormulaError` for
  * one that can't be read. Whether the values it names are there is `inOrder`'s to say, since that
  * takes every formula on the page.
+ *
+ * `values` is every value on the page, for `total` and `count`: the build writes a list out as the
+ * steps that add its values, so the browser's half never learns what a list is.
  */
-export function read(text: string): Formula {
+export function read(text: string, values: readonly string[] = []): Formula {
   if (text.trim() === '') throw new FormulaError('The formula is empty.', 'Write a sum, such as guests * 2.', 0);
   if (text.length > longestFormula) {
     throw new FormulaError(
@@ -190,6 +202,26 @@ export function read(text: string): Formula {
       if (!sign(')')) need("')'", token);
       return;
     }
+    if (token.kind === 'name' && lists.includes(token.text) && list[next + 1]?.text === '(') {
+      next += 2;
+      const named = peek();
+      const example = `Write ${token.text}(basket), and name each value in the list basket_ and then its own word: basket_bread, basket_milk.`;
+      if (!named || named.kind !== 'name' || !valueName.test(named.text) || list[next + 1]?.text !== ')') {
+        throw new FormulaError(`${token.text} takes the name of a list, and nothing else.`, example, named?.at ?? end());
+      }
+      next += 2;
+      const members = listed(named.text, values);
+      if (members.length === 0) {
+        throw new FormulaError(`${token.text}(${named.text}) is over every value whose name starts '${named.text}_', and this page has none.`, example, named.at);
+      }
+      members.forEach((member, at) => {
+        if (!names.includes(member)) names.push(member);
+        steps.push(member);
+        if (token.text === 'count') steps.push('0', '!=');
+        if (at > 0) steps.push('+');
+      });
+      return;
+    }
     if (token.kind === 'name') {
       next++;
       const takes = functions[token.text];
@@ -244,7 +276,7 @@ export function read(text: string): Formula {
   if (left) {
     const before = list[next - 1];
     if (left.text === '(' && before?.kind === 'name') {
-      throw new FormulaError(`'${before.text}' is not a function a formula has.`, `The functions are ${Object.keys(functions).join(', ')}. Anything else is written out with + - * / and comparisons.`, before.at);
+      throw new FormulaError(`'${before.text}' is not a function a formula has.`, `The functions are ${everyFunction}. Anything else is written out with + - * / and comparisons.`, before.at);
     }
     throw new FormulaError(
       `The formula has '${left.text}' where it should end or carry on with + - * /.`,

@@ -66,7 +66,7 @@ export function toMarkdown(source: string, entries: Entries, site: MarkdownSite 
       if (inner) return table(inner);
       // The copy reads as the page does with no script: a block whose `visible` is false at the start is left out,
       // and an output holds the answer for the starting values.
-      if (visibleBlocks.includes(node.tag ?? '') && visibleAt(node.attributes.visible, sums.answers)?.shown === false) return '';
+      if (visibleBlocks.includes(node.tag ?? '') && visibleAt(node.attributes.visible, sums)?.shown === false) return '';
       const { value, format } = node.attributes as { value?: unknown; format?: unknown };
       const attributes = node.tag === 'output' ? { ...node.attributes, answer: say(typeof value === 'string' ? (sums.answers[value] ?? Number.NaN) : Number.NaN, String(format ?? 'number'), site.lang ?? 'en') } : node.attributes;
       return entry.markdown(attributes, node.children.map(block).filter(Boolean), site);

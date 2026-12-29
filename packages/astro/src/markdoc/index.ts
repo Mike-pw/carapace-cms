@@ -204,7 +204,7 @@ export default function carapaceMarkdoc(): ResolvedAstroMarkdocConfig {
                 ...schema,
                 transform: (each: Node, inner: Config) => {
                   // Read before what is inside is drawn, so a picture inside knows whether the block shows.
-                  const at = visibleAt(each.attributes.visible, sums.answers);
+                  const at = visibleAt(each.attributes.visible, sums);
                   const hides = at !== undefined && !at.shown;
                   if (hides) out += 1;
                   const made = before ? before(each, inner) : new Markdoc.Tag(schema.render, each.transformAttributes(inner), each.transformChildren(inner));

@@ -8,6 +8,8 @@ import carapaceMarkdoc from '../src/markdoc/index.js';
 import { toMarkdown } from '../src/markdown.js';
 import { choices, registry, startsAt } from '../src/registry/index.js';
 import { settingsFrom } from '../src/settings.js';
+import { work } from '../src/formula-run.js';
+import { FormulaError, read } from '../src/formula.js';
 import { held, noAnswer, say, shows, watchSums } from '../src/sums-run.js';
 import { pageSums, visibleAt } from '../src/sums.js';
 
@@ -63,7 +65,7 @@ describe('a page’s sums, read at build', () => {
   });
 
   test('visible is worked out from the starting values', () => {
-    const { answers } = pageSums(Markdoc.parse(party));
+    const answers = pageSums(Markdoc.parse(party));
     expect(visibleAt('guests > 20', answers)).toEqual({ steps: 'guests 20 >', shown: false });
     expect(visibleAt('guests <= 20', answers)?.shown).toBe(true);
     // No answer hides the block, and so does a formula that can't be read.
@@ -457,5 +459,81 @@ describe('a slider, a tick box and a choice', () => {
     chosen.select.selectedIndex = 1;
     watchSums(chosen.window.document);
     expect(chosen.shown()).toEqual(['24', '2']);
+  });
+});
+
+/** The total and the count of a list (step 19, fifth part, fourth piece). A list is every value whose name starts the same way. */
+const packing = `{% input name="packed_socks" label="Socks" type="checkbox" value=1 /%}
+
+{% input name="packed_tent" label="Tent" type="checkbox" /%}
+
+{% input name="packed_stove" label="Stove" type="checkbox" value=1 /%}
+
+{% input name="basket_bread" label="Loaves" value=2 min=0 /%}
+
+{% input name="basket_milk" label="Bottles of milk" value=0 min=0 /%}
+
+{% calc name="basket_cake" formula="3" /%}
+
+{% calc name="total" formula="total(basket)" /%}
+
+{% calc name="kinds" formula="count(basket)" /%}
+
+{% output value="total" /%} things of {% output value="kinds" /%} kinds, and {% output value="packed" /%} of 3 packed.
+
+{% calc name="packed" formula="total(packed)" /%}
+
+{% callout visible="total(packed) = 3" %}
+All packed.
+{% /callout %}`;
+
+describe('the total and the count of a list', () => {
+  const every = ['basket_bread', 'basket_milk', 'basket_cake', 'basket', 'basket_', 'baskets_x', 'packed_socks'];
+
+  test('a list is written out as the steps that add it, so the browser learns nothing new', () => {
+    expect(read('total(basket)', every)).toEqual({ steps: 'basket_bread basket_milk + basket_cake +', names: ['basket_bread', 'basket_milk', 'basket_cake'] });
+    expect(read('count(basket) * 2', every).steps).toBe('basket_bread 0 != basket_milk 0 != + basket_cake 0 != + 2 *');
+    expect(read('total(packed)', every).steps).toBe('packed_socks');
+    expect(work(read('total(basket) + count(basket)', every).steps, { basket_bread: 2, basket_milk: 0, basket_cake: 3 })).toBe(7);
+  });
+
+  test('total and count alone are still names a value can have', () => {
+    expect(read('total + count', every)).toEqual({ steps: 'total count +', names: ['total', 'count'] });
+    expect(said('{% calc name="total" formula="2" /%}\n\n{% calc name="count" formula="total * 2" /%}')).toEqual([]);
+  });
+
+  test('what is wrong with one is said with what to write', () => {
+    const wrong = (formula: string): string => {
+      try {
+        read(formula, every);
+      } catch (error) {
+        return error instanceof FormulaError ? `${error.message} ${error.fix}` : 'threw something else';
+      }
+      return 'read';
+    };
+    expect(wrong('total(shop)')).toBe("total(shop) is over every value whose name starts 'shop_', and this page has none. Write total(basket), and name each value in the list basket_ and then its own word: basket_bread, basket_milk.");
+    for (const formula of ['total()', 'total(2)', 'total(a + b)', 'total(basket, packed)', 'count(basket', 'total(Basket)']) expect(wrong(formula)).toContain('takes the name of a list, and nothing else.');
+    expect(wrong('sum(basket)')).toContain('The functions are round, roundup, rounddown, min, max, total, count.');
+  });
+
+  test('the build works a page’s lists out, in a calc and in visible', () => {
+    const sums = pageSums(Markdoc.parse(packing));
+    expect(sums.problems).toEqual([]);
+    expect(sums.answers).toMatchObject({ total: 5, kinds: 2, packed: 2 });
+    expect(visibleAt('total(packed) = 3', sums)).toEqual({ steps: 'packed_socks packed_tent + packed_stove + 3 =', shown: false });
+    expect(said(packing)).toEqual([]);
+    expect(toMarkdown(page(packing), registry)).toContain('5 things of 2 kinds, and 2 of 3 packed.');
+  });
+
+  test('the check says so when a list is empty, and when a value is in the list it adds up', () => {
+    expect(said('{% calc name="due" formula="total(basket)" /%}')).toEqual(["The formula for 'due': total(basket) is over every value whose name starts 'basket_', and this page has none."]);
+    expect(said('{% callout visible="count(basket) > 0" %}\nSomething.\n{% /callout %}')).toEqual(["The formula in 'visible': count(basket) is over every value whose name starts 'basket_', and this page has none."]);
+    expect(said('{% input name="basket_bread" label="Loaves" /%}\n\n{% calc name="basket_due" formula="total(basket)" /%}')).toEqual(['These formulas go round in a circle: basket_due needs basket_due.']);
+  });
+
+  test('a formula written above its list still finds it', () => {
+    const sums = pageSums(Markdoc.parse('{% calc name="due" formula="total(basket)" /%}\n\n{% input name="basket_bread" label="Loaves" value=4 /%}'));
+    expect(sums.problems).toEqual([]);
+    expect(sums.answers.due).toBe(4);
   });
 });

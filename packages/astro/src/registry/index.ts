@@ -706,7 +706,7 @@ Repairs, parts and honest advice since 1987.
       },
       formula: {
         type: 'string',
-        description: 'A spreadsheet’s sum over the page’s values: + - * /, brackets, comparisons, and, or, not, round, roundup, rounddown, min, max.',
+        description: 'A spreadsheet’s sum over the page’s values: + - * /, brackets, comparisons, and, or, not, round, roundup, rounddown, min, max. `total(basket)` adds every value named `basket_…`, and `count(basket)` counts those not 0.',
         required: true,
       },
     },
