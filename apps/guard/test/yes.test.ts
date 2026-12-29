@@ -494,6 +494,146 @@ describe('a change to what the site installs', () => {
   });
 });
 
+describe('a sign-in is remembered for 15 minutes, in the person’s own browser', () => {
+  const HOUR = 15 * 60 * 1000;
+  const cookieOf = (res: Response): string => (res.headers.get('Set-Cookie') ?? '').split(';')[0]!;
+  const withCookie = (url: string, cookie: string): Request => new Request(url, { headers: { Cookie: `other=1; ${cookie}` } });
+  const askedGitHubToSignIn = (w: World): boolean => w.calls.some((call) => call.url.includes('/login/oauth/access_token'));
+
+  it('hands the browser a cookie no script can read, that only this address gets, and that doesn’t show who', async () => {
+    const { w, yesUrl } = await heldWorld();
+    const { res } = await send(w, callback(yesUrl));
+    const cookie = res.headers.get('Set-Cookie')!;
+    expect(cookie).toMatch(/^__Host-who=[A-Za-z0-9_-]+; Path=\/; Max-Age=900; Secure; HttpOnly; SameSite=Lax$/);
+    expect(cookie).not.toContain('octo-owner');
+  });
+
+  it('takes the next link straight to the page with the button, without asking GitHub who it is', async () => {
+    const { w, yesUrl } = await heldWorld();
+    const cookie = cookieOf((await send(w, callback(yesUrl))).res);
+    w.calls.length = 0;
+    const { res } = await send(w, withCookie(yesUrl, cookie));
+    expect(res.status).toBe(303);
+    expect(res.headers.get('Location')!.startsWith(`${ORIGIN}/review?g=`)).toBe(true);
+    expect(askedGitHubToSignIn(w)).toBe(false);
+    // GitHub is still asked, now, whether they may approve.
+    expect(w.calls.some((call) => call.url.includes('/collaborators/octo-owner/permission'))).toBe(true);
+    const shown = await send(w, get(res.headers.get('Location')!));
+    expect(shown.res.status).toBe(200);
+    expect(w.checks).toHaveLength(1);
+  });
+
+  it('runs out after 15 minutes', async () => {
+    const { w, yesUrl } = await heldWorld();
+    const start = Date.now();
+    const cookie = cookieOf((await send(w, callback(yesUrl), () => start)).res);
+    expect((await send(w, withCookie(yesUrl, cookie), () => start + HOUR - 1000)).res.status).toBe(303);
+    const late = await send(w, withCookie(yesUrl, cookie), () => start + HOUR + 1000);
+    expect(late.res.status).toBe(302);
+    expect(late.res.headers.get('Location')).toContain('https://github.com/login/oauth/authorize');
+  });
+
+  it('sends someone who may no longer approve to sign in, and never to the button', async () => {
+    const { w, yesUrl } = await heldWorld();
+    const cookie = cookieOf((await send(w, callback(yesUrl))).res);
+    w.access['octo-owner'] = 'read';
+    const { res } = await send(w, withCookie(yesUrl, cookie));
+    expect(res.status).toBe(302);
+    expect(res.headers.get('Location')).toContain('https://github.com/login/oauth/authorize');
+  });
+
+  it('says the change moved on when it did', async () => {
+    const { w, yesUrl } = await heldWorld();
+    const cookie = cookieOf((await send(w, callback(yesUrl))).res);
+    w.pulls[2] = { sha: NEWER, changed_files: 2, state: 'open' };
+    expect((await send(w, withCookie(yesUrl, cookie))).res.status).toBe(409);
+  });
+
+  it('is not a link, a link is not it, and a changed one is nobody', async () => {
+    const { w, yesUrl } = await heldWorld();
+    const first = await send(w, callback(yesUrl));
+    const cookie = cookieOf(first.res);
+    const value = cookie.slice('__Host-who='.length);
+    const grant = new URL(first.res.headers.get('Location')!).searchParams.get('g')!;
+    // The cookie's value opens no page and presses no button.
+    expect((await send(w, get(`${ORIGIN}/yes?t=${value}`))).res.status).toBe(400);
+    expect((await send(w, get(`${ORIGIN}/review?g=${value}`))).res.status).toBe(400);
+    expect((await send(w, approve(value))).res.status).toBe(400);
+    // A link, a grant and a changed value in the cookie's place are nobody: the sign-in starts as usual.
+    for (const other of [stateOf(yesUrl), grant, `${value.slice(0, -2)}AA`, '']) {
+      const { res } = await send(w, withCookie(yesUrl, `__Host-who=${other}`));
+      expect(res.status).toBe(302);
+    }
+    expect(w.checks).toHaveLength(1);
+  });
+});
+
+describe('a remembered sign-in that no longer serves is dropped, and the sign-in starts as usual', () => {
+  const cookieOf = (res: Response): string => (res.headers.get('Set-Cookie') ?? '').split(';')[0]!;
+  const withCookie = (url: string, cookie: string): Request => new Request(url, { headers: { Cookie: cookie } });
+  const dropped = (res: Response): boolean => res.status === 302 && res.headers.get('Location')!.includes('https://github.com/login/oauth/authorize') && (res.headers.get('Set-Cookie') ?? '').startsWith('__Host-who=; Path=/; Max-Age=0;');
+
+  it('a login GitHub no longer knows, which was a dead end for the hour', async () => {
+    const { w, yesUrl } = await heldWorld();
+    const cookie = cookieOf((await send(w, callback(yesUrl))).res);
+    w.gone = ['octo-owner'];
+    expect(dropped((await send(w, withCookie(yesUrl, cookie))).res)).toBe(true);
+  });
+
+  it('a login that another account has taken since', async () => {
+    const { w, yesUrl } = await heldWorld();
+    const cookie = cookieOf((await send(w, callback(yesUrl))).res);
+    w.ids = { 'octo-owner': 9009 };
+    expect(dropped((await send(w, withCookie(yesUrl, cookie))).res)).toBe(true);
+  });
+
+  it('someone who may no longer approve, here and after signing in again', async () => {
+    const { w, yesUrl } = await heldWorld();
+    const cookie = cookieOf((await send(w, callback(yesUrl))).res);
+    w.access['octo-owner'] = 'read';
+    expect(dropped((await send(w, withCookie(yesUrl, cookie))).res)).toBe(true);
+    const { res } = await send(w, callback(yesUrl));
+    expect(res.status).toBe(403);
+    expect(res.headers.get('Set-Cookie')).toMatch(/^__Host-who=; Path=\/; Max-Age=0;/);
+  });
+
+  it('a cookie is handed out by the sign-in alone: not by the remembered way in, and not to a name that only looks like it', async () => {
+    const { w, yesUrl } = await heldWorld();
+    const first = await send(w, callback(yesUrl));
+    const cookie = cookieOf(first.res);
+    const value = cookie.slice('__Host-who='.length);
+    expect((await send(w, withCookie(yesUrl, cookie))).res.headers.get('Set-Cookie')).toBeNull();
+    for (const other of [`__Host-who2=${value}`, `x__Host-who=${value}`, `who=${value}`, `__host-who=${value}`, `__Host-who="${value}"`, `__Host-who=${'A'.repeat(5000)}`]) {
+      const { res } = await send(w, withCookie(yesUrl, other));
+      expect(res.status, other.slice(0, 14)).toBe(302);
+    }
+    // With two of the name, the first counts, and a bad first one is nobody.
+    expect((await send(w, withCookie(yesUrl, `__Host-who=bad; ${cookie}`))).res.status).toBe(302);
+  });
+
+  it('someone who signed in for a change that then moved on is still remembered', async () => {
+    const { w, yesUrl } = await heldWorld();
+    w.pulls[2] = { sha: NEWER, changed_files: 2, state: 'open' };
+    const { res } = await send(w, callback(yesUrl));
+    expect(res.status).toBe(409);
+    expect(res.headers.get('Set-Cookie')).toMatch(/^__Host-who=[A-Za-z0-9_-]+;/);
+  });
+
+  it('the remembered way in still ends at the button, and the button still passes the check', async () => {
+    const { w, yesUrl } = await heldWorld();
+    const cookie = cookieOf((await send(w, callback(yesUrl))).res);
+    const lines: string[] = [];
+    const spy = vi.spyOn(console, 'log').mockImplementation((line: string) => void lines.push(line));
+    const to = (await send(w, withCookie(yesUrl, cookie))).res.headers.get('Location')!;
+    spy.mockRestore();
+    expect(lines.map((line) => JSON.parse(line).outcome)).toEqual(['remembered']);
+    expect(lines.join('')).not.toContain('octo-owner');
+    const html = await (await send(w, get(to))).res.text();
+    expect((await send(w, approve(grantOf(html)))).res.status).toBe(200);
+    expect(w.checks.at(-1).conclusion).toBe('success');
+  });
+});
+
 describe('why a sign-in missed is in the log, as one of a fixed few words', () => {
   const outcomes = async (work: () => Promise<unknown>): Promise<string[]> => {
     const lines: string[] = [];
@@ -553,5 +693,10 @@ describe('why a sign-in missed is in the log, as one of a fixed few words', () =
       const { w, yesUrl } = await heldWorld({ user: refusal(403, headers) });
       expect(await outcomes(() => send(w, callback(yesUrl)))).toEqual(['miss-limit', 'no-sign-in']);
     }
+  });
+
+  it('an answer with a login and no account number is nobody', async () => {
+    const { w, yesUrl } = await heldWorld({ user: new Response(JSON.stringify({ login: 'octo-owner' }), { status: 200 }) });
+    expect(await outcomes(() => send(w, callback(yesUrl)))).toEqual(['miss-user', 'sign-in-again']);
   });
 });

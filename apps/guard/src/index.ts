@@ -22,7 +22,7 @@ export async function handle(request: Request, env: Env, ctx: Context, deps: Dep
       return new Response('Not set up yet.\n', { status: 503 });
     }
     if (route === 'POST /webhook') return await handleWebhook(request, env, ctx, deps);
-    if (route === 'GET /yes') return await handleYes(url, env, deps);
+    if (route === 'GET /yes') return await handleYes(request, url, env, deps);
     if (route === 'GET /callback') return await handleCallback(url, env, deps);
     if (route === 'GET /review') return await handleReview(url, env, deps);
     if (route === 'POST /approve') return await handleApprove(request, env, deps);

@@ -146,10 +146,21 @@ export type Access = 'admin' | 'write' | 'read' | 'none';
  * (measured in step G1).
  */
 export async function accessOf(deps: Deps, token: string, repo: string, login: string): Promise<Access> {
+  const found = await accessNow(deps, token, repo, login);
+  if (!found) throw new GitHubFailed('permission', 404);
+  return found.access;
+}
+
+/**
+ * The same, with the number of the account GitHub answered for, for a login that was remembered and may have
+ * changed hands since. Null when GitHub knows no such person on this repository now.
+ */
+export async function accessNow(deps: Deps, token: string, repo: string, login: string): Promise<{ access: Access; id: number | null } | null> {
   const res = await call(deps, `/repos/${repoPath(repo)}/collaborators/${encodeURIComponent(login)}/permission`, token);
+  if (!res.ok) return null;
   const permission = field(res.json, 'permission');
-  if (!res.ok) throw new GitHubFailed('permission', res.status);
-  return permission === 'admin' || permission === 'write' || permission === 'read' ? permission : 'none';
+  const id = field(field(res.json, 'user'), 'id');
+  return { access: permission === 'admin' || permission === 'write' || permission === 'read' ? permission : 'none', id: typeof id === 'number' ? id : null };
 }
 
 /** Why a sign-in gave nobody: the code was wrong or used, the app's own details were refused, GitHub said to slow down, the person couldn't be read, or something else. */
