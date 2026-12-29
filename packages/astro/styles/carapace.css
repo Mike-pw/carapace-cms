@@ -1717,6 +1717,13 @@ details:not([name='site-nav'], .site-menu) > :last-child {
   margin-bottom: 0;
 }
 
+summary {
+  cursor: pointer;
+  font-weight: 650;
+  color: var(--ink);
+  padding: 0.9rem 0;
+}
+
 /* A details in a page opens with a short fade and a small drop, and shuts at once: a fade on the way out
    left the open box standing for a moment and then snapping shut. Its height is not animated, since that
    lays the page out again on every frame. A browser that doesn't know the rule opens it at once.
