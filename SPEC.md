@@ -633,7 +633,7 @@ The check says: `people` or `plans` that holds anything but its own item, a `per
 | A notice | `"notice": "Closed 24 December to 2 January."` in `content/site.json`, or `{ "text", "href", "label" }` for one with a link | A named region above the header of every page, in the accent colour |
 | A breadcrumb | Nothing. `"breadcrumb": false` turns it off | On a page inside a folder: Home, each folder above that has a page of its own, then the page, which is not a link. The same steps search engines already read |
 | A page's shape | `shape: landing`, `article` or `docs` in the page's metadata | See below. With no shape a page is the column of text it always was |
-| A link to each section | Nothing. `"sectionLinks": false` turns it off | A `#` beside each `##` and `###`, shown when the heading is pointed at or the keyboard reaches it, and faintly all the time on a screen with no pointer. Its name is "Link to this section" |
+| A link to each section | Nothing on a page with `shape: article` or `shape: docs`. `sectionLinks: true` in a page's metadata gives any other page them, `sectionLinks: false` takes them off one page, and `"sectionLinks": false` in `content/site.json` takes them off every page | A `#` beside each `##` and `###`, shown when the heading is pointed at or the keyboard reaches it, and faintly all the time on a screen with no pointer. Its name is "Link to this section". A press copies the section's address, shows it in the address bar without moving the page, and says "Link copied" beside the heading and to a screen reader. With no script, with a key held, or where copying is refused, it is an ordinary link. Only a page that draws the links carries the script. Changed 2026-12-28: they were on every page, and Mike found a mark beside every heading of a landing page to be noise, and a link that scrolls to where you already are to be no use |
 
 The three shapes:
 
@@ -659,7 +659,7 @@ Decided here:
 - **`order` is a new metadata field**, a number. A docs menu with no order is by title.
 - **The style guide page shows each shape.** `astro dev` serves `/_carapace/blocks/landing/`, `/article/` and `/docs/` beside `/_carapace/blocks/`, with links between them. That page is in no folder of the site, so its docs shape shows no menu.
 
-Six words joined the table of words a site can set: `menuButton`, `notice`, `breadcrumb`, `onThisPage`, `inThisSection`, `sectionLink`.
+Six words joined the table of words a site can set: `menuButton`, `notice`, `breadcrumb`, `onThisPage`, `inThisSection`, `sectionLink`. `linkCopied` joined them with the copying.
 
 **An article shows its days (step C12, 2026-12-28).** A page with `shape: article` and a `date` says "Published" and the day under its words, and "Updated" and that day when it has `updated`, each in a `<time>` and written in the site's language. The line is outside `<main>`, like the breadcrumb. It is there because the data block holds those days, and the data says only what a visitor can read. Two words joined the table: `published` and `updated`. Looked at and left as they are: the page's words are not wrapped in `<article>` (the styles select the children of `<main>`, and `<main>` already says where the page's words are), `stats` stays a list and not a `dl`, and `timeline` has no `<time>`, because its dates are words such as "1987" or "Spring" and not days.
 

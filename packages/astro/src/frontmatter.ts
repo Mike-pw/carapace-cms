@@ -21,6 +21,7 @@ export const frontmatterFields = {
   noindex: { kind: 'true or false', example: 'noindex: true' },
   shape: { kind: 'one of: landing, article, docs', example: 'shape: article' },
   order: { kind: 'a number', example: 'order: 2' },
+  sectionLinks: { kind: 'true or false', example: 'sectionLinks: true' },
 } as const;
 
 /** The shapes a page can pick: a landing page with wide blocks, an article with a list of its sections, docs with its folder's menu. */
@@ -90,5 +91,7 @@ export function frontmatterShape<Image extends z.ZodType>(image: () => Image, ad
     shape: z.literal([...shapes]).optional(),
     /** Where the page comes in its folder's menu, on a docs page. Low numbers first. */
     order: z.number().optional(),
+    /** Whether each section's heading has a link to itself. Left out, an article and a docs page have them and no other page does. */
+    sectionLinks: z.boolean().optional(),
   };
 }

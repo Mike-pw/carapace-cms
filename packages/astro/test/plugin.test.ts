@@ -109,7 +109,7 @@ describe('a metadata field from a plugin', () => {
 
   test('is in the list a wrong field name is answered with', () => {
     expect(checkPage(page('ownr: Dana\n'), 'content/index.mdoc', settingsFrom({ plugins: [reviews()] }))[0]?.fix).toBe(
-      "Did you mean 'owner'? Remove it. The fields are: title, description, seoTitle, image, date, updated, draft, noindex, shape, order, owner.",
+      "Did you mean 'owner'? Remove it. The fields are: title, description, seoTitle, image, date, updated, draft, noindex, shape, order, sectionLinks, owner.",
     );
   });
 

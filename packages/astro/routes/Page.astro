@@ -9,8 +9,9 @@ import { analytics, lists, showDrafts } from 'virtual:carapace/settings';
 import Analytics from '../components/Analytics.astro';
 import site from 'virtual:carapace/site';
 import MarkdownImage from '../components/MarkdownImage.astro';
+import SectionLinkCopy from '../components/SectionLinkCopy.astro';
 import { isShownOnly, listOf, pagedBlock, partsOf } from '../dist/lists.js';
-import { siteDetails } from '../dist/site.js';
+import { hasSectionLinks, siteDetails } from '../dist/site.js';
 import { siteWords } from '../dist/words.js';
 
 export async function getStaticPaths() {
@@ -40,7 +41,8 @@ const { Content, headings } = await render(page);
 Astro.locals.carapacePage = page.filePath;
 // The page's headings, for a layout that lists them. A site's own layout wraps Carapace's and needn't pass them on.
 Astro.locals.carapaceHeadings = headings;
-// The name of the small link beside each section's heading, or nothing when the site turns them off.
-const sectionLink = siteDetails(site).sectionLinks ? siteWords(site).words.sectionLink : undefined;
+// The name of the small link beside each section's heading, on a page that has them.
+const { words } = siteWords(site);
+const sectionLink = hasSectionLinks(siteDetails(site), page.data) ? words.sectionLink : undefined;
 ---
-<Layout page={page} headings={headings}><Content carapaceImage={MarkdownImage} carapaceSectionLink={sectionLink} />{analytics && <Analytics />}</Layout>
+<Layout page={page} headings={headings}><Content carapaceImage={MarkdownImage} carapaceSectionLink={sectionLink} />{sectionLink && <SectionLinkCopy copied={words.linkCopied} />}{analytics && <Analytics />}</Layout>
