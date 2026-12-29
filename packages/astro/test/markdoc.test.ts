@@ -60,7 +60,7 @@ describe('the schema is the registry', () => {
 
 describe('what the schema refuses', () => {
   test('a tag outside the registry', () => {
-    expect(problems(block('tabs'))).toEqual(["tag-undefined: Undefined tag: 'tabs'"]);
+    expect(problems(block('accordion'))).toEqual(["tag-undefined: Undefined tag: 'accordion'"]);
   });
 
   test('an attribute the entry does not declare', () => {
@@ -247,7 +247,7 @@ describe('the preset', () => {
     // Seven files here are not blocks: the analytics loader, which the page route adds and content can't name,
     // the three scripts a block can bring (a form with a fallback, a carousel's buttons, a gallery's large pictures),
     // the one drawer of pictures every block uses, the Markdown image that goes through it, and the picture a block names.
-    const notBlocks = ['Analytics.astro', 'ColourSwitch.astro', 'CarouselMove.astro', 'FormSend.astro', 'LightboxMove.astro', 'MarkdownImage.astro', 'SectionLinkCopy.astro', 'PagePic.astro', 'Pic.astro'];
+    const notBlocks = ['Analytics.astro', 'ColourSwitch.astro', 'CarouselMove.astro', 'FormSend.astro', 'LightboxMove.astro', 'MarkdownImage.astro', 'SectionLinkCopy.astro', 'TabsMove.astro', 'PagePic.astro', 'Pic.astro'];
     expect(readdirSync(components).sort()).toEqual([...withComponent.map(componentFile), ...notBlocks].sort());
   });
 

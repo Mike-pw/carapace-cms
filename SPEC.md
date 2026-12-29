@@ -513,7 +513,7 @@ Read for it, from each library's own docs: Mantine, Chakra UI, shadcn/ui, daisyU
 | Data | `table`, `stats`, `plans`, `plan`, `timeline`, `entries`, `business` |
 | People | `people`, `person`, `quote` |
 
-New in 0.2: `hero`, `gallery`, `carousel`, `stats`, `steps`, `quote`, `logos`, `timeline`, `people`, `plans`, `business`, `badge`. `tabs` is not built.
+New in 0.2: `hero`, `gallery`, `carousel`, `stats`, `steps`, `quote`, `logos`, `timeline`, `people`, `plans`, `business`, `badge`. `tabs` came with step 19 (see its row below).
 
 **The group is a field of the registry entry (step C4b, built 2026-12-28; the groups renamed the same day).** `group` is one of `layout`, `forms`, `text`, `media`, `data`, `people`, and `blockGroups` holds their titles, their order, and the order of Carapace's blocks inside each, from the most used to the least. The first names said what a page uses a block for ("Showing things", "Making a case"), and Mike found they had to be translated. These are the nouns Chakra UI and Mantine use, so nobody learns ours. The list an agent reads (`agents/blocks.md`), the page that shows every block in dev, and the library on carapace-cms.com are all written under these groups, in this order, from that one field. A site's own block may name a group, and is listed under "This site's own" when it names none. A group that isn't one of the six is an error that lists them.
 
@@ -613,6 +613,7 @@ The check says: a quote with no `by`, a quote's `image` that isn't a picture fil
 | `timeline` | One list. Each item is a date or a label in bold, then what happened | The list down a line, with a dot at each date. It is still a list to a screen reader |
 | `plans` | One `plan` for each: `name`, `price`, and if wanted `per`, `href` with `action`, and `featured`. What it includes is a list between the tags | A list of cards side by side, one column on a phone. The featured one has the accent outline and the filled button |
 | `logos` | Markdown images, one to a line, each with the name as its alt text | A row that wraps. Each logo keeps its own shape and is drawn 40 px high |
+| `tabs` | `label` for a screen reader, and one `tab` for each choice: `label`, with what it holds between the tags | With no script, each tab is a section under the one before, with its label in bold above it, and that is how it prints and how the Markdown copy reads. The script (step 19, built 2026-12-28) turns the labels into a row of tabs and shows one section: the arrows move along the row and choose, Home and End go to its ends, Tab leaves the row for the section shown. A link to something inside a section that isn't shown opens that section. One `tab` alone stays a section. The script holds no word. `tabs` holds `tab` blocks and nothing else, held by `check` |
 
 Decided here:
 

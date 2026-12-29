@@ -78,9 +78,9 @@ Install it, then list it:
 
 ```js
 // src/blocks.mjs
-import tabs from 'some-tabs-package';
+import shop from 'some-shop-package';
 
-export const plugins = [tabs()];
+export const plugins = [shop()];
 ```
 
 A package is someone else's code, and it runs when the site is built. Say its name to the person and why you chose it, and prefer one that many sites already use. A change to `package.json` waits for their approval too.

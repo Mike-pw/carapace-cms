@@ -34,7 +34,7 @@ const calloutLabels: Record<string, string> = { note: 'Note', tip: 'Tip', warnin
 export const blockGroups: readonly { id: BlockGroup; title: string; blocks: readonly string[] }[] = [
   { id: 'layout', title: 'Layout', blocks: ['hero', 'section', 'grid', 'stack', 'aside'] },
   { id: 'forms', title: 'Forms', blocks: ['button', 'form'] },
-  { id: 'text', title: 'Text', blocks: ['card', 'callout', 'details', 'steps', 'badge', 'icon'] },
+  { id: 'text', title: 'Text', blocks: ['card', 'callout', 'details', 'tabs', 'tab', 'steps', 'badge', 'icon'] },
   { id: 'media', title: 'Media', blocks: ['figure', 'gallery', 'carousel', 'media', 'logos'] },
   { id: 'data', title: 'Data', blocks: ['table', 'stats', 'plans', 'plan', 'timeline', 'entries', 'business'] },
   { id: 'people', title: 'People', blocks: ['people', 'person', 'quote'] },
@@ -375,6 +375,58 @@ Yes, up to a day before.
 `,
     markdown: ({ summary }, children) => blocks([`**${text(summary)}**`, ...children]),
     behaviour: null,
+    group: 'text',
+  },
+
+  tabs: {
+    description: 'A few sections of which a visitor wants one, as tabs.',
+    useWhen: 'A visitor wants one of a few ways to do a thing, such as by phone or online. Holds `tab` blocks and nothing else.',
+    attributes: {
+      label: {
+        type: 'string',
+        description: 'What the tabs are a choice of, for a screen reader, such as "Ways to install".',
+        required: false,
+      },
+    },
+    children: 'flow',
+    example: `{% tabs label="Ways to book" %}
+{% tab label="By phone" %}
+Call the workshop between 9 and 5.
+{% /tab %}
+
+{% tab label="Online" %}
+Pick a day on the booking page.
+{% /tab %}
+{% /tabs %}
+`,
+    markdown: (_, children) => blocks(children),
+    behaviour: 'tabs-move',
+    group: 'text',
+  },
+
+  tab: {
+    description: 'One section, inside `tabs`.',
+    useWhen: 'Only inside `tabs`: one for each choice.',
+    attributes: {
+      label: {
+        type: 'string',
+        description: 'The words on the tab. Short: one to three words.',
+        required: true,
+      },
+    },
+    children: 'flow',
+    example: `{% tabs %}
+{% tab label="By phone" %}
+Call the workshop between 9 and 5.
+{% /tab %}
+
+{% tab label="Online" %}
+Pick a day on the booking page.
+{% /tab %}
+{% /tabs %}
+`,
+    markdown: ({ label }, children) => blocks([`**${text(label).trim()}**`, ...children]),
+    behaviour: 'tabs-move',
     group: 'text',
   },
 

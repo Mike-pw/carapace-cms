@@ -143,7 +143,7 @@ export function resolvePlugins(
     if (!isObject(plugin) || typeof plugin.name !== 'string' || plugin.name.trim() === '') {
       throw new Error(
         `Every plugin in carapace({ plugins: [...] }) is an object with a name. Got ${isObject(plugin) ? 'one without a name' : String(plugin)}. ` +
-          'A plugin that takes options is a function: call it, as in plugins: [tabs()].',
+          'A plugin that takes options is a function: call it, as in plugins: [shop()].',
       );
     }
     const { name } = plugin;

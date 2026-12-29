@@ -46,15 +46,18 @@ const entry = (name, block) =>
 
 const names = Object.keys(registry);
 
+/** A block's line in the list. That a block may still change is said in its own file, which is read before it is used. */
+const inList = (useWhen) => useWhen.replace(' May change before 1.0.', '');
+
 /** The list: one line for each block, and where its entry is. */
 const list = `# Blocks
 
-Pages are Markdown plus these ${names.length} blocks. Nothing else is accepted. An unknown tag, attribute or value fails \`npm run check\` with the file, the line and what to change.
+Pages are Markdown plus these ${names.length} blocks and nothing else. An unknown tag, attribute or value fails \`npm run check\` with the file, the line and what to change.
 
 Find what the page wants to show in the lists. Then read the file of each block it uses, in \`blocks/\` beside this file: \`blocks/card.md\` holds card's attributes and an example. Read only those.
 
 ${grouped(registry)
-  .map(({ title, names: inGroup }) => `## ${title}\n\n${inGroup.map((name) => `- \`${name}\`: ${registry[name].useWhen}`).join('\n')}\n`)
+  .map(({ title, names: inGroup }) => `## ${title}\n\n${inGroup.map((name) => `- \`${name}\`: ${inList(registry[name].useWhen)}`).join('\n')}\n`)
   .join('\n')}
 Put a block tag on its own line, with a blank line before and after its content. \`icon\` is the one exception, because it sits inside a line of text.
 
