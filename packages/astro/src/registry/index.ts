@@ -70,7 +70,7 @@ const calloutLabels: Record<string, string> = { note: 'Note', tip: 'Tip', warnin
 export const blockGroups: readonly { id: BlockGroup; title: string; blocks: readonly string[] }[] = [
   { id: 'layout', title: 'Layout', blocks: ['hero', 'section', 'grid', 'stack', 'aside'] },
   { id: 'input', title: 'Input', blocks: ['button', 'form', 'input', 'calc', 'output'] },
-  { id: 'text', title: 'Text', blocks: ['card', 'callout', 'details', 'tabs', 'tab', 'steps', 'badge', 'icon'] },
+  { id: 'text', title: 'Text', blocks: ['card', 'callout', 'details', 'tab', 'steps', 'badge', 'icon'] },
   { id: 'media', title: 'Media', blocks: ['figure', 'gallery', 'carousel', 'embed', 'logos'] },
   { id: 'data', title: 'Data', blocks: ['table', 'stat', 'plan', 'timeline', 'collection', 'business'] },
   { id: 'social', title: 'Social', blocks: ['person', 'quote'] },
@@ -534,35 +534,9 @@ Yes, up to a day before.
     group: 'text',
   },
 
-  tabs: {
-    description: 'A few sections of which a visitor wants one, as tabs.',
-    useWhen: 'A visitor wants one of a few ways to do a thing, such as by phone or online. Holds `tab` blocks and nothing else.',
-    attributes: {
-      label: {
-        type: 'string',
-        description: 'What the tabs are a choice of, for a screen reader, such as "Ways to install".',
-        required: false,
-      },
-    },
-    children: 'flow',
-    example: `{% tabs label="Ways to book" %}
-{% tab label="By phone" %}
-Call the workshop between 9 and 5.
-{% /tab %}
-
-{% tab label="Online" %}
-Pick a day on the booking page.
-{% /tab %}
-{% /tabs %}
-`,
-    markdown: (_, children) => blocks(children),
-    behaviour: 'tabs-move',
-    group: 'text',
-  },
-
   tab: {
-    description: 'One section, inside `tabs`.',
-    useWhen: 'Only inside `tabs`: one for each choice.',
+    description: 'One of a few sections of which a visitor wants one, as tabs.',
+    useWhen: 'A visitor wants one of a few ways to do a thing, such as by phone or online. Write two or more, one after another: together they are one set of tabs.',
     attributes: {
       label: {
         type: 'string',
@@ -571,15 +545,13 @@ Pick a day on the booking page.
       },
     },
     children: 'flow',
-    example: `{% tabs %}
-{% tab label="By phone" %}
+    example: `{% tab label="By phone" %}
 Call the workshop between 9 and 5.
 {% /tab %}
 
 {% tab label="Online" %}
 Pick a day on the booking page.
 {% /tab %}
-{% /tabs %}
 `,
     markdown: ({ label }, children) => blocks([`**${text(label).trim()}**`, ...children]),
     behaviour: 'tabs-move',
@@ -1248,6 +1220,33 @@ Knows every part number by heart.
     behaviour: null,
     group: 'data',
     replacedBy: 'Write {% grid columns=3 %} in place of {% plans %}, and {% /grid %} in place of {% /plans %}. The plan blocks inside stay as they are.',
+  },
+
+  tabs: {
+    description: 'A few sections of which a visitor wants one, as tabs.',
+    useWhen: 'Never on a new page.',
+    attributes: {
+      label: {
+        type: 'string',
+        description: 'What the tabs are a choice of, for a screen reader, such as "Ways to install".',
+        required: false,
+      },
+    },
+    children: 'flow',
+    example: `{% tabs label="Ways to book" %}
+{% tab label="By phone" %}
+Call the workshop between 9 and 5.
+{% /tab %}
+
+{% tab label="Online" %}
+Pick a day on the booking page.
+{% /tab %}
+{% /tabs %}
+`,
+    markdown: (_, children) => blocks(children),
+    behaviour: 'tabs-move',
+    group: 'text',
+    replacedBy: 'Take {% tabs %} and {% /tabs %} out. The tab blocks stay as they are, one after another, and make one set of tabs by themselves.',
   },
 
   entries: {

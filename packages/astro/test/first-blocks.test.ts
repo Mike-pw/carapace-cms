@@ -153,6 +153,7 @@ describe('the four blocks in a built site', () => {
     write('cover', '{% hero image="./hills.jpg" alt="Green hills" layout="cover" %}\n# Bikes fixed while you wait\n{% /hero %}\n\n{% section tone="accent" width="full" %}\n## Opening hours\n\nMonday to Friday.\n{% /section %}\n\n{% section %}\n## Prices\n\nFair ones.\n{% /section %}');
     write('short', '{% hero image="./small.jpg" decorative=true %}\n# Bikes fixed while you wait\n{% /hero %}');
     write('plain', '{% hero %}\n# Bikes fixed while you wait\n\nSince 1987.\n{% /hero %}');
+    write('tabbed', '# Ways to book\n\n{% tab label="By phone" %}\nCall the workshop.\n{% /tab %}\n\n{% tab label="Online" %}\nPick a day.\n{% /tab %}\n\nOr drop in.\n\n{% section %}\n{% tab label="Cash" %}\nAt the desk.\n{% /tab %}\n\n{% tab label="Card" %}\nAt the desk too.\n{% /tab %}\n{% /section %}');
     write('notice', '# A notice\n\n{% callout close=true %}\nWe are closed on Monday.\n{% /callout %}');
     write(
       'sums',
@@ -188,6 +189,15 @@ describe('the four blocks in a built site', () => {
     expect(copy).toContain('You need 4 pizzas, 56 dollars.');
     expect(copy).toContain('No notice needed.');
     expect(copy).not.toContain('Order a day ahead.');
+  });
+
+  test('tabs written one after another are drawn as one set, each run in its own holder, with one script', () => {
+    const html = built('tabbed/index.html');
+    expect(html).toContain('<div class="tabs"><section class="tab"><p class="tab-label">By phone</p><p>Call the workshop.</p></section><section class="tab"><p class="tab-label">Online</p><p>Pick a day.</p></section></div>');
+    expect(html).toContain('<div class="tabs"><section class="tab"><p class="tab-label">Cash</p>');
+    expect(html.match(/<div class="tabs">/g)).toHaveLength(2);
+    expect(html.match(/<script type="module"/g)).toHaveLength(1);
+    expect(built('tabbed/index.md')).toContain('**By phone**\n\nCall the workshop.\n\n**Online**\n\nPick a day.');
   });
 
   test('a callout with close is drawn whole, with a hidden button named in the site’s word and one script', () => {

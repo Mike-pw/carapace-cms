@@ -13,12 +13,12 @@ const coreSet = [
   'quote', 'badge', 'gallery', 'carousel',
   'person', 'timeline', 'plan', 'logos',
   // Step 19: sections of which a visitor wants one.
-  'tabs', 'tab',
+  'tab',
   // Step 19: sums.
   'input', 'calc', 'output',
 ];
 /** The names from before 2026-12-29, which still work and warn (block-grammar.test.ts). */
-const oldNames = ['media', 'stats', 'people', 'plans', 'entries'];
+const oldNames = ['media', 'stats', 'people', 'plans', 'tabs', 'entries'];
 
 const entry = (name: string): RegistryEntry => {
   const found = registry[name];
@@ -75,7 +75,7 @@ describe.each([...coreSet, ...oldNames])('%s', (name) => {
   test('has an example that uses only declared tags, attributes and values', () => {
     const tags = tagsIn(entry(name).example);
     // An item that goes inside another block shows itself inside one.
-    expect(tags[0]?.tag).toBe({ person: 'grid', plan: 'grid', stat: 'grid', tab: 'tabs' }[name] ?? name);
+    expect(tags[0]?.tag).toBe({ person: 'grid', plan: 'grid', stat: 'grid' }[name] ?? name);
     expect(tags.some(({ tag }) => tag === name)).toBe(true);
 
     for (const tag of tags) {

@@ -1,6 +1,6 @@
 # Blocks
 
-Pages are Markdown plus these 31 blocks and nothing else.
+Pages are Markdown plus these 30 blocks and nothing else.
 
 Find what the page wants to show in the lists, then read only the file of each block it uses: `blocks/card.md`, beside this file, holds card's attributes and an example.
 
@@ -25,8 +25,7 @@ Find what the page wants to show in the lists, then read only the file of each b
 - `card`: One idea should stand apart from the text around it. Put several in a grid.
 - `callout`: The reader must not miss one short point, so it gets a coloured box. Use sparingly, or none of them stand out. For a quiet side remark, use aside.
 - `details`: Only some readers need the detail, such as an answer in a list of questions.
-- `tabs`: A visitor wants one of a few ways to do a thing, such as by phone or online. Holds `tab` blocks and nothing else.
-- `tab`: Only inside `tabs`: one for each choice.
+- `tab`: A visitor wants one of a few ways to do a thing, such as by phone or online. Write two or more, one after another: together they are one set of tabs.
 - `steps`: A visitor does things in order: how to book, how an order works, what happens next. Holds one numbered list. `carapace format` writes each number as `1.`, and the page counts them.
 - `badge`: One item needs a short label, such as New, Popular or Sold out. Goes inside a line, like icon.
 - `icon`: A small symbol helps people scan, such as next to a feature. Never as the only label.

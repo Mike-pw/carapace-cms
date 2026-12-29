@@ -5,7 +5,7 @@ For a quiz, a calculator, a filter, a game, or an effect on every page. Most of 
 **Look here first. Carapace already does these, with nothing to write:**
 
 - **A calculator, a quote, an order total, a unit switch or anything worked out from what the visitor sets** (a number, a slider, a tick box or a choice), and the total or the count of a list of them: `input`, `calc` and `output`, and `visible` on a `section`, a `card` or a `callout` to show it only while a formula is true. The `input` block's page has a whole example.
-- **Tabs**: the `tabs` block. Sections one under the other with scripts off.
+- **Tabs**: `tab` blocks, one after another. Sections one under the other with scripts off.
 - **A search box over a list**: `filter="Search the services"` on a `grid`, a `stack` or a `collection`. The value is the box's label.
 - **A Copy button on a code block**: every code block has one. Add a line above the code that isn't part of it, such as the file or the folder a command runs in, with a title: ` ```sh {% title="In your site's folder" %} `.
 - **Fade in on scroll**: `reveal=true` on a `section`, a `grid` or a `figure`. **Figures that count up**: `count=true` on `stat`. Both are decoration, so add them only when the person asks for motion. To change how a block comes in, restyle `.reveal-wait` and `.reveal-in` in `src/styles/custom.css`.

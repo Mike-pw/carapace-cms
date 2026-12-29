@@ -26,6 +26,7 @@ describe('an old name, in the check', () => {
     ['stats', '{% stats %}\n- **38** years on Mill Lane\n{% /stats %}', "'stats' is an old block. It stops working in 1.0.", '{% stat value="38" label="years on Mill Lane" /%}'],
     ['people', '{% people %}\n{% person name="Ana Ruiz" /%}\n{% /people %}', "'people' is an old block. It stops working in 1.0.", 'Write {% grid columns=3 %} in place of {% people %}'],
     ['plans', '{% plans %}\n{% plan name="Safety check" price="Free" /%}\n{% /plans %}', "'plans' is an old block. It stops working in 1.0.", 'Write {% grid columns=3 %} in place of {% plans %}'],
+    ['tabs', '{% tabs %}\n{% tab label="By phone" %}\nCall.\n{% /tab %}\n\n{% tab label="Online" %}\nPick a day.\n{% /tab %}\n{% /tabs %}', "'tabs' is an old block. It stops working in 1.0.", 'Take {% tabs %} and {% /tabs %} out.'],
   ])('%s is a warning on each use, with what to write', (tag, body, message, fix) => {
     const found = said(`${body}\n\n${body}`);
     expect(found).toEqual([
@@ -37,8 +38,8 @@ describe('an old name, in the check', () => {
 
   test('is never offered to someone who writes an unknown tag', () => {
     const [problem] = said('{% entrys from="drinks" /%}');
-    expect(problem?.fix).not.toMatch(/entries|media|stats|people|plans/);
-    expect(Object.keys(currentBlocks(registry))).toHaveLength(31);
+    expect(problem?.fix).not.toMatch(/entries|media|stats|people|plans|tabs/);
+    expect(Object.keys(currentBlocks(registry))).toHaveLength(30);
   });
 
   test('what each old name is told to write passes with nothing said', () => {
@@ -49,6 +50,7 @@ describe('an old name, in the check', () => {
       '{% grid columns=3 %}\n{% stat value="38" label="years on Mill Lane" count=true /%}\n{% /grid %}',
       '{% grid columns=3 %}\n{% person name="Ana Ruiz" /%}\n{% /grid %}',
       '{% grid columns=3 %}\n{% plan name="Safety check" price="Free" /%}\n{% /grid %}',
+      '{% tab label="By phone" %}\nCall.\n{% /tab %}\n\n{% tab label="Online" %}\nPick a day.\n{% /tab %}',
     ]) expect(said(body), body).toEqual([]);
   });
 });

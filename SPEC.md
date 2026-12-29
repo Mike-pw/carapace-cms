@@ -544,7 +544,7 @@ Read for it, from each library's own docs: Mantine, Chakra UI, shadcn/ui, daisyU
 | Data | `table`, `stat`, `plan`, `timeline`, `collection`, `business` |
 | Social | `person`, `quote` |
 
-New in 0.2: `hero`, `gallery`, `carousel`, `stat`, `steps`, `quote`, `logos`, `timeline`, `person`, `plan`, `collection`, `business`, `badge`. `tabs` came with step 19 (see its row below).
+New in 0.2: `hero`, `gallery`, `carousel`, `stat`, `steps`, `quote`, `logos`, `timeline`, `person`, `plan`, `collection`, `business`, `badge`. `tab` came with step 19 (see its row below).
 
 **The block grammar, simplified (2026-12-29, agreed with Mike).** A layout block holds items, and an item is a block of its own. Five decisions:
 
@@ -668,7 +668,7 @@ The check says: a quote with no `by`, a quote's `image` that isn't a picture fil
 | `timeline` | One list. Each item is a date or a label in bold, then what happened | The list down a line, with a dot at each date. It is still a list to a screen reader |
 | `plan` (inside `plans` until 2026-12-29) | `name`, `price`, and if wanted `per`, `href` with `action`, and `featured`. What it includes is a list between the tags | A card. Several go in a `grid`, and those in a row are one height. The featured one has the accent outline and the filled button |
 | `logos` | Markdown images, one to a line, each with the name as its alt text | A row that wraps. Each logo keeps its own shape and is drawn 40 px high |
-| `tabs` | `label` for a screen reader, and one `tab` for each choice: `label`, with what it holds between the tags | With no script, each tab is a section under the one before, with its label in bold above it, and that is how it prints and how the Markdown copy reads. The script (step 19, built 2026-12-28) turns the labels into a row of tabs and shows one section: the arrows move along the row and choose, Home and End go to its ends, Tab leaves the row for the section shown. A link to something inside a section that isn't shown opens that section. One `tab` alone stays a section. The script holds no word. `tabs` holds `tab` blocks and nothing else, held by `check` |
+| `tab` | `label`, with what it holds between the tags. Two or more, one after another, are one set of tabs, and nothing is written round them (Mike, 2026-12-29: "Can we just have singular Tab, similar to how we handled stat and plan"). The old holder `tabs` still draws and warns until 1.0. The build puts each run in its holder, and the check refuses a tab with no tab beside it | With no script, each tab is a section under the one before, with its label in bold above it, and that is how it prints and how the Markdown copy reads. The script (step 19, built 2026-12-28) turns the labels into a row of tabs and shows one section: the arrows move along the row and choose, Home and End go to its ends, Tab leaves the row for the section shown. A link to something inside a section that isn't shown opens that section. One `tab` alone stays a section. The script holds no word. `tabs` holds `tab` blocks and nothing else, held by `check` |
 
 Decided here:
 
