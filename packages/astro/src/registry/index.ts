@@ -425,7 +425,7 @@ Pick a day on the booking page.
 {% /tab %}
 {% /tabs %}
 `,
-    markdown: ({ label }, children) => blocks([`**${text(label)}**`, ...children]),
+    markdown: ({ label }, children) => blocks([`**${text(label).trim()}**`, ...children]),
     behaviour: 'tabs-move',
     group: 'text',
   },

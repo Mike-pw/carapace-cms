@@ -114,6 +114,31 @@ describe('the tabs on the page', () => {
     expect(shown()).toEqual([false, true, false]);
   });
 
+  test('an address that can not be decoded stops nothing: a later link still opens its section', () => {
+    const { window, shown } = page(three, '', 'https://example.com/#100%');
+    window.location.hash = '#booking';
+    window.dispatchEvent(new window.HashChangeEvent('hashchange'));
+    expect(shown()).toEqual([false, true, false]);
+  });
+
+  test('a link to where the address already points opens its section again', () => {
+    const { document, buttons, shown } = page(three, '<p><a href="#booking">Booking</a></p>', 'https://example.com/#booking');
+    buttons[0]?.click();
+    expect(shown()).toEqual([true, false, false]);
+    (document.querySelector('a') as HTMLAnchorElement).click();
+    expect(shown()).toEqual([false, true, false]);
+  });
+
+  test('an id the page already has is left alone, and a second run adds no second row', () => {
+    const { window } = new JSDOM(`<!doctype html><body><h2 id="tabs-1-tab-1">Taken</h2><div class="tabs">${tab('A', '<p>a</p>') + tab('B', '<p>b</p>')}</div></body>`, { pretendToBeVisual: true });
+    const { document } = window;
+    watchTabs(document);
+    watchTabs(document);
+    expect(document.querySelectorAll('.tab-list')).toHaveLength(1);
+    expect(document.querySelector('[role="tab"]')?.id).toBe('tabs-2-tab-1');
+    expect(document.querySelector('.tab')?.getAttribute('aria-labelledby')).toBe('tabs-2-tab-1');
+  });
+
   test('two blocks on a page keep to themselves, and no two ids are the same', () => {
     const { window } = new JSDOM(`<!doctype html><body><div class="tabs">${tab('A', '<p>a</p>') + tab('B', '<p>b</p>')}</div><div class="tabs">${tab('C', '<p>c</p>') + tab('D', '<p>d</p>')}</div></body>`, { pretendToBeVisual: true });
     const { document } = window;
@@ -154,6 +179,7 @@ describe('tabs, in the check and as Markdown', () => {
   });
 
   test('the Markdown copy is each label in bold above what it holds', () => {
+    expect(registry.tab?.markdown({ label: 'By phone ' }, ['Call.'])).toBe('**By phone**\n\nCall.');
     expect(registry.tab?.markdown({ label: 'By phone' }, ['Call the workshop.'])).toBe('**By phone**\n\nCall the workshop.');
   });
 });
