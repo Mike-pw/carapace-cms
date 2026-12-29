@@ -82,3 +82,12 @@ describe('every page we have', () => {
     },
   );
 });
+
+test('a code block’s title is the line above it, and the code is as written', () => {
+  expect(md('```sh {% title="In your site’s folder" %}\nnpm run check\n```')).toContain('In your site’s folder:\n\n```sh\nnpm run check\n```');
+  expect(md('```sh\nnpm run check\n```')).toContain('```sh\nnpm run check\n```');
+  // Inside a list too.
+  const inList = md('- First\n\n  ```sh {% title="In the site folder" %}\n  npm run check\n  ```\n');
+  expect(inList).toContain('In the site folder:');
+  expect(inList.indexOf('In the site folder:')).toBeLessThan(inList.indexOf('npm run check'));
+});

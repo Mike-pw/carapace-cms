@@ -94,6 +94,11 @@ We are open Monday to Friday, 9 to 5.
         values: [2, 3, 4],
         default: 3,
       },
+      filter: {
+        type: 'string',
+        description: 'A search box above the items, with this as its label, such as "Search the questions".',
+        required: false,
+      },
     },
     children: 'flow',
     example: `{% grid columns=2 %}
@@ -128,6 +133,11 @@ We are open Monday to Friday, 9 to 5.
         required: false,
         values: ['sm', 'md', 'lg'],
         default: 'md',
+      },
+      filter: {
+        type: 'string',
+        description: 'A search box above the items, with this as its label, such as "Search the questions".',
+        required: false,
       },
     },
     children: 'flow',
@@ -528,11 +538,11 @@ Repairs, parts and honest advice since 1987.
 
   entries: {
     description: 'The entries of one of the site’s lists, each as a card: recipes, events, people, posts.',
-    useWhen: 'A page shows every entry of one of the site’s lists, or the newest few. Read the `lists.md` guide first.',
+    useWhen: 'A page shows every entry of a list, or the newest few. Read the `lists.md` guide first.',
     attributes: {
       from: {
         type: 'string',
-        description: 'The list’s name, which is its folder in `content/`.',
+        description: 'The list’s folder in `content/`.',
         required: true,
       },
       show: {
@@ -542,19 +552,19 @@ Repairs, parts and honest advice since 1987.
       },
       sort: {
         type: 'string',
-        description: 'The order: by title, newest first by `date`, or by `order`, low numbers first.',
+        description: 'By title, newest first by `date`, or by `order`, low numbers first.',
         required: false,
         values: ['title', 'newest', 'order'],
         default: 'title',
       },
       limit: {
         type: 'number',
-        description: 'Show only this many, from the top of the order.',
+        description: 'Show only this many, from the top.',
         required: false,
       },
       perPage: {
         type: 'number',
-        description: 'Split the list over pages, this many to each: `/drinks/`, then `/drinks/2/`, with links between them under the list. One such list to a page, and not with `limit`.',
+        description: 'Split the list over pages, this many to each: `/drinks/`, then `/drinks/2/`, with links under the list. One such list to a page, and not with `limit`.',
         required: false,
       },
       columns: {
@@ -566,10 +576,15 @@ Repairs, parts and honest advice since 1987.
       },
       heading: {
         type: 'number',
-        description: 'The level of each entry’s title: 3 when the list sits under a `##`.',
+        description: 'The level of each entry’s title: 3 under a `##`.',
         required: false,
         values: [2, 3],
         default: 2,
+      },
+      filter: {
+        type: 'string',
+        description: 'A search box above the entries, with this as its label. Not with `perPage`.',
+        required: false,
       },
     },
     children: 'none',

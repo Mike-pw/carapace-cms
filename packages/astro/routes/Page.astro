@@ -8,10 +8,11 @@ import Layout from 'virtual:carapace/layout';
 import { analytics, lists, showDrafts } from 'virtual:carapace/settings';
 import Analytics from '../components/Analytics.astro';
 import site from 'virtual:carapace/site';
+import CodeCopy from '../components/CodeCopy.astro';
 import MarkdownImage from '../components/MarkdownImage.astro';
 import SectionLinkCopy from '../components/SectionLinkCopy.astro';
 import { isShownOnly, listOf, pagedBlock, partsOf } from '../dist/lists.js';
-import { hasSectionLinks, siteDetails } from '../dist/site.js';
+import { hasCodeBlock, hasSectionLinks, siteDetails } from '../dist/site.js';
 import { siteWords } from '../dist/words.js';
 
 export async function getStaticPaths() {
@@ -44,5 +45,7 @@ Astro.locals.carapaceHeadings = headings;
 // The name of the small link beside each section's heading, on a page that has them.
 const { words } = siteWords(site);
 const sectionLink = hasSectionLinks(siteDetails(site), page.data) ? words.sectionLink : undefined;
+// A page with a code block gets the button that copies one.
+const hasCode = typeof page.body === 'string' && hasCodeBlock(page.body);
 ---
-<Layout page={page} headings={headings}><Content carapaceImage={MarkdownImage} carapaceSectionLink={sectionLink} />{sectionLink && <SectionLinkCopy copied={words.linkCopied} />}{analytics && <Analytics />}</Layout>
+<Layout page={page} headings={headings}><Content carapaceImage={MarkdownImage} carapaceSectionLink={sectionLink} carapaceCodeCopy={hasCode ? words.copyCode : undefined} />{sectionLink && <SectionLinkCopy copied={words.linkCopied} />}{hasCode && <CodeCopy copied={words.codeCopied} />}{analytics && <Analytics />}</Layout>

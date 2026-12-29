@@ -96,7 +96,9 @@ jobs:
         run: |
           npm ci --no-audit --no-fund
           npm install --no-save --no-audit --no-fund "$RUNNER_TEMP"/pack/*.tgz
-          npm run build
+          # The build and not `npm run build`: the website's script first checks that its library pages match the
+          # package it installs, and this repo's package is newer than that whenever a block changes.
+          npx astro build
           npx carapace check
 
   # The installer is run where its users are. Windows is the one nobody here works on.

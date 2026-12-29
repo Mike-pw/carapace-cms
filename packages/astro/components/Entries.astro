@@ -6,11 +6,12 @@ import { lists, showDrafts } from 'virtual:carapace/settings';
 import site from 'virtual:carapace/site';
 import { inOrder, labelOf, listOf, partAddress, shown, showNames } from '../dist/lists.js';
 import { siteWords } from '../dist/words.js';
+import Filter from './Filter.astro';
 import MarkdownImage from './MarkdownImage.astro';
 import Pic from './Pic.astro';
 
 // Props come from the block registry, through the Markdoc schema, with defaults filled in.
-const { from, show, sort, limit, perPage, columns, heading } = Astro.props;
+const { from, show, sort, limit, perPage, columns, heading, filter } = Astro.props;
 const list = lists[from];
 // The check stops a page that names a list the site doesn't have. This is for a page the check never read.
 if (!list) throw new Error(`The site has no list named '${from}'. Add it under "lists" in carapace.settings.json.`);
@@ -30,9 +31,15 @@ const names = showNames(show).filter((name) => list.fields[name]);
 const day = new Intl.DateTimeFormat(siteWords(site).lang, { dateStyle: 'long', timeZone: 'UTC' });
 const Heading = `h${heading}`;
 const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+// A list with a search box sits in one box with it, so the two stay together wherever the list is put.
+const searched = typeof filter === 'string' && filter.trim() !== '' ? filter.trim() : undefined;
+const Box = searched ? 'div' : Fragment;
+const boxed = searched ? { class: 'filtered' } : {};
 // An entry with no page of its own is read here, where it is shown.
 const bodies = list.pages ? [] : await Promise.all(entries.map(({ entry }) => render(entry)));
 ---
+<Box {...boxed}>
+{searched && <Filter label={searched} />}
 <div class={`grid grid-${columns} entries`}>
   {entries.map(({ entry }, index) => {
     const Element = list.pages ? 'a' : 'div';
@@ -61,6 +68,7 @@ const bodies = list.pages ? [] : await Promise.all(entries.map(({ entry }) => re
     );
   })}
 </div>
+</Box>
 {part && (
   <nav class="pages" aria-label={words.pages}>
     {part.number > 1 && <a class="pages-step" rel="prev" href={partAddress(part.first, part.number - 1)}>{words.previous}</a>}

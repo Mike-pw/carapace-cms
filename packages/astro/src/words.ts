@@ -63,6 +63,10 @@ export const defaultWords = {
   fullScreen: 'Full screen',
   linkCopied: 'Link copied',
   darkColours: 'Dark colours',
+  copyCode: 'Copy',
+  codeCopied: 'Copied',
+  /** Under a search box over a list, when nothing in the list has the words that were typed. */
+  filterNone: 'Nothing matches',
   /** A list split over pages: the name of the row of links under it, the two links at its ends, and "Page 2" after a title. */
   pages: 'Pages',
   previous: 'Previous',

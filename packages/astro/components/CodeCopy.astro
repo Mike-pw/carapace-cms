@@ -1,0 +1,13 @@
+---
+// The script behind the Copy button in the bar above a code block (src/code-copy.ts), and the line that says
+// the code was copied. Only a page with a code block draws this, so no other page sends it. The line is empty
+// until then, and on the page from the start: a screen reader only reads out a line that was there before
+// its words arrived.
+const { copied } = Astro.props;
+---
+<p class="code-copy-status" role="status" data-copied={copied}></p>
+<script>
+  import { watchCodeCopy } from '../dist/code-copy.js';
+
+  watchCodeCopy(document);
+</script>
