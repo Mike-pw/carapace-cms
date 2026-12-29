@@ -2,6 +2,13 @@
 // Props come from the block registry, through the Markdoc schema, with defaults filled in.
 // A note and not a part of the page: an <aside> is a landmark, and a page with two would have two with no name.
 // `visibleSteps` and `visibleHidden` come from the build, for a callout with `visible`.
-const { type, visibleSteps, visibleHidden } = Astro.props;
+// With `close` the button is drawn hidden, and the script shows it: with no script the notice stays, with no dead button.
+import site from 'virtual:carapace/site';
+import { siteWords } from '../dist/words.js';
+import NoticeClose from './NoticeClose.astro';
+
+const { type, close, visibleSteps, visibleHidden } = Astro.props;
+const { words } = siteWords(site);
 ---
-<div class={`callout callout-${type}`} role="note" data-visible={visibleSteps} hidden={visibleHidden}><slot /></div>
+<div class={`callout callout-${type}`} role="note" data-close={close ? '' : undefined} data-visible={visibleSteps} hidden={visibleHidden}><slot />{close && <button class="callout-close" type="button" aria-label={words.close} hidden></button>}</div>
+{close && <NoticeClose />}

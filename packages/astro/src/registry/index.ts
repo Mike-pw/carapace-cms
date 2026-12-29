@@ -314,6 +314,12 @@ Simple plans for small sites.
         description: 'A formula, such as "guests > 20". The callout shows only while it is true. See input.',
         required: false,
       },
+      close: {
+        type: 'boolean',
+        description: 'Adds a button that closes it. It stays closed for that visitor until its words change.',
+        required: false,
+        default: false,
+      },
     },
     children: 'flow',
     example: `{% callout type="warning" %}

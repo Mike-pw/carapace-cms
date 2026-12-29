@@ -153,6 +153,7 @@ describe('the four blocks in a built site', () => {
     write('cover', '{% hero image="./hills.jpg" alt="Green hills" layout="cover" %}\n# Bikes fixed while you wait\n{% /hero %}\n\n{% section tone="accent" width="full" %}\n## Opening hours\n\nMonday to Friday.\n{% /section %}\n\n{% section %}\n## Prices\n\nFair ones.\n{% /section %}');
     write('short', '{% hero image="./small.jpg" decorative=true %}\n# Bikes fixed while you wait\n{% /hero %}');
     write('plain', '{% hero %}\n# Bikes fixed while you wait\n\nSince 1987.\n{% /hero %}');
+    write('notice', '# A notice\n\n{% callout close=true %}\nWe are closed on Monday.\n{% /callout %}');
     write(
       'sums',
       '# A party\n\n{% input name="guests" label="Guests" value=10 min=1 /%}\n\n{% calc name="cost" formula="pizzas * 14" /%}\n\n{% calc name="pizzas" formula="roundup(guests * 3 / 8)" /%}\n\nYou need {% output value="pizzas" /%} pizzas, {% output value="cost" /%} dollars.\n\n{% callout visible="guests > 20" %}\nOrder a day ahead.\n{% /callout %}\n\n{% card visible="guests <= 20" %}\nNo notice needed.\n{% /card %}\n\n{% input\n   name="size"\n   label="Size"\n   type="select"\n   options="Small: 8, Large: 12"\n   value=12 /%}\n\n{% input name="wrap" label="Gift wrap" type="checkbox" value=1 /%}\n\n{% input name="level" label="Level" type="range" value=2 min=1 max=10 /%}',
@@ -187,6 +188,14 @@ describe('the four blocks in a built site', () => {
     expect(copy).toContain('You need 4 pizzas, 56 dollars.');
     expect(copy).toContain('No notice needed.');
     expect(copy).not.toContain('Order a day ahead.');
+  });
+
+  test('a callout with close is drawn whole, with a hidden button named in the site’s word and one script', () => {
+    const html = built('notice/index.html');
+    expect(html).toMatch(/<div class="callout callout-note" role="note" data-close(="")?><p>We are closed on Monday\.<\/p><button class="callout-close" type="button" aria-label="Close" hidden><\/button><\/div>/);
+    expect(html.match(/<script type="module"/g)).toHaveLength(1);
+    // A page with a plain callout sends none.
+    expect(built('sums/index.html')).not.toContain('callout-close');
   });
 
   test('a decorative picture in the page builds with an empty alt, and its word is not drawn', () => {

@@ -1461,6 +1461,46 @@ a.card-accent h3::after {
   border-left-color: var(--error);
 }
 
+/* A callout a visitor can close. The button is in the corner, and the words keep clear of it. */
+.callout[data-close] {
+  position: relative;
+}
+
+.callout:has(> .callout-close:not([hidden])) {
+  padding-right: 3.25rem;
+}
+
+.callout-close {
+  position: absolute;
+  top: 0.25rem;
+  right: 0.25rem;
+  width: 2.75rem;
+  height: 2.75rem;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: 1.4rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+/* The cross is drawn here and is not a word in the page, so nothing reads it out or copies it. The button's name is the site's word for Close. */
+.callout-close::before {
+  content: '×' / '';
+}
+
+.callout > :nth-last-child(2):has(+ .callout-close) {
+  margin-bottom: 0;
+}
+
+@media print {
+  .callout-close {
+    display: none;
+  }
+}
+
 /* icon: sits in a line of text */
 .icon {
   display: inline-block;
