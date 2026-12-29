@@ -2609,7 +2609,15 @@ aside {
 
 .plan .button {
   margin-top: 0.5rem;
+  justify-content: center;
   text-align: center;
+}
+
+/* On a wide screen the button fits its words. On a phone it fills the card. */
+@media (min-width: 40rem) {
+  .plan .button {
+    align-self: flex-start;
+  }
 }
 
 /* logos: a row of small logos, all the same height */
