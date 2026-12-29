@@ -1,0 +1,115 @@
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import path from 'node:path';
+import { parse as parseYaml } from 'yaml';
+import { contentFolder } from '../folders.js';
+import { kindOf, kinds } from '../levels.js';
+import type { Problem } from './page.js';
+import { checkSvg } from './svg.js';
+
+/**
+ * What the files that can't run code hold (step L5, points 1 and 2). A stylesheet, a data file and a
+ * picture can't run, which is why a change to one may one day pass with nobody asked. Before that, the
+ * check has to read them: a stylesheet can still load from another site, a data file can be broken, an
+ * SVG can hold a script, and a link file or a submodule is not the file it looks like.
+ *
+ * Each of these is new, so each is a warning until Mike says one may refuse (HANDOFF, "Releases").
+ * It reads files and nothing else, before any code from the change runs.
+ */
+
+/** Folders nobody wrote: what was installed, what was built, and git's own. */
+const skipped = new Set(['node_modules', '.git', 'dist', '.astro', '.wrangler', '.carapace']);
+
+export interface RepoFile {
+  /** From the site's root, with forward slashes. */
+  file: string;
+  /** A link to another file or folder, and not a file of its own. */
+  link: boolean;
+}
+
+/** Every file in the site's folder, and every link, in order. A link is never followed. */
+export function repoFiles(root: string): RepoFile[] {
+  const found: RepoFile[] = [];
+  const walk = (folder: string): void => {
+    for (const entry of readdirSync(path.join(root, folder), { withFileTypes: true }).sort((a, b) => (a.name < b.name ? -1 : 1))) {
+      const file = folder ? `${folder}/${entry.name}` : entry.name;
+      if (entry.isSymbolicLink()) found.push({ file, link: true });
+      else if (entry.isDirectory()) {
+        if (!skipped.has(entry.name)) walk(file);
+      } else if (entry.isFile()) found.push({ file, link: false });
+    }
+  };
+  walk('');
+  return found;
+}
+
+const warn = (file: string, line: number, message: string, fix: string): Problem => ({ level: 'warn', file, line, message, fix });
+const typeOf = (file: string): string => file.slice(file.lastIndexOf('.') + 1).toLowerCase();
+const lineAt = (text: string, at: number): number => text.slice(0, at).split('\n').length;
+/** A file that can't run code, by the one table every part of Carapace reads. */
+const cantRun = (file: string): boolean => kinds[kindOf(file)].level === 2;
+
+/** A link file or a submodule outside `content/`. The ones in `content/` are refused already, by `linkProblems`. */
+export function linksOutsideContent(root: string, files: readonly RepoFile[]): Problem[] {
+  const links = files
+    .filter(({ file, link }) => link && !file.startsWith(`${contentFolder}/`))
+    .map(({ file }) => warn(file, 1, 'This is a link to another file or folder (a symlink), not a file of its own.', 'Delete the link, and put a real copy of the file in its place if the site needs it.'));
+  const modules = existsSync(path.join(root, '.gitmodules'))
+    ? [warn('.gitmodules', 1, 'This site holds another repository inside it (a git submodule).', 'Take the submodule out, and copy in the files the site needs. A change inside a submodule is not shown in a pull request, so no check reads it.')]
+    : [];
+  return [...links, ...modules];
+}
+
+/** Another site's address at the start of what a stylesheet loads: `https://`, `http://` or `//`. */
+const elsewhere = /^(?:https?:)?\/\/([^/'")\s]+)/i;
+
+/** A stylesheet that loads from another site, by `@import` or by `url()`. */
+export function stylesheetProblems(file: string, source: string): Problem[] {
+  // Comments are blanked and not cut, so every line keeps its number.
+  const text = source.replace(/\/\*[\s\S]*?\*\//g, (comment) => comment.replace(/[^\n]/g, ' '));
+  const found: Problem[] = [];
+  for (const match of text.matchAll(/@import\s+(?:url\(\s*)?["']?([^"')\s;]+)|url\(\s*["']?([^"')\s]+)/gi)) {
+    const host = elsewhere.exec(match[1] ?? match[2] ?? '')?.[1];
+    if (!host) continue;
+    found.push(
+      warn(
+        file,
+        lineAt(text, match.index),
+        `This stylesheet loads from another site, ${host}.`,
+        'Save the font, the picture or the stylesheet in src/assets/ and load it from there. A visitor’s browser then asks only this site, and the page’s own policy lets it through.',
+      ),
+    );
+  }
+  return found;
+}
+
+/** A data file that doesn't parse. `.json` and `.webmanifest` are JSON, and `.yaml` and `.yml` are YAML. */
+export function dataProblems(file: string, source: string): Problem[] {
+  const type = typeOf(file);
+  try {
+    if (type === 'json' || type === 'webmanifest') JSON.parse(source);
+    else if (type === 'yaml' || type === 'yml') parseYaml(source);
+    return [];
+  } catch (error) {
+    const said = error instanceof Error ? error.message : String(error);
+    const line = Number(/line (\d+)/.exec(said)?.[1] ?? 1);
+    return [warn(file, Number.isInteger(line) && line >= 1 ? line : 1, 'This data file can’t be read.', `Fix it so it parses: ${said.split('\n')[0]?.slice(0, 160)}`)];
+  }
+}
+
+/** Everything the files that can't run code say about themselves, outside `content/`, which has its own checks. */
+export function fileProblems(root: string): Problem[] {
+  const files = repoFiles(root);
+  const read = (file: string): string => readFileSync(path.join(root, file), 'utf8');
+  const outside = files.filter(({ file, link }) => !link && !file.startsWith(`${contentFolder}/`) && cantRun(file));
+  return [
+    ...linksOutsideContent(root, files),
+    ...outside.flatMap(({ file }) => {
+      const type = typeOf(file);
+      if (type === 'css') return stylesheetProblems(file, read(file));
+      if (['json', 'webmanifest', 'yaml', 'yml'].includes(type)) return dataProblems(file, read(file));
+      // An SVG is refused once it is built. Here it is said earlier, while it is still one file to fix.
+      if (type === 'svg') return checkSvg(readFileSync(path.join(root, file))).map((problem): Problem => ({ ...problem, level: 'warn', file }));
+      return [];
+    }),
+  ];
+}

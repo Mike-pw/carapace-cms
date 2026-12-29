@@ -455,7 +455,9 @@ test('carapace check refuses both drawings too', { timeout: 120_000 }, async () 
   expect(beside.stdout).toContain('content/drawing.svg:2  error  <script> A script in an image');
   expect(beside.code).toBe(1);
   const inPublic = await carapaceCheck('--root', fixture('unsafe-public-image'));
-  expect(inPublic.stdout).toContain('No problems in 1 page.\n');
+  // Before the build it is said as a warning on the file where it sits (step L5), and after it as an error on what a browser can ask for.
+  expect(inPublic.stdout).toContain('public/images/logo.svg:1  warning  ');
+  expect(inPublic.stdout).toContain('1 warning in 1 file. 1 page checked.\n');
   expect(inPublic.stdout).toContain('images/logo.svg:1  error  ');
   expect(inPublic.code).toBe(1);
 });

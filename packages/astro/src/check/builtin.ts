@@ -17,6 +17,7 @@ import { budgetProblems } from './budget.js';
 import { searchProblems } from './search.js';
 import { fileReader, htmlProblems } from './html.js';
 import { checkPage, type FindFile, type Problem } from './page.js';
+import { fileProblems } from './files.js';
 import { linkProblems, svgProblems } from './svg.js';
 
 /** A file a page names, looked for from the page's own folder. */
@@ -214,6 +215,12 @@ export function ownChecks(settings: Settings): CarapacePlugin[] {
       // A link file in content/, which looks like content and can point at code.
       name: `${ownPrefix}links`,
       check: (site) => (site.built ? [] : linkProblems(site.root)),
+    },
+    {
+      // What the files that can't run code hold, outside content/: a link, a submodule, a stylesheet that loads
+      // from another site, a data file that doesn't parse, an SVG with a script. New, so each is a warning.
+      name: `${ownPrefix}files`,
+      check: (site) => (site.built ? [] : fileProblems(site.root)),
     },
     {
       // An SVG image is a document that can hold a script. Before the build, the ones in content/. After it, every one a browser can ask for.
