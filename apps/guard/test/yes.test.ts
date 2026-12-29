@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { LOOK_FIRST } from '../src/classify.js';
 import { AGENT_LINE } from '../src/pages.js';
 import { ORIGIN, fixture, send, webhook, world, type World } from './helpers.js';
@@ -491,5 +491,108 @@ describe('a change to what the site installs', () => {
     const { w, yesUrl } = await heldWorld();
     await signedIn(w, yesUrl);
     expect(w.calls.some((call) => call.url.includes('/check-runs?'))).toBe(false);
+  });
+});
+
+describe('a sign-in is remembered for an hour, in the person’s own browser', () => {
+  const HOUR = 60 * 60 * 1000;
+  const cookieOf = (res: Response): string => (res.headers.get('Set-Cookie') ?? '').split(';')[0]!;
+  const withCookie = (url: string, cookie: string): Request => new Request(url, { headers: { Cookie: `other=1; ${cookie}` } });
+  const askedGitHubToSignIn = (w: World): boolean => w.calls.some((call) => call.url.includes('/login/oauth/access_token'));
+
+  it('hands the browser a cookie no script can read, that only this address gets, and that doesn’t show who', async () => {
+    const { w, yesUrl } = await heldWorld();
+    const { res } = await send(w, callback(yesUrl));
+    const cookie = res.headers.get('Set-Cookie')!;
+    expect(cookie).toMatch(/^__Host-who=[A-Za-z0-9_-]+; Path=\/; Max-Age=3600; Secure; HttpOnly; SameSite=Lax$/);
+    expect(cookie).not.toContain('octo-owner');
+  });
+
+  it('takes the next link straight to the page with the button, without asking GitHub who it is', async () => {
+    const { w, yesUrl } = await heldWorld();
+    const cookie = cookieOf((await send(w, callback(yesUrl))).res);
+    w.calls.length = 0;
+    const { res } = await send(w, withCookie(yesUrl, cookie));
+    expect(res.status).toBe(303);
+    expect(res.headers.get('Location')!.startsWith(`${ORIGIN}/review?g=`)).toBe(true);
+    expect(askedGitHubToSignIn(w)).toBe(false);
+    // GitHub is still asked, now, whether they may approve.
+    expect(w.calls.some((call) => call.url.includes('/collaborators/octo-owner/permission'))).toBe(true);
+    const shown = await send(w, get(res.headers.get('Location')!));
+    expect(shown.res.status).toBe(200);
+    expect(w.checks).toHaveLength(1);
+  });
+
+  it('runs out after an hour', async () => {
+    const { w, yesUrl } = await heldWorld();
+    const start = Date.now();
+    const cookie = cookieOf((await send(w, callback(yesUrl), () => start)).res);
+    expect((await send(w, withCookie(yesUrl, cookie), () => start + HOUR - 1000)).res.status).toBe(303);
+    const late = await send(w, withCookie(yesUrl, cookie), () => start + HOUR + 1000);
+    expect(late.res.status).toBe(302);
+    expect(late.res.headers.get('Location')).toContain('https://github.com/login/oauth/authorize');
+  });
+
+  it('sends someone who may no longer approve to sign in, and never to the button', async () => {
+    const { w, yesUrl } = await heldWorld();
+    const cookie = cookieOf((await send(w, callback(yesUrl))).res);
+    w.access['octo-owner'] = 'read';
+    const { res } = await send(w, withCookie(yesUrl, cookie));
+    expect(res.status).toBe(302);
+    expect(res.headers.get('Location')).toContain('https://github.com/login/oauth/authorize');
+  });
+
+  it('says the change moved on when it did', async () => {
+    const { w, yesUrl } = await heldWorld();
+    const cookie = cookieOf((await send(w, callback(yesUrl))).res);
+    w.pulls[2] = { sha: NEWER, changed_files: 2, state: 'open' };
+    expect((await send(w, withCookie(yesUrl, cookie))).res.status).toBe(409);
+  });
+
+  it('is not a link, a link is not it, and a changed one is nobody', async () => {
+    const { w, yesUrl } = await heldWorld();
+    const first = await send(w, callback(yesUrl));
+    const cookie = cookieOf(first.res);
+    const value = cookie.slice('__Host-who='.length);
+    const grant = new URL(first.res.headers.get('Location')!).searchParams.get('g')!;
+    // The cookie's value opens no page and presses no button.
+    expect((await send(w, get(`${ORIGIN}/yes?t=${value}`))).res.status).toBe(400);
+    expect((await send(w, get(`${ORIGIN}/review?g=${value}`))).res.status).toBe(400);
+    expect((await send(w, approve(value))).res.status).toBe(400);
+    // A link, a grant and a changed value in the cookie's place are nobody: the sign-in starts as usual.
+    for (const other of [stateOf(yesUrl), grant, `${value.slice(0, -2)}AA`, '']) {
+      const { res } = await send(w, withCookie(yesUrl, `__Host-who=${other}`));
+      expect(res.status).toBe(302);
+    }
+    expect(w.checks).toHaveLength(1);
+  });
+});
+
+describe('why a sign-in missed is in the log, as one of a fixed few words', () => {
+  const outcomes = async (work: () => Promise<unknown>): Promise<string[]> => {
+    const lines: string[] = [];
+    const spy = vi.spyOn(console, 'log').mockImplementation((line: string) => void lines.push(line));
+    try {
+      await work();
+    } finally {
+      spy.mockRestore();
+    }
+    return lines.map((line) => JSON.parse(line).outcome as string);
+  };
+
+  it('a code that was wrong or already used', async () => {
+    const { w, yesUrl } = await heldWorld();
+    expect(await outcomes(() => send(w, callback(yesUrl, 'a-used-code')))).toEqual(['miss-code', 'sign-in-again']);
+  });
+
+  it('GitHub saying to slow down, which is not asked again at once', async () => {
+    const { w, yesUrl } = await heldWorld({ limited: true });
+    let res!: Response;
+    expect(await outcomes(async () => ({ res } = await send(w, callback(yesUrl))))).toEqual(['miss-limit', 'no-sign-in']);
+    expect(res.status).toBe(400);
+    const html = await res.text();
+    expect(html).toContain('GitHub is limiting sign-ins for the moment.');
+    expect(html).toContain('Sign in again');
+    expect(res.headers.get('Set-Cookie')).toBeNull();
   });
 });

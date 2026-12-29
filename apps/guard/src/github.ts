@@ -153,7 +153,12 @@ export async function accessOf(deps: Deps, token: string, repo: string, login: s
  * token is used once to ask their login, and then it is dropped. Null when
  * the sign-in didn't finish.
  */
-export async function loginFromCode(env: Env, deps: Deps, code: string): Promise<string | null> {
+/** Why a sign-in gave nobody: the code was wrong or used, the app's own details were refused, GitHub said to slow down, the person couldn't be read, or something else. */
+export type Miss = 'miss-code' | 'miss-app' | 'miss-limit' | 'miss-user' | 'miss-other';
+
+const slowDown = (status: number): boolean => status === 429 || status === 403;
+
+export async function signIn(env: Env, deps: Deps, code: string): Promise<{ login: string } | { miss: Miss }> {
   const res = await deps.fetch('https://github.com/login/oauth/access_token', {
     method: 'POST',
     headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'User-Agent': USER_AGENT },
@@ -161,18 +166,25 @@ export async function loginFromCode(env: Env, deps: Deps, code: string): Promise
   });
   // GitHub being down is not the same as a wrong code: one is a 502, the other a 400.
   if (res.status >= 500) throw new GitHubFailed('sign-in', res.status);
+  if (slowDown(res.status)) return { miss: 'miss-limit' };
   let json: unknown = null;
   try {
     json = await res.json();
   } catch {
-    return null;
+    return { miss: 'miss-other' };
   }
   const token = field(json, 'access_token');
-  if (typeof token !== 'string') return null;
+  if (typeof token !== 'string') {
+    const error = field(json, 'error');
+    if (error === 'bad_verification_code') return { miss: 'miss-code' };
+    if (error === 'incorrect_client_credentials' || error === 'redirect_uri_mismatch') return { miss: 'miss-app' };
+    return { miss: typeof error === 'string' && /rate|slow|limit|abuse/.test(error) ? 'miss-limit' : 'miss-other' };
+  }
   const me = await call(deps, '/user', token);
   if (me.status >= 500) throw new GitHubFailed('sign-in', me.status);
   const login = field(me.json, 'login');
-  return me.ok && typeof login === 'string' ? login : null;
+  if (me.ok && typeof login === 'string') return { login };
+  return { miss: slowDown(me.status) ? 'miss-limit' : 'miss-user' };
 }
 
 /** The address that starts the sign-in on GitHub. `state` comes back unchanged to /callback. */

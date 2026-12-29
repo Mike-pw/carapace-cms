@@ -47,6 +47,8 @@ export interface World {
   /** The site's own check job on a commit, as GitHub lists check runs. Nothing listed means the job never ran. */
   jobs: Record<string, { name?: string; status: string; conclusion: string | null; app?: { id: number } }[]>;
   down: boolean;
+  /** Set to make GitHub refuse a sign-in the way it does when an app asks too often. */
+  limited?: boolean;
   calls: Call[];
   checks: any[];
 }
@@ -67,6 +69,7 @@ export function fakeGitHub(w: World): typeof fetch {
     const auth = new Headers(init?.headers).get('Authorization') ?? '';
 
     if (url.host === 'github.com' && url.pathname === '/login/oauth/access_token') {
+      if (w.limited) return json({ message: 'You have exceeded a secondary rate limit.' }, 429);
       if (body.client_id !== env.CLIENT_ID || body.client_secret !== env.CLIENT_SECRET) return json({ error: 'incorrect_client_credentials' });
       return w.codes[body.code] ? json({ access_token: `USER-TOKEN-VALUE:${w.codes[body.code]}` }) : json({ error: 'bad_verification_code' });
     }

@@ -30,7 +30,7 @@ In `src/classify.ts`, each with a test.
 
 ## What it keeps
 
-Nothing. There is no database and no storage binding. The link on a check and the button's grant are encrypted values that carry the repository's number, the pull request's number and the commit, and they run out.
+Nothing. There is no database and no storage binding. After a sign-in the person's own browser holds one cookie for an hour, `__Host-who`, with their GitHub login encrypted in it, so the next approval doesn't ask GitHub to sign them in again. The link on a check and the button's grant are encrypted values that carry the repository's number, the pull request's number and the commit, and they run out.
 
 ## What it logs
 

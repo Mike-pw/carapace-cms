@@ -10,12 +10,31 @@
 // "Who the guard protects, and from what").
 import { canBeApproved, changesPackages, classify, explain, LOOK_FIRST, type Verdict } from './classify.js';
 import type { Deps, Env } from './env.js';
-import { accessOf, jobResult, listFiles, loginFromCode, postCheck, pullNow, repositoryToken, signInUrl, JOB_NAME, type Access, type JobResult } from './github.js';
+import { accessOf, jobResult, listFiles, signIn, postCheck, pullNow, repositoryToken, signInUrl, JOB_NAME, type Access, type JobResult } from './github.js';
 import { log } from './log.js';
 import { AGENT_LINE, escapeHtml, go, page } from './pages.js';
 import { planFor, type Plan } from './plan.js';
 import { seal, unseal } from './seal.js';
 import { readHeld, type Held } from './webhook.js';
+
+/** How long a sign-in is remembered in the person's own browser, so approving several changes asks GitHub once. */
+const WHO_GOOD_FOR_MS = 60 * 60 * 1000;
+/** The cookie that remembers it. `__Host-` makes a browser hold it to this address alone, over https. */
+const WHO = '__Host-who';
+
+/** The login a browser was handed after a sign-in here, if it still holds one that hasn't run out. */
+async function remembered(request: Request, env: Env, deps: Deps): Promise<string | null> {
+  const held = (request.headers.get('Cookie') ?? '').split(';').map((part) => part.trim()).find((part) => part.startsWith(`${WHO}=`));
+  const opened = held ? await unseal(env, deps, held.slice(WHO.length + 1)) : null;
+  // `k` keeps this apart from a link and from a grant, which are sealed with the same secret.
+  return opened?.k === 'who' && typeof opened.w === 'string' && typeof opened.exp === 'number' ? opened.w : null;
+}
+
+async function remember(response: Response, env: Env, deps: Deps, login: string): Promise<Response> {
+  const sealed = await seal(env, { k: 'who', w: login, exp: deps.now() + WHO_GOOD_FOR_MS });
+  response.headers.append('Set-Cookie', `${WHO}=${sealed}; Path=/; Max-Age=${WHO_GOOD_FOR_MS / 1000}; Secure; HttpOnly; SameSite=Lax`);
+  return response;
+}
 
 /** How long the page with the button stays good. */
 const YES_GOOD_FOR_MS = 10 * 60 * 1000;
@@ -35,13 +54,22 @@ const again = '<p>Open the link from the check on the pull request again.</p>';
  * sign-in, and shows nothing about the change. Opening it approves nothing:
  * the yes is the button on /review.
  */
-export async function handleYes(url: URL, env: Env, deps: Deps): Promise<Response> {
+export async function handleYes(request: Request, url: URL, env: Env, deps: Deps): Promise<Response> {
   const startedAt = deps.now();
   const sealed = url.searchParams.get('t');
   const held = readHeld(await unseal(env, deps, sealed));
   if (!held) {
     log('yes.page', null, 'bad-link', deps.now() - startedAt);
     return page('This link doesn’t work', again, 400);
+  }
+  // Someone who signed in here within the hour isn't sent to GitHub again. GitHub is still asked, now, whether
+  // they may approve changes to this site. Anyone else, and anyone who may not, signs in as before.
+  const login = await remembered(request, env, deps);
+  const token = login ? await repositoryToken(env, deps, held.a, held.i) : null;
+  if (login && token && maySayYes(await accessOf(deps, token, held.r, login), planFor(held.a))) {
+    const ready = await toReview(url, env, deps, held, token);
+    log('yes.page', held.a, ready.status === 303 ? 'remembered' : 'stale-commit', deps.now() - startedAt);
+    return ready;
   }
   log('yes.page', held.a, 'shown', deps.now() - startedAt);
   return go(signInUrl(env, url.origin, sealed ?? ''));
@@ -102,6 +130,18 @@ ${agents}`,
   );
 }
 
+/** The way to the page with the button, for someone who may approve: the change must still be the one the link was made for. */
+async function toReview(url: URL, env: Env, deps: Deps, held: Held, token: string): Promise<Response> {
+  const now = await pullNow(deps, token, held.r, held.n);
+  if (now.sha !== held.s || !now.open) {
+    return page('This change has moved on', '<p>It was changed again or closed after this link was made. Open the link from the newest check on the pull request.</p>', 409);
+  }
+  const grant = await seal(env, { ...held, yes: true, exp: deps.now() + YES_GOOD_FOR_MS });
+  // GitHub's code works once, so a reload of the callback's address would fail. The page
+  // with the button has an address of its own, which a reload can open again.
+  return go(`${url.origin}/review?g=${grant}`, 303);
+}
+
 /**
  * `GET /callback`. GitHub sends the browser here after a sign-in, with the
  * link's sealed value back as `state`. It also sends people here straight
@@ -133,21 +173,26 @@ export async function handleCallback(url: URL, env: Env, deps: Deps): Promise<Re
     return page('This link doesn’t work', again, 400);
   }
   const code = url.searchParams.get('code');
-  const login = code ? await loginFromCode(env, deps, code) : null;
+  const found = code ? await signIn(env, deps, code) : { miss: 'miss-code' as const };
+  const login = 'login' in found ? found.login : null;
   if (!login) {
+    // Why, as one of a fixed few words, so the next person to read the log doesn't have to guess.
+    if ('miss' in found && code) log('yes.callback', held.a, found.miss, deps.now() - startedAt);
     // GitHub's code works once. A reload, a restored tab, or a tool in the browser that asks for the
     // address a second time uses it up, and the person sees a dead end though nothing is wrong. So
     // the sign-in is started again, once: `again` is sealed in the state, and the second miss stops.
     // Someone who pressed Cancel on GitHub comes back with `error`, and is not sent round again.
-    if (opened?.again !== true && !url.searchParams.has('error')) {
+    // When GitHub says to slow down, asking again at once only adds to the count.
+    if (opened?.again !== true && !url.searchParams.has('error') && !('miss' in found && found.miss === 'miss-limit')) {
       log('yes.callback', held.a, 'sign-in-again', deps.now() - startedAt);
       return go(signInUrl(env, url.origin, await seal(env, { ...held, again: true })));
     }
     log('yes.callback', held.a, 'no-sign-in', deps.now() - startedAt);
     // The link starts a sign-in for the same held change. It approves nothing, as the check's link doesn't.
+    const limited = 'miss' in found && found.miss === 'miss-limit';
     return page(
       'The sign-in didn’t finish',
-      `<p>Nothing was approved. You can start the sign-in again from here.</p>
+      `<p>Nothing was approved. ${limited ? 'GitHub is limiting sign-ins for the moment. Wait a few minutes, then start it again from here.' : 'You can start the sign-in again from here.'}</p>
 <p><a class="button" href="/yes?t=${escapeHtml(await seal(env, held))}">Sign in again</a></p>
 ${agents}`,
       400,
@@ -161,17 +206,9 @@ ${agents}`,
     return page('You can’t approve changes to this site', '<p>Only someone who can change the site’s repository can. Ask its owner.</p>', 403);
   }
 
-  const now = await pullNow(deps, token, held.r, held.n);
-  if (now.sha !== held.s || !now.open) {
-    log('yes.callback', held.a, 'stale-commit', deps.now() - startedAt);
-    return page('This change has moved on', '<p>It was changed again or closed after this link was made. Open the link from the newest check on the pull request.</p>', 409);
-  }
-  const grant = await seal(env, { ...held, yes: true, exp: deps.now() + YES_GOOD_FOR_MS });
-
-  log('yes.callback', held.a, 'may', deps.now() - startedAt);
-  // GitHub's code works once, so a reload of this address would fail. The page
-  // with the button has an address of its own, which a reload can open again.
-  return go(`${url.origin}/review?g=${grant}`, 303);
+  const ready = await remember(await toReview(url, env, deps, held, token), env, deps, login);
+  log('yes.callback', held.a, ready.status === 303 ? 'may' : 'stale-commit', deps.now() - startedAt);
+  return ready;
 }
 
 /**
@@ -216,7 +253,7 @@ ${heldList(verdict)}
 <button class="button" type="submit">Approve this change</button>
 </form>
 <p class="small">Your approval is for this commit only. If the change is edited afterwards, it is held again. To refuse, close this tab.</p>
-<p class="small">You signed in so Carapace Guard could ask GitHub whether you may approve changes to this site. It keeps nothing afterwards.</p>
+<p class="small">You signed in so Carapace Guard could ask GitHub whether you may approve changes to this site. It keeps nothing afterwards. Your browser remembers the sign-in for an hour, so the next approval doesn’t ask again.</p>
 ${agents}`,
   );
 }
