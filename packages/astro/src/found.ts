@@ -99,7 +99,7 @@ export function drawnLists(root: string, lists: Lists, registry: Registry, base:
           date,
           order,
           data,
-          ...(list.pages ? { href: `${base.replace(/\/$/, '')}/${id}/` } : { body: toMarkdown(source, registry, site).trim() }),
+          ...(list.pages ? { href: `${base.replace(/\/$/, '')}/${id}/` } : { body: toMarkdown(source, registry, { ...site, picture: () => undefined }).trim() }),
         })),
       },
     ]),
@@ -188,10 +188,28 @@ export function writeCopies(dir: string, root: string, pages: readonly string[],
     const built = path.join(dir, html);
     const copy = path.join(dir, copyOf(html));
     if (html === '404.html' || !existsSync(built) || existsSync(copy) || noindex(readFileSync(built, 'utf8'))) continue;
-    writeFileSync(copy, toMarkdown(readFileSync(path.join(root, page), 'utf8'), registry, site));
+    writeFileSync(copy, toMarkdown(readFileSync(path.join(root, page), 'utf8'), registry, { ...site, picture: shownPictures(readFileSync(built, 'utf8')) }));
     written.push(copyOf(html));
   }
   return written;
+}
+
+/**
+ * Which picture a built page shows for a file its source names. The build gives each picture a new name that
+ * starts with the old one, `workshop.jpg` to `/_astro/workshop.Ab12_x.webp`, so the first picture on the page
+ * whose name starts that way is it.
+ */
+export function shownPictures(html: string): (src: string) => string | undefined {
+  const shown = [...html.matchAll(/<img\b[^>]*?\ssrc="([^"]+)"/gi)].map((match) => match[1] ?? '');
+  return (src) => {
+    const name = src.replace(/[?#].*$/, '').split('/').pop() ?? '';
+    const stem = name.includes('.') ? name.slice(0, name.lastIndexOf('.')) : name;
+    if (!stem) return undefined;
+    return shown.find((address) => {
+      const file = decodeURIComponent(address.replace(/[?#].*$/, '').split('/').pop() ?? '');
+      return file.startsWith(`${stem}.`);
+    });
+  };
 }
 
 /**

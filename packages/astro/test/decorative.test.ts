@@ -2,6 +2,7 @@ import Markdoc from '@markdoc/markdoc';
 import { describe, expect, test } from 'vitest';
 import { checkPage, type FindFile } from '../src/check/page.js';
 import { formatPage } from '../src/format.js';
+import { shownPictures } from '../src/found.js';
 import { toMarkdown } from '../src/markdown.js';
 import { registry } from '../src/registry/index.js';
 import { settingsFrom } from '../src/settings.js';
@@ -57,6 +58,20 @@ describe('a decorative picture, drawn and copied', () => {
 
   test('the Markdown copy leaves it out', () => {
     expect(toMarkdown(page('Before.\n\n![](./swirl.png){% decorative=true %}\n\nAfter.'), registry)).toBe('# A page\n\nBefore.\n\nAfter.\n');
+  });
+
+  test('the copy gives a picture the address the page shows it at, and its words alone when the page shows none', () => {
+    const html = '<img data-src="/x/workshop.no.png" alt=""><picture><source srcset="/_astro/workshop.Ab12_x.avif 80w"><img src="/_astro/workshop.Ab12_y.webp" alt="Two people"></picture><img src="/_astro/my%20dog.Cd34.webp">';
+    const shown = shownPictures(html);
+    expect(shown('./workshop.png')).toBe('/_astro/workshop.Ab12_y.webp');
+    expect(shown('../pictures/my dog.jpeg')).toBe('/_astro/my%20dog.Cd34.webp');
+    expect(shown('./work.png')).toBeUndefined();
+    const source = page('![Two people](./workshop.png) and ![A hill](./hill.jpg) and ![Far](https://example.com/far.png) and ![Own](/own.svg)\n\n```markdoc\n![alt](./file.jpg)\n```');
+    expect(toMarkdown(source, registry, { forms: {}, picture: shown })).toBe(
+      '# A page\n\n![Two people](/_astro/workshop.Ab12_y.webp) and A hill and ![Far](https://example.com/far.png) and ![Own](/own.svg)\n\n```markdoc\n![alt](./file.jpg)\n```\n',
+    );
+    // With no built page to ask, a picture stays as the source has it.
+    expect(toMarkdown(page('![Two people](./workshop.png)'), registry)).toBe('# A page\n\n![Two people](./workshop.png)\n');
   });
 
   test('carapace format keeps the line as written', () => {
