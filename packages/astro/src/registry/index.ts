@@ -33,7 +33,7 @@ const calloutLabels: Record<string, string> = { note: 'Note', tip: 'Tip', warnin
  */
 export const blockGroups: readonly { id: BlockGroup; title: string; blocks: readonly string[] }[] = [
   { id: 'layout', title: 'Layout', blocks: ['hero', 'section', 'grid', 'stack', 'aside'] },
-  { id: 'input', title: 'Input', blocks: ['button', 'form'] },
+  { id: 'input', title: 'Input', blocks: ['button', 'form', 'input', 'calc', 'output'] },
   { id: 'text', title: 'Text', blocks: ['card', 'callout', 'details', 'tabs', 'tab', 'steps', 'badge', 'icon'] },
   { id: 'media', title: 'Media', blocks: ['figure', 'gallery', 'carousel', 'embed', 'logos'] },
   { id: 'data', title: 'Data', blocks: ['table', 'stat', 'plan', 'timeline', 'collection', 'business'] },
@@ -84,6 +84,11 @@ const core: Registry = {
         description: 'Fades the section in when a visitor scrolls to it. Decoration: leave it out unless the person asks for motion.',
         required: false,
         default: false,
+      },
+      visible: {
+        type: 'string',
+        description: 'A formula, such as "guests > 20". The section shows only while it is true. See input.',
+        required: false,
       },
     },
     children: 'flow',
@@ -196,6 +201,11 @@ We are open Monday to Friday, 9 to 5.
         values: [1, 2, 3, 4],
         default: 1,
       },
+      visible: {
+        type: 'string',
+        description: 'A formula, such as "guests > 20". The card shows only while it is true. See input.',
+        required: false,
+      },
     },
     children: 'flow',
     example: `{% card href="/pricing/" tone="accent" %}
@@ -255,6 +265,11 @@ Simple plans for small sites.
         required: false,
         values: ['note', 'tip', 'warning', 'error'],
         default: 'note',
+      },
+      visible: {
+        type: 'string',
+        description: 'A formula, such as "guests > 20". The callout shows only while it is true. See input.',
+        required: false,
       },
     },
     children: 'flow',
@@ -352,6 +367,59 @@ We reply within two working days.
       return blocks([...children, asked.length > 0 ? `*${word('formAsks', 'A form on this page asks for:')}*` : `*${word('formHere', 'This page has a form.')}*`, asked.join('\n'), `*${word('formButton', 'Its button says')} “${text(submit) || form?.submit || word('send', 'Send')}”.*`]);
     },
     behaviour: null,
+    group: 'input',
+  },
+
+  input: {
+    description: 'A number the visitor sets, for the page’s sums.',
+    useWhen: 'A visitor types a number and the page works something out, such as a quote. Nothing is sent.',
+    attributes: {
+      name: {
+        type: 'string',
+        description: 'What formulas call it: lower-case letters, digits and _.',
+        required: true,
+      },
+      label: {
+        type: 'string',
+        description: 'The words beside the field.',
+        required: true,
+      },
+      value: {
+        type: 'number',
+        description: 'What it starts at.',
+        required: false,
+        default: 0,
+      },
+      min: {
+        type: 'number',
+        description: 'The least it can be.',
+        required: false,
+      },
+      max: {
+        type: 'number',
+        description: 'The most it can be.',
+        required: false,
+      },
+      step: {
+        type: 'number',
+        description: 'How much one press of its arrows changes it.',
+        required: false,
+        default: 1,
+      },
+    },
+    children: 'none',
+    example: `{% input name="guests" label="Guests" value=10 min=1 /%}
+
+{% calc name="pizzas" formula="roundup(guests * 3 / 8)" /%}
+
+You need {% output value="pizzas" /%} pizzas.
+
+{% callout visible="guests > 20" %}
+Order a day ahead for a party this size.
+{% /callout %}
+`,
+    markdown: ({ label, value }) => `${text(label)}: ${text(value)}`,
+    behaviour: 'sums-run',
     group: 'input',
   },
 
@@ -566,6 +634,61 @@ Repairs, parts and honest advice since 1987.
     markdown: ({ value, label }) => `**${text(value)}** ${text(label)}`,
     behaviour: null,
     group: 'data',
+  },
+
+  calc: {
+    description: 'A value worked out by a formula. It draws nothing.',
+    useWhen: 'A number worked out from others, or written once and used twice. See input.',
+    attributes: {
+      name: {
+        type: 'string',
+        description: 'What other formulas call it: lower-case letters, digits and _.',
+        required: true,
+      },
+      formula: {
+        type: 'string',
+        description: 'A spreadsheet’s sum over the page’s values: + - * /, brackets, comparisons, and, or, not, round, roundup, rounddown, min, max.',
+        required: true,
+      },
+    },
+    children: 'none',
+    example: `{% calc name="price" formula="14" /%}
+
+{% calc name="dozen" formula="price * 12" /%}
+
+A dozen costs {% output value="dozen" /%} dollars.
+`,
+    markdown: () => '',
+    behaviour: null,
+    group: 'input',
+  },
+
+  output: {
+    description: 'A value shown in a sentence.',
+    useWhen: 'A sentence shows that number. See input.',
+    attributes: {
+      value: {
+        type: 'string',
+        description: 'The name of the input or the calc to show.',
+        required: true,
+      },
+      format: {
+        type: 'string',
+        description: 'How it is written. `percent` shows 0.25 as 25%.',
+        required: false,
+        values: ['number', 'percent'],
+        default: 'number',
+      },
+    },
+    children: 'none',
+    example: `We have fixed bikes for {% output value="years" /%} years.
+
+{% calc name="years" formula="2026 - 1987" /%}
+`,
+    // The build hands over the answer for the starting values, which is what a visitor with no script reads.
+    markdown: ({ answer }) => text(answer),
+    behaviour: null,
+    group: 'input',
   },
 
   collection: {

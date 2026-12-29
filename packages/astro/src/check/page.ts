@@ -11,6 +11,7 @@ import { allFields, frontmatterFields, frontmatterShape } from '../frontmatter.j
 import { iconSetName } from '../icons.js';
 import { exampleOf, isShownOnly, kindOf, listFields, listOf, listShape, showNames } from '../lists.js';
 import { tagSchemas } from '../markdoc/schema.js';
+import { pageSums } from '../sums.js';
 import { currentBlocks, renamedTags, type Registry } from '../registry/index.js';
 import { settingsFrom, type Settings } from '../settings.js';
 import { isSafeUrl, linkRule, urlRule } from '../url.js';
@@ -762,6 +763,9 @@ export function checkPage(
     for (const child of [...Object.values(node.slots), ...node.children]) visit(child, [...parents, node]);
   };
   visit(document, []);
+
+  // The page's sums: every name is one the page has, every formula reads, and none goes round in a circle.
+  for (const { node, message, fix } of pageSums(document).problems) error(node.inline ? lineWith(node, `{% ${node.tag ?? ''}`) : lineOf(node), message, fix);
 
   const [first, ...others] = headings;
   // An entry that is only shown in a collection is drawn inside the page that shows it, under its title from the metadata.

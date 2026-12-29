@@ -2,6 +2,8 @@ import { component, Markdoc, nodes, type ResolvedAstroMarkdocConfig } from '@ast
 import type { Config, Node, Schema, Tag } from '@markdoc/markdoc';
 import { highlight } from '../highlight.js';
 import { sharedSettings } from '../settings.js';
+import { say } from '../sums-run.js';
+import { pageSums, visibleAt, visibleBlocks } from '../sums.js';
 import { tagSchemas } from './schema.js';
 
 export { componentFile } from '../blocks.js';
@@ -16,6 +18,9 @@ export const opensLarge = '+lightbox';
 
 /** The name the page's route hands the Markdown image's component over under, as a Markdoc variable. */
 export const imageVariable = 'carapaceImage';
+
+/** The name the page's route hands the page's language over under, for a number an `output` shows. With none, English. */
+export const langVariable = 'carapaceLang';
 
 /** The name the page's route hands over the words of a section's link under: "Link to this section". With none, no link is drawn. */
 export const sectionLinkVariable = 'carapaceSectionLink';
@@ -168,6 +173,33 @@ export default function carapaceMarkdoc(): ResolvedAstroMarkdocConfig {
                   },
                 }
               : undefined;
+          // The page's sums are read once, here, where the whole page is in hand. Each block that draws one is handed
+          // its part: a calc its steps and its place, an output its answer, and a block with `visible` whether it shows.
+          const sums = pageSums(node);
+          if (sums.any) {
+            const lang = typeof config.variables?.[langVariable] === 'string' ? (config.variables[langVariable] as string) : 'en';
+            const hand = (name: string, more: (attributes: Record<string, unknown>) => Record<string, unknown> | undefined): void => {
+              const schema = tags[name];
+              if (!schema?.render) return;
+              const before = schema.transform;
+              tags[name] = {
+                ...schema,
+                transform: (each: Node, inner: Config) => {
+                  const made = before ? before(each, inner) : new Markdoc.Tag(schema.render, each.transformAttributes(inner), each.transformChildren(inner));
+                  if (Markdoc.Tag.isTag(made)) Object.assign(made.attributes, more(made.attributes));
+                  return made;
+                },
+              } satisfies Schema;
+            };
+            hand('calc', ({ name }) => (typeof name === 'string' && Object.hasOwn(sums.steps, name) ? { steps: sums.steps[name], order: sums.order[name] } : undefined));
+            hand('output', ({ value, format }) => ({ answer: say(typeof value === 'string' ? (sums.answers[value] ?? Number.NaN) : Number.NaN, String(format), lang) }));
+            for (const name of visibleBlocks) {
+              hand(name, ({ visible }) => {
+                const at = visibleAt(visible, sums.answers);
+                return at ? { visibleSteps: at.steps, visibleHidden: !at.shown } : undefined;
+              });
+            }
+          }
           const drawnNodes = { ...config.nodes, ...(image ? { image } : undefined), ...(heading ? { heading } : undefined) };
           return node.transformChildren({ ...config, tags, nodes: drawnNodes });
         },

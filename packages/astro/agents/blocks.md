@@ -1,8 +1,8 @@
 # Blocks
 
-Pages are Markdown plus these 28 blocks and nothing else. An unknown tag, attribute or value fails `npm run check` with the file, the line and what to change.
+Pages are Markdown plus these 31 blocks and nothing else.
 
-Find what the page wants to show in the lists. Then read the file of each block it uses, in `blocks/` beside this file: `blocks/card.md` holds card's attributes and an example. Read only those.
+Find what the page wants to show in the lists, then read only the file of each block it uses: `blocks/card.md`, beside this file, holds card's attributes and an example.
 
 ## Layout
 
@@ -16,6 +16,9 @@ Find what the page wants to show in the lists. Then read the file of each block 
 
 - `button`: The page has one thing it wants people to do, such as Get started or Book a table. One or two on a page. Any other link is a Markdown link.
 - `form`: Visitors should send a message or join a list from the page itself.
+- `input`: A visitor types a number and the page works something out, such as a quote. Nothing is sent.
+- `calc`: A number worked out from others, or written once and used twice. See input.
+- `output`: A sentence shows that number. See input.
 
 ## Text
 
@@ -50,6 +53,6 @@ Find what the page wants to show in the lists. Then read the file of each block 
 - `person`: A page introduces a team or a few people. One for each, in a grid. Never invent someone.
 - `quote`: A customer’s own words make the case. The words go between the tags. Never invent one: use only what the person gave you.
 
-Put a block tag on its own line, with a blank line before and after its content. `icon` is the one exception, because it sits inside a line of text.
+Put a block tag on its own line, with a blank line before and after its content. `icon`, `badge` and `output` go inside a line of text.
 
-These files are written from Carapace's block registry by `scripts/starter-blocks.mjs` in the Carapace repo. Don't edit them. They hold the blocks of the version in `.carapace-version`.
+These files are written from Carapace's block registry, for the version in `.carapace-version`. Don't edit them.

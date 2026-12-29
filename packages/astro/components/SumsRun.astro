@@ -1,0 +1,9 @@
+---
+// The script for a page's sums (src/sums-run.ts): it turns the fields on, and works the formulas out
+// again when one changes. Only a page with an `input` draws this, since with no field no answer can change.
+---
+<script>
+  import { watchSums } from '../dist/sums-run.js';
+
+  watchSums(document);
+</script>

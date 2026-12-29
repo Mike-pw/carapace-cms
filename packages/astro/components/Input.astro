@@ -1,0 +1,10 @@
+---
+// A number the visitor sets, for the page's sums. It is drawn off, holding its starting value, and the
+// script turns it on: with no script the page's answers are for that value, so the field says which.
+import SumsRun from './SumsRun.astro';
+
+// Props come from the block registry, through the Markdoc schema, with defaults filled in.
+const { name, label, value, min, max, step } = Astro.props;
+---
+<p class="input"><label>{label} <input type="number" inputmode="decimal" value={value} min={min} max={max} step={step} data-sum={name} disabled /></label></p>
+<SumsRun />

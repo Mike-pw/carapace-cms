@@ -149,6 +149,10 @@ describe('the four blocks in a built site', () => {
     write('stacked', '{% hero image="./hills.jpg" alt="Green hills" layout="stacked" %}\n# Bikes fixed while you wait\n{% /hero %}');
     write('short', '{% hero image="./small.jpg" decorative=true %}\n# Bikes fixed while you wait\n{% /hero %}');
     write('plain', '{% hero %}\n# Bikes fixed while you wait\n\nSince 1987.\n{% /hero %}');
+    write(
+      'sums',
+      '# A party\n\n{% input name="guests" label="Guests" value=10 min=1 /%}\n\n{% calc name="cost" formula="pizzas * 14" /%}\n\n{% calc name="pizzas" formula="roundup(guests * 3 / 8)" /%}\n\nYou need {% output value="pizzas" /%} pizzas, {% output value="cost" /%} dollars.\n\n{% callout visible="guests > 20" %}\nOrder a day ahead.\n{% /callout %}\n\n{% card visible="guests <= 20" %}\nNo notice needed.\n{% /card %}',
+    );
     write('swirl', '# Bikes fixed while you wait\n\n![](./small.jpg){% decorative=true %}\n\nSince 1987.');
     try {
       await promisify(execFile)(process.execPath, [astro, 'build', '--root', root], { env });
@@ -158,6 +162,24 @@ describe('the four blocks in a built site', () => {
     }
   }, 240_000);
   afterAll(() => rmSync(path.dirname(root), { recursive: true, force: true }));
+
+  test('a page’s sums are built with their answers, their steps and one script', () => {
+    const html = built('sums/index.html');
+    // The field is drawn off, holding its start, and the script turns it on.
+    expect(html).toMatch(/<p class="input"><label>Guests <input type="number" inputmode="decimal" value="10" min="1" step="1" data-sum="guests" disabled><\/label><\/p>/);
+    // Each formula's steps wait in a template, numbered in the order to work them: pizzas, then cost.
+    expect(html).toContain('<template data-calc="cost" data-steps="pizzas 14 *" data-order="1"></template>');
+    expect(html).toContain('<template data-calc="pizzas" data-steps="guests 3 * 8 / roundup" data-order="0"></template>');
+    expect(html).toContain('You need <output class="output" data-value="pizzas" data-format="number">4</output> pizzas, <output class="output" data-value="cost" data-format="number">56</output> dollars.');
+    // What doesn't show at the start is hidden in the page itself.
+    expect(html).toMatch(/<div class="callout callout-note" role="note" data-visible="guests 20 >" hidden>/);
+    expect(html).toMatch(/<div class="card card-plain card-span-1" data-visible="guests 20 <=">/);
+    expect(html.match(/<script type="module"/g)).toHaveLength(1);
+    const copy = built('sums/index.md');
+    expect(copy).toContain('You need 4 pizzas, 56 dollars.');
+    expect(copy).toContain('No notice needed.');
+    expect(copy).not.toContain('Order a day ahead.');
+  });
 
   test('a decorative picture in the page builds with an empty alt, and its word is not drawn', () => {
     const html = built('swirl/index.html');

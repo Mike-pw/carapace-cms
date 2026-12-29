@@ -1,0 +1,139 @@
+import type { Node } from '@markdoc/markdoc';
+import { work } from './formula-run.js';
+import { FormulaError, inOrder, isValueName, read, workAll, type Formula } from './formula.js';
+import { shows } from './sums-run.js';
+
+/**
+ * A page's sums, read once from the page as it is written. `input` sets a value, `calc` works one out,
+ * `output` shows one, and `visible` on a block shows or hides it. The check reports `problems`. The
+ * build writes `answers` into the page, and the steps of each formula for the browser to work again.
+ */
+
+/** The blocks that take `visible`. */
+export const visibleBlocks: readonly string[] = ['section', 'card', 'callout'];
+
+export interface SumProblem {
+  node: Node;
+  message: string;
+  fix: string;
+}
+
+export interface PageSums {
+  /** Whether the page has any of the four. */
+  any: boolean;
+  /** The answer for every value, from the fields' starting values. A sum with no answer is NaN. */
+  answers: Readonly<Record<string, number>>;
+  /** Each formula's steps, by the value's name. */
+  steps: Readonly<Record<string, string>>;
+  /** Each formula's place in the order to work them. */
+  order: Readonly<Record<string, number>>;
+  problems: SumProblem[];
+}
+
+const nameFix = 'A name starts with a lower-case letter, then lower-case letters, digits or _, such as guests or price_each. It can’t be a word a formula uses, such as round or and.';
+const text = (value: unknown): string | undefined => (typeof value === 'string' ? value : undefined);
+const number = (value: unknown): number | undefined => (typeof value === 'number' && Number.isFinite(value) ? value : undefined);
+
+/** A formula read, or the problem with it. */
+function readFor(node: Node, what: string, written: string, problems: SumProblem[]): Formula | undefined {
+  try {
+    return read(written);
+  } catch (error) {
+    if (!(error instanceof FormulaError)) throw error;
+    problems.push({ node, message: `${what}: ${error.message}`, fix: error.fix });
+    return undefined;
+  }
+}
+
+export function pageSums(document: Node): PageSums {
+  const problems: SumProblem[] = [];
+  const start: Record<string, number> = Object.create(null) as Record<string, number>;
+  const formulas: Record<string, Formula> = Object.create(null) as Record<string, Formula>;
+  const nodes = new Map<string, Node>();
+  const shown: Node[] = [];
+  const conditions: [Node, Formula][] = [];
+  let any = false;
+
+  /** A name nothing else on the page has, or a problem. */
+  const fresh = (node: Node, tag: string): string | undefined => {
+    const name = text(node.attributes.name);
+    if (name === undefined) return undefined;
+    if (!isValueName(name)) {
+      problems.push({ node, message: `'${name}' can’t be the name of a value.`, fix: nameFix });
+      return undefined;
+    }
+    if (nodes.has(name)) {
+      problems.push({ node, message: `Two values on this page are named '${name}'.`, fix: `Give this ${tag} another name. Every input and calc on a page has a name of its own.` });
+      return undefined;
+    }
+    nodes.set(name, node);
+    return name;
+  };
+
+  for (const node of document.walk()) {
+    if (node.type !== 'tag') continue;
+    if (node.tag === 'input') {
+      any = true;
+      const name = fresh(node, 'input');
+      const value = number(node.attributes.value) ?? 0;
+      const min = number(node.attributes.min);
+      const max = number(node.attributes.max);
+      const step = number(node.attributes.step);
+      if (min !== undefined && max !== undefined && min > max) {
+        problems.push({ node, message: `This input's min (${min}) is more than its max (${max}).`, fix: 'Swap them, or leave one out.' });
+      } else if ((min !== undefined && value < min) || (max !== undefined && value > max)) {
+        problems.push({ node, message: `This input starts at ${value}, which is outside its ${min !== undefined && value < min ? `min (${min})` : `max (${max})`}.`, fix: 'Set value to a number the limits allow. With no value it starts at 0.' });
+      }
+      if (step !== undefined && step <= 0) problems.push({ node, message: `This input's step is ${step}.`, fix: 'A step is more than 0, such as step=1 or step=0.5.' });
+      if (name !== undefined) start[name] = value;
+    } else if (node.tag === 'calc') {
+      any = true;
+      const name = fresh(node, 'calc');
+      const written = text(node.attributes.formula);
+      const formula = written === undefined ? undefined : readFor(node, `The formula${name ? ` for '${name}'` : ''}`, written, problems);
+      if (name !== undefined && formula) formulas[name] = formula;
+    } else if (node.tag === 'output') {
+      any = true;
+      shown.push(node);
+    }
+    const condition = text(node.attributes.visible);
+    if (condition !== undefined && visibleBlocks.includes(node.tag ?? '')) {
+      any = true;
+      const formula = readFor(node, `The formula in 'visible'`, condition, problems);
+      if (formula) conditions.push([node, formula]);
+    }
+  }
+
+  const known = [...Object.keys(start), ...Object.keys(formulas)];
+  const values = known.length ? `The values on this page are ${known.join(', ')}.` : 'This page has no input and no calc yet. Add one with that name first.';
+  const placed = inOrder(Object.keys(start), formulas);
+  for (const { name, message, fix } of placed.problems) problems.push({ node: nodes.get(name) ?? document, message, fix });
+  for (const node of shown) {
+    const name = text(node.attributes.value);
+    if (name !== undefined && !known.includes(name)) problems.push({ node, message: `'output' shows '${name}', and no value on this page has that name.`, fix: values });
+  }
+  for (const [node, formula] of conditions) {
+    for (const name of formula.names) {
+      if (!known.includes(name)) problems.push({ node, message: `The formula in 'visible' uses '${name}', and no value on this page has that name.`, fix: values });
+    }
+  }
+
+  return {
+    any,
+    answers: workAll(start, formulas, placed.order),
+    steps: Object.fromEntries(Object.entries(formulas).map(([name, formula]) => [name, formula.steps])),
+    order: Object.fromEntries(placed.order.map((name, at) => [name, at])),
+    problems,
+  };
+}
+
+/** A block's `visible`, as the build draws it: the steps for the browser, and whether it shows at the start. Nothing for a formula that can't be read. */
+export function visibleAt(written: unknown, answers: Readonly<Record<string, number>>): { steps: string; shown: boolean } | undefined {
+  if (typeof written !== 'string') return undefined;
+  try {
+    const { steps } = read(written);
+    return { steps, shown: shows(work(steps, answers)) };
+  } catch {
+    return undefined;
+  }
+}

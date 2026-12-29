@@ -43,9 +43,9 @@ Astro.locals.carapacePage = page.filePath;
 // The page's headings, for a layout that lists them. A site's own layout wraps Carapace's and needn't pass them on.
 Astro.locals.carapaceHeadings = headings;
 // The name of the small link beside each section's heading, on a page that has them.
-const { words } = siteWords(site);
+const { lang, words } = siteWords(site);
 const sectionLink = hasSectionLinks(siteDetails(site), page.data) ? words.sectionLink : undefined;
 // A page with a code block gets the button that copies one.
 const hasCode = typeof page.body === 'string' && hasCodeBlock(page.body);
 ---
-<Layout page={page} headings={headings}><Content carapaceImage={MarkdownImage} carapaceSectionLink={sectionLink} carapaceCodeCopy={hasCode ? words.copyCode : undefined} />{sectionLink && <SectionLinkCopy copied={words.linkCopied} />}{hasCode && <CodeCopy copied={words.codeCopied} />}{analytics && <Analytics />}</Layout>
+<Layout page={page} headings={headings}><Content carapaceImage={MarkdownImage} carapaceLang={lang} carapaceSectionLink={sectionLink} carapaceCodeCopy={hasCode ? words.copyCode : undefined} />{sectionLink && <SectionLinkCopy copied={words.linkCopied} />}{hasCode && <CodeCopy copied={words.codeCopied} />}{analytics && <Analytics />}</Layout>

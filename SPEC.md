@@ -440,6 +440,23 @@ The first thing the test’s owner asked for was a game. The starter had no answ
 
 **What a formula can hold, as built** (`packages/astro/src/formula.ts`, 2026-12-29). Numbers with digits and one point. `+ - * /` and brackets. `= != < <= > >=`, one comparison at a time. `and`, `or`, `not`, where 0 is false and anything else is true, and a comparison gives 1 or 0. Five functions: `round(a)`, `roundup(a)`, `rounddown(a)`, `min(a, b)`, `max(a, b)`. The names of other values, which are a lower-case letter and then lower-case letters, digits or `_`, since `-` is minus. Nothing else: no text, no dot, no call to anything but the five, no `%`, `^` or `? :`. A formula is at most 200 characters with brackets at most 20 deep. The build reads it into steps in the order a stack works them (`guests * (hours + 1)` is `guests hours 1 + *`), and only the steps go into the page, where `formula-run.ts` works them out. A sum with no answer, such as a division by zero or a value that isn't a number, gives no number and throws nothing, and what shows it decides what a visitor sees. No answer anywhere in a sum is no answer for the whole of it, so `not missing` is never a confident 0, and only a number counts as a value, so text from a field can't be joined where it should be added. Rounding is a spreadsheet's: `round` sends a half away from zero, `roundup` goes away from zero and `rounddown` towards it. Equal means equal to nine places, so `0.1 + 0.2 = 0.3` is true. One page takes at most 500 formulas. The total and the count of a list are not in the reader yet. They come with the tags, since they need to know what a list is.
 
+**The tags for sums, as built** (2026-12-29, names agreed with Mike, who wanted the browser's own words where they exist). Three blocks and one option.
+
+| Piece | What it is | What the build draws |
+| --- | --- | --- |
+| `input` | A number the visitor sets: `name`, `label`, `value` (where it starts), `min`, `max`, `step` | A labelled number field, drawn off and holding its start. The script turns it on |
+| `calc` | A value worked out: `name` and `formula`. Also a number written once, such as `formula="14"` | Nothing a visitor sees. The formula's steps wait in a `<template>` |
+| `output` | A value in a sentence: `value` (the name) and `format` (`number` or `percent`) | An `<output>` holding the answer for the starting values |
+| `visible` | An option on `section`, `card` and `callout`: a formula, and the block shows only while it is true | The block, with `hidden` when the formula is false at the start |
+
+- **With scripts off** the page shows the answers for the starting values, the fields are off and show those values, and a block whose `visible` is false stays out. The Markdown copy reads the same way.
+- **One script**, `sums-run.ts`, on a page that has an `input`. A page with `calc` and `output` alone sends none, since no answer can change.
+- **A name is the page's**: every `input` and `calc` on a page has a name of its own, and a formula can use one written further down. The build numbers the formulas in the order to work them.
+- **`<output>` is the browser's own element** for a result, and it tells a screen reader when its words change. The script writes it only when the answer changed.
+- **A number is written the page's language's way**, with at most two decimals. No answer shows as a dash. A field with nothing typed gives no answer, and a number outside `min` and `max` is worked out at the limit.
+- **The check** refuses a name that isn't one, two values with one name, a formula that can't be read, a name nobody has, a circle, an `output` of a name nobody has, and limits that can't hold the start.
+- **Not built yet:** a money format (it needs the site's currency), a unit and its plural, the total and the count of a list, and kinds of `input` other than a number.
+
 **Every built-in piece keeps the same promises, so nobody has to remember them.** It works with scripts off. It can be reached and used from the keyboard. It tells a screen reader when something changed. It makes no network call. Its motion stops for a visitor who asked for less motion. In the first test the agent did each of these by hand, and a fresh agent in a hurry may not.
 
 **Triggers and actions are closed lists, never handlers written in content.** A trigger is one of a few named things (a press, a change, coming into view). An action is one of a few (set a value, step it up or down, copy some text, download it as a file, print, scroll to a place). Content picks from the lists. Each list starts with what the first test used and grows by the rule below.

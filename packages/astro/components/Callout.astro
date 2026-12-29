@@ -1,6 +1,7 @@
 ---
 // Props come from the block registry, through the Markdoc schema, with defaults filled in.
 // A note and not a part of the page: an <aside> is a landmark, and a page with two would have two with no name.
-const { type } = Astro.props;
+// `visibleSteps` and `visibleHidden` come from the build, for a callout with `visible`.
+const { type, visibleSteps, visibleHidden } = Astro.props;
 ---
-<div class={`callout callout-${type}`} role="note"><slot /></div>
+<div class={`callout callout-${type}`} role="note" data-visible={visibleSteps} hidden={visibleHidden}><slot /></div>

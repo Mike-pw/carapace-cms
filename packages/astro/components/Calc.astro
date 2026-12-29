@@ -1,0 +1,6 @@
+---
+// A value worked out by a formula. Nothing is drawn: the build hands over the formula's steps and its
+// place in the order to work them, and they wait in a <template> for the script.
+const { name, steps, order } = Astro.props;
+---
+{steps !== undefined && <template data-calc={name} data-steps={steps} data-order={order}></template>}
