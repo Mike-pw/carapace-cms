@@ -154,8 +154,9 @@ describe('a site written with the old names, and one page with the new', () => {
     expect(html).toContain('<video class="media media-video" src="https://videos.example/stream" controls aria-label="A stream" preload="metadata"></video>');
     expect(html).toMatch(/<video class="media media-video" src="\/_astro\/tour\.[\w-]+\.mp4"/);
     expect(html).toContain('<iframe class="media media-embed" src="https://player.vimeo.com/video/76979871" title="A film"');
-    expect(html).toContain('<div class="plans"><div class="plan">');
-    expect(html).toContain('<div class="people"><div class="person">');
+    // Each was a list, and a screen reader is still told so.
+    expect(html).toContain('<div class="plans" role="list"><div role="listitem" class="plan">');
+    expect(html).toContain('<div class="people" role="list"><div role="listitem" class="person">');
     expect(html).toMatch(/<div class="stats"><ul>\s*<li><strong>38<\/strong> years on Mill Lane<\/li>/);
     const cards = (page: string): string[] => [...built(page).matchAll(/<a class="card card-plain card-span-1 entry" href="[^"]+">/g)].map(([card]) => card);
     expect(cards('old/index.html')).toHaveLength(2);

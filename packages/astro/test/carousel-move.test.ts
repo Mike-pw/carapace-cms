@@ -76,6 +76,18 @@ describe('the buttons on the page', () => {
     expect(moves).toEqual([320, 320, -320]);
   });
 
+  test('a script a block brought with it is not counted as an item', () => {
+    const { document, row, on, moves } = page({ shown: 600, whole: 940 });
+    // A stat that counts is a paragraph and one item, and it draws its script right after itself.
+    row.innerHTML = '<p class="stat stat-count"><strong>1</strong> <span>one</span></p><script type="module"></script><p class="stat"><strong>2</strong> <span>two</span></p>';
+    [...row.querySelectorAll('p')].forEach((item, index) => {
+      item.getBoundingClientRect = () => ({ left: index * 320, width: 300 }) as DOMRect;
+    });
+    watchCarousels(document);
+    on.click();
+    expect(moves).toEqual([320]);
+  });
+
   test('in a language written right to left, Next moves the other way', () => {
     const { document, on, moves } = page({ shown: 600, whole: 940 }, 'rtl');
     watchCarousels(document);
