@@ -507,11 +507,11 @@ Read for it, from each library's own docs: Mantine, Chakra UI, shadcn/ui, daisyU
 | Group | Blocks, most used first |
 |---|---|
 | Layout | `hero`, `section`, `grid`, `stack`, `aside` |
-| Forms | `button`, `form` |
+| Input | `button`, `form` |
 | Text | `card`, `callout`, `details`, `steps`, `badge`, `icon` |
 | Media | `figure`, `gallery`, `carousel`, `media`, `logos` |
 | Data | `table`, `stats`, `plans`, `plan`, `timeline`, `entries`, `business` |
-| People | `people`, `person`, `quote` |
+| Social | `people`, `person`, `quote` |
 
 New in 0.2: `hero`, `gallery`, `carousel`, `stats`, `steps`, `quote`, `logos`, `timeline`, `people`, `plans`, `business`, `badge`. `tabs` came with step 19 (see its row below).
 
@@ -649,7 +649,7 @@ The check says: `people` or `plans` that holds anything but its own item, a `per
 | A breadcrumb | Nothing. `"breadcrumb": false` turns it off | On a page inside a folder: Home, each folder above that has a page of its own, then the page, which is not a link. The same steps search engines already read |
 | A page's shape | `shape: landing`, `article` or `docs` in the page's metadata | See below. With no shape a page is the column of text it always was |
 | A switch between light and dark | `"colourSwitch": true` in `content/site.json` | A button in the footer, "Dark colours", pressed when the dark colours are on. With no script it stays hidden and the page follows the device, as every page does without it. A press sets the other look's values on the page itself, read from the page's own stylesheets: every `--name` the theme sets again inside `@media (prefers-color-scheme: dark) { :root { } }`. So a theme writes nothing new and no stylesheet is written twice. The browser's own parts follow through `color-scheme`. The choice is kept in the browser's storage for this site, and only while it differs from the device: going back to what the device is set to keeps nothing and follows the device again. A theme with no dark colours gets no button. Print stays dark on white. When the device comes to agree with the choice, the choice is forgotten. A value a site sets once for every visitor, after Carapace's dark one, shows on a dark device too, so the switch leaves it alone, as a browser does. A page brought back by the Back button, and another open tab, draw a choice made since. What doesn't follow: a rule a site wrote for a dark device outside `:root`, or inside `@layer` or `@supports` |
-| A link to each section | Nothing on a page with `shape: article` or `shape: docs`. `sectionLinks: true` in a page's metadata gives any other page them, `sectionLinks: false` takes them off one page, and `"sectionLinks": false` in `content/site.json` takes them off every page | A `#` beside each `##` and `###`, shown when the heading is pointed at or the keyboard reaches it, and faintly all the time on a screen with no pointer. Its name is "Link to this section". A press copies the section's address, shows it in the address bar without moving the page, and says "Link copied" beside the heading and to a screen reader. With no script, with a key held, or where copying is refused, it is an ordinary link. Only a page that draws the links carries the script. Changed 2026-12-28: they were on every page, and Mike found a mark beside every heading of a landing page to be noise, and a link that scrolls to where you already are to be no use |
+| A link to each section | Nothing on a page with `shape: article` or `shape: docs`. `sectionLinks: true` in a page's metadata gives any other page them, `sectionLinks: false` takes them off one page, and `"sectionLinks": false` in `content/site.json` takes them off every page | A `#` beside each `##` and `###`, shown when the heading is pointed at or the keyboard reaches it, and faintly all the time on a screen with no pointer. Its name is "Link to this section". A press copies the section's address, shows it in the address bar without moving the page, turns the mark into a tick for a moment, and says "Link copied" to a screen reader only (Mike, 2026-12-28: words beside a heading look awkward). With no script, with a key held, or where copying is refused, it is an ordinary link. Only a page that draws the links carries the script. Changed 2026-12-28: they were on every page, and Mike found a mark beside every heading of a landing page to be noise, and a link that scrolls to where you already are to be no use |
 
 The three shapes:
 

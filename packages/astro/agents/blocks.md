@@ -12,7 +12,7 @@ Find what the page wants to show in the lists. Then read the file of each block 
 - `stack`: A few unlike items belong together in a line. For matching items in columns, use grid.
 - `aside`: Background or a side story the page still makes sense without. For a warning or tip, use callout.
 
-## Forms
+## Input
 
 - `button`: The page has one thing it wants people to do, such as Get started or Book a table. One or two on a page. Any other link is a Markdown link.
 - `form`: Visitors should send a message or join a list from the page itself.
@@ -46,7 +46,7 @@ Find what the page wants to show in the lists. Then read the file of each block 
 - `entries`: A page shows every entry of a list, or the newest few. Read the `lists.md` guide first.
 - `business`: A contact or visit page says where the business is and when it is open. The details are typed once, in `content/site.json`, so they can’t differ from the footer.
 
-## People
+## Social
 
 - `people`: A page introduces a team or a few named people. Holds `person` blocks and nothing else.
 - `person`: Only inside `people`: one for each person. Use only what the person gave you, and never invent someone.

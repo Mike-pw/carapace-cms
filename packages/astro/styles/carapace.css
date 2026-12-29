@@ -791,19 +791,17 @@ hr {
   opacity: 1;
 }
 
-/* Once a press has copied the link, the mark says so for a moment. The script puts the words on the link. */
+/* Once a press has copied the link, the mark turns into a tick for a moment. No words beside the heading. */
 .heading-link[data-copied] {
   opacity: 1;
 }
 
 .heading-link[data-copied]::before {
-  content: attr(data-copied);
-  font-size: 0.85rem;
-  font-weight: 500;
-  letter-spacing: 0;
+  content: '\2713';
+  content: '\2713' / '';
 }
 
-/* The same words for a screen reader: a line nobody sees. */
+/* The words are for a screen reader: a line nobody sees. */
 .heading-link-status {
   position: absolute;
   width: 1px;
