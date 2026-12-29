@@ -1113,7 +1113,7 @@ Measured on 2026-12-24, before anything was built (HANDOFF, step G1, and `docs/r
 
 **Layer 2, the ruleset. The person turns it on, and nothing automated can.** GitHub applies no settings from files in a repo, a template copy brings no rulesets, and a workflow’s own token can’t change repo settings. Claude on the web can’t either: its GitHub app has Administration as read only (checked 2026-12-23 against the permissions table in Anthropic’s GitHub Actions docs), and in the merge test the call that creates a ruleset was refused by Claude’s proxy.
 
-1. The starter ships the ruleset as JSON, `.github/rulesets/protect-main.json`: pull requests only with 0 required approvals (so a person working alone can merge), the `check` job required, no force push, no deletion.
+1. The starter ships the ruleset as JSON, `.github/rulesets/protect-main.json`: pull requests only with 0 required approvals (so a person working alone can merge), the `check` job required and taken from GitHub Actions only (`integration_id` 15368, so a status named `check` posted by anything else doesn't count), no force push, no deletion.
 2. The `onboard` skill asks for it in the first session and offers whichever path the person has, then waits until it is done:
    - **Claude in Chrome.** Claude clicks through the import in the person’s own browser, after asking, since it is a settings change.
    - **Claude Code with `gh`.** `npx carapace harden` creates the ruleset from the file with the person’s own `gh` sign-in. It is one API call and safe to run again. Checked 2026-12-23 on a public repo under a personal account: `gh api -X POST repos/OWNER/REPO/rulesets --input .github/rulesets/protect-main.json` with gh’s default `repo` scope created it with all four rules active.

@@ -16,6 +16,12 @@ import { promisify } from 'node:util';
 export const guardApp = { id: 6386376, slug: 'carapace-guard', check: 'carapace-guard' };
 /** The job in the starter's `.github/workflows/check.yml`. */
 export const checkJob = 'check';
+/**
+ * GitHub Actions, as the API numbers it (`gh api apps/github-actions`). The check has to come from there, so a
+ * status named `check` that something else posts doesn't count (step L0 point 6: a ruleset takes it, and a
+ * look-alike status left the pull request blocked).
+ */
+export const actionsApp = 15368;
 export const checkWorkflow = '.github/workflows/check.yml';
 /**
  * The package's own copy of that file, for a site that has none: Cloudflare's Deploy button
@@ -64,12 +70,20 @@ export const protectMain: Ruleset = {
     },
     {
       type: 'required_status_checks',
-      parameters: { strict_required_status_checks_policy: false, required_status_checks: [{ context: checkJob }] },
+      parameters: { strict_required_status_checks_policy: false, required_status_checks: [{ context: checkJob, integration_id: actionsApp }] },
     },
   ],
 };
 
 /** The guard's rule: its check is required, from its own app, with no way round for anyone. */
+/** The same rule with the check asked for by name alone: what a site had before step L5, and the fallback. */
+const checkFromAnywhere: Ruleset = {
+  ...protectMain,
+  rules: protectMain.rules.map((rule) =>
+    rule.type === 'required_status_checks' ? { ...rule, parameters: { ...rule.parameters, required_status_checks: [{ context: checkJob }] } } : rule,
+  ),
+};
+
 export const guardRule = (appId: number = guardApp.id): Ruleset => ({
   name: 'Carapace: guard',
   target: 'branch',
@@ -326,13 +340,23 @@ export async function harden({ root, guard, repo: named, appId, gh = ghIn(root),
   if (guard !== true) {
     const wanted = protectMain;
     let did;
+    let fromAnywhere = false;
     try {
       did = await apply(wanted);
     } catch (error) {
-      return explain(error, 'turn the rule on', false);
+      // GitHub refuses a rule that names an app the repository doesn't have. Should it ever say so about
+      // GitHub Actions, the rule still goes on, asking for the check by name alone, as it did before.
+      if (!/Invalid integration ids/.test(error instanceof Error ? error.message : String(error))) return explain(error, 'turn the rule on', false);
+      try {
+        did = await apply(checkFromAnywhere);
+        fromAnywhere = true;
+      } catch (second) {
+        return explain(second, 'turn the rule on', false);
+      }
     }
     changed ||= did !== 'same';
     lines.push(said(wanted.name, did));
+    if (fromAnywhere) lines.push('GitHub would not tie the check to GitHub Actions on this repository, so the rule asks for it by name. Run carapace harden again after the check has run once.');
     if (did !== 'same') {
       lines.push(`From now on every change to ${repo} arrives as a pull request, and its check has to pass before it can merge.`);
       if (!both) lines.push('This stops a mistake. It doesn’t stop someone who can change the rules, and you can. For that, run carapace harden with no option, which adds the Carapace Guard.');
