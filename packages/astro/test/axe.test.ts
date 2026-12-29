@@ -6,7 +6,7 @@ import { promisify } from 'node:util';
 import { JSDOM, VirtualConsole } from 'jsdom';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import { blockPageSource, blockPicture, blockPictureAddress } from '../src/block-page.js';
-import { registry } from '../src/registry/index.js';
+import { currentBlocks, registry } from '../src/registry/index.js';
 
 // A second opinion on Carapace's own blocks and layout, from rules Carapace didn't write. axe-core is a
 // development dependency of this repository only: no site installs it, and `carapace check` doesn't use it.
@@ -72,10 +72,10 @@ describe('axe-core, on the pages Carapace draws', () => {
       { name: 'message', label: 'Message', type: 'long-text', required: true },
       { name: 'news', label: 'Send me the newsletter', type: 'checkbox' },
     ];
-    // And a list, so the block that shows one has entries to draw.
-    const { lists } = JSON.parse(readFileSync(path.join(import.meta.dirname, 'fixtures/lists/carapace.settings.json'), 'utf8')) as { lists: Record<string, unknown> };
+    // And a collection, so the block that shows one has entries to draw.
+    const { collections: lists } = JSON.parse(readFileSync(path.join(import.meta.dirname, 'fixtures/lists/carapace.settings.json'), 'utf8')) as { collections: Record<string, unknown> };
     cpSync(path.join(import.meta.dirname, 'fixtures/lists/content/drinks'), path.join(root, 'content/drinks'), { recursive: true });
-    writeFileSync(path.join(root, 'carapace.settings.json'), JSON.stringify({ forms: { contact: { endpoint: 'https://forms.example.com/contact', fields } }, lists: { drinks: lists.drinks } }));
+    writeFileSync(path.join(root, 'carapace.settings.json'), JSON.stringify({ forms: { contact: { endpoint: 'https://forms.example.com/contact', fields } }, collections: { drinks: lists.drinks } }));
     const every = blockPageSource(registry, ['contact'], ['drinks']).replaceAll(blockPictureAddress, '/sample.svg');
     writeFileSync(path.join(root, 'content/every-block.mdoc'), `---\ntitle: Every block\ndescription: The example of each block Carapace has, on one page, for the tests to look at.\n---\n\n# Every block\n\n${every}`);
     // An example links to pages of its own invention. Each gets a short page, so the build's link check passes.
@@ -106,7 +106,7 @@ describe('axe-core, on the pages Carapace draws', () => {
 
   test('the page of every block holds every block', () => {
     const source = readFileSync(path.join(root, 'content/every-block.mdoc'), 'utf8');
-    for (const tag of Object.keys(registry)) expect(source).toContain(`{% ${tag}`);
+    for (const tag of Object.keys(currentBlocks(registry))) expect(source).toContain(`{% ${tag}`);
   });
 
   test('says so when a page is wrong, so a pass means something', async () => {

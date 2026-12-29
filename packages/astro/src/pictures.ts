@@ -1,5 +1,5 @@
 /**
- * How Carapace draws a picture. One place, so `media`, a Markdown image and
+ * How Carapace draws a picture. One place, so a Markdown image and
  * every block that shows a picture do the same.
  *
  * Measured 2026-12-27 with fifty 2400 px photos, on a cold build: one WebP at

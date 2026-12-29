@@ -1,6 +1,6 @@
 # plan
 
-One plan, inside `plans`. Only inside `plans`: one for each price. What it includes goes between the tags, as a list. Use the prices the person gave you, and never invent one.
+One thing to buy or book: its name, its price, what it includes and a button. A page shows a price, or compares two to four in a grid. What it includes goes between the tags, as a list. Never invent a price.
 
 - `name` (string, required). What the plan is called.
 - `price` (string, required). The price as it should read, with its currency, such as "$60" or "Free".
@@ -12,15 +12,19 @@ One plan, inside `plans`. Only inside `plans`: one for each price. What it inclu
 Holds Markdown and other blocks.
 
 ```markdoc
-{% plans %}
+{% grid columns=2 %}
+{% plan name="Tune-up" price="$60" per="per bike" %}
+- Gears and brakes adjusted
+{% /plan %}
+
 {% plan
-   name="Tune-up"
-   price="$60"
+   name="Full service"
+   price="$140"
    per="per bike"
    href="/contact/"
-   action="Book a tune-up" %}
-- Gears and brakes adjusted
-- Chain cleaned and oiled
+   action="Book a service"
+   featured=true %}
+- Everything in a tune-up
 {% /plan %}
-{% /plans %}
+{% /grid %}
 ```

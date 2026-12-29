@@ -5,9 +5,10 @@ import { contentFolder } from '../folders.js';
 import { formatPage } from '../format.js';
 import { pagedBlock } from '../lists.js';
 import { siteBusinessAt } from '../found.js';
-import { builtFormProblems, formProblems } from '../forms.js';
+import { builtFormProblems, formProblems, jsonLines } from '../forms.js';
 import { themeProblems } from '../theme.js';
 import { configLine, legacyFiles } from '../legacy.js';
+import { settingsFile } from '../settings-file.js';
 import { ownPrefix, type CarapacePlugin, type Site } from '../plugin.js';
 import type { Settings } from '../settings.js';
 import { isVersion, packageVersion, versionFile } from '../version.js';
@@ -109,6 +110,19 @@ function versionProblems(root: string): Problem[] {
   return [];
 }
 
+/** The settings a site still writes under an old name, each a warning until 1.0. */
+function oldSettings(root: string, settings: Settings): Problem[] {
+  if (!settings.oldListsName) return [];
+  let at: number | undefined;
+  try {
+    at = jsonLines(readFileSync(path.join(root, settingsFile), 'utf8').replace(/^\uFEFF/, '')).get('lists');
+  } catch {
+    // No settings file, so the name is in the Astro config.
+  }
+  const { file, line } = at === undefined ? configLine(root, 'lists') : { file: settingsFile, line: at };
+  return [{ level: 'warn', file, line, message: "The setting 'lists' is now 'collections'. The old name stops working in 1.0.", fix: 'Rename "lists" to "collections". What it holds stays as it is.' }];
+}
+
 /** `content/drinks/index.mdoc` and `content/drinks.mdoc` are both the folder `drinks`, and the home page is the empty one. */
 const folderOf = (file: string): string => file.replace(new RegExp(`^${contentFolder}/`), '').replace(/\.mdoc$/, '').replace(/(^|\/)index$/, '');
 
@@ -120,7 +134,7 @@ function partClashes(pages: Site['pages']): Problem[] {
     const list = number === undefined ? undefined : paged.get(folder);
     return list === undefined
       ? []
-      : [{ level: 'error' as const, file, line: 1, message: `This page's address is one that ${list} uses for a later page of its list.`, fix: 'Give the file a name that is not only a number.' }];
+      : [{ level: 'error' as const, file, line: 1, message: `This page's address is one that ${list} uses for a later page of its collection.`, fix: 'Give the file a name that is not only a number.' }];
   });
 }
 
@@ -139,7 +153,7 @@ export function ownChecks(settings: Settings): CarapacePlugin[] {
           : ((facts) => site.pages.flatMap(({ source, file }) => checkPage(source, file, settings, findFrom(site.root, file), facts)))({ business: siteBusinessAt(site.root) !== undefined }),
     },
     {
-      // A page that splits a list over pages takes the addresses /drinks/2/, /drinks/3/. No other page may have one.
+      // A page that splits a collection over pages takes the addresses /drinks/2/, /drinks/3/. No other page may have one.
       name: `${ownPrefix}parts`,
       check: (site) => (site.built ? [] : partClashes(site.pages)),
     },
@@ -147,6 +161,10 @@ export function ownChecks(settings: Settings): CarapacePlugin[] {
       // Each page in the form carapace format writes.
       name: `${ownPrefix}format`,
       check: (site) => (site.built ? [] : formatProblems(site.pages)),
+    },
+    {
+      name: `${ownPrefix}settings`,
+      check: (site) => (site.built ? [] : oldSettings(site.root, settings)),
     },
     {
       // The site says which version its content is at. Migrations (v0.2) start from it.

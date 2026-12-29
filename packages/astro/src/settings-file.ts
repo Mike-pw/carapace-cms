@@ -9,7 +9,7 @@ import type { CarapaceOptions } from './settings.js';
  */
 export const settingsFile = 'carapace.settings.json';
 
-type FromFile = Pick<CarapaceOptions, 'layout' | 'forms' | 'embeds' | 'analytics' | 'lists'>;
+type FromFile = Pick<CarapaceOptions, 'layout' | 'forms' | 'embeds' | 'analytics' | 'collections' | 'lists'>;
 
 const wrong = (what: string, fix: string): Error => new Error(`${settingsFile}: ${what}\n  fix: ${fix}`);
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -19,6 +19,11 @@ const listed = (names: readonly string[]): string => names.map((name) => `"${nam
 function only(value: Record<string, unknown>, known: readonly string[], where: string): void {
   const odd = Object.keys(value).find((name) => !known.includes(name));
   if (odd !== undefined) throw wrong(`${where} has "${odd}", which isn't a setting.`, `Use ${listed(known)}, or take it out.`);
+}
+
+function collections(value: unknown): void {
+  // Only the outline is read here. What a collection may hold is checked in `lists.ts`, once the page fields are known.
+  if (!isObject(value)) throw wrong('"collections" must hold each collection by the name of its folder in content/.', 'Write it like "collections": { "recipes": { "pages": true, "fields": { } } }.');
 }
 
 /** What each setting has to look like. What it may say (a safe address, a real host) is checked in `settings.ts`, for both places. */
@@ -40,10 +45,9 @@ const shapes: { [name in keyof Required<FromFile>]: (value: unknown) => void } =
   embeds(value) {
     if (!Array.isArray(value)) throw wrong('"embeds" must be a list of hosts.', 'Write it like "embeds": ["player.vimeo.com"].');
   },
-  lists(value) {
-    // Only the outline is read here. What a list may hold is checked in `lists.ts`, once the page fields are known.
-    if (!isObject(value)) throw wrong('"lists" must hold each list by the name of its folder in content/.', 'Write it like "lists": { "recipes": { "pages": true, "fields": { } } }.');
-  },
+  collections,
+  // The old name of the same setting. It is read until 1.0, and the check warns.
+  lists: collections,
   analytics(value) {
     const example = '"analytics": { "cloudflare": "<token>" }';
     if (!isObject(value)) throw wrong('"analytics" must name the service.', `Write it like ${example}.`);
@@ -66,7 +70,9 @@ export function readSettingsFile(root: string): FromFile {
   if ('plugins' in raw) throw wrong('"plugins" can\'t be set here, because a plugin is code.', 'Put it in src/blocks.mjs: export const plugins = [ ... ].');
   if ('legacy' in raw) throw wrong('"legacy" can\'t be set here.', "Set it in astro.config.mjs, in the call that takes Carapace's options: { legacy: [...] }.");
 
-  only(raw, Object.keys(shapes), 'it');
+  // The old name is let through and never offered.
+  const { lists: _old, ...named } = raw;
+  only(named, Object.keys(shapes).filter((name) => name !== 'lists'), 'it');
   for (const [name, shape] of Object.entries(shapes)) if (name in raw) shape(raw[name]);
   return raw as FromFile;
 }

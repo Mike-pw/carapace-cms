@@ -81,7 +81,7 @@ export default function carapaceMarkdoc(): ResolvedAstroMarkdocConfig {
       document: {
         ...document,
         // A Markdown image, ![alt](./file.jpg), is drawn by the component the page's route hands over, which is
-        // the one the media block draws with. A preset can't name that component under `nodes.image`: the
+        // the one every block's pictures are drawn like. A preset can't name that component under `nodes.image`: the
         // Markdoc integration puts its own image node over a preset's (measured 2026-12-27). So the page's
         // content is transformed with the image node below in its place.
         transform: (node, config) => {
@@ -94,6 +94,7 @@ export default function carapaceMarkdoc(): ResolvedAstroMarkdocConfig {
           let opened = 0;
           // The blocks that draw a picture of the page's own, and when each does.
           const draws: Record<string, (attributes: Record<string, unknown>) => boolean> = {
+            // The old name for a picture. `embed` never draws one, so it isn't here.
             media: ({ type }) => type === 'image',
             hero: ({ image }) => image !== undefined,
           };

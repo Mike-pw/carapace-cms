@@ -1,4 +1,6 @@
 ---
-// Prices side by side, as a list. Each item is a plan block.
+// The old holder of plan blocks, side by side. A page puts them in a grid now.
+// It was a list, and is still told to a screen reader as one: "list, 3 items".
+const inside = (await Astro.slots.render('default')).replace(/<div class="plan(?=[" ])/g, '<div role="listitem" class="plan');
 ---
-<ul class="plans"><slot /></ul>
+<div class="plans" role="list"><Fragment set:html={inside} /></div>

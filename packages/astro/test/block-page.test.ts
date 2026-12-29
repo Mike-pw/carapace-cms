@@ -6,9 +6,9 @@ import { promisify } from 'node:util';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import { blockPageAddress, blockPageFile, blockPageSource, blockPictureAddress } from '../src/block-page.js';
 import { checkPage } from '../src/check/index.js';
-import { grouped, registry } from '../src/registry/index.js';
+import { currentBlocks, grouped, registry } from '../src/registry/index.js';
 
-const tags = Object.keys(registry);
+const tags = Object.keys(currentBlocks(registry));
 
 describe('the Markdoc of the page that shows every block', () => {
   test('holds every block under a heading of its name, with its example', () => {
@@ -24,8 +24,21 @@ describe('the Markdoc of the page that shows every block', () => {
 
   test('gives an example that names a picture beside the page the sample picture', () => {
     const source = blockPageSource(registry, ['contact']);
-    expect(source).toContain(`{% media src="${blockPictureAddress}" alt="Two people repairing a bicycle" /%}`);
+    expect(source).toContain(`![Two people repairing a bicycle](${blockPictureAddress})`);
     expect(source).not.toContain('./workshop.jpg');
+  });
+
+  test('draws the example embed only where its host is on the site’s embed list', () => {
+    expect(blockPageSource(registry, ['contact'])).toContain('{% embed\n   src="https://www.youtube-nocookie.com/');
+    const source = blockPageSource(registry, ['contact'], [], ['www.loom.com']);
+    expect(source).not.toContain('{% embed');
+    expect(source).toContain('isn’t on this site’s embed list');
+  });
+
+  test('holds no old block', () => {
+    const old = Object.keys(registry).filter((tag) => !tags.includes(tag));
+    expect(old.sort()).toEqual(['entries', 'media', 'people', 'plans', 'stats']);
+    for (const tag of old) expect(blockPageSource(registry, ['contact'], ['drinks'])).not.toContain(`{% ${tag} `);
   });
 
   test('draws the form example with a form the site has', () => {

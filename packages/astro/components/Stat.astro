@@ -1,0 +1,9 @@
+---
+// One figure: a large number over its label. A page puts a few in a grid.
+import ScrollWatch from './ScrollWatch.astro';
+
+// Props come from the block registry, through the Markdoc schema, with defaults filled in.
+const { value, label, count } = Astro.props;
+---
+<p class:list={['stat', count && 'stat-count']}><strong>{value}</strong> <span>{label}</span></p>
+{count && <ScrollWatch />}

@@ -239,7 +239,7 @@ function checkTree(document: Node, options: HtmlOptions): Placed[] {
           ]
             .filter(Boolean)
             .join(' '),
-          'Embed it from content with {% media type="embed" src="..." alt="..." /%}, which sets all of these. ' +
+          'Embed it from content with {% embed src="..." alt="..." /%}, which sets all of these. ' +
             `To allow another host, add it to the embed list in carapace.settings.json: "embeds": ["..."].`,
         );
       }

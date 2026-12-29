@@ -1,3 +1,4 @@
+import { defaultEmbeds, isEmbed, sourceKind } from './embeds.js';
 import { grouped } from './registry/index.js';
 import type { Registry } from './registry/types.js';
 
@@ -16,25 +17,29 @@ export const blockPageFile = '.astro/carapace/blocks.mdoc';
 
 const localPicture = /((?:src|image)=")\.\/[^"]+\.(?:png|jpe?g|webp|avif|gif|svg)(")/g;
 const formName = /(\{% form name=")([^"]+)(")/g;
-const listName = /\{% entries from="([^"]+)"[^%]*%\}/;
+const listName = /\{% collection from="([^"]+)"[^%]*%\}/;
 
 /**
  * Every block's own example, one after the other, as one Markdoc page. An
  * example that names a picture beside the page gets the sample picture, and
- * one that names a form gets a form the site has.
+ * one that names a form gets a form the site has. An embed from a host that
+ * isn't on the site's list would stop the page, so a line stands in for it.
  */
-export function blockPageSource(registry: Registry, forms: readonly string[], lists: readonly string[] = []): string {
+export function blockPageSource(registry: Registry, forms: readonly string[], lists: readonly string[] = [], embeds: readonly string[] = defaultEmbeds): string {
   const part = (tag: string): string => {
     const { description, example } = registry[tag] ?? { description: '', example: '' };
     const named = [...example.matchAll(formName)].map((match) => match[2] ?? '');
+    const framed = /\{% embed\s+src="([^"]+)"/.exec(example)?.[1];
     const drawn =
       named.length > 0 && forms.length === 0
         ? '*This site has no form yet. Add one under `forms` in `carapace.settings.json` and it shows here.*\n'
-        : listName.test(example)
-          ? // An example names a list of its own. This site's first list is shown, with no fields picked, or a line that says there is none.
+        : framed !== undefined && sourceKind(framed) === 'page' && !isEmbed(framed, embeds)
+          ? '*The host in this example isn’t on this site’s embed list, `embeds` in `carapace.settings.json`, so it isn’t drawn here.*\n'
+          : listName.test(example)
+          ? // An example names a collection of its own. This site's first one is shown, with no fields picked, or a line that says there is none.
             lists.length === 0
-            ? '*This site has no list yet. Add one under `lists` in `carapace.settings.json` and it shows here.*\n'
-            : `{% entries from="${lists[0]}" /%}\n`
+            ? '*This site has no collection yet. Add one under `collections` in `carapace.settings.json` and it shows here.*\n'
+            : `{% collection from="${lists[0]}" /%}\n`
           : example
             .replace(localPicture, `$1${blockPictureAddress}$2`)
             .replace(/(\]\()\.\/[^)\s]+\.(?:png|jpe?g|webp|avif|gif|svg)(\))/g, `$1${blockPictureAddress}$2`)
@@ -46,7 +51,7 @@ export function blockPageSource(registry: Registry, forms: readonly string[], li
   };
   // Under the groups the list an agent reads has, in the same order.
   return grouped(registry)
-    // A group's heading says "blocks" after its name: a group and a block can share a word (Media and `media`), and a
+    // A group's heading says "blocks" after its name: a group and a block can share a word, and a
     // heading's id is made from its words, so the block keeps the plain one.
     .map(({ title, names }) => `## ${title} blocks\n\n${names.map(part).join('\n')}`)
     .join('\n');

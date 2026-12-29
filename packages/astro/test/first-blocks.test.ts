@@ -144,7 +144,7 @@ describe('the four blocks in a built site', () => {
     for (const name of ['hills.jpg', 'small.jpg']) cpSync(path.join(import.meta.dirname, 'pictures', name), path.join(root, 'content', name));
     write(
       'split',
-      '{% hero image="./hills.jpg" alt="Green hills" focus="top" %}\n# Bikes fixed while you wait\n\nSince 1987.\n\n{% button href="/contact/" label="Book a repair" /%}\n{% /hero %}\n\n{% media src="./hills.jpg" alt="The same hills, further down" /%}\n\n{% stats %}\n- **1,200** bikes a year\n- **38** years on Mill Lane\n{% /stats %}\n\n{% steps %}\n1. **Book a time.** Online or by phone.\n1. **Ride home.** Within the hour.\n{% /steps %}\n\n{% business /%}',
+      '{% hero image="./hills.jpg" alt="Green hills" focus="top" %}\n# Bikes fixed while you wait\n\nSince 1987.\n\n{% button href="/contact/" label="Book a repair" /%}\n{% /hero %}\n\n![The same hills, further down](./hills.jpg)\n\n{% stats %}\n- **1,200** bikes a year\n- **38** years on Mill Lane\n{% /stats %}\n\n{% steps %}\n1. **Book a time.** Online or by phone.\n1. **Ride home.** Within the hour.\n{% /steps %}\n\n{% business /%}',
     );
     write('stacked', '{% hero image="./hills.jpg" alt="Green hills" layout="stacked" %}\n# Bikes fixed while you wait\n{% /hero %}');
     write('short', '{% hero image="./small.jpg" decorative=true %}\n# Bikes fixed while you wait\n{% /hero %}');

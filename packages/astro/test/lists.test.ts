@@ -44,13 +44,13 @@ describe('a list in the settings', () => {
   };
 
   test.each([
-    ['a name that is no folder', { 'My Drinks': { pages: true } }, 'the list "My Drinks" needs a name that is a folder in content/.'],
-    ['no word on pages', { drinks: { fields: {} } }, 'the list "drinks" needs "pages".'],
-    ['a setting it doesn’t have', { drinks: { pages: true, sort: 'title' } }, 'the list "drinks" has "sort", which isn\'t a setting of a list.'],
-    ['a field with no type', { drinks: { pages: true, fields: { serves: {} } } }, 'the field "serves" of the list "drinks" needs a "type".'],
-    ['a field every page has', { drinks: { pages: true, fields: { title: { type: 'string' } } } }, 'the list "drinks" has a field named "title", which every page already has.'],
-    ['a group inside a group', { drinks: { pages: true, fields: { parts: { fields: { inner: { fields: { deep: { type: 'string' } } } } } } } }, 'the field "inner" of the field "parts" of the list "drinks" is a group inside a group.'],
-    ['values that are no list', { drinks: { pages: true, fields: { kind: { type: 'string', values: 'hot' } } } }, 'the "values" of the field "kind" of the list "drinks" must be a list of text or numbers, with at least one.'],
+    ['a name that is no folder', { 'My Drinks': { pages: true } }, 'the collection "My Drinks" needs a name that is a folder in content/.'],
+    ['no word on pages', { drinks: { fields: {} } }, 'the collection "drinks" needs "pages".'],
+    ['a setting it doesn’t have', { drinks: { pages: true, sort: 'title' } }, 'the collection "drinks" has "sort", which isn\'t a setting of a collection.'],
+    ['a field with no type', { drinks: { pages: true, fields: { serves: {} } } }, 'the field "serves" of the collection "drinks" needs a "type".'],
+    ['a field every page has', { drinks: { pages: true, fields: { title: { type: 'string' } } } }, 'the collection "drinks" has a field named "title", which every page already has.'],
+    ['a group inside a group', { drinks: { pages: true, fields: { parts: { fields: { inner: { fields: { deep: { type: 'string' } } } } } } } }, 'the field "inner" of the field "parts" of the collection "drinks" is a group inside a group.'],
+    ['values that are no list', { drinks: { pages: true, fields: { kind: { type: 'string', values: 'hot' } } } }, 'the "values" of the field "kind" of the collection "drinks" must be a list of text or numbers, with at least one.'],
   ])('%s is refused, with the file and a fix', (_, lists, message) => {
     expect(refused(lists)).toMatch(new RegExp(`^carapace\\.settings\\.json: ${message.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\n  fix: \\S`));
   });
@@ -120,17 +120,17 @@ describe('an entry, in the check', () => {
   test('an entry with no page of its own needs no top heading, and may not have one', () => {
     const person = (body: string): string => `---\ntitle: Dana Okafor\ndescription: Dana is the founder and has made every drink on the site at least twice.\nrole: Founder\n---\n\n${body}\n`;
     expect(checkPage(person('Dana tests each recipe at home.'), 'content/team/dana.mdoc', settings)).toEqual([]);
-    expect(checkPage(person('# Dana Okafor\n\nDana tests each recipe.'), 'content/team/dana.mdoc', settings).map(({ line, message }) => `${line} ${message}`)).toEqual(['7 This entry is shown inside a list, and has a heading.']);
+    expect(checkPage(person('# Dana Okafor\n\nDana tests each recipe.'), 'content/team/dana.mdoc', settings).map(({ line, message }) => `${line} ${message}`)).toEqual(['7 This entry is shown inside a collection, and has a heading.']);
   });
 
   test('an entry with no page of its own holds words only: a heading of any level or a block is an error', () => {
     const person = (body: string): string => `---\ntitle: Dana Okafor\ndescription: Dana is the founder and has made every drink on the site at least twice.\nrole: Founder\n---\n\n${body}\n`;
     const said = (body: string): string[] => checkPage(person(body), 'content/team/dana.mdoc', settings).map(({ line, level, message }) => `${line} ${level} ${message}`);
     // Two entries with the same heading would put one id on the page twice.
-    expect(said('Dana tests each recipe.\n\n## Contact\n\nBy post.')).toEqual(['9 error This entry is shown inside a list, and has a heading.']);
+    expect(said('Dana tests each recipe.\n\n## Contact\n\nBy post.')).toEqual(['9 error This entry is shown inside a collection, and has a heading.']);
     // A list inside its own entry would never end, and a media block would look for its file beside the wrong page.
-    expect(said('{% entries from="team" /%}')).toEqual(["7 error This entry is shown inside a list, and holds the block 'entries'."]);
-    expect(said('{% callout %}\nAway in July.\n{% /callout %}')).toEqual(["7 error This entry is shown inside a list, and holds the block 'callout'."]);
+    expect(said('{% collection from="team" /%}')).toEqual(["7 error This entry is shown inside a collection, and holds the block 'collection'."]);
+    expect(said('{% callout %}\nAway in July.\n{% /callout %}')).toEqual(["7 error This entry is shown inside a collection, and holds the block 'callout'."]);
     expect(said('Dana **tests** each recipe, [at home](https://example.com/).\n\n- One\n- Two')).toEqual([]);
     // The same in an entry with a page is fine.
     expect(checkPage(`---\ntitle: Hot toddy\ndescription: Whisky, honey and lemon in hot water, for a cold night or a sore throat.\nserves: 1\nkind: hot\ningredients:\n  - name: whisky\n---\n\n# Hot toddy\n\n## Method\n\n{% callout %}\nHot.\n{% /callout %}\n`, 'content/drinks/hot-toddy.mdoc', settings)).toEqual([]);
@@ -142,24 +142,24 @@ describe('a change to the lists, in the statement', () => {
 
   test('a new list is named, with its folder, its fields and whether its entries have pages', () => {
     expect(listChanges({}, listsIn(root))).toEqual([
-      '- **The list `drinks` is new.** Every file in `content/drinks/` is one entry. Each entry gets a page of its own. Its fields: `serves`, `minutes`, `kind`, `tags`, `ingredients`.',
-      '- **The list `team` is new.** Every file in `content/team/` is one entry. Its entries are only shown where a page shows the list. Its fields: `role`.',
+      '- **The collection `drinks` is new.** Every file in `content/drinks/` is one entry. Each entry gets a page of its own. Its fields: `serves`, `minutes`, `kind`, `tags`, `ingredients`.',
+      '- **The collection `team` is new.** Every file in `content/team/` is one entry. Its entries are only shown where a page shows the collection. Its fields: `role`.',
     ]);
   });
 
   test('a field that comes or goes, pages turned off, and a list taken away are each said', () => {
     expect(listChanges(before, { drinks: { pages: false, fields: { serves: {}, minutes: {} } } })).toEqual([
-      '- **The list `drinks` changed whether its entries have pages.** Its entries are only shown where a page shows the list now, so addresses under `/drinks/` stop working.',
-      '- The list `drinks` gained the field `minutes`.',
-      '- The list `drinks` lost the field `kind`. An entry that still sets it fails the check.',
+      '- **The collection `drinks` changed whether its entries have pages.** Its entries are only shown where a page shows the collection now, so addresses under `/drinks/` stop working.',
+      '- The collection `drinks` gained the field `minutes`.',
+      '- The collection `drinks` lost the field `kind`. An entry that still sets it fails the check.',
     ]);
-    expect(listChanges(before, {})).toEqual(['- **The list `drinks` is gone.** The files in `content/drinks/` are pages like any other now.']);
+    expect(listChanges(before, {})).toEqual(['- **The collection `drinks` is gone.** The files in `content/drinks/` are pages like any other now.']);
     expect(listChanges(before, before)).toEqual([]);
   });
 
   test('the lines are in the statement under a heading of their own', () => {
     const said = statement({ changed: ['carapace.settings.json'], pages: 3, errors: 0, warnings: 0, problems: [], lists: listChanges({}, { team: { pages: false } }) });
-    expect(said).toContain('### The site’s lists of things\n\n- **The list `team` is new.**');
+    expect(said).toContain('### The site’s collections\n\n- **The collection `team` is new.**');
   });
 });
 
@@ -338,49 +338,49 @@ describe('a field, as a page shows it', () => {
   });
 });
 
-describe('the entries block, in the check', () => {
+describe('the collection block, in the check', () => {
   const page = (block: string): string => `---\ntitle: Drinks\ndescription: Every drink on the site, hot and cold, with how many it serves and how long it takes.\n---\n\n# Drinks\n\n${block}\n`;
   const said = (block: string, with_ = settings) => checkPage(page(block), 'content/all.mdoc', with_).map(({ line, level, message, fix }) => ({ line, level, message, fix }));
 
   test('a list the site has, with fields it has, passes', () => {
-    expect(said('{% entries from="drinks" show="serves, minutes" sort="newest" limit=3 columns=2 /%}')).toEqual([]);
+    expect(said('{% collection from="drinks" show="serves, minutes" sort="newest" limit=3 columns=2 /%}')).toEqual([]);
   });
 
   test('a list the site doesn’t have is an error that names the ones it has', () => {
-    expect(said('{% entries from="drink" /%}')).toEqual([
-      { line: 8, level: 'error', message: "The site has no list named 'drink'. Its lists are: drinks, team.", fix: expect.stringMatching(/^Did you mean 'drinks'\? Use one of those names\. To make a new list, add it to carapace\.settings\.json/) },
+    expect(said('{% collection from="drink" /%}')).toEqual([
+      { line: 8, level: 'error', message: "The site has no collection named 'drink'. Its collections are: drinks, team.", fix: expect.stringMatching(/^Did you mean 'drinks'\? Use one of those names\. To make a new collection, add it to carapace\.settings\.json/) },
     ]);
   });
 
   test('on a site with no lists, the fix says how to make one', () => {
-    expect(said('{% entries from="drinks" /%}', settingsFrom())).toEqual([{ line: 8, level: 'error', message: "The site has no list named 'drinks'.", fix: expect.stringMatching(/^The site has no lists yet\. To make one, add it to carapace\.settings\.json: "lists": \{ "drinks"/) }]);
+    expect(said('{% collection from="drinks" /%}', settingsFrom())).toEqual([{ line: 8, level: 'error', message: "The site has no collection named 'drinks'.", fix: expect.stringMatching(/^The site has no collections yet\. To make one, add it to carapace\.settings\.json: "collections": \{ "drinks"/) }]);
   });
 
   test('a field to show that the list lacks is an error that names the list’s fields', () => {
-    expect(said('{% entries from="drinks" show="serves, minuts, title" /%}')).toEqual([
-      { line: 8, level: 'error', message: "The list 'drinks' has no field 'minuts' to show.", fix: expect.stringMatching(/^Did you mean 'minutes'\? Its fields are: serves, minutes, kind, tags, ingredients\. The title/) },
-      { line: 8, level: 'error', message: "The list 'drinks' has no field 'title' to show.", fix: expect.stringContaining('are always shown, so leave those out.') },
+    expect(said('{% collection from="drinks" show="serves, minuts, title" /%}')).toEqual([
+      { line: 8, level: 'error', message: "The collection 'drinks' has no field 'minuts' to show.", fix: expect.stringMatching(/^Did you mean 'minutes'\? Its fields are: serves, minutes, kind, tags, ingredients\. The title/) },
+      { line: 8, level: 'error', message: "The collection 'drinks' has no field 'title' to show.", fix: expect.stringContaining('are always shown, so leave those out.') },
     ]);
   });
 
   test('a limit below 1, or one that is no whole number, is an error', () => {
-    expect(said('{% entries from="drinks" limit=0 /%}')).toEqual([{ line: 8, level: 'error', message: "'limit' must be a whole number, 1 or more.", fix: 'Write it like limit=3, or take it out to show every entry.' }]);
-    expect(said('{% entries from="drinks" limit=2.5 /%}').map(({ message }) => message)).toEqual(["'limit' must be a whole number, 1 or more."]);
+    expect(said('{% collection from="drinks" limit=0 /%}')).toEqual([{ line: 8, level: 'error', message: "'limit' must be a whole number, 1 or more.", fix: 'Write it like limit=3, or take it out to show every entry.' }]);
+    expect(said('{% collection from="drinks" limit=2.5 /%}').map(({ message }) => message)).toEqual(["'limit' must be a whole number, 1 or more."]);
   });
 
   test('a list split over pages: the number is 1 or more, never with a limit, and one such list to a page', () => {
-    expect(said('{% entries from="drinks" perPage=4 /%}')).toEqual([]);
-    expect(said('{% entries from="drinks" perPage=0 /%}').map(({ message }) => message)).toEqual(["'perPage' must be a whole number, 1 or more."]);
-    expect(said('{% entries from="drinks" perPage=4 limit=8 /%}').map(({ message }) => message)).toEqual(["'entries' has both 'limit' and 'perPage'."]);
-    expect(said('{% entries from="drinks" perPage=4 /%}\n\n{% entries from="team" perPage=1 /%}')).toEqual([
-      { line: 10, level: 'error', message: "This page splits two lists over pages, and a page's address can count only one.", fix: "Take 'perPage' off one of them, or show it on a page of its own." },
+    expect(said('{% collection from="drinks" perPage=4 /%}')).toEqual([]);
+    expect(said('{% collection from="drinks" perPage=0 /%}').map(({ message }) => message)).toEqual(["'perPage' must be a whole number, 1 or more."]);
+    expect(said('{% collection from="drinks" perPage=4 limit=8 /%}').map(({ message }) => message)).toEqual(["'collection' has both 'limit' and 'perPage'."]);
+    expect(said('{% collection from="drinks" perPage=4 /%}\n\n{% collection from="team" perPage=1 /%}')).toEqual([
+      { line: 10, level: 'error', message: "This page splits two collections over pages, and a page's address can count only one.", fix: "Take 'perPage' off one of them, or show it on a page of its own." },
     ]);
     // A second list that is whole is fine.
-    expect(said('{% entries from="drinks" perPage=4 /%}\n\n{% entries from="team" /%}')).toEqual([]);
+    expect(said('{% collection from="drinks" perPage=4 /%}\n\n{% collection from="team" /%}')).toEqual([]);
   });
 
   test('a sort, a column count or a heading level outside the block’s own is refused', () => {
-    expect(said('{% entries from="drinks" sort="random" columns=5 heading=4 /%}').map(({ level }) => level)).toEqual(['error', 'error', 'error']);
+    expect(said('{% collection from="drinks" sort="random" columns=5 heading=4 /%}').map(({ level }) => level)).toEqual(['error', 'error', 'error']);
   });
 });
 
@@ -438,17 +438,17 @@ describe('a list, read for the Markdown copy', () => {
 
 describe('the page of every block', () => {
   test('shows the site’s first list in place of the example’s, or says the site has none', () => {
-    expect(blockPageSource(registry, [], ['team', 'drinks'])).toContain('## entries\n\n' + registry.entries?.description + '\n\n{% entries from="team" /%}\n');
-    expect(blockPageSource(registry, [])).toContain('*This site has no list yet. Add one under `lists` in `carapace.settings.json` and it shows here.*');
+    expect(blockPageSource(registry, [], ['team', 'drinks'])).toContain('## collection\n\n' + registry.collection?.description + '\n\n{% collection from="team" /%}\n');
+    expect(blockPageSource(registry, [])).toContain('*This site has no collection yet. Add one under `collections` in `carapace.settings.json` and it shows here.*');
     expect(blockPageSource(registry, [])).not.toContain('{% entries');
   });
 });
 
 describe('a list split over pages, in numbers', () => {
   test('the block that splits a page is found in its source, and one in a code sample is not', () => {
-    expect(pagedBlock('# Drinks\n\n{% entries from="drinks" perPage=4 /%}\n')).toEqual({ from: 'drinks', perPage: 4, line: 3 });
-    expect(pagedBlock('# Drinks\n\n{% entries from="drinks" /%}\n')).toBeUndefined();
-    expect(pagedBlock('# Drinks\n\n```markdoc {% process=false %}\n{% entries from="drinks" perPage=4 /%}\n```\n')).toBeUndefined();
+    expect(pagedBlock('# Drinks\n\n{% collection from="drinks" perPage=4 /%}\n')).toEqual({ from: 'drinks', perPage: 4, line: 3 });
+    expect(pagedBlock('# Drinks\n\n{% collection from="drinks" /%}\n')).toBeUndefined();
+    expect(pagedBlock('# Drinks\n\n```markdoc {% process=false %}\n{% collection from="drinks" perPage=4 /%}\n```\n')).toBeUndefined();
   });
 
   test('ten entries, four to a page, is three pages, and none is still one', () => {
@@ -472,14 +472,14 @@ describe('a list split over pages, in numbers', () => {
       };
       const body = (title: string, rest: string): string => `---\ntitle: ${title}\ndescription: A page of the site that is here for the test of a list split over pages.\n---\n\n# ${title}\n\n${rest}\n`;
       write('content/site.json', JSON.stringify({ name: 'Events', setup: false }));
-      write('carapace.settings.json', JSON.stringify({ lists: { events: { pages: true } } }));
-      write('content/events/index.mdoc', body('Events', '{% entries from="events" perPage=2 /%}'));
+      write('carapace.settings.json', JSON.stringify({ collections: { events: { pages: true } } }));
+      write('content/events/index.mdoc', body('Events', '{% collection from="events" perPage=2 /%}'));
       write('content/events/fair.mdoc', body('Fair', 'In July.'));
       write('content/events/2.mdoc', body('Second', 'In August.'));
       write('content/about/2.mdoc', body('About two', 'Not beside a list.'));
       const found = check(site, settingsFrom(withSettingsFile(site, {}))).problems.filter(({ message }) => message.includes('later page'));
       expect(found).toEqual([
-        { level: 'error', file: 'content/events/2.mdoc', line: 1, message: "This page's address is one that content/events/index.mdoc uses for a later page of its list.", fix: 'Give the file a name that is not only a number.' },
+        { level: 'error', file: 'content/events/2.mdoc', line: 1, message: "This page's address is one that content/events/index.mdoc uses for a later page of its collection.", fix: 'Give the file a name that is not only a number.' },
       ]);
     } finally {
       rmSync(site, { recursive: true, force: true });

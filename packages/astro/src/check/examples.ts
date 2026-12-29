@@ -21,7 +21,7 @@ const anyForm: Settings['forms'] = new Proxy(
   },
 );
 
-/** The same for a list: every name is a list the site has, with the fields the `entries` example shows. */
+/** The same for a collection: every name is one the site has, with the fields the `collection` example shows. */
 const exampleList = { pages: true, fields: { serves: { type: 'number' }, minutes: { type: 'number' } } } as const;
 const anyList: Settings['lists'] = new Proxy({}, { getOwnPropertyDescriptor: () => ({ value: exampleList, configurable: true, enumerable: true, writable: false }), get: () => exampleList });
 

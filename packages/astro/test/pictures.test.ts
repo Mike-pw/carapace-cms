@@ -70,11 +70,11 @@ describe('what the check says about a picture file', () => {
   });
 
   test('a photo wide enough for a sharp screen has nothing said about it', () => {
-    expect(warnings('{% media src="./hills.jpg" alt="Hills" /%}\n\n![Hills](./hills.jpg)')).toEqual([]);
+    expect(warnings('![Hills](./hills.jpg)\n\n![Hills](./hills.jpg)')).toEqual([]);
   });
 
-  test('a photo too small to look sharp is a warning, from the media block and from a Markdown image', () => {
-    const found = warnings('{% media src="./small.jpg" alt="Hills" /%}\n\n![Hills](./small.jpg)');
+  test('a photo too small to look sharp is a warning, each time it is drawn', () => {
+    const found = warnings('![Hills](./small.jpg)\n\n![Hills](./small.jpg)');
     expect(found).toEqual([
       {
         level: 'warn',
@@ -88,7 +88,7 @@ describe('what the check says about a picture file', () => {
   });
 
   test('a photo saved as a PNG is a warning', () => {
-    expect(warnings('{% media src="./photo.png" alt="Hills" /%}')).toEqual([
+    expect(warnings('![Hills](./photo.png)')).toEqual([
       expect.objectContaining({
         level: 'warn',
         line: 8,
@@ -99,7 +99,7 @@ describe('what the check says about a picture file', () => {
   });
 
   test('a file far wider than any screen is a warning', () => {
-    expect(warnings('{% media src="./huge.png" alt="Hills" /%}')).toEqual([
+    expect(warnings('![Hills](./huge.png)')).toEqual([
       expect.objectContaining({
         level: 'warn',
         message: "'./huge.png' is 6000 px wide and 0.0 MB. No screen is drawn more than 2560 px across, so the rest only slows each build and each copy of the repo.",
@@ -109,7 +109,7 @@ describe('what the check says about a picture file', () => {
   });
 
   test('a picture in public/ is a warning, since it is sent in one size', () => {
-    expect(warnings('{% media src="/team.jpg" alt="The team" /%}')).toEqual([
+    expect(warnings('![The team](/team.jpg)')).toEqual([
       expect.objectContaining({
         level: 'warn',
         line: 8,
@@ -117,19 +117,19 @@ describe('what the check says about a picture file', () => {
         fix: "Put the file next to the page and name it './team.jpg'. Then it is sent in the size and format each screen needs.",
       }),
     ]);
-    expect(warnings('{% media src="/logo.svg" alt="The logo" /%}')).toEqual([]);
+    expect(warnings('![The logo](/logo.svg)')).toEqual([]);
   });
 
   test('a poster and captions are for a video, and are files next to the page', () => {
-    expect(warnings('{% media src="./hills.jpg" alt="Hills" poster="./small.jpg" /%}')).toEqual([
-      expect.objectContaining({ level: 'error', message: "'media' has poster, and only a video takes one.", fix: 'Take poster out, or set type="video".' }),
+    expect(warnings('{% embed src="https://videos.example/a.mp3" alt="A song" poster="./small.jpg" /%}')).toEqual([
+      expect.objectContaining({ level: 'error', message: "'embed' has poster, and only a video takes one.", fix: 'Take poster out. A video is a src that ends in mp4 or webm.' }),
     ]);
-    expect(warnings('{% media src="https://videos.example/a.mp4" type="video" alt="A film" poster="./dot.vtt" /%}')[0]?.message).toContain("names './dot.vtt', and there is no file");
-    expect(warnings('{% media src="https://videos.example/a.mp4" type="video" alt="A film" captions="./hills.jpg" /%}')).toEqual([
-      expect.objectContaining({ level: 'error', message: "'media' takes a .vtt file as its captions. Got './hills.jpg'.", fix: 'Name a .vtt file next to the page.' }),
+    expect(warnings('{% embed src="https://videos.example/a.mp4" alt="A film" poster="./dot.vtt" /%}')[0]?.message).toContain("names './dot.vtt', and there is no file");
+    expect(warnings('{% embed src="https://videos.example/a.mp4" alt="A film" captions="./hills.jpg" /%}')).toEqual([
+      expect.objectContaining({ level: 'error', message: "'embed' takes a .vtt file as its captions. Got './hills.jpg'.", fix: 'Name a .vtt file next to the page.' }),
     ]);
-    expect(warnings('{% media src="https://videos.example/a.mp4" type="video" alt="A film" poster="/p.jpg" /%}')).toEqual([
-      expect.objectContaining({ level: 'error', message: "'media' takes a file next to the page as its poster. Got '/p.jpg'." }),
+    expect(warnings('{% embed src="https://videos.example/a.mp4" alt="A film" poster="/p.jpg" /%}')).toEqual([
+      expect.objectContaining({ level: 'error', message: "'embed' takes a file next to the page as its poster. Got '/p.jpg'." }),
     ]);
   });
 });
@@ -151,13 +151,13 @@ describe('pictures in a built page', () => {
     cpSync(path.join(import.meta.dirname, 'fixtures/site'), root, { recursive: true, filter: (source) => !/[\\/](dist|\.astro|node_modules)$/.test(source) });
     cpSync(path.join(import.meta.dirname, 'pictures'), path.join(root, 'content'), { recursive: true });
     cpSync(path.join(import.meta.dirname, 'fixtures/unsafe-image/content/shapes.svg'), path.join(root, 'content/shapes.svg'));
-    page('photos', '{% media src="./hills.jpg" alt="Hills, by the media block" /%}\n\nWords between.\n\n![Hills, as a Markdown image](./hills.jpg)\n\n{% figure caption="Hills again." %}\n{% media src="./hills.jpg" alt="Hills, in a figure" /%}\n{% /figure %}');
+    page('photos', '![Hills, by itself](./hills.jpg)\n\nWords between.\n\n![Hills, as a Markdown image](./hills.jpg)\n\n{% figure caption="Hills again." %}\n![Hills, in a figure](./hills.jpg)\n{% /figure %}');
     page('small', '![A small picture](./small.jpg)');
-    page('png', '{% media src="./photo.png" alt="A photo saved as a PNG" /%}');
+    page('png', '![A photo saved as a PNG](./photo.png)');
     writeFileSync(path.join(root, 'content/clip.mp4'), 'not a real film, and the build never opens it');
     writeFileSync(path.join(root, 'content/clip.vtt'), 'WEBVTT\n\n00:00.000 --> 00:02.000\nHello.\n');
-    page('film', '{% media\n   src="./clip.mp4"\n   type="video"\n   alt="A film of the hills"\n   poster="./hills.jpg"\n   captions="./clip.vtt" /%}\n\n{% media src="./clip.mp4" type="video" alt="The same film, with no poster" /%}');
-    page('others', '{% media src="./dot.gif" alt="An animation" /%}\n\n{% media src="./shapes.svg" alt="A drawing" /%}\n\n{% media src="https://images.example/far.jpg" alt="From another site" /%}');
+    page('film', '{% embed\n   src="./clip.mp4"\n   alt="A film of the hills"\n   poster="./hills.jpg"\n   captions="./clip.vtt" /%}\n\n{% embed src="./clip.mp4" alt="The same film, with no poster" /%}');
+    page('others', '![An animation](./dot.gif)\n\n![A drawing](./shapes.svg)\n\n![From another site](https://images.example/far.jpg)');
     try {
       await promisify(execFile)(process.execPath, [astro, 'build', '--root', root], { env });
     } catch (error) {
@@ -170,7 +170,7 @@ describe('pictures in a built page', () => {
   test('a photo comes in four sizes, in AVIF first and WebP for a browser without it', () => {
     const [first = ''] = pictures('photos');
     expect(first).toMatch(/^<picture><source srcset="[^"]+\.avif 480w, [^"]+\.avif 704w, [^"]+\.avif 1056w, [^"]+\.avif 1408w" type="image\/avif" sizes="\(min-width: 704px\) 704px, 100vw"><img src="[^"]+\.webp" srcset="[^"]+\.webp 480w, [^"]+\.webp 704w, [^"]+\.webp 1056w, [^"]+\.webp 1408w"/);
-    expect(first).toContain('alt="Hills, by the media block"');
+    expect(first).toContain('alt="Hills, by itself"');
   });
 
   test('a picture says its width and height, so nothing jumps as it loads', () => {

@@ -9,11 +9,14 @@ import { settingsFile } from './settings-file.js';
 import { isSafeUrl, urlRule } from './url.js';
 
 /**
- * Lists of things (SPEC.md, "Lists of things"): recipes, menu items, events,
- * people, products. A list is a folder in `content/` with one `.mdoc` file
+ * Collections (SPEC.md, "Collections"): recipes, menu items, events,
+ * people, products. A collection is a folder in `content/` with one `.mdoc` file
  * for each entry, and its fields are declared in `carapace.settings.json`
- * under `"lists"`, by the folder's name. An entry is a page's file with more
- * metadata: the check holds each one to its list's fields.
+ * under `"collections"`, by the folder's name. An entry is a page's file with more
+ * metadata: the check holds each one to its collection's fields.
+ *
+ * Until 2026-12-29 a collection was called a list. The names in the code still say
+ * so. Everything printed or documented says collection.
  */
 
 /** One field of a list's entries. It holds one value of a type, several of them, or a group of fields. */
@@ -47,7 +50,7 @@ const isObject = (value: unknown): value is Record<string, unknown> => typeof va
 const wrong = (what: string, fix: string): Error => new Error(`${settingsFile}: ${what}\n  fix: ${fix}`);
 
 const sample =
-  '"lists": { "recipes": { "pages": true, "fields": { "serves": { "type": "number", "required": true }, "ingredients": { "many": true, "fields": { "amount": { "type": "number" }, "name": { "type": "string", "required": true } } } } } }';
+  '"collections": { "recipes": { "pages": true, "fields": { "serves": { "type": "number", "required": true }, "ingredients": { "many": true, "fields": { "amount": { "type": "number" }, "name": { "type": "string", "required": true } } } } } }';
 
 function fieldOf(raw: unknown, where: string, taken: readonly string[], inGroup: boolean): ListField {
   if (!isObject(raw)) throw wrong(`${where} must hold its settings.`, `Write it like "serves": { "type": "number" }.`);
@@ -88,18 +91,18 @@ function fieldsOf(raw: Record<string, unknown>, where: string, taken: readonly s
  */
 export function listsFrom(raw: unknown, taken: readonly string[]): Lists {
   if (raw === undefined) return {};
-  if (!isObject(raw)) throw wrong('"lists" must hold each list by the name of its folder in content/.', `Write it like ${sample}.`);
+  if (!isObject(raw)) throw wrong('"collections" must hold each collection by the name of its folder in content/.', `Write it like ${sample}.`);
   return Object.fromEntries(
     Object.entries(raw).map(([name, list]) => {
-      if (!/^[a-z][a-z0-9-]*$/.test(name)) throw wrong(`the list "${name}" needs a name that is a folder in content/.`, 'Use small letters, digits and dashes, such as "recipes" for content/recipes/.');
-      if (!isObject(list)) throw wrong(`the list "${name}" must hold its settings.`, `Write it like ${sample}.`);
+      if (!/^[a-z][a-z0-9-]*$/.test(name)) throw wrong(`the collection "${name}" needs a name that is a folder in content/.`, 'Use small letters, digits and dashes, such as "recipes" for content/recipes/.');
+      if (!isObject(list)) throw wrong(`the collection "${name}" must hold its settings.`, `Write it like ${sample}.`);
       const odd = Object.keys(list).find((key) => key !== 'pages' && key !== 'fields');
-      if (odd !== undefined) throw wrong(`the list "${name}" has "${odd}", which isn't a setting of a list.`, 'Use "pages" and "fields", or take it out.');
+      if (odd !== undefined) throw wrong(`the collection "${name}" has "${odd}", which isn't a setting of a collection.`, 'Use "pages" and "fields", or take it out.');
       if (typeof list.pages !== 'boolean') {
-        throw wrong(`the list "${name}" needs "pages".`, 'Write "pages": true when each entry gets a page of its own, or "pages": false when entries are only shown in a list.');
+        throw wrong(`the collection "${name}" needs "pages".`, 'Write "pages": true when each entry gets a page of its own, or "pages": false when entries are only shown where a page shows the collection.');
       }
-      if (list.fields !== undefined && !isObject(list.fields)) throw wrong(`the "fields" of the list "${name}" must hold each field by its name.`, `Write it like ${sample}.`);
-      return [name, { pages: list.pages, fields: fieldsOf((list.fields ?? {}) as Record<string, unknown>, `the list "${name}"`, taken, false) }];
+      if (list.fields !== undefined && !isObject(list.fields)) throw wrong(`the "fields" of the collection "${name}" must hold each field by its name.`, `Write it like ${sample}.`);
+      return [name, { pages: list.pages, fields: fieldsOf((list.fields ?? {}) as Record<string, unknown>, `the collection "${name}"`, taken, false) }];
     }),
   );
 }
@@ -179,7 +182,8 @@ export const looseShape = (lists: Lists): Record<string, z.ZodType> =>
 export function listsIn(root: string): Record<string, { pages?: unknown; fields?: unknown }> {
   try {
     const raw: unknown = JSON.parse(readFileSync(path.join(root, settingsFile), 'utf8').replace(/^\uFEFF/, ''));
-    const lists = isObject(raw) ? raw.lists : undefined;
+    // `lists` is the setting's old name.
+    const lists = isObject(raw) ? (raw.collections ?? raw.lists) : undefined;
     return isObject(lists) ? (Object.fromEntries(Object.entries(lists).filter(([, list]) => isObject(list))) as Record<string, { pages?: unknown; fields?: unknown }>) : {};
   } catch {
     return {};
@@ -189,27 +193,27 @@ export function listsIn(root: string): Record<string, { pages?: unknown; fields?
 const quoted = (text: string): string => `\`${text.replaceAll('`', "'")}\``;
 const fieldNames = (list: { fields?: unknown }): string[] => (isObject(list.fields) ? Object.keys(list.fields) : []);
 
-/** What a change does to the site's lists, as lines for the statement on the pull request. */
+/** What a change does to the site's collections, as lines for the statement on the pull request. */
 export function listChanges(before: ReturnType<typeof listsIn>, after: ReturnType<typeof listsIn>): string[] {
   const lines: string[] = [];
-  const paged = (list: { pages?: unknown }): string => (list.pages === true ? 'Each entry gets a page of its own' : 'Its entries are only shown where a page shows the list');
+  const paged = (list: { pages?: unknown }): string => (list.pages === true ? 'Each entry gets a page of its own' : 'Its entries are only shown where a page shows the collection');
   for (const [name, list] of Object.entries(after)) {
     const was = Object.hasOwn(before, name) ? before[name] : undefined;
     const folder = quoted(`${contentFolder}/${name}/`);
     if (!was) {
       const fields = fieldNames(list);
-      lines.push(`- **The list ${quoted(name)} is new.** Every file in ${folder} is one entry. ${paged(list)}.${fields.length > 0 ? ` Its fields: ${fields.map(quoted).join(', ')}.` : ''}`);
+      lines.push(`- **The collection ${quoted(name)} is new.** Every file in ${folder} is one entry. ${paged(list)}.${fields.length > 0 ? ` Its fields: ${fields.map(quoted).join(', ')}.` : ''}`);
       continue;
     }
-    if (was.pages !== list.pages) lines.push(`- **The list ${quoted(name)} changed whether its entries have pages.** ${paged(list)} now, so addresses under \`/${name}/\` ${list.pages === true ? 'appear' : 'stop working'}.`);
+    if (was.pages !== list.pages) lines.push(`- **The collection ${quoted(name)} changed whether its entries have pages.** ${paged(list)} now, so addresses under \`/${name}/\` ${list.pages === true ? 'appear' : 'stop working'}.`);
     const [old, now] = [fieldNames(was), fieldNames(list)];
     const added = now.filter((field) => !old.includes(field));
     const gone = old.filter((field) => !now.includes(field));
-    if (added.length > 0) lines.push(`- The list ${quoted(name)} gained ${added.length === 1 ? 'the field' : 'the fields'} ${added.map(quoted).join(', ')}.`);
-    if (gone.length > 0) lines.push(`- The list ${quoted(name)} lost ${gone.length === 1 ? 'the field' : 'the fields'} ${gone.map(quoted).join(', ')}. An entry that still sets ${gone.length === 1 ? 'it' : 'one'} fails the check.`);
+    if (added.length > 0) lines.push(`- The collection ${quoted(name)} gained ${added.length === 1 ? 'the field' : 'the fields'} ${added.map(quoted).join(', ')}.`);
+    if (gone.length > 0) lines.push(`- The collection ${quoted(name)} lost ${gone.length === 1 ? 'the field' : 'the fields'} ${gone.map(quoted).join(', ')}. An entry that still sets ${gone.length === 1 ? 'it' : 'one'} fails the check.`);
   }
   for (const name of Object.keys(before)) {
-    if (!Object.hasOwn(after, name)) lines.push(`- **The list ${quoted(name)} is gone.** The files in ${quoted(`${contentFolder}/${name}/`)} are pages like any other now.`);
+    if (!Object.hasOwn(after, name)) lines.push(`- **The collection ${quoted(name)} is gone.** The files in ${quoted(`${contentFolder}/${name}/`)} are pages like any other now.`);
   }
   return lines;
 }
@@ -254,14 +258,14 @@ export interface Part {
 }
 
 /**
- * The `entries` block of a page that splits its list over pages, with
+ * The `collection` block of a page that splits its entries over pages, with
  * `perPage`, or undefined when the page has none. The check holds a page to
  * one such block.
  */
 export function pagedBlock(source: string): { from: string; perPage: number; line: number } | undefined {
   for (const node of Markdoc.parse(source).walk()) {
     const { from, perPage } = node.attributes as { from?: unknown; perPage?: unknown };
-    if (node.type === 'tag' && node.tag === 'entries' && typeof from === 'string' && typeof perPage === 'number' && Number.isInteger(perPage) && perPage >= 1) {
+    if (node.type === 'tag' && (node.tag === 'collection' || node.tag === 'entries') && typeof from === 'string' && typeof perPage === 'number' && Number.isInteger(perPage) && perPage >= 1) {
       return { from, perPage, line: (node.location?.start.line ?? 0) + 1 };
     }
   }
@@ -364,7 +368,7 @@ export interface DrawnEntry extends Orderable {
 const plain = (value: unknown): string => String(value ?? '').replace(/[\\`*_[\]<>]/g, '\\$&');
 
 /**
- * What an `entries` block reads as in the Markdown copy of a page: each entry
+ * What a `collection` block reads as in the Markdown copy of a page: each entry
  * under its title, with the same words, in the same order, as the page draws.
  */
 export function entriesMarkdown(lists: Readonly<Record<string, DrawnList>>, lang: string, attributes: Readonly<Record<string, unknown>>): string {

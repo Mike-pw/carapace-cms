@@ -135,7 +135,7 @@ Not a question.
 {% /details %}
 {% /section %}
 
-{% plans %}
+{% grid columns=2 %}
 {% plan name="Tune-up" price="$60" per="per bike" href="/contact/" action="Book" %}
 - Gears and brakes adjusted
 - Chain cleaned and oiled
@@ -144,7 +144,7 @@ Not a question.
 {% plan name="Loan bike" price="Free" %}
 While yours is with us.
 {% /plan %}
-{% /plans %}
+{% /grid %}
 `;
 
   test('a details block whose summary is a question is a question, wherever it sits, and any other is not', () => {

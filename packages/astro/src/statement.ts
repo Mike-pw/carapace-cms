@@ -76,7 +76,7 @@ export interface StatementInput {
   stopped?: string;
   /** What the change does to where the forms send their answers, a line each. Empty when it does nothing to them. */
   forms?: readonly string[];
-  /** What the change does to the site's lists of things, a line each. Empty when it does nothing to them. */
+  /** What the change does to the site's collections, a line each. Empty when it does nothing to them. */
   lists?: readonly string[];
   /** axe-core's second opinion on accessibility, heading and all. Given only for a change to what draws every page. It never changes the verdict. */
   axe?: readonly string[];
@@ -137,7 +137,7 @@ export function statement({ changed, pages, errors, warnings, problems, failure,
 
   // Pointing a form somewhere new is how customer details leak, so it is never just one file among others.
   if (forms.length > 0) lines.push('', '### Where the forms send what visitors type', '', ...forms);
-  if (lists.length > 0) lines.push('', '### The site’s lists of things', '', ...lists);
+  if (lists.length > 0) lines.push('', '### The site’s collections', '', ...lists);
 
   lines.push('', '### What the checks found', '');
   if (errors === 0 && !failure) {

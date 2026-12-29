@@ -39,6 +39,29 @@ export function embedList(hosts: readonly string[] = defaultEmbeds): readonly st
   return [...new Set(hosts)];
 }
 
+/** The files Carapace loads by reference, by what each is. An address counts by how its path ends. */
+export const mediaFiles = {
+  image: ['png', 'jpg', 'jpeg', 'webp', 'avif', 'gif', 'svg'],
+  video: ['mp4', 'webm'],
+  audio: ['mp3', 'm4a', 'ogg', 'wav'],
+} as const satisfies Record<string, readonly string[]>;
+
+/** What an address points to, by how its path ends: a picture, a video, an audio file, or a page for a frame. */
+export type SourceKind = keyof typeof mediaFiles | 'page';
+
+/**
+ * What the `embed` block draws for its `src`, worked out from the address and
+ * nothing else, so an author never says it. A picture is a kind too: the check
+ * refuses one and says how a picture is written.
+ */
+export function sourceKind(src: string): SourceKind {
+  // The host, the query and the part after # say nothing about the file: https://example.com/a.mp4?v=2 is a video.
+  const file = src.replace(/[?#].*$/s, '').replace(/^[a-z][a-z0-9+.-]*:\/\/[^/]*/i, '');
+  const ending = /\.([a-z0-9]+)$/i.exec(file)?.[1]?.toLowerCase() ?? '';
+  const kinds = Object.keys(mediaFiles) as (keyof typeof mediaFiles)[];
+  return kinds.find((kind) => (mediaFiles[kind] as readonly string[]).includes(ending)) ?? 'page';
+}
+
 /** True when an address is https and its host is on the list. */
 export function isEmbed(src: string, hosts: readonly string[]): boolean {
   let url: URL;

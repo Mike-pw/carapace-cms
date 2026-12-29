@@ -19,7 +19,7 @@ export interface Field {
 }
 
 /** One block a plugin adds: its registry entry, and the Astro component that renders it. */
-export interface Block extends RegistryEntry {
+export interface Block extends Omit<RegistryEntry, 'replacedBy'> {
   /**
    * The `.astro` file that renders the block: a path from the site's root
    * (`./src/blocks/Tabs.astro`) or a file in a package (`my-plugin/Tabs.astro`).
