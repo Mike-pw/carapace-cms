@@ -164,7 +164,12 @@ export async function accessNow(deps: Deps, token: string, repo: string, login: 
 }
 
 /** Why a sign-in gave nobody: the code was wrong or used, the app's own details were refused, GitHub said to slow down, the person couldn't be read, or something else. */
-export type Miss = 'miss-code' | 'miss-app' | 'miss-limit' | 'miss-user' | 'miss-other';
+export type Miss = 'miss-code' | 'miss-app' | 'miss-limit-429' | 'miss-limit-403' | 'miss-limit-word' | 'miss-limit-user' | 'miss-user' | 'miss-other';
+
+/** GitHub said to slow down. The word after says how: by a 429, a 403 with its sign of a limit, a word in its answer, or when asked who the person is. */
+export const isLimit = (miss: Miss): boolean => miss.startsWith('miss-limit');
+/** A limit met before the code was read, so the same code can be asked about again. */
+export const limitBeforeCode = (miss: Miss): boolean => isLimit(miss) && miss !== 'miss-limit-user';
 
 /** Someone who signed in: their login, and the number of their account, which a rename doesn't change. */
 export interface Person {
@@ -185,7 +190,7 @@ export async function signIn(env: Env, deps: Deps, code: string): Promise<Person
   });
   // GitHub being down is not the same as a wrong code: one is a 502, the other a 400.
   if (res.status >= 500) throw new GitHubFailed('sign-in', res.status);
-  if (slowDown(res)) return { miss: 'miss-limit' };
+  if (slowDown(res)) return { miss: res.status === 429 ? 'miss-limit-429' : 'miss-limit-403' };
   let json: unknown = null;
   try {
     json = await res.json();
@@ -197,14 +202,14 @@ export async function signIn(env: Env, deps: Deps, code: string): Promise<Person
     const error = field(json, 'error');
     if (error === 'bad_verification_code') return { miss: 'miss-code' };
     if (error === 'incorrect_client_credentials' || error === 'redirect_uri_mismatch') return { miss: 'miss-app' };
-    return { miss: typeof error === 'string' && /rate|slow|limit|abuse/i.test(error) ? 'miss-limit' : 'miss-other' };
+    return { miss: typeof error === 'string' && /rate|slow|limit|abuse/i.test(error) ? 'miss-limit-word' : 'miss-other' };
   }
   const me = await call(deps, '/user', token);
   if (me.status >= 500) throw new GitHubFailed('sign-in', me.status);
   const login = field(me.json, 'login');
   const id = field(me.json, 'id');
   if (me.ok && typeof login === 'string' && typeof id === 'number') return { login, id };
-  return { miss: me.limited ? 'miss-limit' : 'miss-user' };
+  return { miss: me.limited ? 'miss-limit-user' : 'miss-user' };
 }
 
 /** The address that starts the sign-in on GitHub. `state` comes back unchanged to /callback. */

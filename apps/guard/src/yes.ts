@@ -10,7 +10,7 @@
 // "Who the guard protects, and from what").
 import { canBeApproved, changesPackages, classify, explain, LOOK_FIRST, type Verdict } from './classify.js';
 import type { Deps, Env } from './env.js';
-import { accessNow, accessOf, jobResult, listFiles, signIn, postCheck, pullNow, repositoryToken, signInUrl, JOB_NAME, type Access, type JobResult } from './github.js';
+import { accessNow, accessOf, isLimit, jobResult, limitBeforeCode, listFiles, signIn, postCheck, pullNow, repositoryToken, signInUrl, JOB_NAME, type Access, type JobResult } from './github.js';
 import { log } from './log.js';
 import { AGENT_LINE, escapeHtml, go, page } from './pages.js';
 import { planFor, type Plan } from './plan.js';
@@ -40,8 +40,10 @@ async function remember(response: Response, env: Env, deps: Deps, who: { login: 
   response.headers.append('Set-Cookie', `${WHO}=${sealed}; Path=/; Max-Age=${WHO_GOOD_FOR_MS / 1000}; Secure; HttpOnly; SameSite=Lax`);
   return response;
 }
-/** How long the guard waits before it asks GitHub about the same sign-in code a second time. */
-const ASK_AGAIN_AFTER_MS = 500;
+/** How long the guard waits before it asks GitHub about a refused sign-in code a second time. */
+const CODE_AGAIN_AFTER_MS = 500;
+/** The waits before each further ask when GitHub said to slow down. */
+const ASK_AGAIN_AFTER_MS = [1000, 2000];
 
 /** How long the page with the button stays good. */
 const YES_GOOD_FOR_MS = 10 * 60 * 1000;
@@ -188,13 +190,17 @@ export async function handleCallback(url: URL, env: Env, deps: Deps): Promise<Re
   }
   const code = url.searchParams.get('code');
   let found = code ? await signIn(env, deps, code) : { miss: 'miss-code' as const };
-  // The browser comes back from GitHub within a second of the code being made, and GitHub has been seen to
-  // refuse a code that fresh (2026-12-29: two in a row, each inside a second, with one request each). So a
-  // refused code is asked about once more after a pause, before the person is sent round again. The log says
-  // which of the two asks worked, so this is kept or taken out on what it shows.
-  if (code && 'miss' in found && found.miss === 'miss-code') {
-    log('yes.callback', held.a, 'miss-code', deps.now() - startedAt);
-    await deps.wait(ASK_AGAIN_AFTER_MS);
+  // GitHub has been seen to refuse the first ask and take the next (2026-12-29, six sign-ins in a row). With the
+  // reason in the log it was "slow down", answered in 68 ms, and the same person got through 29 seconds later:
+  // so it is not the hourly limit. Why GitHub says it is not known: one guess is a limit on the address the guard's
+  // request leaves from, which other Workers share. A limit met before the code was read should leave the code
+  // unused, so the same code is asked about again, twice at most, a second and then two seconds later. A refused code is asked about once
+  // more, as before. The log says which ask worked, so this is kept or taken out on what it shows.
+  for (let asked = 0; code && 'miss' in found && asked < ASK_AGAIN_AFTER_MS.length; asked += 1) {
+    const limited = limitBeforeCode(found.miss);
+    if (!limited && !(found.miss === 'miss-code' && asked === 0)) break;
+    log('yes.callback', held.a, found.miss, deps.now() - startedAt);
+    await deps.wait(limited ? (ASK_AGAIN_AFTER_MS[asked] as number) : CODE_AGAIN_AFTER_MS);
     found = await signIn(env, deps, code);
     if ('login' in found) log('yes.callback', held.a, 'second-ask', deps.now() - startedAt);
   }
@@ -208,13 +214,13 @@ export async function handleCallback(url: URL, env: Env, deps: Deps): Promise<Re
     // the sign-in is started again, once: `again` is sealed in the state, and the second miss stops.
     // Someone who pressed Cancel on GitHub comes back with `error`, and is not sent round again.
     // When GitHub says to slow down, asking again at once only adds to the count.
-    if (opened?.again !== true && !url.searchParams.has('error') && !('miss' in found && found.miss === 'miss-limit')) {
+    if (opened?.again !== true && !url.searchParams.has('error') && !('miss' in found && isLimit(found.miss))) {
       log('yes.callback', held.a, 'sign-in-again', deps.now() - startedAt);
       return go(signInUrl(env, url.origin, await seal(env, { ...held, again: true })));
     }
     log('yes.callback', held.a, 'no-sign-in', deps.now() - startedAt);
     // The link starts a sign-in for the same held change. It approves nothing, as the check's link doesn't.
-    const limited = 'miss' in found && found.miss === 'miss-limit';
+    const limited = 'miss' in found && isLimit(found.miss);
     return page(
       'The sign-in didn’t finish',
       `<p>Nothing was approved. ${limited ? 'GitHub is limiting sign-ins for the moment. Wait a few minutes, then start it again from here.' : 'You can start the sign-in again from here.'}</p>

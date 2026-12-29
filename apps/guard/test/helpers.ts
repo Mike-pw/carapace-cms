@@ -48,7 +48,8 @@ export interface World {
   jobs: Record<string, { name?: string; status: string; conclusion: string | null; app?: { id: number } }[]>;
   down: boolean;
   /** Set to make GitHub refuse a sign-in the way it does when an app asks too often. */
-  limited?: boolean;
+  /** GitHub says to slow down at the sign-in: always, or this many times and then not. */
+  limited?: boolean | number;
   /** The number of each login's account. Anyone not listed is 7001. */
   ids?: Record<string, number>;
   /** Logins GitHub no longer knows on the repository. */
@@ -79,7 +80,7 @@ export function fakeGitHub(w: World): typeof fetch {
     const auth = new Headers(init?.headers).get('Authorization') ?? '';
 
     if (url.host === 'github.com' && url.pathname === '/login/oauth/access_token') {
-      if (w.limited) return json({ message: 'You have exceeded a secondary rate limit.' }, 429);
+      if (w.limited === true || (typeof w.limited === 'number' && w.limited-- > 0)) return json({ message: 'You have exceeded a secondary rate limit.' }, 429);
       if (body.client_id !== env.CLIENT_ID || body.client_secret !== env.CLIENT_SECRET) return json({ error: 'incorrect_client_credentials' });
       if (w.codes[body.code] && (w.notYet ?? 0) > 0) {
         w.notYet = (w.notYet ?? 0) - 1;
