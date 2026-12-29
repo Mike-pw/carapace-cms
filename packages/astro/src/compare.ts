@@ -177,10 +177,12 @@ const classesOf = (selector: string): string[] => [...selector.replace(/@[^{]*?\
 /** The custom properties a rule sets, with their values. */
 const tokensOf = (sets: string): Map<string, string> => new Map([...sets.matchAll(/(--[\w-]+)\s*:\s*([^;]+)/g)].map((match) => [match[1] ?? '', (match[2] ?? '').trim()]));
 
-/** Compares main's built site with a change's. */
-export function compareBuilt(mainDir: string, changeDir: string): Comparison {
+/** Compares main's built site with a change's. `redirects` is the change's redirect list, old address to new, for a build that wrote none. */
+export function compareBuilt(mainDir: string, changeDir: string, redirects?: ReadonlyMap<string, string>): Comparison {
   const before = siteOf(mainDir);
   const after = siteOf(changeDir);
+  // The build `carapace check` makes writes no `_redirects`, so the check hands over what the change's own list says.
+  if (after.redirects.size === 0 && redirects) for (const [from, to] of redirects) after.redirects.set(from, to);
 
   // The rules that differ. A token that changed counts as a change to every rule that uses it.
   const selectors = [...new Set([...before.rules.keys(), ...after.rules.keys()])];
@@ -192,11 +194,9 @@ export function compareBuilt(mainDir: string, changeDir: string): Comparison {
   }
   const uses = (sets: string): boolean => [...tokens].some((name) => new RegExp(`var\\(\\s*${name}\\b`).test(sets));
   const reached = selectors.filter((selector) => !direct.includes(selector) && uses(after.rules.get(selector) ?? ''));
-  // A rule that only sets tokens (`:root`) shows nothing itself. The rules that use the tokens do.
-  const onlyTokens = (selector: string): boolean => {
-    const sets = `${before.rules.get(selector) ?? ''}${after.rules.get(selector) ?? ''}`.split(';').filter((each) => each.trim() !== '');
-    return sets.length > 0 && sets.every((each) => each.trim().startsWith('--'));
-  };
+  // A rule whose only change is to the tokens it sets (`:root`) shows nothing itself. The rules that use the tokens do.
+  const withoutTokens = (sets: string): string => sets.split(';').filter((each) => !each.trim().startsWith('--')).join(';');
+  const onlyTokens = (selector: string): boolean => withoutTokens(before.rules.get(selector) ?? '') === withoutTokens(after.rules.get(selector) ?? '');
   const touched = [...direct.filter((selector) => !onlyTokens(selector)), ...reached];
 
   const pageClasses = new Map([...after.pages].map(([address, html]) => [address, classesIn(html)]));

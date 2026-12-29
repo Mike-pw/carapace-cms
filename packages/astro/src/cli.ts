@@ -1,17 +1,18 @@
 import { execFile, spawn } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
-import { keepList } from './addresses.js';
+import { keepList, readRedirects } from './addresses.js';
 import { listingChanges } from './check/listing.js';
 import { formChanges, formsIn } from './forms.js';
 import { listChanges, listsIn } from './lists.js';
 import { reportBuilt, type BuiltResult } from './check/html.js';
 import { check, pageFiles, report, withoutRepeats } from './check/index.js';
 import { ci } from './ci.js';
+import { compareBuilt, comparisonLines, comparisonReport, type Comparison } from './compare.js';
 import { formatPage } from './format.js';
 import { harden } from './harden.js';
 import { loadSettings } from './load-settings.js';
@@ -25,7 +26,7 @@ import { updateLine } from './update-line.js';
 
 const usage = `carapace check [--json] [--no-build] [--no-update-line] [--root <folder>]
                [--changed <file> --statement <file>] [--main <folder>]
-               [--axe <folder>]
+               [--axe <folder>] [--against <branch>]
 
   Checks every page in content/ against the block registry, the front
   matter schema and the site's settings in its Astro config. When the
@@ -45,6 +46,12 @@ const usage = `carapace check [--json] [--no-build] [--no-update-line] [--root <
 
   --main <folder>     For CI. The folder main is checked out in. With it,
                       check writes nothing into the site.
+
+  --against <branch>  Builds that branch too, from git, and says which built
+                      pages this change makes come out differently, what
+                      changed in each, and what search engines will find
+                      differently. Run it with main before a pull request
+                      for anything outside content/. It never fails the check.
 
   --axe <folder>      For CI. A folder with axe-core and jsdom installed.
                       With it, axe-core looks at the built pages too, and
@@ -190,13 +197,77 @@ async function secondOpinion(dist: string, folder: string): Promise<string[]> {
  * returns what the check on the built HTML found. The integration does the
  * checking: it writes its result to a file here, in place of stopping the build.
  */
-async function checkBuild(root: string, axeFolder?: string): Promise<{ built: BuiltResult; axe?: string[] } | { failure: string }> {
-  let astro: string;
+/** Astro's own command in a site's folder. It doesn't export its bin, so it is found next to its package.json. */
+function astroIn(root: string): string | undefined {
   try {
-    // The site's own Astro. It doesn't export its bin, so find it next to its package.json.
-    const found = createRequire(path.join(root, 'package.json')).resolve('astro/package.json');
-    astro = path.join(path.dirname(found), 'bin/astro.mjs');
+    return path.join(path.dirname(createRequire(path.join(root, 'package.json')).resolve('astro/package.json')), 'bin/astro.mjs');
   } catch {
+    return undefined;
+  }
+}
+
+/**
+ * The main branch's files in a folder of their own, from git, with the site's installed packages linked in.
+ * Nothing is written into the site or into git. Undefined when git can't give them.
+ */
+async function mainFromGit(root: string, ref: string, into: string): Promise<string | undefined> {
+  const run = promisify(execFile);
+  try {
+    mkdirSync(into, { recursive: true });
+    const tar = `${into}.tar`;
+    // From the site's own folder, so a site inside a bigger repository gets only its own files.
+    // The branch as the remote has it, when there is one: a local copy of main is often behind.
+    let from = ref;
+    if (!ref.includes('/')) {
+      try {
+        await run('git', ['rev-parse', '--verify', '--quiet', `origin/${ref}`], { cwd: root });
+        from = `origin/${ref}`;
+      } catch {
+        // No such branch at the remote. The local one is asked for.
+      }
+    }
+    await run('git', ['archive', '--format=tar', '-o', tar, from, '.'], { cwd: root });
+    await run('tar', ['-xf', tar, '-C', into]);
+    rmSync(tar, { force: true });
+    symlinkSync(path.join(root, 'node_modules'), path.join(into, 'node_modules'), 'junction');
+    return into;
+  } catch {
+    return undefined;
+  }
+}
+
+/** What to compare the change's built site with: a folder that holds main (`carapace ci`), or a branch to take from git (`--against`). */
+export type Against = { folder: string } | { ref: string };
+
+/** Builds main as the check builds the change, and compares the two built sites. A line of words when it couldn't. */
+async function compared(root: string, against: Against, work: string): Promise<Comparison | string> {
+  // Outside node_modules: a build treats source under it as a package's.
+  const scratch = 'ref' in against ? mkdtempSync(path.join(tmpdir(), 'carapace-main-')) : undefined;
+  try {
+    const main = 'folder' in against ? against.folder : await mainFromGit(root, against.ref, path.join(scratch ?? work, 'site'));
+    if (main === undefined) return `git has no branch named '${'ref' in against ? against.ref : ''}' to compare with, so the built pages weren’t compared.`;
+    const astro = astroIn(main);
+    if (astro === undefined) return 'The main branch has no Astro installed, so the built pages weren’t compared.';
+    const out = path.join(work, 'main-dist');
+    try {
+      await promisify(execFile)(process.execPath, [astro, 'build', '--root', main, '--outDir', out], {
+        cwd: main,
+        env: { ...process.env, [checkResultVariable]: path.join(work, 'main-result.json') },
+        maxBuffer: 64 * 1024 * 1024,
+      });
+    } catch {
+      return 'The main branch didn’t build, so the built pages weren’t compared.';
+    }
+    const redirects = new Map(readRedirects(root).redirects.flatMap(({ from, to }) => (to === undefined ? [] : [[from, to] as const, [from.replace(/\/$/, ''), to] as const])));
+    return compareBuilt(out, path.join(work, 'dist'), redirects);
+  } finally {
+    if (scratch) rmSync(scratch, { recursive: true, force: true });
+  }
+}
+
+async function checkBuild(root: string, axeFolder?: string, against?: Against): Promise<{ built: BuiltResult; axe?: string[]; compared?: Comparison | string } | { failure: string }> {
+  const astro = astroIn(root);
+  if (astro === undefined) {
     return {
       failure:
         `carapace check couldn't find Astro in ${root}, so the built pages weren't checked. ` +
@@ -222,8 +293,12 @@ async function checkBuild(root: string, axeFolder?: string): Promise<{ built: Bu
       };
     }
     const built = JSON.parse(readFileSync(resultFile, 'utf8')) as BuiltResult;
-    // The second opinion reads the built pages, which are gone when this function ends.
-    return axeFolder === undefined ? { built } : { built, axe: await secondOpinion(path.join(work, 'dist'), axeFolder) };
+    // Both read the built pages, which are gone when this function ends.
+    return {
+      built,
+      ...(axeFolder === undefined ? {} : { axe: await secondOpinion(path.join(work, 'dist'), axeFolder) }),
+      ...(against === undefined ? {} : { compared: await compared(root, against, work) }),
+    };
   } catch (error) {
     const { stdout = '', stderr = '', message = '' } = error as { stdout?: string; stderr?: string; message?: string };
     return { failure: `The build failed, so the built pages weren't checked.\n\n${tail(stdout + stderr) || message}` };
@@ -337,6 +412,8 @@ async function main(args: string[]): Promise<number> {
   let mainFolder: string | undefined;
   // The folder axe-core is installed in. Given by carapace ci, on a change to what draws every page.
   let axeFolder: string | undefined;
+  // The branch to compare the built site with, from git. For the agent, before it pushes.
+  let againstRef: string | undefined;
   for (let index = 0; index < rest.length; index++) {
     const arg = rest[index];
     if (arg === '--json') json = true;
@@ -344,6 +421,7 @@ async function main(args: string[]): Promise<number> {
     else if (arg === '--statement' && rest[index + 1]) statementFile = path.resolve(rest[++index] ?? '');
     else if (arg === '--main' && rest[index + 1]) mainFolder = path.resolve(rest[++index] ?? '');
     else if (arg === '--axe' && rest[index + 1]) axeFolder = path.resolve(rest[++index] ?? '');
+    else if (arg === '--against' && rest[index + 1]) againstRef = rest[++index] ?? '';
     else if (arg === '--no-build') build = false;
     else if (arg === '--no-update-line') update = false;
     else if (arg === '--root' && rest[index + 1]) root = path.resolve(rest[++index] ?? '');
@@ -378,7 +456,8 @@ async function main(args: string[]): Promise<number> {
   const warnings = result.problems.length - contentErrors;
 
   // The build stops on a content error too, so there are no built pages to check until the content is right.
-  const second = build && contentErrors === 0 ? await checkBuild(root, axeFolder) : undefined;
+  const against: Against | undefined = againstRef !== undefined ? { ref: againstRef } : mainFolder !== undefined ? { folder: mainFolder } : undefined;
+  const second = build && contentErrors === 0 ? await checkBuild(root, axeFolder, against) : undefined;
   // A plugin's check runs both times. What it said about the content isn't said again.
   const built = second && 'built' in second ? withoutRepeats(second.built, result.problems) : undefined;
   // The address list. By hand the check keeps it up to date. In CI it only reads it, and a change that left it behind fails.
@@ -390,6 +469,8 @@ async function main(args: string[]): Promise<number> {
   if (built && listing) built.problems.push(...listing.problems);
   const failure = second && 'failure' in second ? second.failure : undefined;
   const axe = second && 'built' in second && second.axe?.length ? second.axe : undefined;
+  // Which built pages came out differently from main's. Help for whoever looks at the change, and never a reason to fail.
+  const pagesCompared = second && 'built' in second ? second.compared : undefined;
   const builtErrors = built?.problems.filter(({ level }) => level === 'error').length ?? 0;
   const errors = contentErrors + builtErrors;
   const allWarnings = warnings + (built?.problems.length ?? 0) - builtErrors;
@@ -399,7 +480,7 @@ async function main(args: string[]): Promise<number> {
 
   if (json) {
     process.stdout.write(
-      `${JSON.stringify({ pages: result.pages, errors, warnings: allWarnings, problems: result.problems, built: built ?? null, ...(failure ? { failure } : {}), ...(axe ? { axe } : {}), ...(unprotected ? { unprotected } : {}) }, null, 2)}\n`,
+      `${JSON.stringify({ pages: result.pages, errors, warnings: allWarnings, problems: result.problems, built: built ?? null, ...(failure ? { failure } : {}), ...(axe ? { axe } : {}), ...(typeof pagesCompared === 'object' ? { compared: pagesCompared } : {}), ...(unprotected ? { unprotected } : {}) }, null, 2)}\n`,
     );
   } else {
     process.stdout.write(report(result));
@@ -409,6 +490,9 @@ async function main(args: string[]): Promise<number> {
     if (list?.said) process.stdout.write(`\n${list.said}\n`);
     if (listing?.said) process.stdout.write(`\n${listing.said}\n`);
     if (axe) process.stdout.write(`\n${axe.join('\n')}\n`);
+    // The long form is for the agent that asked for it. In CI the short form goes on the statement.
+    if (againstRef !== undefined && pagesCompared !== undefined) process.stdout.write(`\n${typeof pagesCompared === 'string' ? pagesCompared : comparisonReport(pagesCompared).join('\n')}\n`);
+    else if (againstRef !== undefined && !failure) process.stdout.write('\nThe built pages are compared with the main branch once the content has no errors.\n');
     if (unprotected) process.stdout.write(`\n${unprotectedLines(unprotected).join('\n')}\n`);
     // Help for the agent that made the change, before it pushes. Never a reason to fail.
     const touches = levelLines(changedFile ? changed : changedAgainstMain(root));
@@ -427,6 +511,7 @@ async function main(args: string[]): Promise<number> {
         warnings: allWarnings,
         problems: [...result.problems, ...(built?.problems ?? [])].filter(({ level }) => level === 'error').map(line),
         ...(failure ? { failure: failure.split('\n')[0] ?? failure } : {}),
+        ...(typeof pagesCompared === 'object' ? { look: comparisonLines(pagesCompared) } : {}),
         // Against main's copy of the settings, when the check was told where main is.
         ...(mainFolder !== undefined ? { forms: formChanges(formsIn(mainFolder), formsIn(root)), services: serviceChanges(servicesIn(mainFolder), servicesIn(root)), lists: listChanges(listsIn(mainFolder), listsIn(root)) } : {}),
         ...(axe ? { axe } : {}),
