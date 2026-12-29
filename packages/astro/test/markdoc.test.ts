@@ -270,7 +270,7 @@ describe('the preset', () => {
 describe('a code block', () => {
   const draw = (source: string): string => {
     const { fence } = carapaceMarkdoc().nodes ?? {};
-    return Markdoc.renderers.html(Markdoc.transform(Markdoc.parse(source), { nodes: { ...(fence ? { fence } : undefined) } }));
+    return Markdoc.renderers.html(Markdoc.transform(Markdoc.parse(source), { nodes: fence ? { fence } : {} } as Config));
   };
 
   test('is drawn with a class on each piece, and no style', () => {
