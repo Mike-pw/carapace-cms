@@ -104,11 +104,40 @@ describe('the hook after an edit', () => {
     expect(said).toContain('Fix these before you write another page. Then run: npm run check');
   });
 
-  test('says nothing about a good edit to a page, a style or the layout', () => {
+  test('says nothing about a good edit to a page, or to a style that names no block', () => {
     const root = site();
-    for (const file of ['content/index.mdoc', 'src/styles/custom.css', 'src/layouts/Site.astro']) {
+    for (const file of ['content/index.mdoc', 'src/styles/custom.css']) {
       expect(hook(root, { file_path: path.join(root, file) }), file).toEqual({ code: 0, said: '' });
     }
+    expect(afterEdit(root, { file_path: 'src/styles/custom.css', old_string: 'body { margin: 0 }', new_string: 'body { margin: 1px }' }).lines).toEqual([]);
+  });
+
+  test('after an edit to a style, a block or the layout it says how far the edit reaches (step L5, point 11)', () => {
+    const root = site();
+    const page = (words: string): string => `---\ntitle: A page\ndescription: A page made to see which pages an edit to a block or a style reaches, for a test.\n---\n\n# A page\n\n${words}\n`;
+    writeFileSync(path.join(root, 'content/cards.mdoc'), page('{% card %}\nOne\n{% /card %}\n\n{% pullquote by="Dana" %}\nFast.\n{% /pullquote %}'));
+    writeFileSync(path.join(root, 'content/quote.mdoc'), page('{% pullquote by="Ana" %}\nGood.\n{% /pullquote %}'));
+    mkdirSync(path.join(root, 'src/blocks'), { recursive: true });
+    writeFileSync(path.join(root, 'src/blocks/Pullquote.astro'), '<blockquote class="pullquote"><slot /></blockquote>\n');
+    writeFileSync(path.join(root, 'src/blocks.mjs'), "export const blocks = {\n  pullquote: {\n    description: 'A line someone said.',\n    attributes: { by: { type: 'string' } },\n    component: './src/blocks/Pullquote.astro',\n  },\n};\n");
+
+    // A style: the classes in the edit, each traced to the block its name starts with.
+    const style = afterEdit(root, { file_path: 'src/styles/custom.css', old_string: '.card-accent { color: red }', new_string: '.card-accent { color: blue }\n.pullquote footer { margin: 0 }' }).lines;
+    expect(style[0]).toBe("src/styles/custom.css  For your information, nothing is wrong. This edit styles 'card', 'pullquote', which 3 pages use: content/cards.mdoc, content/index.mdoc, content/quote.mdoc.");
+    expect(style[1]).toContain('npm run check -- --against main');
+
+    // A value of the theme.
+    expect(afterEdit(root, { file_path: 'src/styles/custom.css', new_string: ':root { --accent: #06f; }' }).lines[0]).toContain('This edit sets --accent. A value of the theme reaches every rule that uses it');
+
+    // One of the site's own blocks, by its component and by the file that names it.
+    const expected = "For your information, nothing is wrong. The block 'pullquote' is used on 2 pages: content/cards.mdoc, content/quote.mdoc.";
+    expect(afterEdit(root, { file_path: 'src/blocks/Pullquote.astro' }).lines[0]).toBe(`src/blocks/Pullquote.astro  ${expected}`);
+    expect(afterEdit(root, { file_path: 'src/blocks.mjs' }).lines[0]).toBe(`src/blocks.mjs  ${expected}`);
+
+    // The layout reaches every page, so it gives the number and three kinds of page to look at.
+    const layout = hook(root, { file_path: path.join(root, 'src/layouts/Site.astro') });
+    expect(layout.code).toBe(2);
+    expect(layout.said).toMatch(/src\/layouts\/Site\.astro {2}For your information, nothing is wrong\. A layout or a behaviour can reach every page, and the site has \d+\./);
   });
 
   test('says nothing about a file outside the site, and nothing when there is no input', () => {

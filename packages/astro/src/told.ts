@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { kindOf, kinds, sort, type Kind } from './levels.js';
+import { reachLines } from './reach.js';
 import { findKeys, keyAdvice } from './secrets.js';
 
 /**
@@ -85,7 +86,7 @@ const READ_AT_MOST = 1024 * 1024;
  * What the hook says at once about one edit, before anything is committed.
  * `input` is what the agent's tool was given: a file's path, or a shell command.
  */
-export function afterEdit(root: string, input: { file_path?: unknown; command?: unknown }): AfterEdit {
+export function afterEdit(root: string, input: { file_path?: unknown; command?: unknown; old_string?: unknown; new_string?: unknown; content?: unknown }): AfterEdit {
   const file = typeof input.file_path === 'string' ? input.file_path : '';
   const command = typeof input.command === 'string' ? input.command : '';
   const relative = file ? path.relative(root, path.resolve(root, file)).split(path.sep).join('/') : '';
@@ -111,6 +112,13 @@ export function afterEdit(root: string, input: { file_path?: unknown; command?: 
       }
     } catch {
       // A file that can't be read has nothing to say.
+    }
+    // How far the edit reaches, while the agent can still change course. Help, and never a problem.
+    try {
+      const written = [input.old_string, input.new_string].filter((each): each is string => typeof each === 'string').join('\n');
+      lines.push(...reachLines(root, relative, written));
+    } catch {
+      // A site whose pages can't be read gets no such lines.
     }
   }
   // A shell command that names the folder may have written a page. Reading one costs a check and no more.
