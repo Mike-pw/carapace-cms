@@ -102,6 +102,15 @@ describe('pages', () => {
 });
 
 describe('what search engines and visitors find differently', () => {
+  test('more than 10 pages gone in one change is said first, with the number', () => {
+    const many = Object.fromEntries(Array.from({ length: 11 }, (_, n) => [`p${n}/index.html`, page(`P${n}`, '<p>Words</p>')]));
+    const found = compareBuilt(built({ ...main, ...many }), built(main));
+    expect(comparisonLines(found)[0]).toBe('- **This takes 11 pages off the site.** If that isn’t meant, don’t approve it.');
+    expect(comparisonReport(found).join('\n')).toContain('This takes 11 pages off the site.\n  fix: If the person didn’t ask for that, put the pages back.');
+    const ten = Object.fromEntries(Object.entries(many).slice(0, 10));
+    expect(comparisonLines(compareBuilt(built({ ...main, ...ten }), built(main))).join('\n')).not.toContain('off the site');
+  });
+
   test('a page gone with and without a redirect, a new page, noindex, a title, the sitemap and a redirect', () => {
     const change: Record<string, string> = {
       ...main,

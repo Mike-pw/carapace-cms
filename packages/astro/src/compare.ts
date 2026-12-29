@@ -263,6 +263,9 @@ export function compareBuilt(mainDir: string, changeDir: string, redirects?: Rea
 const count = (n: number, word: string): string => `${n} ${word}${n === 1 ? '' : 's'}`;
 const code = (text: string): string => `\`${text.replaceAll('`', "'")}\``;
 
+/** More pages than this gone in one change is said on its own line (step L5, point 3). */
+export const manyGone = 10;
+
 /** Nothing differs: the two built sites are the same but for what every build changes. */
 export const same = (found: Comparison): boolean =>
   found.changed.length === 0 &&
@@ -314,6 +317,8 @@ export function comparisonLines(found: Comparison, link: (address: string) => st
     const first = found.changed.slice(0, 5).map(({ address }) => show(address));
     lines.push(`- **This changes ${count(total, 'page')}.** ${total > 5 ? 'Look at these first' : 'Look at'}: ${first.join(', ')}.`);
   }
+  // Many pages gone at once is how a site is emptied by mistake, so it is said first and by its number.
+  if (found.gone.length > manyGone) lines.unshift(`- **This takes ${found.gone.length} pages off the site.** If that isn’t meant, don’t approve it.`);
   const reason = why(found);
   if (reason) lines.push(`- ${reason}`);
   if (found.added.length > 0) lines.push(`- ${count(found.added.length, 'new page')}: ${found.added.slice(0, 5).map(show).join(', ')}${found.added.length > 5 ? ` and ${found.added.length - 5} more` : ''}.`);
@@ -347,6 +352,7 @@ export function comparisonReport(found: Comparison): string[] {
     lines.push(`  ${address}  ${parts.join('. ')}.`);
   }
   if (found.changed.length > 0) lines.push('  fix: Open these pages in the preview, on a phone and on a computer, and tell the person which ones to look at.');
+  if (found.gone.length > manyGone) lines.push('', `This takes ${found.gone.length} pages off the site.`, '  fix: If the person didn’t ask for that, put the pages back. If they did, say so in the pull request, with the number.');
   const every = found.rules.filter((rule) => rule.every);
   if (every.length > 0) lines.push('', `Style rules with no class, which can reach any page: ${every.map(({ selector }) => selector).slice(0, 8).join(' | ')}.`);
   if (found.added.length > 0) lines.push('', `New pages: ${found.added.join(', ')}.`);

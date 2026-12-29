@@ -100,6 +100,27 @@ export function dataProblems(file: string, source: string): Problem[] {
 const servedPicture = /\.(png|jpe?g|webp|avif|gif)$/i;
 export const largestServed = 500_000;
 
+/**
+ * True when a JPEG still says where it was taken: its Exif block has a GPS entry (tag 0x8825 in the first
+ * folder of tags). The build strips this from every picture it makes, and never touches one in `public/`.
+ */
+export function saysWhere(picture: Buffer): boolean {
+  const at = picture.indexOf(Buffer.from('Exif\0\0'));
+  if (at < 0) return false;
+  const tiff = picture.subarray(at + 6, at + 6 + 65_536);
+  const little = tiff.toString('latin1', 0, 2) === 'II';
+  const u16 = (offset: number): number => (little ? tiff.readUInt16LE(offset) : tiff.readUInt16BE(offset));
+  const u32 = (offset: number): number => (little ? tiff.readUInt32LE(offset) : tiff.readUInt32BE(offset));
+  try {
+    const folder = u32(4);
+    const entries = u16(folder);
+    for (let entry = 0; entry < entries; entry++) if (u16(folder + 2 + entry * 12) === 0x8825) return true;
+  } catch {
+    // A block cut short or written wrongly says nothing.
+  }
+  return false;
+}
+
 /** `robots.txt` that tells every search engine to stay out of the whole site: `Disallow: /` under `User-agent: *`. */
 export function robotsProblems(file: string, source: string): Problem[] {
   let everyone = false;
@@ -156,9 +177,16 @@ export function harmProblems(root: string, files: readonly RepoFile[]): Problem[
       .filter(({ file, link }) => !link && file.startsWith('public/') && servedPicture.test(file))
       .flatMap(({ file }) => {
         const { size } = statSync(path.join(root, file));
-        return size > largestServed
-          ? [warn(file, 1, `This picture is ${Math.round(size / 1000).toLocaleString('en-US')} KB, and a file in public/ is sent to every visitor exactly as it is.`, 'A picture for a page goes beside the page in content/, where the build makes it small enough for a phone. For one that has to stay here, save it smaller.')]
-          : [];
+        const heavy =
+          size > largestServed
+            ? [warn(file, 1, `This picture is ${Math.round(size / 1000).toLocaleString('en-US')} KB, and a file in public/ is sent to every visitor exactly as it is.`, 'A picture for a page goes beside the page in content/, where the build makes it small enough for a phone. For one that has to stay here, save it smaller.')]
+            : [];
+        // Only a JPEG is read, and only one small enough to be a photo for a page.
+        const located =
+          /\.jpe?g$/i.test(file) && size <= 50_000_000 && saysWhere(readFileSync(path.join(root, file)))
+            ? [warn(file, 1, 'This photo still says where it was taken, and a file in public/ is sent to every visitor exactly as it is.', 'Put the photo beside the page that shows it, in content/, where the build takes the location out. For one that has to stay here, save it again with the location off.')]
+            : [];
+        return [...heavy, ...located];
       }),
   ];
 }
