@@ -86,7 +86,7 @@ export interface SiteDetails {
   notice?: Notice;
   /** Whether a page inside a folder shows the way back up. On unless the file says `"breadcrumb": false`. */
   breadcrumb: boolean;
-  /** Whether each section heading has a link to itself, to copy and share. On unless the file says `"sectionLinks": false`. */
+  /** Whether a page may have a link beside each section's heading, to copy and share. `"sectionLinks": false` takes them off every page. Which pages have them is `hasSectionLinks`. */
   sectionLinks: boolean;
   /** The money the site's prices are in, as its three-letter code, such as "CAD". It lets a price such as "$60" go into the data search engines read. */
   currency?: string;
@@ -323,4 +323,14 @@ export function isCurrent(href: string, path: string): 'page' | 'true' | undefin
   const here = bare(path);
   if (link === here) return 'page';
   return link !== '/' && here.startsWith(`${link}/`) ? 'true' : undefined;
+}
+
+/**
+ * Whether a page draws a link beside each section's heading. A page with a list of its sections is one
+ * people send a part of to each other, so an article and a docs page have them. A landing page and a
+ * plain page don't: a mark beside every heading is noise there. A page can say otherwise in its metadata,
+ * and the site can take them off every page.
+ */
+export function hasSectionLinks(site: { sectionLinks: boolean }, page: { sectionLinks?: boolean | undefined; shape?: string | undefined }): boolean {
+  return site.sectionLinks && (page.sectionLinks ?? (page.shape === 'article' || page.shape === 'docs'));
 }

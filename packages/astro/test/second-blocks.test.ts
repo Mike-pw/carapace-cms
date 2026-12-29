@@ -112,7 +112,7 @@ describe('the second batch in a built site', () => {
   });
 
   test('a badge is a pill inside its line', () => {
-    expect(built('second/index.html')).toMatch(/<h3 id="[^"]+">Tune-up <span class="badge badge-accent">Popular<\/span><a class="heading-link" [^>]*><\/a><\/h3>/);
+    expect(built('second/index.html')).toMatch(/<h3 id="[^"]+">Tune-up <span class="badge badge-accent">Popular<\/span><\/h3>/);
   });
 
   test('a gallery’s pictures are cut to four by three, and one that is too small is never made bigger', () => {

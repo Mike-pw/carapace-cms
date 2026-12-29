@@ -102,7 +102,7 @@ describe('the basic fixture', () => {
   test.each([
     [
       'section',
-      '<section class="section section-accent"><h2 id="opening-hours">Opening hours<a class="heading-link" href="#opening-hours" aria-label="Link to this section"></a></h2>' +
+      '<section class="section section-accent"><h2 id="opening-hours">Opening hours</h2>' +
         '<p>We are open Monday to Friday, 9 to 5.</p></section>',
     ],
     [

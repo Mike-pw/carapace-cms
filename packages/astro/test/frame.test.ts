@@ -204,6 +204,18 @@ describe('the frame in a built site', () => {
     expect(html).toMatch(/<h3 id="inside-a-card">Inside a card<\/h3>/);
   });
 
+  test('a page with those links has the line that says one was copied and its script, and no other page has either', () => {
+    const story = built('story/index.html');
+    expect(story).toContain('<p class="heading-link-status" role="status" data-copied="Link copied"></p>');
+    expect(story).toContain('heading-link-status');
+    for (const file of ['about/index.html', 'welcome/index.html']) {
+      expect(built(file), file).not.toContain('heading-link');
+    }
+    // The script is on the page with the links, and on no other.
+    const scripts = (html: string): number => (html.match(/<script type="module"/g) ?? []).length;
+    expect(scripts(story)).toBeGreaterThan(scripts(built('about/index.html')));
+  });
+
   test('the Markdown copy of a page holds no mark, no notice and no menu', () => {
     const copy = built('story/index.md');
     expect(copy).toContain('## The stable\n');

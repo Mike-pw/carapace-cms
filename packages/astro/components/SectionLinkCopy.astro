@@ -1,0 +1,13 @@
+---
+// The script behind the small link beside a section's heading (src/section-link-copy.ts), and the line
+// that says a link was copied. Only a page that draws those links draws this, so no other page sends it.
+// The line is empty until then, and on the page from the start: a screen reader only reads out a line
+// that was there before its words arrived.
+const { copied } = Astro.props;
+---
+<p class="heading-link-status" role="status" data-copied={copied}></p>
+<script>
+  import { watchSectionLinks } from '../dist/section-link-copy.js';
+
+  watchSectionLinks(document);
+</script>
