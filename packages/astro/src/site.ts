@@ -88,6 +88,8 @@ export interface SiteDetails {
   breadcrumb: boolean;
   /** Whether a page may have a link beside each section's heading, to copy and share. `"sectionLinks": false` takes them off every page. Which pages have them is `hasSectionLinks`. */
   sectionLinks: boolean;
+  /** Whether the footer has a button that switches between the light and the dark colours. Off unless the file says `"colourSwitch": true`. */
+  colourSwitch?: boolean;
   /** The money the site's prices are in, as its three-letter code, such as "CAD". It lets a price such as "$60" go into the data search engines read. */
   currency?: string;
 }
@@ -110,12 +112,13 @@ const wrong = (what: string): Error => new Error(`${siteFile}: ${what}`);
 export function siteDetails(raw: unknown): SiteDetails {
   if (raw === undefined || raw === null) return { name: '', nav: [], footer: '', credit: true, breadcrumb: true, sectionLinks: true };
   if (typeof raw !== 'object' || Array.isArray(raw)) throw wrong('the file must hold one object, such as { "name": "My site", "nav": [] }.');
-  const { name = '', nav = [], footer = '', credit = true, action, business, notice, breadcrumb = true, sectionLinks = true, currency } = raw as Record<string, unknown>;
+  const { name = '', nav = [], footer = '', credit = true, action, business, notice, breadcrumb = true, sectionLinks = true, colourSwitch = false, currency } = raw as Record<string, unknown>;
   if (typeof name !== 'string') throw wrong('"name" must be text, such as "name": "My site".');
   if (typeof footer !== 'string') throw wrong('"footer" must be one line of text.');
   if (typeof credit !== 'boolean') throw wrong('"credit" must be true or false.');
   if (typeof breadcrumb !== 'boolean') throw wrong('"breadcrumb" must be true or false.');
   if (typeof sectionLinks !== 'boolean') throw wrong('"sectionLinks" must be true or false.');
+  if (typeof colourSwitch !== 'boolean') throw wrong('"colourSwitch" must be true or false.');
   if (currency !== undefined && (typeof currency !== 'string' || !/^[A-Z]{3}$/.test(currency))) {
     throw wrong('"currency" must be a three-letter code in capitals, such as "currency": "CAD".');
   }
@@ -155,6 +158,7 @@ export function siteDetails(raw: unknown): SiteDetails {
     credit,
     breadcrumb,
     sectionLinks,
+    ...(colourSwitch ? { colourSwitch } : {}),
     ...(currency ? { currency } : {}),
     ...(action === undefined ? {} : { action: actionOf(action) }),
     ...(business === undefined ? {} : { business: businessOf(business) }),

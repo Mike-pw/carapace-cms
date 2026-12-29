@@ -1035,6 +1035,42 @@ hr {
   margin: 0;
 }
 
+.colour-switch {
+  margin: 0.9rem 0 0;
+}
+
+/* Pressed means the dark colours are on. The mark before the words is a ring when off and a filled dot when on. */
+.colour-switch-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+  padding: 0.4rem 0.9rem;
+  border: 1px solid var(--on-ink-faint);
+  border-radius: 999px;
+  background: none;
+  color: var(--on-ink-soft);
+  font: inherit;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+
+.colour-switch-button::before {
+  content: '';
+  width: 0.7rem;
+  height: 0.7rem;
+  border: 2px solid currentcolor;
+  border-radius: 50%;
+}
+
+.colour-switch-button[aria-pressed='true']::before {
+  background: currentcolor;
+}
+
+.colour-switch-button:hover {
+  border-color: var(--on-ink-soft);
+}
+
 .footer-links {
   list-style: none;
   padding: 0;
@@ -2369,8 +2405,9 @@ table :is(td, th):last-child :is(code, a) {
 @media print {
   /* These win over a site's own colours, so a site that is dark on a screen is still dark words on white paper.
      The accent prints as black, with its fill kept, so a badge or a mark in it still shows. */
+  /* !important, since a visitor who picked the dark colours has them set on the page itself. */
   :root {
-    color-scheme: light;
+    color-scheme: light !important;
     print-color-adjust: exact;
     --paper: #fff !important;
     --paper-2: #fff !important;

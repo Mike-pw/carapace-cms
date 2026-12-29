@@ -41,6 +41,7 @@ const french: Record<Word, string> = {
   countOf: '{n} sur {total}',
   fullScreen: 'Plein écran',
   linkCopied: 'Lien copié',
+  darkColours: 'Couleurs sombres',
   formSent: 'Merci. Votre message est parti.',
   formFailed: 'Désolé, votre message n’est pas parti. Réessayez dans un instant.',
   formNote: 'Le formulaire principal a refusé ce message.',
