@@ -156,7 +156,7 @@ describe('the third batch in a built site', () => {
       '- **Tune-up**: $60 per bike',
       '[Book a tune-up](/contact/)',
       '- **Safety check**: Free',
-      '![Shimano](./hills.jpg)',
+      '![Shimano](/_astro/hills.',
     ]) expect(copy).toContain(line);
   });
 });

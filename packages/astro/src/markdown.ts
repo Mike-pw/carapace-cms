@@ -42,9 +42,21 @@ export function toMarkdown(source: string, entries: Entries, site: MarkdownSite 
     withChildren(
       node,
       node.children.flatMap((child) =>
-        child.type === 'tag' ? [new Markdoc.Ast.Node('text', { content: oneLine(block(child)) })] : [...titleOf(child), plain(child)],
+        child.type === 'tag' ? [new Markdoc.Ast.Node('text', { content: oneLine(block(child)) })] : [...titleOf(child), plain(picture(child))],
       ),
     );
+
+  /**
+   * A picture the source names by a file beside the page, such as `./workshop.jpg`. No such address exists on the
+   * built site, so the copy gives the address of the picture the page shows, or the picture's words when it shows none.
+   */
+  function picture(node: Node): Node {
+    const { src, alt } = node.attributes as { src?: unknown; alt?: unknown };
+    if (node.type !== 'image' || !site.picture || typeof src !== 'string' || /^(?:[a-z][a-z0-9+.-]*:|\/)/i.test(src)) return node;
+    const shown = site.picture(src);
+    if (shown) return new Markdoc.Ast.Node('image', { ...node.attributes, src: shown });
+    return new Markdoc.Ast.Node('text', { content: typeof alt === 'string' ? alt : '' });
+  }
 
   const table = (node: Node): string => {
     const lines = rows(node).map((row) =>

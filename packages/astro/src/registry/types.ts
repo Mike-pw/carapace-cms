@@ -33,6 +33,12 @@ export interface MarkdownSite {
   entries?: (attributes: Readonly<Record<string, AttributeValue | undefined>>) => string;
   /** The site's language, for a number an `output` shows. English when left out. */
   lang?: string;
+  /**
+   * The address on the built site of the picture a page shows for a file its source names, such as `./workshop.jpg`.
+   * Nothing when the page shows no such picture, and the copy then writes the picture's words alone. Left out, a
+   * picture is written as the source has it.
+   */
+  picture?: (src: string) => string | undefined;
   /** The site's own words for what Carapace writes by itself, by the names in `words.ts`. English for any left out. */
   words?: Readonly<Record<string, string>>;
 }

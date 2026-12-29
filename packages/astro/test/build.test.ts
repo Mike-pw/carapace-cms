@@ -90,6 +90,8 @@ describe('the basic fixture', () => {
     // Astro keeps the original of every picture a content file names. It still says where a photo was taken.
     const pictures = readdirSync(path.join(root, 'dist/_astro')).filter((name) => name.startsWith('workshop.'));
     expect(pictures.map((name) => name.slice(name.lastIndexOf('.'))).sort()).toEqual(['.avif', '.webp']);
+    // The Markdown copy gives the address the page shows the picture at. The source's own (./workshop.png) is no address on the built site.
+    expect(built('about/index.md')).toMatch(/!\[Two people repairing a bicycle\]\(\/_astro\/workshop\.[\w-]+\.webp\)/);
   });
 
   test('the default layout sets the title and description from metadata', () => {
@@ -636,6 +638,7 @@ Yes, for a tune-up.
     expect(built('index.html')).toContain('<link rel="alternate" type="text/markdown" href="/index.md">');
     expect(built('repairs/index.md')).toMatch(/^# \S/);
     expect(built('repairs/index.md')).not.toContain('{%');
+    expect(built('llms-full.txt')).not.toContain('](./');
     expect(built('llms-full.txt').match(/^Source: https:\/\/shop\.example\//gm)).toHaveLength(5);
   });
 

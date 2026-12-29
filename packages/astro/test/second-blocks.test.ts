@@ -211,6 +211,6 @@ describe('the second batch in a built site', () => {
 
   test('the Markdown copy holds the quote and who said it, the badge’s words, and every picture', () => {
     const copy = built('second/index.md');
-    for (const line of ['> Back on the road the same day.', '— Maya Okafor, Customer since 2019', '### Tune-up (Popular)', '![Hills, one](./hills.jpg)', '![The bench](./hills.jpg)']) expect(copy).toContain(line);
+    for (const line of ['> Back on the road the same day.', '— Maya Okafor, Customer since 2019', '### Tune-up (Popular)', '![Hills, one](/_astro/hills.', '![The bench](/_astro/hills.']) expect(copy).toContain(line);
   });
 });
