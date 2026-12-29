@@ -6,7 +6,7 @@ import { checkPage, type FindFile } from '../src/check/page.js';
 import { watchFilters } from '../src/filter-list.js';
 import carapaceMarkdoc from '../src/markdoc/index.js';
 import { toMarkdown } from '../src/markdown.js';
-import { registry } from '../src/registry/index.js';
+import { choices, registry, startsAt } from '../src/registry/index.js';
 import { settingsFrom } from '../src/settings.js';
 import { held, noAnswer, say, shows, watchSums } from '../src/sums-run.js';
 import { pageSums, visibleAt } from '../src/sums.js';
@@ -355,5 +355,107 @@ describe('sums beside the rest of a page', () => {
     };
     walk(made);
     expect(calcs.map(({ name, steps, order }) => [name, steps, order])).toEqual([['a', undefined, undefined], ['b', undefined, undefined], ['c', 'n 1 +', 0]]);
+  });
+});
+
+/** The other kinds of `input` (step 19, fifth part, third piece): a slider, a tick box and a choice. */
+const order = `{% input name="size" label="Size" type="select" options="Small: 8, Large: 12" /%}
+
+{% input name="wrap" label="Gift wrap" type="checkbox" /%}
+
+{% input name="count" label="How many" type="range" value=2 min=1 max=10 /%}
+
+{% calc name="total" formula="(size + wrap * 3) * count" /%}
+
+That is {% output value="total" /%} dollars for {% output value="count" /%}.`;
+
+describe('a slider, a tick box and a choice', () => {
+  test('choices are words, a colon and a number, with commas between', () => {
+    expect(choices('Small: 8, Large: 12')).toEqual([{ label: 'Small', value: 8 }, { label: 'Large', value: 12 }]);
+    expect(choices('Ratio 2:1: 0.5, Below zero: -3')).toEqual([{ label: 'Ratio 2:1', value: 0.5 }, { label: 'Below zero', value: -3 }]);
+    for (const wrong of ['', '  ', 'Small, Large', 'Small: 8,', ': 8', 'Small: eight', 'Small: 1e3', 'Yes, please: 1, No: 0', 4, undefined]) expect(choices(wrong)).toBeUndefined();
+  });
+
+  test('a select starts at its first choice, or at the first with the number written', () => {
+    const list = choices('Pick one: 0, Paris: 1, Rome: 0') ?? [];
+    expect([startsAt(list, undefined), startsAt(list, 1), startsAt(list, 0), startsAt(list, 7), startsAt([], undefined)]).toEqual([0, 1, 0, -1, -1]);
+  });
+
+  test('the build works the page out from where each starts', () => {
+    const sums = pageSums(Markdoc.parse(order));
+    expect(sums.problems).toEqual([]);
+    expect(sums.answers).toMatchObject({ size: 8, wrap: 0, count: 2, total: 16 });
+    const ticked = pageSums(Markdoc.parse(order.replace('type="checkbox"', 'type="checkbox" value=1').replace('options="Small: 8, Large: 12"', 'options="Small: 8, Large: 12" value=12')));
+    expect(ticked.answers).toMatchObject({ size: 12, wrap: 1, total: 30 });
+  });
+
+  test('the check passes the order, and says what is wrong with each kind', () => {
+    expect(said(order)).toEqual([]);
+    expect(said('{% input name="a" label="A" type="select" /%}')).toEqual(['This select has no options.']);
+    expect(said('{% input name="a" label="A" type="select" options="Small, Large" /%}')).toEqual(['This select’s options can’t be read.']);
+    expect(said('{% input name="a" label="A" type="select" options="Small: 8" /%}')).toEqual(['This select has one choice.']);
+    // Written with the wrong mark between, it reads as one choice, and the fix says which mark.
+    expect(found('{% input name="a" label="A" type="select" options="Small: 8; Large: 12" /%}').map(({ fix }) => fix)).toEqual([expect.stringContaining('with commas between')]);
+    expect(said('{% input name="a" label="A" type="select" options="Small: 8, Large: 12" value=9 /%}')).toEqual(['This select starts at 9, and none of its choices has that number.']);
+    expect(said('{% input name="a" label="A" type="select" options="Small: 8, Large: 12" min=1 step=2 /%}')).toEqual(['An input with type="select" doesn’t take min or step.']);
+    expect(said('{% input name="a" label="A" type="checkbox" value=2 /%}')).toEqual(['This tick box starts at 2.']);
+    expect(said('{% input name="a" label="A" type="checkbox" max=1 /%}')).toEqual(['An input with type="checkbox" doesn’t take max.']);
+    expect(said('{% input name="a" label="A" options="Small: 8, Large: 12" /%}')).toEqual(['An input with type="number" doesn’t take options.']);
+    expect(said('{% input name="a" label="A" type="range" max=10 /%}')).toEqual(['This slider has no min or no max.']);
+    expect(said('{% input name="a" label="A" type="range" min=0 max=10 /%}')).toEqual([]);
+    expect(found('{% input name="a" label="A" type="radio" /%}')).toHaveLength(1);
+  });
+
+  test('the Markdown copy says what is ticked and what is chosen, in no words of its own', () => {
+    const copy = toMarkdown(page(order), registry);
+    expect(copy).toContain('Size: Small (Small, Large)');
+    expect(copy).toContain('[ ] Gift wrap');
+    expect(copy).toContain('How many: 2');
+    expect(copy).toContain('That is 16 dollars for 2.');
+    expect(toMarkdown(page('{% input name="a" label="Gift wrap" type="checkbox" value=1 /%}'), registry)).toContain('[x] Gift wrap');
+  });
+
+  const html = `<html lang="en"><body>
+<p class="input"><label>Size <select data-sum="size" disabled><option value="8" selected>Small</option><option value="12">Large</option></select></label></p>
+<p class="input input-check"><label><input type="checkbox" data-sum="wrap" disabled> Gift wrap</label></p>
+<p class="input"><label>How many <input type="range" value="2" min="1" max="10" step="1" data-sum="count" disabled></label></p>
+<template data-calc="total" data-steps="size wrap 3 * + count *" data-order="0"></template>
+<p>That is <output data-value="total" data-format="number">16</output> dollars for <output data-value="count" data-format="number">2</output>.</p>
+</body></html>`;
+  const open = () => {
+    const { window } = new JSDOM(html);
+    const select = window.document.querySelector('select') as HTMLSelectElement;
+    const box = window.document.querySelector('input[type=checkbox]') as HTMLInputElement;
+    const slider = window.document.querySelector('input[type=range]') as HTMLInputElement;
+    const changed = (field: Element): boolean => field.dispatchEvent(new window.Event('input', { bubbles: true }));
+    const shown = (): (string | null)[] => [...window.document.querySelectorAll('output')].map((each) => each.textContent);
+    return { window, select, box, slider, changed, shown };
+  };
+
+  test('each is turned on, and each change is worked out', () => {
+    const { window, select, box, slider, changed, shown } = open();
+    watchSums(window.document);
+    expect([select.disabled, box.disabled, slider.disabled]).toEqual([false, false, false]);
+    expect(shown()).toEqual(['16', '2']);
+    select.selectedIndex = 1;
+    changed(select);
+    expect(shown()).toEqual(['24', '2']);
+    box.checked = true;
+    changed(box);
+    expect(shown()).toEqual(['30', '2']);
+    slider.value = '4';
+    changed(slider);
+    expect(shown()).toEqual(['60', '4']);
+  });
+
+  test('a tick or a choice the browser brought back is worked out at once', () => {
+    const ticked = open();
+    ticked.box.checked = true;
+    watchSums(ticked.window.document);
+    expect(ticked.shown()).toEqual(['22', '2']);
+    const chosen = open();
+    chosen.select.selectedIndex = 1;
+    watchSums(chosen.window.document);
+    expect(chosen.shown()).toEqual(['24', '2']);
   });
 });

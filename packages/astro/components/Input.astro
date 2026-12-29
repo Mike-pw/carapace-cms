@@ -1,12 +1,22 @@
 ---
-// A number the visitor sets, for the page's sums. It is drawn off, holding its starting value, and the
-// script turns it on: with no script the page's answers are for that value, so the field says which.
+// A value the visitor sets, for the page's sums: a number, a slider, a tick box or a choice. It is drawn
+// off, holding its starting value, and the script turns it on: with no script the page's answers are for
+// that value, so the field says which.
 import SumsRun from './SumsRun.astro';
+import { choices, startsAt } from '../dist/registry/index.js';
 
 // Props come from the block registry, through the Markdoc schema, with defaults filled in.
-const { name, label, value, min, max, step } = Astro.props;
+const { name, label, type, value, min, max, step, options } = Astro.props;
 // A phone's keypad for decimals has no minus key, so it is asked for only where no number below 0 fits.
 const decimal = typeof min === 'number' && min >= 0;
+const list = type === 'select' ? (choices(options) ?? []) : [];
+const first = startsAt(list, value);
 ---
-<p class="input"><label>{label} <input type="number" inputmode={decimal ? 'decimal' : undefined} value={value} min={min} max={max} step={step} data-sum={name} disabled /></label></p>
+{type === 'checkbox' ? (
+  <p class="input input-check"><label><input type="checkbox" checked={value === 1} data-sum={name} disabled /> {label}</label></p>
+) : type === 'select' ? (
+  <p class="input"><label>{label} <select data-sum={name} disabled>{list.map((option, at) => <option value={option.value} selected={at === first}>{option.label}</option>)}</select></label></p>
+) : (
+  <p class="input"><label>{label} <input type={type === 'range' ? 'range' : 'number'} inputmode={type !== 'range' && decimal ? 'decimal' : undefined} value={value ?? 0} min={min} max={max} step={step} data-sum={name} disabled /></label></p>
+)}
 <SumsRun />

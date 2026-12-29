@@ -16,7 +16,7 @@ Find what the page wants to show in the lists, then read only the file of each b
 
 - `button`: The page has one thing it wants people to do, such as Get started or Book a table. One or two on a page. Any other link is a Markdown link.
 - `form`: Visitors should send a message or join a list from the page itself.
-- `input`: A visitor types a number and the page works something out, such as a quote. Nothing is sent.
+- `input`: A visitor sets a value and the page works something out, such as a quote. Nothing is sent.
 - `calc`: A number worked out from others, or written once and used twice. See input.
 - `output`: A sentence shows that number. See input.
 

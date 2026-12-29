@@ -40,8 +40,20 @@ const heard = 200;
 
 const limit = (written: string): number | undefined => (written === '' ? undefined : Number(written));
 
+/** What a field gives the sums: a tick box 1 or 0, a choice its number, and a number or a slider what it holds. */
+function holds(field: HTMLInputElement | HTMLSelectElement): number {
+  if (!('checked' in field)) return held(field.value);
+  return field.type === 'checkbox' ? Number(field.checked) : held(field.value, limit(field.min), limit(field.max));
+}
+
+/** Whether a field is no longer as the build drew it. */
+function moved(field: HTMLInputElement | HTMLSelectElement): boolean {
+  if (!('checked' in field)) return [...field.options].some((option) => option.selected !== option.defaultSelected);
+  return field.type === 'checkbox' ? field.checked !== field.defaultChecked : field.value !== field.defaultValue;
+}
+
 export function watchSums(root: Document): void {
-  const fields = [...root.querySelectorAll<HTMLInputElement>('input[data-sum]')];
+  const fields = [...root.querySelectorAll<HTMLInputElement | HTMLSelectElement>('[data-sum]')];
   if (fields.length === 0) return;
   // The build numbers the formulas in the order to work them, since one can use another written further down the page.
   const formulas = [...root.querySelectorAll<HTMLElement>('template[data-calc]')]
@@ -64,7 +76,7 @@ export function watchSums(root: Document): void {
 
   const run = (): void => {
     const values = Object.create(null) as Record<string, number>;
-    for (const field of fields) values[field.dataset.sum ?? ''] = held(field.value, limit(field.min), limit(field.max));
+    for (const field of fields) values[field.dataset.sum ?? ''] = holds(field);
     for (const formula of formulas) values[formula.dataset.calc ?? ''] = work(formula.dataset.steps ?? '', values);
     for (const output of outputs) {
       const said = say(values[output.dataset.value ?? ''] ?? Number.NaN, output.dataset.format ?? 'number', lang);
@@ -85,5 +97,5 @@ export function watchSums(root: Document): void {
     field.disabled = false;
   }
   // A browser can bring back what was typed before the page was left. Otherwise the build's answers stand.
-  if (fields.some((field) => field.value !== field.defaultValue)) run();
+  if (fields.some(moved)) run();
 }
