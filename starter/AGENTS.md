@@ -33,7 +33,7 @@ It can't see these, so they are yours:
 
 ## Something interactive
 
-This site sends no script to visitors. A quiz, a calculator, a filter or a game needs one. Before you write any, tell the person it adds code that runs in their visitors' browsers, then follow the `interactive.md` guide.
+Sums, a quiz, a filter and tabs are built in: read the `interactive.md` guide. A game or the like needs a script. Before writing one, tell the person it adds code that runs in their visitors' browsers, then follow it.
 
 ## Before you say you're done
 
