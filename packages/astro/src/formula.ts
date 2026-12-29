@@ -57,10 +57,12 @@ function tokens(text: string): Token[] {
     if (!match) {
       if (text.slice(at).trim() === '') break;
       const start = at + (text.slice(at).length - text.slice(at).trimStart().length);
-      const char = text[start] as string;
+      // A whole character, never half of one, and one that can't be seen by its number.
+      const [char = ''] = Array.from(text.slice(start));
+      const shown = /^[\p{C}\p{Z}]$/u.test(char) ? `U+${(char.codePointAt(0) as number).toString(16).toUpperCase().padStart(4, '0')}` : `'${char}'`;
       throw new FormulaError(
-        `A formula can't hold '${char}'.`,
-        char === '.' || char === ','
+        `A formula can't hold ${shown}.`,
+        char === '.'
           ? 'Write a number with digits and one point, such as 2.5, with a digit on both sides of the point.'
           : 'Use numbers, + - * /, brackets, = != < <= > >=, and, or, not, round, roundup, rounddown, min, max and the names of other values.',
         start,
@@ -168,6 +170,11 @@ export function read(text: string): Formula {
   const one = (): void => {
     const token = peek();
     if (!token) return need('a number or a name', list[next - 1]);
+    const before = list[next - 1];
+    if (token.kind === 'sign' && before?.kind === 'sign' && before.at + before.text.length === token.at) {
+      if (before.text === '=' && token.text === '=') throw new FormulaError("The formula has '=='.", "Write one '=' for 'equal to'.", before.at);
+      if (before.text === '<' && token.text === '>') throw new FormulaError("The formula has '<>'.", "Write '!=' for 'not equal to'.", before.at);
+    }
     if (token.kind === 'number') {
       next++;
       steps.push(token.text);
@@ -186,7 +193,7 @@ export function read(text: string): Formula {
     if (token.kind === 'name') {
       next++;
       const takes = functions[token.text];
-      if (Object.hasOwn(functions, token.text) && takes !== undefined) {
+      if (takes !== undefined && Object.hasOwn(functions, token.text)) {
         const open = sign('(');
         if (!open) need(`'(' after ${token.text}`, token);
         if (++depth > deepest) {
@@ -202,7 +209,9 @@ export function read(text: string): Formula {
         if (given !== takes) {
           throw new FormulaError(
             `${token.text} takes ${takes === 1 ? 'one value' : `${takes} values`}, and this one has ${given}.`,
-            takes === 1 ? `Write ${token.text}(a).` : `Write ${token.text}(a, b). For three, put one inside another: ${token.text}(a, ${token.text}(b, c)).`,
+            takes === 1
+              ? `Write ${token.text}(a). A number is written with a point and never a comma: 2.5.`
+              : `Write ${token.text}(a, b). For three, put one inside another: ${token.text}(a, ${token.text}(b, c)).`,
             token.at,
           );
         }
@@ -213,9 +222,13 @@ export function read(text: string): Formula {
       if (!isValueName(token.text)) {
         throw new FormulaError(
           `'${token.text}' can't be the name of a value.`,
-          words.includes(token.text)
-            ? `'${token.text}' is a word formulas use. Put a value on each side of it.`
-            : 'A name starts with a lower-case letter, then lower-case letters, digits or _: guest_count.',
+          token.text === 'not'
+            ? 'Put brackets round it: 1 + (not a).'
+            : words.includes(token.text)
+              ? `'${token.text}' is a word formulas use. Put a value on each side of it.`
+              : words.includes(token.text.toLowerCase())
+                ? `Write it in lower case: ${token.text.toLowerCase()}.`
+                : 'A name starts with a lower-case letter, then lower-case letters, digits or _: guest_count.',
           token.at,
         );
       }
@@ -231,7 +244,13 @@ export function read(text: string): Formula {
   if (left) {
     throw new FormulaError(
       `The formula has '${left.text}' where it should end or carry on with + - * /.`,
-      left.text === ')' ? "Take the ')' out, or put its '(' in." : left.kind === 'sign' ? `Look at what comes before '${left.text}'.` : `Put + - * / or a comparison before '${left.text}'.`,
+      left.text === ')'
+        ? "Take the ')' out, or put its '(' in."
+        : left.text === ','
+          ? 'A number is written with a point and never a comma: 2.5.'
+          : left.kind === 'sign'
+            ? `Look at what comes before '${left.text}'.`
+            : `Put + - * / or a comparison before '${left.text}'.`,
       left.at,
     );
   }
@@ -239,6 +258,9 @@ export function read(text: string): Formula {
   if (steps.some((step) => step.includes(' ')) || names.some(isStep)) throw new FormulaError('The formula could not be written out.', 'Tell the people who make Carapace.', 0);
   return { steps: steps.join(' '), names };
 }
+
+/** More than this on one page is a mistake, and it bounds the work of putting them in order. */
+export const mostFormulas = 500;
 
 /** What is wrong among a page's formulas when each reads well alone. */
 export interface OrderProblem {
@@ -253,18 +275,28 @@ export interface OrderProblem {
  *
  * `set` holds the names a visitor or the page sets directly: a number field, a toggle. `formulas`
  * holds the worked-out values, by name. A formula that names a value nobody has, or one that needs
- * its own answer to get its answer, is a problem and not an order.
+ * its own answer to get its answer, is a problem and not an order. A value that only uses one in a
+ * circle keeps its place, and comes out with no answer.
  */
 export function inOrder(set: readonly string[], formulas: Readonly<Record<string, Formula>>): { order: string[]; problems: OrderProblem[] } {
   const problems: OrderProblem[] = [];
   const known = [...set, ...Object.keys(formulas)];
+  if (Object.keys(formulas).length > mostFormulas) {
+    return { order: [], problems: [{ name: Object.keys(formulas)[mostFormulas] as string, message: `This page has ${Object.keys(formulas).length} formulas, and the most one page takes is ${mostFormulas}.`, fix: 'Split the page.' }] };
+  }
   for (const name of Object.keys(formulas)) {
     if (set.includes(name)) {
       problems.push({ name, message: `'${name}' is set by the visitor and worked out by a formula.`, fix: 'Give one of the two another name.' });
     }
     for (const used of (formulas[name] as Formula).names) {
       if (known.includes(used)) continue;
-      const near = known.find((other) => other.replaceAll('_', '') === used.replaceAll('_', '') || other.startsWith(used) || used.startsWith(other));
+      // The closest other name: the same but for a `_`, or else the longest one that starts the same way.
+      const others = known.filter((other) => other !== name);
+      const near =
+        others.find((other) => other.replaceAll('_', '') === used.replaceAll('_', '')) ??
+        others
+          .filter((other) => Math.min(other.length, used.length) >= 3 && (other.startsWith(used) || used.startsWith(other)))
+          .sort((a, b) => b.length - a.length)[0];
       problems.push({
         name,
         message: `The formula for '${name}' uses '${used}', and no value on this page has that name.`,
@@ -303,7 +335,7 @@ export function inOrder(set: readonly string[], formulas: Readonly<Record<string
  * writes into the page, so a visitor with scripts off sees a real number.
  */
 export function workAll(start: Readonly<Record<string, number>>, formulas: Readonly<Record<string, Formula>>, order: readonly string[]): Record<string, number> {
-  const values: Record<string, number> = { ...start };
+  const values: Record<string, number> = Object.assign(Object.create(null) as Record<string, number>, start);
   for (const name of order) values[name] = work((formulas[name] as Formula).steps, values);
   return values;
 }

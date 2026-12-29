@@ -47,6 +47,15 @@ describe('a formula is read the way a spreadsheet reads one', () => {
     ['not 3 > 2', 0],
     ['1 or 0 and 0', 1],
     ['(3 > 2) * 10', 10],
+    // Rounding as a spreadsheet does it.
+    ['roundup(-2.1)', -3],
+    ['rounddown(-2.9)', -2],
+    ['round(-2.5)', -3],
+    ['round(0.4)', 0],
+    // Equal to nine places, so a sum that should be equal is.
+    ['0.1 + 0.2 = 0.3', 1],
+    ['0.1 + 0.2 != 0.3', 0],
+    ['007', 7],
   ])('%s is %d', (text, expected) => {
     expect(answer(text)).toBe(expected);
   });
@@ -78,12 +87,31 @@ describe('a formula with no answer', () => {
     ['a division by zero', '1 / 0', {}],
     ['a value that isn’t there', 'guests * 2', {}],
     ['a value that isn’t a number', 'guests * 2', { guests: NaN }],
+    ['a missing value under not', 'not missing', {}],
+    ['a missing value in a comparison', 'missing != 3', {}],
+    ['a missing value beside or', 'missing or 1', {}],
+    ['a division by zero inside a comparison', '1 / 0 > 5', {}],
+    ['a division by zero inside min', 'min(1 / 0, 5)', {}],
   ])('%s gives no number, and throws nothing', (_name, text, values) => {
     expect(answer(text, values)).toBeNaN();
   });
 
+  test('only a number counts as a value, and nothing handed in makes it throw', () => {
+    const steps = read('a + b').steps;
+    // Text from a field would join: '3' + '4' is '34'.
+    expect(work(steps, { a: '3', b: '4' })).toBeNaN();
+    for (const odd of [1n, Symbol('x'), true, null, [5], { valueOf: () => 5 }, undefined]) expect(work(steps, { a: odd, b: 1 })).toBeNaN();
+    // A key every object has is not a value.
+    expect(work('toString', {})).toBeNaN();
+  });
+
+  test('zero is never shown as minus zero', () => {
+    expect(Object.is(answer('0 * -1'), 0)).toBe(true);
+    expect(Object.is(answer('-0'), 0)).toBe(true);
+  });
+
   test('steps that were not written by the build give no number either', () => {
-    for (const written of ['+', '1 2', '1 +', '', 'constructor', '__proto__ 1 +', '1 2 3 + + +']) expect(work(written, {})).toBeNaN();
+    for (const written of ['+', '1 2', '1 +', '', 'constructor', '__proto__ 1 +', '1 2 3 + + +', '0x10', '1e3', '1\n']) expect(work(written, {})).toBeNaN();
   });
 });
 
@@ -106,11 +134,26 @@ describe('a formula that can’t be read says what is wrong and what to write', 
     ['"a" + 1', `A formula can't hold '"'.`, 0],
     ['a; b', "A formula can't hold ';'.", 1],
     ['and 2', "'and' can't be the name of a value.", 0],
+    ['a == b', "The formula has '=='.", 2],
+    ['a <> b', "The formula has '<>'.", 2],
+    ['1 + not b', "'not' can't be the name of a value.", 4],
+    ['ROUND(1)', "'ROUND' can't be the name of a value.", 0],
+    ['1,5', "The formula has ',' where it should end or carry on with + - * /.", 1],
+    ['\u{1F600} + 1', "A formula can't hold '\u{1F600}'.", 0],
+    ['1 \u200B+ 1', "A formula can't hold U+200B.", 2],
   ])('%s', (text, message, at) => {
     const error = refused(text);
     expect(error.message).toBe(message);
     expect(error.at).toBe(at);
     expect(error.fix).not.toBe('');
+  });
+
+  test('the fix says what to write for the mistakes people make most', () => {
+    expect(refused('1 + not b').fix).toBe('Put brackets round it: 1 + (not a).');
+    expect(refused('ROUND(1)').fix).toBe('Write it in lower case: round.');
+    expect(refused('round(2,5)').fix).toBe('Write round(a). A number is written with a point and never a comma: 2.5.');
+    expect(refused('1,5').fix).toBe('A number is written with a point and never a comma: 2.5.');
+    expect(refused('a == b').fix).toBe("Write one '=' for 'equal to'.");
   });
 
   test('nothing that could reach the page is read: no call, no member, no string, no assignment', () => {
@@ -137,6 +180,30 @@ describe('the formulas of one page, taken together', () => {
     expect(problems).toEqual([
       { name: 'total', message: "The formula for 'total' uses 'guest', and no value on this page has that name.", fix: "Did you mean 'guests'? The values here are guests, total." },
     ]);
+  });
+
+  test('the name offered is the closest one, and never the formula’s own', () => {
+    const fix = (set: string[], name: string, text: string): string | undefined => inOrder(set, { [name]: read(text) }).problems[0]?.fix;
+    expect(fix(['t', 'total'], 'sum', 'total_price * 2')).toBe("Did you mean 'total'? The values here are t, total, sum.");
+    expect(fix(['t'], 'sum', 'tx * 2')).toBe('The values here are t, sum.');
+    expect(fix(['guest_count'], 'guestcount2', 'guestcount * 2')).toBe("Did you mean 'guest_count'? The values here are guest_count, guestcount2.");
+  });
+
+  test('a value that uses one in a circle keeps its place and has no answer', () => {
+    const formulas = { a: read('b + 1'), b: read('a + 1'), c: read('a * 2'), d: read('2 * 2') };
+    const { order, problems } = inOrder([], formulas);
+    expect(problems).toHaveLength(1);
+    expect(order).toEqual(['c', 'd']);
+    const values = workAll({}, formulas, order);
+    expect(values.c).toBeNaN();
+    expect(values.d).toBe(4);
+  });
+
+  test('a page with more formulas than any page needs is one problem, and nothing is put in order', () => {
+    const many = Object.fromEntries(Array.from({ length: 501 }, (_unused, index) => [`v${index}`, read(index ? `v${index - 1} + 1` : '1')]));
+    const { order, problems } = inOrder([], many);
+    expect(order).toEqual([]);
+    expect(problems[0]?.message).toBe('This page has 501 formulas, and the most one page takes is 500.');
   });
 
   test('a circle is one problem that names the whole circle, and its values are left out of the order', () => {
