@@ -37,6 +37,7 @@ export type Outcome =
   | 'miss-user'
   | 'miss-other'
   | 'remembered'
+  | 'second-ask'
   | 'may'
   | 'may-not'
   | 'stale-commit'

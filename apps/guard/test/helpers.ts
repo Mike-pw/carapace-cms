@@ -57,10 +57,14 @@ export interface World {
   user?: Response;
   calls: Call[];
   checks: any[];
+  /** Each pause the Worker took, in milliseconds. */
+  waits: number[];
+  /** How many times GitHub refuses a good sign-in code before it takes it. */
+  notYet?: number;
 }
 
 export function world(over: Partial<World> = {}): World {
-  return { files: {}, pulls: {}, access: { 'octo-owner': 'admin' }, codes: { 'sign-in-code': 'octo-owner' }, jobs: {}, down: false, calls: [], checks: [], ...over };
+  return { files: {}, pulls: {}, access: { 'octo-owner': 'admin' }, codes: { 'sign-in-code': 'octo-owner' }, jobs: {}, down: false, calls: [], checks: [], waits: [], ...over };
 }
 
 const json = (value: unknown, status = 200): Response => new Response(JSON.stringify(value), { status, headers: { 'Content-Type': 'application/json' } });
@@ -77,6 +81,10 @@ export function fakeGitHub(w: World): typeof fetch {
     if (url.host === 'github.com' && url.pathname === '/login/oauth/access_token') {
       if (w.limited) return json({ message: 'You have exceeded a secondary rate limit.' }, 429);
       if (body.client_id !== env.CLIENT_ID || body.client_secret !== env.CLIENT_SECRET) return json({ error: 'incorrect_client_credentials' });
+      if (w.codes[body.code] && (w.notYet ?? 0) > 0) {
+        w.notYet = (w.notYet ?? 0) - 1;
+        return json({ error: 'bad_verification_code' });
+      }
       return w.codes[body.code] ? json({ access_token: `USER-TOKEN-VALUE:${w.codes[body.code]}` }) : json({ error: 'bad_verification_code' });
     }
     if (url.host !== 'api.github.com') return json({ message: 'Not Found' }, 404);
@@ -131,7 +139,7 @@ export function fakeGitHub(w: World): typeof fetch {
 export async function send(w: World, request: Request, now: () => number = () => Date.now()): Promise<{ res: Response; answeredBeforeWork: boolean }> {
   const waiting: Promise<unknown>[] = [];
   const ctx: Context = { waitUntil: (work) => void waiting.push(work) };
-  const deps: Deps = { fetch: fakeGitHub(w), now };
+  const deps: Deps = { fetch: fakeGitHub(w), now, wait: async (ms) => void w.waits.push(ms) };
   const res = await handle(request, env, ctx, deps);
   const callsAtAnswer = w.checks.length;
   await Promise.all(waiting);

@@ -17,8 +17,11 @@ import { planFor, type Plan } from './plan.js';
 import { seal, unseal } from './seal.js';
 import { readHeld, type Held } from './webhook.js';
 
-/** How long a sign-in is remembered in the person's own browser, so approving several changes asks GitHub once. */
-const WHO_GOOD_FOR_MS = 60 * 60 * 1000;
+/**
+ * How long a sign-in is remembered in the person's own browser, so approving several changes asks GitHub once.
+ * GitHub lets an app sign one person in ten times an hour, and this keeps the guard to four.
+ */
+const WHO_GOOD_FOR_MS = 15 * 60 * 1000;
 /** The cookie that remembers it. `__Host-` makes a browser hold it to this address alone, over https. */
 const WHO = '__Host-who';
 
@@ -37,6 +40,8 @@ async function remember(response: Response, env: Env, deps: Deps, who: { login: 
   response.headers.append('Set-Cookie', `${WHO}=${sealed}; Path=/; Max-Age=${WHO_GOOD_FOR_MS / 1000}; Secure; HttpOnly; SameSite=Lax`);
   return response;
 }
+/** How long the guard waits before it asks GitHub about the same sign-in code a second time. */
+const ASK_AGAIN_AFTER_MS = 500;
 
 /** How long the page with the button stays good. */
 const YES_GOOD_FOR_MS = 10 * 60 * 1000;
@@ -64,7 +69,7 @@ export async function handleYes(request: Request, url: URL, env: Env, deps: Deps
     log('yes.page', null, 'bad-link', deps.now() - startedAt);
     return page('This link doesn’t work', again, 400);
   }
-  // Someone who signed in here within the hour isn't sent to GitHub again. GitHub is still asked, now, whether
+  // Someone who signed in here in the last 15 minutes isn’t sent to GitHub again. GitHub is still asked, now, whether
   // they may approve changes to this site. Anyone else, and anyone who may not, signs in as before.
   const who = await remembered(request, env, deps);
   if (who) {
@@ -79,7 +84,7 @@ export async function handleYes(request: Request, url: URL, env: Env, deps: Deps
   }
   log('yes.page', held.a, 'shown', deps.now() - startedAt);
   const start = go(signInUrl(env, url.origin, sealed ?? ''));
-  // A remembered sign-in that didn't serve is dropped, so it can't stand in anyone's way for the rest of its hour.
+  // A remembered sign-in that didn't serve is dropped, so it can't stand in anyone's way for the rest of its 15 minutes.
   if (who) start.headers.append('Set-Cookie', forget);
   return start;
 }
@@ -182,7 +187,17 @@ export async function handleCallback(url: URL, env: Env, deps: Deps): Promise<Re
     return page('This link doesn’t work', again, 400);
   }
   const code = url.searchParams.get('code');
-  const found = code ? await signIn(env, deps, code) : { miss: 'miss-code' as const };
+  let found = code ? await signIn(env, deps, code) : { miss: 'miss-code' as const };
+  // The browser comes back from GitHub within a second of the code being made, and GitHub has been seen to
+  // refuse a code that fresh (2026-12-29: two in a row, each inside a second, with one request each). So a
+  // refused code is asked about once more after a pause, before the person is sent round again. The log says
+  // which of the two asks worked, so this is kept or taken out on what it shows.
+  if (code && 'miss' in found && found.miss === 'miss-code') {
+    log('yes.callback', held.a, 'miss-code', deps.now() - startedAt);
+    await deps.wait(ASK_AGAIN_AFTER_MS);
+    found = await signIn(env, deps, code);
+    if ('login' in found) log('yes.callback', held.a, 'second-ask', deps.now() - startedAt);
+  }
   const who = 'login' in found ? found : null;
   const login = who?.login;
   if (!who || !login) {
@@ -265,7 +280,7 @@ ${heldList(verdict)}
 <button class="button" type="submit">Approve this change</button>
 </form>
 <p class="small">Your approval is for this commit only. If the change is edited afterwards, it is held again. To refuse, close this tab.</p>
-<p class="small">You signed in so Carapace Guard could ask GitHub whether you may approve changes to this site. It keeps nothing afterwards. Your browser remembers the sign-in for an hour, so the next approval doesn’t ask again.</p>
+<p class="small">You signed in so Carapace Guard could ask GitHub whether you may approve changes to this site. It keeps nothing afterwards. Your browser remembers the sign-in for 15 minutes, so the next approval doesn’t ask again.</p>
 ${agents}`,
   );
 }

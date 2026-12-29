@@ -494,8 +494,8 @@ describe('a change to what the site installs', () => {
   });
 });
 
-describe('a sign-in is remembered for an hour, in the person’s own browser', () => {
-  const HOUR = 60 * 60 * 1000;
+describe('a sign-in is remembered for 15 minutes, in the person’s own browser', () => {
+  const HOUR = 15 * 60 * 1000;
   const cookieOf = (res: Response): string => (res.headers.get('Set-Cookie') ?? '').split(';')[0]!;
   const withCookie = (url: string, cookie: string): Request => new Request(url, { headers: { Cookie: `other=1; ${cookie}` } });
   const askedGitHubToSignIn = (w: World): boolean => w.calls.some((call) => call.url.includes('/login/oauth/access_token'));
@@ -504,7 +504,7 @@ describe('a sign-in is remembered for an hour, in the person’s own browser', (
     const { w, yesUrl } = await heldWorld();
     const { res } = await send(w, callback(yesUrl));
     const cookie = res.headers.get('Set-Cookie')!;
-    expect(cookie).toMatch(/^__Host-who=[A-Za-z0-9_-]+; Path=\/; Max-Age=3600; Secure; HttpOnly; SameSite=Lax$/);
+    expect(cookie).toMatch(/^__Host-who=[A-Za-z0-9_-]+; Path=\/; Max-Age=900; Secure; HttpOnly; SameSite=Lax$/);
     expect(cookie).not.toContain('octo-owner');
   });
 
@@ -523,7 +523,7 @@ describe('a sign-in is remembered for an hour, in the person’s own browser', (
     expect(w.checks).toHaveLength(1);
   });
 
-  it('runs out after an hour', async () => {
+  it('runs out after 15 minutes', async () => {
     const { w, yesUrl } = await heldWorld();
     const start = Date.now();
     const cookie = cookieOf((await send(w, callback(yesUrl), () => start)).res);
@@ -645,10 +645,29 @@ describe('why a sign-in missed is in the log, as one of a fixed few words', () =
     }
     return lines.map((line) => JSON.parse(line).outcome as string);
   };
+  const refusal = (status: number, headers: Record<string, string> = {}): Response => new Response(JSON.stringify({ message: 'No.' }), { status, headers });
 
-  it('a code that was wrong or already used', async () => {
+  it('a code GitHub refuses is asked about once more after half a second, and the log says the second ask worked', async () => {
+    const { w, yesUrl } = await heldWorld({ notYet: 1 });
+    let res!: Response;
+    expect(await outcomes(async () => ({ res } = await send(w, callback(yesUrl))))).toEqual(['miss-code', 'second-ask', 'may']);
+    expect(res.status).toBe(303);
+    expect(w.waits).toEqual([500]);
+  });
+
+  it('a code that is wrong or used is refused twice, and then the sign-in starts again, once', async () => {
     const { w, yesUrl } = await heldWorld();
-    expect(await outcomes(() => send(w, callback(yesUrl, 'a-used-code')))).toEqual(['miss-code', 'sign-in-again']);
+    let res!: Response;
+    expect(await outcomes(async () => ({ res } = await send(w, callback(yesUrl, 'a-used-code'))))).toEqual(['miss-code', 'miss-code', 'sign-in-again']);
+    expect(res.status).toBe(302);
+    expect(w.waits).toEqual([500]);
+  });
+
+  it('a good code is asked about once, with no pause', async () => {
+    const { w, yesUrl } = await heldWorld();
+    expect(await outcomes(() => send(w, callback(yesUrl)))).toEqual(['may']);
+    expect(w.waits).toEqual([]);
+    expect(w.calls.filter((call) => call.url.includes('/login/oauth/access_token'))).toHaveLength(1);
   });
 
   it('GitHub saying to slow down, which is not asked again at once', async () => {
@@ -659,10 +678,8 @@ describe('why a sign-in missed is in the log, as one of a fixed few words', () =
     const html = await res.text();
     expect(html).toContain('GitHub is limiting sign-ins for the moment.');
     expect(html).toContain('Sign in again');
-    expect(res.headers.get('Set-Cookie')).toBeNull();
+    expect(w.waits).toEqual([]);
   });
-
-  const refusal = (status: number, headers: Record<string, string> = {}): Response => new Response(JSON.stringify({ message: 'No.' }), { status, headers });
 
   it('the person couldn’t be read, and an ordinary 403 is not a limit', async () => {
     for (const status of [401, 403]) {
