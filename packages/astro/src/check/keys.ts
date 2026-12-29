@@ -41,7 +41,7 @@ export function ignoredByGit(root: string, files: readonly string[]): Set<string
 }
 
 /** A file's text, or nothing for one that is too large, can't be read, or isn't text. */
-function textOf(at: string): string | undefined {
+export function textOf(at: string): string | undefined {
   try {
     if (statSync(at).size > READ_AT_MOST) return undefined;
     const text = readFileSync(at, 'utf8');
