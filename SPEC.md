@@ -444,7 +444,7 @@ The first thing the test’s owner asked for was a game. The starter had no answ
 
 | Piece | What it is | What the build draws |
 | --- | --- | --- |
-| `input` | A number the visitor sets: `name`, `label`, `value` (where it starts), `min`, `max`, `step` | A labelled number field, drawn off and holding its start. The script turns it on |
+| `input` | A value the visitor sets: `name`, `label`, `type`, `value` (where it starts), and `min`, `max`, `step` or `options` by its type | The browser's own control with its label, drawn off and holding its start. The script turns it on |
 | `calc` | A value worked out: `name` and `formula`. Also a number written once, such as `formula="14"` | Nothing a visitor sees. The formula's steps wait in a `<template>` |
 | `output` | A value in a sentence: `value` (the name) and `format` (`number` or `percent`) | An `<output>` holding the answer for the starting values |
 | `visible` | An option on `section`, `card` and `callout`: a formula, and the block shows only while it is true | The block, with `hidden` when the formula is false at the start |
@@ -461,7 +461,8 @@ The first thing the test’s owner asked for was a game. The starter had no answ
 - **The check also refuses** a label with no words, a start that steps from `min` don't reach (a browser marks such a field as wrong), and a function a formula doesn't have, by name.
 - **A phone's decimal keypad** is asked for only when `min` is 0 or more, since that keypad has no minus key.
 - **Known and left:** a heading inside a section that is out at the start is still in the list of the page's headings. A number typed outside the limits stays in the field while the sum uses the limit. The search box's count is not said again when a sum changes which cards show.
-- **Not built yet:** a money format (it needs the site's currency), a unit and its plural, the total and the count of a list, and kinds of `input` other than a number.
+- **Four kinds of `input`, each by the browser's own word** (2026-12-29). `number` is the field, and the one drawn when no `type` is written. `range` is a slider, and needs both `min` and `max`. `checkbox` is a tick box, 1 when ticked and 0 when not, so `wrap * 3` adds 3 for the wrapping and `visible="wrap"` shows a block while it is ticked. `select` is one of several, written `options="Small: 8, Large: 12"`: the words a visitor reads, a colon, and the number the formulas get, with commas between. Two choices may share a number, so a question can have one right answer and several wrong ones. It starts at the first choice, or at the first whose number is `value`. The check refuses a select with no choices or one, choices it can't read, a start no choice has, a tick box that starts at anything but 0 or 1, a slider with an end missing, and an option its kind doesn't take. The Markdown copy writes a tick box as `[ ]` or `[x]` and a select as its start and then every choice, in no words of its own. A slider shows no number by itself: an `output` of its name beside it does.
+- **Not built yet:** a money format (it needs the site's currency), a unit and its plural, and the total and the count of a list.
 
 **Every built-in piece keeps the same promises, so nobody has to remember them.** It works with scripts off. It can be reached and used from the keyboard. It tells a screen reader when something changed. It makes no network call. Its motion stops for a visitor who asked for less motion. In the first test the agent did each of these by hand, and a fresh agent in a hurry may not.
 

@@ -1,6 +1,7 @@
 import type { Node } from '@markdoc/markdoc';
 import { work } from './formula-run.js';
 import { FormulaError, inOrder, isValueName, read, workAll, type Formula } from './formula.js';
+import { choices, startsAt } from './registry/index.js';
 import { shows } from './sums-run.js';
 
 /**
@@ -80,20 +81,38 @@ export function pageSums(document: Node): PageSums {
     if (node.tag === 'input') {
       any = true;
       const name = fresh(node, 'input');
-      const value = number(node.attributes.value) ?? 0;
-      const min = number(node.attributes.min);
-      const max = number(node.attributes.max);
-      const step = number(node.attributes.step) ?? 1;
-      if (text(node.attributes.label)?.trim() === '') problems.push({ node, message: 'This input has no label.', fix: 'Write what the number is in label, such as label="Guests".' });
-      if (min !== undefined && max !== undefined && min > max) {
-        problems.push({ node, message: `This input's min (${min}) is more than its max (${max}).`, fix: 'Swap them, or leave one out.' });
-      } else if ((min !== undefined && value < min) || (max !== undefined && value > max)) {
-        problems.push({ node, message: `This input starts at ${value}, which is outside its ${min !== undefined && value < min ? `min (${min})` : `max (${max})`}.`, fix: 'Set value to a number the limits allow. With no value it starts at 0.' });
-      }
-      if (step <= 0) problems.push({ node, message: `This input's step is ${step}.`, fix: 'A step is more than 0, such as step=1 or step=0.5.' });
-      // A browser counts steps from min, and marks a field that starts between two of them as wrong.
-      else if (min !== undefined && value >= min && Math.abs((value - min) / step - Math.round((value - min) / step)) > 1e-9) {
-        problems.push({ node, message: `This input starts at ${value}, which steps of ${step} from its min (${min}) don’t reach.`, fix: 'Set step to the smallest change that makes sense, such as step=0.5, or start at a number the steps reach.' });
+      const kind = text(node.attributes.type) ?? 'number';
+      const written = number(node.attributes.value);
+      if (text(node.attributes.label)?.trim() === '') problems.push({ node, message: 'This input has no label.', fix: 'Write what it is in label, such as label="Guests".' });
+      // What a kind doesn't take is refused, so nothing written is ever quietly left out.
+      const extra = (kind === 'select' || kind === 'checkbox' ? ['min', 'max', 'step'] : []).concat(kind === 'select' ? [] : ['options']).filter((each) => node.attributes[each] !== undefined);
+      if (extra.length > 0) problems.push({ node, message: `An input with type="${kind}" doesn’t take ${extra.join(' or ')}.`, fix: kind === 'select' || kind === 'checkbox' ? 'Take it out. Limits and steps are for a number and a slider.' : 'Take it out, or set type="select" for a choice.' });
+      let value = written ?? 0;
+      if (kind === 'checkbox') {
+        if (value !== 0 && value !== 1) problems.push({ node, message: `This tick box starts at ${value}.`, fix: 'A tick box is 1 when ticked and 0 when not. Write value=1 to start ticked, or leave value out.' });
+      } else if (kind === 'select') {
+        const list = choices(node.attributes.options);
+        const fix = 'Write each choice as its words, a colon and its number, with commas between, such as options="Small: 8, Large: 12". The words can’t hold a comma.';
+        if (!list) problems.push({ node, message: node.attributes.options === undefined ? 'This select has no options.' : 'This select’s options can’t be read.', fix });
+        else if (list.length < 2) problems.push({ node, message: 'This select has one choice.', fix: `A choice is between two or more. ${fix}` });
+        else if (startsAt(list, written) < 0) problems.push({ node, message: `This select starts at ${value}, and none of its choices has that number.`, fix: `Set value to one of ${[...new Set(list.map((option) => option.value))].join(', ')}, or leave it out to start at the first choice.` });
+        else value = list[startsAt(list, written)]?.value ?? 0;
+      } else {
+        const min = number(node.attributes.min);
+        const max = number(node.attributes.max);
+        const step = number(node.attributes.step) ?? 1;
+        // A slider with no limits runs from 0 to 100 in a browser, which is rarely what the page means.
+        if (kind === 'range' && (min === undefined || max === undefined)) problems.push({ node, message: 'This slider has no min or no max.', fix: 'Write both ends, such as min=0 max=50.' });
+        if (min !== undefined && max !== undefined && min > max) {
+          problems.push({ node, message: `This input's min (${min}) is more than its max (${max}).`, fix: 'Swap them, or leave one out.' });
+        } else if ((min !== undefined && value < min) || (max !== undefined && value > max)) {
+          problems.push({ node, message: `This input starts at ${value}, which is outside its ${min !== undefined && value < min ? `min (${min})` : `max (${max})`}.`, fix: 'Set value to a number the limits allow. With no value it starts at 0.' });
+        }
+        if (step <= 0) problems.push({ node, message: `This input's step is ${step}.`, fix: 'A step is more than 0, such as step=1 or step=0.5.' });
+        // A browser counts steps from min, and marks a field that starts between two of them as wrong.
+        else if (min !== undefined && value >= min && Math.abs((value - min) / step - Math.round((value - min) / step)) > 1e-9) {
+          problems.push({ node, message: `This input starts at ${value}, which steps of ${step} from its min (${min}) don’t reach.`, fix: 'Set step to the smallest change that makes sense, such as step=0.5, or start at a number the steps reach.' });
+        }
       }
       if (name !== undefined) start[name] = value;
     } else if (node.tag === 'calc') {

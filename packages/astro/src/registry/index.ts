@@ -11,6 +11,42 @@ export type {
 
 const blocks = (children: readonly string[]): string => children.filter(Boolean).join('\n\n');
 
+/**
+ * The choices of an `input` with `type="select"`, as content writes them: `options="Small: 8, Large: 12"`.
+ * Each is the words a visitor reads and the number the page's formulas get. Read by the check, the build
+ * and the Markdown copy, and never by the browser. They are here because this file is read with no build.
+ */
+export interface Choice {
+  label: string;
+  value: number;
+}
+
+/** The kinds of `input`. Each is the browser's own word for it. */
+export const inputTypes = ['number', 'range', 'checkbox', 'select'] as const;
+
+const numberWritten = /^-?\d+(\.\d+)?$/;
+
+/** The choices, in the order written. Nothing when any of them isn't words, a colon and a number. */
+export function choices(written: unknown): Choice[] | undefined {
+  if (typeof written !== 'string' || written.trim() === '') return undefined;
+  const found: Choice[] = [];
+  for (const piece of written.split(',')) {
+    const at = piece.lastIndexOf(':');
+    if (at < 0) return undefined;
+    const label = piece.slice(0, at).trim();
+    const value = piece.slice(at + 1).trim();
+    if (label === '' || !numberWritten.test(value)) return undefined;
+    found.push({ label, value: Number(value) });
+  }
+  return found;
+}
+
+/** Where a select starts: the first choice with the number written in `value`, or the first of all when none is written. -1 when no choice has that number. */
+export function startsAt(options: readonly Choice[], value: unknown): number {
+  if (typeof value !== 'number') return options.length > 0 ? 0 : -1;
+  return options.findIndex((option) => option.value === value);
+}
+
 /** Attribute values are plain text, so Markdown characters in them are escaped. */
 const text = (value: unknown): string => String(value ?? '').replace(/[\\`*_[\]<>]/g, '\\$&');
 
@@ -378,8 +414,8 @@ We reply within two working days.
   },
 
   input: {
-    description: 'A number the visitor sets, for the page’s sums.',
-    useWhen: 'A visitor types a number and the page works something out, such as a quote. Nothing is sent.',
+    description: 'A number, a slider, a tick box or a choice the visitor sets, for the page’s sums.',
+    useWhen: 'A visitor sets a value and the page works something out, such as a quote. Nothing is sent.',
     attributes: {
       name: {
         type: 'string',
@@ -391,25 +427,36 @@ We reply within two working days.
         description: 'The words beside the field.',
         required: true,
       },
+      type: {
+        type: 'string',
+        description: '`checkbox` gives 1 or 0. `select` needs `options`.',
+        required: false,
+        values: inputTypes,
+        default: 'number',
+      },
+      options: {
+        type: 'string',
+        description: 'A select’s choices: "Small: 8, Large: 12".',
+        required: false,
+      },
       value: {
         type: 'number',
-        description: 'What it starts at.',
+        description: 'Where it starts. With none, 0 or the first choice.',
         required: false,
-        default: 0,
       },
       min: {
         type: 'number',
-        description: 'The least it can be.',
+        description: 'The least.',
         required: false,
       },
       max: {
         type: 'number',
-        description: 'The most it can be.',
+        description: 'The most.',
         required: false,
       },
       step: {
         type: 'number',
-        description: 'How much one press of its arrows changes it.',
+        description: 'The size of one step.',
         required: false,
         default: 1,
       },
@@ -422,10 +469,15 @@ We reply within two working days.
 You need {% output value="pizzas" /%} pizzas.
 
 {% callout visible="guests > 20" %}
-Order a day ahead for a party this size.
+Order a day ahead.
 {% /callout %}
 `,
-    markdown: ({ label, value }) => `${text(label)}: ${text(value ?? 0)}`,
+    markdown: ({ label, type, value, options }) => {
+      if (type === 'checkbox') return `[${value === 1 ? 'x' : ' '}] ${text(label)}`;
+      const list = type === 'select' ? choices(options) : undefined;
+      if (!list) return `${text(label)}: ${text(value ?? 0)}`;
+      return `${text(label)}: ${text(list[startsAt(list, value)]?.label)} (${list.map((option) => text(option.label)).join(', ')})`;
+    },
     behaviour: 'sums-run',
     group: 'input',
   },
