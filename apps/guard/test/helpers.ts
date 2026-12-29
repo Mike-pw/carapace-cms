@@ -47,12 +47,24 @@ export interface World {
   /** The site's own check job on a commit, as GitHub lists check runs. Nothing listed means the job never ran. */
   jobs: Record<string, { name?: string; status: string; conclusion: string | null; app?: { id: number } }[]>;
   down: boolean;
+  /** Set to make GitHub refuse a sign-in the way it does when an app asks too often. */
+  limited?: boolean;
+  /** The number of each login's account. Anyone not listed is 7001. */
+  ids?: Record<string, number>;
+  /** Logins GitHub no longer knows on the repository. */
+  gone?: string[];
+  /** What `/user` answers, in place of the usual. */
+  user?: Response;
   calls: Call[];
   checks: any[];
+  /** Each pause the Worker took, in milliseconds. */
+  waits: number[];
+  /** How many times GitHub refuses a good sign-in code before it takes it. */
+  notYet?: number;
 }
 
 export function world(over: Partial<World> = {}): World {
-  return { files: {}, pulls: {}, access: { 'octo-owner': 'admin' }, codes: { 'sign-in-code': 'octo-owner' }, jobs: {}, down: false, calls: [], checks: [], ...over };
+  return { files: {}, pulls: {}, access: { 'octo-owner': 'admin' }, codes: { 'sign-in-code': 'octo-owner' }, jobs: {}, down: false, calls: [], checks: [], waits: [], ...over };
 }
 
 const json = (value: unknown, status = 200): Response => new Response(JSON.stringify(value), { status, headers: { 'Content-Type': 'application/json' } });
@@ -67,7 +79,12 @@ export function fakeGitHub(w: World): typeof fetch {
     const auth = new Headers(init?.headers).get('Authorization') ?? '';
 
     if (url.host === 'github.com' && url.pathname === '/login/oauth/access_token') {
+      if (w.limited) return json({ message: 'You have exceeded a secondary rate limit.' }, 429);
       if (body.client_id !== env.CLIENT_ID || body.client_secret !== env.CLIENT_SECRET) return json({ error: 'incorrect_client_credentials' });
+      if (w.codes[body.code] && (w.notYet ?? 0) > 0) {
+        w.notYet = (w.notYet ?? 0) - 1;
+        return json({ error: 'bad_verification_code' });
+      }
       return w.codes[body.code] ? json({ access_token: `USER-TOKEN-VALUE:${w.codes[body.code]}` }) : json({ error: 'bad_verification_code' });
     }
     if (url.host !== 'api.github.com') return json({ message: 'Not Found' }, 404);
@@ -76,7 +93,8 @@ export function fakeGitHub(w: World): typeof fetch {
     const p = url.pathname;
     if (p === '/user') {
       const login = auth.match(/^Bearer USER-TOKEN-VALUE:(.+)$/)?.[1];
-      return login ? json({ login }) : json({ message: 'Bad credentials' }, 401);
+      if (w.user) return w.user;
+      return login ? json({ login, id: w.ids?.[login] ?? 7001 }) : json({ message: 'Bad credentials' }, 401);
     }
     const tokenFor = p.match(/^\/app\/installations\/(\d+)\/access_tokens$/);
     if (tokenFor && method === 'POST') {
@@ -102,7 +120,11 @@ export function fakeGitHub(w: World): typeof fetch {
       return now ? json({ head: { sha: now.sha }, changed_files: now.changed_files, state: now.state }) : json({ message: 'Not Found' }, 404);
     }
     const access = repo.match(/^collaborators\/([^/]+)\/permission$/);
-    if (access) return json({ permission: w.access[decodeURIComponent(access[1]!)] ?? 'read' });
+    if (access) {
+      const login = decodeURIComponent(access[1]!);
+      if (w.gone?.includes(login)) return json({ message: 'Not Found' }, 404);
+      return json({ permission: w.access[login] ?? 'read', user: { login, id: w.ids?.[login] ?? 7001 } });
+    }
     const job = repo.match(/^commits\/([0-9a-f]+)\/check-runs$/);
     if (job) return json({ check_runs: (w.jobs[job[1]!] ?? []).map((run) => ({ name: 'check', app: { id: 15368 }, ...run })) });
     if (repo === 'check-runs' && method === 'POST') {
@@ -117,7 +139,7 @@ export function fakeGitHub(w: World): typeof fetch {
 export async function send(w: World, request: Request, now: () => number = () => Date.now()): Promise<{ res: Response; answeredBeforeWork: boolean }> {
   const waiting: Promise<unknown>[] = [];
   const ctx: Context = { waitUntil: (work) => void waiting.push(work) };
-  const deps: Deps = { fetch: fakeGitHub(w), now };
+  const deps: Deps = { fetch: fakeGitHub(w), now, wait: async (ms) => void w.waits.push(ms) };
   const res = await handle(request, env, ctx, deps);
   const callsAtAnswer = w.checks.length;
   await Promise.all(waiting);

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { LOOK_FIRST } from '../src/classify.js';
 import { AGENT_LINE } from '../src/pages.js';
 import { ORIGIN, fixture, send, webhook, world, type World } from './helpers.js';
@@ -491,5 +491,67 @@ describe('a change to what the site installs', () => {
     const { w, yesUrl } = await heldWorld();
     await signedIn(w, yesUrl);
     expect(w.calls.some((call) => call.url.includes('/check-runs?'))).toBe(false);
+  });
+});
+
+describe('why a sign-in missed is in the log, as one of a fixed few words', () => {
+  const outcomes = async (work: () => Promise<unknown>): Promise<string[]> => {
+    const lines: string[] = [];
+    const spy = vi.spyOn(console, 'log').mockImplementation((line: string) => void lines.push(line));
+    try {
+      await work();
+    } finally {
+      spy.mockRestore();
+    }
+    return lines.map((line) => JSON.parse(line).outcome as string);
+  };
+  const refusal = (status: number, headers: Record<string, string> = {}): Response => new Response(JSON.stringify({ message: 'No.' }), { status, headers });
+
+  it('a code GitHub refuses is asked about once more after half a second, and the log says the second ask worked', async () => {
+    const { w, yesUrl } = await heldWorld({ notYet: 1 });
+    let res!: Response;
+    expect(await outcomes(async () => ({ res } = await send(w, callback(yesUrl))))).toEqual(['miss-code', 'second-ask', 'may']);
+    expect(res.status).toBe(303);
+    expect(w.waits).toEqual([500]);
+  });
+
+  it('a code that is wrong or used is refused twice, and then the sign-in starts again, once', async () => {
+    const { w, yesUrl } = await heldWorld();
+    let res!: Response;
+    expect(await outcomes(async () => ({ res } = await send(w, callback(yesUrl, 'a-used-code'))))).toEqual(['miss-code', 'miss-code', 'sign-in-again']);
+    expect(res.status).toBe(302);
+    expect(w.waits).toEqual([500]);
+  });
+
+  it('a good code is asked about once, with no pause', async () => {
+    const { w, yesUrl } = await heldWorld();
+    expect(await outcomes(() => send(w, callback(yesUrl)))).toEqual(['may']);
+    expect(w.waits).toEqual([]);
+    expect(w.calls.filter((call) => call.url.includes('/login/oauth/access_token'))).toHaveLength(1);
+  });
+
+  it('GitHub saying to slow down, which is not asked again at once', async () => {
+    const { w, yesUrl } = await heldWorld({ limited: true });
+    let res!: Response;
+    expect(await outcomes(async () => ({ res } = await send(w, callback(yesUrl))))).toEqual(['miss-limit', 'no-sign-in']);
+    expect(res.status).toBe(400);
+    const html = await res.text();
+    expect(html).toContain('GitHub is limiting sign-ins for the moment.');
+    expect(html).toContain('Sign in again');
+    expect(w.waits).toEqual([]);
+  });
+
+  it('the person couldn’t be read, and an ordinary 403 is not a limit', async () => {
+    for (const status of [401, 403]) {
+      const { w, yesUrl } = await heldWorld({ user: refusal(status) });
+      expect(await outcomes(() => send(w, callback(yesUrl)))).toEqual(['miss-user', 'sign-in-again']);
+    }
+  });
+
+  it('a 403 that carries GitHub’s own sign of a limit is one', async () => {
+    for (const headers of [{ 'retry-after': '60' }, { 'x-ratelimit-remaining': '0' }] as Record<string, string>[]) {
+      const { w, yesUrl } = await heldWorld({ user: refusal(403, headers) });
+      expect(await outcomes(() => send(w, callback(yesUrl)))).toEqual(['miss-limit', 'no-sign-in']);
+    }
   });
 });

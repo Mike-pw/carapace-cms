@@ -24,6 +24,8 @@ export interface Context {
 export interface Deps {
   fetch: typeof fetch;
   now: () => number;
+  /** A pause, in milliseconds. */
+  wait: (ms: number) => Promise<void>;
 }
 
-export const realDeps: Deps = { fetch: (input, init) => fetch(input, init), now: () => Date.now() };
+export const realDeps: Deps = { fetch: (input, init) => fetch(input, init), now: () => Date.now(), wait: (ms) => new Promise((done) => setTimeout(done, ms)) };
