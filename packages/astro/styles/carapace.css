@@ -1511,6 +1511,48 @@ a.card-accent h3::after {
   cursor: pointer;
 }
 
+/* A block with `reveal` fades in when it scrolls into view. A script adds the two classes, and only to a block
+   that is below the screen when the page opens, so with no script nothing is ever hidden. A site that wants
+   another way in changes these rules in its own stylesheet. */
+@media (prefers-reduced-motion: no-preference) {
+  .reveal.reveal-wait:not(.reveal-each),
+  .reveal-each.reveal-wait > * {
+    opacity: 0;
+    translate: 0 1rem;
+  }
+
+  .reveal.reveal-in:not(.reveal-each),
+  .reveal-each.reveal-in > * {
+    transition:
+      opacity calc(var(--speed) * 4) var(--ease),
+      translate calc(var(--speed) * 4) var(--ease);
+  }
+
+  /* The items of a grid come in one after the other. */
+  .reveal-each.reveal-in > :nth-child(2) {
+    transition-delay: calc(var(--speed) * 1);
+  }
+
+  .reveal-each.reveal-in > :nth-child(3) {
+    transition-delay: calc(var(--speed) * 2);
+  }
+
+  .reveal-each.reveal-in > :nth-child(n + 4) {
+    transition-delay: calc(var(--speed) * 3);
+  }
+}
+
+/* While a figure counts up, the real one stays for a screen reader: a span nobody sees. */
+.count-said {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 /* The search box over a grid, a stack or a list of entries. The build draws it hidden, and a script shows it. */
 .filter {
   display: flex;
@@ -2639,6 +2681,13 @@ table :is(td, th):last-child :is(code, a) {
   .carousel-buttons,
   form {
     display: none;
+  }
+
+  /* Paper doesn't scroll, so a block that was waiting to fade in prints as it is. */
+  .reveal.reveal-wait,
+  .reveal-each.reveal-wait > * {
+    opacity: 1 !important;
+    translate: none !important;
   }
 
   /* Paper can't be searched, so an item the search box left out prints with the others. */
