@@ -76,6 +76,8 @@ export interface StatementInput {
   stopped?: string;
   /** What the change does to where the forms send their answers, a line each. Empty when it does nothing to them. */
   forms?: readonly string[];
+  /** What the change does to the other sites this one may reach (frames, analytics), a line each. Empty when it does nothing to them. */
+  services?: readonly string[];
   /** What the change does to the site's collections, a line each. Empty when it does nothing to them. */
   lists?: readonly string[];
   /** axe-core's second opinion on accessibility, heading and all. Given only for a change to what draws every page. It never changes the verdict. */
@@ -113,7 +115,7 @@ export function touched(changed: readonly string[]): { content: number; groups: 
 }
 
 /** The statement, as Markdown, for a comment on the pull request and the run's summary. */
-export function statement({ changed, pages, errors, warnings, problems, failure, stopped, forms = [], lists = [], axe = [], unprotected }: StatementInput): string {
+export function statement({ changed, pages, errors, warnings, problems, failure, stopped, forms = [], services = [], lists = [], axe = [], unprotected }: StatementInput): string {
   const { content, groups } = touched(changed);
   const outside = groups.reduce((sum, { files }) => sum + files.length, 0);
   const lines = ['<!-- carapace-statement -->', '### What this change touches', ''];
@@ -137,6 +139,7 @@ export function statement({ changed, pages, errors, warnings, problems, failure,
 
   // Pointing a form somewhere new is how customer details leak, so it is never just one file among others.
   if (forms.length > 0) lines.push('', '### Where the forms send what visitors type', '', ...forms);
+  if (services.length > 0) lines.push('', '### Other sites this one may reach', '', ...services);
   if (lists.length > 0) lines.push('', '### The site’s collections', '', ...lists);
 
   lines.push('', '### What the checks found', '');

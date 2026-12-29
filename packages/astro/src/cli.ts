@@ -18,6 +18,7 @@ import { loadSettings } from './load-settings.js';
 import { checkResultVariable } from './settings.js';
 import { unprotectedMain, unprotectedLines } from './protection.js';
 import { axeInstalled, axeLines, type AxeResult } from './axe.js';
+import { serviceChanges, servicesIn } from './services.js';
 import { changedFiles, statement } from './statement.js';
 import { afterEdit, changedAgainstMain, levelLines } from './told.js';
 import { updateLine } from './update-line.js';
@@ -427,7 +428,7 @@ async function main(args: string[]): Promise<number> {
         problems: [...result.problems, ...(built?.problems ?? [])].filter(({ level }) => level === 'error').map(line),
         ...(failure ? { failure: failure.split('\n')[0] ?? failure } : {}),
         // Against main's copy of the settings, when the check was told where main is.
-        ...(mainFolder !== undefined ? { forms: formChanges(formsIn(mainFolder), formsIn(root)), lists: listChanges(listsIn(mainFolder), listsIn(root)) } : {}),
+        ...(mainFolder !== undefined ? { forms: formChanges(formsIn(mainFolder), formsIn(root)), services: serviceChanges(servicesIn(mainFolder), servicesIn(root)), lists: listChanges(listsIn(mainFolder), listsIn(root)) } : {}),
         ...(axe ? { axe } : {}),
         ...(unprotected ? { unprotected } : {}),
       }),
