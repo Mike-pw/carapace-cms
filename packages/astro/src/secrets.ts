@@ -41,7 +41,31 @@ const EXAMPLES: readonly RegExp[] = [
   /^A[KS]IA[A-Z0-9]{9}EXAMPLE$/,
   /^xoxp-111-222-333-d6bc76/,
   /^https:\/\/hooks\.slack\.com\/services\/T0{8}\/B0{8}\/X{24}$/,
+  // The one key in Google's own docs, split so this file holds no key-shaped text.
+  new RegExp('^AIzaSyDaGmWKa4JsXZ' + '-HjGw7ISLn_3namBGewQe$'),
 ];
+
+/**
+ * Keys that are a warning and never a refusal (step L0, point 9). Google says a Firebase key may sit in a
+ * page, and a Maps key does. A test key opens nothing real, and still shouldn't be in a repository.
+ */
+const SOFT_KEYS: readonly (readonly [string, RegExp])[] = [
+  ['a Google API key', /\bAIza[0-9A-Za-z_-]{35}\b/g],
+  ['a Google sign-in secret', /\bGOCSPX-[A-Za-z0-9_-]{28}\b/g],
+  // Stripe's own placeholder, sk_test_123, is shorter than 10.
+  ['a Stripe test key', /\b(?:sk|rk)_test_[A-Za-z0-9]{10,}\b/g],
+];
+
+/** The warned kinds in a text, by kind and line. Never the key. */
+export function findSoftKeys(text: string): FoundKey[] {
+  const found: FoundKey[] = [];
+  text.split('\n').forEach((line, index) => {
+    for (const [kind, pattern] of SOFT_KEYS) {
+      if ([...line.matchAll(pattern)].some((match) => !EXAMPLES.some((example) => example.test(match[0])))) found.push({ kind, line: index + 1 });
+    }
+  });
+  return found;
+}
 
 /** Every key in a known format in a text, by kind and line. Never the key. */
 export function findKeys(text: string): FoundKey[] {
