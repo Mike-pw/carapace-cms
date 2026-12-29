@@ -12,6 +12,7 @@ In `src/styles/custom.css`, inside `:root { }`. Set only the names you change.
 | --- | --- | --- |
 | Brand | `--accent`, `--on-accent`, `--accent-ink`, `--accent-soft` | Buttons and the words on them, links, a pale wash |
 | Surfaces | `--paper`, `--paper-2`, `--line`, `--line-strong`, `--text`, `--muted`, `--ink`, `--band`, `--on-ink` and the rest of its family | The page, quiet boxes, borders, text, headings, the dark bands |
+| Code | `--code-text`, and `--code-keyword`, `--code-string`, `--code-number`, `--code-name`, `--code-attribute`, `--code-comment`, `--code-mark` | The words in a code block, and the colour of each kind of piece. Each needs 4.5:1 on `--band` |
 | Status | `--note`, `--tip`, `--warn`, each with `-soft` and `-line` | The three callouts |
 | Type | `--font`, `--font-heading`, `--mono` | Text, headings, code |
 | Shape | `--radius`, `--radius-sm` | Corners |

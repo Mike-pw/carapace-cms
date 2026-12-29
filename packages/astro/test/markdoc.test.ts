@@ -266,3 +266,46 @@ describe('the preset', () => {
     ]);
   });
 });
+
+describe('a code block', () => {
+  const draw = (source: string): string => {
+    const { fence } = carapaceMarkdoc().nodes ?? {};
+    return Markdoc.renderers.html(Markdoc.transform(Markdoc.parse(source), { nodes: fence ? { fence } : {} } as Config));
+  };
+
+  test('is drawn with a class on each piece, and no style', () => {
+    const html = draw('```json\n{ "name": "contact" }\n```\n');
+    expect(html).toContain('<pre data-language="json"><code>');
+    expect(html).toContain('<span class="code-string">&quot;contact&quot;</span>');
+    expect(html).not.toContain('style=');
+  });
+
+  test('keeps its lines, and escapes what it holds', () => {
+    const html = draw('```html\n<a href="/x/">Go</a>\n<b>&amp;</b>\n```\n');
+    expect(html.match(/\n/g)?.length).toBe(1);
+    expect(html).not.toContain('<a href');
+    expect(html).toContain('&lt;');
+  });
+
+  test('with a language it doesn’t know, or none, is plain', () => {
+    expect(draw('```klingon\nnuqneH\n```\n')).toBe('<article><pre data-language="klingon"><code>nuqneH</code></pre></article>');
+    expect(draw('```\nplain\n```\n')).toBe('<article><pre><code>plain</code></pre></article>');
+  });
+
+  test('keeps an id and a class the fence was given', () => {
+    expect(draw('```js {% process=false #myid .cls %}\nlet a;\n```\n')).toContain('<pre class="cls" id="myid" data-language="js">');
+  });
+
+  test('without process=false, still holds a variable’s value', () => {
+    const { fence } = carapaceMarkdoc().nodes ?? {};
+    const html = Markdoc.renderers.html(Markdoc.transform(Markdoc.parse('```js\nv = {% $version %}\n```\n'), { nodes: fence ? { fence } : {}, variables: { version: '1.2' } } as Config));
+    expect(html).toContain('1.2');
+    expect(html).not.toContain('$version');
+  });
+
+  test('shows a Markdoc tag in colour when the fence says process=false', () => {
+    const html = draw('```markdoc {% process=false %}\n{% card href="/pricing/" %}\n```\n');
+    expect(html).toContain('<span class="code-name">card </span>');
+    expect(html).toContain('<span class="code-attribute">href</span>');
+  });
+});

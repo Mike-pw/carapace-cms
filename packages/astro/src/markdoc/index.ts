@@ -1,5 +1,6 @@
 import { component, Markdoc, nodes, type ResolvedAstroMarkdocConfig } from '@astrojs/markdoc/config';
 import type { Config, Node, Schema } from '@markdoc/markdoc';
+import { highlight } from '../highlight.js';
 import { sharedSettings } from '../settings.js';
 import { tagSchemas } from './schema.js';
 
@@ -39,6 +40,27 @@ export default function carapaceMarkdoc(): ResolvedAstroMarkdocConfig {
 
   return {
     nodes: {
+      // A code block's colours are worked out here, at build, as a class on each piece. The stylesheet
+      // gives each class one of the theme's colours, so the page holds no style and needs no script.
+      fence: {
+        attributes: Markdoc.nodes.fence.attributes,
+        transform: (node, config) => {
+          // The attributes as Markdoc draws them: the language, and an id or a class the fence was given.
+          const attributes = node.transformAttributes(config);
+          // What the fence holds once Markdoc has run it: a variable in a fence without `process=false` is its value by now.
+          // With `process=false` it holds nothing to run, and its words are the fence as written.
+          const { content, language } = node.attributes as { content?: unknown; language?: unknown };
+          const held = node.children.length > 0 ? node.transformChildren(config) : [typeof content === 'string' ? content : ''];
+          // Anything but text in there was put there on purpose, so it is drawn as it is, without colour.
+          if (!held.every((child) => typeof child === 'string')) return new Markdoc.Tag('pre', attributes, [new Markdoc.Tag('code', {}, held)]);
+          const lines = highlight(held.join('').replace(/\n$/, ''), typeof language === 'string' ? language : undefined);
+          const drawn = lines.flatMap((line, at) => [
+            ...line.map(({ text, kind }) => (kind === 'plain' ? text : new Markdoc.Tag('span', { class: `code-${kind}` }, [text]))),
+            ...(at < lines.length - 1 ? ['\n'] : []),
+          ]);
+          return new Markdoc.Tag('pre', attributes, [new Markdoc.Tag('code', {}, drawn)]);
+        },
+      },
       document: {
         ...document,
         // A Markdown image, ![alt](./file.jpg), is drawn by the component the page's route hands over, which is

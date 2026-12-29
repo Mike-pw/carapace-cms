@@ -44,6 +44,14 @@ describe('reading the theme from a stylesheet, with no browser', () => {
     for (const value of ['#2f5bd380', 'rgb(0 0 0 / 50%)', 'color-mix(in srgb, red 50%, blue)', 'oklch(60% 0.2 250)', 'rebeccapurple']) expect(colourOf(value), value).toBeUndefined();
   });
 
+  test('a light band with the code colours left alone is a warning, and a code colour the site set is an error', () => {
+    const light = themeProblemsIn(':root {\n  --band: #ffffff;\n  --on-ink: #000000;\n  --on-ink-soft: #000000;\n  --on-ink-muted: #000000;\n  --on-ink-faint: #000000;\n  --code-text: #000000;\n}\n@media (prefers-color-scheme: dark) {\n  :root {\n    --band: #ffffff;\n  }\n}\n');
+    expect(light.filter(({ message }) => message.includes('--code-')).map(({ level }) => level)).toEqual(Array.from({ length: 14 }, () => 'warn'));
+    expect(light.filter(({ level }) => level === 'error')).toEqual([]);
+    const own = themeProblemsIn(':root {\n  --code-string: #1b2b3c;\n}\n');
+    expect(own.map(({ level }) => level)).toEqual(['error', 'error']);
+  });
+
   test('counts contrast as WCAG does', () => {
     expect(contrast([0, 0, 0], [255, 255, 255])).toBeCloseTo(21, 5);
     expect(contrast([119, 119, 119], [255, 255, 255])).toBeCloseTo(4.48, 2);

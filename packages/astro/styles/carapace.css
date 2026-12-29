@@ -23,6 +23,13 @@
   --on-ink-muted: #b8c4d0; /* text on a dark band */
   --on-ink-faint: #7f8fa0; /* small print on a dark band */
   --code-text: #e7edf3; /* the words in a code block */
+  --code-keyword: #ff9db0; /* the colours of the pieces of code, worked out at build: a word of the language, and a heading in Markdoc */
+  --code-string: #a5e3a0; /* text in quotes */
+  --code-number: #f2c27a; /* a number, true, false */
+  --code-name: #8fc7ff; /* the name of a function or a tag */
+  --code-attribute: #d2b7ff; /* the name of an attribute or a parameter */
+  --code-comment: #9aa9b8; /* a comment */
+  --code-mark: #b8c4d0; /* brackets and other marks */
   --accent: #2f5bd3; /* buttons and the focus ring */
   --on-accent: #ffffff; /* the words on a button */
   --accent-ink: #2f5bd3; /* links, and small marks in the accent colour */
@@ -217,6 +224,35 @@ pre code {
   padding: 0;
   color: inherit;
   font-size: inherit;
+}
+
+/* The pieces of a code block, each in the theme's colour for its kind. The build sets the classes. */
+.code-keyword {
+  color: var(--code-keyword);
+}
+
+.code-string {
+  color: var(--code-string);
+}
+
+.code-number {
+  color: var(--code-number);
+}
+
+.code-name {
+  color: var(--code-name);
+}
+
+.code-attribute {
+  color: var(--code-attribute);
+}
+
+.code-comment {
+  color: var(--code-comment);
+}
+
+.code-mark {
+  color: var(--code-mark);
 }
 
 blockquote {
@@ -2329,6 +2365,13 @@ table :is(td, th):last-child :is(code, a) {
     --on-accent: #fff !important;
     --accent-ink: #000 !important;
     --code-text: #000 !important;
+    --code-keyword: #000 !important;
+    --code-string: #000 !important;
+    --code-number: #000 !important;
+    --code-name: #000 !important;
+    --code-attribute: #000 !important;
+    --code-mark: #000 !important;
+    --code-comment: #333 !important;
     --muted: #333 !important;
     --on-ink-faint: #333 !important;
     --line: #999 !important;
