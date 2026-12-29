@@ -670,15 +670,30 @@ describe('why a sign-in missed is in the log, as one of a fixed few words', () =
     expect(w.calls.filter((call) => call.url.includes('/login/oauth/access_token'))).toHaveLength(1);
   });
 
-  it('GitHub saying to slow down, which is not asked again at once', async () => {
+  it('GitHub saying to slow down once: the same code is asked about again after a second, and the person never sees it', async () => {
+    const { w, yesUrl } = await heldWorld({ limited: 1 });
+    let res!: Response;
+    expect(await outcomes(async () => ({ res } = await send(w, callback(yesUrl))))).toEqual(['miss-limit-429', 'second-ask', 'may']);
+    expect(res.status).toBe(303);
+    expect(w.waits).toEqual([1000]);
+  });
+
+  it('GitHub saying to slow down twice: asked a third time, two seconds after the second', async () => {
+    const { w, yesUrl } = await heldWorld({ limited: 2 });
+    expect(await outcomes(() => send(w, callback(yesUrl)))).toEqual(['miss-limit-429', 'miss-limit-429', 'second-ask', 'may']);
+    expect(w.waits).toEqual([1000, 2000]);
+  });
+
+  it('GitHub saying to slow down every time: three asks, then the page, and the person is not sent round again', async () => {
     const { w, yesUrl } = await heldWorld({ limited: true });
     let res!: Response;
-    expect(await outcomes(async () => ({ res } = await send(w, callback(yesUrl))))).toEqual(['miss-limit', 'no-sign-in']);
+    expect(await outcomes(async () => ({ res } = await send(w, callback(yesUrl))))).toEqual(['miss-limit-429', 'miss-limit-429', 'miss-limit-429', 'no-sign-in']);
+    expect(w.calls.filter((call) => call.url.includes('/login/oauth/access_token'))).toHaveLength(3);
     expect(res.status).toBe(400);
     const html = await res.text();
     expect(html).toContain('GitHub is limiting sign-ins for the moment.');
     expect(html).toContain('Sign in again');
-    expect(w.waits).toEqual([]);
+    expect(w.waits).toEqual([1000, 2000]);
   });
 
   it('the person couldn’t be read, and an ordinary 403 is not a limit', async () => {
@@ -691,7 +706,9 @@ describe('why a sign-in missed is in the log, as one of a fixed few words', () =
   it('a 403 that carries GitHub’s own sign of a limit is one', async () => {
     for (const headers of [{ 'retry-after': '60' }, { 'x-ratelimit-remaining': '0' }] as Record<string, string>[]) {
       const { w, yesUrl } = await heldWorld({ user: refusal(403, headers) });
-      expect(await outcomes(() => send(w, callback(yesUrl)))).toEqual(['miss-limit', 'no-sign-in']);
+      // The person's token was made, so the code is spent and is not asked about again.
+      expect(await outcomes(() => send(w, callback(yesUrl)))).toEqual(['miss-limit-user', 'no-sign-in']);
+      expect(w.waits).toEqual([]);
     }
   });
 
