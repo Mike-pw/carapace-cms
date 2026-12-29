@@ -550,4 +550,35 @@ describe('carapace check, on a real build', () => {
     expect(readFileSync(path.join(root, addressesFile), 'utf8')).not.toBe(before);
     expect(readAddresses(root)).toEqual(['/', '/about/', '/guides/', '/guides/brakes/']);
   }, 120_000);
+
+  test('against main, the statement says where to look and the agent gets the long form', async () => {
+    // Step L5, point 11. Main is the site before the change. The change gives one page a new title and takes one page away.
+    const [main, root] = [copy(), copy()];
+    for (const each of [main, root]) writeFileSync(path.join(each, addressesFile), '/\n/about/\n/guides/\n/guides/brakes/\n');
+    const about = path.join(root, 'content/about.mdoc');
+    writeFileSync(about, readFileSync(about, 'utf8').replace('title: About', 'title: About the workshop'));
+    const changed = path.join(root, '..', `${path.basename(root)}-changed.txt`);
+    const written = path.join(root, '..', `${path.basename(root)}-statement.md`);
+    writeFileSync(changed, 'content/about.mdoc\n');
+    const ran = await check(root, '--main', main, '--changed', changed, '--statement', written);
+    expect(ran.code, ran.out).toBe(0);
+    const said = readFileSync(written, 'utf8');
+    expect(said).toContain('### Where to look\n\n- **This changes 1 page.** Look at: `/about/`.\n- What a search result shows changed on 1 page (the title or the description).\n');
+    expect(said.indexOf('### Where to look')).toBeLessThan(said.indexOf('### What the checks found'));
+
+    // The same two sites, as data.
+    const data = JSON.parse((await check(root, '--main', main, '--json')).out) as { compared?: { changed: { address: string }[]; titles: { address: string; after: string }[] } };
+    expect(data.compared?.changed.map(({ address }) => address)).toEqual(['/about/']);
+    expect(data.compared?.titles[0]?.after).toContain('About the workshop');
+
+    // A change that changes nothing a visitor gets has no such section.
+    writeFileSync(about, readFileSync(about, 'utf8').replace('title: About the workshop', 'title: About'));
+    await check(root, '--main', main, '--changed', changed, '--statement', written);
+    expect(readFileSync(written, 'utf8')).not.toContain('Where to look');
+
+    // By hand, a branch git doesn't have is said in one line, and the check still passes.
+    const none = await check(root, '--against', 'no-such-branch-here');
+    expect(none.out).toContain("git has no branch named 'no-such-branch-here' to compare with, so the built pages weren’t compared.");
+    expect(none.code).toBe(0);
+  }, 180_000);
 });
