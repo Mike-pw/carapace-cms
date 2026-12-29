@@ -4,6 +4,7 @@ Items in a row or column, with even spacing. A few unlike items belong together 
 
 - `direction` (string, optional). Which way the items run. One of `"column"`, `"row"`. Default `"column"`.
 - `gap` (string, optional). The space between items. One of `"sm"`, `"md"`, `"lg"`. Default `"md"`.
+- `filter` (string, optional). A search box above the items, with this as its label, such as "Search the questions".
 
 Holds Markdown and other blocks.
 
