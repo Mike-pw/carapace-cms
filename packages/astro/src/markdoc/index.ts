@@ -4,6 +4,7 @@ import { highlight } from '../highlight.js';
 import { sharedSettings } from '../settings.js';
 import { say } from '../sums-run.js';
 import { pageSums, visibleAt, visibleBlocks } from '../sums.js';
+import { holdTabs, tabSet } from '../tab-sets.js';
 import { tagSchemas } from './schema.js';
 
 export { componentFile } from '../blocks.js';
@@ -177,6 +178,19 @@ export default function carapaceMarkdoc(): ResolvedAstroMarkdocConfig {
               : undefined;
           // The page's sums are read once, here, where the whole page is in hand. Each block that draws one is handed
           // its part: a calc its steps and its place, an output its answer, and a block with `visible` whether it shows.
+          // Tabs written one after another are one set, so each run is put in its holder before anything is drawn.
+          holdTabs(node);
+          const drawnTab = tags.tab;
+          if (drawnTab?.render) {
+            tags.tab = {
+              ...drawnTab,
+              // The holder of a run is drawn by the tab's own component, which is told so and handed nothing else.
+              transform: (each: Node, inner: Config) =>
+                each.attributes[tabSet] === true
+                  ? new Markdoc.Tag(drawnTab.render, { [tabSet]: true }, each.transformChildren(inner))
+                  : new Markdoc.Tag(drawnTab.render, each.transformAttributes(inner), each.transformChildren(inner)),
+            } satisfies Schema;
+          }
           const sums = pageSums(node);
           if (sums.any) {
             const lang = typeof config.variables?.[langVariable] === 'string' ? (config.variables[langVariable] as string) : 'en';

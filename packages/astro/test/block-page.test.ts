@@ -37,7 +37,7 @@ describe('the Markdoc of the page that shows every block', () => {
 
   test('holds no old block', () => {
     const old = Object.keys(registry).filter((tag) => !tags.includes(tag));
-    expect(old.sort()).toEqual(['entries', 'media', 'people', 'plans', 'stats']);
+    expect(old.sort()).toEqual(['entries', 'media', 'people', 'plans', 'stats', 'tabs']);
     for (const tag of old) expect(blockPageSource(registry, ['contact'], ['drinks'])).not.toContain(`{% ${tag} `);
   });
 

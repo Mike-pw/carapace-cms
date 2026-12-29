@@ -1,8 +1,10 @@
+import Markdoc, { type Node } from '@markdoc/markdoc';
 import { JSDOM } from 'jsdom';
 import { describe, expect, test } from 'vitest';
 import { checkPage, type FindFile } from '../src/check/page.js';
 import { registry } from '../src/registry/index.js';
 import { settingsFrom } from '../src/settings.js';
+import { holdTabs } from '../src/tab-sets.js';
 import { moved, watchTabs } from '../src/tabs-move.js';
 
 /** The tabs block (step 19): sections one under the other from the build, and a row of tabs once this script has run. */
@@ -173,9 +175,29 @@ describe('tabs, in the check and as Markdown', () => {
     expect(said('{% tabs %}\n{% /tabs %}')).toEqual([`'tabs' holds 'tab' blocks and nothing else.`]);
   });
 
-  test('a tab goes inside tabs, and needs its label', () => {
-    expect(said(phone)).toEqual([`'tab' goes inside 'tabs'.`]);
-    expect(said('{% tabs %}\n{% tab %}\nCall the workshop.\n{% /tab %}\n{% /tabs %}')).toHaveLength(1);
+  const online = '{% tab label="Online" %}\nPick a day.\n{% /tab %}';
+
+  test('tabs written one after another pass with no holder, anywhere a block goes', () => {
+    expect(said(`${phone}\n\n${online}`)).toEqual([]);
+    expect(said(`{% section %}\n${phone}\n\n${online}\n{% /section %}`)).toEqual([]);
+  });
+
+  test('a tab with no tab beside it is refused, with what to write, and a tab needs its label', () => {
+    expect(said(phone)).toEqual([`This 'tab' has no other tab beside it.`]);
+    expect(said(`${phone}\n\nSome words.\n\n${online}`)).toEqual([`This 'tab' has no other tab beside it.`, `This 'tab' has no other tab beside it.`]);
+    expect(said(`{% tab %}\nCall the workshop.\n{% /tab %}\n\n${online}`)).toHaveLength(1);
+  });
+
+  test('the build puts each run of tabs in one holder, and a second pass changes nothing', () => {
+    const document = Markdoc.parse(`${phone}\n\n${online}\n\nSome words.\n\n{% section %}\n${phone}\n\n${online}\n\n${online}\n{% /section %}\n\n{% tabs %}\n${phone}\n\n${online}\n{% /tabs %}`);
+    const shape = (): string => {
+      const names = (node: Node): string => (node.type === 'tag' ? `${node.attributes.tabSet === true ? 'set' : node.tag}(${node.children.filter((child) => child.type === 'tag').map(names).join(' ')})` : '');
+      return document.children.filter((child) => child.type === 'tag').map(names).join(' ');
+    };
+    holdTabs(document);
+    expect(shape()).toBe('set(tab() tab()) section(set(tab() tab() tab())) tabs(tab() tab())');
+    holdTabs(document);
+    expect(shape()).toBe('set(tab() tab()) section(set(tab() tab() tab())) tabs(tab() tab())');
   });
 
   test('the Markdown copy is each label in bold above what it holds', () => {

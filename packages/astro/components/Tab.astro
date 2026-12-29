@@ -1,5 +1,15 @@
 ---
-// One section of a tabs block: its label, then what it holds.
-const { label } = Astro.props;
+// One of a few sections of which a visitor wants one: its label, then what it holds. With no script the
+// sections sit one under the other, each under its label.
+// Tabs written one after another are one set, and the build hands this the whole run with `tabSet`: then it
+// draws the holder round them, and the script that turns the labels into a row.
+import TabsMove from './TabsMove.astro';
+
+const { label, tabSet } = Astro.props;
 ---
-<section class="tab"><p class="tab-label">{label}</p><slot /></section>
+{tabSet ? (
+  <div class="tabs"><slot /></div>
+  <TabsMove />
+) : (
+  <section class="tab"><p class="tab-label">{label}</p><slot /></section>
+)}

@@ -12,6 +12,7 @@ import { iconSetName } from '../icons.js';
 import { exampleOf, isShownOnly, kindOf, listFields, listOf, listShape, showNames } from '../lists.js';
 import { tagSchemas } from '../markdoc/schema.js';
 import { pageSums } from '../sums.js';
+import { tabAlone } from '../tab-sets.js';
 import { currentBlocks, renamedTags, type Registry } from '../registry/index.js';
 import { settingsFrom, type Settings } from '../settings.js';
 import { isSafeUrl, linkRule, urlRule } from '../url.js';
@@ -687,15 +688,15 @@ export function checkPage(
           error(lineOf(node), `'${tag}' holds Markdown images and nothing else.`, tag === 'gallery' ? 'Write each picture on a line of its own between the tags, such as: ![Two people repairing a bicycle](./workshop.jpg). For a picture with a caption, use figure.' : 'Write each logo on a line of its own between the tags, with the name as its alt text, such as: ![Shimano](./shimano.svg).');
         }
       }
-      // tabs holds tab blocks and nothing else, and a tab goes nowhere else. The old people and plans hold only their own
-      // item too, but a person or a plan goes anywhere.
+      // The old tabs, people and plans hold only their own item. The item itself goes anywhere.
       for (const [outer, item] of [['people', 'person'], ['plans', 'plan'], ['tabs', 'tab']] as const) {
         if (tag === outer && (node.children.length === 0 || node.children.some((child) => child.type !== 'tag' || child.tag !== item))) {
           error(lineOf(node), `'${outer}' holds '${item}' blocks and nothing else.`, `Write one {% ${item} %} for each, between the tags.`);
         }
-        if (tag === item && item === 'tab' && parents.at(-1)?.tag !== outer) {
-          error(lineOf(node), `'${item}' goes inside '${outer}'.`, `Put it between {% ${outer} %} and {% /${outer} %}.`);
-        }
+
+      }
+      if (tabAlone(node, parents.at(-1))) {
+        error(lineOf(node), `This 'tab' has no other tab beside it.`, 'Tabs are a choice of two or more: write another {% tab label="..." %} straight after this one. For one section that opens and closes, use details.');
       }
       if (tag === 'plan' && node.attributes.href !== undefined && !isText(node.attributes.action) && !Markdoc.Ast.isAst(node.attributes.action)) {
         error(lineOf(node), `'plan' has a link with no words for its button.`, 'Add action="..." with the words on the button, such as action="Book a tune-up".');

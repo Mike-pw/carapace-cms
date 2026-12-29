@@ -2,7 +2,7 @@ content/index.mdoc:1  error  The metadata needs 'description'.
   fix: Add a line between the --- lines, like this: description: When the shop is open, and when it is closed.
 
 content/index.mdoc:7  error  'lightbox' is not a tag in the registry.
-  fix: Use one of: section, grid, stack, card, embed, callout, button, icon, form, input, figure, details, tabs, tab, aside, hero, steps, stat, calc, output, collection, business, quote, badge, gallery, carousel, person, timeline, plan, logos, table. Or write it as plain Markdown.
+  fix: Use one of: section, grid, stack, card, embed, callout, button, icon, form, input, figure, details, tab, aside, hero, steps, stat, calc, output, collection, business, quote, badge, gallery, carousel, person, timeline, plan, logos, table. Or write it as plain Markdown.
 
 content/index.mdoc:11  error  'card' has no attribute 'colour'.
   fix: Remove it, or use one of: href, tone, span, visible.
