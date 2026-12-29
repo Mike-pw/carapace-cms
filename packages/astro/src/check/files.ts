@@ -1,4 +1,4 @@
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { parse as parseYaml } from 'yaml';
 import { contentFolder } from '../folders.js';
@@ -96,6 +96,73 @@ export function dataProblems(file: string, source: string): Problem[] {
   }
 }
 
+/** A picture served exactly as it is, and how large one may be before a visitor on a phone feels it. */
+const servedPicture = /\.(png|jpe?g|webp|avif|gif)$/i;
+export const largestServed = 500_000;
+
+/** `robots.txt` that tells every search engine to stay out of the whole site: `Disallow: /` under `User-agent: *`. */
+export function robotsProblems(file: string, source: string): Problem[] {
+  let everyone = false;
+  let rules = false;
+  const lines = source.split('\n');
+  for (const [at, written] of lines.entries()) {
+    const [name = '', ...rest] = written.replace(/#.*$/, '').split(':');
+    const value = rest.join(':').trim();
+    const field = name.trim().toLowerCase();
+    if (field === 'user-agent') {
+      // A new group starts at the first User-agent after a rule.
+      if (rules) everyone = false;
+      rules = false;
+      everyone ||= value === '*';
+    } else if (field === 'disallow' || field === 'allow') {
+      rules = true;
+      if (everyone && field === 'disallow' && value === '/') {
+        return [warn(file, at + 1, 'This tells every search engine to stay out of the whole site.', 'If that is meant, there is nothing to do. If it isn’t, take the line out. To keep one page out of search, write noindex: true in that page’s metadata.')];
+      }
+    }
+  }
+  return [];
+}
+
+/** A line of the host's own redirects file that sends a visitor to another site. */
+export function redirectProblems(file: string, source: string): Problem[] {
+  return source.split('\n').flatMap((written, at) => {
+    const [from, to] = written.replace(/#.*$/, '').trim().split(/\s+/);
+    const host = from && to ? elsewhere.exec(to)?.[1] : undefined;
+    return host ? [warn(file, at + 1, `This sends a visitor from ${from} to another site, ${host}.`, 'If that is meant, there is nothing to do. Whoever approves this change should know the address leaves the site.')] : [];
+  });
+}
+
+/**
+ * Harm an owner wouldn't notice (step L5, point 3), each a warning: nothing here is wrong in itself, and
+ * each can be exactly what was meant. So each says what it does, and what to do if it wasn't.
+ */
+export function harmProblems(root: string, files: readonly RepoFile[]): Problem[] {
+  const read = (file: string): string => readFileSync(path.join(root, file), 'utf8');
+  const has = (file: string): boolean => files.some((each) => each.file === file && !each.link);
+  const home = `${contentFolder}/index.mdoc`;
+  let hidden = false;
+  if (has(home)) {
+    const front = /^---\n([\s\S]*?)\n---/.exec(read(home))?.[1] ?? '';
+    hidden = /^noindex:\s*true\s*$/m.test(front);
+  }
+  return [
+    ...(has('public/robots.txt') ? robotsProblems('public/robots.txt', read('public/robots.txt')) : []),
+    ...(has('public/_redirects') ? redirectProblems('public/_redirects', read('public/_redirects')) : []),
+    ...(hidden
+      ? [warn(home, 1 + read(home).split('\n').findIndex((line) => /^noindex:\s*true\s*$/.test(line)), 'The home page is hidden from search engines.', 'If that is meant, there is nothing to do. If it isn’t, take noindex: true out of its metadata.')]
+      : []),
+    ...files
+      .filter(({ file, link }) => !link && file.startsWith('public/') && servedPicture.test(file))
+      .flatMap(({ file }) => {
+        const { size } = statSync(path.join(root, file));
+        return size > largestServed
+          ? [warn(file, 1, `This picture is ${Math.round(size / 1000).toLocaleString('en-US')} KB, and a file in public/ is sent to every visitor exactly as it is.`, 'A picture for a page goes beside the page in content/, where the build makes it small enough for a phone. For one that has to stay here, save it smaller.')]
+          : [];
+      }),
+  ];
+}
+
 /** Everything the files that can't run code say about themselves, outside `content/`, which has its own checks. */
 export function fileProblems(root: string): Problem[] {
   const files = repoFiles(root);
@@ -103,6 +170,7 @@ export function fileProblems(root: string): Problem[] {
   const outside = files.filter(({ file, link }) => !link && !file.startsWith(`${contentFolder}/`) && cantRun(file));
   return [
     ...linksOutsideContent(root, files),
+    ...harmProblems(root, files),
     ...outside.flatMap(({ file }) => {
       const type = typeOf(file);
       if (type === 'css') return stylesheetProblems(file, read(file));

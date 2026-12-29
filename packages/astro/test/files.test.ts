@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { describe, expect, test } from 'vitest';
-import { dataProblems, fileProblems, repoFiles, stylesheetProblems } from '../src/check/files.js';
+import { dataProblems, fileProblems, largestServed, redirectProblems, repoFiles, robotsProblems, stylesheetProblems } from '../src/check/files.js';
 import { check } from '../src/check/index.js';
 
 /** What the files that can't run code hold (step L5, points 1 and 2). Each finding is a warning, since each is new. */
@@ -115,5 +115,38 @@ describe('the files beside the pages, in one site', () => {
   test('code and Carapace’s own files are not this check’s to read', () => {
     const root = site({ 'package.json': '{', 'tsconfig.json': '{ // a comment\n}', 'src/blocks.mjs': 'export const blocks = {', 'wrangler.jsonc': '{ // a comment\n}' });
     expect(said(root)).toEqual([]);
+  });
+});
+
+/** Harm an owner wouldn't notice (step L5, point 3). Each can be what was meant, so each is a warning that says what it does. */
+describe('harm an owner wouldn’t notice', () => {
+  test('robots.txt that shuts every search engine out of the whole site', () => {
+    const shut = (text: string): number[] => robotsProblems('public/robots.txt', text).map(({ line }) => line);
+    expect(shut('User-agent: *\nDisallow: /\n')).toEqual([2]);
+    expect(shut('# Keep out\nuser-agent: GPTBot\nUser-Agent: *\ndisallow: / # all of it\n')).toEqual([4]);
+    // One engine alone, one folder, an empty Disallow (which allows everything), and a later group for everyone that allows.
+    expect(shut('User-agent: GPTBot\nDisallow: /\n')).toEqual([]);
+    expect(shut('User-agent: *\nDisallow: /drafts/\n')).toEqual([]);
+    expect(shut('User-agent: *\nDisallow:\n')).toEqual([]);
+    expect(shut('User-agent: GPTBot\nDisallow: /\n\nUser-agent: *\nAllow: /\n')).toEqual([]);
+    expect(shut('User-agent: *\nAllow: /\n\nUser-agent: GPTBot\nDisallow: /\n')).toEqual([]);
+  });
+
+  test('a redirect that leaves the site is named with where it goes', () => {
+    const text = '# Old shop\n/shop/* https://shop.example.com/:splat 301\n/old /new 301\n/feed  //feeds.example.org/riverside\n';
+    expect(redirectProblems('public/_redirects', text).map(({ line, message }) => `${line} ${message}`)).toEqual([
+      '2 This sends a visitor from /shop/* to another site, shop.example.com.',
+      '4 This sends a visitor from /feed to another site, feeds.example.org.',
+    ]);
+  });
+
+  test('a hidden home page and a large picture in public/ are said, and the same in content/ are not', () => {
+    const hiddenPage = '---\ntitle: Home\nnoindex: true\ndescription: The home page of a site made to read what the check says about the files beside its pages.\n---\n\n# Home\n';
+    const big = 'x'.repeat(largestServed + 1);
+    const root = site({ 'content/index.mdoc': hiddenPage, 'content/about.mdoc': hiddenPage, 'public/hill.jpg': big, 'public/small.png': 'x', 'content/hill.jpg': big, 'public/big.pdf': big });
+    expect(said(root)).toEqual([
+      'warn content/index.mdoc:3 The home page is hidden from search engines.',
+      'warn public/hill.jpg:1 This picture is 500 KB, and a file in public/ is sent to every visitor exactly as it is.',
+    ]);
   });
 });
