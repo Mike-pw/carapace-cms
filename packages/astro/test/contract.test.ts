@@ -155,6 +155,8 @@ describe('the stylesheet’s side of the contract', () => {
   test('a details in a page fades open and shuts at once, and the header’s menus are left alone', () => {
     const closed = bodyOf("details:not([name='site-nav'], .site-menu)::details-content");
     expect(closed).toContain('opacity: 0');
+    // The line that is always there keeps its own room and weight (a change once dropped this rule, and no test saw it).
+    expect(bodyOf('summary')).toMatch(/font-weight: 650;[\s\S]*padding: 0\.9rem 0/);
     // It shuts at once: the transition is on the open state only.
     expect(closed).not.toContain('transition');
     const open = bodyOf("details:not([name='site-nav'], .site-menu)[open]::details-content");
