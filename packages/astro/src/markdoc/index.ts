@@ -1,5 +1,6 @@
 import { component, Markdoc, nodes, type ResolvedAstroMarkdocConfig } from '@astrojs/markdoc/config';
 import type { Config, Node, Schema } from '@markdoc/markdoc';
+import { highlight } from '../highlight.js';
 import { sharedSettings } from '../settings.js';
 import { tagSchemas } from './schema.js';
 
@@ -39,6 +40,20 @@ export default function carapaceMarkdoc(): ResolvedAstroMarkdocConfig {
 
   return {
     nodes: {
+      // A code block's colours are worked out here, at build, as a class on each piece. The stylesheet
+      // gives each class one of the theme's colours, so the page holds no style and needs no script.
+      fence: {
+        attributes: Markdoc.nodes.fence.attributes,
+        transform: (node) => {
+          const { content, language } = node.attributes as { content?: unknown; language?: unknown };
+          const lines = highlight(typeof content === 'string' ? content.replace(/\n$/, '') : '', typeof language === 'string' ? language : undefined);
+          const drawn = lines.flatMap((line, at) => [
+            ...line.map(({ text, kind }) => (kind === 'plain' ? text : new Markdoc.Tag('span', { class: `code-${kind}` }, [text]))),
+            ...(at < lines.length - 1 ? ['\n'] : []),
+          ]);
+          return new Markdoc.Tag('pre', typeof language === 'string' && language !== '' ? { 'data-language': language } : {}, [new Markdoc.Tag('code', {}, drawn)]);
+        },
+      },
       document: {
         ...document,
         // A Markdown image, ![alt](./file.jpg), is drawn by the component the page's route hands over, which is
