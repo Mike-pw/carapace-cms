@@ -15,10 +15,10 @@ describe('the Markdoc of the page that shows every block', () => {
     const source = blockPageSource(registry, ['contact']);
     for (const tag of tags) expect(source).toContain(`### ${tag}\n`);
     // Under the groups, in their order, as the list an agent reads is.
-    expect([...source.matchAll(/^## (.+)$/gm)].map((match) => match[1])).toEqual(grouped(registry).map(({ title }) => title));
-    expect(source.indexOf('## Layout\n\n### section\n')).toBe(0);
+    expect([...source.matchAll(/^## (.+) blocks$/gm)].map((match) => match[1])).toEqual(grouped(registry).map(({ title }) => title));
+    expect(source.indexOf('## Layout blocks\n\n### hero\n')).toBe(0);
     // An example's own headings sit under its block's, and never skip a level.
-    expect(source).not.toMatch(/^#{1,3} (?![a-z]+\n)(?!Layout|Opening|Showing|Making|People|Getting|Folding)/m);
+    expect(source).not.toMatch(/^#{1,3} (?![a-z]+\n)(?!Layout|Forms|Text|Media|Data|People)/m);
     expect(source).toContain('{% callout type="warning" %}');
   });
 

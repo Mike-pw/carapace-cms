@@ -298,9 +298,9 @@ describe('a config error', () => {
 
   test('a tag in a group that isn’t one', () => {
     expect(config({ name: 'quotes', components: { pullquote: { ...pullquote, group: 'quotes' } } })).toThrow(
-      "The tag 'pullquote' of plugin 'quotes' names the group 'quotes', which is not one. Leave group out, or make it one of: layout, opening, showing, case, people, response, folding.",
+      "The tag 'pullquote' of plugin 'quotes' names the group 'quotes', which is not one. Leave group out, or make it one of: layout, forms, text, media, data, people.",
     );
-    expect(config({ name: 'quotes', components: { pullquote: { ...pullquote, group: 'case' } } })).not.toThrow();
+    expect(config({ name: 'quotes', components: { pullquote: { ...pullquote, group: 'people' } } })).not.toThrow();
   });
 
   test('a tag without a component, or that isn’t a whole registry entry', () => {

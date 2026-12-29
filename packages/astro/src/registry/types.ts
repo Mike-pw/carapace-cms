@@ -9,8 +9,8 @@ export type AttributeType = 'string' | 'number' | 'boolean' | 'url' | 'link';
 
 export type AttributeValue = string | number | boolean;
 
-/** The groups the blocks are listed under, by what a page uses them for. */
-export type BlockGroup = 'layout' | 'opening' | 'showing' | 'case' | 'people' | 'response' | 'folding';
+/** The groups the blocks are listed under, by what kind of thing each is. */
+export type BlockGroup = 'layout' | 'forms' | 'text' | 'media' | 'data' | 'people';
 
 export interface RegistryAttribute {
   type: AttributeType;

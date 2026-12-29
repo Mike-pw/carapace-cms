@@ -27,26 +27,32 @@ const calloutLabels: Record<string, string> = { note: 'Note', tip: 'Tip', warnin
 
 /**
  * The groups a block can be in, in the order they are listed everywhere: the list an agent
- * reads, the page that shows every block, and the library on carapace-cms.com.
+ * reads, the page that shows every block, and the library on carapace-cms.com. The names are the
+ * ones other libraries use, so nobody has to learn ours. Each group lists Carapace's blocks from
+ * the most used to the least, and a group is listed in that order.
  */
-export const blockGroups: readonly { id: BlockGroup; title: string }[] = [
-  { id: 'layout', title: 'Layout' },
-  { id: 'opening', title: 'Opening a page' },
-  { id: 'showing', title: 'Showing things' },
-  { id: 'case', title: 'Making a case' },
-  { id: 'people', title: 'People and prices' },
-  { id: 'response', title: 'Getting a response' },
-  { id: 'folding', title: 'Folding content' },
+export const blockGroups: readonly { id: BlockGroup; title: string; blocks: readonly string[] }[] = [
+  { id: 'layout', title: 'Layout', blocks: ['hero', 'section', 'grid', 'stack', 'aside'] },
+  { id: 'forms', title: 'Forms', blocks: ['button', 'form'] },
+  { id: 'text', title: 'Text', blocks: ['card', 'callout', 'details', 'steps', 'badge', 'icon'] },
+  { id: 'media', title: 'Media', blocks: ['figure', 'gallery', 'carousel', 'media', 'logos'] },
+  { id: 'data', title: 'Data', blocks: ['table', 'stats', 'plans', 'plan', 'timeline', 'entries', 'business'] },
+  { id: 'people', title: 'People', blocks: ['people', 'person', 'quote'] },
 ];
 
 /** What a block with no group is listed under: a site's own block, or a plugin's, that names none. */
 export const ownGroup = 'This site’s own';
 
-/** The blocks of a registry under their groups, in the groups' order and then the registry's. A group with no block is left out. */
+/** The blocks of a registry under their groups, in the groups' order. Inside a group, Carapace's blocks come in the group's own order, then any other in the registry's. A group with no block is left out. */
 export function grouped(blocks: Registry): { title: string; names: string[] }[] {
   const names = Object.keys(blocks);
+  const place = (order: readonly string[], name: string): number => (order.includes(name) ? order.indexOf(name) : order.length);
   return [
-    ...blockGroups.map(({ id, title }) => ({ title, names: names.filter((name) => blocks[name]?.group === id) })),
+    ...blockGroups.map(({ id, title, blocks: order }) => ({
+      title,
+      // A sort keeps the registry's order for two blocks the group doesn't place.
+      names: names.filter((name) => blocks[name]?.group === id).sort((a, b) => place(order, a) - place(order, b)),
+    })),
     { title: ownGroup, names: names.filter((name) => !blockGroups.some(({ id }) => id === blocks[name]?.group)) },
   ].filter((group) => group.names.length > 0);
 }
@@ -170,7 +176,7 @@ Simple plans for small sites.
     markdown: ({ href }, children) =>
       blocks(href === undefined ? children : [...children, link(href, href)]),
     behaviour: null,
-    group: 'showing',
+    group: 'text',
   },
 
   media: {
@@ -219,7 +225,7 @@ Simple plans for small sites.
       return type === 'image' ? `!${link(alt, src)}` : link(alt ?? src, src);
     },
     behaviour: null,
-    group: 'showing',
+    group: 'media',
   },
 
   callout: {
@@ -242,7 +248,7 @@ We are closed on public holidays.
     markdown: ({ type }, children, { words = {} } = { forms: {} }) =>
       quote(blocks([`**${words[String(type)] ?? calloutLabels[String(type)] ?? 'Note'}**`, ...children])),
     behaviour: null,
-    group: 'response',
+    group: 'text',
   },
 
   button: {
@@ -272,7 +278,7 @@ We are closed on public holidays.
 `,
     markdown: ({ href, label }) => link(label, href),
     behaviour: null,
-    group: 'response',
+    group: 'forms',
   },
   icon: {
     description: 'An icon from the Lucide set.',
@@ -294,7 +300,7 @@ We are closed on public holidays.
 `,
     markdown: ({ label }) => text(label),
     behaviour: null,
-    group: 'showing',
+    group: 'text',
   },
 
   form: {
@@ -329,7 +335,7 @@ We reply within two working days.
       return blocks([...children, asked.length > 0 ? `*${word('formAsks', 'A form on this page asks for:')}*` : `*${word('formHere', 'This page has a form.')}*`, asked.join('\n'), `*${word('formButton', 'Its button says')} “${text(submit) || form?.submit || word('send', 'Send')}”.*`]);
     },
     behaviour: null,
-    group: 'response',
+    group: 'forms',
   },
 
   figure: {
@@ -349,7 +355,7 @@ We reply within two working days.
 `,
     markdown: ({ caption }, children) => blocks([...children, `*${text(caption)}*`]),
     behaviour: null,
-    group: 'showing',
+    group: 'media',
   },
 
   details: {
@@ -369,7 +375,7 @@ Yes, up to a day before.
 `,
     markdown: ({ summary }, children) => blocks([`**${text(summary)}**`, ...children]),
     behaviour: null,
-    group: 'folding',
+    group: 'text',
   },
 
   aside: {
@@ -433,7 +439,7 @@ Repairs, parts and honest advice since 1987.
     markdown: ({ image, alt, decorative }, children) =>
       blocks([...children, image !== undefined && decorative !== true ? `!${link(alt, image)}` : '']),
     behaviour: null,
-    group: 'opening',
+    group: 'layout',
   },
 
   steps: {
@@ -449,7 +455,7 @@ Repairs, parts and honest advice since 1987.
 `,
     markdown: (_, children) => blocks(children),
     behaviour: null,
-    group: 'case',
+    group: 'text',
   },
 
   stats: {
@@ -465,7 +471,7 @@ Repairs, parts and honest advice since 1987.
 `,
     markdown: (_, children) => blocks(children),
     behaviour: null,
-    group: 'case',
+    group: 'data',
   },
 
   entries: {
@@ -520,7 +526,7 @@ Repairs, parts and honest advice since 1987.
     // What a list holds is the site's, so the site's data writes it. This file imports nothing, since the guides are written from it as it stands.
     markdown: (attributes, _children, site) => site?.entries?.(attributes) ?? '',
     behaviour: null,
-    group: 'showing',
+    group: 'data',
   },
   business: {
     description: 'The business’s address, phone, email and opening hours, from `content/site.json`, with a link to a map.',
@@ -548,7 +554,7 @@ Repairs, parts and honest advice since 1987.
       ]);
     },
     behaviour: null,
-    group: 'response',
+    group: 'data',
   },
 
   quote: {
@@ -578,7 +584,7 @@ They had my bike back on the road the same day.
 `,
     markdown: ({ by, role }, children) => blocks([quote(blocks(children)), `— ${text(by)}${role ? `, ${text(role)}` : ''}`]),
     behaviour: null,
-    group: 'case',
+    group: 'people',
   },
 
   badge: {
@@ -603,7 +609,7 @@ They had my bike back on the road the same day.
 `,
     markdown: ({ label }) => `(${text(label)})`,
     behaviour: null,
-    group: 'response',
+    group: 'text',
   },
 
   gallery: {
@@ -638,7 +644,7 @@ They had my bike back on the road the same day.
 `,
     markdown: (_, children) => blocks(children),
     behaviour: null,
-    group: 'showing',
+    group: 'media',
   },
 
   carousel: {
@@ -664,7 +670,7 @@ Honest advice, and a fair price.
 `,
     markdown: (_, children) => blocks(children),
     behaviour: 'carousel-move',
-    group: 'showing',
+    group: 'media',
   },
 
   people: {
@@ -732,7 +738,7 @@ Twenty years of building wheels.
 `,
     markdown: (_, children) => blocks(children),
     behaviour: null,
-    group: 'case',
+    group: 'data',
   },
 
   plans: {
@@ -765,7 +771,7 @@ Twenty years of building wheels.
 `,
     markdown: (_, children) => children.filter(Boolean).map(listItem).join('\n'),
     behaviour: null,
-    group: 'people',
+    group: 'data',
   },
 
   plan: {
@@ -820,7 +826,7 @@ Twenty years of building wheels.
     markdown: ({ name, price, per, href, action }, children) =>
       blocks([`**${text(name)}**: ${text(price)}${per ? ` ${text(per)}` : ''}`, ...children, href !== undefined && action ? link(action, href) : '']),
     behaviour: null,
-    group: 'people',
+    group: 'data',
   },
 
   logos: {
@@ -835,7 +841,7 @@ Twenty years of building wheels.
 `,
     markdown: (_, children) => blocks(children),
     behaviour: null,
-    group: 'case',
+    group: 'media',
   },
 
   table: {
@@ -864,6 +870,6 @@ Twenty years of building wheels.
       return [header, rule, ...body].join('\n');
     },
     behaviour: null,
-    group: 'showing',
+    group: 'data',
   },
 };

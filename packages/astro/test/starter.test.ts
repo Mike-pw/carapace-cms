@@ -42,5 +42,5 @@ test('the block list is one line for each block, and each block has a file of it
   expect(named.sort()).toEqual(readdirSync(`${repo}${guides}/blocks`).sort());
   expect(list).not.toContain('```');
   // Under the groups, in the registry's order of them.
-  expect([...list.matchAll(/^## (.+)$/gm)].map(([, title]) => title)).toEqual(['Layout', 'Opening a page', 'Showing things', 'Making a case', 'People and prices', 'Getting a response', 'Folding content']);
+  expect([...list.matchAll(/^## (.+)$/gm)].map(([, title]) => title)).toEqual(['Layout', 'Forms', 'Text', 'Media', 'Data', 'People']);
 });
