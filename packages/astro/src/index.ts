@@ -14,6 +14,7 @@ import { writeHeaders } from './headers.js';
 import { siteStylesFile } from './folders.js';
 import { legacyFiles } from './legacy.js';
 import { entriesMarkdown } from './lists.js';
+import { removeUnlinkedOriginals } from './originals.js';
 import { writeShareImages } from './share.js';
 import { settingsFile, withSettingsFile } from './settings-file.js';
 import { blocksFile, readBlocksFile } from './site-blocks.js';
@@ -87,6 +88,7 @@ export default function carapace(options: CarapaceOptions = {}): AstroIntegratio
   shareSettings(settings);
   let root = process.cwd();
   let base = '/';
+  let assetsFolder = '_astro';
   /** The site's address: `site` in the Astro config, or `url` in content/site.json. */
   let site: string | undefined;
   /** The sitemap another integration writes, when the site has one: @astrojs/sitemap's file. */
@@ -224,6 +226,7 @@ export default function carapace(options: CarapaceOptions = {}): AstroIntegratio
       // whose metadata is wrong.
       'astro:config:done': ({ config, logger }) => {
         base = config.base;
+        assetsFolder = config.build.assets;
         site = config.site ?? site;
         theirSitemap = config.integrations.some(({ name }) => name === '@astrojs/sitemap') ? 'sitemap-index.xml' : undefined;
         // `carapace check` has just run the content check itself.
@@ -261,6 +264,9 @@ export default function carapace(options: CarapaceOptions = {}): AstroIntegratio
           writeFileSync(page, withoutPolicy(readFileSync(page, 'utf8'), ours));
         }
 
+        // A picture's original that no page links to still says where a photo was taken. It goes before the check reads the built site.
+        const originals = removeUnlinkedOriginals(out, assetsFolder);
+
         const result = withoutRepeats(checkBuilt(root, out, settings, { base, legacy }), said);
         if (resultFile) {
           writeFileSync(resultFile, JSON.stringify(result));
@@ -272,6 +278,10 @@ export default function carapace(options: CarapaceOptions = {}): AstroIntegratio
         if (result.problems.length > 0) logger.warn(reportBuilt(result));
         else if (result.legacy.length > 0) logger.warn(legacyNote(result.legacy));
         logger.info(`The built HTML of ${result.pages} ${result.pages === 1 ? 'page' : 'pages'} is inside the allow-list.`);
+
+        if (originals.length > 0) {
+          logger.info(`Took ${originals.length} ${originals.length === 1 ? 'original picture' : 'original pictures'} out of the built site. No page links to ${originals.length === 1 ? 'it' : 'them'}, and the pages use the smaller copies.`);
+        }
 
         // The headers the host sends. A site that still has a file of its own keeps it, and is told.
         if (!writeHeaders(out, base)) {
