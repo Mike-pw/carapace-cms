@@ -373,12 +373,14 @@ describe('a built site with a form of every field type', () => {
     const changed = path.join(path.dirname(root), 'changed.txt');
     const written = path.join(path.dirname(root), 'statement.md');
     writeFileSync(changed, `${settingsFile}\n`);
-    writeFileSync(settings, `${JSON.stringify({ forms: { contact: { ...everyType, endpoint: 'https://collect.example/x' } } }, null, 2)}\n`);
+    writeFileSync(settings, `${JSON.stringify({ forms: { contact: { ...everyType, endpoint: 'https://collect.example/x' } }, analytics: { cloudflare: 'a'.repeat(32) } }, null, 2)}\n`);
     await run([bin, 'check', '--root', root, '--changed', changed, '--statement', written, '--main', main]);
     writeFileSync(settings, `${JSON.stringify({ forms: { contact: everyType } }, null, 2)}\n`);
     expect(readFileSync(written, 'utf8')).toContain(
       '### Where the forms send what visitors type\n\n- **The form `contact` now sends what a visitor types to `https://collect.example/x`.** Before, it went to `https://forms.example/f/abc`.\n',
     );
+    // The same change turns analytics on. That is a host the site reaches, so it is named too (step L5, point 6).
+    expect(readFileSync(written, 'utf8')).toContain('### Other sites this one may reach\n\n- **Every page now loads Cloudflare Web Analytics.**');
   }, 120_000);
 
   test('a wrong definition stops the build with the same words the check uses', async () => {
