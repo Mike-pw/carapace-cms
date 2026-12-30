@@ -310,7 +310,7 @@ describe('once the site is built', () => {
       const site = builtSite({
         'index.html': page('/about/', '/about', '/prices/#lunch', '/prices/?tab=2', '/menu.pdf', '/sitemap.xml', '/llms.txt', '/about/index.md', 'about/', './prices/', '#top', ''),
         'about/index.html': page('../', '../prices/', '/'),
-        'prices/index.html': page(),
+        'prices/index.html': '<!doctype html><html><body><h2 id="lunch">Lunch</h2></body></html>',
         'menu.pdf': 'x',
       });
       expect(found(site)).toEqual([]);
@@ -319,6 +319,18 @@ describe('once the site is built', () => {
     test('an address with a letter outside English is the same address however it is written', () => {
       const site = builtSite({ 'index.html': page('/café/', '/caf%C3%A9/', '/caf%C3%A9'), 'café/index.html': page() }, list([{ from: '/kaffee/', to: '/caf%C3%A9/' }]));
       expect(found(site)).toEqual([]);
+    });
+
+    test('a link to a part the page doesn’t have is a warning, on this page or another, with the nearest part', () => {
+      const site = builtSite({
+        'index.html': page('/prices/#lunhc', '#nowhere', '#top', '/prices/#:~:text=lunch', '/menu.pdf#page=2', '#'),
+        'prices/index.html': '<!doctype html><html><body><h2 id="lunch">Lunch</h2></body></html>',
+        'menu.pdf': 'x',
+      });
+      expect(addressProblems(site).map(({ level, message, fix }) => `${level} ${message} ${fix}`)).toEqual([
+        'warn A link leads to #lunhc, and /prices/ has no part with that name. The link opens the page at its top. Link to #lunch, the nearest part the page has.',
+        'warn A link leads to #nowhere, and this page has no part with that name. The link opens the page at its top. A heading’s name is its words in small letters with hyphens: "## Opening hours" is #opening-hours. Link to one the page has, or take the # and what follows it out.',
+      ]);
     });
 
     test('a link that leaves the site isn’t this check’s', () => {

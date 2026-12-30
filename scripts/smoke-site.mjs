@@ -74,7 +74,8 @@ export const collections = { pages: pages() };
 );
 write('src/blocks/Sticker.astro', '---\nconst { label } = Astro.props;\n---\n<p class="sticker">{label}</p>\n');
 // What the default layout draws the header and the footer from.
-write('content/site.json', JSON.stringify({ name: 'Smoke site', nav: [{ label: 'Home', href: '/' }] }, null, 2));
+// A new site: "setup" is true until its first build, and until then the check doesn't ask for its address.
+write('content/site.json', JSON.stringify({ name: 'Smoke site', setup: true, nav: [{ label: 'Home', href: '/' }] }, null, 2));
 // The site's own stylesheet, which loads after the package's.
 // A colour for light and for dark: one set for light only is used in dark too, where the check fails it as unreadable.
 write('src/styles/custom.css', ':root {\n  --accent: #b00020;\n}\n@media (prefers-color-scheme: dark) {\n  :root {\n    --accent: #ff8a9b;\n  }\n}\n');

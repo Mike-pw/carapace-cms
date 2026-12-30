@@ -149,9 +149,7 @@ describe('a block from a plugin', () => {
     expect(checkPage(source, 'content/index.mdoc', settingsFrom({ plugins: [reviews()] }))).toMatchObject([
       {
         line: 12,
-        fix:
-          "Did you mean 'pullquote'? Use one of: section, grid, stack, card, embed, callout, button, icon, form, input, figure, details, tab, aside, hero, steps, stat, calc, output, collection, business, quote, badge, gallery, carousel, person, timeline, plan, logos, table, pullquote. " +
-          'Or write it as plain Markdown.',
+        fix: "Did you mean 'pullquote'? blocks.md lists every block. Or write it as plain Markdown.",
       },
     ]);
   });

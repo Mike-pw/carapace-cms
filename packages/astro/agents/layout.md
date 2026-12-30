@@ -43,7 +43,7 @@ import logo from '../assets/logo.svg';
 </Default>
 ```
 
-A share image, for every page. The file goes in `public/` and the address is whole:
+One share image for the whole site, in place of the ones the build draws. The file goes in `public/` and the address is whole. For one page only, no layout is needed: name a picture beside the page in its metadata, `image: ./share.jpg`.
 
 ```astro
 <Fragment slot="head">

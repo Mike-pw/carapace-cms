@@ -330,9 +330,15 @@ describe('the registry is the whole grammar', () => {
   test('a tag outside the registry gets the nearest name', () => {
     const [problem] = problemsIn(page('{% callot %}\nText.\n{% /callot %}\n'));
     expect(problem?.message).toBe("'callot' is not a tag in the registry.");
-    expect(problem?.fix).toBe(
-      "Did you mean 'callout'? Use one of: section, grid, stack, card, embed, callout, button, icon, form, input, figure, details, tab, aside, hero, steps, stat, calc, output, collection, business, quote, badge, gallery, carousel, person, timeline, plan, logos, table. Or write it as plain Markdown.",
-    );
+    expect(problem?.fix).toBe("Did you mean 'callout'? blocks.md lists every block. Or write it as plain Markdown.");
+  });
+
+  test('a name another tool uses gets the block that does that job here, and a name that means nothing gets the list', () => {
+    const fixOf = (tag: string): string | undefined => problemsIn(page(`{% ${tag} %}\nText.\n{% /${tag} %}\n`))[0]?.fix;
+    expect(fixOf('pricing-table')).toBe("Did you mean 'plan'? blocks.md lists every block. Or write it as plain Markdown.");
+    expect(fixOf('testimonial')).toBe("Did you mean 'quote'? blocks.md lists every block. Or write it as plain Markdown.");
+    expect(fixOf('faq')).toBe("Did you mean 'details'? blocks.md lists every block. Or write it as plain Markdown.");
+    expect(fixOf('zzzzzz')).toMatch(/^Use one of: section, grid, .*\. Or write it as plain Markdown\.$/);
   });
 
   test('table is in it', () => {

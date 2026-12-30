@@ -2,7 +2,7 @@ import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import type { Problem } from './check/page.js';
 import { address as addressOf, builtPages, links, type BuiltResult } from './check/html.js';
-import { distance } from './closest.js';
+import { closest, distance, isNear } from './closest.js';
 import { contentFolder } from './folders.js';
 import type { Site } from './plugin.js';
 
@@ -411,13 +411,22 @@ export function addressProblems(site: Site): Problem[] {
   const lineOf = (lines: readonly string[], href: string): number =>
     lines.findIndex((line) => line.includes(`(${href})`) || line.includes(`"${href}"`) || line.includes(`'${href}'`) || line.includes(`(${href} `)) + 1;
   const told = new Set<string>();
+  // What each built page holds that a link can point into: the id of a heading, or of anything else.
+  const idsOf = new Map<string, Set<string>>();
+  const byAddress = new Map(built.pages.map((each) => [key(`${under}${each.address}`), each] as const));
+  const idsAt = (address: string): Set<string> | undefined => {
+    const at = byAddress.get(key(address));
+    if (!at) return undefined;
+    if (!idsOf.has(key(address))) idsOf.set(key(address), new Set([...at.html.matchAll(/\sid=(?:"([^"]*)"|'([^']*)'|([^\s>]+))/g)].map((found) => found[1] ?? found[2] ?? found[3] ?? '')));
+    return idsOf.get(key(address));
+  };
   for (const page of built.pages) {
     const here = `https://site.invalid${under}${page.address}`;
     const said = new Set<string>();
     const source = sources.get(key(`${under}${page.address}`));
     for (const href of links(page.html)) {
       const written = href.trim();
-      if (written === '' || written.startsWith('#') || written.startsWith('//') || /^[a-z][a-z0-9+.-]*:/i.test(written)) continue;
+      if (written === '' || written === '#' || written.startsWith('//') || /^[a-z][a-z0-9+.-]*:/i.test(written)) continue;
       let target: URL;
       try {
         target = new URL(written, here);
@@ -427,6 +436,34 @@ export function addressProblems(site: Site): Problem[] {
       const to = target.pathname;
       // Under another base path is another site on the same domain.
       if (under !== '' && !to.startsWith(`${under}/`) && to !== under) continue;
+
+      // A link to a part of a page, on this page or another: the page has to hold that part.
+      // `#top` is the browser's own, and `#:~:` is a search for words in the page.
+      let part = target.hash.slice(1);
+      try {
+        part = decodeURIComponent(part);
+      } catch {
+        // Kept as written.
+      }
+      const parts = part === '' || part === 'top' || part.startsWith(':~:') ? undefined : idsAt(to);
+      if (parts && !parts.has(part)) {
+        const inPage = source ? lineOf(source.lines, written) : 0;
+        const inMenu = inPage > 0 ? 0 : lineOf(menu, written);
+        const [file, line] = inPage > 0 && source ? [source.file, inPage] : inMenu > 0 ? [menuFile, inMenu] : [page.file, 1];
+        if (!told.has(`${file}:${line}:${key(to)}#${part}`)) {
+          told.add(`${file}:${line}:${key(to)}#${part}`);
+          const near = closest(part, [...parts].filter((id) => id !== ''));
+          const where = written.startsWith('#') ? 'this page' : to;
+          problems.push({
+            level: 'warn',
+            file,
+            line,
+            message: `A link leads to #${part}, and ${where} has no part with that name. The link opens the page at its top.`,
+            fix: near && (isNear(part, near) || distance(part, near) <= 2) ? `Link to #${near}, the nearest part the page has.` : 'A heading’s name is its words in small letters with hyphens: "## Opening hours" is #opening-hours. Link to one the page has, or take the # and what follows it out.',
+          });
+        }
+      }
+      if (written.startsWith('#')) continue;
       if (said.has(key(to)) || answers(to) || own.exact.has(key(to)) || own.starts.some((start) => to.startsWith(start))) continue;
       said.add(key(to));
 

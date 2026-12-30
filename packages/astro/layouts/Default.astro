@@ -1,4 +1,5 @@
 ---
+import { getImage } from 'astro:assets';
 // The layout a page gets until the site names its own: carapace({ layout }).
 // It receives the page entry and its headings, and the page's content as the slot.
 //
@@ -18,7 +19,7 @@ import { siteWords } from '../dist/words.js';
 import ColourSwitch from '../components/ColourSwitch.astro';
 
 const { page } = Astro.props;
-const { title, description, seoTitle, noindex, shape, date, updated } = page.data;
+const { title, description, seoTitle, noindex, shape, date, updated, image } = page.data;
 const { name, nav, footer, credit, action, business, notice, breadcrumb, currency, colourSwitch } = siteDetails(site);
 // The page's language, and the words Carapace writes by itself, in it.
 const { lang, words } = siteWords(site);
@@ -38,6 +39,9 @@ const theirs = (tag: string): boolean => head.includes(tag);
 // The one address search engines should list for this page. It needs the site's address:
 // `site` in the Astro config, or "url" in content/site.json. A page that says noindex has none.
 const canonical = Astro.site && !noindex ? new URL(path, Astro.site).href : undefined;
+// The picture a link to this page shows when it is shared, when the page names one: `image` in its metadata,
+// at most 1200 wide. It needs the site's address, since the tag holds a whole one. A page that names none gets the one the build draws.
+const shared = image && Astro.site && !noindex ? await getImage({ src: image, width: Math.min(1200, image.width), format: 'jpg' }) : undefined;
 // What the page is, for search engines and AI tools, from the fields that draw it.
 // Every page of the site, when something drawn here needs them: the trail, or a docs page's menu.
 const deep = page.id.replace(/\/index$/, '').includes('/');
@@ -97,7 +101,15 @@ const data =
     {!theirs('property="og:type"') && <meta property="og:type" content="website" />}
     {canonical && !theirs('property="og:url"') && <meta property="og:url" content={canonical} />}
     {name && !theirs('property="og:site_name"') && <meta property="og:site_name" content={name} />}
-    {!theirs('name="twitter:card"') && <meta name="twitter:card" content="summary" />}
+    {shared && !theirs('property="og:image"') && (
+      <Fragment>
+        <meta property="og:image" content={new URL(shared.src, Astro.site).href} />
+        <meta property="og:image:width" content={String(shared.attributes.width)} />
+        <meta property="og:image:height" content={String(shared.attributes.height)} />
+        <meta property="og:image:alt" content={seoTitle ?? title} />
+      </Fragment>
+    )}
+    {!theirs('name="twitter:card"') && <meta name="twitter:card" content={shared && !theirs('property="og:image"') ? 'summary_large_image' : 'summary'} />}
     {/* The page as Markdown, which the build writes next to it, for an AI tool that reads the site. */}
     {!noindex && page.id !== '404' && !theirs('type="text/markdown"') && <link rel="alternate" type="text/markdown" href={`${(part ? part.first : path).replace(/\/?$/, '/')}index.md`} />}
     {data && <script type="application/ld+json" set:html={dataBlock(data)} />}
