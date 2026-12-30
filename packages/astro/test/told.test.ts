@@ -27,7 +27,7 @@ rmSync(copies, { recursive: true, force: true });
 mkdirSync(copies, { recursive: true });
 function site(): string {
   const root = realpathSync(mkdtempSync(path.join(copies, 'site-')));
-  cpSync(basic, root, { recursive: true, filter: (from) => !/node_modules|dist$/.test(from) });
+  cpSync(basic, root, { recursive: true, filter: (from) => !/node_modules|dist$|\.timestamp-/.test(from) });
   return root;
 }
 afterAll(() => rmSync(copies, { recursive: true, force: true }));
