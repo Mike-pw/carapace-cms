@@ -212,7 +212,7 @@ Made it? Tell us how it went.
 
 **Still to decide before it is built:** how a block's option takes a field's value. The example writes `value="serves"`, which can't be told from the word "serves". The candidates are a mark in the value (`value="{serves}"`) or the `field` tag only, with no field inside an option. The second is simpler and is the default unless a real template needs the first.
 
-**Find out first:** whether Astro's Markdoc integration can draw one file's words inside another's (the entry inside the template) and keep the entry's file and line in an error; whether a file named `_template.mdoc` is kept out of the pages by the loader's pattern alone; and what the 12 entries of the website's blog look like through a first template, as the test of whether two tags are enough.
+**Find out first:** whether Astro's Markdoc integration can draw one file's words inside another's (the entry inside the template) and keep the entry's file and line in an error; whether a file named `_template.mdoc` is kept out of the pages by the loader's pattern alone; and what the website's blog posts look like as a collection drawn through a first template, as the test of whether two tags are enough (the blog is a folder of plain pages today, not a collection).
 
 **Not in this step:** a small template used inside pages, such as a call to action written once and placed on six pages. It is the same idea at a smaller size, and it waits until the first one has been used on a real site.
 
