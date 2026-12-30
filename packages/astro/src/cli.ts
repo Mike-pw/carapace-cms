@@ -57,9 +57,10 @@ const usage = `carapace check [--json] [--no-build] [--no-update-line] [--root <
                       and how many are new, for the statement's first lines.
 
   --no-browser        Doesn't open the built pages in a browser. Without it,
-                      every built page that carries a script is opened in
-                      a Chrome, a Chromium or an Edge found on this
-                      machine, at a phone's width, with scripts on and off.
+                      every built page is opened in a Chrome, a Chromium
+                      or an Edge found on this machine, at a phone's width
+                      and a computer's, in light and in dark. A page with
+                      a script is opened with scripts off too.
 
   --against <branch>  Builds that branch too, from git, and says which built
                       pages this change makes come out differently, what
@@ -437,7 +438,7 @@ async function main(args: string[]): Promise<number> {
   let axeFolder: string | undefined;
   // The branch to compare the built site with, from git. For the agent, before it pushes.
   let againstRef: string | undefined;
-  // Whether the built pages that carry a script are opened in a browser, when one is found.
+  // Whether the built pages are opened in a browser, when one is found.
   let browser = !process.env.CARAPACE_NO_BROWSER;
   // How many new packages carapace ci read before the install. Given only when the change touches the packages.
   let packagesRead: number | undefined;

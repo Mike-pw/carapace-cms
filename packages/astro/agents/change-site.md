@@ -43,7 +43,7 @@ Run `npm run check`. It checks the pages, builds the site and checks what was bu
 
 ## 5. Look at it
 
-Once the preview is up, open it and look before you hand over. The check can't see how a page looks.
+Once the preview is up, open it and look before you hand over. The check can't judge how a page looks.
 
 1. At phone width (390 px) and at desktop width (1280 px).
 2. In light and in dark. Your browser's developer tools can switch between them.

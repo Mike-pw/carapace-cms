@@ -185,7 +185,7 @@ A game on one screen, drawn on a canvas or not, is a widget: build it by the rul
 
 ## Try it in a browser
 
-`npm run check` first. It opens each page that has a script in a browser, where there is one, and stops on a script that fails, a request to a site the settings don't list, something the page's own policy blocks, and a page that sends its visitor away. It presses nothing, so a pass says nothing about whether the widget works. Then `npm run build` and serve the built site with `npx wrangler dev`, which sends the headers the build wrote. Open every page that has a widget and use it, at a computer's width and a phone's, with the phone upright and on its side. Every button must be easy to tap, and the console must stay empty. If you can't open a browser, say so plainly, and say the widget is untested.
+`npm run check` first. It opens every page in a browser, where there is one, and stops on a script that fails, a request to a site the settings don't list, something the page's own policy blocks, and a page that sends its visitor away. It presses nothing, so a pass says nothing about whether the widget works. Then `npm run build` and serve the built site with `npx wrangler dev`, which sends the headers the build wrote. Open every page that has a widget and use it, at a computer's width and a phone's, with the phone upright and on its side. Every button must be easy to tap, and the console must stay empty. If you can't open a browser, say so plainly, and say the widget is untested.
 
 ## Done when
 

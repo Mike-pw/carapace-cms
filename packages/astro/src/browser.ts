@@ -304,10 +304,42 @@ interface Look {
   text: number;
   /** Set when the page kept the browser so busy that it couldn't be measured: a loop that never ends. */
   stuck?: true;
+  /** The page as a visitor sees it, at each width, in light and in dark. Left out by the look with scripts off. */
+  views?: View[];
+}
+
+/** One look at the page as a visitor sees it. */
+export interface View {
+  /** The screen's width, in CSS pixels. */
+  width: number;
+  dark: boolean;
+  /** How far the page runs past the screen's edge. */
+  wide: number;
+  /** How many characters of text can be seen in the page's main part, and how many it holds, seen or not. */
+  text: number;
+  all: number;
+  /** Words that are hard to read against what is behind them, the first few, and how many there are. */
+  low: { words: string; ratio: number }[];
+  lows: number;
 }
 
 /** The width of a phone, in CSS pixels. */
 const phone = { width: 390, height: 844 };
+/** The width of a computer's screen. */
+const computer = { width: 1280, height: 800 };
+/** The four ways every page is looked at. The first is how it is opened. */
+const ways: readonly { size: typeof phone; dark: boolean }[] = [
+  { size: phone, dark: false },
+  { size: phone, dark: true },
+  { size: computer, dark: false },
+  { size: computer, dark: true },
+];
+/** Text with less contrast than this against what is behind it is hard to read at any size (WCAG's least, for large text). */
+const leastContrast = 3;
+/** Under this the words are the colour of what is behind them, near enough: nobody can see them. */
+const unseen = 1.5;
+/** A page that holds fewer characters than this has too little to say that it is hidden. */
+const fewWords = 40;
 /**
  * How long a page's scripts get after it has loaded, in milliseconds of the page's own clock. The browser
  * runs that clock forward without waiting, so a script that waits three seconds before it acts is still seen,
@@ -319,21 +351,90 @@ const settleAtMost = 1500;
 const pageTime = 8000;
 const measureTime = 5000;
 
-/** The text a visitor can see: every text node whose element is drawn. Read the same way with scripts on and off. */
+/**
+ * The text a visitor can see: every text node whose element is drawn. Read the same way with scripts on and off.
+ * And how well each piece of it can be read: its colour against the colour behind it, as the browser worked both out.
+ * A canvas turns any colour the browser knows into red, green and blue. Text over a picture or a gradient is left out,
+ * since what is behind it isn't one colour. Transitions are turned off first, so a colour is never caught half way.
+ */
 const measure = `(() => {
+  if (!window.__carapaceStill) {
+    window.__carapaceStill = true;
+    try {
+      const still = new CSSStyleSheet();
+      still.replaceSync('*, *::before, *::after { transition: none !important; }');
+      document.adoptedStyleSheets = [...document.adoptedStyleSheets, still];
+    } catch {}
+  }
   const main = document.querySelector('main') ?? document.body;
+  const ctx = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+  const rgba = (colour) => {
+    if (!ctx) return [0, 0, 0, 0];
+    ctx.clearRect(0, 0, 1, 1);
+    ctx.fillStyle = '#000';
+    ctx.fillStyle = colour;
+    ctx.fillRect(0, 0, 1, 1);
+    const d = ctx.getImageData(0, 0, 1, 1).data;
+    return [d[0], d[1], d[2], d[3] / 255];
+  };
+  const light = ([r, g, b]) => {
+    const part = (v) => ((v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+    return 0.2126 * part(r) + 0.7152 * part(g) + 0.0722 * part(b);
+  };
+  const over = (top, under) => [0, 1, 2].map((i) => top[i] * top[3] + under[i] * (1 - top[3])).concat(1);
+  const behind = (element) => {
+    const layers = [];
+    for (let each = element; each; each = each.parentElement) {
+      const style = getComputedStyle(each);
+      if (style.backgroundImage !== 'none') return undefined;
+      const colour = rgba(style.backgroundColor);
+      if (colour[3] > 0) layers.push(colour);
+      if (colour[3] === 1) break;
+    }
+    // Nothing solid up to the top: the browser's own page colour is behind, white, or near black where the page says it suits dark.
+    if (layers.length === 0 || layers[layers.length - 1][3] < 1) {
+      const dark = matchMedia('(prefers-color-scheme: dark)').matches && getComputedStyle(document.documentElement).colorScheme.includes('dark');
+      layers.push(dark ? [18, 18, 18, 1] : [255, 255, 255, 1]);
+    }
+    let back = layers.pop();
+    while (layers.length) back = over(layers.pop(), back);
+    return back;
+  };
   let text = 0;
+  let all = 0;
+  const low = [];
+  const seen = new Set();
   if (main) {
     const walker = document.createTreeWalker(main, NodeFilter.SHOW_TEXT);
     for (let node = walker.nextNode(); node; node = walker.nextNode()) {
       const parent = node.parentElement;
-      if (!parent || parent.closest('script, style, template, noscript')) continue;
+      const words = node.nodeValue.trim();
+      if (!words || !parent || parent.closest('script, style, template, noscript')) continue;
+      all += words.length;
       if (parent.checkVisibility && !parent.checkVisibility({ visibilityProperty: true, opacityProperty: true })) continue;
-      text += node.nodeValue.trim().length;
+      text += words.length;
+      if (!ctx || seen.has(parent) || seen.size >= 800) continue;
+      seen.add(parent);
+      const back = behind(parent);
+      if (!back) continue;
+      const front = over(rgba(getComputedStyle(parent).color), back);
+      const [a, b] = [light(front), light(back)];
+      const ratio = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+      if (ratio >= ${leastContrast}) continue;
+      // What is really under the words, where they are drawn: a picture laid behind them by position isn't in their own chain.
+      parent.scrollIntoView({ block: 'center', behavior: 'instant' });
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      const box = range.getBoundingClientRect();
+      const under = document.elementsFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+      if (!under.includes(parent)) continue;
+      if (under.some((each) => /^(img|picture|video|canvas|svg|iframe|object)$/i.test(each.tagName) || getComputedStyle(each).backgroundImage !== 'none')) continue;
+      low.push({ words: words.slice(0, 40), ratio: Math.round(ratio * 10) / 10 });
     }
+    if (low.length) scrollTo(0, 0);
   }
   const root = document.documentElement;
-  return { wide: root.scrollWidth - root.clientWidth, text };
+  return { wide: root.scrollWidth - root.clientWidth, text, all, low: low.slice(0, 3), lows: low.length };
 })()`;
 
 /** A page's own words, made fit for one line of a report: no control characters, and not long. */
@@ -350,7 +451,11 @@ const wait = (ms: number): { done: Promise<void>; clear: () => void } => {
 };
 
 /** One page, opened once, in a tab of its own. What the page kept in the browser is taken away after, so no look sees another's. */
-async function look(browser: Browser, browserContextId: string, dist: string, address: string, allowed: readonly string[], scripts: boolean): Promise<Look> {
+/**
+ * Opens one page and says what it did. `scripts` off is the second look, at what is left without them.
+ * `runs` is false for a page that carries no script, which has nothing to wait for.
+ */
+async function look(browser: Browser, browserContextId: string, dist: string, address: string, allowed: readonly string[], scripts: boolean, runs = true): Promise<Look> {
   const found: Look = { outside: [], errors: [], said: [], breaches: [], wide: 0, text: 0 };
   let stop: () => void = () => {};
   let tab: string | undefined;
@@ -436,22 +541,37 @@ async function look(browser: Browser, browserContextId: string, dist: string, ad
     await Promise.all([send('Page.enable'), send('Runtime.enable'), send('Audits.enable')]);
     mainFrame = String(((await send('Page.getFrameTree')).frameTree as { frame: { id: string } }).frame.id);
     await send('Emulation.setDeviceMetricsOverride', { ...phone, deviceScaleFactor: 1, mobile: true });
+    await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'light' }] });
     if (!scripts) await send('Emulation.setScriptExecutionDisabled', { value: true });
     // A page whose script never lets go doesn't answer this either. The wait below is what ends it.
     void send('Page.navigate', { url: wanted }, pageTime * 2).catch(() => {});
     const limit = wait(pageTime);
     await Promise.race([whenLoaded, limit.done]);
     limit.clear();
-    if (scripts) {
+    if (scripts && runs) {
       const real = wait(settleAtMost);
       await send('Emulation.setVirtualTimePolicy', { policy: 'pauseIfNetworkFetchesPending', budget: settle }).catch(() => ran());
       await Promise.race([whenRun, real.done]);
       real.clear();
     }
+    type Measured = Omit<View, 'width' | 'dark'>;
+    const measured = async (): Promise<Measured> => {
+      const { result } = (await send('Runtime.evaluate', { expression: measure, returnByValue: true }, measureTime)) as { result?: { value?: Partial<Measured> } };
+      return { wide: result?.value?.wide ?? 0, text: result?.value?.text ?? 0, all: result?.value?.all ?? 0, low: result?.value?.low ?? [], lows: result?.value?.lows ?? 0 };
+    };
     try {
-      const measured = (await send('Runtime.evaluate', { expression: measure, returnByValue: true }, measureTime)) as { result?: { value?: { wide: number; text: number } } };
-      found.wide = measured.result?.value?.wide ?? 0;
-      found.text = measured.result?.value?.text ?? 0;
+      const first = await measured();
+      found.wide = first.wide;
+      found.text = first.text;
+      // With scripts on, the page a visitor gets is looked at the other three ways too, without opening it again.
+      if (scripts && found.moved === undefined) {
+        found.views = [{ width: phone.width, dark: false, ...first }];
+        for (const { size, dark } of ways.slice(1)) {
+          await send('Emulation.setDeviceMetricsOverride', { ...size, deviceScaleFactor: 1, mobile: size === phone });
+          await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: dark ? 'dark' : 'light' }] });
+          found.views.push({ width: size.width, dark, ...(await measured()) });
+        }
+      }
     } catch (error) {
       if (browser.gone) throw error;
       found.stuck = true;
@@ -468,9 +588,11 @@ async function look(browser: Browser, browserContextId: string, dist: string, ad
 }
 
 export interface BrowserResult {
-  /** How many pages carry a script, and how many of those were opened. */
+  /** How many pages the site has, and how many of those were opened. */
   pages: number;
   looked: number;
+  /** How many of the pages carry a script. Those are opened a second time, with scripts off. */
+  scripted?: number;
   problems: Problem[];
   /** Why no page was opened, when none was. */
   failure?: string;
@@ -494,8 +616,22 @@ const list = (items: readonly string[]): string => {
 /** A page with scripts off must still show at least this share of what it shows with them on. */
 const leastWithout = 0.5;
 
-/** What the two looks at one page say, as problems. Each is a warning: the check is new (HANDOFF, "Releases"). */
-export function lookProblems(file: string, on: Look, off: Look): Problem[] {
+/** "on a phone in light and in dark", "on a computer in dark": the views a finding is about, said once each. */
+function where(views: readonly View[]): string {
+  const of = (width: number): string | undefined => {
+    const at = views.filter((view) => view.width === width);
+    if (at.length === 0) return undefined;
+    const tones = [at.some(({ dark }) => !dark) ? 'in light' : '', at.some(({ dark }) => dark) ? 'in dark' : ''].filter(Boolean).join(' and ');
+    return `on a ${width === phone.width ? 'phone' : 'computer'} ${tones}`;
+  };
+  return [of(phone.width), of(computer.width)].filter(Boolean).join(', and ');
+}
+
+/**
+ * What the looks at one page say, as problems. `off` is the look with scripts off, for a page that carries one.
+ * A page that shows nothing at all stops a change, as four of a script's findings do. The rest are for a person to weigh.
+ */
+export function lookProblems(file: string, on: Look, off?: Look): Problem[] {
   const found: Problem[] = [];
   if (on.stuck) {
     return [warn(file, 'A script on this page never lets go of the browser, so the page freezes for a visitor and couldn’t be looked at.', 'Look for a loop that never ends, or work done all at once that should be done a piece at a time.')];
@@ -517,10 +653,38 @@ export function lookProblems(file: string, on: Look, off: Look): Problem[] {
   if (on.moved !== undefined) {
     found.push(refuse(file, `This page sends the visitor to ${on.moved} by itself, with nothing clicked.`, 'To move a page, use a redirect in content/redirects.json. A script never sends a visitor somewhere they didn’t choose.'));
   }
+  const views = on.views ?? [];
+  const hidden = views.filter(({ text, all }) => text === 0 && all >= fewWords);
+  if (hidden.length > 0) {
+    found.push(
+      refuse(
+        file,
+        `This page shows no words at all ${hidden.length === ways.length ? 'at any width, in light or in dark' : where(hidden)}: everything in it is hidden.`,
+        'A style is hiding the page. Look in src/styles/custom.css, and in a block or a layout of the site’s own, for display: none, visibility: hidden or opacity: 0 on main, on body or on something that holds the whole page, and take it out.',
+      ),
+    );
+  }
+  const faint = views.filter(({ lows }) => lows > 0);
+  if (faint.length > 0) {
+    const [worst] = faint.flatMap(({ low }) => low).sort((a, b) => a.ratio - b.ratio);
+    const most = Math.max(...faint.map(({ lows }) => lows));
+    // Words nobody can see stop a change, as a hidden page does. Words that are only hard to read are for a person to weigh.
+    found.push(
+      ((worst?.ratio ?? 1) < unseen ? refuse : warn)(
+        file,
+        `Some words on this page ${(worst?.ratio ?? 1) < unseen ? 'can’t be seen' : 'are hard to read'} ${faint.length === ways.length ? 'at any width, in light and in dark' : where(faint)}: “${short(worst?.words ?? '')}” has a contrast of ${worst?.ratio ?? 1} against what is behind it, where ${leastContrast} is the least any text may have${most > 1 ? `. ${most.toLocaleString('en')} pieces of text are like it` : ''}.`,
+        'A colour was set by hand, most often in src/styles/custom.css or in a block of the site’s own, and it only suits light or only dark. Use the theme’s named colours (theme.md), which the check reads as pairs, or set the colour for both.',
+      ),
+    );
+  }
+  const wideOnComputer = views.find(({ width, wide }) => width === computer.width && wide > 0);
+  if (wideOnComputer) {
+    found.push(warn(file, `On a computer this page scrolls sideways: it is ${wideOnComputer.wide} px wider than a ${computer.width} px screen.`, 'Open the page at that width and find what sticks out: usually something given a fixed width, or pushed to one side. Let it shrink or wrap.'));
+  }
   if (on.wide > 0) {
     found.push(warn(file, `On a phone this page scrolls sideways: it is ${on.wide} px wider than a ${phone.width} px screen.`, 'Open the page at that width and find what sticks out: usually a wide table, a long word or address, or a fixed width in a style.'));
   }
-  if (on.text > 0 && off.text < on.text * leastWithout) {
+  if (off && on.text > 0 && off.text < on.text * leastWithout) {
     found.push(
       warn(
         file,
@@ -557,28 +721,31 @@ async function started(chrome: string): Promise<Browser | undefined> {
  * built folder, with forward slashes, home page and short addresses first.
  */
 export async function browse(dist: string, pages: readonly string[], options: { chrome?: string | undefined; time?: number } = {}): Promise<BrowserResult> {
-  const withScript = pages.flatMap((file) => {
+  const every = pages.map((file) => {
     const html = readFileSync(path.join(dist, file), 'utf8');
-    return carriesScript(html) ? [{ file, allowed: allowedHosts(html) }] : [];
+    return { file, allowed: allowedHosts(html), script: carriesScript(html) };
   });
-  if (withScript.length === 0) return { pages: 0, looked: 0, problems: [] };
+  const scripted = every.filter(({ script }) => script).length;
+  if (every.length === 0) return { pages: 0, looked: 0, scripted, problems: [] };
   const chrome = 'chrome' in options ? options.chrome : findChrome();
-  if (!chrome) return { pages: withScript.length, looked: 0, problems: [], failure: 'No Chrome, Chromium or Edge was found on this machine.' };
+  if (!chrome) return { pages: every.length, looked: 0, scripted, problems: [], failure: 'No Chrome, Chromium or Edge was found on this machine.' };
 
   const browser = await started(chrome);
-  if (!browser) return { pages: withScript.length, looked: 0, problems: [], failure: 'The browser couldn’t be started.' };
+  if (!browser) return { pages: every.length, looked: 0, scripted, problems: [], failure: 'The browser couldn’t be started.' };
   const found = new Map<string, Problem[]>();
   const until = Date.now() + (options.time ?? browserTime);
-  const queue = [...withScript];
+  // The pages with a script first: they take longest, and they are the ones that can do something.
+  const queue = [...every.filter(({ script }) => script), ...every.filter(({ script }) => !script)];
   const worker = async (): Promise<void> => {
     // Each worker has a window of its own, so two pages open at once share nothing.
     const { browserContextId } = (await browser.send('Target.createBrowserContext')) as { browserContextId: string };
     for (let next = queue.shift(); next && !browser.gone && Date.now() <= until; next = queue.shift()) {
-      const { file, allowed } = next;
+      const { file, allowed, script } = next;
       const address = `/${file.replace(/(^|\/)index\.html$/, '$1')}`;
       try {
-        const on = await look(browser, browserContextId, dist, address, allowed, true);
-        const off = on.stuck ? on : await look(browser, browserContextId, dist, address, allowed, false);
+        const on = await look(browser, browserContextId, dist, address, allowed, true, script);
+        // A page with no script is the same with scripts off, so it is opened once.
+        const off = !script ? undefined : on.stuck ? on : await look(browser, browserContextId, dist, address, allowed, false);
         found.set(file, lookProblems(file, on, off));
       } catch {
         // The browser went, or this page couldn't be opened at all. It is not counted as looked at.
@@ -586,20 +753,21 @@ export async function browse(dist: string, pages: readonly string[], options: { 
     }
   };
   try {
-    await Promise.all(Array.from({ length: Math.min(atOnce, withScript.length) }, worker));
+    await Promise.all(Array.from({ length: Math.min(atOnce, every.length) }, worker));
   } finally {
     await browser.close();
   }
-  if (found.size === 0) return { pages: withScript.length, looked: 0, problems: [], failure: 'The browser stopped before it had opened a page.' };
+  if (found.size === 0) return { pages: every.length, looked: 0, scripted, problems: [], failure: 'The browser stopped before it had opened a page.' };
   // In the order the pages were given, whichever finished first.
-  return { pages: withScript.length, looked: found.size, problems: withScript.flatMap(({ file }) => found.get(file) ?? []) };
+  return { pages: every.length, looked: found.size, scripted, problems: every.flatMap(({ file }) => found.get(file) ?? []) };
 }
 
 /** One line for the end of the check's report: how many pages were opened, or why none was. */
-export function browserLine({ pages, looked, problems, failure }: BrowserResult): string | undefined {
+export function browserLine({ pages, looked, scripted = 0, problems, failure }: BrowserResult): string | undefined {
   if (pages === 0) return undefined;
   const count = (n: number, word: string): string => `${n} ${word}${n === 1 ? '' : 's'}`;
-  if (failure) return `${count(pages, 'page')} with a script ${pages === 1 ? 'wasn’t' : 'weren’t'} opened in a browser. ${failure} Set CARAPACE_CHROME to where one is, or run the check where there is one.`;
-  const some = looked < pages ? `${looked} of ${count(pages, 'page')} with a script` : `${count(pages, 'page')} with a script`;
-  return `${some} opened in a browser at a phone’s width, with scripts on and off. ${problems.length === 0 ? 'Nothing found.' : `${count(problems.length, 'finding')}, above.`}`;
+  if (failure) return `${count(pages, 'page')} ${pages === 1 ? 'wasn’t' : 'weren’t'} opened in a browser. ${failure} Set CARAPACE_CHROME to where one is, or run the check where there is one.`;
+  const some = looked < pages ? `${looked} of ${count(pages, 'page')}` : count(pages, 'page');
+  const twice = scripted === 0 ? '' : ` ${scripted === pages ? (pages === 1 ? 'It has a script, and was' : 'Each has a script, and was') : `The ${scripted} with a script ${scripted === 1 ? 'was' : 'were'}`} opened with scripts off too.`;
+  return `${some} opened in a browser, at a phone’s width and a computer’s, in light and in dark.${twice} ${problems.length === 0 ? 'Nothing found.' : `${count(problems.length, 'finding')}, above.`}`;
 }
