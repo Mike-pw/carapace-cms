@@ -97,7 +97,7 @@ Delete both key files from your computer when the last command has run. GitHub c
 
 ### 5. See that it works
 
-Run the four `curl` lines from "Deploying new code". Then install the app on one test repository, and open two pull requests: one that changes a page, which should pass, and one that changes `astro.config.mjs`, which should be held with a link to approve.
+Run the four `curl` lines from "Deploying new code". Then install the app on one test repository, and open two pull requests: one that changes a page, which should pass, and one that changes `carapace.settings.json`, which should be held with a link to approve. A change to `astro.config.mjs` is refused with no link, because that file is part of Carapace's core.
 
 ### 6. If the app's number is not the hosted one
 
