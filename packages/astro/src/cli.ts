@@ -12,6 +12,8 @@ import { listChanges, listsIn } from './lists.js';
 import { reportBuilt, type BuiltResult } from './check/html.js';
 import { check, pageFiles, report, withoutRepeats } from './check/index.js';
 import { codeTools, reachLines as codeReachLines, scanned } from './check/code.js';
+import { browse, browserLine } from './browser.js';
+import { builtPages } from './check/html.js';
 import { firstLines } from './first-lines.js';
 import { touchesPackages } from './packages.js';
 import { ci } from './ci.js';
@@ -52,6 +54,11 @@ const usage = `carapace check [--json] [--no-build] [--no-update-line] [--root <
 
   --packages-read <n> For CI. Says the packages were read before the install
                       and how many are new, for the statement's first lines.
+
+  --no-browser        Doesn't open the built pages in a browser. Without it,
+                      every built page that carries a script is opened in
+                      a Chrome, a Chromium or an Edge found on this
+                      machine, at a phone's width, with scripts on and off.
 
   --against <branch>  Builds that branch too, from git, and says which built
                       pages this change makes come out differently, what
@@ -271,7 +278,7 @@ async function compared(root: string, against: Against, work: string): Promise<C
   }
 }
 
-async function checkBuild(root: string, axeFolder?: string, against?: Against): Promise<{ built: BuiltResult; axe?: string[]; compared?: Comparison | string } | { failure: string }> {
+async function checkBuild(root: string, axeFolder?: string, against?: Against, browser = true): Promise<{ built: BuiltResult; axe?: string[]; compared?: Comparison | string; browser?: string } | { failure: string }> {
   const astro = astroIn(root);
   if (astro === undefined) {
     return {
@@ -299,9 +306,16 @@ async function checkBuild(root: string, axeFolder?: string, against?: Against): 
       };
     }
     const built = JSON.parse(readFileSync(resultFile, 'utf8')) as BuiltResult;
+    // The pages that carry a script, opened in a real browser (step L7). It adds warnings and one line, and never stops the check.
+    const dist = path.join(work, 'dist');
+    const legacy = new Set(built.legacy);
+    const opened = browser ? await browse(dist, builtPages(dist).filter((file) => !legacy.has(`/${file.replace(/(^|\/)index\.html$/, '$1')}`))).catch(() => undefined) : undefined;
+    if (opened) built.problems.push(...opened.problems);
+    const browserSaid = opened ? browserLine(opened) : undefined;
     // Both read the built pages, which are gone when this function ends.
     return {
       built,
+      ...(browserSaid ? { browser: browserSaid } : {}),
       ...(axeFolder === undefined ? {} : { axe: await secondOpinion(path.join(work, 'dist'), axeFolder) }),
       ...(against === undefined ? {} : { compared: await compared(root, against, work) }),
     };
@@ -420,6 +434,8 @@ async function main(args: string[]): Promise<number> {
   let axeFolder: string | undefined;
   // The branch to compare the built site with, from git. For the agent, before it pushes.
   let againstRef: string | undefined;
+  // Whether the built pages that carry a script are opened in a browser, when one is found.
+  let browser = !process.env.CARAPACE_NO_BROWSER;
   // How many new packages carapace ci read before the install. Given only when the change touches the packages.
   let packagesRead: number | undefined;
   for (let index = 0; index < rest.length; index++) {
@@ -432,6 +448,7 @@ async function main(args: string[]): Promise<number> {
     else if (arg === '--axe' && rest[index + 1]) axeFolder = path.resolve(rest[++index] ?? '');
     else if (arg === '--against' && rest[index + 1]) againstRef = rest[++index] ?? '';
     else if (arg === '--no-build') build = false;
+    else if (arg === '--no-browser') browser = false;
     else if (arg === '--no-update-line') update = false;
     else if (arg === '--root' && rest[index + 1]) root = path.resolve(rest[++index] ?? '');
     else {
@@ -466,7 +483,7 @@ async function main(args: string[]): Promise<number> {
 
   // The build stops on a content error too, so there are no built pages to check until the content is right.
   const against: Against | undefined = againstRef !== undefined ? { ref: againstRef } : mainFolder !== undefined ? { folder: mainFolder } : undefined;
-  const second = build && contentErrors === 0 ? await checkBuild(root, axeFolder, against) : undefined;
+  const second = build && contentErrors === 0 ? await checkBuild(root, axeFolder, against, browser) : undefined;
   // A plugin's check runs both times. What it said about the content isn't said again.
   const built = second && 'built' in second ? withoutRepeats(second.built, result.problems) : undefined;
   // The address list. By hand the check keeps it up to date. In CI it only reads it, and a change that left it behind fails.
@@ -498,6 +515,7 @@ async function main(args: string[]): Promise<number> {
     if (failure) process.stderr.write(`\n${failure}\n`);
     if (list?.said) process.stdout.write(`\n${list.said}\n`);
     if (listing?.said) process.stdout.write(`\n${listing.said}\n`);
+    if (second && 'browser' in second && second.browser) process.stdout.write(`\n${second.browser}\n`);
     if (axe) process.stdout.write(`\n${axe.join('\n')}\n`);
     // The long form is for the agent that asked for it. In CI the short form goes on the statement.
     if (againstRef !== undefined && pagesCompared !== undefined) process.stdout.write(`\n${typeof pagesCompared === 'string' ? pagesCompared : comparisonReport(pagesCompared).join('\n')}\n`);

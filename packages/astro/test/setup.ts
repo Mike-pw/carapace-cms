@@ -10,3 +10,5 @@ process.env.CARAPACE_NO_UPDATE_LINE = '1';
 // Run by hand, `carapace check` adds new addresses to the site's content/addresses.txt. The
 // tests run it on fixtures in this repository, so that is off. `addresses.test.ts` covers it on copies.
 process.env.CARAPACE_NO_ADDRESS_LIST = '1';
+// The browser pass has tests of its own. Every other test that runs the check would start a Chrome.
+process.env.CARAPACE_NO_BROWSER = '1';
