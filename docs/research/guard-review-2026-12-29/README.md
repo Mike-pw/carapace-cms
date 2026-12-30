@@ -7,7 +7,7 @@ You said you would do the guard's security review yourself. This is what to read
 - Two reviews. The first agent ranked 9 findings: 1 critical, 1 high, 3 medium, 2 low, 2 notes. A second agent then tried to break the fix and found 5 more.
 - 8 of the 14 are fixed in #230 (merged). **It needs a guard deploy to be live.**
 - 6 are left, each with a recommendation below. None is urgent for a beta.
-- Nothing was tried against the live guard or against GitHub. Four things can only be proved there, listed at the end.
+- The worst finding was then tried live: real before the fix, closed after it. The table near the end has what was measured.
 
 ## What the guard promises, and what it doesn't
 
@@ -50,11 +50,11 @@ You said you would do the guard's security review yourself. This is what to read
 
 **A. Let the app read contents, so files are listed by commit.**
 Today the guard lists "the pull request's files" and trusts that the list fits the commit. #230 checks before and after, by commit, branch, count and GitHub's "last changed" time. What is left rests on GitHub moving that time on every push and change of base, which is not proved. Closing it for good means asking GitHub for the commit itself, which needs the Contents: read permission. Every site would have to accept the new permission, and "the guard reads no file" becomes "the guard reads file names and never what is in them".
-*Recommendation: not now, and do the live test in B first.* If the time moves as expected, the gap is closed without the new permission.
+*Recommendation: not now.* The time does move, on a push and on a change of base (measured), so the gap is closed as far as could be tried without the new permission.
 
 **B. A forged `check`.**
 The rule requires a check named `check` from GitHub Actions. A workflow pushed to any other branch runs as GitHub Actions too, and may be able to post a check of that name on any commit. Not confirmed.
-*Recommendation: one test session on `guard-test`* (needs your leave: a few branches and pull requests, never merged, closed after). The same session measures the four unproved things at the end of this page. If it works, the fix is for the guard to hold a change whose `check` didn't come from the workflow on main.
+*Recommendation: test it once.* It needs a workflow file pushed to a side branch of a repository the guard covers, which today means `carapace-website`. That is a step past the leave you gave, so it waits for your word. If it works, the fix is for the guard to hold a change whose `check` didn't come from the workflow on main.
 
 **C. Who may approve.**
 Today anyone with write access, including a bot account that opened the pull request. The check says "Approved by the owner" and names nobody (by design: no names).
@@ -68,12 +68,20 @@ Level 2 passes because the site's `check` reads those files. The rule requires `
 The retry is the fix for "The sign-in didn't finish". The link holds no power by itself, since it only leads to GitHub's sign-in.
 *Recommendation: leave both.*
 
-## Not proved against GitHub
+## Tried against GitHub and the live guard (2026-12-29, evening)
 
-1. That `edited` arrives with `changes.base` when a pull request is pointed at another branch (GitHub's docs say so).
-2. That `updated_at` moves on a push and on a change of base.
-3. That the file list is never behind the base right after a change of base.
-4. Whether a workflow on another branch can post a check named `check` (decision B).
+On `carapace-website`, with pull requests that were never merged and are closed (#68, #69), and on `guard-test` (#16).
+
+| What | Result |
+|---|---|
+| The worst finding, on the guard as it was before #230 | **Real.** A pull request with a change to `astro.config.mjs` and one content line, opened into a side branch, got "Content only". Pointed at main, the pass stayed and GitHub called it mergeable with no click (#68) |
+| The same, after #230 was deployed | **Closed.** No guard check while it was into the side branch. Pointed at main, "Not allowed" within 30 seconds (#69). So `edited` does arrive with the change of base |
+| GitHub's "last changed" time | Moves on a change of base and on a push. A comment from another app moves it too, which is why the guard tries three times |
+| The file list right after a change of base | Current at once, in 4 readings out of 4 |
+| A style-only change | Passes with "Nothing that runs" and no click (website #67). First time seen live |
+| `guard-test` | Gets no guard check at all, on a push or otherwise. The guard looks not to be installed there any more |
+
+**Still not tried:** whether a workflow on another branch can post a check named `check` (decision B), and moving a base or a head away and back fast enough to land between the guard's two readings.
 
 ## Things to try by hand
 
