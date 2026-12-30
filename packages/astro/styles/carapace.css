@@ -1043,6 +1043,21 @@ hr {
   background: color-mix(in srgb, var(--accent) 85%, var(--paper));
 }
 
+/* A button that sets a value is a real button, drawn as the link is. Off until the script turns it on, and quiet
+   when a press would change nothing, such as Next on the last step. */
+button.button {
+  border: 0;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+button.button:is(:disabled, [aria-disabled='true']) {
+  opacity: 0.5;
+  cursor: default;
+  transform: none;
+  box-shadow: none;
+}
+
 /* The one attention style: the main button lifts under the pointer. Nothing on a page moves by itself. */
 .button-accent:hover {
   transform: translateY(-1px);

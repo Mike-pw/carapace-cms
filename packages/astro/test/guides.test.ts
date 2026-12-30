@@ -35,7 +35,7 @@ describe('the guides agents read, in the package', () => {
 
   test('each worked example of the built-in sums passes the check, is in canonical form and builds its answers', () => {
     const shown = [...read('interactive.md').matchAll(/```markdoc\n([\s\S]*?)```/g)].map(([, text]) => text ?? '');
-    expect(shown).toHaveLength(5);
+    expect(shown).toHaveLength(6);
     const answers: Record<string, number>[] = [];
     for (const body of shown) {
       const page = `---\ntitle: A worked example\ndescription: One of the worked examples from the guide to something interactive, checked as a page of its own.\n---\n\n# A worked example\n\n${body}`;
@@ -46,6 +46,8 @@ describe('the guides agents read, in the package', () => {
     // The second is the score, with nothing ticked: salt is right and rye is not. The last is one loaf and no wrapping.
     expect(answers[1]).toMatchObject({ score: 1 });
     expect(answers[4]).toMatchObject({ due: 6 });
+    // The steps start at the first.
+    expect(answers[5]).toMatchObject({ step: 1 });
   });
 
   test('a settings file a guide shows is valid JSON', () => {

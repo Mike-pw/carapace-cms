@@ -333,13 +333,13 @@ We are closed on public holidays.
   },
 
   button: {
-    description: 'A link drawn as a button.',
+    description: 'A link drawn as a button. Or, with `set`, a button that changes a value on the page.',
     useWhen: 'The page has one thing it wants people to do, such as Get started or Book a table. One or two on a page. Any other link is a Markdown link.',
     attributes: {
       href: {
         type: 'link',
-        description: 'Where the button goes.',
-        required: true,
+        description: 'Where the button goes. Needed, unless the button has set.',
+        required: false,
       },
       label: {
         type: 'string',
@@ -353,11 +353,22 @@ We are closed on public holidays.
         values: ['accent', 'plain'],
         default: 'accent',
       },
+      set: {
+        type: 'string',
+        description: 'The name of an `input` on the page that a press changes, in place of href. With `visible` on other blocks this makes steps, "show more" and a switch.',
+        required: false,
+      },
+      to: {
+        type: 'string',
+        description: 'The formula for the new value, such as `step + 1`. Needed with set. The input’s min and max hold.',
+        required: false,
+      },
     },
     children: 'none',
     example: `{% button href="/pricing/" label="See the plans" /%}
 `,
-    markdown: ({ href, label }) => link(label, href),
+    // A button that sets a value does nothing in a copy of the page, so the copy leaves it out.
+    markdown: ({ href, label, set }) => (set === undefined ? link(label, href) : ''),
     behaviour: null,
     group: 'input',
   },

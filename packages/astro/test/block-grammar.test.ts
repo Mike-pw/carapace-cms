@@ -124,6 +124,15 @@ describe('a site written with the old names, and one page with the new', () => {
     cpSync(path.join(import.meta.dirname, 'fixtures/site'), root, { recursive: true, filter: (source) => !/[\\/](dist|\.astro|node_modules)$/.test(source) });
     cpSync(path.join(import.meta.dirname, 'fixtures/lists/content/drinks'), path.join(root, 'content/drinks'), { recursive: true });
     write(settingsFile, JSON.stringify({ embeds: ['player.vimeo.com'], lists: { drinks: lists.drinks } }, null, 2));
+    // Three steps: a button sets the input, and each section shows for one value of it.
+    write(
+      'content/steps.mdoc',
+      page(
+        '{% input name="step" label="Step" value=1 min=1 max=3 /%}\n\n' +
+          [1, 2, 3].map((at) => `{% section visible="step = ${at}" %}\nStep ${at} of three.\n{% /section %}`).join('\n\n') +
+          '\n\n{% button label="Back" set="step" to="step - 1" tone="plain" /%}\n\n{% button label="Next" set="step" to="step + 1" /%}\n\n{% button href="/new/" label="The new names" /%}',
+      ).replace('# A page', '# Three steps'),
+    );
     write('content/tour.mp4', 'not a real film, and the build never opens it');
     write(
       'content/old.mdoc',
@@ -184,6 +193,16 @@ describe('a site written with the old names, and one page with the new', () => {
     expect(report(result)).toContain('9 warnings in 2 files.');
     // So a pull request that only renames it says nothing about the collections.
     expect(Object.keys(listsIn(root))).toEqual(['drinks']);
+  });
+
+  test('a button that sets a value is a real button, drawn off, with its formula as steps', () => {
+    const html = built('steps/index.html');
+    expect(html).toContain('<button class="button button-plain" type="button" data-set="step" data-to="step 1 -" disabled>Back</button>');
+    expect(html).toContain('<button class="button button-accent" type="button" data-set="step" data-to="step 1 +" disabled>Next</button>');
+    // One that goes somewhere is the link it always was.
+    expect(html).toContain('<a class="button button-accent" href="/new/">The new names</a>');
+    // The first step shows from the build, and the others wait.
+    expect([...html.matchAll(/<section class="section section-plain" data-visible="[^"]+"( hidden)?>/g)].map((each) => each[1] ?? '')).toEqual(['', ' hidden', ' hidden']);
   });
 
   test('the new setting has nothing said about it, and both at once is an error', () => {

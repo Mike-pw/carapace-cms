@@ -32,6 +32,8 @@ export interface PageSums {
   steps: Readonly<Record<string, string>>;
   /** Each formula's place in the order to work them. */
   order: Readonly<Record<string, number>>;
+  /** Every `input`'s name: what a button can set. */
+  inputs: readonly string[];
   problems: SumProblem[];
 }
 
@@ -62,6 +64,8 @@ export function pageSums(document: Node): PageSums {
   /** Formulas wait until every name on the page is known, since `total` and `count` are over names. */
   const calcs: [Node, string | undefined, string][] = [];
   const visibles: [Node, string][] = [];
+  /** Buttons that set a value: the button, the input it names and its formula. */
+  const sets: [Node, string, string][] = [];
   let any = false;
 
   /** A name nothing else on the page has, or a problem. */
@@ -128,6 +132,20 @@ export function pageSums(document: Node): PageSums {
     } else if (node.tag === 'output') {
       any = true;
       shown.push(node);
+    } else if (node.tag === 'button') {
+      // A button goes somewhere, or it sets a value on this page. Never both, and never neither.
+      const set = text(node.attributes.set);
+      const to = text(node.attributes.to);
+      const either = 'A button either goes somewhere, with href, or changes a value on this page, with set and to.';
+      if (set === undefined && to === undefined) {
+        if (node.attributes.href === undefined) problems.push({ node, message: `'button' needs the attribute 'href'.`, fix: `Add href="/a-page/" to the opening tag. Where the button goes. Or set and to, to change a value on this page.` });
+      } else {
+        any = true;
+        if (node.attributes.href !== undefined) problems.push({ node, message: 'This button has href, and set or to as well.', fix: `Take one out. ${either}` });
+        if (set === undefined) problems.push({ node, message: 'This button has to and no set.', fix: `Add set with the name of the input to change, such as set="step". ${either}` });
+        else if (to === undefined) problems.push({ node, message: 'This button has set and no to.', fix: `Add to with the formula for the new value, such as to="${isValueName(set) ? set : 'step'} + 1" or to="0".` });
+        else sets.push([node, set, to]);
+      }
     }
     const condition = text(node.attributes.visible);
     if (condition !== undefined && visibleBlocks.includes(node.tag ?? '')) {
@@ -160,6 +178,21 @@ export function pageSums(document: Node): PageSums {
       if (!known.includes(name)) problems.push({ node, message: `The formula in 'visible' uses '${name}', and no value on this page has that name.`, fix: values + waits });
     }
   }
+  const inputs = Object.keys(start);
+  for (const [node, set, to] of sets) {
+    // Only what a visitor could set by hand: a calc is worked out, so setting it would be undone at once.
+    if (!inputs.includes(set) && !refused.includes(set)) {
+      problems.push({
+        node,
+        message: Object.hasOwn(formulas, set) ? `This button sets '${set}', which a calc works out.` : `This button sets '${set}', and no input on this page has that name.`,
+        fix: `${inputs.length ? `The inputs on this page are ${inputs.join(', ')}.` : 'This page has no input yet. Add one with that name first.'} A button changes an input, the way a visitor would.${waits}`,
+      });
+    }
+    const formula = readFor(node, `The formula in 'to'`, to, problems, every);
+    for (const name of formula?.names ?? []) {
+      if (!known.includes(name)) problems.push({ node, message: `The formula in 'to' uses '${name}', and no value on this page has that name.`, fix: values + waits });
+    }
+  }
 
   return {
     any,
@@ -167,6 +200,7 @@ export function pageSums(document: Node): PageSums {
     answers: workAll(start, formulas, placed.order),
     steps: Object.fromEntries(Object.entries(formulas).map(([name, formula]) => [name, formula.steps])),
     order: Object.fromEntries(placed.order.map((name, at) => [name, at])),
+    inputs,
     problems,
   };
 }
@@ -177,6 +211,16 @@ export function visibleAt(written: unknown, { answers, names }: Pick<PageSums, '
   try {
     const { steps } = read(written, names);
     return { steps, shown: shows(work(steps, answers)) };
+  } catch {
+    return undefined;
+  }
+}
+
+/** A button's `to`, as the build draws it: the steps for the browser. Nothing for a button that sets no input of the page, or whose formula can't be read. */
+export function setAt(set: unknown, to: unknown, { inputs, names }: Pick<PageSums, 'inputs' | 'names'>): string | undefined {
+  if (typeof set !== 'string' || typeof to !== 'string' || !inputs.includes(set)) return undefined;
+  try {
+    return read(to, names).steps;
   } catch {
     return undefined;
   }

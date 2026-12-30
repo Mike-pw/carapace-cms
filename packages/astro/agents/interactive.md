@@ -6,6 +6,7 @@ For a quiz, a calculator, a filter, a game, or an effect on every page. Most of 
 
 - **A calculator, a quote, an order total, a unit switch or anything worked out from what the visitor sets** (a number, a slider, a tick box or a choice), and the total or the count of a list of them: `input`, `calc` and `output`, and `visible` on a `section`, a `card` or a `callout` to show it only while a formula is true. The `input` block's page has a whole example.
 - **Tabs**: `tab` blocks, one after another. Sections one under the other with scripts off.
+- **Steps, "show more" and a switch**: a `button` with `set` and `to` changes an `input`, and every block with `visible` follows. Such a button has no `href`. The last worked example below is a set of steps.
 - **A search box over a list**: `filter="Search the services"` on a `grid`, a `stack` or a `collection`. The value is the box's label.
 - **A Copy button on a code block**: every code block has one. Add a line above the code that isn't part of it, such as the file or the folder a command runs in, with a title: ` ```sh {% title="In your site's folder" %} `.
 - **Fade in on scroll**: `reveal=true` on a `section`, a `grid` or a `figure`. **Figures that count up**: `count=true` on `stat`. Both are decoration, so add them only when the person asks for motion. To change how a block comes in, restyle `.reveal-wait` and `.reveal-in` in `src/styles/custom.css`.
@@ -107,6 +108,30 @@ That comes to {% output value="due" /%} dollars.
 Write a widget of your own only for something these don't cover.
 
 Tell the person first: this adds code that runs in their visitors' browsers. If they asked for the interactive thing themselves, don't stop to ask again. Build it, and say so in your summary and in the pull request's first line.
+
+**Steps, one at a time.** A button sets the `input`, and each `section` shows for one value of it. The input's `min` and `max` hold, so Back does nothing on the first step and Next nothing on the last. With scripts off the first step shows and the buttons are off.
+
+```markdoc
+{% input name="step" label="Step" value=1 min=1 max=3 /%}
+
+{% section visible="step = 1" %}
+Pick a day.
+{% /section %}
+
+{% section visible="step = 2" %}
+Pick a time.
+{% /section %}
+
+{% section visible="step = 3" %}
+Tell us who is coming.
+{% /section %}
+
+{% button label="Back" set="step" to="step - 1" tone="plain" /%}
+
+{% button label="Next" set="step" to="step + 1" /%}
+```
+
+`to="1 - on"` switches a tick box named `on`, and `to="1"` on a button named "Show more" opens a block with `visible="more = 1"`.
 
 ## The rules
 
