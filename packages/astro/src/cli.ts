@@ -11,6 +11,7 @@ import { formChanges, formsIn } from './forms.js';
 import { listChanges, listsIn } from './lists.js';
 import { reportBuilt, type BuiltResult } from './check/html.js';
 import { check, pageFiles, report, withoutRepeats } from './check/index.js';
+import { reachLines as codeReachLines } from './check/code.js';
 import { ci } from './ci.js';
 import { compareBuilt, comparisonLines, comparisonReport, type Comparison } from './compare.js';
 import { formatPage } from './format.js';
@@ -512,6 +513,7 @@ async function main(args: string[]): Promise<number> {
         problems: [...result.problems, ...(built?.problems ?? [])].filter(({ level }) => level === 'error').map(line),
         ...(failure ? { failure: failure.split('\n')[0] ?? failure } : {}),
         ...(typeof pagesCompared === 'object' ? { look: comparisonLines(pagesCompared) } : {}),
+        reach: codeReachLines(root, changed),
         // Against main's copy of the settings, when the check was told where main is.
         ...(mainFolder !== undefined ? { forms: formChanges(formsIn(mainFolder), formsIn(root)), services: serviceChanges(servicesIn(mainFolder), servicesIn(root)), lists: listChanges(listsIn(mainFolder), listsIn(root)) } : {}),
         ...(axe ? { axe } : {}),

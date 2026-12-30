@@ -80,6 +80,8 @@ export interface StatementInput {
   forms?: readonly string[];
   /** What the change does to the other sites this one may reach (frames, analytics), a line each. Empty when it does nothing to them. */
   services?: readonly string[];
+  /** What the code files the change touches can reach while the site is built, a line for each file. Empty when they reach nothing, or the change has no code. */
+  reach?: readonly string[];
   /** What the change does to the site's collections, a line each. Empty when it does nothing to them. */
   lists?: readonly string[];
   /** axe-core's second opinion on accessibility, heading and all. Given only for a change to what draws every page. It never changes the verdict. */
@@ -117,7 +119,7 @@ export function touched(changed: readonly string[]): { content: number; groups: 
 }
 
 /** The statement, as Markdown, for a comment on the pull request and the run's summary. */
-export function statement({ changed, pages, errors, warnings, problems, failure, stopped, look = [], forms = [], services = [], lists = [], axe = [], unprotected }: StatementInput): string {
+export function statement({ changed, pages, errors, warnings, problems, failure, stopped, look = [], forms = [], services = [], reach = [], lists = [], axe = [], unprotected }: StatementInput): string {
   const { content, groups } = touched(changed);
   const outside = groups.reduce((sum, { files }) => sum + files.length, 0);
   const lines = ['<!-- carapace-statement -->', '### What this change touches', ''];
@@ -145,6 +147,8 @@ export function statement({ changed, pages, errors, warnings, problems, failure,
   // Pointing a form somewhere new is how customer details leak, so it is never just one file among others.
   if (forms.length > 0) lines.push('', '### Where the forms send what visitors type', '', ...forms);
   if (services.length > 0) lines.push('', '### Other sites this one may reach', '', ...services);
+  // What a check can read of code, and no more: it catches a mistake and a plain attempt, not code written to hide what it does.
+  if (reach.length > 0) lines.push('', '### What the changed code can reach while the site is built', '', ...reach, '', 'This is read from the code as it is written. It finds a mistake and a plain attempt, and can miss code written to hide what it does.');
   if (lists.length > 0) lines.push('', '### The site’s collections', '', ...lists);
 
   lines.push('', '### What the checks found', '');
