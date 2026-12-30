@@ -1009,7 +1009,7 @@ What holds through every step:
 | Level | Files | What the guard does |
 |---|---|---|
 | 1. Content | Pages and images in `content/`, and the two lists the check keeps whole: `content/redirects.json` and `content/addresses.txt` | Passes |
-| 2. Can't run code | Styles, fonts, data files, images outside `content/`, text, `content/site.json` | Passes, once the check reads these files. One click until then |
+| 2. Can't run code | Styles, fonts, data files, images outside `content/`, text, `content/site.json` | Passes. The site's own check reads these files and refuses what is wrong in one, and the rule on the branch requires that check (built 2026-12-29, step L5 point 12) |
 | 3. The site's own code | Layouts, blocks, behaviours, the settings file (forms, analytics, embeds), the site's own `public/_redirects`, a file type the table doesn't know | "Needs your OK": what kind of change, what to look at, one button |
 | 4. Carapace's core | `.github/`, the build and Markdoc config, the host's files, `scripts/`, the instructions agents read, any other file at the repository's root | "This change is not allowed", with the reason and a better way. No button |
 | Packages | `package.json`, the lockfile | A Carapace update and an established package from npm take one click, by name. Anything else is refused with the reason. One click, as today, until the check can tell them apart |

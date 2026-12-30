@@ -1,8 +1,11 @@
 // The guard's rule. It is the line the spec draws, and on the free plan it is fixed.
 //
 // A change takes the highest level among the files it touches ("Levels of
-// change" in the spec). Content passes by itself. A file that can't run code,
-// or the site's own code, is held for the owner's yes: one button. A change
+// change" in the spec). Content passes by itself, and so does a file that
+// can't run code (a style, a font, a picture, data, text): the site's own
+// check reads those files and refuses what is wrong in one, and the rule on
+// the branch requires that check (step L5, point 12, 2026-12-29). The site's
+// own code is held for the owner's yes: one button. A change
 // to Carapace's core is refused, with the reason and a better way, and there
 // is no button.
 //
@@ -24,9 +27,10 @@ export interface ChangedFile {
 }
 
 export type Verdict =
-  | { pass: true }
+  /** `cantRun` is set when the change holds a file outside content that can't run code. */
+  | { pass: true; cantRun?: true }
   | { pass: false; why: 'empty' | 'too-big'; held: string[] }
-  /** Level 2 or 3: held for the owner's yes. Level 4: refused, and no yes can pass it. */
+  /** Level 3: held for the owner's yes. Level 4: refused, and no yes can pass it. */
   | { pass: false; why: 'needs-ok' | 'not-allowed'; held: string[]; sorted: Sorted };
 
 /**
@@ -74,12 +78,17 @@ export function classify(files: readonly ChangedFile[], changedFiles: number, _p
   const paths = files.flatMap((file) => (file.previous === undefined ? [file.filename] : [file.filename, file.previous]));
   const sorted = sort(paths);
   if (sorted.level === 1) return { pass: true };
+  // The guard reads no file. The site's own check does, and the branch's rule requires it.
+  if (sorted.level === 2) return { pass: true, cantRun: true };
   return { pass: false, why: sorted.level === 4 ? 'not-allowed' : 'needs-ok', held: sorted.all.flatMap((group) => group.paths), sorted };
 }
 
 /** The check's one line of explanation. It names no file: the paths are shown on the yes page, after sign-in. */
 export function explain(verdict: Verdict): string {
-  if (verdict.pass) return 'Every changed file is a page or an image inside content/.';
+  if (verdict.pass)
+    return verdict.cantRun
+      ? 'Every changed file is content or a file that can’t run code, such as a style, a font, a picture or data. The site’s own check reads those.'
+      : 'Every changed file is a page or an image inside content/.';
   if (verdict.why === 'empty') return 'This change has no files in it, so there is nothing to pass.';
   if (!('sorted' in verdict))
     return `This change touches more files than GitHub will list (${LISTED_AT_MOST.toLocaleString('en')}), so the guard can’t see all of it. Split it into smaller changes.`;
