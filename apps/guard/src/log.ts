@@ -26,6 +26,8 @@ export type Outcome =
   | 'refused'
   | 'job-not-done'
   | 'refused-too-big'
+  | 'other-base'
+  | 'moved'
   | 'check-refused'
   | 'bad-link'
   | 'shown'

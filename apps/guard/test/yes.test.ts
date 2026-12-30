@@ -277,6 +277,37 @@ describe('the yes', () => {
     expect(w.checks[1]).toMatchObject({ name: 'carapace-guard', head_sha: SHA, conclusion: 'success', output: { title: 'Approved by the owner' } });
   });
 
+  it('is refused once the pull request is pointed at another branch', async () => {
+    const { w, yesUrl } = await heldWorld();
+    const grant = grantOf(await (await signedIn(w, yesUrl)).res.text());
+    w.pulls[2] = { sha: SHA, changed_files: 2, state: 'open', base: 'staging' };
+    const { res } = await send(w, approve(grant));
+    expect(res.status).toBe(409);
+    expect(w.checks).toHaveLength(1);
+  });
+
+  it('is taken back when the pull request changes while it is being given', async () => {
+    const { w, yesUrl } = await heldWorld();
+    const grant = grantOf(await (await signedIn(w, yesUrl)).res.text());
+    const asked = w.calls.filter((call) => /\/pulls\/\d+$/.test(call.url)).length;
+    // Read twice to judge it, and a third time after the approval is posted.
+    w.onPull = (n) => {
+      if (n === asked + 3) w.pulls[2] = { sha: SHA, changed_files: 3, state: 'open' };
+    };
+    const { res } = await send(w, approve(grant));
+    expect(res.status).toBe(409);
+    expect(w.checks.map((check) => check.conclusion)).toEqual(['action_required', 'success', 'failure']);
+    expect(w.checks[2]).toMatchObject({ head_sha: SHA, output: { title: 'Changed while it was being read' } });
+  });
+
+  it('shows no page for a link whose pull request is now into another branch', async () => {
+    const { w, yesUrl } = await heldWorld();
+    w.pulls[2] = { sha: SHA, changed_files: 2, state: 'open', base: 'staging' };
+    const { res } = await signedIn(w, yesUrl);
+    expect(res.status).toBe(409);
+    expect(await res.text()).not.toContain('name="grant"');
+  });
+
   it('ends on a page that goes back to the pull request by itself, from what the link already carried', async () => {
     const { w, yesUrl } = await heldWorld();
     const grant = grantOf(await (await signedIn(w, yesUrl)).res.text());
