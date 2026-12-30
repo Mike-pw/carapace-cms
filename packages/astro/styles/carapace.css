@@ -270,18 +270,40 @@ pre code {
   overflow-wrap: anywhere;
 }
 
+/* The copy button: two pages, and a tick for a moment once the code is copied. */
 .code-copy {
+  display: inline-grid;
+  place-items: center;
   margin-inline-start: auto;
   flex: none;
-  min-height: 1.75rem;
-  padding: 0.15rem 0.6rem;
-  border: 1px solid color-mix(in srgb, var(--code-text) 35%, transparent);
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  border: 0;
   border-radius: var(--radius-sm);
   background: none;
   color: inherit;
-  font: inherit;
-  font-family: var(--font);
+  opacity: 0.75;
   cursor: pointer;
+}
+
+.code-copy[hidden] {
+  display: none;
+}
+
+.code-copy:hover,
+.code-copy.code-copied {
+  opacity: 1;
+  background: color-mix(in srgb, var(--code-text) 14%, transparent);
+}
+
+.code-copy-tick,
+.code-copy.code-copied > .code-copy-pages {
+  display: none;
+}
+
+.code-copy.code-copied > .code-copy-tick {
+  display: block;
 }
 
 .code-copy-status {
