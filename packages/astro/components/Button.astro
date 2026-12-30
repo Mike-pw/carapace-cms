@@ -1,5 +1,15 @@
 ---
+// A link drawn as a button. With `set` it is a real button that changes one of the page's values (src/sums-run.ts):
+// drawn off, as an `input` is, and the script turns it on, so with no script nothing looks pressable that isn't.
+import SumsRun from './SumsRun.astro';
+
 // Props come from the block registry, through the Markdoc schema, with defaults filled in.
-const { href, label, tone } = Astro.props;
+// `setSteps` isn't an attribute an author writes: the page's Markdoc works it out from `to`.
+const { href, label, tone, set, setSteps } = Astro.props;
 ---
-<a class={`button button-${tone}`} href={href}>{label}</a>
+{set === undefined ? (
+  <a class={`button button-${tone}`} href={href}>{label}</a>
+) : (
+  <button class={`button button-${tone}`} type="button" data-set={set} data-to={setSteps} disabled>{label}</button>
+)}
+{set !== undefined && <SumsRun />}

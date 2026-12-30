@@ -3,7 +3,7 @@ import type { Config, Node, Schema, Tag } from '@markdoc/markdoc';
 import { highlight } from '../highlight.js';
 import { sharedSettings } from '../settings.js';
 import { say } from '../sums-run.js';
-import { pageSums, visibleAt, visibleBlocks } from '../sums.js';
+import { pageSums, setAt, visibleAt, visibleBlocks } from '../sums.js';
 import { holdTabs, tabSet } from '../tab-sets.js';
 import { bodyPropsVariable, bodyTag, bodyVariable } from '../template.js';
 import { tagSchemas } from './schema.js';
@@ -232,6 +232,8 @@ export default function carapaceMarkdoc(): ResolvedAstroMarkdocConfig {
             // A formula with no place in the order, one of a circle, is not handed to the browser.
             hand('calc', ({ name }) => (typeof name === 'string' && Object.hasOwn(sums.steps, name) && Object.hasOwn(sums.order, name) ? { steps: sums.steps[name], order: sums.order[name] } : undefined));
             hand('output', ({ value, format }) => ({ answer: say(typeof value === 'string' ? (sums.answers[value] ?? Number.NaN) : Number.NaN, String(format), lang) }));
+            // A button that sets a value gets its formula as steps. One that can't be read stays off.
+            hand('button', ({ set, to }) => (set === undefined ? undefined : { setSteps: setAt(set, to, sums) }));
             for (const name of visibleBlocks) {
               const schema = tags[name];
               if (!schema?.render) continue;

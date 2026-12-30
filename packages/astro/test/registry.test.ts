@@ -171,9 +171,10 @@ describe('button', () => {
     );
   });
 
-  test('needs an address and words, and has two tones', () => {
-    const { href, label, tone } = entry('button').attributes;
-    expect([href?.required, label?.required, tone?.required]).toEqual([true, true, false]);
+  test('needs words, an address or a value to set, and has two tones', () => {
+    const { href, label, tone, set, to } = entry('button').attributes;
+    // The check holds that a button has href, or set and to (test/button-set.test.ts).
+    expect([href?.required, label?.required, tone?.required, set?.required, to?.required]).toEqual([false, true, false, false, false]);
     expect(href?.type).toBe('link');
     expect(tone?.values).toEqual(['accent', 'plain']);
     expect(tone?.default).toBe('accent');
