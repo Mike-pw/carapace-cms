@@ -565,6 +565,21 @@ describe('carapace check, on a real build', () => {
     const said = readFileSync(written, 'utf8');
     expect(said).toContain('### Where to look\n\n- **This changes 1 page.** Look at: `/about/`.\n- What a search result shows changed on 1 page (the title or the description).\n');
     expect(said.indexOf('### Where to look')).toBeLessThan(said.indexOf('### What the checks found'));
+    // Step L5, point 7: what was looked for and what was found comes first, a sentence for each row.
+    expect(said).toContain(
+      [
+        '### What was looked for, and what was found',
+        '',
+        '- **Secrets:** No key in a known format and no secret file, in the site’s files or the built pages.',
+        '- **Outside sites:** No stylesheet loads from another site, and no redirect leaves this one. The settings list no new one.',
+        '- **Packages:** The change installs nothing new.',
+        '- **Code that runs in the build:** The change has none.',
+        '- **Out of place:** No link file, program, archive or hidden character, and no page asks for a password or a card number.',
+        '- **Harm you wouldn’t notice:** Nothing hides the site from search, and no picture in `public/` is too heavy or says where it was taken. No page is gone.',
+        '',
+        '### What this change touches',
+      ].join('\n'),
+    );
 
     // The same two sites, as data.
     const data = JSON.parse((await check(root, '--main', main, '--json')).out) as { compared?: { changed: { address: string }[]; titles: { address: string; after: string }[] } };

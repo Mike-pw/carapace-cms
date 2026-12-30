@@ -74,6 +74,8 @@ export interface StatementInput {
   failure?: string;
   /** What to say in place of the count of errors, when the change was stopped before the pages were read. */
   stopped?: string;
+  /** What was looked for and what was found, a sentence for each row of the default checks. Left out when the check stopped before it looked. */
+  first?: readonly string[];
   /** Which built pages came out differently from main's, and what search engines will find differently: a few lines of help. Empty when nothing did, or when the two weren't compared. */
   look?: readonly string[];
   /** What the change does to where the forms send their answers, a line each. Empty when it does nothing to them. */
@@ -119,10 +121,13 @@ export function touched(changed: readonly string[]): { content: number; groups: 
 }
 
 /** The statement, as Markdown, for a comment on the pull request and the run's summary. */
-export function statement({ changed, pages, errors, warnings, problems, failure, stopped, look = [], forms = [], services = [], reach = [], lists = [], axe = [], unprotected }: StatementInput): string {
+export function statement({ changed, pages, errors, warnings, problems, failure, stopped, first = [], look = [], forms = [], services = [], reach = [], lists = [], axe = [], unprotected }: StatementInput): string {
   const { content, groups } = touched(changed);
   const outside = groups.reduce((sum, { files }) => sum + files.length, 0);
-  const lines = ['<!-- carapace-statement -->', '### What this change touches', ''];
+  const lines = ['<!-- carapace-statement -->'];
+  // What was looked for and what was found, before anything else. Never a verdict.
+  if (first.length > 0) lines.push('### What was looked for, and what was found', '', ...first, '');
+  lines.push('### What this change touches', '');
 
   if (changed.length === 0) {
     lines.push('No files.');

@@ -11,7 +11,9 @@ import { formChanges, formsIn } from './forms.js';
 import { listChanges, listsIn } from './lists.js';
 import { reportBuilt, type BuiltResult } from './check/html.js';
 import { check, pageFiles, report, withoutRepeats } from './check/index.js';
-import { reachLines as codeReachLines } from './check/code.js';
+import { codeTools, reachLines as codeReachLines, scanned } from './check/code.js';
+import { firstLines } from './first-lines.js';
+import { touchesPackages } from './packages.js';
 import { ci } from './ci.js';
 import { compareBuilt, comparisonLines, comparisonReport, type Comparison } from './compare.js';
 import { formatPage } from './format.js';
@@ -47,6 +49,9 @@ const usage = `carapace check [--json] [--no-build] [--no-update-line] [--root <
 
   --main <folder>     For CI. The folder main is checked out in. With it,
                       check writes nothing into the site.
+
+  --packages-read <n> For CI. Says the packages were read before the install
+                      and how many are new, for the statement's first lines.
 
   --against <branch>  Builds that branch too, from git, and says which built
                       pages this change makes come out differently, what
@@ -415,12 +420,15 @@ async function main(args: string[]): Promise<number> {
   let axeFolder: string | undefined;
   // The branch to compare the built site with, from git. For the agent, before it pushes.
   let againstRef: string | undefined;
+  // How many new packages carapace ci read before the install. Given only when the change touches the packages.
+  let packagesRead: number | undefined;
   for (let index = 0; index < rest.length; index++) {
     const arg = rest[index];
     if (arg === '--json') json = true;
     else if (arg === '--changed' && rest[index + 1]) changedFile = path.resolve(rest[++index] ?? '');
     else if (arg === '--statement' && rest[index + 1]) statementFile = path.resolve(rest[++index] ?? '');
     else if (arg === '--main' && rest[index + 1]) mainFolder = path.resolve(rest[++index] ?? '');
+    else if (arg === '--packages-read' && /^\d+$/.test(rest[index + 1] ?? '')) packagesRead = Number(rest[++index]);
     else if (arg === '--axe' && rest[index + 1]) axeFolder = path.resolve(rest[++index] ?? '');
     else if (arg === '--against' && rest[index + 1]) againstRef = rest[++index] ?? '';
     else if (arg === '--no-build') build = false;
@@ -503,19 +511,31 @@ async function main(args: string[]): Promise<number> {
   }
   if (statementFile) {
     const line = ({ file, line: at, message }: { file: string; line: number; message: string }): string => `${file}:${at}  ${message}`;
+    const all = [...result.problems, ...(built?.problems ?? [])];
+    const tools = codeTools(root);
+    const reach = codeReachLines(root, changed, tools);
+    const settingsLines = mainFolder !== undefined ? { forms: formChanges(formsIn(mainFolder), formsIn(root)), services: serviceChanges(servicesIn(mainFolder), servicesIn(root)) } : undefined;
     writeFileSync(
       statementFile,
       statement({
         changed,
+        first: firstLines({
+          problems: all,
+          builtRead: built !== undefined,
+          ...(settingsLines ? { settingsLines: settingsLines.forms.length + settingsLines.services.length } : {}),
+          packages: !touchesPackages(changed) ? 'same' : packagesRead ?? 'unread',
+          code: { changed: changed.filter(scanned).length, named: reach.length, read: tools !== undefined },
+          ...(typeof pagesCompared === 'object' ? { gone: pagesCompared.gone.length } : {}),
+        }),
         pages: result.pages,
         errors,
         warnings: allWarnings,
-        problems: [...result.problems, ...(built?.problems ?? [])].filter(({ level }) => level === 'error').map(line),
+        problems: all.filter(({ level }) => level === 'error').map(line),
         ...(failure ? { failure: failure.split('\n')[0] ?? failure } : {}),
         ...(typeof pagesCompared === 'object' ? { look: comparisonLines(pagesCompared) } : {}),
-        reach: codeReachLines(root, changed),
+        reach,
         // Against main's copy of the settings, when the check was told where main is.
-        ...(mainFolder !== undefined ? { forms: formChanges(formsIn(mainFolder), formsIn(root)), services: serviceChanges(servicesIn(mainFolder), servicesIn(root)), lists: listChanges(listsIn(mainFolder), listsIn(root)) } : {}),
+        ...(mainFolder !== undefined && settingsLines ? { ...settingsLines, lists: listChanges(listsIn(mainFolder), listsIn(root)) } : {}),
         ...(axe ? { axe } : {}),
         ...(unprotected ? { unprotected } : {}),
       }),

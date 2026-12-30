@@ -170,7 +170,7 @@ export async function ci({ change, main = fileURLToPath(new URL('../../../../', 
       }
       ({ code } = await start({
         command: process.execPath,
-        args: [bin, 'check', '--root', change, '--changed', changedFile, '--statement', statementFile, '--main', main, '--no-update-line', ...(axe ? ['--axe', axe] : [])],
+        args: [bin, 'check', '--root', change, '--changed', changedFile, '--statement', statementFile, '--main', main, '--no-update-line', ...(packages ? ['--packages-read', String(packages.lines.length)] : []), ...(axe ? ['--axe', axe] : [])],
         cwd: change,
         // `check` holds no token to ask GitHub with, so it is told the answer.
         env: { ...quiet, [answerFromCi]: JSON.stringify(unprotected ?? null) },

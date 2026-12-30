@@ -3,7 +3,7 @@ import path from 'node:path';
 import { parse as parseYaml } from 'yaml';
 import { contentFolder } from '../folders.js';
 import { kindOf, kinds } from '../levels.js';
-import type { Problem } from './page.js';
+import { aboutRow, type Problem } from './page.js';
 import { checkSvg } from './svg.js';
 
 /**
@@ -167,9 +167,9 @@ export function harmProblems(root: string, files: readonly RepoFile[]): Problem[
     const front = /^---\n([\s\S]*?)\n---/.exec(read(home))?.[1] ?? '';
     hidden = /^noindex:\s*true\s*$/m.test(front);
   }
-  return [
+  const redirects = has('public/_redirects') ? aboutRow('outside', redirectProblems('public/_redirects', read('public/_redirects'))) : [];
+  const harm = [
     ...(has('public/robots.txt') ? robotsProblems('public/robots.txt', read('public/robots.txt')) : []),
-    ...(has('public/_redirects') ? redirectProblems('public/_redirects', read('public/_redirects')) : []),
     ...(hidden
       ? [warn(home, 1 + read(home).split('\n').findIndex((line) => /^noindex:\s*true\s*$/.test(line)), 'The home page is hidden from search engines.', 'If that is meant, there is nothing to do. If it isn’t, take noindex: true out of its metadata.')]
       : []),
@@ -189,6 +189,8 @@ export function harmProblems(root: string, files: readonly RepoFile[]): Problem[
         return [...heavy, ...located];
       }),
   ];
+  // A redirect that leaves the site is the table's row for outside sites. The rest are harm an owner wouldn't notice.
+  return [...aboutRow('harm', harm), ...redirects];
 }
 
 /** Everything the files that can't run code say about themselves, outside `content/`, which has its own checks. */
@@ -197,14 +199,14 @@ export function fileProblems(root: string): Problem[] {
   const read = (file: string): string => readFileSync(path.join(root, file), 'utf8');
   const outside = files.filter(({ file, link }) => !link && !file.startsWith(`${contentFolder}/`) && cantRun(file));
   return [
-    ...linksOutsideContent(root, files),
+    ...aboutRow('place', linksOutsideContent(root, files)),
     ...harmProblems(root, files),
     ...outside.flatMap(({ file }) => {
       const type = typeOf(file);
-      if (type === 'css') return stylesheetProblems(file, read(file));
+      if (type === 'css') return aboutRow('outside', stylesheetProblems(file, read(file)));
       if (['json', 'webmanifest', 'yaml', 'yml'].includes(type)) return dataProblems(file, read(file));
       // An SVG is refused once it is built. Here it is said earlier, while it is still one file to fix.
-      if (type === 'svg') return checkSvg(readFileSync(path.join(root, file))).map((problem): Problem => ({ ...problem, level: 'warn', file }));
+      if (type === 'svg') return checkSvg(readFileSync(path.join(root, file))).map((problem): Problem => ({ ...problem, level: 'warn', file, about: 'place' }));
       return [];
     }),
   ];
