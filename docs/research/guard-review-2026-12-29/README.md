@@ -132,3 +132,26 @@ On `carapace-website`, with three pull requests that were never merged and are c
 
 *Recommendation: 1, before 1.0.* It is the only one that closes it, and it puts the last word in the one place an agent can't reach. It is its own guard step, with find-out-first lines: what Actions: read shows a person on the app's Install screen, whether the guard can read a run with that permission alone, and how long a pass then takes.
 
+
+## Fix 1, looked at before building (2026-12-30, after Mike chose it)
+
+Read-only, from the records of past runs on `carapace-website`. Nothing was pushed and no rule was touched.
+
+**What a run's record holds.** Its head commit, its head branch, the path of its workflow file, its event and how it ended. **It holds nothing about the pull request it ran for, or the branch that pull request was into.** `pull_requests` on the record is empty for every past run: GitHub fills it from the pull requests open now with that head, not from the run. GraphQL's `WorkflowRun.file.repositoryFileUrl` points at the head commit too, not at the merge the run was made on.
+
+**Why that matters.** A `pull_request` run is made on the head merged into its base, so the workflow file and `package.json` it runs are the base's wherever the head doesn't change them. Someone with write access can push a side branch with its own `check.yml` or its own `"check"` script, open a pull request from the same head into that branch, and get a run that passed, of `.github/workflows/check.yml`, on a `pull_request`, on that head commit. Those are the three things fix 1 looks for. Then the same head goes into `main`, with the real run kept from starting as before. **This is read from how GitHub documents these runs and from the records above. It was not tried.** Trying it means a doctored workflow on a side branch of a guarded repository, which needs Mike's word as the first forged test did.
+
+**What fix 1 still does.** It closes `[skip ci]`, the workflow turned off, and a check run posted by another workflow, which is everything the first test did. It leaves the way above, which takes more steps and a second pull request that anyone can see.
+
+**What closes it all: the workflow proves itself to the guard.** GitHub gives a running job a signed token on request (OIDC), and its claims can't be set by the workflow: the repository, the ref (`refs/pull/N/merge`), the base branch, the event and the workflow file. As its last step, `check.yml` asks for one and sends it to the guard. The guard checks GitHub's signature and wants the pull request to be this one, the base to be the default branch and the file to be `check.yml`. A run against a side branch says so in its own token. The step only runs when the check passed, and a pull request that changes `check.yml` or `package.json` is held by the guard already.
+
+| | Fix 1, as chosen | The token |
+|---|---|---|
+| `[skip ci]`, workflow off, forged run | Closed | Closed |
+| A run against a doctored side branch | Open | Closed |
+| New permission on the app, for every site to accept | Actions: read | None |
+| Change to each site's `check.yml` (level 4) | None | A permission line and one step |
+| New code in the guard | One read from GitHub, one more event | An address for the token, and checking a signature |
+| Works for a pull request from a fork | Yes | No: a fork's run gets no token |
+
+**To find out first for the token**, before any code: the claims a `pull_request` run's token really carries, whether the guard can tie its `sha` (the merge) to the head it is judging, and how long a pass then takes.

@@ -307,7 +307,7 @@ async function checkBuild(root: string, axeFolder?: string, against?: Against, b
       };
     }
     const built = JSON.parse(readFileSync(resultFile, 'utf8')) as BuiltResult;
-    // The pages that carry a script, opened in a real browser (step L7). It adds warnings and one line, and never stops the check.
+    // The pages that carry a script, opened in a real browser (step L7). Four of its findings are errors and the rest are warnings. With no browser on the machine it says so in one line and the check goes on.
     const dist = path.join(work, 'dist');
     const legacy = new Set(built.legacy);
     const opened = browser ? await browse(dist, builtPages(dist).filter((file) => !legacy.has(`/${file.replace(/(^|\/)index\.html$/, '$1')}`))).catch(() => undefined) : undefined;

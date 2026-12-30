@@ -292,7 +292,10 @@ export function carriesScript(html: string): boolean {
 /** What one look at one page found. */
 interface Look {
   outside: string[];
+  /** What a script threw and nothing caught. */
   errors: string[];
+  /** What a script wrote to the console as an error. The script went on. */
+  said: string[];
   breaches: string[];
   /** Where the page went by itself, when it left the address it was opened at. */
   moved?: string;
@@ -348,7 +351,7 @@ const wait = (ms: number): { done: Promise<void>; clear: () => void } => {
 
 /** One page, opened once, in a tab of its own. What the page kept in the browser is taken away after, so no look sees another's. */
 async function look(browser: Browser, browserContextId: string, dist: string, address: string, allowed: readonly string[], scripts: boolean): Promise<Look> {
-  const found: Look = { outside: [], errors: [], breaches: [], wide: 0, text: 0 };
+  const found: Look = { outside: [], errors: [], said: [], breaches: [], wide: 0, text: 0 };
   let stop: () => void = () => {};
   let tab: string | undefined;
   try {
@@ -404,7 +407,7 @@ async function look(browser: Browser, browserContextId: string, dist: string, ad
         const details = params.exceptionDetails ?? {};
         found.errors.push(short(String(details.exception?.description ?? details.text ?? 'An error')).split(' at ')[0] ?? 'An error');
       } else if (message.method === 'Runtime.consoleAPICalled' && params.type === 'error') {
-        found.errors.push(short((params.args as { value?: unknown; description?: string }[]).map((arg) => String(arg.value ?? arg.description ?? '')).join(' ')));
+        found.said.push(short((params.args as { value?: unknown; description?: string }[]).map((arg) => String(arg.value ?? arg.description ?? '')).join(' ')));
       } else if (message.method === 'Audits.issueAdded' && params.issue?.code === 'ContentSecurityPolicyIssue') {
         const details = params.issue.details?.contentSecurityPolicyIssueDetails ?? {};
         // A policy that only reports stops nothing.
@@ -477,6 +480,12 @@ export interface BrowserResult {
 export const browserTime = 90_000;
 
 const warn = (file: string, message: string, fix: string): Problem => ({ level: 'warn', file, line: 1, message, fix });
+/**
+ * Four findings stop a change (decided by Mike 2026-12-30, after a beta of warnings with no false alarm): a script
+ * that fails, something the page's own policy stopped, a request to a site the settings don't list, and a page that
+ * sends its visitor away. Each is a page that is broken or that does what nobody approved. The rest stay warnings.
+ */
+const refuse = (file: string, message: string, fix: string): Problem => ({ level: 'error', file, line: 1, message, fix });
 const list = (items: readonly string[]): string => {
   const each = [...new Set(items)];
   return each.slice(0, 3).join(', ') + (each.length > 3 ? ` and ${each.length - 3} more` : '');
@@ -492,18 +501,21 @@ export function lookProblems(file: string, on: Look, off: Look): Problem[] {
     return [warn(file, 'A script on this page never lets go of the browser, so the page freezes for a visitor and couldn’t be looked at.', 'Look for a loop that never ends, or work done all at once that should be done a piece at a time.')];
   }
   if (on.errors.length > 0) {
-    found.push(warn(file, `A script on this page fails in a browser: ${list(on.errors)}`, 'Open the page with the browser’s console showing, fix what it says, and check the page still works with the script off.'));
+    found.push(refuse(file, `A script on this page fails in a browser: ${list(on.errors)}`, 'Open the page with the browser’s console showing, fix what it says, and check the page still works with the script off.'));
+  }
+  if (on.said.length > 0) {
+    found.push(warn(file, `A script on this page writes an error to the browser’s console: ${list(on.said)}`, 'Open the page with the browser’s console showing and see what it is about. If the page is right as it is, write it with console.warn, or take the line out.'));
   }
   if (on.breaches.length > 0) {
     found.push(
-      warn(file, `The page’s own security policy stopped something on this page: ${list(on.breaches)}.`, 'A script, a style or a frame the policy doesn’t allow is being added while the page runs. Take it out, or add it the way the guide for that kind of thing says, so the build can list it.'),
+      refuse(file, `The page’s own security policy stopped something on this page: ${list(on.breaches)}.`, 'A script, a style or a frame the policy doesn’t allow is being added while the page runs. Take it out, or add it the way the guide for that kind of thing says, so the build can list it.'),
     );
   }
   if (on.outside.length > 0) {
-    found.push(warn(file, `This page asks another site for something while it runs: ${list(on.outside)}.`, 'A page reaches only the sites the settings list. If the person wants this service, add it in carapace.settings.json, which they approve. If not, take the request out.'));
+    found.push(refuse(file, `This page asks another site for something while it runs: ${list(on.outside)}.`, 'A page reaches only the sites the settings list. If the person wants this service, add it in carapace.settings.json, which they approve. If not, take the request out.'));
   }
   if (on.moved !== undefined) {
-    found.push(warn(file, `This page sends the visitor to ${on.moved} by itself, with nothing clicked.`, 'To move a page, use a redirect in content/redirects.json. A script never sends a visitor somewhere they didn’t choose.'));
+    found.push(refuse(file, `This page sends the visitor to ${on.moved} by itself, with nothing clicked.`, 'To move a page, use a redirect in content/redirects.json. A script never sends a visitor somewhere they didn’t choose.'));
   }
   if (on.wide > 0) {
     found.push(warn(file, `On a phone this page scrolls sideways: it is ${on.wide} px wider than a ${phone.width} px screen.`, 'Open the page at that width and find what sticks out: usually a wide table, a long word or address, or a fixed width in a style.'));
