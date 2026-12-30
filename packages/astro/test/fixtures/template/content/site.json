@@ -1,0 +1,14 @@
+{
+  "name": "Sunday Kitchen",
+  "nav": [
+    {
+      "label": "Home",
+      "href": "/"
+    },
+    {
+      "label": "Recipes",
+      "href": "/recipes/"
+    }
+  ],
+  "url": "https://kitchen.example"
+}

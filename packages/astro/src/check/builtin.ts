@@ -3,7 +3,8 @@ import path from 'node:path';
 import { addressProblems, readRedirects } from '../addresses.js';
 import { contentFolder } from '../folders.js';
 import { formatPage } from '../format.js';
-import { pagedBlock } from '../lists.js';
+import { listOf, pagedBlock } from '../lists.js';
+import { isTemplate, templatesIn, templateName, underscoreFilesIn } from '../template.js';
 import { siteBusinessAt } from '../found.js';
 import { builtFormProblems, formProblems, jsonLines } from '../forms.js';
 import { themeProblems } from '../theme.js';
@@ -154,7 +155,27 @@ export function ownChecks(settings: Settings): CarapacePlugin[] {
       check: (site) =>
         site.built
           ? []
-          : ((facts) => site.pages.flatMap(({ source, file }) => checkPage(source, file, settings, findFrom(site.root, file), facts)))({ business: siteBusinessAt(site.root) !== undefined }),
+          : ((facts, templates) => [
+              // An entry of a collection with a template is held to it: the template may draw the title.
+              ...site.pages.flatMap(({ source, file }) => {
+                const template = templates[listOf(file, settings.lists) ?? ''];
+                return checkPage(source, file, settings, findFrom(site.root, file), template ? { ...facts, template: { title: template.title, shows: template.shows } } : facts);
+              }),
+              // A collection's template is read like a page. Any other file whose name starts with _ is no page, and says so.
+              ...underscoreFilesIn(site.root).flatMap((file): Problem[] =>
+                isTemplate(file)
+                  ? [...checkPage(readFileSync(path.join(site.root, file), 'utf8'), file, settings, findFrom(site.root, file), facts), ...formatProblems([{ file, source: readFileSync(path.join(site.root, file), 'utf8'), data: {} }])]
+                  : [
+                      {
+                        level: 'warn',
+                        file,
+                        line: 1,
+                        message: `A file whose name starts with _ is never a page, so this one is not built.`,
+                        fix: `Rename it without the _ to make it a page. Only ${templateName}.mdoc, a collection's template, has a meaning.`,
+                      },
+                    ],
+              ),
+            ])({ business: siteBusinessAt(site.root) !== undefined }, templatesIn(site.root, settings.lists)),
     },
     {
       // A page that splits a collection over pages takes the addresses /drinks/2/, /drinks/3/. No other page may have one.

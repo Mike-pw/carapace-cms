@@ -14,6 +14,7 @@ import { writeHeaders } from './headers.js';
 import { siteStylesFile } from './folders.js';
 import { legacyFiles } from './legacy.js';
 import { entriesMarkdown } from './lists.js';
+import { drawnSource } from './template.js';
 import { removeUnlinkedOriginals } from './originals.js';
 import { writeShareImages } from './share.js';
 import { settingsFile, withSettingsFile } from './settings-file.js';
@@ -301,7 +302,7 @@ export default function carapace(options: CarapaceOptions = {}): AstroIntegratio
         const drawn = { forms: drawnForms(settings.forms, site, base), words: siteWordsAt(root), business: siteBusinessAt(root) };
         const lists = drawnLists(root, settings.lists, settings.registry, base, drawn);
         const lang = siteLangAt(root);
-        writeCopies(out, root, pageFiles(root), settings.registry, { ...drawn, lang, entries: (attributes) => entriesMarkdown(lists, lang, attributes) });
+        writeCopies(out, root, pageFiles(root), settings.registry, { ...drawn, lang, entries: (attributes) => entriesMarkdown(lists, lang, attributes) }, (page) => drawnSource(root, page, settings.lists, lang));
         const found = writeFound(out, site, base, theirSitemap, siteName(root));
         if (found.listed > 0) logger.info(`sitemap.xml lists ${found.listed} ${found.listed === 1 ? 'page' : 'pages'}, and robots.txt points to it.`);
         else if (!found.sitemap) logger.info(`No sitemap: the site's address isn't set. Add "url": "https://..." to ${siteFile}.`);

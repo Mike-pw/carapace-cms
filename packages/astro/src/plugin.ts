@@ -1,6 +1,7 @@
 import type { Problem } from './check/page.js';
 import { blockGroups } from './registry/index.js';
 import type { Registry, RegistryEntry } from './registry/types.js';
+import { bodyTag } from './template.js';
 
 /** The value types a metadata field can hold. `url` is text checked as a link, and `date` is a day such as 2026-07-10. */
 export type FieldType = 'string' | 'number' | 'boolean' | 'date' | 'url';
@@ -172,7 +173,8 @@ export function resolvePlugins(
         throw new Error(`Plugin '${name}' registers the tag '${tag}', which Markdoc keeps for itself. Give it another name.`);
       }
       const other = tagFrom.get(tag);
-      if (other === own.name) {
+      // `body` is the one tag that is not a block: where an entry's words go in a collection's template.
+      if (other === own.name || tag === bodyTag) {
         throw new Error(`Plugin '${name}' registers the tag '${tag}', which Carapace already has. Give it another name.`);
       }
       if (other) {

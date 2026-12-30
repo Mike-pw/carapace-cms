@@ -239,7 +239,8 @@ describe('the preset', () => {
   const components = path.join(import.meta.dirname, '../components');
 
   test('gives every tag its own component file, and nothing is left over', () => {
-    expect(Object.keys(preset.tags ?? {}).sort()).toEqual(Object.keys(registry).sort());
+    // `body` is a template's, and no block: it has no registry entry and no component.
+    expect(Object.keys(preset.tags ?? {}).sort()).toEqual([...Object.keys(registry), 'body'].sort());
     const withComponent = Object.keys(registry).filter((name) => !(name in markdocOwnTags));
     for (const name of withComponent) {
       expect(preset.tags?.[name]?.render, name).toMatchObject({

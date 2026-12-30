@@ -161,7 +161,8 @@ describe('a block from a plugin', () => {
     expect(carapaceMarkdoc().tags).not.toHaveProperty('pullquote');
     carapace({ plugins: [reviews()] });
     const tags = carapaceMarkdoc().tags ?? {};
-    expect(Object.keys(tags)).toEqual([...Object.keys(registry), 'pullquote']);
+    // `body` is a template's, and no block.
+    expect(Object.keys(tags)).toEqual([...Object.keys(registry), 'pullquote', 'body']);
     expect(tags.pullquote?.render).toMatchObject({ type: 'local', path: './src/blocks/Pullquote.astro' });
     expect(tags.pullquote?.attributes).toHaveProperty('by');
     // Carapace's own are untouched.
@@ -292,6 +293,7 @@ describe('a config error', () => {
   test('a plugin that registers one of Carapace’s own tags, or one Markdoc keeps', () => {
     expect(config(tag('cards', 'card'))).toThrow("Plugin 'cards' registers the tag 'card', which Carapace already has. Give it another name.");
     expect(config(tag('tables', 'table'))).toThrow("which Carapace already has");
+    expect(config(tag('bodies', 'body'))).toThrow("Plugin 'bodies' registers the tag 'body', which Carapace already has. Give it another name.");
     expect(config(tag('logic', 'if'))).toThrow("Plugin 'logic' registers the tag 'if', which Markdoc keeps for itself. Give it another name.");
     expect(config(tag('shouting', 'PullQuote'))).toThrow("A tag's name is lower case letters, digits and hyphens, and starts with a letter.");
   });

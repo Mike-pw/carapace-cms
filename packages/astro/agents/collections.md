@@ -81,11 +81,43 @@ Use a collection when there are several of a thing and they share fields. For th
 
 ## What an entry is
 
-- **With `pages: true`** it is a page like any other: a `# ` heading, its own address, its place in the sitemap and in the Markdown copies. It may use any block.
+- **With `pages: true`** it is a page like any other: a `# ` heading (unless a template draws it, below), its own address, its place in the sitemap and in the Markdown copies. It may use any block.
 - **With `pages: false`** it has no address. Its metadata and its words are drawn inside its card, so it holds words only: paragraphs, lists, links and pictures. A heading or a block in it is an error. An entry that needs those gets a page.
 - The card always shows the title, the description, the `image` when the entry has one, and the `date` when it has one. `show` adds fields of the collection.
 - `draft: true` keeps an entry out of the built site and out of every page that shows the collection.
 - The order is the block's `sort`: by title, newest first by `date`, or by `order`.
+
+## One layout for every entry
+
+When every entry's page should be laid out the same way, write the layout once in `content/<collection>/_template.mdoc`. It is a page with holes in it, and every entry of the collection is drawn through it. It needs `pages: true`.
+
+```markdoc
+---
+shape: article
+---
+
+# {% $title %}
+
+{% grid columns=2 %}
+{% stat value=$serves label="Serves" /%}
+{% stat value=$minutes label="Minutes" /%}
+{% /grid %}
+
+{% body /%}
+
+{% callout %}
+Made it? Tell us how it went.
+{% /callout %}
+```
+
+- **`$name` is a field of the entry**, in a sentence or a heading as `{% $title %}`, and in a block's option as `value=$serves`. The names are `title`, `description`, `date`, `updated` and the collection's own fields. It arrives as words: a date in the site's language, several values with commas between.
+- **`{% body /%}` is where the entry's own words go.** Exactly one.
+- **Every other block works as on a page.** The metadata takes only `shape` and `sectionLinks`, and an entry may set its own.
+- **An entry then holds its fields and its words.** When the template has the `# ` heading, the entry has none.
+- **A field the entry leaves out prints nothing**, and the check warns at the entry. Set it, make the field `required`, or keep it out of the template.
+- A `$name` or `body` anywhere but a template is an error. A file whose name starts with `_` is never a page.
+
+A change to a template redraws every page of its collection, and the pull request says how many.
 
 ## A long collection
 

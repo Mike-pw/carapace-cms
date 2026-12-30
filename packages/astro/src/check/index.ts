@@ -6,6 +6,7 @@ import { builtAddresses } from '../addresses.js';
 import { contentFolder } from '../folders.js';
 import { ownPrefix, type CarapacePlugin, type Site, type SitePage } from '../plugin.js';
 import { settingsFrom, type Settings } from '../settings.js';
+import { isTemplate, isUnderscore } from '../template.js';
 import { ownChecks } from './builtin.js';
 import { address, builtPages, type BuiltResult } from './html.js';
 import type { Problem } from './page.js';
@@ -31,8 +32,8 @@ function dataOf(source: string): Record<string, unknown> {
   }
 }
 
-/** Every page in `content/`, from the site's root, with forward slashes, in order. */
-export function pageFiles(root: string, command = 'carapace check'): string[] {
+/** Every `.mdoc` file in `content/`, from the site's root, with forward slashes, in order. */
+function mdocFiles(root: string, command: string): string[] {
   const folder = path.join(root, contentFolder);
   if (!existsSync(folder)) {
     throw new Error(`There is no ${contentFolder}/ folder in ${root}. Run ${command} from the site's root, or pass --root.`);
@@ -42,6 +43,15 @@ export function pageFiles(root: string, command = 'carapace check'): string[] {
     .map((file) => `${contentFolder}/${file.split(path.sep).join('/')}`)
     .sort();
 }
+
+/** Every page in `content/`, from the site's root, with forward slashes, in order. A file whose name starts with `_` is not one. */
+export const pageFiles = (root: string, command = 'carapace check'): string[] => mdocFiles(root, command).filter((file) => !isUnderscore(file));
+
+/** The files in `content/` whose name starts with `_`: a collection's template, and anything else that is no page. */
+export const underscoreFiles = (root: string, command = 'carapace check'): string[] => mdocFiles(root, command).filter(isUnderscore);
+
+/** Every file `carapace format` writes: the pages, and each collection's template. */
+export const formattedFiles = (root: string, command = 'carapace check'): string[] => mdocFiles(root, command).filter((file) => !isUnderscore(file) || isTemplate(file));
 
 /** The site as a check sees it: every page in `content/`, read from disk. */
 function siteOf(root: string, settings: Settings): Site {
