@@ -264,8 +264,8 @@ Move 2 is merged (#177). Move 3 is done: `create-carapace@0.2.0-beta.6` is on np
 
 **Waiting on Mike, most pressing first:**
 
-1. **Who may approve at the guard.** Today anyone with write access. Recommended: admin only. One line in the guard, then a deploy.
-2. **Whether to try a forged `check`** from a workflow on another branch. It needs a workflow file pushed to a side branch of a repository the guard covers, which today is `carapace-website` (`guard-test` gets no guard check any more).
+1. **Who may approve at the guard.** Decided 2026-12-30: an admin only, with no setting on the free guard, and more people by folder in Pro. Built on `guard-admin-only`. It is live after Mike's next deploy of the guard.
+2. **The forged `check` was tried 2026-12-30, with Mike's word, and it works when the real one is skipped** (`[skip ci]`, or the workflow turned off). The guard's own check can't be faked. The record and three ways to close it are at the end of `docs/research/guard-review-2026-12-29/README.md`. Recommended: the guard looks for the real run, which needs Actions: read. It waits for Mike's choice.
 3. **The clipboard icon on a code block**, in place of the word "Copy" in a bar. He asked for the icon once, and the package draws the word. A package change.
 4. **When to build the collection template**: he merged the proposal (#235), so its form is agreed. Recommended: right after the release candidate.
 5. **Which browser-check findings refuse**, after this beta has shown no false alarm.
