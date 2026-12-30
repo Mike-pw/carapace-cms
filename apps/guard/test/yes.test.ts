@@ -127,7 +127,7 @@ describe('after the sign-in', () => {
     expect(html).toContain('<code>src/layouts/Site.astro</code>');
     expect(html).not.toContain('content/a.mdoc');
     // The kind of file, what it decides and what to look at, in the owner's words.
-    expect(html).toContain('<h2>The layout</h2>');
+    expect(html).toContain('<h2>The layout <span class="count">1 file</span></h2>');
     expect(html).toContain('<strong>Look at:</strong> The home page and one other page');
     expect(html).toContain(LOOK_FIRST);
     expect(html).toContain('<form method="post" action="/approve">');
@@ -453,7 +453,7 @@ describe('a change to Carapace’s core', () => {
     const html = await res.text();
     expect(res.status).toBe(403);
     expect(html).toContain('This change is not allowed');
-    expect(html).toContain('<h2>How changes are checked</h2>');
+    expect(html).toContain('<h2>How changes are checked <span class="count">1 file</span></h2>');
     expect(html).not.toContain('name="grant"');
     expect(html).not.toContain('<form');
   });

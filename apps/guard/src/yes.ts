@@ -101,9 +101,13 @@ function heldList(verdict: Verdict): string {
     const shown = paths.slice(0, left);
     left -= shown.length;
     const more = paths.length - shown.length;
-    return `<h2>${escapeHtml(kind.name)}</h2>
-<p>${escapeHtml(kind.decides)}${kind.look ? ` <strong>Look at:</strong> ${escapeHtml(kind.look)}` : ''}</p>
-<ul>${shown.map((path) => `<li><code>${escapeHtml(path)}</code></li>`).join('')}${more > 0 ? `<li>And ${more} more.</li>` : ''}</ul>`;
+    // One box for each kind: its name and how many files, what it decides, the files, and what to look at last, set apart.
+    return `<section class="kind">
+<h2>${escapeHtml(kind.name)} <span class="count">${paths.length === 1 ? '1 file' : `${paths.length} files`}</span></h2>
+<p>${escapeHtml(kind.decides)}</p>
+<ul class="files">${shown.map((path) => `<li><code>${escapeHtml(path)}</code></li>`).join('')}${more > 0 ? `<li>And ${more} more.</li>` : ''}</ul>${kind.look ? `
+<p class="look"><strong>Look at:</strong> ${escapeHtml(kind.look)}</p>` : ''}
+</section>`;
   });
   return `<p>It changes ${verdict.held.length === 1 ? 'this file' : `these ${verdict.held.length} files`} outside the site’s pages and images.</p>
 ${groups.join('\n')}`;
@@ -279,7 +283,7 @@ export async function handleReview(url: URL, env: Env, deps: Deps): Promise<Resp
   log('yes.review', held.a, 'shown', deps.now() - startedAt);
   return page(
     'Approve this change?',
-    `<p>Pull request ${escapeHtml(held.n)} in <code>${escapeHtml(held.r)}</code>, commit <code>${escapeHtml(held.s.slice(0, 7))}</code>.</p>
+    `<p class="where">Pull request ${escapeHtml(held.n)} in <code>${escapeHtml(held.r)}</code>, commit <code>${escapeHtml(held.s.slice(0, 7))}</code>.</p>
 ${heldList(verdict)}
 <p>${changesPackages(verdict) ? `The check named <code>${JOB_NAME}</code> read every package this change installs, before installing any, and passed. ` : ''}${escapeHtml(LOOK_FIRST)}</p>
 <form method="post" action="/approve">
