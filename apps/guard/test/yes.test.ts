@@ -154,10 +154,17 @@ describe('after the sign-in', () => {
     expect(html).not.toContain('name="grant"');
   });
 
-  it('lets someone with write access say yes', async () => {
-    const { w, yesUrl } = await heldWorld({ access: { editor: 'write' }, codes: { 'editor-code': 'editor' } });
-    const { res } = await signedIn(w, yesUrl, 'editor-code');
+  it('lets an admin say yes, and nobody with less', async () => {
+    const { w, yesUrl } = await heldWorld({ access: { boss: 'admin' }, codes: { 'boss-code': 'boss' } });
+    const { res } = await signedIn(w, yesUrl, 'boss-code');
     expect(res.status).toBe(200);
+  });
+
+  it('tells someone with write access to ask an owner or an admin', async () => {
+    const { w, yesUrl } = await heldWorld({ access: { editor: 'write' }, codes: { 'editor-code': 'editor' } });
+    const { res } = await send(w, callback(yesUrl, 'editor-code'));
+    expect(res.status).toBe(403);
+    expect(await res.text()).toContain('Only an owner or an admin');
   });
 
   it('starts the sign-in again, once, when the code is wrong, used up or missing', async () => {

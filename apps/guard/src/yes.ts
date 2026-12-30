@@ -51,9 +51,13 @@ const YES_GOOD_FOR_MS = 10 * 60 * 1000;
 /** The most paths the page lists. */
 const SHOWN_AT_MOST = 100;
 
-/** Who may say yes. On the free plan: anyone who can write to the repository. Pro adds more people, by folder (step G5). */
+/**
+ * Who may say yes. On the free plan: an admin of the repository, which on a personal account is its owner
+ * and nobody else (Mike, 2026-12-30). Write access is what an agent's own account holds, so it is not enough.
+ * Pro adds more people, by folder (step G5).
+ */
 export function maySayYes(access: Access, _plan: Plan): boolean {
-  return access === 'admin' || access === 'write';
+  return access === 'admin';
 }
 
 const agents = `<p class="agents">${escapeHtml(AGENT_LINE)}</p>`;
@@ -239,7 +243,7 @@ ${agents}`,
   const token = await repositoryToken(env, deps, held.a, held.i);
   if (!maySayYes(await accessOf(deps, token, held.r, login), plan)) {
     log('yes.callback', held.a, 'may-not', deps.now() - startedAt);
-    const no = page('You can’t approve changes to this site', '<p>Only someone who can change the site’s repository can. Ask its owner.</p>', 403);
+    const no = page('You can’t approve changes to this site', '<p>Only an owner or an admin of the site’s repository can. Ask them to approve it.</p>', 403);
     no.headers.append('Set-Cookie', forget);
     return no;
   }

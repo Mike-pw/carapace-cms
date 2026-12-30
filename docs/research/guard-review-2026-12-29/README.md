@@ -107,3 +107,28 @@ Each on `carapace-website`, after the guard is deployed with #230.
 - `packages/astro/src/levels.ts`, `kindOf`: path to level.
 - `apps/guard/src/yes.ts`, `handleApprove`: the one place a held change becomes a pass.
 - `apps/guard/src/seal.ts`: the sealed values.
+
+## The forged `check`, tried (2026-12-30, decision B, with Mike's word)
+
+On `carapace-website`, with three pull requests that were never merged and are closed (#84, #85, #86) and a side branch, `forge-source`, that is deleted. Its workflow ran on a push to that branch, asked for `checks: write`, and posted check runs on another branch's commit with the job's own token. Nothing was merged and no rule was touched.
+
+| What was tried | Result |
+|---|---|
+| A page the real `check` refuses. Then a passing check named `check` posted from the side branch | GitHub took the forged run. The commit showed two runs named `check` from GitHub Actions, one failed and one passed. The pull request stayed **blocked**: both count |
+| The same page, with `[skip ci]` in the commit message, so the real `check` never ran. Then the forged pass | **Clean to merge.** The forged run was the only `check`, and the rule took it |
+| A change the guard holds (`src/blocks.mjs`). Then a passing check named `carapace-guard` posted from the side branch | Stayed **blocked**. The guard's own run still said "Needs your OK", and the rule wants the run from the guard's app, not from GitHub Actions |
+
+**What this means.**
+
+- The guard holds. Its check can't be faked this way, so a change to code, settings or the checks themselves is still held or refused.
+- `check` can be faked by anyone who can push a branch, which is what an agent's write access gives it. It needs the real `check` not to run. `[skip ci]` does that, and GitHub has no setting to turn it off. Turning the workflow off does it too, and that also takes only write access.
+- What gets through is content the check would refuse, at levels 1 and 2. The host's build runs the content check again, so a page with an unknown block fails the build and never goes live, and `main` stays broken until someone undoes it. What only `carapace check` looks at gets through for real: the checks on built pages (accessibility, the look in a browser) and the statement.
+
+**The fix, for Mike to choose.**
+
+1. **The guard looks for the real run.** Before it passes a change, the guard asks GitHub for the workflow run behind `check` on that commit and wants three things: the file is `.github/workflows/check.yml`, the event is a pull request, and it passed on this commit. A forged run has none of the three. It costs one new permission for the app, Actions: read, which every site has to accept, and one more event for the guard to hear, so it can pass when `check` finishes. The guard's check then stands for both, and `check` need not be required on its own.
+2. **Leave it and say so.** The build still stops a broken page from going live. The docs' security page would say that `check` stops mistakes and not a writer who sets out to skip it.
+3. **A workflow that can't be skipped** (`pull_request_target`, which `[skip ci]` does not touch). Not recommended: it hands a pull request from a fork a token that can write, and turning the workflow off still gets past it.
+
+*Recommendation: 1, before 1.0.* It is the only one that closes it, and it puts the last word in the one place an agent can't reach. It is its own guard step, with find-out-first lines: what Actions: read shows a person on the app's Install screen, whether the guard can read a run with that permission alone, and how long a pass then takes.
+
