@@ -449,11 +449,11 @@ test('a drawing beside a page that would run code fails the build, and one with 
   expect(output).not.toContain('shapes.svg');
 });
 
-test('a drawing in public/ that would run code fails the build, after the pages are built', { timeout: 60_000 }, async () => {
+test('a drawing in public/ that would run code fails the build too, before anything is built', { timeout: 60_000 }, async () => {
   const output = await failure('unsafe-public-image');
-  expect(output).toContain('The built pages have problems, so the build failed.');
+  expect(output).toContain('The content has problems, so nothing was built.');
   expect(output).toContain(
-    'images/logo.svg:1  error  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10" onload="alert(1)"> The onload attribute runs code.\n' +
+    'public/images/logo.svg:1  error  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10" onload="alert(1)"> The onload attribute runs code.\n' +
       '  fix: Remove onload. Remove it. An image holds shapes, text and colours, and nothing that runs.\n',
   );
 });
@@ -463,10 +463,9 @@ test('carapace check refuses both drawings too', { timeout: 120_000 }, async () 
   expect(beside.stdout).toContain('content/drawing.svg:2  error  <script> A script in an image');
   expect(beside.code).toBe(1);
   const inPublic = await carapaceCheck('--root', fixture('unsafe-public-image'));
-  // Before the build it is said as a warning on the file where it sits (step L5), and after it as an error on what a browser can ask for.
-  expect(inPublic.stdout).toContain('public/images/logo.svg:1  warning  ');
-  expect(inPublic.stdout).toContain('1 warning in 1 file. 1 page checked.\n');
-  expect(inPublic.stdout).toContain('images/logo.svg:1  error  ');
+  // It is refused on the file where it sits, before the build (step L5, a refusal since 2026-12-29).
+  expect(inPublic.stdout).toContain('public/images/logo.svg:1  error  ');
+  expect(inPublic.stdout).toContain('1 error in 1 file. 1 page checked.\n');
   expect(inPublic.code).toBe(1);
 });
 

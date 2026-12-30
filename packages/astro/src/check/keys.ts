@@ -11,7 +11,7 @@ import type { Problem } from './page.js';
  * and over every built file after it, at every level, content included.
  *
  * It never prints the key: a check's log on a public repository is public. It gives the kind, the file
- * and the line. New in the check, so each is a warning until Mike says one may refuse (HANDOFF, "Releases").
+ * and the line. A key in a known format and a secret file are refused (Mike, 2026-12-29). A test key and a Google key are warnings.
  */
 
 /** A file larger than this was not written by hand, and reading it would slow every check. */
@@ -21,6 +21,8 @@ const READ_AT_MOST = 2_000_000;
 const SECRET_FILE = /(^|\/)(\.env(\.(?!example$|sample$|template$)[^/]*)?|\.dev\.vars|[^/]*\.(pem|key|p12|pfx)|id_(rsa|dsa|ecdsa|ed25519))$/i;
 
 const warn = (file: string, line: number, message: string, fix: string): Problem => ({ level: 'warn', file, line, message, fix });
+/** A finding that is wrong nearly every time it matches, so the change is refused (agreed by Mike on 2026-12-29). */
+const refuse = (file: string, line: number, message: string, fix: string): Problem => ({ level: 'error', file, line, message, fix });
 
 const replaceIt =
   'If this was ever committed or pushed, the key is already exposed, and deleting the line is not enough: the site’s owner has to replace the key at the service.';
@@ -55,8 +57,8 @@ export function textOf(at: string): string | undefined {
 export function keysIn(file: string, text: string, where: 'source' | 'built'): Problem[] {
   const hard = findKeys(text).map(({ kind, line }) =>
     where === 'source'
-      ? warn(file, line, `This line holds ${kind}.`, `Take it out, and keep it in a build secret at the host, which the site’s owner sets in the host’s dashboard. ${replaceIt}`)
-      : warn(
+      ? refuse(file, line, `This line holds ${kind}.`, `Take it out, and keep it in a build secret at the host, which the site’s owner sets in the host’s dashboard. ${replaceIt}`)
+      : refuse(
           file,
           line,
           `This built file holds ${kind}, so every visitor to the site can read it.`,
@@ -82,7 +84,7 @@ export function keyProblems(root: string): Problem[] {
     .flatMap((file) => {
       if (SECRET_FILE.test(file)) {
         return [
-          warn(
+          refuse(
             file,
             1,
             'This file is a secret by its name: an .env file or a key file.',

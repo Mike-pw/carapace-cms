@@ -4,7 +4,7 @@ import path from 'node:path';
 import { describe, expect, test } from 'vitest';
 import { askProblems, placeProblems, textProblems } from '../src/check/places.js';
 
-/** Out of place (step L5, point 5). Each finding is a warning, since each is new in the check. */
+/** Out of place (step L5, point 5). A program, an archive and a direction mark in code are refused (Mike, 2026-12-29). The rest are warnings. */
 
 const folder = (files: Record<string, string>): string => {
   const root = realpathSync(mkdtempSync(path.join(tmpdir(), 'carapace-places-')));
@@ -23,9 +23,9 @@ describe('a program or an archive', () => {
   test('is named by its name, wherever it is', () => {
     const root = folder({ 'public/setup.exe': 'x', 'public/files/menu.ZIP': 'x', 'tools/run.dmg': 'x', 'public/menu.pdf': 'x', 'src/a.ts': 'const a = 1;\n' });
     expect(said(placeProblems(root))).toEqual([
-      'warn public/files/menu.ZIP:1 This is a program or an archive. A check can’t read what is inside it, and neither can a person looking at the change.',
-      'warn public/setup.exe:1 This is a program or an archive. A check can’t read what is inside it, and neither can a person looking at the change.',
-      'warn tools/run.dmg:1 This is a program or an archive. A check can’t read what is inside it, and neither can a person looking at the change.',
+      'error public/files/menu.ZIP:1 This is a program or an archive. A check can’t read what is inside it, and neither can a person looking at the change.',
+      'error public/setup.exe:1 This is a program or an archive. A check can’t read what is inside it, and neither can a person looking at the change.',
+      'error tools/run.dmg:1 This is a program or an archive. A check can’t read what is inside it, and neither can a person looking at the change.',
     ]);
   });
 });
@@ -34,7 +34,7 @@ describe('a direction mark', () => {
   test('in code is said as code that reads differently from how it runs', () => {
     const [found, ...rest] = textProblems('src/blocks.mjs', `const a = 1;\nif (level != "user${override}") {\n`);
     expect(rest).toEqual([]);
-    expect(found).toMatchObject({ level: 'warn', line: 2 });
+    expect(found).toMatchObject({ level: 'error', line: 2 });
     expect(found?.message).toContain('U+202E');
     expect(found?.message).toContain('reads differently from how it runs');
   });

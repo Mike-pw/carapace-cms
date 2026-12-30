@@ -5,11 +5,13 @@ import type { Problem } from './page.js';
 
 /**
  * Out of place (step L5, point 5): what a website's repository has no reason to hold, and what a page has
- * no reason to ask for. Each at the strength step L0 point 9 allowed, and each a warning for now, since
- * each is new in the check (HANDOFF, "Releases").
+ * no reason to ask for. Each at the strength step L0 point 9 allowed, A program, an archive and a direction mark in code are
+ * refused (Mike, 2026-12-29). The rest are warnings, since each can be what was meant.
  */
 
 const warn = (file: string, line: number, message: string, fix: string): Problem => ({ level: 'warn', file, line, message, fix });
+/** A finding that is wrong nearly every time it matches, so the change is refused (agreed by Mike on 2026-12-29). */
+const refuse = (file: string, line: number, message: string, fix: string): Problem => ({ level: 'error', file, line, message, fix });
 
 /** A program or an archive, by its name. Nobody can read one in a pull request. */
 const PROGRAM_OR_ARCHIVE = /\.(exe|msi|dmg|pkg|app|apk|ipa|deb|rpm|jar|war|dll|so|dylib|bin|iso|img|scr|com|bat|cmd|ps1|vbs|zip|tar|gz|tgz|bz2|xz|7z|rar)$/i;
@@ -43,7 +45,7 @@ export function textProblems(file: string, text: string): Problem[] {
               `This line holds a character that changes the direction text is drawn in (${markName(mark[0])}).`,
               'Arabic and Hebrew text can need one. If nothing here is in such a language, delete it: the line doesn’t read the way it is written.',
             )
-          : warn(
+          : refuse(
               file,
               index + 1,
               `This line of code holds a character that changes the direction text is drawn in (${markName(mark[0])}), so the code reads differently from how it runs.`,
@@ -77,7 +79,7 @@ export function placeProblems(root: string): Problem[] {
     .flatMap((file) => {
       if (PROGRAM_OR_ARCHIVE.test(file)) {
         return [
-          warn(
+          refuse(
             file,
             1,
             'This is a program or an archive. A check can’t read what is inside it, and neither can a person looking at the change.',

@@ -5,7 +5,7 @@ import { describe, expect, test } from 'vitest';
 import { dataProblems, fileProblems, largestServed, redirectProblems, repoFiles, robotsProblems, saysWhere, stylesheetProblems } from '../src/check/files.js';
 import { check } from '../src/check/index.js';
 
-/** What the files that can't run code hold (step L5, points 1 and 2). Each finding is a warning, since each is new. */
+/** What the files that can't run code hold (step L5, points 1 and 2). Each finding is a refusal (Mike, 2026-12-29). */
 
 const site = (files: Record<string, string> = {}): string => {
   const root = mkdtempSync(path.join(tmpdir(), 'carapace-files-'));
@@ -61,9 +61,9 @@ describe('a data file', () => {
     expect(dataProblems('src/data/hours.yaml', 'monday: 9 to 5\n')).toEqual([]);
   });
 
-  test('that doesn’t is a warning with what the reader said', () => {
+  test('that doesn’t is refused with what the reader said', () => {
     const [json] = dataProblems('src/data/hours.json', '{\n  "monday": "9 to 5",\n}');
-    expect(json).toMatchObject({ level: 'warn', file: 'src/data/hours.json', message: 'This data file can’t be read.' });
+    expect(json).toMatchObject({ level: 'error', file: 'src/data/hours.json', message: 'This data file can’t be read.' });
     expect(json?.fix).toMatch(/^Fix it so it parses: /);
     expect(dataProblems('src/data/hours.yml', 'monday: [9, 5\n')).toHaveLength(1);
   });
@@ -83,7 +83,7 @@ describe('the files beside the pages, in one site', () => {
     expect(checked(root)).toEqual([]);
   });
 
-  test('each kind is found on its own file, and the check reports them as warnings', () => {
+  test('each kind is found on its own file, and the check reports them as errors', () => {
     const root = site({
       'src/styles/custom.css': '@import url(https://fonts.example.com/inter.css);\n',
       'src/data/hours.json': '{',
@@ -93,23 +93,23 @@ describe('the files beside the pages, in one site', () => {
     });
     symlinkSync('../astro.config.mjs', path.join(root, 'src/config-link.css'));
     expect(said(root)).toEqual([
-      'warn src/config-link.css:1 This is a link to another file or folder (a symlink), not a file of its own.',
-      'warn .gitmodules:1 This site holds another repository inside it (a git submodule).',
-      'warn public/logo.svg:1 <svg xmlns="http://www.w3.org/2000/svg" onload="alert(1)"> The onload attribute runs code.',
-      'warn src/data/hours.json:1 This data file can’t be read.',
-      'warn src/styles/custom.css:1 This stylesheet loads from another site, fonts.example.com.',
+      'error src/config-link.css:1 This is a link to another file or folder (a symlink), not a file of its own.',
+      'error .gitmodules:1 This site holds another repository inside it (a git submodule).',
+      'error public/logo.svg:1 <svg xmlns="http://www.w3.org/2000/svg" onload="alert(1)"> The onload attribute runs code.',
+      'error src/data/hours.json:1 This data file can’t be read.',
+      'error src/styles/custom.css:1 This stylesheet loads from another site, fonts.example.com.',
     ]);
     const found = checked(root);
     expect(found).toHaveLength(5);
-    expect(found.every(({ level, fix }) => level === 'warn' && fix.length > 0)).toBe(true);
+    expect(found.every(({ level, fix }) => level === 'error' && fix.length > 0)).toBe(true);
   });
 
   test('a link is never followed, and one in content/ is left to the check that already refuses it', () => {
     const root = site({ 'src/real/a.json': '{' });
     symlinkSync('real', path.join(root, 'src/again'));
     symlinkSync('../src/real/a.json', path.join(root, 'content/a.json'));
-    expect(said(root)).toEqual(['warn src/again:1 This is a link to another file or folder (a symlink), not a file of its own.', 'warn src/real/a.json:1 This data file can’t be read.']);
-    expect(check(root).problems.filter(({ message }) => message.includes('symlink')).map(({ level, file }) => `${level} ${file}`)).toEqual(['error content/a.json', 'warn src/again']);
+    expect(said(root)).toEqual(['error src/again:1 This is a link to another file or folder (a symlink), not a file of its own.', 'error src/real/a.json:1 This data file can’t be read.']);
+    expect(check(root).problems.filter(({ message }) => message.includes('symlink')).map(({ level, file }) => `${level} ${file}`)).toEqual(['error content/a.json', 'error src/again']);
   });
 
   test('code and Carapace’s own files are not this check’s to read', () => {

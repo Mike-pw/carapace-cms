@@ -7,7 +7,7 @@ import { check } from '../src/check/index.js';
 import { builtKeyProblems, keyProblems } from '../src/check/keys.js';
 import { findSoftKeys } from '../src/secrets.js';
 
-/** Secrets, in the check (step L5, point 4). Each finding is a warning, since each is new in the check. */
+/** Secrets, in the check (step L5, point 4). A key in a known format and a secret file are refused (Mike, 2026-12-29). A test key and a Google key are warnings. */
 
 // Made-up keys, each in its service's own format, put together here so no file in this repository holds text shaped like a key.
 const made = {
@@ -38,9 +38,9 @@ describe('before the build', () => {
       'keys/note.txt': made.privateKey,
     });
     expect(said(keyProblems(root))).toEqual([
-      'warn content/index.mdoc:10 This line holds a GitHub token.',
-      'warn keys/note.txt:1 This line holds a private key.',
-      'warn src/layouts/Page.astro:2 This line holds a Stripe live key.',
+      'error content/index.mdoc:10 This line holds a GitHub token.',
+      'error keys/note.txt:1 This line holds a private key.',
+      'error src/layouts/Page.astro:2 This line holds a Stripe live key.',
     ]);
   });
 
@@ -54,15 +54,15 @@ describe('before the build', () => {
   test('an .env file and a key file are named by their names alone, and never read', () => {
     const root = folder({ '.env': `STRIPE=${made.stripe}\n`, '.env.production': 'A=1\n', 'certs/site.pem': 'x', 'deploy.key': 'x', '.env.example': 'STRIPE=\n' });
     expect(said(keyProblems(root))).toEqual([
-      'warn .env:1 This file is a secret by its name: an .env file or a key file.',
-      'warn .env.production:1 This file is a secret by its name: an .env file or a key file.',
-      'warn certs/site.pem:1 This file is a secret by its name: an .env file or a key file.',
-      'warn deploy.key:1 This file is a secret by its name: an .env file or a key file.',
+      'error .env:1 This file is a secret by its name: an .env file or a key file.',
+      'error .env.production:1 This file is a secret by its name: an .env file or a key file.',
+      'error certs/site.pem:1 This file is a secret by its name: an .env file or a key file.',
+      'error deploy.key:1 This file is a secret by its name: an .env file or a key file.',
     ]);
   });
 
   test('an example .env is read like any file, so a real key in it is said', () => {
-    expect(said(keyProblems(folder({ '.env.example': `STRIPE=${made.stripe}\n` })))).toEqual(['warn .env.example:1 This line holds a Stripe live key.']);
+    expect(said(keyProblems(folder({ '.env.example': `STRIPE=${made.stripe}\n` })))).toEqual(['error .env.example:1 This line holds a Stripe live key.']);
   });
 
   test('a file git is told to leave out is not the check’s to read', () => {
@@ -91,8 +91,8 @@ describe('after the build', () => {
     const dist = folder({ 'index.html': `<!doctype html>\n<p data-k="${made.stripe}">Hello</p>\n`, '_astro/app.js': `fetch("/x",{headers:{a:"${made.github}"}})`, 'about/index.html': '<p>Plain</p>' });
     const found = builtKeyProblems(dist);
     expect(said(found)).toEqual([
-      'warn _astro/app.js:1 This built file holds a GitHub token, so every visitor to the site can read it.',
-      'warn index.html:2 This built file holds a Stripe live key, so every visitor to the site can read it.',
+      'error _astro/app.js:1 This built file holds a GitHub token, so every visitor to the site can read it.',
+      'error index.html:2 This built file holds a Stripe live key, so every visitor to the site can read it.',
     ]);
     expect(found[0]?.fix).toContain('replace the key at the service');
   });
