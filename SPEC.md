@@ -978,6 +978,16 @@ Settled in step 15 (see "As built" under "Redirects happen"): the list is `conte
 
 **Share images from one template.** Every page gets an Open Graph image built at build time from a single template: the site’s logo and name, the page’s heading and sub-heading, and an optional call to action. Colours and fonts come from the tokens, so the image matches the site. The template’s fields are config (`og: { logo, cta }`) and metadata (`title`, `description`, optional `ogHeading`), so an agent changes words, never layout. `check` confirms each page has one at 1200 by 630 and under the size budget. Which library renders it (`astro-og-canvas` or Satori) is settled when the plugin is built.
 
+**What the first outside review found, and what was built for it (2026-12-30).** A fresh agent built a site on `0.2.0-beta.12` and reported these. Each is as built now.
+
+- **A page's `image` is its share image.** The field was accepted and never used. The layout now writes the share tags from it, at most 1200 wide, as a JPEG, with the page's title as its alt text. It needs the site's address. A page that names none still gets the one the build draws.
+- **A site past its first build that doesn't say its address gets a warning**, at `content/site.json`. Only the build's log said so before. `build-site.md` now sets `url` in the step that sets `"setup": false`, and has a short "Before it goes live" list: the address, the favicon and the share picture.
+- **A key of `content/site.json` that is a slip of a setting is a warning**, when the file doesn't set that setting: `"nva"` for `"nav"`. Any other key is still the site's own and is left alone, so an unknown key is not refused.
+- **A link to a part of a page that the page doesn't have is a warning** (`/prices/#lunhc`, `#nowhere`), with the nearest part when one is close. `#top` and a `#:~:` text search are left alone. It is a warning in this beta and may become a refusal in the release, which is Mike's to say.
+- **A tag that isn't a block gets the block that does the job**, and no longer the list of all thirty: a near miss first (`callot`), then what other tools call it (`pricing-table` is `plan`, `testimonial` is `quote`, `faq` is `details`). A name that means nothing still gets the whole list.
+- **The starter no longer warns about its own code.** `src/lib/repo.ts` read the git remote to link the repository from the setup box, and the code scan rightly warned about it on every new site. It is gone, and the box says "this site's repository" without the link.
+- **"The main branch didn't build" now ends with the build's own last line.** The report that it always fails was not reproduced: on a new site it builds and compares. The likely cause was a main branch at an older Carapace, built with the packages the branch installs.
+
 **Markdown for agents that read the site.** Three layers, the first two plain files that work on any host:
 
 1. `llms.txt` and `llms-full.txt`, generated from the page list and descriptions.

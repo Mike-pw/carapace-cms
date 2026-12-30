@@ -269,8 +269,10 @@ async function compared(root: string, against: Against, work: string): Promise<C
         env: { ...process.env, [checkResultVariable]: path.join(work, 'main-result.json') },
         maxBuffer: 64 * 1024 * 1024,
       });
-    } catch {
-      return 'The main branch didn’t build, so the built pages weren’t compared.';
+    } catch (error) {
+      // The build's own last words, so the reason isn't a guess: most often main is at an older Carapace than the packages installed here.
+      const said = String((error as { stderr?: unknown }).stderr ?? '').split('\n').map((line) => line.trim()).filter(Boolean).at(-1)?.slice(0, 300);
+      return `The main branch didn’t build, so the built pages weren’t compared.${said ? ` Its build said: ${said}` : ''}`;
     }
     const redirects = new Map(readRedirects(root).redirects.flatMap(({ from, to }) => (to === undefined ? [] : [[from, to] as const, [from.replace(/\/$/, ''), to] as const])));
     return compareBuilt(out, path.join(work, 'dist'), redirects);

@@ -105,6 +105,38 @@ const didYouMean = (name: string, candidates: readonly string[]): string => {
   return nearest && isNear(name, nearest) ? `Did you mean '${nearest}'? ` : '';
 };
 
+/** What other tools call a block, and the block here that does that job. Asked only when no name is a near miss. */
+const otherNames: Readonly<Record<string, string>> = {
+  pricing: 'plan', price: 'plan', prices: 'plan', tier: 'plan',
+  testimonial: 'quote', testimonials: 'quote', review: 'quote', blockquote: 'quote',
+  faq: 'details', accordion: 'details', collapse: 'details', toggle: 'details',
+  cta: 'section', banner: 'section', band: 'section',
+  features: 'grid', columns: 'grid', column: 'grid', cards: 'grid', row: 'grid',
+  team: 'person', member: 'person', author: 'person', profile: 'person',
+  slider: 'carousel', slideshow: 'carousel',
+  alert: 'callout', note: 'callout', warning: 'callout', tip: 'callout', info: 'callout',
+  video: 'embed', youtube: 'embed', vimeo: 'embed', map: 'embed', iframe: 'embed',
+  image: 'figure', img: 'figure', picture: 'figure', photo: 'figure',
+  stats: 'stat', metric: 'stat', metrics: 'stat', number: 'stat',
+  contact: 'form', newsletter: 'form', signup: 'form',
+  logo: 'logos', clients: 'logos', partners: 'logos',
+  lightbox: 'gallery', images: 'gallery', photos: 'gallery',
+  tabs: 'tab', header: 'hero', masthead: 'hero', jumbotron: 'hero',
+  sidebar: 'aside', link: 'button', label: 'badge', tag: 'badge', pill: 'badge',
+  blog: 'collection', posts: 'collection', list: 'collection', feed: 'collection',
+  hours: 'business', address: 'business', location: 'business',
+  roadmap: 'timeline', history: 'timeline', process: 'steps', howto: 'steps',
+  calculator: 'calc', field: 'input', comparison: 'table',
+};
+
+/** The block to use for a tag that isn't one: a near miss first, then what the name means elsewhere. Empty when neither. */
+const blockFor = (name: string, candidates: readonly string[]): string => {
+  const nearest = closest(name, candidates);
+  if (nearest && isNear(name, nearest)) return nearest;
+  const meant = [name, ...name.split('-')].map((word) => otherNames[word]).find((block) => block !== undefined && candidates.includes(block));
+  return meant ?? '';
+};
+
 /** Markdoc's finding, as a message and a fix. Markdoc says what is wrong; this adds what to do. */
 function explain(registry: Registry, error: ValidationError, node: Node): Pick<Found, 'message' | 'fix'> {
   // An old name still works, and is never offered.
@@ -118,7 +150,10 @@ function explain(registry: Registry, error: ValidationError, node: Node): Pick<F
     case 'tag-undefined':
       return {
         message: `'${tag}' is not a tag in the registry.`,
-        fix: `${didYouMean(tag, tagNames)}Use one of: ${list(tagNames)}. Or write it as plain Markdown.`,
+        // With a block to point at, the fix is short. With none, it lists them all.
+        fix: blockFor(tag, tagNames)
+          ? `Did you mean '${blockFor(tag, tagNames)}'? blocks.md lists every block. Or write it as plain Markdown.`
+          : `Use one of: ${list(tagNames)}. Or write it as plain Markdown.`,
       };
 
     case 'attribute-undefined':

@@ -65,10 +65,17 @@ Do not ask about tone when their words already show it. Do not ask about anythin
 4. For colours and fonts, follow `theme.md`, beside this file. They are named values in `src/styles/custom.css`, each set for light and for dark, and the check fails text that can't be read. To see every block in the site's colours and fonts, run `npm run dev` and open `/_carapace/blocks/`. Only dev serves that page.
 5. If they asked for a form, follow `forms.md`, beside this file. It asks where the form should send what visitors type, suggests Web3Forms when they have no form service, and puts a phone link and an email link on the page when they want none. If they asked for something interactive, follow `interactive.md`, beside this file. For a logo, a footer with links or an extra tag in the head, follow `layout.md`, beside this file.
 6. Set `"setup": false` in `content/site.json`. That removes the "Next: build your site" box.
+   In the same file set `"url"` to the address people will type, such as `"url": "https://example.com"`: their own domain when it already points at this site, and the live site's address until then (`AGENTS.md`, step 4, says how to work that out). Without it the site has no sitemap and no page names its one address, and the check warns.
 7. Run `npm run check` as you go, after each page or two. It names what is wrong with the file, the line and the fix. If it says a page is "not in canonical form", run `npm run format` and check again.
 8. Write what the next agent needs to know about this site in `SITE.md`, in a few lines.
 
 Follow every rule in `AGENTS.md`. Facts come only from the person. Anything missing becomes an open question, not placeholder text.
+
+### Before it goes live
+
+- **The address.** `"url"` in `content/site.json`, as in step 6. When the person connects their own domain later, at their host, it changes to that.
+- **The small picture in the browser's tab.** `public/favicon.svg` is Carapace's until the site has its own. Replace it with the person's logo if they gave you one, as an SVG with the same name. Say so in the hand-over if they didn't.
+- **The picture a shared link shows.** The build draws one for every page from its title, in the site's colours. A page that should show a photo names one beside it in its metadata: `image: ./share.jpg`.
 
 ### When the site is moving from another platform
 
@@ -105,4 +112,4 @@ Follow "Before you say you're done" in `AGENTS.md`. Then tell them:
 
 ## Done when
 
-`npm run check` passes, `setup` is `false`, the pull request is open, you have looked at the preview or said that you couldn't, and the person has the preview address and knows their next click.
+`npm run check` passes, `setup` is `false`, `url` is set, the pull request is open, you have looked at the preview or said that you couldn't, and the person has the preview address and knows their next click.

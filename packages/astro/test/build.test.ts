@@ -538,6 +538,10 @@ describe('a site that says its address in content/site.json', () => {
     cpSync(fixture('site'), copy, { recursive: true, filter: (source) => !/[\\/](dist|\.astro|node_modules)$/.test(source) });
     const file = path.join(copy, 'content/site.json');
     writeFileSync(file, JSON.stringify({ ...JSON.parse(readFileSync(file, 'utf8')), url: 'https://shop.example', currency: 'CAD' }));
+    // One page names its own share picture, a file beside it: a PNG of one pixel.
+    writeFileSync(path.join(copy, 'content/share.png'), Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64'));
+    const about = path.join(copy, 'content/about.mdoc');
+    writeFileSync(about, readFileSync(about, 'utf8').replace('---\n', '---\nimage: ./share.png\n'));
     // A logo where the layout guide puts one, which the share image lays over its top left.
     mkdirSync(path.join(copy, 'src/assets'), { recursive: true });
     writeFileSync(path.join(copy, 'src/assets/logo.svg'), '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 28" width="120" height="28"><rect width="120" height="28" fill="#b00020"/></svg>');
@@ -666,7 +670,7 @@ Yes, for a tune-up.
   });
 
   test('every page gets a share image the build drew, 1200 by 630, and the tags for it', () => {
-    expect(result.output).toContain('Drew 5 share images.');
+    expect(result.output).toContain('Drew 4 share images.');
     const picture = readFileSync(path.join(copy, 'dist/_share/repairs.png'));
     // A PNG says its size in its first chunk: width at byte 16, height at byte 20.
     expect(picture.subarray(1, 4).toString()).toBe('PNG');
@@ -677,6 +681,15 @@ Yes, for a tune-up.
     expect(html).toContain('<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">');
     expect(html).toContain('<meta name="twitter:card" content="summary_large_image">');
     expect(html).not.toContain('content="summary"');
+  });
+
+  test('a page that names a picture in its metadata shows that one when it is shared, and the build draws none for it', () => {
+    const html = built('about/index.html');
+    expect(html).toMatch(/<meta property="og:image" content="https:\/\/shop\.example\/_astro\/share\.[^"]+\.jpg">/);
+    expect(html).toContain('<meta property="og:image:alt" content="About">');
+    expect(html).toContain('<meta name="twitter:card" content="summary_large_image">');
+    expect(html.match(/property="og:image"/g)).toHaveLength(1);
+    expect(existsSync(path.join(copy, 'dist/_share/about.png'))).toBe(false);
   });
 
   test('the same site with no address has share tags, and no canonical link and no sitemap', () => {

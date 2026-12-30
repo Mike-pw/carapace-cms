@@ -23,6 +23,7 @@ import { fileProblems } from './files.js';
 import { builtKeyProblems, keyProblems } from './keys.js';
 import { askProblems, placeProblems } from './places.js';
 import { linkProblems, svgProblems } from './svg.js';
+import { noAddressProblems, siteKeyProblems } from './site-file.js';
 
 /** A file a page names, looked for from the page's own folder. */
 const findFrom =
@@ -186,6 +187,11 @@ export function ownChecks(settings: Settings): CarapacePlugin[] {
       // Each page in the form carapace format writes.
       name: `${ownPrefix}format`,
       check: (site) => (site.built ? [] : formatProblems(site.pages)),
+    },
+    {
+      // content/site.json: a key that is a slip of a setting, and a finished site that doesn't say its address.
+      name: `${ownPrefix}site-file`,
+      check: (site) => (site.built ? noAddressProblems(site.root, site.built.pages) : siteKeyProblems(site.root)),
     },
     {
       name: `${ownPrefix}settings`,
