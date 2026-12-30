@@ -8,9 +8,10 @@
 // from themselves. So the yes is one sign-in and one button, with no captcha,
 // no second sign-in and nothing that needs a person's address (the spec,
 // "Who the guard protects, and from what").
-import { canBeApproved, changesPackages, classify, explain, LOOK_FIRST, type Verdict } from './classify.js';
+import { canBeApproved, changesPackages, explain, LOOK_FIRST, type Verdict } from './classify.js';
 import type { Deps, Env } from './env.js';
-import { accessNow, accessOf, isLimit, jobResult, limitBeforeCode, listFiles, signIn, postCheck, pullNow, repositoryToken, signInUrl, JOB_NAME, type Access, type JobResult } from './github.js';
+import { accessNow, accessOf, isLimit, jobResult, limitBeforeCode, signIn, postCheck, pullNow, repositoryToken, signInUrl, JOB_NAME, type Access, type JobResult } from './github.js';
+import { judge, markOf, sameAnswer, MOVED } from './judge.js';
 import { log } from './log.js';
 import { AGENT_LINE, escapeHtml, go, page } from './pages.js';
 import { planFor, type Plan } from './plan.js';
@@ -149,8 +150,8 @@ ${agents}`,
 /** The way to the page with the button, for someone who may approve: the change must still be the one the link was made for. */
 async function toReview(url: URL, env: Env, deps: Deps, held: Held, token: string): Promise<Response> {
   const now = await pullNow(deps, token, held.r, held.n);
-  if (now.sha !== held.s || !now.open) {
-    return page('This change has moved on', '<p>It was changed again or closed after this link was made. Open the link from the newest check on the pull request.</p>', 409);
+  if (now.sha !== held.s || !now.open || !now.intoMain) {
+    return page('This change has moved on', '<p>It was changed again, closed, or pointed at another branch after this link was made. Open the link from the newest check on the pull request.</p>', 409);
   }
   const grant = await seal(env, { ...held, yes: true, exp: deps.now() + YES_GOOD_FOR_MS });
   // GitHub's code works once, so a reload of the callback's address would fail. The page
@@ -259,12 +260,12 @@ export async function handleReview(url: URL, env: Env, deps: Deps): Promise<Resp
     return page('This page has run out', again, 400);
   }
   const token = await repositoryToken(env, deps, held.a, held.i);
-  const now = await pullNow(deps, token, held.r, held.n);
-  if (now.sha !== held.s || !now.open) {
+  const judged = await judge(deps, token, held.r, held.n, held.s, planFor(held.a));
+  if (!('verdict' in judged)) {
     log('yes.review', held.a, 'stale-commit', deps.now() - startedAt);
-    return page('This change has moved on', '<p>It was changed again or closed after this link was made. Open the link from the newest check on the pull request.</p>', 409);
+    return page('This change has moved on', '<p>It was changed again, closed, or pointed at another branch after this link was made. Open the link from the newest check on the pull request.</p>', 409);
   }
-  const verdict = classify(await listFiles(deps, token, held.r, held.n), now.changedFiles, planFor(held.a));
+  const { verdict } = judged;
   if (!canBeApproved(verdict)) {
     log('yes.review', held.a, 'refused', deps.now() - startedAt);
     return notAllowed(verdict);
@@ -282,7 +283,7 @@ export async function handleReview(url: URL, env: Env, deps: Deps): Promise<Resp
 ${heldList(verdict)}
 <p>${changesPackages(verdict) ? `The check named <code>${JOB_NAME}</code> read every package this change installs, before installing any, and passed. ` : ''}${escapeHtml(LOOK_FIRST)}</p>
 <form method="post" action="/approve">
-<input type="hidden" name="grant" value="${escapeHtml(sealed)}">
+<input type="hidden" name="grant" value="${escapeHtml(await seal(env, { ...grant, saw: await markOf(verdict) }))}">
 <button class="button" type="submit">Approve this change</button>
 </form>
 <p class="small">Your approval is for this commit only. If the change is edited afterwards, it is held again. To refuse, close this tab.</p>
@@ -315,22 +316,27 @@ export async function handleApprove(request: Request, env: Env, deps: Deps): Pro
   }
   const grant = await unseal(env, deps, grantText);
   const held = readHeld(grant);
-  if (!held || grant?.yes !== true || typeof grant.exp !== 'number') {
+  // `saw` is what the page with the button showed. A value without it never came from that page.
+  if (!held || grant?.yes !== true || typeof grant.exp !== 'number' || typeof grant.saw !== 'string') {
     log('yes.approve', null, 'bad-link', deps.now() - startedAt);
     return page('This approval has run out', again, 400);
   }
 
   const token = await repositoryToken(env, deps, held.a, held.i);
-  const now = await pullNow(deps, token, held.r, held.n);
-  if (now.sha !== held.s || !now.open) {
+  const judged = await judge(deps, token, held.r, held.n, held.s, planFor(held.a));
+  if (!('verdict' in judged)) {
     log('yes.approve', held.a, 'stale-commit', deps.now() - startedAt);
-    return page('This change has moved on', '<p>It was changed again or closed after the page was opened, so this approval no longer fits it. Open the link from the newest check.</p>', 409);
+    return page('This change has moved on', '<p>It was changed again, closed, or pointed at another branch after the page was opened, so this approval no longer fits it. Open the link from the newest check.</p>', 409);
   }
   // The button never passes a change to Carapace's core, even with a link made before the levels.
-  const verdict = classify(await listFiles(deps, token, held.r, held.n), now.changedFiles, planFor(held.a));
+  const { verdict } = judged;
   if (!canBeApproved(verdict)) {
     log('yes.approve', held.a, 'refused', deps.now() - startedAt);
     return notAllowed(verdict);
+  }
+  if ((await markOf(verdict)) !== grant.saw) {
+    log('yes.approve', held.a, 'stale-commit', deps.now() - startedAt);
+    return page('This change has moved on', '<p>It is not the change this page showed, so the approval no longer fits it. Open the link from the newest check.</p>', 409);
   }
   // Asked again at the button: the job may have failed since the page was opened.
   const stopped = changesPackages(verdict) ? packagesNotPassed(await jobResult(deps, token, held.r, held.s)) : null;
@@ -343,6 +349,13 @@ export async function handleApprove(request: Request, env: Env, deps: Deps): Pro
     title: 'Approved by the owner',
     summary: 'This change touches something outside the site’s content. It was held, and the owner signed in and approved this commit.',
   });
+  // Looked at once more after the approval is posted. If the pull request is not what was approved, the approval is taken back.
+  const after = await judge(deps, token, held.r, held.n, held.s, planFor(held.a)).catch(() => null);
+  if (!after || !sameAnswer(judged, after)) {
+    await postCheck(deps, token, held.r, held.s, MOVED).catch(() => postCheck(deps, token, held.r, held.s, MOVED));
+    log('yes.approve', held.a, 'stale-commit', deps.now() - startedAt);
+    return page('This change has moved on', '<p>It changed while it was being approved, so the approval was taken back. Open the link from the newest check.</p>', 409);
+  }
   log('yes.approve', held.a, 'yes', deps.now() - startedAt);
   // The link carries the repository and the pull request, so the way back needs nothing stored.
   // The page goes there by itself, with the link for a browser that doesn't. It is not a

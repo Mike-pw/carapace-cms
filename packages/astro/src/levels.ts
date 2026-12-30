@@ -239,9 +239,13 @@ export const kinds = {
 
 export type KindId = keyof typeof kinds;
 
-/** File types that can't run: styles, fonts, pictures, sound, data and text. */
+/**
+ * File types that can't run: styles, fonts, pictures, sound, data and text. An `.xml` file is not one: opened at
+ * its own address it is a document, and a `script` in it written as XHTML runs as part of the site (the guard's
+ * review, 2026-12-29). The check reads an `.svg` for that, and nothing reads an `.xml`.
+ */
 const CANT_RUN = new Set(
-  'css woff woff2 ttf otf eot png jpg jpeg webp avif gif svg ico json txt md csv tsv pdf webmanifest xml yaml yml mp4 webm mp3 ogg wav vtt'.split(' '),
+  'css woff woff2 ttf otf eot png jpg jpeg webp avif gif svg ico json txt md csv tsv pdf webmanifest yaml yml mp4 webm mp3 ogg wav vtt'.split(' '),
 );
 /** File types that run, in the build or in a browser. */
 const RUNS = new Set('astro ts mts cts js mjs cjs jsx tsx vue svelte sh py html htm php rb'.split(' '));
@@ -255,8 +259,12 @@ const BUILD_CONFIG = /^(astro|markdoc|carapace|postcss|tailwind|vite|vitest|svel
 const LOCKFILES = new Set(['package.json', 'package-lock.json', 'npm-shrinkwrap.json', 'pnpm-lock.yaml', 'yarn.lock', 'bun.lock', 'bun.lockb']);
 const REGISTRY = /^\.npmrc$|^\.yarnrc|^\.pnpmfile\.[a-z]+$|^pnpm-workspace\.yaml$|^bunfig\.toml$/;
 const HOST_AT_ROOT = /^wrangler\.(jsonc?|toml)$|^netlify\.toml$|^vercel\.json$|^\.node-version$|^\.nvmrc$|^\.tool-versions$/;
-const HOST_IN_PUBLIC = new Set(['public/_headers', 'public/_worker.js', 'public/_routes.json']);
-const INSTRUCTIONS_AT_ROOT = new Set(['agents.md', 'claude.md', 'gemini.md', '.cursorrules', '.windsurfrules']);
+/** The host reads these out of `public/`. `_worker.js` can be a folder as well as a file. */
+const hostInPublic = (p: string): boolean => p === 'public/_headers' || p === 'public/_routes.json' || p === 'public/_worker.js' || p.startsWith('public/_worker.js/');
+// By name, in any folder: an agent reads the one nearest the file it is working on.
+const INSTRUCTION_FILES = new Set(['agents.md', 'claude.md', 'gemini.md', '.cursorrules', '.windsurfrules']);
+/** `AGENTS.override.md`, `CLAUDE.local.md` and the like, which the same tools read. */
+const INSTRUCTION_VARIANT = /^(agents|claude|gemini)\.[^/]+\.md$/;
 // docs/blocks.md is the block list a site made before 0.2 holds. It is written from the registry and never edited.
 const INSTRUCTION_FOLDERS = ['.claude/', '.cursor/', '.agents/', '.codex/', '.windsurf/', 'docs/agents/', 'docs/blocks.md'];
 const TEXT_AT_ROOT = /^(readme|license|licence|changelog|notice)(\.(md|txt))?$/;
@@ -286,9 +294,9 @@ export function kindOf(path: string): KindId {
   if (BUILD_CONFIG.test(base) || /^src\/content\.config\.[a-z]+$/.test(p) || /^src\/content\/config\.[a-z]+$/.test(p)) return 'build';
   if (REGISTRY.test(base)) return 'registry';
   if (LOCKFILES.has(base) || p === '.carapace-version') return 'packages';
-  if ((atRoot && HOST_AT_ROOT.test(base)) || HOST_IN_PUBLIC.has(p) || under('functions/')) return 'host';
+  if ((atRoot && HOST_AT_ROOT.test(base)) || hostInPublic(p) || under('functions/')) return 'host';
   if (under('scripts/')) return 'scripts';
-  if ((atRoot && INSTRUCTIONS_AT_ROOT.has(base)) || under(...INSTRUCTION_FOLDERS)) return 'instructions';
+  if (INSTRUCTION_FILES.has(base) || INSTRUCTION_VARIANT.test(base) || under(...INSTRUCTION_FOLDERS)) return 'instructions';
 
   // The site's own files that a rule names.
   if (p === 'site.md' || (atRoot && TEXT_AT_ROOT.test(base))) return 'notes';
