@@ -41,6 +41,27 @@ export const codeCopyVariable = 'carapaceCodeCopy';
  * export default { extends: [carapaceMarkdoc()] };
  * ```
  */
+/**
+ * The two pictures in a code block's copy button: two pages, and the tick that takes their place for a
+ * moment once the code is copied (Mike, 2026-12-30: the two pages are what people know). Both are in the
+ * page from the build, and the stylesheet shows one at a time. The button's name is its `aria-label`.
+ */
+const copyIcons = (): Tag[] => {
+  const drawn = (name: string, shapes: Tag[]): Tag =>
+    new Markdoc.Tag(
+      'svg',
+      { class: `code-copy-${name}`, viewBox: '0 0 24 24', width: '16', height: '16', fill: 'none', stroke: 'currentColor', 'stroke-width': '2', 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true' },
+      shapes,
+    );
+  return [
+    drawn('pages', [
+      new Markdoc.Tag('rect', { width: '14', height: '14', x: '8', y: '8', rx: '2', ry: '2' }, []),
+      new Markdoc.Tag('path', { d: 'M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2' }, []),
+    ]),
+    drawn('tick', [new Markdoc.Tag('path', { d: 'M20 6 9 17l-5-5' }, [])]),
+  ];
+};
+
 export default function carapaceMarkdoc(): ResolvedAstroMarkdocConfig {
   // Markdoc wraps a page in <article>. Leave `render` out, so the page's layout
   // owns the landmarks.
@@ -66,7 +87,7 @@ export default function carapaceMarkdoc(): ResolvedAstroMarkdocConfig {
             if (!named && !button) return block;
             const bar = new Markdoc.Tag('div', { class: 'code-head', ...(named ? {} : { hidden: true }) }, [
               ...(named ? [new Markdoc.Tag('span', { class: 'code-title' }, [title.trim()])] : []),
-              ...(button ? [new Markdoc.Tag('button', { class: 'code-copy', type: 'button', hidden: true }, [copy])] : []),
+              ...(button ? [new Markdoc.Tag('button', { class: 'code-copy', type: 'button', hidden: true, 'aria-label': copy, title: copy }, copyIcons())] : []),
             ]);
             return new Markdoc.Tag('div', { class: 'code-block' }, [bar, block]);
           };

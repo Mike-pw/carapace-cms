@@ -42,28 +42,28 @@ describe('the copy button', () => {
     buttons()[0]?.click();
     await settle();
     expect(written).toEqual(['const a = 1;\nlet b;']);
-    expect(buttons()[0]?.textContent).toBe('Copied');
+    expect(buttons()[0]?.classList.contains('code-copied')).toBe(true);
     expect(said()).toBe('Copied');
     vi.advanceTimersByTime(saidFor);
-    expect(buttons()[0]?.textContent).toBe('Copy');
+    expect(buttons()[0]?.classList.contains('code-copied')).toBe(false);
     expect(said()).toBe('');
     vi.useRealTimers();
   });
 
-  test('a press on a second block takes the word off the first', async () => {
+  test('a press on a second block takes the tick off the first', async () => {
     const { buttons } = page(block() + block());
     buttons()[0]?.click();
     await settle();
     buttons()[1]?.click();
     await settle();
-    expect(buttons().map((button) => button.textContent)).toEqual(['Copy', 'Copied']);
+    expect(buttons().map((button) => button.classList.contains('code-copied'))).toEqual([false, true]);
   });
 
   test('where copying is refused the button says nothing untrue', async () => {
     const { buttons, said } = page(block(), 'refuses');
     buttons()[0]?.click();
     await settle();
-    expect(buttons()[0]?.textContent).toBe('Copy');
+    expect(buttons()[0]?.classList.contains('code-copied')).toBe(false);
     expect(said()).toBe('');
   });
 

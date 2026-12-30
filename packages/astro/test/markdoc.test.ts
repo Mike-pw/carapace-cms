@@ -314,8 +314,12 @@ describe('a code block', () => {
   test('on a page that has the copy word, gets a hidden button, in a bar that is hidden when there is no title', () => {
     const { fence } = carapaceMarkdoc().nodes ?? {};
     const withCopy = (source: string): string => Markdoc.renderers.html(Markdoc.transform(Markdoc.parse(source), { nodes: fence ? { fence } : {}, variables: { carapaceCodeCopy: 'Copy' } } as Config));
-    expect(withCopy('```\nplain\n```\n')).toBe('<article><div class="code-block"><div class="code-head" hidden="true"><button class="code-copy" type="button" hidden="true">Copy</button></div><pre><code>plain</code></pre></div></article>');
-    expect(withCopy('```js {% title="src/site.js" %}\nlet a;\n```\n')).toContain('<div class="code-head"><span class="code-title">src/site.js</span><button class="code-copy" type="button" hidden="true">Copy</button></div>');
+    const plain = withCopy('```\nplain\n```\n');
+    // The button is two pictures, two pages and a tick, and its name is its label.
+    expect(plain).toContain('<div class="code-block"><div class="code-head" hidden="true"><button class="code-copy" type="button" hidden="true" aria-label="Copy" title="Copy"><svg class="code-copy-pages"');
+    expect(plain).toContain('<svg class="code-copy-tick"');
+    expect(plain).toContain('</svg></button></div><pre><code>plain</code></pre></div></article>');
+    expect(withCopy('```js {% title="src/site.js" %}\nlet a;\n```\n')).toContain('<div class="code-head"><span class="code-title">src/site.js</span><button class="code-copy" type="button" hidden="true" aria-label="Copy" title="Copy"><svg');
   });
 
   test('without process=false, still holds a variable’s value', () => {
