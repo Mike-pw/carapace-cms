@@ -273,6 +273,8 @@ Move 2 is merged (#177). Move 3 is done: `create-carapace@0.2.0-beta.6` is on np
 
 **A template for a collection is proposed in the spec (2026-12-29, "A template for a collection", under Collections). Not built, and not to be built until Mike has read it and said yes.** It came from his question about what a layout is: he wants a kind of content, such as a blog post, drawn the same way every time. One open choice is written there (how a block's option takes a field's value), with three find-out-first lines. Where it goes in the order of steps is his call: before the release candidate, or after 1.0.
 
+**Three small additions are proposed in the spec (2026-12-30, "Three small additions for behaviours and animation", above Motion). Not built, and not to be built until Mike has read them and said yes.** A button that sets a value (`set` and `to`), names for `reveal` (`up`, `fade`, `left`, `right`, `zoom`), and typed text on a `hero`. They came from his reading of the library: the behaviours and animations looked modular and mostly are not. Each has its open choice and its find-out-first lines there.
+
 **The guard's review handoff for Mike is `docs/research/guard-review-2026-12-29/README.md`**: both agents' findings, what #230 fixed, five decisions with a recommendation each, and what to try by hand. **Next:** Mike deploys the guard, then `0.2.0-beta.11`.
 
 **The guard's review, first fixes (2026-12-29, on `guard-review`). This changes the guard, so it is live only after Mike deploys it.** A fresh agent read `apps/guard` cold and ranked nine findings. Mike gets them all in the review handoff. Fixed here:
