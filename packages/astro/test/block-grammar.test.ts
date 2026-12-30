@@ -125,6 +125,11 @@ describe('a site written with the old names, and one page with the new', () => {
     cpSync(path.join(import.meta.dirname, 'fixtures/lists/content/drinks'), path.join(root, 'content/drinks'), { recursive: true });
     write(settingsFile, JSON.stringify({ embeds: ['player.vimeo.com'], lists: { drinks: lists.drinks } }, null, 2));
     write('content/tour.mp4', 'not a real film, and the build never opens it');
+    // A hero whose heading is written out. The page's `# ` heading is inside it.
+    write(
+      'content/typed.mdoc',
+      '---\ntitle: Written out\ndescription: A page whose hero writes its heading out a letter at a time, to see what the build draws for it.\n---\n\n{% hero typed=true %}\n# Bikes fixed while you wait\n\nRepairs and honest advice.\n{% /hero %}\n',
+    );
     write(
       'content/old.mdoc',
       page(
@@ -198,6 +203,16 @@ describe('a site written with the old names, and one page with the new', () => {
     expect(html.match(/<script(?! type="application\/ld\+json")[^>]*>/g)).toHaveLength(1);
     expect(built('new/index.md')).toContain('- **1,200** bikes repaired a year\n- **38** years on Mill Lane');
     expect(html).toMatch(/<video class="media media-video" src="\/_astro\/tour\.[\w-]+\.mp4" controls aria-label="A tour"/);
+  });
+
+  test('a hero with typed is drawn whole, with the script that writes it out, and no other page has that script', () => {
+    const html = built('typed/index.html');
+    expect(html).toContain('<div class="hero hero-split hero-plain hero-typed">');
+    // The whole heading is in the page from the build, and nothing in it is hidden.
+    expect(html).toContain('<h1 id="bikes-fixed-while-you-wait">Bikes fixed while you wait</h1>');
+    expect(html).not.toContain('class="typed-rest"');
+    expect(html).toContain('.hero-typed');
+    expect(built('new/index.html')).not.toContain('.hero-typed');
   });
 
   test('the old setting is read, with a warning on its line that names the new one', () => {

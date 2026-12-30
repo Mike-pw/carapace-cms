@@ -2,20 +2,22 @@
 // The opening of a page. The words are the block's own content: the page's heading, a line or two, a button.
 // The picture is cropped by the build to the shape its layout draws, so its place is kept before it loads.
 import PagePic from './PagePic.astro';
+import Typed from './Typed.astro';
 
 // Props come from the block registry, through the Markdoc schema, with defaults filled in.
 // `first` isn't an attribute an author writes: the page's Markdoc sets it on the first picture of the page.
-const { image, alt, decorative, layout, focus, first } = Astro.props;
+const { image, alt, decorative, layout, focus, typed, first } = Astro.props;
 // Beside the words the picture is half of the page's widest row, 35rem, from the width where the two sit side by side.
 // Under them it is as wide as that row, 72rem.
 const split = layout === 'split';
 // Behind the words it is as wide as the screen, and the stylesheet fits it to the height of the words.
 const cover = layout === 'cover';
 ---
-<div class={`hero hero-${layout}${image ? '' : ' hero-plain'}`}>
+<div class={`hero hero-${layout}${image ? '' : ' hero-plain'}${typed ? ' hero-typed' : ''}`}>
   <div class="hero-words"><slot /></div>
   {image && cover && <PagePic block="hero" class="hero-picture" src={image} alt={decorative ? '' : alt} ratio="16:9" focus={focus} wide first={first} />}
   {image && !cover && (
     <PagePic block="hero" class="hero-picture" src={image} alt={decorative ? '' : alt} ratio={split ? '4:3' : '16:9'} focus={focus} shown={split ? 560 : 1152} from={split ? 832 : 1192} first={first} />
   )}
 </div>
+{typed && <Typed />}

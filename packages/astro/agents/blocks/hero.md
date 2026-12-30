@@ -1,12 +1,13 @@
 # hero
 
-The opening of a page: its heading, a line or two, a button, and a picture beside or under them. A page, most often the home page, opens with what the site is for and the one thing to do next. Once a page, at its top, holding the page’s `# Heading`.
+The opening of a page: its heading, a line or two, a button and a picture. A page, most often the home page, opens with what the site is for and the one thing to do next. Once a page, at its top, holding the page’s `# Heading`.
 
 - `image` (url, optional). The picture: a file next to the page, cropped to a fixed shape.
 - `alt` (string, optional). What the picture shows. Needed with image, unless decorative is true.
-- `decorative` (boolean, optional). True for a picture that adds nothing to the meaning. Then leave alt out. Default `false`.
-- `layout` (string, optional). Where the picture goes: `split` beside the words, `stacked` under them, `cover` behind them, darkened, from edge to edge. One of `"split"`, `"stacked"`, `"cover"`. Default `"split"`.
-- `focus` (string, optional). The part of the picture to keep in view when it is cropped. One of `"center"`, `"top"`, `"bottom"`, `"left"`, `"right"`. Default `"center"`.
+- `decorative` (boolean, optional). True for a picture that adds no meaning. Then leave alt out. Default `false`.
+- `layout` (string, optional). The picture is beside the words with `split`, under them with `stacked`, behind them and edge to edge with `cover`. One of `"split"`, `"stacked"`, `"cover"`. Default `"split"`.
+- `focus` (string, optional). The part of the picture the crop keeps. One of `"center"`, `"top"`, `"bottom"`, `"left"`, `"right"`. Default `"center"`.
+- `typed` (boolean, optional). Writes the heading out letter by letter, once. Decoration: only when asked. Default `false`.
 
 Holds Markdown and other blocks.
 

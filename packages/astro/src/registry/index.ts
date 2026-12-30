@@ -579,7 +579,7 @@ The shop opened in 1987 in a converted stable.
   },
 
   hero: {
-    description: 'The opening of a page: its heading, a line or two, a button, and a picture beside or under them.',
+    description: 'The opening of a page: its heading, a line or two, a button and a picture.',
     useWhen: 'A page, most often the home page, opens with what the site is for and the one thing to do next. Once a page, at its top, holding the page’s `# Heading`.',
     attributes: {
       image: {
@@ -594,23 +594,29 @@ The shop opened in 1987 in a converted stable.
       },
       decorative: {
         type: 'boolean',
-        description: 'True for a picture that adds nothing to the meaning. Then leave alt out.',
+        description: 'True for a picture that adds no meaning. Then leave alt out.',
         required: false,
         default: false,
       },
       layout: {
         type: 'string',
-        description: 'Where the picture goes: `split` beside the words, `stacked` under them, `cover` behind them, darkened, from edge to edge.',
+        description: 'The picture is beside the words with `split`, under them with `stacked`, behind them and edge to edge with `cover`.',
         required: false,
         values: ['split', 'stacked', 'cover'],
         default: 'split',
       },
       focus: {
         type: 'string',
-        description: 'The part of the picture to keep in view when it is cropped.',
+        description: 'The part of the picture the crop keeps.',
         required: false,
         values: ['center', 'top', 'bottom', 'left', 'right'],
         default: 'center',
+      },
+      typed: {
+        type: 'boolean',
+        description: 'Writes the heading out letter by letter, once. Decoration: only when asked.',
+        required: false,
+        default: false,
       },
     },
     children: 'flow',
