@@ -241,6 +241,8 @@ Four things the trial showed that the step has to hold:
 - **A block used only in a template counts the template** where an edit to a block says which files use it.
 - **Not held by a test:** the dev server redrawing an entry when its template is saved. Astro reloads the content store on a save, and it was not tried in a browser.
 
+**Tried on a copy of the website (2026-12-30, with this build in place of `0.2.0-beta.12`):** `blog` made a collection with pages, a template of `# {% $title %}`, a line with `$date` and `{% body /%}`, and the `# ` line and `sectionLinks: true` taken out of all 11 posts. `carapace check` passed on 92 pages with the same 7 warnings as before and none new, and the browser pass found nothing. Each post came out with one `h1` with its id, its section links, its contents list and a Markdown copy that starts with the title. No `/blog/_template/` in the built site, the sitemap or `llms.txt`. The date printed as "July 25, 2026", the site's language being `en`, while the website's own layout writes "25 July 2026" by hand, so that site would leave the date to its layout. The settings change is level 3, so on the real site it is a pull request Mike approves.
+
 **Not in this step:** a small template used inside pages, such as a call to action written once and placed on six pages. It is the same idea at a smaller size, and it waits until the first one has been used on a real site.
 
 **Blocks in content**
