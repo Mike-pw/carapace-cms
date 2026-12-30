@@ -16,7 +16,7 @@ import { a11yProblems } from './a11y.js';
 import { budgetProblems } from './budget.js';
 import { searchProblems } from './search.js';
 import { fileReader, htmlProblems } from './html.js';
-import { checkPage, type FindFile, type Problem } from './page.js';
+import { aboutRow, checkPage, type FindFile, type Problem } from './page.js';
 import { codeProblems } from './code.js';
 import { fileProblems } from './files.js';
 import { builtKeyProblems, keyProblems } from './keys.js';
@@ -228,17 +228,17 @@ export function ownChecks(settings: Settings): CarapacePlugin[] {
     {
       // A key in a known format, in any file of the site and in any built file, and a file that is a secret by its name.
       name: `${ownPrefix}keys`,
-      check: (site) => (site.built ? builtKeyProblems(site.built.dir) : keyProblems(site.root)),
+      check: (site) => aboutRow('secrets', site.built ? builtKeyProblems(site.built.dir) : keyProblems(site.root)),
     },
     {
       // Out of place: a program or an archive, a direction mark, a line nobody could read. After the build, a page that asks for a password or a card.
       name: `${ownPrefix}places`,
-      check: (site) => (site.built ? askProblems(site.built.pages) : placeProblems(site.root)),
+      check: (site) => aboutRow('place', site.built ? askProblems(site.built.pages) : placeProblems(site.root)),
     },
     {
       // What the site's own code can reach while the site is built: the environment, the network, files, a program (step L6).
       name: `${ownPrefix}code`,
-      check: (site) => (site.built ? [] : codeProblems(site.root)),
+      check: (site) => (site.built ? [] : aboutRow('code', codeProblems(site.root))),
     },
     {
       // An SVG image is a document that can hold a script. Before the build, the ones in content/. After it, every one a browser can ask for.

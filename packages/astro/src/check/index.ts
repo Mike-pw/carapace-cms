@@ -4,7 +4,7 @@ import { parse as parseYaml } from 'yaml';
 import Markdoc from '@markdoc/markdoc';
 import { builtAddresses } from '../addresses.js';
 import { contentFolder } from '../folders.js';
-import type { CarapacePlugin, Site, SitePage } from '../plugin.js';
+import { ownPrefix, type CarapacePlugin, type Site, type SitePage } from '../plugin.js';
 import { settingsFrom, type Settings } from '../settings.js';
 import { ownChecks } from './builtin.js';
 import { address, builtPages, type BuiltResult } from './html.js';
@@ -69,7 +69,7 @@ function run(settings: Settings, site: Site): Problem[] {
     if (!Array.isArray(found)) {
       throw new Error(`The check of plugin '${name}' must return a list of problems. Return an empty list when nothing is wrong.`);
     }
-    return (found as Partial<Problem>[]).map(({ level, file, line, message, fix } = {}): Problem => {
+    return (found as Partial<Problem>[]).map(({ level, file, line, message, fix, about } = {}): Problem => {
       const whole =
         (level === 'error' || level === 'warn') && isText(file) && Number.isInteger(line) && (line ?? 0) >= 1 && isText(message) && isText(fix);
       if (!whole) {
@@ -78,7 +78,8 @@ function run(settings: Settings, site: Site): Problem[] {
             `a file, a line (counted from 1), a message and a fix. Got ${JSON.stringify({ level, file, line, message, fix })}.`,
         );
       }
-      return { level, file, line: line as number, message, fix };
+      // A row is Carapace's own to give: a site's plugin can't put its finding under one.
+      return { level, file, line: line as number, message, fix, ...(about && name.startsWith(ownPrefix) ? { about } : {}) };
     });
   });
 }

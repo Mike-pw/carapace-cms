@@ -27,7 +27,15 @@ export interface Problem {
   message: string;
   /** What to change, written for an agent to act on. */
   fix: string;
+  /** Which row of the default checks the finding belongs to, for the statement's first lines. Only Carapace's own checks set it. */
+  about?: Row;
 }
+
+/** The rows of the default checks that a finding can belong to (SPEC.md, "The default checks"). Packages are read before the check runs. */
+export type Row = 'secrets' | 'outside' | 'code' | 'place' | 'harm';
+
+/** The same findings, marked with their row. */
+export const aboutRow = (about: Row, problems: readonly Problem[]): Problem[] => problems.map((problem) => ({ ...problem, about }));
 
 type Found = Omit<Problem, 'file'>;
 
