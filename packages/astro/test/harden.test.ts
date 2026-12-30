@@ -183,7 +183,7 @@ describe('carapace harden', () => {
     const result = await harden({ root: site(false), guard: true, gh });
     expect(result.ok).toBe(true);
     expect(rulesets).toEqual([{ id: 1, ...guardRule() }]);
-    expect(result.lines).toContain('From now on a change to anything but content waits until you sign in and approve it. A change to content only passes by itself.');
+    expect(result.lines).toContain('From now on a change to the site’s code or settings waits until you sign in and approve it. A change to content, styles or pictures passes by itself.');
     expect(result.lines).toContain('If the app is ever uninstalled while this rule is on, no change can merge. Turn the rule off first.');
   });
 

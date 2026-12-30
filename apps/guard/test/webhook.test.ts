@@ -149,9 +149,7 @@ describe('a pull request the guard holds without listing it', () => {
 
 describe('the levels, on recorded pull requests', () => {
   it.each([
-    ['src/styles/custom.css', 'Styles'],
     ['package.json', 'What the site installs'],
-    ['content/site.json', 'The site’s name, address and menu'],
     ['carapace.settings.json', 'The site’s settings'],
     ['src/blocks.mjs', 'The site’s own blocks'],
   ])('holds a change to %s with one button, and says what kind of file it is', async (path, name) => {
@@ -160,6 +158,13 @@ describe('the levels, on recorded pull requests', () => {
     expect(w.checks[0]).toMatchObject({ conclusion: 'action_required', output: { title: 'Needs your OK' } });
     expect(w.checks[0].output.summary).toContain(`**${name}.**`);
     expect(w.checks[0].details_url).toMatch(new RegExp(`^${ORIGIN}/yes\\?t=`));
+  });
+
+  it.each(['src/styles/custom.css', 'content/site.json'])('passes a change to %s, which can’t run code, with nobody asked', async (path) => {
+    const w = world({ files: { 2: [{ filename: path }, { filename: 'content/a.mdoc' }] } });
+    await send(w, webhook('pull_request', code));
+    expect(w.checks[0]).toMatchObject({ conclusion: 'success', output: { title: 'Nothing that runs' } });
+    expect(w.checks[0].details_url).toBeUndefined();
   });
 
   // The sentences are the table's own and the same for every site. Nothing of the change's is in them.

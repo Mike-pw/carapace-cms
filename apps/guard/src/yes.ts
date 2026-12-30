@@ -92,7 +92,7 @@ export async function handleYes(request: Request, url: URL, env: Env, deps: Deps
 }
 
 function heldList(verdict: Verdict): string {
-  if (verdict.pass) return '<p>GitHub now lists only content files for this change. Approving lets it through as it is.</p>';
+  if (verdict.pass) return '<p>GitHub now lists nothing in this change that needs your approval. Approving lets it through as it is.</p>';
   if (!('sorted' in verdict)) return `<p>${escapeHtml(explain(verdict))}</p>`;
   // Each kind of file, with what it decides and what to look at. The paths are shown here, after the sign-in, and nowhere else.
   let left = SHOWN_AT_MOST;
@@ -179,7 +179,7 @@ export async function handleCallback(url: URL, env: Env, deps: Deps): Promise<Re
       `<p>Go back to your terminal. If <code>npx carapace harden</code> is running there, it carries on by itself.</p>
 <p>If it isn’t, the guard does nothing yet. In your site’s folder, run:</p>
 <p><code>npx carapace harden</code></p>
-<p>From then on, a change that only touches content passes by itself, and anything else waits for your approval.</p>
+<p>From then on, a change to your content, or to a file that can’t run code, passes by itself. Anything else waits for your approval.</p>
 <p class="small">You can close this tab.</p>`,
     );
   }

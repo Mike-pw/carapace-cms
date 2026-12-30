@@ -48,7 +48,18 @@ describe('the rule', () => {
   );
 
   it('holds a file renamed out of code into content, under its old path', () => {
-    expect(held([{ filename: 'content/robots.mdoc', previous: 'public/robots.txt' }])).toEqual(['public/robots.txt']);
+    expect(held([{ filename: 'content/notes.mdoc', previous: 'src/notes.js' }])).toEqual(['src/notes.js']);
+  });
+
+  // Step L5, point 12: the site's own check reads these files, and the rule on the branch requires it.
+  it.each(['src/styles/custom.css', 'content/site.json', 'public/robots.txt', 'src/assets/logo.png', 'SITE.md'])('passes %s, a file that can’t run code, and says so', (path) => {
+    const verdict = classify([{ filename: path }, { filename: 'content/a.mdoc' }], 2, 'free');
+    expect(verdict).toEqual({ pass: true, cantRun: true });
+    expect(explain(verdict)).toBe('Every changed file is content or a file that can’t run code, such as a style, a font, a picture or data. The site’s own check reads those.');
+  });
+
+  it('holds a file that can’t run code when it comes with one that can', () => {
+    expect(held([{ filename: 'src/styles/custom.css' }, { filename: 'src/layouts/Site.astro' }])).toEqual(['src/layouts/Site.astro', 'src/styles/custom.css']);
   });
 
   it('holds a file renamed out of content into code, under its new path', () => {

@@ -7,7 +7,7 @@
  * guard is a Worker and has none of Node's modules.
  *
  * 1. Content. Passes.
- * 2. Can't run code. Passes once the check reads these files. One click until then.
+ * 2. Can't run code. Passes: the check reads these files and refuses what is wrong in one (since 2026-12-29).
  * 3. The site's own code. "Needs your OK", one button.
  * 4. Carapace's core. "Not allowed", no button.
  */

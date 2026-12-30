@@ -47,7 +47,7 @@ async function review(env: Env, deps: Deps, origin: string, held: Held, changedF
     // An empty change and one too big to list are held at once, without listing.
     const verdict = verdictFromCount(changedFiles) ?? classify(await listFiles(deps, token, held.r, held.n), changedFiles, plan);
     if (verdict.pass) {
-      await postCheck(deps, token, held.r, held.s, { conclusion: 'success', title: 'Content only', summary: explain(verdict) });
+      await postCheck(deps, token, held.r, held.s, { conclusion: 'success', title: verdict.cantRun ? 'Nothing that runs' : 'Content only', summary: explain(verdict) });
     } else if (!canBeApproved(verdict)) {
       // No link and no button: nothing the guard serves can pass this commit.
       const title = verdict.why === 'too-big' ? 'Too big to check' : 'Not allowed';

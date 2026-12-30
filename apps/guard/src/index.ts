@@ -1,6 +1,6 @@
 // The Carapace guard: a GitHub app's Worker. A change that only touches
-// content passes by itself. Anything else is held until the site's owner
-// says yes. It stores nothing.
+// content, or files that can't run code, passes by itself. Anything else is
+// held until the site's owner says yes. It stores nothing.
 import { SECRETS, realDeps, type Context, type Deps, type Env } from './env.js';
 import { GitHubFailed } from './github.js';
 import { log } from './log.js';
