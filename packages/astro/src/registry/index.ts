@@ -127,7 +127,7 @@ const core: Registry = {
       },
       reveal: {
         type: 'string',
-        description: 'Brings the section in when a visitor scrolls to it: `up` fades and lifts, `fade` only fades, `left` and `right` slide in from that side, and `zoom` grows a little. `reveal=true` is `up`. Decoration: leave it out unless the person asks for motion.',
+        description: 'Brings the section in when a visitor scrolls to it: `up` fades and lifts (`true` means it), `fade` only fades, `left` and `right` slide in, `zoom` grows a little. Decoration: only when the person asks.',
         required: false,
         values: revealWays,
         alsoTrue: 'up',
@@ -168,7 +168,7 @@ We are open Monday to Friday, 9 to 5.
       },
       reveal: {
         type: 'string',
-        description: 'Brings the items, one after the other, in when a visitor scrolls to it: `up` fades and lifts, `fade` only fades, `left` and `right` slide in from that side, and `zoom` grows a little. `reveal=true` is `up`. Decoration: leave it out unless the person asks for motion.',
+        description: 'Brings the items, one after the other, in when a visitor scrolls to it: `up` fades and lifts (`true` means it), `fade` only fades, `left` and `right` slide in, `zoom` grows a little. Decoration: only when the person asks.',
         required: false,
         values: revealWays,
         alsoTrue: 'up',
@@ -504,7 +504,7 @@ Order a day ahead.
       },
       reveal: {
         type: 'string',
-        description: 'Brings the figure in when a visitor scrolls to it: `up` fades and lifts, `fade` only fades, `left` and `right` slide in from that side, and `zoom` grows a little. `reveal=true` is `up`. Decoration: leave it out unless the person asks for motion.',
+        description: 'Brings the figure in when a visitor scrolls to it: `up` fades and lifts (`true` means it), `fade` only fades, `left` and `right` slide in, `zoom` grows a little. Decoration: only when the person asks.',
         required: false,
         values: revealWays,
         alsoTrue: 'up',
