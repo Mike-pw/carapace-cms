@@ -1637,6 +1637,12 @@ a.card-accent h3::after {
   }
 }
 
+/* While the heading of a hero with `typed` is written out, the letters still to come take their room and are not
+   seen, so nothing under the heading moves. A script adds the span and takes it away, so with no script there is none. */
+.typed-rest {
+  visibility: hidden;
+}
+
 /* While a figure counts up, the real one stays for a screen reader: a span nobody sees. */
 .count-said {
   position: absolute;
@@ -2992,6 +2998,11 @@ table :is(td, th):last-child :is(code, a) {
   .reveal-each.reveal-wait > * {
     opacity: 1 !important;
     translate: none !important;
+  }
+
+  /* A heading printed while it is being written out prints whole. */
+  .typed-rest {
+    visibility: visible !important;
   }
 
   /* Paper can't be searched, so an item the search box left out prints with the others. */

@@ -140,6 +140,11 @@ describe('a site written with the old names, and one page with the new', () => {
           '{% collection from="drinks" limit=2 /%}\n\n{% plan name="Safety check" price="Free" /%}',
       ).replace('# A page', '# The new names'),
     );
+    // A hero whose heading is written out. The page's `# ` heading is inside it.
+    write(
+      'content/typed.mdoc',
+      '---\ntitle: Written out\ndescription: A page whose hero writes its heading out a letter at a time, to see what the build draws for it.\n---\n\n{% hero typed=true %}\n# Bikes fixed while you wait\n\nRepairs and honest advice.\n{% /hero %}\n',
+    );
     try {
       await promisify(execFile)(process.execPath, [astro, 'build', '--root', root], { env });
     } catch (error) {
@@ -148,6 +153,16 @@ describe('a site written with the old names, and one page with the new', () => {
     }
   }, 240_000);
   afterAll(() => rmSync(path.dirname(root), { recursive: true, force: true }));
+
+  test('a hero with typed is drawn whole, with the script that writes it out, and no other page has that script', () => {
+    const html = built('typed/index.html');
+    expect(html).toContain('<div class="hero hero-split hero-plain hero-typed">');
+    // The whole heading is in the page from the build, and nothing in it is hidden.
+    expect(html).toContain('<h1 id="bikes-fixed-while-you-wait">Bikes fixed while you wait</h1>');
+    expect(html).not.toContain('class="typed-rest"');
+    expect(html).toContain('.hero-typed');
+    expect(built('new/index.html')).not.toContain('.hero-typed');
+  });
 
   test('an old name is still drawn', () => {
     const html = built('old/index.html');

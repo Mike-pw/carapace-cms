@@ -1,0 +1,9 @@
+---
+// The script that writes out the heading of a hero with `typed` (src/typed.ts). Only a page with such a hero draws this.
+// It shares no code with another script, so Astro sends no import map for it.
+---
+<script>
+  import { typeHeadings } from '../dist/typed.js';
+
+  typeHeadings(document);
+</script>
