@@ -12,7 +12,7 @@ import { checkSvg } from './svg.js';
  * check has to read them: a stylesheet can still load from another site, a data file can be broken, an
  * SVG can hold a script, and a link file or a submodule is not the file it looks like.
  *
- * Each of these is new, so each is a warning until Mike says one may refuse (HANDOFF, "Releases").
+ * Each of these is refused (Mike, 2026-12-29). The harm an owner wouldn't notice, further down, stays a warning.
  * It reads files and nothing else, before any code from the change runs.
  */
 
@@ -43,6 +43,8 @@ export function repoFiles(root: string): RepoFile[] {
 }
 
 const warn = (file: string, line: number, message: string, fix: string): Problem => ({ level: 'warn', file, line, message, fix });
+/** A finding that is wrong nearly every time it matches, so the change is refused (agreed by Mike on 2026-12-29). */
+const refuse = (file: string, line: number, message: string, fix: string): Problem => ({ level: 'error', file, line, message, fix });
 const typeOf = (file: string): string => file.slice(file.lastIndexOf('.') + 1).toLowerCase();
 const lineAt = (text: string, at: number): number => text.slice(0, at).split('\n').length;
 /** A file that can't run code, by the one table every part of Carapace reads. */
@@ -52,9 +54,9 @@ const cantRun = (file: string): boolean => kinds[kindOf(file)].level === 2;
 export function linksOutsideContent(root: string, files: readonly RepoFile[]): Problem[] {
   const links = files
     .filter(({ file, link }) => link && !file.startsWith(`${contentFolder}/`))
-    .map(({ file }) => warn(file, 1, 'This is a link to another file or folder (a symlink), not a file of its own.', 'Delete the link, and put a real copy of the file in its place if the site needs it.'));
+    .map(({ file }) => refuse(file, 1, 'This is a link to another file or folder (a symlink), not a file of its own.', 'Delete the link, and put a real copy of the file in its place if the site needs it.'));
   const modules = existsSync(path.join(root, '.gitmodules'))
-    ? [warn('.gitmodules', 1, 'This site holds another repository inside it (a git submodule).', 'Take the submodule out, and copy in the files the site needs. A change inside a submodule is not shown in a pull request, so no check reads it.')]
+    ? [refuse('.gitmodules', 1, 'This site holds another repository inside it (a git submodule).', 'Take the submodule out, and copy in the files the site needs. A change inside a submodule is not shown in a pull request, so no check reads it.')]
     : [];
   return [...links, ...modules];
 }
@@ -71,7 +73,7 @@ export function stylesheetProblems(file: string, source: string): Problem[] {
     const host = elsewhere.exec(match[1] ?? match[2] ?? '')?.[1];
     if (!host) continue;
     found.push(
-      warn(
+      refuse(
         file,
         lineAt(text, match.index),
         `This stylesheet loads from another site, ${host}.`,
@@ -92,7 +94,7 @@ export function dataProblems(file: string, source: string): Problem[] {
   } catch (error) {
     const said = error instanceof Error ? error.message : String(error);
     const line = Number(/line (\d+)/.exec(said)?.[1] ?? 1);
-    return [warn(file, Number.isInteger(line) && line >= 1 ? line : 1, 'This data file can’t be read.', `Fix it so it parses: ${said.split('\n')[0]?.slice(0, 160)}`)];
+    return [refuse(file, Number.isInteger(line) && line >= 1 ? line : 1, 'This data file can’t be read.', `Fix it so it parses: ${said.split('\n')[0]?.slice(0, 160)}`)];
   }
 }
 
@@ -206,7 +208,7 @@ export function fileProblems(root: string): Problem[] {
       if (type === 'css') return aboutRow('outside', stylesheetProblems(file, read(file)));
       if (['json', 'webmanifest', 'yaml', 'yml'].includes(type)) return dataProblems(file, read(file));
       // An SVG is refused once it is built. Here it is said earlier, while it is still one file to fix.
-      if (type === 'svg') return checkSvg(readFileSync(path.join(root, file))).map((problem): Problem => ({ ...problem, level: 'warn', file, about: 'place' }));
+      if (type === 'svg') return checkSvg(readFileSync(path.join(root, file))).map((problem): Problem => ({ ...problem, file, about: 'place' }));
       return [];
     }),
   ];
