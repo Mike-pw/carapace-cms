@@ -174,6 +174,48 @@ The default layout's footer ends with a small “Built with Carapace” link. It
 
 **As built, third part: a list over several pages (2026-12-28).** `perPage=12` on the block splits the list. The page is built once for each share: `/drinks/`, `/drinks/2/`, `/drinks/3/`, each a real page of HTML with no script. Under the list is a `<nav>` with the page before, each page by number and the page after, in the site's words (`pages`, `previous`, `next`, `page`). The address is the number alone, since a word in it would be English on every site. A later page has "(Page 2)" after its title and its description, in the head and in the data block, so no two pages share either, and its canonical address is its own: each page holds entries the others don't, so pointing them all at the first would hide those from a search engine. Every page is in the sitemap. The Markdown copy is one file, the first page's, with every entry, and each later page points to it. `llms.txt` names the page once. The check holds it to three rules: `perPage` is a whole number of 1 or more, never beside `limit`, and one split list to a page, because the address can count only one. A content file named only with a number beside such a page (`content/drinks/2.mdoc`) is an error, since the list uses that address. A list that fits on one page has no row of links. Not done, on purpose: `rel="prev"` and `rel="next"` links in the head, which Google stopped reading in 2019, though the links in the row carry them for whatever still does.
 
+**A template for a collection (proposed 2026-12-29, not built. Mike: "groups of components that get applied to members of a collection for consistent layout", and "clear simple naming").**
+
+Today an entry with a page of its own is drawn from its own file and nothing else. Its fields show on the cards of the `collection` block and not on its page, so ten recipes look alike only if someone wrote the same blocks ten times. A template fixes that: the blocks every entry's page is drawn with, written once.
+
+1. **One file, by its name: `content/<collection>/_template.mdoc`.** No setting. It is Markdoc like any page, so it is content, it can't run code, and an agent edits it the way it edits a page. A file whose name starts with `_` is never a page and never an entry.
+2. **Two new tags, and only a template takes them.**
+   - `{% field name="serves" /%}` draws one field of the entry, the way a card draws it: a number, a date in the site's language, a list, a group. `label=true` puts the field's label before it. A field the entry doesn't set draws nothing.
+   - `{% body /%}` is where the entry's own words go. A template has exactly one.
+3. **Every other block works in a template as it does on a page**: `hero`, `section`, `grid`, `stat`, `callout`. That is the whole idea. A template is a page with holes in it.
+4. **An entry under a template holds its fields and its words.** It needs no `# ` heading of its own when the template draws the title. `shape` is set once, in the template's metadata, and every entry gets it.
+5. **A collection with no template is drawn as today.** Nothing changes for a site that doesn't add one.
+6. **The check holds it.** The template is read like a page. A `field` that names something the collection doesn't have is an error with the nearest name. A missing or second `body` is an error. Every entry is built through the template, so the checks on built pages read what a visitor gets. A problem in an entry's own words is still reported at the entry's file and line.
+7. **The level is content (1).** A template can't run code, and what it changes is how content is laid out, which an agent can already do page by page.
+8. **The statement says so** when a template is added, changed or removed, with how many pages it redraws: "The template for recipes changed. 14 pages are drawn with it."
+
+An example, `content/recipes/_template.mdoc`:
+
+```markdoc
+---
+shape: article
+---
+
+# {% field name="title" /%}
+
+{% grid columns=3 %}
+{% stat value="serves" label="Serves" /%}
+{% stat value="minutes" label="Minutes" /%}
+{% /grid %}
+
+{% body /%}
+
+{% callout %}
+Made it? Tell us how it went.
+{% /callout %}
+```
+
+**Still to decide before it is built:** how a block's option takes a field's value. The example writes `value="serves"`, which can't be told from the word "serves". The candidates are a mark in the value (`value="{serves}"`) or the `field` tag only, with no field inside an option. The second is simpler and is the default unless a real template needs the first.
+
+**Find out first:** whether Astro's Markdoc integration can draw one file's words inside another's (the entry inside the template) and keep the entry's file and line in an error; whether a file named `_template.mdoc` is kept out of the pages by the loader's pattern alone; and what the website's blog posts look like as a collection drawn through a first template, as the test of whether two tags are enough (the blog is a folder of plain pages today, not a collection).
+
+**Not in this step:** a small template used inside pages, such as a call to action written once and placed on six pages. It is the same idea at a smaller size, and it waits until the first one has been used on a real site.
+
 **Blocks in content**
 
 Prose is Markdown; structure is Markdoc tags, each mapped to an Astro component:
