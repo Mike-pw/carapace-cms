@@ -1,3 +1,4 @@
+import { findChrome } from '../src/browser.js';
 import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
@@ -456,6 +457,21 @@ test('a drawing in public/ that would run code fails the build too, before anyth
     'public/images/logo.svg:1  error  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10" onload="alert(1)"> The onload attribute runs code.\n' +
       '  fix: Remove onload. Remove it. An image holds shapes, text and colours, and nothing that runs.\n',
   );
+});
+
+test('carapace check opens the built pages that carry a script in a browser, and says how many', { timeout: 120_000 }, async () => {
+  // Step L7. Every other test runs with the browser off (test/setup.ts). In CI every system has one.
+  const off = process.env.CARAPACE_NO_BROWSER;
+  delete process.env.CARAPACE_NO_BROWSER;
+  try {
+    const ran = await carapaceCheck('--root', fixture('own-script'));
+    expect(ran.code, ran.stdout + ran.stderr).toBe(0);
+    if (findChrome() || process.env.CI) expect(ran.stdout).toMatch(/\n\d+ pages? with a script opened in a browser at a phone’s width, with scripts on and off\. Nothing found\.\n/);
+    else expect(ran.stdout).toContain('No Chrome, Chromium or Edge was found on this machine.');
+    expect((await carapaceCheck('--root', fixture('own-script'), '--no-browser')).stdout).not.toContain('in a browser');
+  } finally {
+    if (off !== undefined) process.env.CARAPACE_NO_BROWSER = off;
+  }
 });
 
 test('carapace check refuses both drawings too', { timeout: 120_000 }, async () => {
