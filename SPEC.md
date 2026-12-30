@@ -179,13 +179,13 @@ The default layout's footer ends with a small “Built with Carapace” link. It
 Today an entry with a page of its own is drawn from its own file and nothing else. Its fields show on the cards of the `collection` block and not on its page, so ten recipes look alike only if someone wrote the same blocks ten times. A template fixes that: the blocks every entry's page is drawn with, written once.
 
 1. **One file, by its name: `content/<collection>/_template.mdoc`.** No setting. It is Markdoc like any page, so it is content, it can't run code, and an agent edits it the way it edits a page. A file whose name starts with `_` is never a page and never an entry.
-2. **Two new tags, and only a template takes them.**
-   - `{% field name="serves" /%}` draws one field of the entry, the way a card draws it: a number, a date in the site's language, a list, a group. `label=true` puts the field's label before it. A field the entry doesn't set draws nothing.
+2. **One new tag and one rule, and only a template takes them (decided by Mike 2026-12-30, to stay with standard Markdoc).**
+   - **A `$` name is a field of the entry, wherever it appears.** `{% $title %}` prints it in a heading or a sentence, and `value=$serves` hands it to a block's option. Both are Markdoc's own way to write a variable, so there is no tag to learn. Carapace hands each field over already as words: a date in the site's language, a list with commas between. A field the entry doesn't set prints nothing.
    - `{% body /%}` is where the entry's own words go. A template has exactly one.
 3. **Every other block works in a template as it does on a page**: `hero`, `section`, `grid`, `stat`, `callout`. That is the whole idea. A template is a page with holes in it.
 4. **An entry under a template holds its fields and its words.** It needs no `# ` heading of its own when the template draws the title. `shape` is set once, in the template's metadata, and every entry gets it.
 5. **A collection with no template is drawn as today.** Nothing changes for a site that doesn't add one.
-6. **The check holds it.** The template is read like a page. A `field` that names something the collection doesn't have is an error with the nearest name. A missing or second `body` is an error. Every entry is built through the template, so the checks on built pages read what a visitor gets. A problem in an entry's own words is still reported at the entry's file and line.
+6. **The check holds it.** The template is read like a page. A `$` name the collection doesn't have is an error with the nearest name. A `$` name anywhere but a template is an error, as today. A missing or second `body` is an error. Every entry is built through the template, so the checks on built pages read what a visitor gets. A problem in an entry's own words is still reported at the entry's file and line.
 7. **The level is content (1).** A template can't run code, and what it changes is how content is laid out, which an agent can already do page by page.
 8. **The statement says so** when a template is added, changed or removed, with how many pages it redraws: "The template for recipes changed. 14 pages are drawn with it."
 
@@ -196,11 +196,11 @@ An example, `content/recipes/_template.mdoc`:
 shape: article
 ---
 
-# {% field name="title" /%}
+# {% $title %}
 
 {% grid columns=3 %}
-{% stat value="serves" label="Serves" /%}
-{% stat value="minutes" label="Minutes" /%}
+{% stat value=$serves label="Serves" /%}
+{% stat value=$minutes label="Minutes" /%}
 {% /grid %}
 
 {% body /%}
@@ -210,7 +210,7 @@ Made it? Tell us how it went.
 {% /callout %}
 ```
 
-**Still to decide before it is built:** how a block's option takes a field's value. The example writes `value="serves"`, which can't be told from the word "serves". The candidates are a mark in the value (`value="{serves}"`) or the `field` tag only, with no field inside an option. The second is simpler and is the default unless a real template needs the first.
+**Decided 2026-12-30:** there is no `field` tag. The first draft had one, with `label=true` and a choice still open on how a block's option takes a field. Mike chose Markdoc's own `$name` for both, for one rule across the template and no clash with the website's own block called `field`. The findings below were written before that choice and still speak of a `field` tag. What they say of it holds for a printed `$name`.
 
 **Found out first (2026-12-30, on a copy of the website with `0.2.0-beta.12`, Astro 7.5.3 and `@astrojs/markdoc` 2.1.7. Nothing from the trial is in the package).**
 
@@ -225,7 +225,7 @@ Four things the trial showed that the step has to hold:
 - **The check's rule that a page has one `# ` heading has to know about templates.** An entry under a template that draws the title has none, and today that is an error at the entry.
 - **The name `field` is taken on one site already.** The website has a block of its own called `field` in `src/blocks.mjs`. A plugin that registers a name Carapace has is refused today, so a core tag called `field` would break that site until its block is renamed. Mike picks: keep `field` and rename the website's, or another name.
 
-**On the open choice above** (how a block's option takes a field's value), the trial adds a third candidate, and it is the one that already works: Markdoc's own `$name`. In the trial `{% stat value=$carapaceLang label="Language" /%}` in the template was drawn by Astro's build with no new code, from a value the route already passes in, so `{% stat value=$serves label="Serves" /%}` needs only the entry's fields passed the same way. `carapace check` refuses it today ("Variables are not allowed"), so the step would allow a `$` name in a template only, and only a name the collection has. It is standard Markdoc, which is why it is now the recommendation over a mark of our own. The `field` tag stays for words in a heading or a sentence.
+**Tried after the choice (2026-12-30, same copy of the website):** a printed `$name` in a heading gives the heading its words and its id. `# Written in {% $carapaceLang %} today` was built as `<h1 id="written-in-en-today">`, a `## ` heading with one got its id and its section link, and one in a sentence printed in place. In a block's option, `{% stat value=$carapaceLang label="Language" /%}` was drawn the same way. All of it is Astro's build with no new code, from a value the route already passes in. `carapace check` refuses every one today ("Variables are not allowed"), so the step allows a `$` name in a template only, and only a name the collection has. This also settles the first two of the four points above: a printed `$name` is filled in when the page is put together, and it needs no place on the list of inline tags.
 
 **Not in this step:** a small template used inside pages, such as a call to action written once and placed on six pages. It is the same idea at a smaller size, and it waits until the first one has been used on a real site.
 
