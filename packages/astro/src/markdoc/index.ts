@@ -5,6 +5,7 @@ import { sharedSettings } from '../settings.js';
 import { say } from '../sums-run.js';
 import { pageSums, visibleAt, visibleBlocks } from '../sums.js';
 import { holdTabs, tabSet } from '../tab-sets.js';
+import { bodyPropsVariable, bodyTag, bodyVariable } from '../template.js';
 import { tagSchemas } from './schema.js';
 
 export { componentFile } from '../blocks.js';
@@ -255,11 +256,24 @@ export default function carapaceMarkdoc(): ResolvedAstroMarkdocConfig {
         },
       },
     },
-    tags: Object.fromEntries(
-      Object.entries(tagSchemas(registry)).map(([name, schema]) => {
-        const file = components[name];
-        return [name, file ? { ...schema, render: component(file) } : schema];
-      }),
-    ),
+    tags: {
+      ...Object.fromEntries(
+        Object.entries(tagSchemas(registry)).map(([name, schema]) => {
+          const file = components[name];
+          return [name, file ? { ...schema, render: component(file) } : schema];
+        }),
+      ),
+      // Where an entry's own words go, in a collection's template. The page route hands over the entry's
+      // Content, and this draws it in place. Anywhere else nothing is handed over and it draws nothing:
+      // `carapace check` refuses it outside a template before a build gets this far.
+      [bodyTag]: {
+        selfClosing: true,
+        inline: false,
+        transform: (_each: Node, config: Config) => {
+          const words: unknown = config.variables?.[bodyVariable];
+          return words ? new Markdoc.Tag(words as string, (config.variables?.[bodyPropsVariable] ?? {}) as Record<string, unknown>) : null;
+        },
+      } satisfies Schema,
+    },
   };
 }

@@ -1,0 +1,23 @@
+{
+  "collections": {
+    "recipes": {
+      "pages": true,
+      "fields": {
+        "serves": {
+          "type": "number",
+          "description": "How many it feeds.",
+          "required": true
+        },
+        "minutes": {
+          "type": "number",
+          "description": "How long it takes, start to finish."
+        },
+        "tags": {
+          "type": "string",
+          "description": "Words to find it by.",
+          "many": true
+        }
+      }
+    }
+  }
+}

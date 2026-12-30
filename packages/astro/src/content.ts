@@ -1,10 +1,11 @@
 import { looseShape } from './lists.js';
 import { defineCollection } from 'astro/content/config';
-import { glob } from 'astro/loaders';
+import { glob, type Loader } from 'astro/loaders';
 import { z } from 'astro/zod';
 import { contentFolder } from './folders.js';
 import { frontmatterShape } from './frontmatter.js';
 import { sharedSettings } from './settings.js';
+import { isUnderscore } from './template.js';
 
 export { contentFolder } from './folders.js';
 
@@ -22,10 +23,27 @@ export const collectionName = 'pages';
  * export const collections = { pages: pages() };
  * ```
  */
+/**
+ * A collection's template is loaded with the pages, so the route can draw an
+ * entry through it. Its metadata is its own (a shape, and nothing a page
+ * needs), so it is not held to the pages' fields here. `carapace check` reads
+ * it, and nothing lists it as a page.
+ */
+function withTemplates(inner: Loader): Loader {
+  return {
+    ...inner,
+    load: (context) =>
+      inner.load({
+        ...context,
+        parseData: (props) => (isUnderscore(props.id) ? Promise.resolve(props.data as never) : context.parseData(props)),
+      }),
+  };
+}
+
 export function pages() {
   const { fields, lists } = sharedSettings();
   return defineCollection({
-    loader: glob({ pattern: '**/*.mdoc', base: `./${contentFolder}` }),
+    loader: withTemplates(glob({ pattern: '**/*.mdoc', base: `./${contentFolder}` })),
     schema: ({ image }) => z.strictObject({ ...looseShape(lists), ...frontmatterShape(image, fields) }),
   });
 }

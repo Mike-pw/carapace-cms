@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import { pageFiles } from './check/index.js';
+import { formattedFiles, pageFiles } from './check/index.js';
 import { registry } from './registry/index.js';
 
 /**
@@ -35,7 +35,7 @@ export function ownBlocks(root: string): Map<string, string> {
 function pagesWith(root: string, tags: readonly string[]): string[] {
   if (tags.length === 0) return [];
   const uses = new RegExp(`\\{%\\s*(?:${tags.map((tag) => tag.replace(/[-]/g, '\\-')).join('|')})(?=[\\s/%])`);
-  return pageFiles(root).filter((file) => uses.test(readFileSync(path.join(root, file), 'utf8')));
+  return formattedFiles(root).filter((file) => uses.test(readFileSync(path.join(root, file), 'utf8')));
 }
 
 const list = (pages: readonly string[]): string => `${pages.slice(0, named).join(', ')}${pages.length > named ? ` and ${pages.length - named} more` : ''}`;

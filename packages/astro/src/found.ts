@@ -177,10 +177,18 @@ export const copyOf = (file: string): string => file.replace(/\.html$/, '.md');
  * and `registry` holds how each block reads as Markdown.
  *
  * A page that wasn't built (a draft) gets no copy, and neither does one that
- * says `noindex`. A copy the site has is left as it is. Returns the copies it
- * wrote, as files of the built site.
+ * says `noindex`. A copy the site has is left as it is. `read` gives a page's
+ * source, which for an entry under a template is the template filled in.
+ * Returns the copies it wrote, as files of the built site.
  */
-export function writeCopies(dir: string, root: string, pages: readonly string[], registry: Registry, site: MarkdownSite = { forms: {} }): string[] {
+export function writeCopies(
+  dir: string,
+  root: string,
+  pages: readonly string[],
+  registry: Registry,
+  site: MarkdownSite = { forms: {} },
+  read: (page: string) => string = (page) => readFileSync(path.join(root, page), 'utf8'),
+): string[] {
   const written: string[] = [];
   for (const page of pages) {
     const slug = page.slice(contentFolder.length + 1).replace(/\.mdoc$/, '').replace(/(^|\/)index$/, '');
@@ -188,7 +196,7 @@ export function writeCopies(dir: string, root: string, pages: readonly string[],
     const built = path.join(dir, html);
     const copy = path.join(dir, copyOf(html));
     if (html === '404.html' || !existsSync(built) || existsSync(copy) || noindex(readFileSync(built, 'utf8'))) continue;
-    writeFileSync(copy, toMarkdown(readFileSync(path.join(root, page), 'utf8'), registry, { ...site, picture: shownPictures(readFileSync(built, 'utf8')) }));
+    writeFileSync(copy, toMarkdown(read(page), registry, { ...site, picture: shownPictures(readFileSync(built, 'utf8')) }));
     written.push(copyOf(html));
   }
   return written;

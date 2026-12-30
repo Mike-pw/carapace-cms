@@ -111,11 +111,13 @@ export function listsFrom(raw: unknown, taken: readonly string[]): Lists {
  * The list a content file is an entry of, by its name, or undefined when it
  * is a page like any other. `file` is from the site's root or from
  * `content/`, with or without `.mdoc`. The folder's own `index` is the page
- * that shows the list, and never an entry.
+ * that shows the list, and never an entry. Nor is a file whose name starts
+ * with `_`, which is never a page (SPEC.md, "A collection's template").
  */
 export function listOf(file: string, lists: Lists): string | undefined {
   const [folder, ...rest] = file.replace(new RegExp(`^${contentFolder}/`), '').replace(/\.mdoc$/, '').split('/');
   if (folder === undefined || rest.length === 0 || !Object.hasOwn(lists, folder)) return undefined;
+  if (rest.at(-1)?.startsWith('_')) return undefined;
   return rest.length === 1 && rest[0] === 'index' ? undefined : folder;
 }
 

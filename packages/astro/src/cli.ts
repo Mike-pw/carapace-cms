@@ -8,9 +8,10 @@ import { promisify } from 'node:util';
 import { keepList, readRedirects } from './addresses.js';
 import { listingChanges } from './check/listing.js';
 import { formChanges, formsIn } from './forms.js';
-import { listChanges, listsIn } from './lists.js';
+import { listChanges, listsIn, type Lists } from './lists.js';
+import { templateChanges } from './template.js';
 import { reportBuilt, type BuiltResult } from './check/html.js';
-import { check, pageFiles, report, withoutRepeats } from './check/index.js';
+import { check, formattedFiles, report, withoutRepeats } from './check/index.js';
 import { codeTools, reachLines as codeReachLines, scanned } from './check/code.js';
 import { browse, browserLine } from './browser.js';
 import { builtPages } from './check/html.js';
@@ -139,7 +140,7 @@ const count = (n: number, word: string): string => `${n} ${word}${n === 1 ? '' :
 function format(root: string): number {
   const changed: string[] = [];
   const left: string[] = [];
-  const files = pageFiles(root, 'carapace format');
+  const files = formattedFiles(root, 'carapace format');
   for (const file of files) {
     const result = formatPage(readFileSync(path.join(root, file), 'utf8'));
     if (result.status === 'changed') {
@@ -553,7 +554,9 @@ async function main(args: string[]): Promise<number> {
         ...(typeof pagesCompared === 'object' ? { look: comparisonLines(pagesCompared) } : {}),
         reach,
         // Against main's copy of the settings, when the check was told where main is.
-        ...(mainFolder !== undefined && settingsLines ? { ...settingsLines, lists: listChanges(listsIn(mainFolder), listsIn(root)) } : {}),
+        ...(mainFolder !== undefined && settingsLines ? settingsLines : {}),
+        // A template redraws every page of its collection, so it is named with how many.
+        lists: [...(mainFolder !== undefined ? listChanges(listsIn(mainFolder), listsIn(root)) : []), ...templateChanges(root, changed, listsIn(root) as unknown as Lists, mainFolder)],
         ...(axe ? { axe } : {}),
         ...(unprotected ? { unprotected } : {}),
       }),

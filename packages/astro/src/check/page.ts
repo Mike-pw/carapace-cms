@@ -12,6 +12,7 @@ import { iconSetName } from '../icons.js';
 import { exampleOf, isShownOnly, kindOf, listFields, listOf, listShape, showNames } from '../lists.js';
 import { tagSchemas } from '../markdoc/schema.js';
 import { pageSums } from '../sums.js';
+import { bodyTag, isTemplate, namesFor, templateFields, templateFor, templateName } from '../template.js';
 import { tabAlone } from '../tab-sets.js';
 import { currentBlocks, renamedTags, type Registry } from '../registry/index.js';
 import { settingsFrom, type Settings } from '../settings.js';
@@ -258,6 +259,8 @@ const logoWidth = 160;
 export interface SiteFacts {
   /** True when the file holds something the `business` block can draw. */
   business: boolean;
+  /** For an entry whose collection has a template: whether the template draws the title. Left out when there is no template. */
+  template?: { title: boolean; shows?: readonly string[] };
 }
 
 /**
@@ -291,6 +294,22 @@ export function checkPage(
   // The one folder a site can't have: in dev, the page that shows every block is served from it.
   if (file.startsWith(`${contentFolder}${ownFolder}/`)) {
     error(1, `The folder ${contentFolder}${ownFolder}/ is Carapace's own. In dev it holds the page that shows every block.`, 'Move the page to a folder with another name.');
+  }
+
+  // A collection's template is read like a page, with its own rules: a `$` name is a field of the entry, and one `{% body /%}`.
+  const template = isTemplate(file);
+  const collection = template ? templateFor(file, settings.lists) : undefined;
+  const names = collection === undefined ? [] : namesFor(settings.lists[collection]);
+  const bodies: number[] = [];
+  if (template && collection === undefined) {
+    const made = Object.entries(settings.lists).filter(([, { pages }]) => pages).map(([name]) => name);
+    error(
+      1,
+      `A template belongs to a collection whose entries have pages, and this folder isn't one.`,
+      made.length > 0
+        ? `Move it to ${made.map((name) => `${contentFolder}/${name}/${templateName}.mdoc`).join(' or ')}, or remove it.`
+        : `Remove it, or add the collection to "collections" in carapace.settings.json with "pages": true.`,
+    );
   }
 
   let heroes = 0;
@@ -360,7 +379,32 @@ export function checkPage(
 
   // Metadata.
   const raw = document.attributes.frontmatter as string | undefined;
-  if (raw === undefined) {
+  if (template) {
+    // A template's metadata is for every entry: how the page is laid out, and nothing about one page.
+    let data: unknown;
+    try {
+      data = raw === undefined ? {} : (parseYaml(raw) ?? {});
+    } catch (problem) {
+      const at = problem instanceof YAMLParseError ? (problem.linePos?.[0].line ?? 1) : 1;
+      error(at + 1, `The metadata is not valid YAML: ${problem instanceof Error ? (problem.message.split('\n')[0] ?? '') : String(problem)}`, 'Write each field as name: value on its own line, between the two --- lines.');
+    }
+    if (typeof data === 'object' && data !== null && !Array.isArray(data) && raw !== undefined) {
+      const rawLines = raw.split('\n');
+      const keyLine = (key: string): number => {
+        const index = rawLines.findIndex((line) => line.startsWith(`${key}:`) || line.startsWith(`${key} `));
+        return index === -1 ? 1 : index + 2;
+      };
+      const shape = frontmatterShape(() => z.string(), settings.fields) as Record<string, z.ZodType>;
+      for (const [key, value] of Object.entries(data)) {
+        const field = frontmatterFields[key as keyof typeof frontmatterFields];
+        if (!templateFields.includes(key)) {
+          error(keyLine(key), `A template's metadata takes only ${list(templateFields)}. Found '${key}'.`, `Remove it. '${key}' goes in each entry's own metadata.`);
+        } else if (shape[key] && !shape[key].safeParse(value).success) {
+          error(keyLine(key), `Metadata field '${key}' must be ${field.kind}.`, `Write it like this: ${field.example}`);
+        }
+      }
+    }
+  } else if (raw === undefined) {
     error(
       1,
       'The page has no metadata.',
@@ -487,7 +531,17 @@ export function checkPage(
       for (const value of values.flatMap((each) => [...Markdoc.Ast.getAstValues(each)])) {
         if (Markdoc.Ast.isVariable(value)) {
           const name = `$${value.path.join('.')}`;
-          error(lineWith(node, name), `Variables are not allowed. Found ${name}.`, `Write the value out in place of ${name}.`);
+          const top = String(value.path[0] ?? '');
+          if (!template) {
+            error(lineWith(node, name), `Variables are not allowed. Found ${name}.`, `Write the value out in place of ${name}. Only a collection's template takes one.`);
+          } else if (collection !== undefined && (!names.includes(top) || value.path.length > 1)) {
+            // In a template a `$` name is a field of the entry, and each is handed over as words.
+            error(
+              lineWith(node, name),
+              names.includes(top) ? `${name} reaches inside a field. A template prints a whole field.` : `${name} is not a field of the collection '${collection}'.`,
+              names.includes(top) ? `Write $${top}.` : `${didYouMean(top, names)}The fields are: ${list(names.map((each) => `$${each}`))}.`,
+            );
+          }
         } else if (Markdoc.Ast.isFunction(value)) {
           const name = `${value.name}(`;
           error(lineWith(node, name), `Functions are not allowed. Found ${name}).`, `Write the result out in place of ${name}...).`);
@@ -754,7 +808,18 @@ export function checkPage(
         }
       }
 
-      const all = Markdoc.validator(node, { ...config, validation: { parents } }) as ValidationError[];
+      // Where an entry's own words go. Only a template takes it, once, and it holds nothing.
+      if (tag === bodyTag) {
+        if (!template) {
+          error(lineOf(node), `'${bodyTag}' is only for a collection's template.`, `Remove it. In ${contentFolder}/<collection>/${templateName}.mdoc it marks where each entry's words go.`);
+        } else {
+          bodies.push(lineOf(node));
+          if (node.children.length > 0 || Object.keys(node.attributes).length > 0 || node.inline) {
+            error(lineOf(node), `'${bodyTag}' takes no options and holds nothing.`, `Write it on a line of its own, like this: {% ${bodyTag} /%}`);
+          }
+        }
+      }
+      const all = tag === bodyTag ? [] : (Markdoc.validator(node, { ...config, validation: { parents } }) as ValidationError[]);
       const has = (id: string): boolean => all.some((each) => each.id === id);
       const errors = all.filter(
         ({ id }) =>
@@ -783,6 +848,47 @@ export function checkPage(
   }
 
   const [first, ...others] = headings;
+  if (template) {
+    if (bodies.length === 0) {
+      error(lines.length, `The template has no {% ${bodyTag} /%}, so an entry's own words would not be drawn.`, `Add {% ${bodyTag} /%} on a line of its own, where each entry's words go.`);
+    }
+    for (const line of bodies.slice(1)) {
+      error(line, `The template has more than one {% ${bodyTag} /%}.`, `Remove this one. An entry's words are drawn once, on line ${bodies[0]}.`);
+    }
+    for (const heading of others) {
+      error(lineOf(heading), `The template has more than one '# ' heading.`, `Change this one to '## '. A page has one '# ' heading, its title, on line ${first ? lineOf(first) : 1}.`);
+    }
+    return sorted(found, file);
+  }
+  // A field the template shows and the entry leaves out prints nothing, which reads as a gap on the page.
+  if (site?.template?.shows && raw !== undefined) {
+    let set: unknown;
+    try {
+      set = parseYaml(raw) ?? {};
+    } catch {
+      // Said above, as an error.
+    }
+    if (typeof set === 'object' && set !== null && !Array.isArray(set)) {
+      const has = (name: string): boolean => {
+        const value = (set as Record<string, unknown>)[name];
+        return !(value === undefined || value === null || value === '' || (Array.isArray(value) && value.length === 0));
+      };
+      for (const name of site.template.shows.filter((each) => !has(each))) {
+        warn(
+          1,
+          `The collection's template shows '${name}', and this entry doesn't set it, so that place is empty on its page.`,
+          `Add ${name}: to the metadata. Or take $${name} out of ${contentFolder}/${listOf(file, settings.lists) ?? '<collection>'}/${templateName}.mdoc.`,
+        );
+      }
+    }
+  }
+  // An entry of a collection with a template that draws the title has none of its own.
+  if (site?.template?.title) {
+    for (const heading of headings) {
+      error(lineOf(heading), `The collection's template draws this page's title, so this is a second '# ' heading.`, `Remove this line. The title comes from 'title' in the metadata. Or change it to '## '.`);
+    }
+    return sorted(found, file);
+  }
   // An entry that is only shown in a collection is drawn inside the page that shows it, under its title from the metadata.
   if (isShownOnly(file, settings.lists)) {
     // Its words go in a card, among the other entries'. A heading or a block there would repeat an id on the page, or look for its files from the wrong folder.

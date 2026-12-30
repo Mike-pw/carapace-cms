@@ -12,13 +12,16 @@ import CodeCopy from '../components/CodeCopy.astro';
 import MarkdownImage from '../components/MarkdownImage.astro';
 import SectionLinkCopy from '../components/SectionLinkCopy.astro';
 import { isShownOnly, listOf, pagedBlock, partsOf } from '../dist/lists.js';
+import { bodyPropsVariable, bodyVariable, headingsThrough, isUnderscore, templateFacts, templateOf, wordsOf } from '../dist/template.js';
 import { hasCodeBlock, hasSectionLinks, siteDetails } from '../dist/site.js';
 import { siteWords } from '../dist/words.js';
 
 export async function getStaticPaths() {
   // An entry of a collection whose entries have no page of their own is drawn where a block shows the collection, and nowhere else.
-  const pages = await getCollection('pages', ({ id, data }) => (showDrafts || !data.draft) && !isShownOnly(id, lists));
-  const all = await getCollection('pages', ({ data }) => showDrafts || !data.draft);
+  // A file whose name starts with _ is never a page. A collection's template is one, and its entries are drawn through it.
+  const pages = await getCollection('pages', ({ id, data }) => !isUnderscore(id) && (showDrafts || !data.draft) && !isShownOnly(id, lists));
+  const all = await getCollection('pages', ({ id, data }) => !isUnderscore(id) && (showDrafts || !data.draft));
+  const templates = await getCollection('pages', ({ id }) => isUnderscore(id));
   return pages.flatMap((page) => {
     const slug = page.id === 'index' ? undefined : page.id.replace(/\/index$/, '');
     // A page that splits a collection over pages is built once for each: /drinks/, /drinks/2/, /drinks/3/.
@@ -26,17 +29,23 @@ export async function getStaticPaths() {
     const count = paged ? partsOf(all.filter(({ id }) => listOf(id, lists) === paged.from).length, paged.perPage) : 1;
     return Array.from({ length: count }, (_, index) => ({
       params: { slug: index === 0 ? slug : `${slug ? `${slug}/` : ''}${index + 1}` },
-      props: { page, part: count > 1 ? { number: index + 1, count } : undefined },
+      props: { page, part: count > 1 ? { number: index + 1, count } : undefined, template: templates.find(({ id }) => id === templateOf(page.id, lists)) },
     }));
   });
 }
 
-const { page, part } = Astro.props;
+const { page: asWritten, part, template } = Astro.props;
+// What a template's metadata sets, every entry gets, unless the entry sets its own.
+const page = template ? { ...asWritten, data: { ...template.data, ...asWritten.data } } : asWritten;
 // Which page of a split list this is, for the block that draws it and the layout's title.
 const base = import.meta.env.BASE_URL.replace(/\/$/, '');
 const first = `${base}/${page.id === 'index' ? '' : `${page.id.replace(/\/index$/, '')}/`}`;
 Astro.locals.carapacePart = part ? { ...part, first } : undefined;
-const { Content, headings } = await render(page);
+const own = await render(asWritten);
+// An entry of a collection with a template is drawn through it: the template's blocks, with the entry's words where its body tag is.
+const through = template ? await render(template) : undefined;
+const Content = through ? through.Content : own.Content;
+const headings = through ? headingsThrough(through.headings, own.headings, templateFacts(typeof template.body === 'string' ? template.body : '')) : own.headings;
 
 // Blocks that load a file next to the page (embed) need to know where the page is.
 Astro.locals.carapacePage = page.filePath;
@@ -46,6 +55,10 @@ Astro.locals.carapaceHeadings = headings;
 const { lang, words } = siteWords(site);
 const sectionLink = hasSectionLinks(siteDetails(site), page.data) ? words.sectionLink : undefined;
 // A page with a code block gets the button that copies one.
-const hasCode = typeof page.body === 'string' && hasCodeBlock(page.body);
+const hasCode = [page.body, template?.body].some((source) => typeof source === 'string' && hasCodeBlock(source));
+// What every Content is handed, the template's and the entry's alike.
+const drawnWith = { carapaceImage: MarkdownImage, carapaceLang: lang, carapaceSectionLink: sectionLink, carapaceCodeCopy: hasCode ? words.copyCode : undefined };
+// In a template a $ name is a field of the entry, already as words.
+const fields = through ? wordsOf(lists[listOf(page.id, lists)], page.data, lang) : {};
 ---
-<Layout page={page} headings={headings}><Content carapaceImage={MarkdownImage} carapaceLang={lang} carapaceSectionLink={sectionLink} carapaceCodeCopy={hasCode ? words.copyCode : undefined} />{sectionLink && <SectionLinkCopy copied={words.linkCopied} />}{hasCode && <CodeCopy copied={words.codeCopied} />}{analytics && <Analytics />}</Layout>
+<Layout page={page} headings={headings}><Content {...fields} {...drawnWith} {...(through ? { [bodyVariable]: own.Content, [bodyPropsVariable]: drawnWith } : {})} />{sectionLink && <SectionLinkCopy copied={words.linkCopied} />}{hasCode && <CodeCopy copied={words.codeCopied} />}{analytics && <Analytics />}</Layout>

@@ -1,0 +1,25 @@
+---
+shape: article
+---
+
+# {% $title %}
+
+{% $description %}
+
+{% grid columns=2 %}
+{% stat value=$serves label="Serves" /%}
+
+{% stat value=$minutes label="Minutes" /%}
+{% /grid %}
+
+## Before you start
+
+Read the recipe through once. Published {% $date %}.
+
+{% body /%}
+
+## Made it?
+
+{% callout %}
+Tell us how it went. Tagged {% $tags %}.
+{% /callout %}
