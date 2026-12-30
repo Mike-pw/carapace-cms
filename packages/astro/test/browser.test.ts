@@ -1,8 +1,9 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, describe, expect, test } from 'vitest';
-import { allowedHosts, browse, browserLine, carriesScript, findChrome, lookProblems } from '../src/browser.js';
+import { allowedHosts, browse, browserLine, builtFile, carriesScript, findChrome, hostAllowed, lookProblems } from '../src/browser.js';
 
 /** The built pages in a real browser (step L7). Each finding is a warning, since the check is new. */
 
@@ -26,12 +27,51 @@ describe('what a page says about itself', () => {
     expect(carriesScript('<script type="module">go()</script>')).toBe(true);
     expect(carriesScript('<script src="/a.js"></script>')).toBe(true);
     expect(carriesScript('<script type="application/ld+json">{}</script><p>Hi</p>')).toBe(false);
+    // Only the real type counts, and an attribute that runs is a script too.
+    expect(carriesScript('<script data-type="application/json">go()</script>')).toBe(true);
+    expect(carriesScript('<body onload="go()"><p>Hi</p></body>')).toBe(true);
+    expect(carriesScript('<p>Call me on=the phone</p>')).toBe(false);
   });
 
   test('the hosts its policy lists are the ones it may reach', () => {
     const page = `<meta http-equiv="content-security-policy" content="frame-src https://player.vimeo.com;connect-src 'self' https://cloudflareinsights.com; script-src 'self' 'strict-dynamic'">`;
     expect([...allowedHosts(page)].sort()).toEqual(['cloudflareinsights.com', 'player.vimeo.com', 'static.cloudflareinsights.com']);
-    expect(allowedHosts('<p>No policy</p>').size).toBe(0);
+    expect(allowedHosts('<p>No policy</p>')).toEqual([]);
+    // The attributes in the other order, a name under a star, and a port.
+    const other = `<meta content="img-src https://*.example.com; connect-src https://api.example.org:443" http-equiv="Content-Security-Policy">`;
+    const allowed = allowedHosts(other);
+    expect(hostAllowed(allowed, 'cdn.example.com')).toBe(true);
+    expect(hostAllowed(allowed, 'API.example.org:443')).toBe(true);
+    expect(hostAllowed(allowed, 'example.com.evil.test')).toBe(false);
+    expect(hostAllowed(allowed, 'notexample.com')).toBe(false);
+  });
+
+  test('a built file is only ever one inside the built folder', () => {
+    const dist = mkdtempSync(path.join(tmpdir(), 'carapace-built-file-'));
+    const outside = mkdtempSync(path.join(tmpdir(), 'carapace-outside-'));
+    try {
+      mkdirSync(path.join(dist, 'about'));
+      writeFileSync(path.join(dist, 'index.html'), 'home');
+      writeFileSync(path.join(dist, 'about/index.html'), 'about');
+      writeFileSync(path.join(dist, 'app.js'), '1');
+      writeFileSync(path.join(outside, 'secret.txt'), 'secret');
+      const at = (address: string) => builtFile(dist, address)?.slice(-16);
+      expect(at('/')).toContain('index.html');
+      expect(at('/about/')).toContain('about/index.html'.slice(-16));
+      // Under a base path the file is found with the first part taken off.
+      expect(at('/docs/app.js')).toContain('app.js');
+      // A file that isn't there is not the home page.
+      expect(builtFile(dist, '/missing.js')).toBeUndefined();
+      expect(builtFile(dist, '/../secret.txt')).toBeUndefined();
+      expect(builtFile(dist, '/%2e%2e/%2e%2e/etc/passwd')).toBeUndefined();
+      if (process.platform !== 'win32') {
+        symlinkSync(path.join(outside, 'secret.txt'), path.join(dist, 'link.txt'));
+        expect(builtFile(dist, '/link.txt')).toBeUndefined();
+      }
+    } finally {
+      rmSync(dist, { recursive: true, force: true });
+      rmSync(outside, { recursive: true, force: true });
+    }
   });
 });
 
@@ -59,6 +99,11 @@ describe('what two looks at a page come to', () => {
       'With scripts off this page shows 100 characters of text, and with them on 1,000. A visitor or a search engine without scripts misses most of it.',
     ]);
     expect(found.every(({ level, file, line, fix }) => level === 'warn' && file === 'game/index.html' && line === 1 && fix.length > 0)).toBe(true);
+  });
+
+  test('a page that froze the browser says that and nothing else', () => {
+    const found = lookProblems('game/index.html', { ...quiet, stuck: true, errors: ['x'] }, quiet);
+    expect(found.map(({ message }) => message)).toEqual(['A script on this page never lets go of the browser, so the page freezes for a visitor and couldn’t be looked at.']);
   });
 });
 
@@ -97,6 +142,18 @@ describe.skipIf(!chrome && !process.env.CI)('in a real browser', () => {
     mkdirSync(path.dirname(path.join(dist, file)), { recursive: true });
     writeFileSync(path.join(dist, file), html);
   }
+  // What the review of this check found: each is a way a page could get past it or hold it up.
+  Object.assign(pages, {
+    'late/index.html': page(`${words}<script type="module">setTimeout(() => fetch('https://late.example/x').catch(() => {}), 2500);</script>`),
+    'asks/index.html': page(`${words}<script type="module">alert('Hello'); document.title = 'after';</script>`),
+    'loops/index.html': page(`${words}<script type="module">while (true) {}</script>`),
+    'café menu/index.html': page(`${words}<script type="module">1;</script>`),
+    'listed/index.html': page(`${words}<script type="module">const data = await (await fetch('https://ok.example/list')).json(); console.log(data);</script>`, policy),
+  });
+  for (const [file, html] of Object.entries(pages)) {
+    mkdirSync(path.dirname(path.join(dist, file)), { recursive: true });
+    writeFileSync(path.join(dist, file), html);
+  }
   writeFileSync(path.join(dist, 'data.json'), '{}');
   writeFileSync(path.join(dist, 'app.js'), `const img = new Image(); img.src = 'https://pixel.example/a.gif'; document.body.append(img);`);
 
@@ -105,7 +162,7 @@ describe.skipIf(!chrome && !process.env.CI)('in a real browser', () => {
     const result = await browse(dist, Object.keys(pages), { chrome });
     expect(result.failure).toBeUndefined();
     // The page with no script is not opened.
-    expect(result).toMatchObject({ pages: 8, looked: 8 });
+    expect(result).toMatchObject({ pages: 13, looked: 13 });
     const said = result.problems.map(({ file, message }) => `${file}  ${message}`);
     expect(said.filter((line) => line.startsWith('index.html'))).toEqual([]);
     expect(said).toContain('calls/index.html  This page asks another site for something while it runs: tracker.example.');
@@ -116,13 +173,50 @@ describe.skipIf(!chrome && !process.env.CI)('in a real browser', () => {
     expect(said.find((line) => line.startsWith('wide/'))).toMatch(/On a phone this page scrolls sideways: it is \d+ px wider than a 390 px screen\./);
     expect(said.find((line) => line.startsWith('drawn/'))).toMatch(/^drawn\/index\.html  With scripts off this page shows 4 characters of text, and with them on \d+\./);
     expect(result.problems.every(({ level }) => level === 'warn')).toBe(true);
+    // A request made two and a half seconds after the page loads is still seen, without waiting that long.
+    expect(said).toContain('late/index.html  This page asks another site for something while it runs: late.example.');
+    // A loop that never ends is said, and doesn't hold the check.
+    expect(said).toContain('loops/index.html  A script on this page never lets go of the browser, so the page freezes for a visitor and couldn’t be looked at.');
+    // An alert is closed, an address with a space and an accent is not "moved", and a listed host's empty answer is not the page's error.
+    for (const quiet of ['asks/', 'café menu/', 'listed/']) expect(said.filter((line) => line.startsWith(quiet))).toEqual([]);
     // One finding each, and nothing else.
-    expect(result.problems).toHaveLength(7);
+    expect(result.problems).toHaveLength(9);
+  });
+
+  test('nothing a page does reaches the network, by a WebSocket either', { timeout: 60_000 }, async () => {
+    // A server on this machine stands in for the outside world. Whatever reaches it got out.
+    let reached = 0;
+    const server = createServer((socket) => {
+      reached++;
+      socket.destroy();
+    });
+    await new Promise<void>((yes) => server.listen(0, '127.0.0.1', yes));
+    const { port } = server.address() as { port: number };
+    const out = mkdtempSync(path.join(tmpdir(), 'carapace-browser-net-'));
+    try {
+      writeFileSync(
+        path.join(out, 'index.html'),
+        page(`${words}<script type="module">
+          new WebSocket('ws://127.0.0.1:${port}/a');
+          fetch('http://127.0.0.1:${port}/b').catch(() => {});
+          navigator.sendBeacon('http://127.0.0.1:${port}/c', 'x');
+          new Image().src = 'http://127.0.0.1:${port}/d.gif';
+          const link = document.createElement('link'); link.rel = 'preconnect'; link.href = 'http://127.0.0.1:${port}'; document.head.append(link);
+        </script>`),
+      );
+      const result = await browse(out, ['index.html'], { chrome });
+      expect(result.looked).toBe(1);
+      expect(result.problems.map(({ message }) => message).join(' ')).toContain('asks another site for something while it runs');
+      expect(reached).toBe(0);
+    } finally {
+      await new Promise((yes) => server.close(yes));
+      rmSync(out, { recursive: true, force: true });
+    }
   });
 
   test('with no browser it says so and finds nothing', async () => {
     const result = await browse(dist, Object.keys(pages), { chrome: undefined });
-    expect(result).toEqual({ pages: 8, looked: 0, problems: [], failure: 'No Chrome, Chromium or Edge was found on this machine.' });
+    expect(result).toEqual({ pages: 13, looked: 0, problems: [], failure: 'No Chrome, Chromium or Edge was found on this machine.' });
   });
 
   test('a browser that can’t start is said, and the check goes on', async () => {

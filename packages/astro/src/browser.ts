@@ -1,5 +1,5 @@
 import { spawn, type ChildProcess } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import type { Problem } from './check/page.js';
@@ -18,7 +18,7 @@ import type { Problem } from './check/page.js';
 /** Where a Chrome, a Chromium or an Edge usually is. Edge is the same engine, and every Windows has one. */
 function usualPlaces(platform: NodeJS.Platform, env: NodeJS.ProcessEnv): string[] {
   if (platform === 'darwin') {
-    const apps = ['/Applications', path.join(env.HOME ?? '', 'Applications')];
+    const apps = ['/Applications', ...(env.HOME ? [path.join(env.HOME, 'Applications')] : [])];
     return apps.flatMap((folder) => [
       `${folder}/Google Chrome.app/Contents/MacOS/Google Chrome`,
       `${folder}/Chromium.app/Contents/MacOS/Chromium`,
@@ -97,7 +97,13 @@ class Browser {
     child.stdio[3]?.on('error', gone);
   }
 
-  static start(chrome: string): Browser {
+  /**
+   * Starts the browser with the network shut. A page's ordinary requests are stopped and answered by `look`.
+   * These switches are for what that can't see: a WebSocket, WebRTC, a worker's own request, a name looked up
+   * ahead of time. Every name fails to resolve, everything else is sent to a proxy that isn't there, and
+   * WebRTC may not go round the proxy.
+   */
+  static start(chrome: string, sandbox = true): Browser {
     const profile = mkdtempSync(path.join(tmpdir(), 'carapace-browser-'));
     const child = spawn(
       chrome,
@@ -113,8 +119,11 @@ class Browser {
         '--disable-sync',
         '--disable-gpu',
         '--mute-audio',
-        // A CI runner is often root in a container, where Chrome's own sandbox can't start. The pages are the site's own build.
-        ...(process.platform === 'linux' ? ['--no-sandbox'] : []),
+        '--host-resolver-rules=MAP * ~NOTFOUND',
+        '--proxy-server=http://127.0.0.1:1',
+        '--proxy-bypass-list=<-loopback>',
+        '--force-webrtc-ip-handling-policy=disable_non_proxied_udp',
+        ...(sandbox ? [] : ['--no-sandbox']),
         'about:blank',
       ],
       { stdio: ['ignore', 'ignore', 'ignore', 'pipe', 'pipe'] },
@@ -122,11 +131,29 @@ class Browser {
     return new Browser(child, profile);
   }
 
-  send(method: string, params: Record<string, unknown> = {}, sessionId?: string): Promise<Record<string, unknown>> {
+  get gone(): boolean {
+    return this.closed;
+  }
+
+  /** Asks the browser one thing. An answer that doesn't come in time is an error, so a page can never hold the check. */
+  send(method: string, params: Record<string, unknown> = {}, sessionId?: string, time = answerTime): Promise<Record<string, unknown>> {
     if (this.closed) return Promise.reject(new Error('The browser closed.'));
     return new Promise((yes, no) => {
       const id = ++this.next;
-      this.waiting.set(id, { yes, no });
+      const timer = setTimeout(() => {
+        this.waiting.delete(id);
+        no(new Error(`The browser didn’t answer ${method} in time.`));
+      }, time);
+      this.waiting.set(id, {
+        yes: (result) => {
+          clearTimeout(timer);
+          yes(result);
+        },
+        no: (error) => {
+          clearTimeout(timer);
+          no(error);
+        },
+      });
       (this.child.stdio[3] as NodeJS.WritableStream).write(`${JSON.stringify({ id, method, params, ...(sessionId ? { sessionId } : {}) })}\0`);
     });
   }
@@ -136,16 +163,24 @@ class Browser {
     return () => this.listeners.delete(listener);
   }
 
-  close(): void {
+  /** Ends the browser, waits for it to go, and takes its folder away. */
+  async close(): Promise<void> {
+    const ended = this.child.exitCode !== null || this.child.signalCode !== null ? Promise.resolve() : new Promise<void>((yes) => this.child.once('exit', () => yes()));
     this.closed = true;
-    this.child.kill();
+    this.child.kill('SIGKILL');
+    let timer: NodeJS.Timeout | undefined;
+    await Promise.race([ended, new Promise<void>((yes) => (timer = setTimeout(yes, 3000)))]);
+    clearTimeout(timer);
     try {
-      rmSync(this.profile, { recursive: true, force: true, maxRetries: 3 });
+      rmSync(this.profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
     } catch {
       // The browser can hold a file for a moment after it ends. The folder is in the system's temporary folder.
     }
   }
 }
+
+/** How long the browser gets to answer one question, in milliseconds. */
+const answerTime = 10_000;
 
 /** The address the built site is opened at. It is never asked of the network: every request to it is answered from the built folder. */
 const origin = 'https://carapace-check.invalid';
@@ -177,26 +212,34 @@ const types: Record<string, string> = {
   pdf: 'application/pdf',
 };
 
+/** The largest built file a page is handed, in bytes. A larger one is answered as missing. */
+const largestFile = 64 * 1024 * 1024;
+
 /**
- * The built file an address of the site is, or nothing. Never a file outside the built folder.
- * A site with a base path names its files under it (`/docs/_astro/x.js`) and builds them without it,
- * so an address that isn't found is tried again with its first part taken off.
+ * The built file an address of the site is, or nothing. Never a file outside the built folder, by a path
+ * or by a link. A site with a base path names its files under it (`/docs/_astro/x.js`) and builds them
+ * without it, so an address that isn't found is tried again with its first part taken off.
  */
-function builtFile(dist: string, pathname: string): string | undefined {
+export function builtFile(dist: string, pathname: string): string | undefined {
   let wanted: string;
+  let inside: string;
   try {
     wanted = decodeURIComponent(pathname);
+    inside = realpathSync(dist);
   } catch {
     return undefined;
   }
+  if (wanted.includes('\0')) return undefined;
   const parts = wanted.split('/').filter(Boolean);
-  const folder = wanted.endsWith('/') || parts.length === 0;
-  for (let from = 0; from <= Math.min(parts.length, 3); from++) {
-    const file = path.resolve(dist, ...parts.slice(from));
-    if (file !== dist && !file.startsWith(dist + path.sep)) return undefined;
+  for (let from = 0; from <= Math.min(Math.max(parts.length - 1, 0), 3); from++) {
+    const file = path.resolve(inside, ...parts.slice(from));
+    if (file !== inside && !file.startsWith(inside + path.sep)) return undefined;
     try {
       const found = statSync(file).isDirectory() ? path.join(file, 'index.html') : file;
-      if (statSync(found).isFile() && (!folder || found.endsWith('index.html'))) return found;
+      const real = realpathSync(found);
+      if (real !== inside && !real.startsWith(inside + path.sep)) return undefined;
+      const { size } = statSync(real);
+      if (statSync(real).isFile() && size <= largestFile) return real;
     } catch {
       // Not there. Try without the first part.
     }
@@ -204,22 +247,47 @@ function builtFile(dist: string, pathname: string): string | undefined {
   return undefined;
 }
 
-/** The hosts a page's own policy lets it reach, read from its meta tag. The settings file is where they come from. */
-export function allowedHosts(html: string): Set<string> {
-  const policy = /<meta[^>]+http-equiv=["']?content-security-policy["']?[^>]*\bcontent=(?:"([^"]*)"|'([^']*)')/i.exec(html);
+const attribute = (tag: string, name: string): string | undefined => {
+  const found = new RegExp(`(?:^|\\s)${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s>]+))`, 'i').exec(tag);
+  return found ? (found[1] ?? found[2] ?? found[3] ?? '') : undefined;
+};
+
+/**
+ * The hosts a page's own policy lets it reach, read from its meta tag, as the policy writes them:
+ * `player.vimeo.com`, or `*.example.com` for every name under one. The settings file is where they come from.
+ */
+export function allowedHosts(html: string): string[] {
   const hosts = new Set<string>();
-  for (const word of (policy?.[1] ?? policy?.[2] ?? '').replaceAll('&#39;', "'").split(/[\s;]+/)) {
-    const host = /^https?:\/\/([^/]+)/i.exec(word)?.[1];
-    if (host) hosts.add(host.toLowerCase());
+  for (const [, tag = ''] of html.matchAll(/<meta\b([^>]*)>/gi)) {
+    if (attribute(tag, 'http-equiv')?.toLowerCase() !== 'content-security-policy') continue;
+    const policy = (attribute(tag, 'content') ?? '').replaceAll('&#39;', "'").replaceAll('&#x27;', "'").replaceAll('&quot;', '"').replaceAll('&amp;', '&');
+    for (const word of policy.split(/[\s;]+/)) {
+      const host = /^(?:https?:\/\/)?((?:\*\.)?[a-z0-9-]+(?:\.[a-z0-9-]+)+)(?::(?:443|80|\*))?(?:\/|$)/i.exec(word)?.[1];
+      if (host) hosts.add(host.toLowerCase());
+    }
   }
   // The build's own analytics snippet loads its script from one host and reports to another. The policy names
   // the second, and lets the first through because the build's own script adds it.
   if (hosts.has('cloudflareinsights.com')) hosts.add('static.cloudflareinsights.com');
-  return hosts;
+  return [...hosts];
 }
 
-/** Whether a built page carries a script that runs. Structured data is not one. */
-export const carriesScript = (html: string): boolean => /<script\b(?![^>]*\btype=["']?application\/(?:ld\+)?json)/i.test(html);
+/** Whether a host is one the policy lists, by its name or under a `*.` entry. */
+export const hostAllowed = (allowed: readonly string[], host: string): boolean => {
+  const name = host.toLowerCase().replace(/:(?:443|80)$/, '');
+  return allowed.some((entry) => (entry.startsWith('*.') ? name.endsWith(entry.slice(1)) : name === entry));
+};
+
+/** What a `script` holds when the browser doesn't run it: data. */
+const dataTypes = new Set(['application/json', 'application/ld+json', 'importmap', 'speculationrules', 'text/plain']);
+
+/** Whether a built page carries something that runs: a script that isn't data, or an attribute such as `onclick`. */
+export function carriesScript(html: string): boolean {
+  for (const [, tag = ''] of html.matchAll(/<script\b([^>]*)>/gi)) {
+    if (!dataTypes.has((attribute(tag, 'type') ?? '').trim().toLowerCase())) return true;
+  }
+  return /<[a-z][^>]*\son[a-z]+\s*=/i.test(html);
+}
 
 /** What one look at one page found. */
 interface Look {
@@ -231,12 +299,22 @@ interface Look {
   wide: number;
   /** How many characters of text a visitor can see in the page's main part. */
   text: number;
+  /** Set when the page kept the browser so busy that it couldn't be measured: a loop that never ends. */
+  stuck?: true;
 }
 
-/** The width of a phone, in CSS pixels, and how long a page's scripts get after it has loaded. */
+/** The width of a phone, in CSS pixels. */
 const phone = { width: 390, height: 844 };
-const settle = 60;
+/**
+ * How long a page's scripts get after it has loaded, in milliseconds of the page's own clock. The browser
+ * runs that clock forward without waiting, so a script that waits three seconds before it acts is still seen,
+ * and the look takes a fraction of that. `settleAtMost` is the real time it may take.
+ */
+const settle = 3000;
+const settleAtMost = 1500;
+/** How long a page gets to load, and to answer when it is measured. */
 const pageTime = 8000;
+const measureTime = 5000;
 
 /** The text a visitor can see: every text node whose element is drawn. Read the same way with scripts on and off. */
 const measure = `(() => {
@@ -247,7 +325,7 @@ const measure = `(() => {
     for (let node = walker.nextNode(); node; node = walker.nextNode()) {
       const parent = node.parentElement;
       if (!parent || parent.closest('script, style, template, noscript')) continue;
-      if (parent.checkVisibility && !parent.checkVisibility()) continue;
+      if (parent.checkVisibility && !parent.checkVisibility({ visibilityProperty: true, opacityProperty: true })) continue;
       text += node.nodeValue.trim().length;
     }
   }
@@ -255,85 +333,133 @@ const measure = `(() => {
   return { wide: root.scrollWidth - root.clientWidth, text };
 })()`;
 
-const short = (text: string): string => text.replace(/\s+/g, ' ').trim().slice(0, 160);
+/** A page's own words, made fit for one line of a report: no control characters, and not long. */
+const short = (text: string): string =>
+  text
+    .replace(/[\s\p{C}]+/gu, ' ')
+    .trim()
+    .slice(0, 160);
 
-async function look(browser: Browser, dist: string, address: string, allowed: ReadonlySet<string>, scripts: boolean): Promise<Look> {
-  const { targetId } = (await browser.send('Target.createTarget', { url: 'about:blank' })) as { targetId: string };
-  const { sessionId } = (await browser.send('Target.attachToTarget', { targetId, flatten: true })) as { sessionId: string };
-  const send = (method: string, params: Record<string, unknown> = {}): Promise<Record<string, unknown>> => browser.send(method, params, sessionId);
+const wait = (ms: number): { done: Promise<void>; clear: () => void } => {
+  let timer: NodeJS.Timeout | undefined;
+  const done = new Promise<void>((yes) => (timer = setTimeout(yes, ms)));
+  return { done, clear: () => clearTimeout(timer) };
+};
+
+/** One page, opened once, in a tab of its own. What the page kept in the browser is taken away after, so no look sees another's. */
+async function look(browser: Browser, browserContextId: string, dist: string, address: string, allowed: readonly string[], scripts: boolean): Promise<Look> {
   const found: Look = { outside: [], errors: [], breaches: [], wide: 0, text: 0 };
-  const wanted = origin + address;
-  let loaded: () => void = () => {};
-  const whenLoaded = new Promise<void>((yes) => (loaded = yes));
-
-  const stop = browser.listen((message) => {
-    if (message.sessionId !== sessionId) return;
-    const params = (message.params ?? {}) as Record<string, any>;
-    if (message.method === 'Fetch.requestPaused') {
-      const requestId = params.requestId as string;
-      let url: URL;
-      try {
-        url = new URL(params.request.url as string);
-      } catch {
-        void send('Fetch.failRequest', { requestId, errorReason: 'Failed' }).catch(() => {});
-        return;
-      }
-      if (url.origin === origin) {
-        const file = builtFile(dist, url.pathname);
-        const answer = file
-          ? { responseCode: 200, responseHeaders: [{ name: 'Content-Type', value: types[path.extname(file).slice(1).toLowerCase()] ?? 'application/octet-stream' }], body: readFileSync(file).toString('base64') }
-          : { responseCode: 404, responseHeaders: [{ name: 'Content-Type', value: 'text/plain' }], body: '' };
-        void send('Fetch.fulfillRequest', { requestId, ...answer }).catch(() => {});
-      } else if (url.protocol === 'data:' || url.protocol === 'blob:' || url.protocol === 'about:') {
-        void send('Fetch.continueRequest', { requestId }).catch(() => {});
-      } else {
-        // Nothing leaves the machine. A host the page's own policy lists gets an empty answer, and any other is a finding.
-        if (params.resourceType === 'Document' && params.frameId === mainFrame) {
-          found.moved = url.origin;
-          // The page has left, so its load never comes.
-          loaded();
-        } else if (!allowed.has(url.host.toLowerCase())) found.outside.push(url.host);
-        // The stand-in answer lets a fetch from the page through, so a call to a listed host is not an error here.
-        void send('Fetch.fulfillRequest', { requestId, responseCode: 204, responseHeaders: [{ name: 'Access-Control-Allow-Origin', value: '*' }], body: '' }).catch(() => {});
-      }
-    } else if (message.method === 'Runtime.exceptionThrown') {
-      const details = params.exceptionDetails ?? {};
-      found.errors.push(short(String(details.exception?.description ?? details.text ?? 'An error')).split(' at ')[0] ?? 'An error');
-    } else if (message.method === 'Runtime.consoleAPICalled' && params.type === 'error') {
-      found.errors.push(short((params.args as { value?: unknown; description?: string }[]).map((arg) => String(arg.value ?? arg.description ?? '')).join(' ')));
-    } else if (message.method === 'Audits.issueAdded' && params.issue?.code === 'ContentSecurityPolicyIssue') {
-      const details = params.issue.details?.contentSecurityPolicyIssueDetails ?? {};
-      let blocked = String(details.blockedURL ?? '');
-      try {
-        blocked = new URL(blocked).host || blocked;
-      } catch {
-        // Not an address: "inline" or "eval".
-      }
-      found.breaches.push(`${String(details.violatedDirective ?? 'the policy')}${blocked ? ` (${short(blocked)})` : ''}`);
-    } else if (message.method === 'Page.frameNavigated' && !params.frame?.parentId) {
-      const url = String(params.frame?.url ?? '');
-      if (url.startsWith(origin) && url.split('#')[0] !== wanted && url !== 'about:blank') found.moved = url.slice(origin.length);
-    } else if (message.method === 'Page.loadEventFired') {
-      loaded();
-    }
-  });
-
-  let mainFrame = '';
+  let stop: () => void = () => {};
+  let tab: string | undefined;
   try {
+    const { targetId } = (await browser.send('Target.createTarget', { url: 'about:blank', browserContextId })) as { targetId: string };
+    tab = targetId;
+    const { sessionId } = (await browser.send('Target.attachToTarget', { targetId, flatten: true })) as { sessionId: string };
+    const send = (method: string, params: Record<string, unknown> = {}, time?: number): Promise<Record<string, unknown>> => browser.send(method, params, sessionId, time);
+    const quietly = (method: string, params: Record<string, unknown>): void => void send(method, params).catch(() => {});
+    // As the browser writes it, so an address with a space or an accent is the same on both sides.
+    const wanted = new URL(origin + address).href;
+    let loaded: () => void = () => {};
+    const whenLoaded = new Promise<void>((yes) => (loaded = yes));
+    let ran: () => void = () => {};
+    const whenRun = new Promise<void>((yes) => (ran = yes));
+    let mainFrame = '';
+    // A listed host is answered with nothing, so a script that reads its answer fails here and not on the live site.
+    let answeredEmpty = false;
+
+    stop = browser.listen((message) => {
+      if (message.sessionId !== sessionId) return;
+      const params = (message.params ?? {}) as Record<string, any>;
+      if (message.method === 'Fetch.requestPaused') {
+        const requestId = params.requestId as string;
+        let url: URL;
+        try {
+          url = new URL(params.request.url as string);
+        } catch {
+          quietly('Fetch.failRequest', { requestId, errorReason: 'Failed' });
+          return;
+        }
+        if (url.origin === origin) {
+          let answer = { responseCode: 404, responseHeaders: [{ name: 'Content-Type', value: 'text/plain' }], body: '' };
+          try {
+            const file = builtFile(dist, url.pathname);
+            if (file) answer = { responseCode: 200, responseHeaders: [{ name: 'Content-Type', value: types[path.extname(file).slice(1).toLowerCase()] ?? 'application/octet-stream' }], body: readFileSync(file).toString('base64') };
+          } catch {
+            // A file that can't be read is a file that isn't there.
+          }
+          quietly('Fetch.fulfillRequest', { requestId, ...answer });
+        } else if (url.protocol === 'data:' || url.protocol === 'blob:' || url.protocol === 'about:') {
+          quietly('Fetch.continueRequest', { requestId });
+        } else {
+          // Nothing leaves the machine. A host the page's own policy lists gets an empty answer, and any other is a finding.
+          if (params.resourceType === 'Document' && params.frameId === mainFrame) {
+            found.moved = url.origin;
+            // The page has left, so its load never comes.
+            loaded();
+          } else if (!hostAllowed(allowed, url.host)) found.outside.push(url.host);
+          else if (params.resourceType === 'Fetch' || params.resourceType === 'XHR') answeredEmpty = true;
+          quietly('Fetch.fulfillRequest', { requestId, responseCode: 204, responseHeaders: [{ name: 'Access-Control-Allow-Origin', value: '*' }], body: '' });
+        }
+      } else if (message.method === 'Runtime.exceptionThrown') {
+        const details = params.exceptionDetails ?? {};
+        found.errors.push(short(String(details.exception?.description ?? details.text ?? 'An error')).split(' at ')[0] ?? 'An error');
+      } else if (message.method === 'Runtime.consoleAPICalled' && params.type === 'error') {
+        found.errors.push(short((params.args as { value?: unknown; description?: string }[]).map((arg) => String(arg.value ?? arg.description ?? '')).join(' ')));
+      } else if (message.method === 'Audits.issueAdded' && params.issue?.code === 'ContentSecurityPolicyIssue') {
+        const details = params.issue.details?.contentSecurityPolicyIssueDetails ?? {};
+        // A policy that only reports stops nothing.
+        if (details.isReportOnly) return;
+        let blocked = String(details.blockedURL ?? '');
+        try {
+          blocked = new URL(blocked).host || blocked;
+        } catch {
+          // Not an address: "inline" or "eval".
+        }
+        found.breaches.push(`${short(String(details.violatedDirective ?? 'the policy'))}${blocked ? ` (${short(blocked)})` : ''}`);
+      } else if (message.method === 'Page.frameNavigated' && !params.frame?.parentId) {
+        const url = String(params.frame?.url ?? '');
+        if (url.startsWith(origin) && url.split('#')[0] !== wanted.split('#')[0] && url !== 'about:blank') found.moved = short(url.slice(origin.length));
+      } else if (message.method === 'Page.javascriptDialogOpening') {
+        // An alert holds the page until it is answered. Nobody is here to answer it.
+        quietly('Page.handleJavaScriptDialog', { accept: false });
+      } else if (message.method === 'Emulation.virtualTimeBudgetExpired') {
+        ran();
+      } else if (message.method === 'Page.loadEventFired') {
+        loaded();
+      }
+    });
+
     await send('Fetch.enable', { patterns: [{ urlPattern: '*' }] });
     await Promise.all([send('Page.enable'), send('Runtime.enable'), send('Audits.enable')]);
     mainFrame = String(((await send('Page.getFrameTree')).frameTree as { frame: { id: string } }).frame.id);
     await send('Emulation.setDeviceMetricsOverride', { ...phone, deviceScaleFactor: 1, mobile: true });
     if (!scripts) await send('Emulation.setScriptExecutionDisabled', { value: true });
-    await send('Page.navigate', { url: wanted });
-    await Promise.race([whenLoaded, new Promise((yes) => setTimeout(yes, pageTime))]);
-    if (scripts) await new Promise((yes) => setTimeout(yes, settle));
-    const measured = (await send('Runtime.evaluate', { expression: measure, returnByValue: true })) as { result?: { value?: { wide: number; text: number } } };
-    found.wide = measured.result?.value?.wide ?? 0;
-    found.text = measured.result?.value?.text ?? 0;
+    // A page whose script never lets go doesn't answer this either. The wait below is what ends it.
+    void send('Page.navigate', { url: wanted }, pageTime * 2).catch(() => {});
+    const limit = wait(pageTime);
+    await Promise.race([whenLoaded, limit.done]);
+    limit.clear();
+    if (scripts) {
+      const real = wait(settleAtMost);
+      await send('Emulation.setVirtualTimePolicy', { policy: 'pauseIfNetworkFetchesPending', budget: settle }).catch(() => ran());
+      await Promise.race([whenRun, real.done]);
+      real.clear();
+    }
+    try {
+      const measured = (await send('Runtime.evaluate', { expression: measure, returnByValue: true }, measureTime)) as { result?: { value?: { wide: number; text: number } } };
+      found.wide = measured.result?.value?.wide ?? 0;
+      found.text = measured.result?.value?.text ?? 0;
+    } catch (error) {
+      if (browser.gone) throw error;
+      found.stuck = true;
+    }
+    if (answeredEmpty) found.errors = [];
   } finally {
     stop();
-    await browser.send('Target.closeTarget', { targetId }).catch(() => {});
+    // Closing the tab ends its page, whatever the page is doing.
+    if (tab) await browser.send('Target.closeTarget', { targetId: tab }).catch(() => {});
+    await browser.send('Storage.clearDataForOrigin', { origin, storageTypes: 'all' }).catch(() => {});
+    await browser.send('Storage.clearCookies', { browserContextId }).catch(() => {});
   }
   return found;
 }
@@ -362,6 +488,9 @@ const leastWithout = 0.5;
 /** What the two looks at one page say, as problems. Each is a warning: the check is new (HANDOFF, "Releases"). */
 export function lookProblems(file: string, on: Look, off: Look): Problem[] {
   const found: Problem[] = [];
+  if (on.stuck) {
+    return [warn(file, 'A script on this page never lets go of the browser, so the page freezes for a visitor and couldn’t be looked at.', 'Look for a loop that never ends, or work done all at once that should be done a piece at a time.')];
+  }
   if (on.errors.length > 0) {
     found.push(warn(file, `A script on this page fails in a browser: ${list(on.errors)}`, 'Open the page with the browser’s console showing, fix what it says, and check the page still works with the script off.'));
   }
@@ -391,6 +520,25 @@ export function lookProblems(file: string, on: Look, off: Look): Problem[] {
   return found;
 }
 
+/** How many pages are open at once. */
+const atOnce = 4;
+
+/** A browser that answers, or nothing. On Linux a browser whose own sandbox can't start (a container, a runner) is started again without it. */
+async function started(chrome: string): Promise<Browser | undefined> {
+  const root = process.platform === 'linux' && process.getuid?.() === 0;
+  for (const sandbox of root ? [false] : process.platform === 'linux' ? [true, false] : [true]) {
+    let browser: Browser | undefined;
+    try {
+      browser = Browser.start(chrome, sandbox);
+      await browser.send('Target.getTargets');
+      return browser;
+    } catch {
+      await browser?.close();
+    }
+  }
+  return undefined;
+}
+
 /**
  * Opens every built page that carries a script, at a phone's width, once with
  * scripts on and once with them off. `pages` are the built files, from the
@@ -405,31 +553,34 @@ export async function browse(dist: string, pages: readonly string[], options: { 
   const chrome = 'chrome' in options ? options.chrome : findChrome();
   if (!chrome) return { pages: withScript.length, looked: 0, problems: [], failure: 'No Chrome, Chromium or Edge was found on this machine.' };
 
-  let browser: Browser;
-  try {
-    browser = Browser.start(chrome);
-  } catch {
-    return { pages: withScript.length, looked: 0, problems: [], failure: 'The browser couldn’t be started.' };
-  }
-  const problems: Problem[] = [];
+  const browser = await started(chrome);
+  if (!browser) return { pages: withScript.length, looked: 0, problems: [], failure: 'The browser couldn’t be started.' };
+  const found = new Map<string, Problem[]>();
   const until = Date.now() + (options.time ?? browserTime);
-  let looked = 0;
-  try {
-    await browser.send('Target.getTargets');
-    for (const { file, allowed } of withScript) {
-      if (Date.now() > until) break;
+  const queue = [...withScript];
+  const worker = async (): Promise<void> => {
+    // Each worker has a window of its own, so two pages open at once share nothing.
+    const { browserContextId } = (await browser.send('Target.createBrowserContext')) as { browserContextId: string };
+    for (let next = queue.shift(); next && !browser.gone && Date.now() <= until; next = queue.shift()) {
+      const { file, allowed } = next;
       const address = `/${file.replace(/(^|\/)index\.html$/, '$1')}`;
-      const on = await look(browser, dist, address, allowed, true);
-      const off = await look(browser, dist, address, allowed, false);
-      problems.push(...lookProblems(file, on, off));
-      looked++;
+      try {
+        const on = await look(browser, browserContextId, dist, address, allowed, true);
+        const off = on.stuck ? on : await look(browser, browserContextId, dist, address, allowed, false);
+        found.set(file, lookProblems(file, on, off));
+      } catch {
+        // The browser went, or this page couldn't be opened at all. It is not counted as looked at.
+      }
     }
-  } catch {
-    if (looked === 0) return { pages: withScript.length, looked: 0, problems: [], failure: 'The browser stopped before it had opened a page.' };
+  };
+  try {
+    await Promise.all(Array.from({ length: Math.min(atOnce, withScript.length) }, worker));
   } finally {
-    browser.close();
+    await browser.close();
   }
-  return { pages: withScript.length, looked, problems };
+  if (found.size === 0) return { pages: withScript.length, looked: 0, problems: [], failure: 'The browser stopped before it had opened a page.' };
+  // In the order the pages were given, whichever finished first.
+  return { pages: withScript.length, looked: found.size, problems: withScript.flatMap(({ file }) => found.get(file) ?? []) };
 }
 
 /** One line for the end of the check's report: how many pages were opened, or why none was. */
