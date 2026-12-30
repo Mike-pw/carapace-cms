@@ -6,7 +6,7 @@ import ScrollWatch from './ScrollWatch.astro';
 
 const { columns, filter, reveal } = Astro.props;
 // With `reveal`, the items come in one after the other.
-const classes = ['grid', `grid-${columns}`, reveal && 'reveal reveal-each'];
+const classes = ['grid', `grid-${columns}`, reveal && 'reveal reveal-each', reveal && reveal !== true && reveal !== 'up' && `reveal-${reveal}`];
 ---
 {filter?.trim() ? <div class="filtered"><Filter label={filter.trim()} /><div class:list={classes}><slot /></div></div> : <div class:list={classes}><slot /></div>}
 {reveal && <ScrollWatch />}

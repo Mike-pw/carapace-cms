@@ -146,8 +146,8 @@ function explain(registry: Registry, error: ValidationError, node: Node): Pick<F
       const attribute = entry?.attributes[name];
       if (attribute?.values) {
         return {
-          message: error.message,
-          fix: `Set ${name} to one of: ${attribute.values.map(quote).join(', ')}.`,
+          message: attribute.alsoTrue === undefined ? error.message : `Attribute '${name}' of '${tag}' must be one of ${attribute.values.map(quote).join(', ')}. Got '${String(node.attributes[name])}' instead.`,
+          fix: `Set ${name} to one of: ${attribute.values.map(quote).join(', ')}.${attribute.alsoTrue === undefined ? '' : ` ${name}=true is ${quote(attribute.alsoTrue)}.`}`,
         };
       }
       if (attribute?.type === 'url') return { message: error.message, fix: `Use ${urlRule}.` };
@@ -161,6 +161,13 @@ function explain(registry: Registry, error: ValidationError, node: Node): Pick<F
 
     case 'attribute-type-invalid': {
       const type = entry?.attributes[name]?.type;
+      const named = entry?.attributes[name];
+      if (named?.alsoTrue !== undefined && named.values) {
+        return {
+          message: `Attribute '${name}' of '${tag}' must be one of ${named.values.map(quote).join(', ')}.`,
+          fix: `Write it in double quotes: ${name}=${quote(named.alsoTrue)}. ${name}=true is ${quote(named.alsoTrue)} too.`,
+        };
+      }
       const bare = type === 'number' || type === 'boolean';
       return {
         message: `Attribute '${name}' of '${tag}' must be ${type === 'number' ? 'a number' : type === 'boolean' ? 'true or false' : 'text'}.`,

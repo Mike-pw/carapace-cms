@@ -4,5 +4,5 @@ import ScrollWatch from './ScrollWatch.astro';
 
 const { caption, reveal } = Astro.props;
 ---
-<figure class={reveal ? 'reveal' : undefined}><slot /><figcaption>{caption}</figcaption></figure>
+<figure class={reveal ? ['reveal', reveal !== true && reveal !== 'up' && `reveal-${reveal}`].filter(Boolean).join(' ') : undefined}><slot /><figcaption>{caption}</figcaption></figure>
 {reveal && <ScrollWatch />}

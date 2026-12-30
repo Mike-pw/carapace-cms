@@ -140,6 +140,15 @@ describe('a site written with the old names, and one page with the new', () => {
           '{% collection from="drinks" limit=2 /%}\n\n{% plan name="Safety check" price="Free" /%}',
       ).replace('# A page', '# The new names'),
     );
+    // `reveal` by each of its names, and the bare `true` it had before them.
+    write(
+      'content/moves.mdoc',
+      page(
+        ['true', '"up"', '"fade"', '"left"', '"right"', '"zoom"', 'false'].map((way) => `{% section reveal=${way} %}\nWords that come in.\n{% /section %}`).join('\n\n') +
+          '\n\n{% grid columns=2 reveal="left" %}\n{% card %}\nOne.\n{% /card %}\n\n{% card %}\nTwo.\n{% /card %}\n{% /grid %}\n\n' +
+          '{% figure caption="The workshop on Mill Lane." reveal="zoom" %}\nA picture goes here.\n{% /figure %}',
+      ).replace('# A page', '# What moves'),
+    );
     try {
       await promisify(execFile)(process.execPath, [astro, 'build', '--root', root], { env });
     } catch (error) {
@@ -148,6 +157,22 @@ describe('a site written with the old names, and one page with the new', () => {
     }
   }, 240_000);
   afterAll(() => rmSync(path.dirname(root), { recursive: true, force: true }));
+
+  test('reveal is drawn by its name, and true is up', () => {
+    const html = built('moves/index.html');
+    const sections = [...html.matchAll(/<section class="(section[^"]*)"/g)].map((found) => found[1]);
+    expect(sections).toEqual([
+      'section section-plain reveal',
+      'section section-plain reveal',
+      'section section-plain reveal reveal-fade',
+      'section section-plain reveal reveal-left',
+      'section section-plain reveal reveal-right',
+      'section section-plain reveal reveal-zoom',
+      'section section-plain',
+    ]);
+    expect(html).toContain('<div class="grid grid-2 reveal reveal-each reveal-left">');
+    expect(html).toContain('<figure class="reveal reveal-zoom">');
+  });
 
   test('an old name is still drawn', () => {
     const html = built('old/index.html');

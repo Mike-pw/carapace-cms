@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -136,6 +136,12 @@ describe.skipIf(!chrome && !process.env.CI)('in a real browser', () => {
     'moves/index.html': page(`${words}<script type="module">location.href = 'https://elsewhere.example/landing';</script>`),
     'breach/index.html': page(`${words}<script src="/app.js"></script>`, `<meta http-equiv="content-security-policy" content="script-src 'self'; img-src 'self'">`),
     'wide/index.html': page(`${words}<div style="width: 900px">A table that is too wide</div><script type="module">1;</script>`),
+    // Blocks with reveal="right" and "left" wait to one side of their place, unseen, under Carapace's own stylesheet. The page is no wider for them.
+    'waits/index.html': page(
+      `${words}<section class="section reveal reveal-right reveal-wait"><p>Words that come in.</p></section><section class="section reveal reveal-left reveal-wait"><p>Words that come in.</p></section>` +
+        `<div class="grid grid-2 reveal reveal-each reveal-right reveal-wait"><div class="card"><p>One</p></div><div class="card"><p>Two</p></div></div><figure class="reveal reveal-right reveal-wait"><p>A picture</p><figcaption>Its caption</figcaption></figure><script type="module">1;</script>`,
+      `<style>${readFileSync(new URL('../styles/carapace.css', import.meta.url), 'utf8').replace(/@import[^;]+;/g, '')}</style>`,
+    ),
     'drawn/index.html': page(`<p>Menu</p><div id="app"></div><script type="module">document.querySelector('#app').textContent = ${JSON.stringify(words.repeat(4))};</script>`),
   };
   for (const [file, html] of Object.entries(pages)) {
@@ -162,7 +168,7 @@ describe.skipIf(!chrome && !process.env.CI)('in a real browser', () => {
     const result = await browse(dist, Object.keys(pages), { chrome });
     expect(result.failure).toBeUndefined();
     // The page with no script is not opened.
-    expect(result).toMatchObject({ pages: 13, looked: 13 });
+    expect(result).toMatchObject({ pages: 14, looked: 14 });
     const said = result.problems.map(({ file, message }) => `${file}  ${message}`);
     expect(said.filter((line) => line.startsWith('index.html'))).toEqual([]);
     expect(said).toContain('calls/index.html  This page asks another site for something while it runs: tracker.example.');
@@ -170,6 +176,7 @@ describe.skipIf(!chrome && !process.env.CI)('in a real browser', () => {
     expect(said).toContain('says/index.html  A script on this page fails in a browser: The list is empty');
     expect(said).toContain('moves/index.html  This page sends the visitor to https://elsewhere.example by itself, with nothing clicked.');
     expect(said.find((line) => line.startsWith('breach/'))).toContain('The page’s own security policy stopped something on this page: img-src (pixel.example).');
+    expect(said.filter((line) => line.startsWith('waits/'))).toEqual([]);
     expect(said.find((line) => line.startsWith('wide/'))).toMatch(/On a phone this page scrolls sideways: it is \d+ px wider than a 390 px screen\./);
     expect(said.find((line) => line.startsWith('drawn/'))).toMatch(/^drawn\/index\.html  With scripts off this page shows 4 characters of text, and with them on \d+\./);
     expect(result.problems.every(({ level }) => level === 'warn')).toBe(true);
@@ -216,7 +223,7 @@ describe.skipIf(!chrome && !process.env.CI)('in a real browser', () => {
 
   test('with no browser it says so and finds nothing', async () => {
     const result = await browse(dist, Object.keys(pages), { chrome: undefined });
-    expect(result).toEqual({ pages: 13, looked: 0, problems: [], failure: 'No Chrome, Chromium or Edge was found on this machine.' });
+    expect(result).toEqual({ pages: 14, looked: 0, problems: [], failure: 'No Chrome, Chromium or Edge was found on this machine.' });
   });
 
   test('a browser that can’t start is said, and the check goes on', async () => {
