@@ -376,7 +376,7 @@ async function main(args: string[]): Promise<number> {
   }
   if (command === 'after-edit') {
     const root = process.env.CLAUDE_PROJECT_DIR ?? process.cwd();
-    let input: { file_path?: unknown; command?: unknown } = {};
+    let input: { file_path?: unknown; command?: unknown; old_string?: unknown; new_string?: unknown } = {};
     try {
       input = ((JSON.parse(readFileSync(0, 'utf8')) as { tool_input?: typeof input }).tool_input ?? {}) as typeof input;
     } catch {
