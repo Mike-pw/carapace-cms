@@ -21,6 +21,8 @@ export interface RegistryAttribute {
   values?: readonly AttributeValue[];
   /** Used when the author leaves the attribute out. */
   default?: AttributeValue;
+  /** One of `values` that a bare `true` also means, for an option that was on or off before it had names. `false` is then the same as leaving it out. */
+  alsoTrue?: string;
 }
 
 /** What a block's Markdown form may read besides its own attributes and content. */

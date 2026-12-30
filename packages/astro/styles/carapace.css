@@ -1616,11 +1616,50 @@ a.card-accent h3::after {
     translate: 0 1rem;
   }
 
+  /* The other ways in, by name: `reveal="fade"`, "left", "right" and "zoom". Each ends where the block is drawn. */
+  .reveal-fade.reveal-wait:not(.reveal-each),
+  .reveal-fade.reveal-each.reveal-wait > * {
+    translate: none;
+  }
+
+  /* From a side, what the block holds slides in while the block fades, and the block cuts off what reaches past
+     it. Moving the block itself to the right makes a phone's page wider than its screen (measured at 360 px:
+     16 px wider, and a clip on the page's root doesn't stop it, where a clip on the block does). */
+  .reveal-left.reveal-wait:not(.reveal-each),
+  .reveal-right.reveal-wait:not(.reveal-each) {
+    translate: none;
+  }
+
+  .reveal-left.reveal-wait > * {
+    translate: -1.5rem 0;
+  }
+
+  .reveal-right.reveal-wait > * {
+    translate: 1.5rem 0;
+  }
+
+  .reveal-left:is(.reveal-wait, .reveal-in),
+  .reveal-right:is(.reveal-wait, .reveal-in) {
+    overflow-x: clip;
+  }
+
+  .reveal-left.reveal-in:not(.reveal-each) > *,
+  .reveal-right.reveal-in:not(.reveal-each) > * {
+    transition: translate calc(var(--speed) * 4) var(--ease);
+  }
+
+  .reveal-zoom.reveal-wait:not(.reveal-each),
+  .reveal-zoom.reveal-each.reveal-wait > * {
+    translate: none;
+    scale: 0.96;
+  }
+
   .reveal.reveal-in:not(.reveal-each),
   .reveal-each.reveal-in > * {
     transition:
       opacity calc(var(--speed) * 4) var(--ease),
-      translate calc(var(--speed) * 4) var(--ease);
+      translate calc(var(--speed) * 4) var(--ease),
+      scale calc(var(--speed) * 4) var(--ease);
   }
 
   /* The items of a grid come in one after the other. */
@@ -2989,9 +3028,10 @@ table :is(td, th):last-child :is(code, a) {
 
   /* Paper doesn't scroll, so a block that was waiting to fade in prints as it is. */
   .reveal.reveal-wait,
-  .reveal-each.reveal-wait > * {
+  .reveal.reveal-wait > * {
     opacity: 1 !important;
     translate: none !important;
+    scale: none !important;
   }
 
   /* Paper can't be searched, so an item the search box left out prints with the others. */

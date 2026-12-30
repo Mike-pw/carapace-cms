@@ -1,3 +1,4 @@
+import { revealWays } from '../src/registry/index.js';
 import { readFileSync } from 'node:fs';
 import { JSDOM } from 'jsdom';
 import { describe, expect, test } from 'vitest';
@@ -179,6 +180,32 @@ describe('in the check, the stylesheet and the script', () => {
     expect(said('{% stat value="38" label="years on Mill Lane" count=true /%}')).toEqual([]);
     expect(said('{% stats count=true %}\n- **38** years on Mill Lane\n{% /stats %}')).toEqual([]);
     expect(said('{% card reveal=true %}\nOne.\n{% /card %}')).toHaveLength(1);
+  });
+
+  test('reveal takes one of five names, and true still means up', () => {
+    for (const way of ['"up"', '"fade"', '"left"', '"right"', '"zoom"', 'true', 'false']) {
+      expect(said(`{% section reveal=${way} %}\nWords.\n{% /section %}`), way).toEqual([]);
+      expect(said(`{% grid reveal=${way} %}\n{% card %}\nOne.\n{% /card %}\n{% /grid %}`), way).toEqual([]);
+      expect(said(`{% figure caption="The workshop." reveal=${way} %}\nWords.\n{% /figure %}`), way).toEqual([]);
+    }
+  });
+
+  test('another name fails like any other option’s value, with the five and what true means', () => {
+    const found = checkPage(`---\ntitle: A page\ndescription: A page that holds one block, to read what the check says about it.\n---\n\n# A page\n\n{% section reveal="down" %}\nWords.\n{% /section %}\n`, 'content/index.mdoc', settingsFrom(), () => ({ path: '', exists: true }));
+    expect(found.map(({ line, message, fix }) => `${line} ${message} ${fix}`)).toEqual([
+      `8 Attribute 'reveal' of 'section' must be one of "up", "fade", "left", "right", "zoom". Got 'down' instead. Set reveal to one of: "up", "fade", "left", "right", "zoom". reveal=true is "up".`,
+    ]);
+    expect(said('{% section reveal=2 %}\nWords.\n{% /section %}')).toEqual([`Attribute 'reveal' of 'section' must be one of "up", "fade", "left", "right", "zoom".`]);
+  });
+
+  test('each name has its rule, and the page never scrolls sideways for a block waiting to the right', () => {
+    const css = readFileSync(new URL('../styles/carapace.css', import.meta.url), 'utf8');
+    for (const way of revealWays.filter((each) => each !== 'up')) expect(css, way).toContain(`.reveal-${way}.reveal-wait:not(.reveal-each)`);
+    // From a side it is what the block holds that moves, and the block cuts it off. test/browser.test.ts opens such a page at a phone's width.
+    expect(css).toMatch(/\.reveal-right\.reveal-wait > \* \{\s*translate: 1\.5rem 0;/);
+    expect(css).toMatch(/\.reveal-right:is\(\.reveal-wait, \.reveal-in\) \{\s*overflow-x: clip;/);
+    // Paper doesn't scroll, so nothing prints small or to one side.
+    expect(css).toMatch(/translate: none !important;\s*scale: none !important;/);
   });
 
   test('Carapace’s own stylesheet still passes its own motion rules', () => {

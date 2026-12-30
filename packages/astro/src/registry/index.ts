@@ -1,5 +1,8 @@
 import type { BlockGroup, Registry, RegistryEntry } from './types.js';
 
+/** The ways a block with `reveal` comes in. `up` is what `reveal=true` has always done. */
+export const revealWays = ['up', 'fade', 'left', 'right', 'zoom'] as const;
+
 export type {
   AttributeType,
   BlockGroup,
@@ -123,10 +126,11 @@ const core: Registry = {
         default: 'default',
       },
       reveal: {
-        type: 'boolean',
-        description: 'Fades the section in when a visitor scrolls to it. Decoration: leave it out unless the person asks for motion.',
+        type: 'string',
+        description: 'Brings the section in when a visitor scrolls to it: `up` fades and lifts (`true` means it), `fade` only fades, `left` and `right` slide in, `zoom` grows a little. Decoration: only when the person asks.',
         required: false,
-        default: false,
+        values: revealWays,
+        alsoTrue: 'up',
       },
       visible: {
         type: 'string',
@@ -163,10 +167,11 @@ We are open Monday to Friday, 9 to 5.
         required: false,
       },
       reveal: {
-        type: 'boolean',
-        description: 'Fades the items, one after the other, in when a visitor scrolls to it. Decoration: leave it out unless the person asks for motion.',
+        type: 'string',
+        description: 'Brings the items, one after the other, in when a visitor scrolls to it: `up` fades and lifts (`true` means it), `fade` only fades, `left` and `right` slide in, `zoom` grows a little. Decoration: only when the person asks.',
         required: false,
-        default: false,
+        values: revealWays,
+        alsoTrue: 'up',
       },
     },
     children: 'flow',
@@ -498,10 +503,11 @@ Order a day ahead.
         required: true,
       },
       reveal: {
-        type: 'boolean',
-        description: 'Fades the figure in when a visitor scrolls to it. Decoration: leave it out unless the person asks for motion.',
+        type: 'string',
+        description: 'Brings the figure in when a visitor scrolls to it: `up` fades and lifts (`true` means it), `fade` only fades, `left` and `right` slide in, `zoom` grows a little. Decoration: only when the person asks.',
         required: false,
-        default: false,
+        values: revealWays,
+        alsoTrue: 'up',
       },
     },
     children: 'flow',

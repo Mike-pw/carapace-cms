@@ -68,6 +68,11 @@ function attribute(from: RegistryAttribute): SchemaAttribute {
   };
   // Markdoc types `matches` as strings but compares with `includes`, so numbers work.
   if (from.values) schema.matches = [...from.values] as string[];
+  // A name, or the bare `true` that meant it before there were names. `false` is the same as leaving it out.
+  if (from.alsoTrue !== undefined) {
+    schema.type = [types[from.type], Boolean];
+    schema.matches = [...(from.values ?? []), true, false] as unknown as string[];
+  }
   if (from.default !== undefined) schema.default = from.default;
   return schema;
 }

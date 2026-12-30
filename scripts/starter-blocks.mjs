@@ -26,6 +26,7 @@ const attributeLines = (attributes) => {
     const a = attributes[name];
     const parts = [`- \`${name}\` (${a.type}, ${a.required ? 'required' : 'optional'}). ${a.description}`];
     if (a.values) parts.push(` One of ${a.values.map((v) => `\`${show(v)}\``).join(', ')}.`);
+    if (a.alsoTrue !== undefined) parts.push(` Left out, it is off.`);
     if (a.default !== undefined) parts.push(` Default \`${show(a.default)}\`.`);
     return parts.join('');
   });
