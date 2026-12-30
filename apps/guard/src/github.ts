@@ -106,7 +106,7 @@ export async function postCheck(deps: Deps, token: string, repo: string, sha: st
 }
 
 /** The pull request as it is now: its newest commit, how many files it changes, and whether it is still open. */
-export async function pullNow(deps: Deps, token: string, repo: string, number: number): Promise<{ sha: string; changedFiles: number; open: boolean; /** Whether it is into the repository's default branch. */ intoMain: boolean }> {
+export async function pullNow(deps: Deps, token: string, repo: string, number: number): Promise<{ sha: string; changedFiles: number; open: boolean; /** Whether it is into the repository's default branch. */ intoMain: boolean; /** When GitHub last changed anything about it. */ updated: string }> {
   const res = await call(deps, `/repos/${repoPath(repo)}/pulls/${number}`, token);
   const sha = field(field(res.json, 'head'), 'sha');
   const changedFiles = field(res.json, 'changed_files');
@@ -114,7 +114,7 @@ export async function pullNow(deps: Deps, token: string, repo: string, number: n
   const base = field(res.json, 'base');
   const into = field(base, 'ref');
   const main = field(field(base, 'repo'), 'default_branch');
-  return { sha, changedFiles, open: field(res.json, 'state') === 'open', intoMain: typeof into === 'string' && into !== '' && into === main };
+  return { sha, changedFiles, open: field(res.json, 'state') === 'open', intoMain: typeof into === 'string' && into !== '' && into === main, updated: String(field(res.json, 'updated_at') ?? '') };
 }
 
 /** GitHub Actions' own app. A check of the same name from any other app doesn't count (step L0, point 5). */

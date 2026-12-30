@@ -300,6 +300,28 @@ describe('the yes', () => {
     expect(w.checks[2]).toMatchObject({ head_sha: SHA, output: { title: 'Changed while it was being read' } });
   });
 
+  it('is refused when the change is not the one the page showed', async () => {
+    const { w, yesUrl } = await heldWorld();
+    const grant = grantOf(await (await signedIn(w, yesUrl)).res.text());
+    // The same commit, branch and count, and another list. It could still be approved, and the page never showed it.
+    w.files[2] = [{ filename: 'carapace.settings.json' }, { filename: 'content/a.mdoc' }];
+    const { res } = await send(w, approve(grant));
+    expect(res.status).toBe(409);
+    expect(w.checks).toHaveLength(1);
+  });
+
+  it('is taken back when GitHub fails at the look after it', async () => {
+    const { w, yesUrl } = await heldWorld();
+    const grant = grantOf(await (await signedIn(w, yesUrl)).res.text());
+    const asked = w.calls.filter((call) => /\/pulls\/\d+$/.test(call.url)).length;
+    w.onPull = (n) => {
+      if (n === asked + 3) w.pullDown = true;
+    };
+    const { res } = await send(w, approve(grant));
+    expect(res.status).toBe(409);
+    expect(w.checks.map((check) => check.conclusion)).toEqual(['action_required', 'success', 'failure']);
+  });
+
   it('shows no page for a link whose pull request is now into another branch', async () => {
     const { w, yesUrl } = await heldWorld();
     w.pulls[2] = { sha: SHA, changed_files: 2, state: 'open', base: 'staging' };

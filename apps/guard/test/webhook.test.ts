@@ -299,6 +299,35 @@ describe('a pull request that changes while it is read', () => {
     expect(w.checks).toEqual([]);
   });
 
+  it('gets no check when it was touched on every reading, as a base moved away and back would', async () => {
+    const w = world({ files: { 1: [{ filename: 'content/g1-note.mdoc' }] } });
+    // The commit, the branch and the count are the same each time. Only GitHub's "last changed" moves.
+    w.onPull = (asked) => {
+      if (asked % 2 === 0) w.pulls[1] = { sha: head, changed_files: 1, state: 'open', updated_at: `2026-12-29T00:00:${10 + asked}Z` };
+    };
+    await send(w, webhook('pull_request', content));
+    expect(w.checks).toEqual([]);
+    expect(w.calls.filter((call) => /\/pulls\/\d+$/.test(call.url))).toHaveLength(6);
+  });
+
+  it('still passes when a comment lands during the first reading', async () => {
+    const w = world({ files: { 1: [{ filename: 'content/g1-note.mdoc' }] } });
+    w.onPull = (asked) => {
+      if (asked === 2) w.pulls[1] = { sha: head, changed_files: 1, state: 'open', updated_at: '2026-12-29T00:00:59Z' };
+    };
+    await send(w, webhook('pull_request', content));
+    expect(w.checks.map((check) => check.conclusion)).toEqual(['success']);
+  });
+
+  it('takes a pass back when GitHub fails at the look after it', async () => {
+    const w = world({ files: { 1: [{ filename: 'content/g1-note.mdoc' }] } });
+    w.onPull = (asked) => {
+      if (asked === 3) w.pullDown = true;
+    };
+    await send(w, webhook('pull_request', content));
+    expect(w.checks.map((check) => check.conclusion)).toEqual(['success', 'failure']);
+  });
+
   it('goes by GitHub’s count of files, not the webhook’s', async () => {
     // The webhook says one file. GitHub says none, which is held without listing.
     const w = world({ files: { 1: [] }, pulls: { 1: { sha: head, changed_files: 0, state: 'open' } } });

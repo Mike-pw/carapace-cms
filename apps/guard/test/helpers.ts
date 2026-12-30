@@ -38,9 +38,11 @@ export interface World {
   /** The files GitHub lists for a pull request, by its number. */
   files: Record<number, { filename: string; previous_filename?: string }[]>;
   /** The pull request as it is now, by its number. One a webhook names and the test didn't set is as the webhook says. `base` is the branch it is into, `main` when left out. */
-  pulls: Record<number, { sha: string; changed_files: number; state: string; base?: string }>;
+  pulls: Record<number, { sha: string; changed_files: number; state: string; base?: string; updated_at?: string }>;
   /** Run each time GitHub is asked for a pull request, with how many times it has been asked. A test changes the world here, as a push in the middle of the guard's work would. */
   onPull?: (asked: number) => void;
+  /** Set to make GitHub fail when asked for a pull request, and for nothing else. */
+  pullDown?: boolean;
   /** What access a login has. Anyone not listed has `read`. */
   access: Record<string, string>;
   /** Who a sign-in code belongs to. */
@@ -120,9 +122,10 @@ export function fakeGitHub(w: World): typeof fetch {
     const pull = repo.match(/^pulls\/(\d+)$/);
     if (pull) {
       w.onPull?.(w.calls.filter((call) => /\/pulls\/\d+$/.test(call.url)).length);
+      if (w.pullDown) return json({ message: 'Server Error' }, 500);
       const now = w.pulls[Number(pull[1])];
       return now
-        ? json({ head: { sha: now.sha }, base: { ref: now.base ?? 'main', repo: { default_branch: 'main' } }, changed_files: now.changed_files, state: now.state })
+        ? json({ head: { sha: now.sha }, base: { ref: now.base ?? 'main', repo: { default_branch: 'main' } }, changed_files: now.changed_files, state: now.state, updated_at: now.updated_at ?? '2026-12-29T00:00:00Z' })
         : json({ message: 'Not Found' }, 404);
     }
     const access = repo.match(/^collaborators\/([^/]+)\/permission$/);

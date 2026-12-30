@@ -62,9 +62,10 @@ async function review(env: Env, deps: Deps, origin: string, held: Held, startedA
     if (verdict.pass) {
       await postCheck(deps, token, held.r, held.s, { conclusion: 'success', title: verdict.cantRun ? 'Nothing that runs' : 'Content only', summary: explain(verdict) });
       // Looked at once more after the pass is posted. If the pull request is not what was read, the pass is taken back.
-      const again = await judge(deps, token, held.r, held.n, held.s, plan);
-      if (!sameAnswer(judged, again)) {
-        await postCheck(deps, token, held.r, held.s, MOVED);
+      // If the look itself fails, the pass is taken back as well: a pass nobody could look at again doesn't stand.
+      const again = await judge(deps, token, held.r, held.n, held.s, plan).catch(() => null);
+      if (!again || !sameAnswer(judged, again)) {
+        await postCheck(deps, token, held.r, held.s, MOVED).catch(() => postCheck(deps, token, held.r, held.s, MOVED));
         log('webhook.pull_request', held.a, 'moved', deps.now() - startedAt);
         return;
       }

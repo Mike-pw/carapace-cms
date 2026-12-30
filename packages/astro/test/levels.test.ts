@@ -85,6 +85,8 @@ describe('the level of a path', () => {
     ['content/AGENTS.md', 4, 'instructions'],
     ['src/components/CLAUDE.md', 4, 'instructions'],
     ['public/.cursorrules', 4, 'instructions'],
+    ['content/AGENTS.override.md', 4, 'instructions'],
+    ['src/CLAUDE.local.md', 4, 'instructions'],
     ['.claude/settings.json', 4, 'instructions'],
     ['.claude/skills/build-site/SKILL.md', 4, 'instructions'],
     ['docs/agents/layout.md', 4, 'instructions'],

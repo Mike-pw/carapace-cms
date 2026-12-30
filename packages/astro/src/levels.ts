@@ -263,6 +263,8 @@ const HOST_AT_ROOT = /^wrangler\.(jsonc?|toml)$|^netlify\.toml$|^vercel\.json$|^
 const hostInPublic = (p: string): boolean => p === 'public/_headers' || p === 'public/_routes.json' || p === 'public/_worker.js' || p.startsWith('public/_worker.js/');
 // By name, in any folder: an agent reads the one nearest the file it is working on.
 const INSTRUCTION_FILES = new Set(['agents.md', 'claude.md', 'gemini.md', '.cursorrules', '.windsurfrules']);
+/** `AGENTS.override.md`, `CLAUDE.local.md` and the like, which the same tools read. */
+const INSTRUCTION_VARIANT = /^(agents|claude|gemini)\.[^/]+\.md$/;
 // docs/blocks.md is the block list a site made before 0.2 holds. It is written from the registry and never edited.
 const INSTRUCTION_FOLDERS = ['.claude/', '.cursor/', '.agents/', '.codex/', '.windsurf/', 'docs/agents/', 'docs/blocks.md'];
 const TEXT_AT_ROOT = /^(readme|license|licence|changelog|notice)(\.(md|txt))?$/;
@@ -294,7 +296,7 @@ export function kindOf(path: string): KindId {
   if (LOCKFILES.has(base) || p === '.carapace-version') return 'packages';
   if ((atRoot && HOST_AT_ROOT.test(base)) || hostInPublic(p) || under('functions/')) return 'host';
   if (under('scripts/')) return 'scripts';
-  if (INSTRUCTION_FILES.has(base) || under(...INSTRUCTION_FOLDERS)) return 'instructions';
+  if (INSTRUCTION_FILES.has(base) || INSTRUCTION_VARIANT.test(base) || under(...INSTRUCTION_FOLDERS)) return 'instructions';
 
   // The site's own files that a rule names.
   if (p === 'site.md' || (atRoot && TEXT_AT_ROOT.test(base))) return 'notes';

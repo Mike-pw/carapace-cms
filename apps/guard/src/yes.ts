@@ -11,7 +11,7 @@
 import { canBeApproved, changesPackages, explain, LOOK_FIRST, type Verdict } from './classify.js';
 import type { Deps, Env } from './env.js';
 import { accessNow, accessOf, isLimit, jobResult, limitBeforeCode, signIn, postCheck, pullNow, repositoryToken, signInUrl, JOB_NAME, type Access, type JobResult } from './github.js';
-import { judge, sameAnswer, MOVED } from './judge.js';
+import { judge, markOf, sameAnswer, MOVED } from './judge.js';
 import { log } from './log.js';
 import { AGENT_LINE, escapeHtml, go, page } from './pages.js';
 import { planFor, type Plan } from './plan.js';
@@ -283,7 +283,7 @@ export async function handleReview(url: URL, env: Env, deps: Deps): Promise<Resp
 ${heldList(verdict)}
 <p>${changesPackages(verdict) ? `The check named <code>${JOB_NAME}</code> read every package this change installs, before installing any, and passed. ` : ''}${escapeHtml(LOOK_FIRST)}</p>
 <form method="post" action="/approve">
-<input type="hidden" name="grant" value="${escapeHtml(sealed)}">
+<input type="hidden" name="grant" value="${escapeHtml(await seal(env, { ...grant, saw: await markOf(verdict) }))}">
 <button class="button" type="submit">Approve this change</button>
 </form>
 <p class="small">Your approval is for this commit only. If the change is edited afterwards, it is held again. To refuse, close this tab.</p>
@@ -316,7 +316,8 @@ export async function handleApprove(request: Request, env: Env, deps: Deps): Pro
   }
   const grant = await unseal(env, deps, grantText);
   const held = readHeld(grant);
-  if (!held || grant?.yes !== true || typeof grant.exp !== 'number') {
+  // `saw` is what the page with the button showed. A value without it never came from that page.
+  if (!held || grant?.yes !== true || typeof grant.exp !== 'number' || typeof grant.saw !== 'string') {
     log('yes.approve', null, 'bad-link', deps.now() - startedAt);
     return page('This approval has run out', again, 400);
   }
@@ -333,6 +334,10 @@ export async function handleApprove(request: Request, env: Env, deps: Deps): Pro
     log('yes.approve', held.a, 'refused', deps.now() - startedAt);
     return notAllowed(verdict);
   }
+  if ((await markOf(verdict)) !== grant.saw) {
+    log('yes.approve', held.a, 'stale-commit', deps.now() - startedAt);
+    return page('This change has moved on', '<p>It is not the change this page showed, so the approval no longer fits it. Open the link from the newest check.</p>', 409);
+  }
   // Asked again at the button: the job may have failed since the page was opened.
   const stopped = changesPackages(verdict) ? packagesNotPassed(await jobResult(deps, token, held.r, held.s)) : null;
   if (stopped) {
@@ -345,9 +350,9 @@ export async function handleApprove(request: Request, env: Env, deps: Deps): Pro
     summary: 'This change touches something outside the site’s content. It was held, and the owner signed in and approved this commit.',
   });
   // Looked at once more after the approval is posted. If the pull request is not what was approved, the approval is taken back.
-  const after = await judge(deps, token, held.r, held.n, held.s, planFor(held.a));
-  if (!sameAnswer(judged, after)) {
-    await postCheck(deps, token, held.r, held.s, MOVED);
+  const after = await judge(deps, token, held.r, held.n, held.s, planFor(held.a)).catch(() => null);
+  if (!after || !sameAnswer(judged, after)) {
+    await postCheck(deps, token, held.r, held.s, MOVED).catch(() => postCheck(deps, token, held.r, held.s, MOVED));
     log('yes.approve', held.a, 'stale-commit', deps.now() - startedAt);
     return page('This change has moved on', '<p>It changed while it was being approved, so the approval was taken back. Open the link from the newest check.</p>', 409);
   }
