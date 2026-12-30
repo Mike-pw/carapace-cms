@@ -5,7 +5,7 @@ import path from 'node:path';
 import { afterAll, describe, expect, test } from 'vitest';
 import { allowedHosts, browse, browserLine, builtFile, carriesScript, findChrome, hostAllowed, lookProblems } from '../src/browser.js';
 
-/** The built pages in a real browser (step L7). Each finding is a warning, since the check is new. */
+/** The built pages in a real browser (step L7). Four findings are errors (decided 2026-12-30) and the rest are warnings. */
 
 describe('finding a browser', () => {
   test('the one the environment names comes first', () => {
@@ -76,7 +76,7 @@ describe('what a page says about itself', () => {
 });
 
 describe('what two looks at a page come to', () => {
-  const quiet = { outside: [], errors: [], breaches: [], wide: 0, text: 400 };
+  const quiet = { outside: [], errors: [], said: [], breaches: [], wide: 0, text: 400 };
 
   test('a page that behaves says nothing', () => {
     expect(lookProblems('index.html', quiet, quiet)).toEqual([]);
@@ -84,21 +84,24 @@ describe('what two looks at a page come to', () => {
     expect(lookProblems('index.html', quiet, { ...quiet, text: 900 })).toEqual([]);
   });
 
-  test('each thing is a warning of its own, with a fix', () => {
+  test('each thing is a finding of its own, with a fix, and four of them stop a change', () => {
     const found = lookProblems(
       'game/index.html',
-      { outside: ['evil.example', 'evil.example'], errors: ['TypeError: x is not a function'], breaches: ['script-src-elem (cdn.example)'], moved: 'https://elsewhere.example', wide: 120, text: 1000 },
+      { outside: ['evil.example', 'evil.example'], errors: ['TypeError: x is not a function'], said: ['The list is empty'], breaches: ['script-src-elem (cdn.example)'], moved: 'https://elsewhere.example', wide: 120, text: 1000 },
       { ...quiet, text: 100 },
     );
     expect(found.map(({ message }) => message)).toEqual([
       'A script on this page fails in a browser: TypeError: x is not a function',
+      'A script on this page writes an error to the browser’s console: The list is empty',
       'The page’s own security policy stopped something on this page: script-src-elem (cdn.example).',
       'This page asks another site for something while it runs: evil.example.',
       'This page sends the visitor to https://elsewhere.example by itself, with nothing clicked.',
       'On a phone this page scrolls sideways: it is 120 px wider than a 390 px screen.',
       'With scripts off this page shows 100 characters of text, and with them on 1,000. A visitor or a search engine without scripts misses most of it.',
     ]);
-    expect(found.every(({ level, file, line, fix }) => level === 'warn' && file === 'game/index.html' && line === 1 && fix.length > 0)).toBe(true);
+    expect(found.every(({ file, line, fix }) => file === 'game/index.html' && line === 1 && fix.length > 0)).toBe(true);
+    // A script that fails, something the policy stopped, a site nobody listed and a visitor sent away. The other three are for a person to weigh.
+    expect(found.map(({ level }) => level)).toEqual(['error', 'warn', 'error', 'error', 'error', 'warn', 'warn']);
   });
 
   test('a page that froze the browser says that and nothing else', () => {
@@ -173,13 +176,15 @@ describe.skipIf(!chrome && !process.env.CI)('in a real browser', () => {
     expect(said.filter((line) => line.startsWith('index.html'))).toEqual([]);
     expect(said).toContain('calls/index.html  This page asks another site for something while it runs: tracker.example.');
     expect(said.find((line) => line.startsWith('throws/'))).toContain('A script on this page fails in a browser: ReferenceError: undefinedThing is not defined');
-    expect(said).toContain('says/index.html  A script on this page fails in a browser: The list is empty');
+    expect(said).toContain('says/index.html  A script on this page writes an error to the browser’s console: The list is empty');
     expect(said).toContain('moves/index.html  This page sends the visitor to https://elsewhere.example by itself, with nothing clicked.');
     expect(said.find((line) => line.startsWith('breach/'))).toContain('The page’s own security policy stopped something on this page: img-src (pixel.example).');
     expect(said.filter((line) => line.startsWith('waits/'))).toEqual([]);
     expect(said.find((line) => line.startsWith('wide/'))).toMatch(/On a phone this page scrolls sideways: it is \d+ px wider than a 390 px screen\./);
     expect(said.find((line) => line.startsWith('drawn/'))).toMatch(/^drawn\/index\.html  With scripts off this page shows 4 characters of text, and with them on \d+\./);
-    expect(result.problems.every(({ level }) => level === 'warn')).toBe(true);
+    const stops = (folder: string): string[] => result.problems.filter(({ file }) => file.startsWith(folder)).map(({ level }) => level);
+    for (const folder of ['calls/', 'throws/', 'moves/', 'breach/', 'late/']) expect(stops(folder), folder).toContain('error');
+    for (const folder of ['says/', 'wide/', 'drawn/', 'loops/']) expect(stops(folder), folder).toEqual(['warn']);
     // A request made two and a half seconds after the page loads is still seen, without waiting that long.
     expect(said).toContain('late/index.html  This page asks another site for something while it runs: late.example.');
     // A loop that never ends is said, and doesn't hold the check.
