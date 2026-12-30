@@ -63,6 +63,16 @@ code { font: 0.9375rem ui-monospace, 'SF Mono', Menlo, Consolas, monospace; over
 ul { padding-left: 1.25rem; }
 .button { display: inline-block; font: inherit; font-weight: 600; padding: 0.75rem 1.25rem; border: 0; border-radius: 0.5rem; background: var(--accent); color: var(--on-accent); text-decoration: none; cursor: pointer; }
 .button:focus-visible, a:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+.where { color: var(--muted); font-size: 0.9375rem; margin: 0 0 1.25rem; }
+.kind { border: 1px solid var(--line); border-radius: 0.5rem; padding: 1rem 1.25rem; margin: 1rem 0; }
+.kind h2 { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; margin: 0 0 0.25rem; }
+.kind p { margin: 0; }
+.count { color: var(--muted); font-size: 0.875rem; font-weight: 400; white-space: nowrap; }
+.files { list-style: none; padding: 0; margin: 0.75rem 0; }
+.files li { padding: 0.125rem 0; }
+.look { border-top: 1px solid var(--line); padding-top: 0.75rem; color: var(--muted); font-size: 0.9375rem; }
+.look strong { color: var(--text); }
+form { margin: 1.5rem 0; }
 .agents { border-top: 1px solid var(--line); margin-top: 2rem; padding-top: 1rem; color: var(--muted); font-size: 0.9375rem; }
 `,
     { headers: { 'Content-Type': 'text/css; charset=utf-8', 'Cache-Control': 'public, max-age=3600', 'X-Content-Type-Options': 'nosniff' } },
