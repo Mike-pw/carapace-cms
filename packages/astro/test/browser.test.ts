@@ -104,6 +104,33 @@ describe('what two looks at a page come to', () => {
     expect(found.map(({ level }) => level)).toEqual(['error', 'warn', 'error', 'error', 'error', 'warn', 'warn']);
   });
 
+  test('a page that shows nothing stops a change, and words that are hard to read or a page too wide for a computer are said', () => {
+    const view = { wide: 0, text: 400, all: 400, low: [], lows: 0 };
+    const four = [
+      { ...view, width: 390, dark: false },
+      { ...view, width: 390, dark: true },
+      { ...view, width: 1280, dark: false },
+      { ...view, width: 1280, dark: true },
+    ];
+    expect(lookProblems('index.html', { ...quiet, views: four })).toEqual([]);
+    const hidden = lookProblems('index.html', { ...quiet, text: 0, views: four.map((each) => ({ ...each, text: 0 })) });
+    expect(hidden.map(({ level, message }) => `${level} ${message}`)).toEqual(['error This page shows no words at all at any width, in light or in dark: everything in it is hidden.']);
+    // A page with next to nothing in it isn't hidden: it is short.
+    expect(lookProblems('index.html', { ...quiet, text: 0, views: four.map((each) => ({ ...each, text: 0, all: 12 })) })).toEqual([]);
+    const found = lookProblems('index.html', {
+      ...quiet,
+      views: four.map((each) => ({ ...each, ...(each.dark ? { low: [{ words: 'Opening hours', ratio: 1.2 }], lows: 3 } : {}), ...(each.width === 1280 ? { wide: 300 } : {}) })),
+    });
+    // Grey that is only hard to read is a warning.
+    expect(lookProblems('index.html', { ...quiet, views: four.map((each) => ({ ...each, low: [{ words: 'Small print', ratio: 2.4 }], lows: 1 })) }).map(({ level, message }) => `${level} ${message}`)).toEqual([
+      'warn Some words on this page are hard to read at any width, in light and in dark: “Small print” has a contrast of 2.4 against what is behind it, where 3 is the least any text may have.',
+    ]);
+    expect(found.map(({ level, message }) => `${level} ${message}`)).toEqual([
+      'error Some words on this page can’t be seen on a phone in dark, and on a computer in dark: “Opening hours” has a contrast of 1.2 against what is behind it, where 3 is the least any text may have. 3 pieces of text are like it.',
+      'warn On a computer this page scrolls sideways: it is 300 px wider than a 1280 px screen.',
+    ]);
+  });
+
   test('a page that froze the browser says that and nothing else', () => {
     const found = lookProblems('game/index.html', { ...quiet, stuck: true, errors: ['x'] }, quiet);
     expect(found.map(({ message }) => message)).toEqual(['A script on this page never lets go of the browser, so the page freezes for a visitor and couldn’t be looked at.']);
@@ -113,10 +140,14 @@ describe('what two looks at a page come to', () => {
 describe('the line at the end of the check', () => {
   test('says how many were opened, or why none was', () => {
     expect(browserLine({ pages: 0, looked: 0, problems: [] })).toBeUndefined();
-    expect(browserLine({ pages: 3, looked: 3, problems: [] })).toBe('3 pages with a script opened in a browser at a phone’s width, with scripts on and off. Nothing found.');
-    expect(browserLine({ pages: 9, looked: 4, problems: [] })).toContain('4 of 9 pages with a script opened');
+    expect(browserLine({ pages: 3, looked: 3, problems: [] })).toBe('3 pages opened in a browser, at a phone’s width and a computer’s, in light and in dark. Nothing found.');
+    expect(browserLine({ pages: 12, looked: 12, scripted: 2, problems: [] })).toBe(
+      '12 pages opened in a browser, at a phone’s width and a computer’s, in light and in dark. The 2 with a script were opened with scripts off too. Nothing found.',
+    );
+    expect(browserLine({ pages: 1, looked: 1, scripted: 1, problems: [] })).toContain('It has a script, and was opened with scripts off too.');
+    expect(browserLine({ pages: 9, looked: 4, problems: [] })).toContain('4 of 9 pages opened');
     expect(browserLine({ pages: 1, looked: 0, problems: [], failure: 'No Chrome, Chromium or Edge was found on this machine.' })).toBe(
-      '1 page with a script wasn’t opened in a browser. No Chrome, Chromium or Edge was found on this machine. Set CARAPACE_CHROME to where one is, or run the check where there is one.',
+      '1 page wasn’t opened in a browser. No Chrome, Chromium or Edge was found on this machine. Set CARAPACE_CHROME to where one is, or run the check where there is one.',
     );
   });
 });
@@ -145,6 +176,12 @@ describe.skipIf(!chrome && !process.env.CI)('in a real browser', () => {
         `<div class="grid grid-2 reveal reveal-each reveal-right reveal-wait"><div class="card"><p>One</p></div><div class="card"><p>Two</p></div></div><figure class="reveal reveal-right reveal-wait"><p>A picture</p><figcaption>Its caption</figcaption></figure><script type="module">1;</script>`,
       `<style>${readFileSync(new URL('../styles/carapace.css', import.meta.url), 'utf8').replace(/@import[^;]+;/g, '')}</style>`,
     ),
+    // Three pages with no script, which only a look at every page finds: one a style hides, one with words the colour of the page, one too wide for a computer.
+    'hidden/index.html': page(words, '<style>main { display: none; }</style>'),
+    'faint/index.html': page(`${words}<p style="color: #fdfdfd">Words nobody can read, in light.</p>`),
+    // White words over a photo laid behind them by position: what is behind them isn't one colour, so nothing is said.
+    'cover/index.html': page(`${words}<div style="position: relative; height: 200px"><img alt="" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" style="position: absolute; inset: 0; width: 100%; height: 100%"><p style="position: relative; color: #fff">Words over a photo of the workshop.</p></div>`),
+    'broad/index.html': page(`${words}<div style="width: 1600px">A row that is too wide</div>`),
     'drawn/index.html': page(`<p>Menu</p><div id="app"></div><script type="module">document.querySelector('#app').textContent = ${JSON.stringify(words.repeat(4))};</script>`),
   };
   for (const [file, html] of Object.entries(pages)) {
@@ -170,9 +207,17 @@ describe.skipIf(!chrome && !process.env.CI)('in a real browser', () => {
     expect(chrome, 'CI must have a browser').toBeTruthy();
     const result = await browse(dist, Object.keys(pages), { chrome });
     expect(result.failure).toBeUndefined();
-    // The page with no script is not opened.
-    expect(result).toMatchObject({ pages: 14, looked: 14 });
     const said = result.problems.map(({ file, message }) => `${file}  ${message}`);
+    // Every page is opened, the ones with no script too.
+    expect(result).toMatchObject({ pages: 19, looked: 19, scripted: 14 });
+    expect(said.filter((line) => line.startsWith('cover/'))).toEqual([]);
+    expect(said.filter((line) => line.startsWith('plain/'))).toEqual([]);
+    expect(said).toContain('hidden/index.html  This page shows no words at all at any width, in light or in dark: everything in it is hidden.');
+    expect(said.find((line) => line.startsWith('faint/'))).toMatch(/^faint\/index\.html  Some words on this page can’t be seen at any width, in light and in dark: “Words nobody can read, in light\.” has a contrast of 1 against/);
+    expect(said.filter((line) => line.startsWith('broad/')).map((line) => line.replace(/\d+ px wider/, 'N px wider'))).toEqual([
+      'broad/index.html  On a computer this page scrolls sideways: it is N px wider than a 1280 px screen.',
+      'broad/index.html  On a phone this page scrolls sideways: it is N px wider than a 390 px screen.',
+    ]);
     expect(said.filter((line) => line.startsWith('index.html'))).toEqual([]);
     expect(said).toContain('calls/index.html  This page asks another site for something while it runs: tracker.example.');
     expect(said.find((line) => line.startsWith('throws/'))).toContain('A script on this page fails in a browser: ReferenceError: undefinedThing is not defined');
@@ -183,7 +228,7 @@ describe.skipIf(!chrome && !process.env.CI)('in a real browser', () => {
     expect(said.find((line) => line.startsWith('wide/'))).toMatch(/On a phone this page scrolls sideways: it is \d+ px wider than a 390 px screen\./);
     expect(said.find((line) => line.startsWith('drawn/'))).toMatch(/^drawn\/index\.html  With scripts off this page shows 4 characters of text, and with them on \d+\./);
     const stops = (folder: string): string[] => result.problems.filter(({ file }) => file.startsWith(folder)).map(({ level }) => level);
-    for (const folder of ['calls/', 'throws/', 'moves/', 'breach/', 'late/']) expect(stops(folder), folder).toContain('error');
+    for (const folder of ['calls/', 'throws/', 'moves/', 'breach/', 'late/', 'hidden/', 'faint/']) expect(stops(folder), folder).toContain('error');
     for (const folder of ['says/', 'wide/', 'drawn/', 'loops/']) expect(stops(folder), folder).toEqual(['warn']);
     // A request made two and a half seconds after the page loads is still seen, without waiting that long.
     expect(said).toContain('late/index.html  This page asks another site for something while it runs: late.example.');
@@ -192,7 +237,7 @@ describe.skipIf(!chrome && !process.env.CI)('in a real browser', () => {
     // An alert is closed, an address with a space and an accent is not "moved", and a listed host's empty answer is not the page's error.
     for (const quiet of ['asks/', 'café menu/', 'listed/']) expect(said.filter((line) => line.startsWith(quiet))).toEqual([]);
     // One finding each, and nothing else.
-    expect(result.problems).toHaveLength(9);
+    expect(result.problems).toHaveLength(13);
   });
 
   test('nothing a page does reaches the network, by a WebSocket either', { timeout: 60_000 }, async () => {
@@ -228,7 +273,7 @@ describe.skipIf(!chrome && !process.env.CI)('in a real browser', () => {
 
   test('with no browser it says so and finds nothing', async () => {
     const result = await browse(dist, Object.keys(pages), { chrome: undefined });
-    expect(result).toEqual({ pages: 14, looked: 0, problems: [], failure: 'No Chrome, Chromium or Edge was found on this machine.' });
+    expect(result).toEqual({ pages: 19, looked: 0, scripted: 14, problems: [], failure: 'No Chrome, Chromium or Edge was found on this machine.' });
   });
 
   test('a browser that can’t start is said, and the check goes on', async () => {

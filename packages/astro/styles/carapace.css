@@ -1422,7 +1422,8 @@ a.card h3::after {
 
 .card-accent,
 .card-accent h2,
-.card-accent h3 {
+.card-accent h3,
+.card-accent h4 {
   color: var(--on-ink);
 }
 
