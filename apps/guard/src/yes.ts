@@ -16,7 +16,7 @@ import { log } from './log.js';
 import { AGENT_LINE, escapeHtml, go, page } from './pages.js';
 import { planFor, type Plan } from './plan.js';
 import { seal, unseal } from './seal.js';
-import { SEARCH_SAYS, type SearchCode } from './search.js';
+import { SEARCH_SAYS, SEARCH_SHOWS, type SearchCode } from './search.js';
 import { readHeld, type Held } from './webhook.js';
 
 /**
@@ -97,29 +97,62 @@ export async function handleYes(request: Request, url: URL, env: Env, deps: Deps
   return start;
 }
 
-function heldList(verdict: Verdict, codes?: readonly SearchCode[]): string {
+/** What is held: a line above, one box for each thing to look at, and sometimes a line below. */
+interface HeldParts {
+  intro: string;
+  boxes: string[];
+  outro: string;
+}
+
+/** `fold` puts a kind's files behind one line the owner can open, for a page that shows one box at a time. */
+function heldParts(verdict: Verdict, codes?: readonly SearchCode[], fold = false): HeldParts {
   // Held for what search engines can lose: said in the guard's own words, since no page was ever sent to it.
-  if (verdict.pass && codes) return `<p>This change only touches the site’s content, and search engines can lose something by it.</p>
-<ul>${codes.map((code) => `<li>${escapeHtml(SEARCH_SAYS[code])}</li>`).join('')}</ul>
-<p>If you meant that, approve it. If not, close this tab and tell whoever made the change.</p>`;
-  if (verdict.pass) return '<p>GitHub now lists nothing in this change that needs your approval. Approving lets it through as it is.</p>';
-  if (!('sorted' in verdict)) return `<p>${escapeHtml(explain(verdict))}</p>`;
+  if (verdict.pass && codes) {
+    return {
+      intro: '<p>This change only touches the site’s content, and search engines can lose something by it.</p>',
+      boxes: codes.map((code) => {
+        const { name, why, look } = SEARCH_SHOWS[code];
+        return `<section class="kind">
+<h2>${escapeHtml(name)}</h2>
+<p>${escapeHtml(SEARCH_SAYS[code])} ${escapeHtml(why)}</p>
+<p class="look"><strong>Look at:</strong> ${escapeHtml(look)}</p>
+</section>`;
+      }),
+      outro: '\n<p>If you meant that, approve it. If not, close this tab and tell whoever made the change.</p>',
+    };
+  }
+  if (verdict.pass) return { intro: '<p>GitHub now lists nothing in this change that needs your approval. Approving lets it through as it is.</p>', boxes: [], outro: '' };
+  if (!('sorted' in verdict)) return { intro: `<p>${escapeHtml(explain(verdict))}</p>`, boxes: [], outro: '' };
   // Each kind of file, with what it decides and what to look at. The paths are shown here, after the sign-in, and nowhere else.
   let left = SHOWN_AT_MOST;
-  const groups = verdict.sorted.all.map(({ kind, paths }) => {
+  const boxes = verdict.sorted.all.map(({ kind, paths }) => {
     const shown = paths.slice(0, left);
     left -= shown.length;
     const more = paths.length - shown.length;
-    // One box for each kind: its name and how many files, what it decides, the files, and what to look at last, set apart.
-    return `<section class="kind">
-<h2>${escapeHtml(kind.name)} <span class="count">${paths.length === 1 ? '1 file' : `${paths.length} files`}</span></h2>
+    const count = paths.length === 1 ? '1 file' : `${paths.length} files`;
+    const files = `<ul class="files">${shown.map((path) => `<li><code>${escapeHtml(path)}</code></li>`).join('')}${more > 0 ? `<li>And ${more} more.</li>` : ''}</ul>`;
+    const look = kind.look ? `\n<p class="look"><strong>Look at:</strong> ${escapeHtml(kind.look)}</p>` : '';
+    // One box for each kind: its name and how many files, what it decides, the files, and what to look at, set apart.
+    return fold
+      ? `<section class="kind">
+<h2>${escapeHtml(kind.name)} <span class="count">${count}</span></h2>
+<p>${escapeHtml(kind.decides)}</p>${look}
+<details><summary>${paths.length === 1 ? 'Show the file' : `Show the ${paths.length} files`}</summary>
+${files}
+</details>
+</section>`
+      : `<section class="kind">
+<h2>${escapeHtml(kind.name)} <span class="count">${count}</span></h2>
 <p>${escapeHtml(kind.decides)}</p>
-<ul class="files">${shown.map((path) => `<li><code>${escapeHtml(path)}</code></li>`).join('')}${more > 0 ? `<li>And ${more} more.</li>` : ''}</ul>${kind.look ? `
-<p class="look"><strong>Look at:</strong> ${escapeHtml(kind.look)}</p>` : ''}
+${files}${look}
 </section>`;
   });
-  return `<p>It changes ${verdict.held.length === 1 ? 'this file' : `these ${verdict.held.length} files`} outside the site’s pages and images.</p>
-${groups.join('\n')}`;
+  return { intro: `<p>It changes ${verdict.held.length === 1 ? 'this file' : `these ${verdict.held.length} files`} outside the site’s pages and images.</p>`, boxes, outro: '' };
+}
+
+function heldList(verdict: Verdict, codes?: readonly SearchCode[]): string {
+  const { intro, boxes, outro } = heldParts(verdict, codes);
+  return boxes.length > 0 ? `${intro}\n${boxes.join('\n')}${outro}` : intro;
 }
 
 /** The page for a change no yes can pass. It has no button. */
@@ -289,13 +322,35 @@ export async function handleReview(url: URL, env: Env, deps: Deps): Promise<Resp
     return stopped;
   }
 
+  // One thing to look at is one page, as it always was. More than one come one at a time, so nobody is handed a wall
+  // of text with a button under it (Mike, 2026-12-31). Which one is showing is sealed into the page's own address,
+  // so nothing is kept and no script runs, and the button is only ever on the last.
+  const where = `<p class="where">Pull request ${escapeHtml(held.n)} in <code>${escapeHtml(held.r)}</code>, commit <code>${escapeHtml(held.s.slice(0, 7))}</code>.</p>`;
+  const { intro, boxes, outro } = heldParts(verdict, held.c, true);
+  const last = boxes.length - 1;
+  const at = boxes.length > 1 && typeof grant.at === 'number' && Number.isInteger(grant.at) ? Math.min(Math.max(grant.at, 0), last) : 0;
+  if (boxes.length > 1 && at < last) {
+    log('yes.review', held.a, 'step', deps.now() - startedAt);
+    const next = await seal(env, { ...grant, at: at + 1 });
+    return page(
+      'Approve this change?',
+      `${where}${at === 0 ? `\n${intro}\n<p>There are ${boxes.length} things to look at, one at a time.</p>` : ''}
+<p class="step">${at + 1} of ${boxes.length}</p>
+${boxes[at]}
+<p><a class="button" href="/review?g=${escapeHtml(next)}">I’ve looked. Next</a></p>
+<p class="small">Nothing is approved yet. The button to approve is on the last one. To refuse, close this tab.</p>
+${agents}`,
+    );
+  }
+
   log('yes.review', held.a, 'shown', deps.now() - startedAt);
+  // "Look at this first" is for a page that shows everything at once. After the steps there is no first left.
+  const packages = changesPackages(verdict) ? `The check named <code>${JOB_NAME}</code> read every package this change installs, before installing any, and passed. ` : '';
   return page(
     'Approve this change?',
-    `<p class="where">Pull request ${escapeHtml(held.n)} in <code>${escapeHtml(held.r)}</code>, commit <code>${escapeHtml(held.s.slice(0, 7))}</code>.</p>
-${heldList(verdict, held.c)}
-<p>${changesPackages(verdict) ? `The check named <code>${JOB_NAME}</code> read every package this change installs, before installing any, and passed. ` : ''}${escapeHtml(LOOK_FIRST)}</p>
-<form method="post" action="/approve">
+    `${where}
+${boxes.length > 1 ? `<p class="step">${boxes.length} of ${boxes.length}</p>\n${boxes[last]}${outro}` : heldList(verdict, held.c)}
+${packages || boxes.length <= 1 ? `<p>${packages}${boxes.length > 1 ? '' : escapeHtml(LOOK_FIRST)}</p>\n` : ''}<form method="post" action="/approve">
 <input type="hidden" name="grant" value="${escapeHtml(await seal(env, { ...grant, saw: await markOf(verdict) }))}">
 <button class="button" type="submit">Approve this change</button>
 </form>
