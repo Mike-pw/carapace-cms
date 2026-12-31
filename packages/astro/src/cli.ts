@@ -19,7 +19,7 @@ import { firstLines } from './first-lines.js';
 import { touchesPackages } from './packages.js';
 import { ci } from './ci.js';
 import { needsTidying } from './check/builtin.js';
-import { compareBuilt, comparisonLines, comparisonReport, searchLosses, type Comparison } from './compare.js';
+import { compareBuilt, comparisonLines, comparisonReport, isStarter, searchLosses, type Comparison } from './compare.js';
 import { formatPage } from './format.js';
 import { harden } from './harden.js';
 import { loadSettings } from './load-settings.js';
@@ -293,7 +293,8 @@ async function compared(root: string, against: Against, work: string): Promise<C
       return `The main branch didn’t build, so the built pages weren’t compared.${said ? ` Its build said: ${said}` : ''}`;
     }
     const redirects = new Map(readRedirects(root).redirects.flatMap(({ from, to }) => (to === undefined ? [] : [[from, to] as const, [from.replace(/\/$/, ''), to] as const])));
-    return compareBuilt(out, path.join(work, 'dist'), redirects);
+    const found = compareBuilt(out, path.join(work, 'dist'), redirects);
+    return isStarter(main) ? { ...found, starter: true } : found;
   } finally {
     if (scratch) rmSync(scratch, { recursive: true, force: true });
   }
@@ -549,7 +550,7 @@ async function main(args: string[]): Promise<number> {
   } else {
     process.stdout.write(report(result));
     if (built) process.stdout.write(`\n${reportBuilt(built)}`);
-    else if (build && stops > 0) process.stdout.write(`\nThe built pages are checked once the content has no errors.\n`);
+    else if (build && stops > 0) process.stdout.write(`\nThe built pages are checked once the content has no errors. Broken links, pages opened in a browser and what changed against main come then, so expect a second round.\n`);
     if (failure) process.stderr.write(`\n${failure}\n`);
     if (list?.said) process.stdout.write(`\n${list.said}\n`);
     if (listing?.said) process.stdout.write(`\n${listing.said}\n`);

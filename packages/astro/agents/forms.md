@@ -90,7 +90,7 @@ Take these from the service's own docs when you set a form up, because they chan
 | Formspree | The address its dashboard shows for the form | `"trap": "_gotcha"`. The thank-you page is set in its dashboard, on a paid plan. |
 | Another service or a CRM | The `action` of the HTML form it gives out | Each hidden input it gives becomes a `hidden` field, and each field keeps the service's name. |
 
-The whole definition for Web3Forms, with the person's key in place of `<key>`:
+The whole definition for Web3Forms, with the person's key in place of `<key>`. The check warns while a placeholder is still there, because the form would deliver nothing:
 
 ```json
 {

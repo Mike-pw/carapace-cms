@@ -29,7 +29,7 @@ A code block has colours of its own, `--code-text` and seven more that start `--
 
 ## Light and dark
 
-Every site has both. A visitor's device picks.
+Every site has both. A visitor's device picks. A site that wants one look only sets every colour in the dark block back to its light value, and adds `color-scheme: light` to `:root`.
 
 A colour set in `:root` is used in dark too, unless the file sets it again here:
 
@@ -68,4 +68,4 @@ Give the block a name and style the name. `{% section .intro %}` draws `<section
 
 What is safe to style, and stays so across updates: a name you gave a block, the tag names inside it (`h2`, `p`, `a`, `li`, `img`), and every named value. Carapace's own class names (`.card`, `.section-full`) can change between versions, so a rule on one may stop working after an update.
 
-Rules go in `src/styles/custom.css`. A rule can hide or cover anything on a page, so a change to that file needs the owner's OK: tell them which pages to look at, and keep it in a pull request apart from changes that pass by themselves. Read colours, sizes and speeds from the names (`var(--accent)`, `var(--speed)`), so the rule follows light, dark and the next change of colour.
+Rules go in `src/styles/custom.css`. A rule can hide or cover anything on a page, so a change to that file needs the owner's OK: tell them which pages to look at. After the site's first build, which is one pull request whatever it holds, keep it in a pull request apart from changes that pass by themselves. Read colours, sizes and speeds from the names (`var(--accent)`, `var(--speed)`), so the rule follows light, dark and the next change of colour.

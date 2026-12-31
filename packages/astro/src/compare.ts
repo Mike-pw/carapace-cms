@@ -73,7 +73,9 @@ export interface Comparison {
   /** Set when `robots.txt` newly keeps crawlers from the site's own styles and scripts, which they need to see a page as a visitor does. */
   assets: boolean;
   /** Figures (a price, a percentage, a large count) and quotes the change's pages hold that no page of main holds. The check can't know they are true, so the owner is asked. */
-  claims: { figures: string[]; quotes: string[] };
+  claims: { figures: string[]; quotes: string[]; sums: string[] };
+  /** Set when the main branch is still the starter's placeholder, with no address of its own: nothing there is known to a search engine. */
+  starter?: true;
 }
 
 /** What a visitor reads on a page: its body, without scripts, styles and tags. */
@@ -86,6 +88,17 @@ const readable = (html: string): string =>
     .replace(/\s+/g, ' ');
 /** A price, a percentage, a count with thousands in it, or a count that says "and more": `$49`, `98%`, `10,000`, `500+`. A year and a phone number are not these. */
 const figuresIn = (html: string): string[] => [...readable(html).matchAll(/[$£€]\s?\d[\d,.]*\d\+?[kKmM]?|[$£€]\s?\d\+?[kKmM]?|\b\d[\d,.]*\s?%|\b\d{1,3}(?:,\d{3})+\+?|\b\d+[kKmM]?\+(?!\d)/g)].map(([found]) => found.replace(/\s/g, ''));
+/**
+ * The sums a page works out, each as its name and the numbers written into it: `total (8, 95)`.
+ * A price inside a formula is on no page until a visitor types, so the figures above never see it change.
+ */
+const sumsIn = (html: string): string[] =>
+  [...html.matchAll(/<template\b[^>]*\bdata-calc\b[^>]*>/gi)].flatMap(([tag]) => {
+    const name = attribute(tag, 'data-calc');
+    if (name === undefined) return [];
+    const numbers = (attribute(tag, 'data-steps') ?? '').split(/\s+/).filter((step) => /^\d[\d.]*$/.test(step));
+    return [numbers.length > 0 ? `${name} (${numbers.join(', ')})` : name];
+  });
 /** What a page quotes someone as saying, each cut short. */
 const quotesIn = (html: string): string[] =>
   [...html.matchAll(/<(blockquote|q)\b[^>]*>([\s\S]*?)<\/\1>/gi)].map(([, , inside = '']) => inside.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim()).filter(Boolean).map((quote) => (quote.length > 70 ? `${quote.slice(0, 70).trimEnd()}…` : quote));
@@ -396,6 +409,7 @@ export function compareBuilt(mainDir: string, changeDir: string, redirects?: Rea
   };
   const [siteWas, siteNow] = [siteOfPages(before.pages), siteOfPages(after.pages)];
   const [figuresWas, quotesWas] = [setOf(before.pages, figuresIn), setOf(before.pages, quotesIn)];
+  const sumsWas = setOf(before.pages, sumsIn);
   const [contactsWas, contactsNow] = [setOf(before.pages, (html) => linksIn(html).map(contactOf)), setOf(after.pages, (html) => linksIn(html).map(contactOf))];
   const [mapWas, mapNow] = [new Set([...before.sitemap].map(origin)), new Set([...after.sitemap].map(origin))];
   return {
@@ -431,6 +445,7 @@ export function compareBuilt(mainDir: string, changeDir: string, redirects?: Rea
     claims: {
       figures: [...setOf(after.pages, figuresIn)].filter((each) => !figuresWas.has(each)).sort(),
       quotes: [...setOf(after.pages, quotesIn)].filter((each) => !quotesWas.has(each)).sort(),
+      sums: [...setOf(after.pages, sumsIn)].filter((each) => !sumsWas.has(each)).sort(),
     },
     contacts: { gone: [...contactsWas].filter((each) => !contactsNow.has(each)).sort(), added: [...contactsNow].filter((each) => !contactsWas.has(each)).sort() },
     share,
@@ -472,10 +487,21 @@ export const same = (found: Comparison): boolean =>
   found.address === undefined &&
   !found.assets &&
   found.claims.figures.length === 0 &&
-  found.claims.quotes.length === 0;
+  found.claims.quotes.length === 0 &&
+  found.claims.sums.length === 0;
 
 /** Why a change can cost the site its place in search results. A code names the kind and nothing about the site. */
 export type SearchLoss = 'unlisted' | 'address-gone' | 'sitemap-lost' | 'data-lost' | 'site-address' | 'title';
+
+/** Whether a site is still the starter's placeholder: `"setup": true` and no address, as `npm create carapace` leaves it. */
+export function isStarter(folder: string): boolean {
+  try {
+    const site = JSON.parse(readFileSync(path.join(folder, 'content', 'site.json'), 'utf8')) as { setup?: unknown; url?: unknown };
+    return site.setup === true && site.url === undefined;
+  } catch {
+    return false;
+  }
+}
 
 /**
  * What in a change can take a page that is live out of search results, or move it where search engines
@@ -483,6 +509,8 @@ export type SearchLoss = 'unlisted' | 'address-gone' | 'sitemap-lost' | 'data-lo
  * so the site's owner is the one to say (Mike, 2026-12-30). A new page is never one: it had no place to lose.
  */
 export function searchLosses(found: Comparison): SearchLoss[] {
+  // A new site's first build replaces the starter's page. No search engine knows that page, so nothing is lost by it.
+  if (found.starter) return [];
   const losses: SearchLoss[] = [];
   if (found.noindex.hidden.length > 0 || found.robots.blocked.length > 0) losses.push('unlisted');
   if (found.gone.some(({ redirect }) => redirect === undefined)) losses.push('address-gone');
@@ -548,6 +576,7 @@ export function comparisonLines(found: Comparison, link: (address: string) => st
   }
   // Said near the top: the one part of a change that costs something no preview shows.
   const losses = searchLosses(found);
+  if (found.starter) lines.unshift('- **This is the site’s first build.** The main branch is still the starter’s page, which no search engine knows, so nothing below can cost a place in search results.');
   if (losses.length > 0) lines.unshift(`- **This can cost the site its place in search results, so it needs the owner’s OK:** ${lossList(losses)}. Each is named below.`);
   // The whole site telling search engines it lives somewhere else: nothing on a page shows it, so it is said first.
   if (found.address) lines.unshift(`- **The site’s address changed from ${code(found.address.before)} to ${code(found.address.after)}.** Every page now tells search engines it lives there. If the site hasn’t moved, don’t approve it.`);
@@ -581,6 +610,7 @@ export function comparisonLines(found: Comparison, link: (address: string) => st
   if (formSends.length > 0) lines.push(`- **A form now sends what visitors write to another address:** ${formSends.slice(0, 5).map(({ address }) => code(address)).join(', ')}.`);
   // What no check can know is true. The owner is the only one who can say, so it is put in front of them.
   if (found.claims.figures.length > 0) lines.push(`- **New figures. Check each is true:** ${found.claims.figures.slice(0, 8).map(code).join(', ')}${found.claims.figures.length > 8 ? ` and ${found.claims.figures.length - 8} more` : ''}.`);
+  if (found.claims.sums.length > 0) lines.push(`- **Sums with new numbers in them. Check each number is true:** ${found.claims.sums.slice(0, 8).map(code).join(', ')}${found.claims.sums.length > 8 ? ` and ${found.claims.sums.length - 8} more` : ''}.`);
   if (found.claims.quotes.length > 0) lines.push(`- **New quotes. Check each is real:** ${found.claims.quotes.slice(0, 4).map((quote) => `“${quote}”`).join(', ')}${found.claims.quotes.length > 4 ? ` and ${found.claims.quotes.length - 4} more` : ''}.`);
   // Counted and not named: the short lines go into a comment anyone can read.
   const contacts = found.contacts.gone.length + found.contacts.added.length;
@@ -623,6 +653,7 @@ export function comparisonReport(found: Comparison): string[] {
   }
   if (found.changed.length > 0) lines.push('  fix: Open these pages in the preview, on a phone and on a computer, and tell the person which ones to look at.');
   const losses = searchLosses(found);
+  if (found.starter) lines.push('', 'This is the site’s first build: the main branch is still the starter’s page, which no search engine knows. A new title or a page gone below costs nothing in search results.');
   if (losses.length > 0) {
     lines.push('', `This can cost the site its place in search results: ${lossList(losses)}. Each is named below.`, '  fix: Undo any the person didn’t ask for. For the rest, name each one to the person in your hand-over and in the pull request, and say it needs the owner’s OK before the merge.');
   }
@@ -651,6 +682,7 @@ export function comparisonReport(found: Comparison): string[] {
     lines.push('', what === 'gone' ? `${address} had a form on the main branch and has none now.` : `The form on ${address} now sends what a visitor writes to another address.`, '  fix: If the person didn’t ask for that, undo it. If they did, say it in the pull request.');
   }
   if (found.claims.figures.length > 0) lines.push('', `New figures on the site: ${found.claims.figures.join(', ')}.`, '  fix: Each one must come from the person. Take out any that didn’t, and list it as an open question.');
+  if (found.claims.sums.length > 0) lines.push('', `Sums on the site with new numbers in them: ${found.claims.sums.join(', ')}.`, '  fix: A price or a rate inside a formula must come from the person, like any other figure. Name each one in your hand-over.');
   if (found.claims.quotes.length > 0) lines.push('', `New quotes on the site: ${found.claims.quotes.map((quote) => `“${quote}”`).join(', ')}.`, '  fix: A quote is someone’s real words. Take out any the person didn’t give you.');
   if (found.contacts.added.length > 0) lines.push('', `New in a phone or email link: ${found.contacts.added.join(', ')}.`, '  fix: Use only a number or an address the person gave you or that is in content/site.json. Never make one up.');
   if (found.contacts.gone.length > 0) lines.push('', `No longer in any phone or email link: ${found.contacts.gone.join(', ')}.`);

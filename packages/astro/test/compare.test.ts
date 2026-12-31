@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { describe, expect, test } from 'vitest';
-import { addressOf, compareBuilt, comparisonLines, comparisonReport, evenOut, keptOut, kindsIn, rulesOf, same, searchLosses } from '../src/compare.js';
+import { addressOf, compareBuilt, comparisonLines, comparisonReport, evenOut, isStarter, keptOut, kindsIn, rulesOf, same, searchLosses } from '../src/compare.js';
 
 /** Two built sites, compared (step L5, point 11): which pages a change makes come out differently, and why. */
 
@@ -287,13 +287,32 @@ describe('what no check can know is true', () => {
       'index.html': page('Home', '<p>Since 1998. Call 555 0199. Plans from $19 a month, or $1,200 a year. Trusted by 10,000 happy customers, 98% of whom stay. 500+ gardens in 2026.</p><blockquote><p>The best gardeners we have ever hired.</p></blockquote>'),
     };
     const found = compareBuilt(built(was), built(now));
-    expect(found.claims).toEqual({ figures: ['$1,200', '10,000', '500+', '98%'], quotes: ['The best gardeners we have ever hired.'] });
+    expect(found.claims).toEqual({ figures: ['$1,200', '10,000', '500+', '98%'], quotes: ['The best gardeners we have ever hired.'], sums: [] });
     expect(same(found)).toBe(false);
     const short = comparisonLines(found).join('\n');
     expect(short).toContain('**New figures. Check each is true:** `$1,200`, `10,000`, `500+`, `98%`.');
     expect(short).toContain('**New quotes. Check each is real:** “The best gardeners we have ever hired.”.');
     expect(comparisonReport(found).join('\n')).toContain('New figures on the site: $1,200, 10,000, 500+, 98%.');
-    expect(compareBuilt(built(now), built(now)).claims).toEqual({ figures: [], quotes: [] });
+    expect(compareBuilt(built(now), built(now)).claims).toEqual({ figures: [], quotes: [], sums: [] });
+  });
+});
+
+describe('a price inside a formula', () => {
+  const calc = (steps: string): string => `<template data-calc="gutters" data-steps="${steps}" data-order="0"></template><p>Gutters cost <output class="output" data-value="gutters" data-format="number">–</output>.</p>`;
+
+  test('is named when its number changes, though no page shows it until a visitor types', () => {
+    const found = compareBuilt(built({ ...main, 'index.html': page('Home', calc('metres 80 *')) }), built({ ...main, 'index.html': page('Home', calc('metres 95 *')) }));
+    expect(found.claims).toEqual({ figures: [], quotes: [], sums: ['gutters (95)'] });
+    expect(same(found)).toBe(false);
+    expect(comparisonLines(found).join('\n')).toContain('- **Sums with new numbers in them. Check each number is true:** `gutters (95)`.');
+    expect(comparisonReport(found).join('\n')).toContain('Sums on the site with new numbers in them: gutters (95).\n  fix: A price or a rate inside a formula must come from the person');
+  });
+
+  test('a new sum is named too, and one that didn’t change is not', () => {
+    const fresh = compareBuilt(built(main), built({ ...main, 'index.html': page('Home', calc('metres 80 *')) }));
+    expect(fresh.claims.sums).toEqual(['gutters (80)']);
+    const still = compareBuilt(built({ ...main, 'index.html': page('Home', calc('metres 80 *')) }), built({ ...main, 'index.html': page('Home', `<p>More words.</p>${calc('metres 80 *')}`) }));
+    expect(still.claims.sums).toEqual([]);
   });
 });
 
@@ -337,6 +356,31 @@ describe('what can cost the site its place in search results', () => {
     const found = compareBuilt(built(main), built({ ...rest, 'robots.txt': 'User-agent: *\nDisallow: /\n' }));
     expect(searchLosses(found)).toEqual(['unlisted', 'address-gone', 'sitemap-lost']);
     expect(comparisonLines(found).join('\n')).toContain('a page that search engines list is now hidden from them, an address is gone with no redirect and the sitemap is gone.');
+  });
+
+  test('a new site’s first build loses nothing: the starter’s page is known to no search engine', () => {
+    const found = { ...compareBuilt(built(main), built(hidden)), starter: true as const };
+    expect(searchLosses(found)).toEqual([]);
+    const short = comparisonLines(found).join('\n');
+    expect(short).toContain('- **This is the site’s first build.**');
+    expect(short).not.toContain('This can cost the site its place');
+    expect(comparisonReport(found).join('\n')).toContain('This is the site’s first build');
+    expect(comparisonReport(found).join('\n')).not.toContain('This can cost the site its place');
+  });
+
+  test('the starter is a site with "setup": true and no address, and nothing else is', () => {
+    const site = (json: string): string => {
+      const folder = mkdtempSync(path.join(tmpdir(), 'carapace-starter-'));
+      mkdirSync(path.join(folder, 'content'));
+      writeFileSync(path.join(folder, 'content', 'site.json'), json);
+      return folder;
+    };
+    expect(isStarter(site('{ "name": "My new site", "setup": true }'))).toBe(true);
+    expect(isStarter(site('{ "name": "Shop", "setup": true, "url": "https://shop.example" }'))).toBe(false);
+    expect(isStarter(site('{ "name": "Shop", "setup": false }'))).toBe(false);
+    expect(isStarter(site('{ "name": "Shop" }'))).toBe(false);
+    expect(isStarter(site('not json'))).toBe(false);
+    expect(isStarter(path.join(tmpdir(), 'carapace-no-such-folder'))).toBe(false);
   });
 
   test('a page that moved with a redirect, a new page and a new hidden page are not', () => {
