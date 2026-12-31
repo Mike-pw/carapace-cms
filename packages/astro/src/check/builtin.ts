@@ -80,8 +80,8 @@ function formatProblems(pages: Site['pages']): Problem[] {
           level: 'error',
           file,
           line: result.line,
-          message: 'The page is not in canonical form, from this line on.',
-          fix: 'Run carapace format.',
+          message: 'The page needs tidying, from this line on.',
+          fix: 'Run carapace format. It changes no words.',
         },
       ];
     }

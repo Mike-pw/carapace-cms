@@ -263,9 +263,9 @@ We are open Monday to Friday, 9 to 5.
       },
       tone: {
         type: 'string',
-        description: 'Use accent to make one card stand out from the others.',
+        description: 'Use dark to make one card stand out from the others. `accent` is the old name for dark and still works.',
         required: false,
-        values: ['plain', 'accent'],
+        values: ['plain', 'dark', 'accent'],
         default: 'plain',
       },
       border: {
@@ -289,7 +289,7 @@ We are open Monday to Friday, 9 to 5.
       },
     },
     children: 'flow',
-    example: `{% card href="/pricing/" tone="accent" %}
+    example: `{% card href="/pricing/" tone="dark" %}
 ### Pricing
 
 Simple plans for small sites.

@@ -77,7 +77,7 @@ Nothing in the last two rows is discouraged. When the blocks don't fit what the 
 5. If they asked for a form, follow `forms.md`, beside this file. If they asked for something interactive, follow `interactive.md`, beside this file. For a logo, a footer with links or an extra tag in the head, follow `layout.md`, beside this file.
 6. Set `"setup": false` in `content/site.json`. That removes the "Next: build your site" box.
    In the same file set `"url"` to the address people will type, such as `"url": "https://example.com"`: their own domain when it already points at this site, and the live site's address until then (`ship.md`, beside this file, says how to work that out). Without it the site has no sitemap and no page names its one address, and the check warns.
-7. Run `npm run check` as you go, after each page or two. It names what is wrong with the file, the line and the fix. If it says a page is "not in canonical form", run `npm run format` and check again.
+7. Run `npm run check` as you go, after each page or two. It names what is wrong with the file, the line and the fix. If it says a page "needs tidying", run `npm run format` and check again.
 8. Write what the next agent needs to know about this site in `SITE.md`, in a few lines.
 
 Follow every rule in `AGENTS.md`. Facts come only from the person. Anything missing becomes an open question, not placeholder text.

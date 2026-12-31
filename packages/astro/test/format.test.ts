@@ -125,8 +125,8 @@ describe('carapace check', () => {
         level: 'error',
         file: 'content/index.mdoc',
         line: 11,
-        message: 'The page is not in canonical form, from this line on.',
-        fix: 'Run carapace format.',
+        message: 'The page needs tidying, from this line on.',
+        fix: 'Run carapace format. It changes no words.',
       },
     ]);
   });

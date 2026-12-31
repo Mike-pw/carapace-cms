@@ -117,7 +117,7 @@ describe('the basic fixture', () => {
     [
       'grid and card',
       '<div class="grid grid-2">' +
-        '<a class="card card-accent card-span-1" href="/guides/"><p><strong>Starter.</strong> For one site.</p></a>' +
+        '<a class="card card-dark card-accent card-span-1" href="/guides/"><p><strong>Starter.</strong> For one site.</p></a>' +
         '<div class="card card-plain card-span-2"><p><strong>Team.</strong> For a few people.</p></div>' +
         '</div>',
     ],

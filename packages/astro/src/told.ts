@@ -31,7 +31,7 @@ export function levelLines(changed: readonly string[]): string[] {
   lines.push(
     top === 4
       ? 'A pull request with a level 4 file in it is refused whole. Take those files out, and put the change where the fix line says.'
-      : 'A pull request with a level 3 file in it waits for the owner’s approval. Keep it apart from content changes that don’t need it, which pass by themselves.',
+      : 'A pull request with a level 3 file in it needs the owner’s OK. Keep it apart from content changes that don’t need it, which pass by themselves.',
   );
   return lines;
 }
@@ -40,7 +40,7 @@ export function levelLines(changed: readonly string[]): string[] {
 const fixFor = (kind: Kind): string =>
   kind.level === 4
     ? `Undo this change. ${kind.instead}`
-    : `Tell the person this waits for their approval, and what to look at: ${kind.look ?? ''}${kind.instead.startsWith('Nothing.') ? '' : ` ${kind.instead}`}`.trim();
+    : `Tell the person this needs their OK, and what to look at: ${kind.look ?? ''}${kind.instead.startsWith('Nothing.') ? '' : ` ${kind.instead}`}`.trim();
 
 /**
  * The files this branch changes, compared with the main branch, from git. With

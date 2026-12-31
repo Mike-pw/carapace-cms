@@ -14,7 +14,6 @@ That file holds named values and `@font-face`, and nothing else. A value can't h
 | --- | --- | --- |
 | Brand | `--accent`, `--on-accent`, `--accent-ink`, `--accent-soft` | Buttons and the words on them, links, and the fill of an accent section. The fill follows `--accent` until you set it |
 | Surfaces | `--paper`, `--paper-2`, `--line`, `--line-strong`, `--text`, `--muted`, `--ink`, `--band`, `--on-ink` and the rest of its family | The page, quiet boxes, borders, text, headings, the dark bands |
-| Code | `--code-text`, and `--code-keyword`, `--code-string`, `--code-number`, `--code-name`, `--code-attribute`, `--code-comment`, `--code-mark` | The words in a code block, and the colour of each kind of piece. Each needs 4.5:1 on `--band` |
 | Cover | `--cover`, `--on-cover` | The layer over a cover hero's picture, drawn at 60%, and the words on it. They need 4.5:1 on any picture |
 | Status | `--note`, `--tip`, `--warn`, `--error`, each with `-soft` and `-line` | The four callouts, and a badge |
 | Type | `--font`, `--font-heading`, `--mono` | Text, headings, code |
@@ -25,6 +24,8 @@ That file holds named values and `@font-face`, and nothing else. A value can't h
 | Fields | `--field`, `--field-border`, `--field-radius` | The fill, border and corners of a form's fields, a search box and a field a visitor sets |
 | Space | `--gap-sm`, `--gap-md`, `--gap-lg`, `--section-space`, `--measure`, `--wide` | Gaps, the room above and below what a full-width section holds, and the site's two widths, each set once here: `--measure` for a column of text, `--wide` for the page (the header, the footer, a landing page, and what a full-width band holds) |
 | Motion | `--speed`, `--ease` | How fast anything moves. A visitor who asks for less motion gets none. The `motion.md` guide, beside this file, has what moves |
+
+A code block has colours of its own, `--code-text` and seven more that start `--code-`. Few sites change them. The stylesheet's top block lists them, and each needs 4.5:1 on `--band`.
 
 ## Light and dark
 

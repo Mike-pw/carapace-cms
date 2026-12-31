@@ -395,7 +395,7 @@ export async function harden({ root, guard, repo: named, appId, gh = ghIn(root),
     lines.push(said(wanted.name, did));
     if (did !== 'same') {
       lines.push(
-        'From now on a change to the site’s code or settings waits until you sign in and approve it. A change to content, styles or pictures passes by itself.',
+        'From now on a change to the site’s code or settings waits until you sign in and approve it. A change to content, the theme or pictures passes by itself.',
         `If the app is ever uninstalled while this rule is on, no change can merge. Turn the rule off first.`,
       );
     }

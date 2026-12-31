@@ -1114,12 +1114,12 @@ button.button:is(:disabled, [aria-disabled='true']) {
 }
 
 /* On a dark band the plain one takes the band's own text colour. */
-.card-accent .button-plain {
+.card-dark .button-plain {
   color: var(--on-ink);
   box-shadow: inset 0 0 0 2px var(--on-ink-faint);
 }
 
-.card-accent .button-plain:hover {
+.card-dark .button-plain:hover {
   background: none;
   box-shadow: inset 0 0 0 2px var(--on-ink);
 }
@@ -1405,7 +1405,7 @@ button.button:is(:disabled, [aria-disabled='true']) {
 }
 
 /* A card that stands out on a dark band is the band's quiet fill with a border, since the band's own colour is the card's. */
-.section-dark .card-accent {
+.section-dark .card-dark {
   background: var(--paper-2);
   border-color: var(--line-strong);
 }
@@ -1623,24 +1623,24 @@ a.card-plain.card-border-top:hover {
   border-top-color: var(--accent);
 }
 
-.card-accent {
+.card-dark {
   background: var(--band);
   border-color: var(--band);
 }
 
-.card-accent,
-.card-accent h2,
-.card-accent h3,
-.card-accent h4 {
+.card-dark,
+.card-dark h2,
+.card-dark h3,
+.card-dark h4 {
   color: var(--on-ink);
 }
 
-.card-accent p {
+.card-dark p {
   color: var(--on-ink-muted);
 }
 
-a.card-accent h2::after,
-a.card-accent h3::after {
+a.card-dark h2::after,
+a.card-dark h3::after {
   color: var(--on-ink);
 }
 
@@ -1649,7 +1649,7 @@ a.card-accent h3::after {
   color: var(--accent-ink);
 }
 
-.card-accent .icon {
+.card-dark .icon {
   color: var(--on-ink);
 }
 
