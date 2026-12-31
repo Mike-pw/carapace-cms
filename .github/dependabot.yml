@@ -1,0 +1,48 @@
+# Keeps what this repo installs current. Each pull request runs the whole CI, and Mike merges it.
+# A fix for a known hole comes at once and doesn't wait for the schedule or the cooldown.
+# A new release waits five days before it is offered, so one that is pulled within days never arrives.
+version: 2
+updates:
+  # The packages, the guard and the tools: one pnpm workspace.
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    cooldown:
+      default-days: 5
+    groups:
+      packages:
+        patterns: ['*']
+      packages-fixes:
+        applies-to: security-updates
+        patterns: ['*']
+
+  # What a new site installs. Its lockfile is what the Deploy button builds from.
+  - package-ecosystem: npm
+    directory: /starter
+    schedule:
+      interval: weekly
+      day: monday
+    cooldown:
+      default-days: 5
+    # Our own package moves in a release's second step, never here.
+    ignore:
+      - dependency-name: '@carapace-cms/astro'
+    groups:
+      starter:
+        patterns: ['*']
+      starter-fixes:
+        applies-to: security-updates
+        patterns: ['*']
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    cooldown:
+      default-days: 5
+    groups:
+      actions:
+        patterns: ['*']

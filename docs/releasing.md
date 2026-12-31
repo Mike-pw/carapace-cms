@@ -186,3 +186,13 @@ If the publish step fails with a sign-in error, the trusted publisher's fields d
 ## What an agent may run
 
 `pnpm publish --dry-run`, `npm view` and, after a release, `pnpm test:registry`. Never `pnpm publish` or `npm publish`, never the Release workflow, and a tag only with Mike's yes.
+
+## Staying current
+
+Three things watch what Carapace is built on, and none of them publishes.
+
+- **Every morning**, `.github/workflows/newest.yml` installs the starter with no lockfile, so it gets the newest versions a new site gets today, then builds and checks it and asks npm for known holes. It also runs the package tests on the newest versions. When it fails it opens an issue named "Newest versions: the morning run failed".
+- **Every Monday**, Dependabot (`.github/dependabot.yml`) opens one grouped pull request for the workspace, one for the starter and one for the Actions. A release has to be five days old before it is offered.
+- **At once**, Dependabot opens a pull request for a known hole. It needs "Dependabot alerts" and "Dependabot security updates" turned on in the repo's settings, under Advanced Security.
+
+When one of these shows a release of ours is needed, it goes out in the usual order: the package, then the starter's move, then the installer.

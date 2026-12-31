@@ -1,0 +1,76 @@
+name: Newest versions
+
+# Every morning: does Carapace still work on the newest versions a site can get?
+# A site asks for a range (astro ^7), so a new release of Astro reaches new sites the day it is out,
+# with no release of ours. This run finds out before they do. When it fails it opens an issue, or adds
+# to the open one. It changes nothing in the repo and publishes nothing.
+on:
+  schedule:
+    - cron: '17 7 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: newest
+  cancel-in-progress: true
+
+jobs:
+  site:
+    name: A new site on the newest versions
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+      # No lockfile: the newest version each range allows, as a site gets that installs today.
+      - name: Install, build and check the starter
+        working-directory: starter
+        run: |
+          npm install --no-package-lock --no-audit --no-fund
+          npm ls astro @astrojs/markdoc @carapace-cms/astro
+          npm run build
+          npx carapace check
+      - name: Known holes in what a site installs
+        working-directory: starter
+        run: npm audit --omit=dev --audit-level=high
+
+  packages:
+    name: The tests on the newest versions
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # The newest each range allows, in this run only. Nothing is committed.
+      - run: pnpm update --recursive
+      - run: pnpm typecheck
+      - run: pnpm build
+      - run: pnpm test
+
+  tell:
+    name: Open an issue when it fails
+    needs: [site, packages]
+    if: failure() && github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      - run: |
+          open=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --search 'in:title "Newest versions: the morning run failed"' --json number --jq '.[0].number')
+          if [ -n "$open" ]; then
+            gh issue comment "$open" --repo "$GITHUB_REPOSITORY" --body "It failed again: $RUN"
+          else
+            gh issue create --repo "$GITHUB_REPOSITORY" --title 'Newest versions: the morning run failed' --body "Carapace was installed, built and tested on the newest versions a site can get, and something failed: $RUN
+
+          A new site made today may hit the same thing. Look at which job failed, fix it or hold the version back, and release a patch."
+          fi
