@@ -357,6 +357,9 @@ export function formProblems(root: string, forms: Forms): Problem[] {
       );
     } else if (!isSafeUrl(setting.endpoint)) {
       error([form, 'endpoint'], `${said} posts to '${setting.endpoint}', which isn't an address a form can post to.`, 'Use the https address the form service gives.');
+    } else if (/^http:/i.test(setting.endpoint.trim())) {
+      // What a visitor writes in a form is theirs. Over http anyone between them and the service can read it.
+      error([form, 'endpoint'], `${said} posts to '${setting.endpoint}', which isn't https, so what a visitor writes can be read on the way.`, 'Use the https address the form service gives.');
     }
 
     for (const name of ['submit', 'thanks', 'thanksField', 'trap'] as const) {
@@ -389,6 +392,8 @@ export function formProblems(root: string, forms: Forms): Problem[] {
           error([form, 'fallback'], `${said} has a fallback with nowhere to go.`, `Add "endpoint": "https://...", the address of the second form service or the second account, or take the fallback out.`);
         } else if (!isSafeUrl(fallback.endpoint) || origin(fallback.endpoint) === undefined) {
           error([form, 'fallback', 'endpoint'], `${said} has a fallback that posts to '${fallback.endpoint}', which isn't an address a form can post to.`, 'Use the https address the form service gives.');
+        } else if (/^http:/i.test(fallback.endpoint.trim())) {
+          error([form, 'fallback', 'endpoint'], `${said} has a fallback that posts to '${fallback.endpoint}', which isn't https, so what a visitor writes can be read on the way.`, 'Use the https address the form service gives.');
         }
         const fields: unknown[] = fallback.fields === undefined ? [] : Array.isArray(fallback.fields) ? fallback.fields : [undefined];
         fields.forEach((field, index) => {
@@ -411,12 +416,6 @@ export function formProblems(root: string, forms: Forms): Problem[] {
           const used = isObject(field) && isText(field.name) ? taken.get(field.name) : undefined;
           if (used && isObject(field)) error([form, 'fallback', 'fields', index, 'name'], `${said} has a fallback with a field '${String(field.name)}', and that name is ${used}.`, 'Give the fallback\'s field another name, or take it out.');
         });
-        // A script on an https page can't send to an http address, so the main address would always look down.
-        for (const [where, address] of [['', setting.endpoint], ['a fallback that ', fallback.endpoint]] as const) {
-          if (isText(address) && origin(address)?.startsWith('http://')) {
-            error([form, ...(where ? ['fallback'] : []), 'endpoint'], `${said} has ${where || 'a fallback, and '}posts to '${address}', which isn't https.`, 'A form with a fallback is sent by a script, and a script can only send to an https address. Use the https address.');
-          }
-        }
         // The same place twice is no fallback: when the first is down, so is the second. It is the same
         // place when the address is the same and the fallback has no fixed value that differs from the form's.
         const whole = (address: unknown): string | undefined => {

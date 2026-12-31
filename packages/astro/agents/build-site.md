@@ -22,7 +22,7 @@ Then make a new branch for your work, named in lowercase letters and dashes, suc
 
 ## 2. Find out what the site is for
 
-If they haven't said, ask this first, on its own, and offer the kinds of site in `src/setup/ideas.json` as examples to pick from. Their own words beat any example.
+If they haven't said, or their message ends in an empty "My site is for:", ask this first, on its own, and offer the kinds of site in `src/setup/ideas.json` as examples to pick from. Their own words beat any example.
 
 ## 3. Ask the rest together
 

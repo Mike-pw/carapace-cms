@@ -433,7 +433,7 @@ export function addressProblems(site: Site): Problem[] {
         const [file, line] = inPage > 0 && source ? [source.file, inPage] : inMenu > 0 ? [menuFile, inMenu] : ['', 0];
         if (file && !told.has(`${file}:${line}:#`)) {
           told.add(`${file}:${line}:#`);
-          problems.push({ level: 'warn', file, line, message: 'A link leads nowhere: its address is only #.', fix: 'Link to the page it is meant for. If there is no page yet, take the link out and leave the words.' });
+          problems.push({ level: 'error', file, line, message: 'A link leads nowhere: its address is only #.', fix: 'Link to the page it is meant for. If there is no page yet, take the link out and leave the words.' });
         }
         continue;
       }

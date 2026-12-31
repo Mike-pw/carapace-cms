@@ -35,4 +35,4 @@ If you can't reach `workers.dev`, say so. The person can allow that domain in yo
 ## Harmless on day one
 
 - **A failed "Uploading template" row** in Cloudflare's list of deployments. Cloudflare builds once before the site's files arrive. The build after it is the real one.
-- **"vulnerabilities" in the build log.** They are in packages Astro uses while building, not in anything visitors get. Tell the person the count if they ask, and leave the packages alone. Fixes arrive through normal updates.
+- **"vulnerabilities" in the build log.** They are in tools that build and deploy the site, most often under `wrangler`, not in anything visitors get. Tell the person the count if they ask, and leave the packages alone. Fixes arrive through normal updates.

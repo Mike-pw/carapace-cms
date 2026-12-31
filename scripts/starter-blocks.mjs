@@ -57,7 +57,7 @@ const inList = (useWhen) => useWhen.replace(' May change before 1.0.', '');
 /** The list: one line for each block, and where its entry is. */
 const list = `# Blocks
 
-Pages are Markdown plus these ${names.length} blocks and nothing else.
+Pages are Markdown plus these ${names.length} blocks. A site can add blocks of its own (`own-blocks.md`), and nothing else is read.
 
 **Start here.** Most pages are plain Markdown inside \`hero\`, \`section\`, \`grid\`, \`card\` and \`button\`. Reach for another block when the page has what that block is for.
 

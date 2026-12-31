@@ -335,7 +335,8 @@ export function compareBuilt(mainDir: string, changeDir: string, redirects?: Rea
     if (lost.length + gained.length > 0) data.push({ address, lost, gained });
     if (canonicalOf(was) !== canonicalOf(now)) canonical.push(address);
     const [wordsWas, wordsNow] = [wordsIn(was), wordsIn(now)];
-    if (wordsWas - wordsNow >= Math.max(thinnerBy.words, wordsWas * thinnerBy.share)) thinner.push({ address, before: wordsWas, after: wordsNow });
+    // Not the 404 page: nobody reads it for its words, and a new site's first build takes the setup box off it.
+    if (address !== '/404.html' && wordsWas - wordsNow >= Math.max(thinnerBy.words, wordsWas * thinnerBy.share)) thinner.push({ address, before: wordsWas, after: wordsNow });
     const [formsWas, formsNow] = [formsIn(was), formsIn(now)];
     if (formsNow.length < formsWas.length) forms.push({ address, what: 'gone' });
     else if (formsWas.length > 0 && formsWas.some((action) => !formsNow.includes(action))) forms.push({ address, what: 'sends' });

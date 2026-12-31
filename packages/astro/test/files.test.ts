@@ -181,3 +181,13 @@ describe('a photo in public/ that says where it was taken', () => {
     expect(said(root)).toEqual(['warn public/shop.jpg:1 This photo still says where it was taken, and a file in public/ is sent to every visitor exactly as it is.']);
   });
 });
+
+describe('a link named as a folder nobody wrote', () => {
+  test('a node_modules that is a link to a shared one is left alone, as the folder itself is', () => {
+    const root = site();
+    const shared = mkdtempSync(path.join(tmpdir(), 'carapace-shared-'));
+    symlinkSync(shared, path.join(root, 'node_modules'));
+    expect(said(root)).toEqual([]);
+    expect(repoFiles(root).some(({ link }) => link)).toBe(false);
+  });
+});

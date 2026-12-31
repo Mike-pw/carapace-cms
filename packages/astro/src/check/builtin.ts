@@ -25,6 +25,9 @@ import { askProblems, placeProblems } from './places.js';
 import { linkProblems, svgProblems } from './svg.js';
 import { noAddressProblems, siteKeyProblems } from './site-file.js';
 
+/** What the check says of a page `carapace format` would change. The page still builds, so the built pages are checked all the same. */
+export const needsTidying = 'The page needs tidying, from this line on.';
+
 /** A file a page names, looked for from the page's own folder. */
 const findFrom =
   (root: string, page: string): FindFile =>
@@ -80,7 +83,7 @@ function formatProblems(pages: Site['pages']): Problem[] {
           level: 'error',
           file,
           line: result.line,
-          message: 'The page needs tidying, from this line on.',
+          message: needsTidying,
           fix: 'Run carapace format. It changes no words.',
         },
       ];

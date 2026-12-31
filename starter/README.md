@@ -25,7 +25,7 @@ Already deployed? Open this repository in the AI agent you use and say: "Build m
 Two things look like faults on a new site and aren't.
 
 - **A failed "Uploading template" row** in Cloudflare's list of deployments. Cloudflare builds once before the site's files arrive. The build after it is the real one.
-- **"vulnerabilities" in the build log.** They are in packages Astro uses while building, not in anything your visitors get. Fixes arrive through normal updates. Don't run `npm audit fix --force`: it downgrades Astro and breaks the site.
+- **"vulnerabilities" in the build log.** They are in tools that build and deploy the site, most often under `wrangler`, not in anything your visitors get. Fixes arrive through normal updates. Don't run `npm audit fix --force`: it downgrades Astro and breaks the site.
 
 ## What's in here
 

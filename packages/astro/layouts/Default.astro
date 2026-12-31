@@ -98,7 +98,7 @@ const data =
     {/* What a link to this page shows when it is shared. */}
     {!theirs('property="og:title"') && <meta property="og:title" content={numbered(seoTitle ?? title)} />}
     {!theirs('property="og:description"') && <meta property="og:description" content={numbered(description)} />}
-    {!theirs('property="og:type"') && <meta property="og:type" content="website" />}
+    {!theirs('property="og:type"') && <meta property="og:type" content={shape === 'article' ? 'article' : 'website'} />}
     {canonical && !theirs('property="og:url"') && <meta property="og:url" content={canonical} />}
     {name && !theirs('property="og:site_name"') && <meta property="og:site_name" content={name} />}
     {shared && !theirs('property="og:image"') && (

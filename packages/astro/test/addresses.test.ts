@@ -368,10 +368,10 @@ describe('once the site is built', () => {
       ]);
     });
 
-    test('a link that is only # is a warning where the page wrote it, and one the layout wrote is left alone', () => {
+    test('a link that is only # is an error where the page wrote it, and one the layout wrote is left alone', () => {
       const site = builtSite({ 'index.html': page('#', '/about/'), 'about/index.html': page('#') });
       const withPages: Site = { ...site, pages: [{ file: 'content/index.mdoc', source: '# Home\n\n[Book now](#) or read [about us](/about/).\n', data: {} }] };
-      expect(addressProblems(withPages).map(({ level, file, line, message }) => `${level} ${file}:${line} ${message}`)).toEqual(['warn content/index.mdoc:3 A link leads nowhere: its address is only #.']);
+      expect(addressProblems(withPages).map(({ level, file, line, message }) => `${level} ${file}:${line} ${message}`)).toEqual(['error content/index.mdoc:3 A link leads nowhere: its address is only #.']);
     });
 
     test('a link the layout writes is named by the built page', () => {

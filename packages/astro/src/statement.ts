@@ -1,4 +1,5 @@
 import { contentFolder } from './folders.js';
+import { kindOf, levelOf } from './levels.js';
 
 /**
  * The statement: a few plain lines about one change, written by `check` from
@@ -12,6 +13,8 @@ interface Place {
   name: string;
   /** One more sentence, when the name alone doesn't say why it matters. */
   why?: string;
+  /** Set when nothing in this place can run code, so Carapace Guard lets it through by itself. */
+  quiet?: true;
   holds: (file: string) => boolean;
 }
 
@@ -35,6 +38,19 @@ const places: readonly Place[] = [
     name: 'The site’s settings',
     why: 'They decide which rules the content is held to.',
     holds: named(/^astro\.config\.[a-z]+$/, /^markdoc\.config\.[a-z]+$/, /^carapace\.config\.[a-z]+$/, 'carapace.settings.json', '.carapace-version', 'tokens.json'),
+  },
+  // Before the site's own code, and by the same table the guard reads: the comment said "the site's own code"
+  // of a colour change the guard had let through (third review, 2026-12-30).
+  {
+    name: 'The site’s look',
+    why: 'The theme’s named values, fonts and pictures. None of these can run code, so they pass by themselves.',
+    quiet: true,
+    holds: (file) => file.startsWith('src/') && levelOf(file) === 2,
+  },
+  {
+    name: 'CSS rules',
+    why: 'A rule can hide or cover anything on a page.',
+    holds: (file) => kindOf(file) === 'styles',
   },
   {
     name: 'The site’s own code',
@@ -102,8 +118,8 @@ export function changedFiles(text: string): string[] {
 }
 
 /** The files outside content, grouped by what they decide, and how many files are content. */
-export function touched(changed: readonly string[]): { content: number; groups: { name: string; why?: string; files: string[] }[] } {
-  const groups = new Map<string, { name: string; why?: string; files: string[] }>();
+export function touched(changed: readonly string[]): { content: number; groups: { name: string; why?: string; quiet?: true; files: string[] }[] } {
+  const groups = new Map<string, { name: string; why?: string; quiet?: true; files: string[] }>();
   let content = 0;
   for (const file of changed) {
     const place = places.find(({ holds }) => holds(file));
@@ -112,7 +128,7 @@ export function touched(changed: readonly string[]): { content: number; groups: 
       continue;
     }
     const name = place?.name ?? other;
-    const group = groups.get(name) ?? { name, ...(place?.why ? { why: place.why } : {}), files: [] };
+    const group = groups.get(name) ?? { name, ...(place?.why ? { why: place.why } : {}), ...(place?.quiet ? { quiet: place.quiet } : {}), files: [] };
     group.files.push(file);
     groups.set(name, group);
   }
@@ -134,8 +150,12 @@ export function statement({ changed, pages, errors, warnings, problems, failure,
   } else if (outside === 0) {
     lines.push(`Only your content: ${count(content, 'file')} in \`${contentFolder}/\`.`);
   } else {
-    lines.push(
-      `${count(outside, 'file')} outside your content. ${outside === 1 ? 'It decides' : 'They decide'} how the site is built, checked or run, so look at ${outside === 1 ? 'it' : 'them'} before you merge.`,
+    const loud = groups.filter(({ quiet }) => !quiet).reduce((sum, { files }) => sum + files.length, 0);
+    if (loud === 0) lines.push(`${count(outside, 'file')} outside your content, and ${outside === 1 ? 'it' : 'none of them'} can${outside === 1 ? '’t' : ''} run code.`, '');
+    else lines.push(
+      loud === outside
+        ? `${count(outside, 'file')} outside your content. ${outside === 1 ? 'It decides' : 'They decide'} how the site is built, checked or run, so look at ${outside === 1 ? 'it' : 'them'} before you merge.`
+        : `${count(outside, 'file')} outside your content. ${loud} of them ${loud === 1 ? 'decides' : 'decide'} how the site is built, checked or run, so look at ${loud === 1 ? 'that one' : 'those'} before you merge. The rest can’t run code.`,
       '',
     );
     for (const { name, why, files } of groups) {

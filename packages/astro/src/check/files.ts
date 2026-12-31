@@ -32,7 +32,10 @@ export function repoFiles(root: string): RepoFile[] {
   const walk = (folder: string): void => {
     for (const entry of readdirSync(path.join(root, folder), { withFileTypes: true }).sort((a, b) => (a.name < b.name ? -1 : 1))) {
       const file = folder ? `${folder}/${entry.name}` : entry.name;
-      if (entry.isSymbolicLink()) found.push({ file, link: true });
+      // A link named as a folder nobody wrote is one of those: a node_modules shared between working copies.
+      if (entry.isSymbolicLink()) {
+        if (!skipped.has(entry.name)) found.push({ file, link: true });
+      }
       else if (entry.isDirectory()) {
         if (!skipped.has(entry.name)) walk(file);
       } else if (entry.isFile()) found.push({ file, link: false });
