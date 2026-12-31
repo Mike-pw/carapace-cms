@@ -246,6 +246,82 @@ describe('after the sign-in', () => {
   });
 });
 
+describe('more than one thing to look at comes one at a time', () => {
+  const three = { files: { 2: [{ filename: 'src/layouts/Site.astro' }, { filename: 'src/styles/custom.css' }, { filename: 'src/blocks.mjs' }, { filename: 'content/a.mdoc' }] }, pulls: { 2: { sha: SHA, changed_files: 4, state: 'open' } } };
+  const nextOf = (html: string): string => ORIGIN + html.match(/href="(\/review\?g=[^"]+)"/)![1]!;
+  const titles = (html: string): string[] => [...html.matchAll(/<h2>([^<]+) </g)].map((found) => found[1]!);
+
+  it('shows one kind on each page, and the button only on the last', async () => {
+    const { w, yesUrl } = await heldWorld(three);
+    const first = await (await signedIn(w, yesUrl)).res.text();
+    expect(first).toContain('There are 3 things to look at, one at a time.');
+    expect(first).toContain('<p class="step">1 of 3</p>');
+    expect(titles(first)).toHaveLength(1);
+    expect(first).not.toContain('name="grant"');
+    expect(first).toContain('Nothing is approved yet.');
+    expect(first).toContain(AGENT_LINE);
+
+    const second = await (await send(w, get(nextOf(first)))).res.text();
+    expect(second).toContain('<p class="step">2 of 3</p>');
+    expect(second).not.toContain('There are 3 things');
+    expect(second).not.toContain('name="grant"');
+
+    const third = await (await send(w, get(nextOf(second)))).res.text();
+    expect(third).toContain('<p class="step">3 of 3</p>');
+    expect(third).toContain('<form method="post" action="/approve">');
+    expect(third).not.toContain(LOOK_FIRST);
+    // Three pages, three different kinds, and every held file was on one of them.
+    expect(new Set([...titles(first), ...titles(second), ...titles(third)]).size).toBe(3);
+    const all = first + second + third;
+    for (const path of ['src/layouts/Site.astro', 'src/styles/custom.css', 'src/blocks.mjs']) expect(all).toContain(`<code>${path}</code>`);
+    expect(all).not.toContain('content/a.mdoc');
+  });
+
+  it('folds the files away under the words, so a page stays short', async () => {
+    const { w, yesUrl } = await heldWorld(three);
+    const first = await (await signedIn(w, yesUrl)).res.text();
+    expect(first).toMatch(/<details><summary>Show the file<\/summary>\n<ul class="files">/);
+  });
+
+  it('approves nothing on the way, and passes the check from the last page', async () => {
+    const { w, yesUrl } = await heldWorld(three);
+    const first = await (await signedIn(w, yesUrl)).res.text();
+    const second = await (await send(w, get(nextOf(first)))).res.text();
+    const third = await (await send(w, get(nextOf(second)))).res.text();
+    expect(w.checks).toHaveLength(1);
+    const { res } = await send(w, approve(grantOf(third)));
+    expect(res.status).toBe(200);
+    expect(w.checks.at(-1)).toMatchObject({ conclusion: 'success', output: { title: 'Approved by the owner' } });
+  });
+
+  it('can’t be skipped: the page’s address is sealed, and a step added to it is a bad link', async () => {
+    const { w, yesUrl } = await heldWorld(three);
+    const first = await send(w, callback(yesUrl));
+    const address = first.res.headers.get('Location')!;
+    for (const tried of [`${address}&at=2`, `${address}&step=3`]) {
+      const html = await (await send(w, get(tried))).res.text();
+      expect(html).toContain('<p class="step">1 of 3</p>');
+      expect(html).not.toContain('name="grant"');
+    }
+  });
+
+  it('still runs out ten minutes after the sign-in, whichever page is open', async () => {
+    const { w, yesUrl } = await heldWorld(three);
+    const first = await (await signedIn(w, yesUrl)).res.text();
+    const later = Date.now() + 11 * 60 * 1000;
+    const { res } = await send(w, get(nextOf(first)), () => later);
+    expect(res.status).toBe(400);
+  });
+
+  it('one kind is still one page, with no count', async () => {
+    const { w, yesUrl } = await heldWorld();
+    const html = await (await signedIn(w, yesUrl)).res.text();
+    expect(html).not.toContain('class="step"');
+    expect(html).not.toContain('<details>');
+    expect(html).toContain('name="grant"');
+  });
+});
+
 describe('straight after Install', () => {
   it('shows what to do next, signs nobody in and calls nobody', async () => {
     const w = world();

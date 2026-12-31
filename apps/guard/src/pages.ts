@@ -72,6 +72,11 @@ ul { padding-left: 1.25rem; }
 .files li { padding: 0.125rem 0; }
 .look { border-top: 1px solid var(--line); padding-top: 0.75rem; color: var(--muted); font-size: 0.9375rem; }
 .look strong { color: var(--text); }
+.kind .look { margin-top: 0.75rem; }
+.step { color: var(--muted); font-size: 0.875rem; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; margin: 1.5rem 0 0; }
+details { margin-top: 0.75rem; color: var(--muted); font-size: 0.9375rem; }
+summary { cursor: pointer; }
+details .files { margin: 0.5rem 0 0; color: var(--text); }
 form { margin: 1.5rem 0; }
 .agents { border-top: 1px solid var(--line); margin-top: 2rem; padding-top: 1rem; color: var(--muted); font-size: 0.9375rem; }
 `,

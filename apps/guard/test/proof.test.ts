@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SEARCH_CODES, SEARCH_SAYS } from '../src/search.js';
+import { SEARCH_CODES, SEARCH_SAYS, SEARCH_SHOWS } from '../src/search.js';
 import { MERGE, ORIGIN, REPO, fixture, forPull, jobToken, proof, send, webhook, world, type World } from './helpers.js';
 
 /** The site's check proving itself to the guard (step 8): a content change passes on the check's signed word, and on nothing else. */
@@ -54,6 +54,37 @@ describe('a content change and the check’s proof', () => {
     const approved = await send(w, new Request(`${ORIGIN}/approve`, { method: 'POST', body: new URLSearchParams({ grant }), headers: { Origin: ORIGIN } }));
     expect(approved.res.status).toBe(200);
     expect(said(w).at(-1)).toBe('success');
+  });
+});
+
+describe('two things search engines can lose come one at a time', () => {
+  it('each on a page of its own, with why it matters and where to look, and the button on the last', async () => {
+    const w = await waiting();
+    await send(w, proof(['title', 'unlisted']));
+    const state = new URL(w.checks[1].details_url as string).searchParams.get('t')!;
+    const review = (await send(w, new Request(`${ORIGIN}/callback?code=sign-in-code&state=${state}`))).res.headers.get('Location')!;
+    const first = await (await send(w, new Request(review))).res.text();
+    expect(first).toContain('search engines can lose something by it');
+    expect(first).toContain('<p class="step">1 of 2</p>');
+    expect(first).toContain(`<h2>${SEARCH_SHOWS.unlisted.name}</h2>`);
+    expect(first).toContain(SEARCH_SHOWS.unlisted.why);
+    expect(first).toContain(`<strong>Look at:</strong> ${SEARCH_SHOWS.unlisted.look}`);
+    expect(first).not.toContain(SEARCH_SHOWS.title.name);
+    expect(first).not.toContain('name="grant"');
+    const next = ORIGIN + first.match(/href="(\/review\?g=[^"]+)"/)![1]!;
+    const second = await (await send(w, new Request(next))).res.text();
+    expect(second).toContain('<p class="step">2 of 2</p>');
+    expect(second).toContain(`<h2>${SEARCH_SHOWS.title.name}</h2>`);
+    expect(second).toContain('name="grant"');
+  });
+
+  it('has a name, a reason and a place to look for every code', () => {
+    for (const code of SEARCH_CODES) {
+      const { name, why, look } = SEARCH_SHOWS[code];
+      expect(name).not.toMatch(/\.$/);
+      expect(why).toMatch(/\.$/);
+      expect(look).toMatch(/[.?]$/);
+    }
   });
 });
 
