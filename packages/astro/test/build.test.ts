@@ -968,6 +968,8 @@ describe('a site with a plugin', () => {
         '',
         '1 warning in 1 built page. 2 built pages checked.',
         '',
+        'A warning doesn’t stop the change, and each one is still yours. Fix it, or tell the person which you left and why.',
+        '',
       ].join('\n'),
     );
     expect(result.code).toBe(0);
