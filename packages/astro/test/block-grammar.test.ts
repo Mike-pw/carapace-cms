@@ -209,7 +209,7 @@ describe('a site written with the old names, and one page with the new', () => {
     // The picture behind a section's words is decoration: it is the band's first child, with an empty alt.
     expect(html).toMatch(/<section class="section section-plain section-cover"><img (?=[^>]*class="section-picture pic-16x9 pic-top")(?=[^>]*\balt(?:=""|[ >]))/);
     expect(html).toContain('<div class="grid grid-2 grid-center">');
-    expect([...html.matchAll(/<div class="(card[^"]*)"/g)].map((found) => found[1])).toEqual(['card card-plain card-border-top card-span-1', 'card card-plain card-border-none card-span-1', 'card card-accent card-span-1']);
+    expect([...html.matchAll(/<div class="(card[^"]*)"/g)].map((found) => found[1])).toEqual(['card card-plain card-border-top card-span-1', 'card card-plain card-border-none card-span-1', 'card card-dark card-accent card-span-1']);
     expect([...html.matchAll(/<div class="(steps[^"]*)"/g)].map((found) => found[1])).toEqual(['steps steps-row', 'steps']);
     // A slider says where it stands, to a visitor who sees it. A screen reader hears the slider's own value.
     expect(html).toContain('<input type="range" value="2" min="1" max="10" step="1" data-sum="level" disabled><output class="input-value" aria-hidden="true">2</output></label></p>');
@@ -283,5 +283,11 @@ describe('a site written with the old names, and one page with the new', () => {
     expect(() => settingsFrom(withSettingsFile(copy, {}))).toThrow('"collections" and "lists" are both set');
     put({ lists: [] });
     expect(() => readSettingsFile(copy)).toThrow('"collections" must hold each collection by the name of its folder');
+  });
+});
+
+describe('a card’s dark tone', () => {
+  test('dark is a value, and accent, its old name, still passes', () => {
+    expect(registry.card?.attributes.tone?.values).toEqual(['plain', 'dark', 'accent']);
   });
 });

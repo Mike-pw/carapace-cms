@@ -11,7 +11,7 @@ Don't edit this file. Notes about this one site go in `SITE.md`. Read it before 
 | `content/*.mdoc` | The site's | Pages. `content/about.mdoc` becomes `/about/`, and `content/games/tag.mdoc` becomes `/games/tag/`. Images and `.json` data sit next to the page that uses them. |
 | `content/site.json` | The site's | `name`, `url` (the site's address, which turns on the sitemap, share pictures and `llms.txt`), `nav` (each a `label` and an `href`), `footer` (one line of text, optional), `action` (one button in the header, such as Book or Call), `business` (phone, email, address, hours, drawn in the footer), `lang` (when the site isn't in English) and the `setup` flag. The `build-site.md` guide shows both. |
 | `content/redirects.json`, `content/addresses.txt` | The site's | Old addresses. When a page moves or goes, `npm run check` fails until `redirects.json` says where its address leads now, and it gives the line to add. The check keeps `addresses.txt` itself. Commit it, and never take a line out. |
-| `src/styles/`, `src/assets/` | The site's | Colours, fonts and sizes are named values in `theme.css` and pass by themselves. A CSS rule goes in `custom.css` and waits for approval. A font or a design picture goes in `src/assets/`. |
+| `src/styles/`, `src/assets/` | The site's | Colours, fonts and sizes are named values in `theme.css` and pass by themselves. A CSS rule goes in `custom.css` and needs the owner's OK. A font or a design picture goes in `src/assets/`. |
 | `src/layouts/Site.astro` | The site's | The frame around every page: a logo, extra tags in the head, a footer with links. Read the `layout.md` guide first. |
 | `carapace.settings.json`, `src/blocks.mjs` | The site's | The settings Carapace offers (`layout`, `forms`, `embeds`, `collections`, `analytics`), and blocks of the site's own. A form's fields and where it sends answers are here, never in a page: read `forms.md`. Read `own-blocks.md` before you add a block. |
 | `public/`, `SITE.md` | The site's | `public/` holds files served as they are, such as a favicon. A photo goes beside its page. `SITE.md` is what the next agent needs to know, kept short. |
@@ -21,7 +21,7 @@ Don't edit this file. Notes about this one site go in `SITE.md`. Read it before 
 
 Pages are Markdown plus Carapace's blocks. The `blocks.md` guide lists them, one line each. Read it before you write a page, then the file it names for each block you use.
 
-`npm run check` reads every page and says what is wrong, with the file, the line and the fix. It catches an unknown block, attribute or value, missing metadata, an image with no alt text or no file, a link to a page the site doesn't have, and a page that moved with no redirect. Fix what it names. Don't work around it. When it says a page is "not in canonical form", run `npm run format`. It tidies the file and changes no words.
+`npm run check` reads every page and says what is wrong, with the file, the line and the fix. It catches an unknown block, attribute or value, missing metadata, an image with no alt text or no file, a link to a page the site doesn't have, and a page that moved with no redirect. Fix what it names. Don't work around it. When it says a page "needs tidying", run `npm run format`. It tidies the file and changes no words.
 
 It can't see these, so they are yours:
 

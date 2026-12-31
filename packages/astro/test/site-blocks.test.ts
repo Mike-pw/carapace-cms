@@ -98,7 +98,7 @@ export const blocks = {
     expect(checked.ok, checked.output).toBe(true);
     const home = readFileSync(path.join(root, 'dist/index.html'), 'utf8');
     expect(home).toContain('<blockquote class="pullquote"><p>It builds in a second.</p><footer>Dana</footer></blockquote>');
-    expect(home).toContain('<div class="price-card"><div class="card card-accent card-span-1">');
+    expect(home).toContain('<div class="price-card"><div class="card card-dark card-accent card-span-1">');
     expect(home).toContain('<div class="card card-plain card-span-1">');
   }, 60_000);
 
