@@ -475,7 +475,7 @@ export const same = (found: Comparison): boolean =>
   found.claims.quotes.length === 0;
 
 /** Why a change can cost the site its place in search results. A code names the kind and nothing about the site. */
-export type SearchLoss = 'unlisted' | 'address-gone' | 'sitemap-lost' | 'data-lost' | 'site-address';
+export type SearchLoss = 'unlisted' | 'address-gone' | 'sitemap-lost' | 'data-lost' | 'site-address' | 'title';
 
 /**
  * What in a change can take a page that is live out of search results, or move it where search engines
@@ -489,6 +489,8 @@ export function searchLosses(found: Comparison): SearchLoss[] {
   if (found.lost.includes('sitemap.xml')) losses.push('sitemap-lost');
   if (found.data.some(({ lost }) => lost.length > 0)) losses.push('data-lost');
   if (found.address) losses.push('site-address');
+  // A page in both builds: a new page's title is never a change (Mike, 2026-12-31).
+  if (found.titles.length > 0) losses.push('title');
   return losses;
 }
 
@@ -498,6 +500,7 @@ const lossWords: Record<SearchLoss, string> = {
   'sitemap-lost': 'the sitemap is gone',
   'data-lost': 'structured data is gone',
   'site-address': 'the site’s address changed',
+  title: 'the title of a live page changed',
 };
 
 const lossList = (losses: SearchLoss[]): string => {
@@ -596,10 +599,9 @@ export function comparisonLines(found: Comparison, link: (address: string) => st
   if (found.assets) lines.push('- **`robots.txt` now keeps search engines from the site’s styles and scripts.** They then can’t see a page as a visitor does.');
   if (found.canonical.length > 0 && !found.address) lines.push(`- The canonical address changed on ${count(found.canonical.length, 'page')}. It tells search engines which address is the real one.`);
   if (found.copies.length > 0) lines.push(`- ${count(found.copies.length, 'page')} lost ${found.copies.length === 1 ? 'its' : 'their'} Markdown copy, which AI tools read: ${found.copies.slice(0, 5).map(code).join(', ')}${found.copies.length > 5 ? ` and ${found.copies.length - 5} more` : ''}.`);
-  if (found.titles.length > 0 || found.descriptions.length > 0) {
-    const pages = new Set([...found.titles.map(({ address }) => address), ...found.descriptions]);
-    lines.push(`- What a search result shows changed on ${count(pages.size, 'page')} (the title or the description).`);
-  }
+  // A title is what a search result shows and what a ranking is won on, so its pages are named.
+  if (found.titles.length > 0) lines.push(`- **The title changed on ${count(found.titles.length, 'live page')}:** ${found.titles.slice(0, 5).map(({ address }) => code(address)).join(', ')}${found.titles.length > 5 ? ` and ${found.titles.length - 5} more` : ''}. It is what a search result shows.`);
+  if (found.descriptions.length > 0) lines.push(`- The description under a search result changed on ${count(found.descriptions.length, 'page')}.`);
   const fromMap = found.sitemap.dropped.filter((address) => !found.gone.some((gone) => gone.address === address));
   if (fromMap.length > 0) lines.push(`- **Left the sitemap:** ${fromMap.slice(0, 5).map(code).join(', ')}.`);
   if (found.redirects.length > 0) lines.push(`- ${count(found.redirects.length, 'redirect')} added.`);

@@ -5,6 +5,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { prepareAxe, wantsAxe } from './axe.js';
 import { checkPackages, touchesPackages } from './packages.js';
+import { prove } from './prove.js';
 import { answerFromCi, unprotectedMain, type Env, type Unprotected } from './protection.js';
 import { changedFiles, statement } from './statement.js';
 
@@ -39,12 +40,13 @@ export function withoutGitHub(env: Env): Env {
   return Object.fromEntries(Object.entries(env).filter(([name]) => !hidden.test(name)));
 }
 
-/** The pull request's number, from the event GitHub hands the run. */
-function pullRequest(env: Env): number | undefined {
+/** The pull request's number and its newest commit, from the event GitHub hands the run. */
+function pullRequest(env: Env): { number: number; sha?: string } | undefined {
   try {
-    const event = JSON.parse(readFileSync(env.GITHUB_EVENT_PATH ?? '', 'utf8')) as { pull_request?: { number?: unknown } };
+    const event = JSON.parse(readFileSync(env.GITHUB_EVENT_PATH ?? '', 'utf8')) as { pull_request?: { number?: unknown; head?: { sha?: unknown } } };
     const number = event.pull_request?.number;
-    return typeof number === 'number' && Number.isInteger(number) ? number : undefined;
+    const sha = event.pull_request?.head?.sha;
+    return typeof number === 'number' && Number.isInteger(number) ? { number, ...(typeof sha === 'string' && /^[0-9a-f]{40,64}$/.test(sha) ? { sha } : {}) } : undefined;
   } catch {
     return undefined;
   }
@@ -64,6 +66,8 @@ export interface CiOptions {
   now?: number;
   env?: Env;
   run?: Run;
+  /** How GitHub is asked for a signed token, and how the guard is told. A test brings its own. */
+  send?: typeof fetch;
   unprotected?: (env: Env) => Promise<Unprotected | undefined>;
   say?: (line: string) => void;
 }
@@ -73,9 +77,10 @@ export interface CiOptions {
  * reason to change. It is run from `main`'s copy of the package, on a change in a folder of
  * its own: a change can't bring the judge it is judged by.
  */
-export async function ci({ change, main = fileURLToPath(new URL('../../../../', import.meta.url)), ask: askNpm = fetch, now, env = process.env, run: start = run, unprotected: ask = unprotectedMain, say = (line) => void process.stdout.write(`${line}\n`) }: CiOptions): Promise<number> {
+export async function ci({ change, main = fileURLToPath(new URL('../../../../', import.meta.url)), ask: askNpm = fetch, now, env = process.env, run: start = run, send = fetch, unprotected: ask = unprotectedMain, say = (line) => void process.stdout.write(`${line}\n`) }: CiOptions): Promise<number> {
   const repo = env.GITHUB_REPOSITORY ?? '';
-  const number = pullRequest(env);
+  const pull = pullRequest(env);
+  const number = pull?.number;
   if (!/^[\w.-]+\/[\w.-]+$/.test(repo) || number === undefined) {
     say('carapace ci runs in GitHub Actions, on a pull request. To check a site on your own computer, run carapace check.');
     return 1;
@@ -99,6 +104,7 @@ export async function ci({ change, main = fileURLToPath(new URL('../../../../', 
 
     const unprotected = await ask(env);
     const statementFile = path.join(work, 'statement.md');
+    const searchFile = path.join(work, 'search.json');
     const quiet = withoutGitHub(env);
     let code: number;
 
@@ -170,7 +176,7 @@ export async function ci({ change, main = fileURLToPath(new URL('../../../../', 
       }
       ({ code } = await start({
         command: process.execPath,
-        args: [bin, 'check', '--root', change, '--changed', changedFile, '--statement', statementFile, '--main', main, '--no-update-line', ...(packages ? ['--packages-read', String(packages.lines.length)] : []), ...(axe ? ['--axe', axe] : [])],
+        args: [bin, 'check', '--root', change, '--changed', changedFile, '--statement', statementFile, '--search', searchFile, '--main', main, '--no-update-line', ...(packages ? ['--packages-read', String(packages.lines.length)] : []), ...(axe ? ['--axe', axe] : [])],
         cwd: change,
         // `check` holds no token to ask GitHub with, so it is told the answer.
         env: { ...quiet, [answerFromCi]: JSON.stringify(unprotected ?? null) },
@@ -190,6 +196,18 @@ export async function ci({ change, main = fileURLToPath(new URL('../../../../', 
     const body = ['--body-file', statementFile];
     const written = (await gh([...comment, '--edit-last', '--create-if-none', ...body])).code === 0 || (await gh([...comment, ...body])).code === 0;
     if (!written) say('The statement is in this run’s summary. It couldn’t be written on the pull request.');
+
+    // Last, and only on a pass: the guard is told, with a token GitHub signs for this run (prove.ts).
+    if (code === 0 && pull?.sha) {
+      let search: string[] = ['not-compared'];
+      try {
+        const found: unknown = JSON.parse(readFileSync(searchFile, 'utf8'));
+        if (Array.isArray(found) && found.every((each) => typeof each === 'string')) search = found;
+      } catch {
+        // The check wrote none: the guard is told the two builds weren't compared.
+      }
+      await prove({ repo, sha: pull.sha, env, gh: (args) => gh(args, true), search, send, say });
+    }
     return code === 0 ? 0 : 1;
   } finally {
     rmSync(work, { recursive: true, force: true });

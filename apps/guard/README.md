@@ -9,6 +9,7 @@ It is built and tested here. It is not deployed by this repository, and no agent
 | Request | What happens |
 | --- | --- |
 | `POST /webhook` | Checks GitHub's signature first, 401 if wrong. Answers 202 and then reviews a pull request that was opened, pushed to or reopened. 204 for every other event. |
+| `POST /proof` | The site's own check saying it passed, with a token GitHub signed for that run and codes for what search engines can lose. 401 unless GitHub signed the token for this guard, from a `pull_request` run of `check.yml`. A content change then passes, or is held with the codes' sentences. Any other change is left as the webhook answered it. |
 | `GET /yes?t=…` | The link on a held check. Goes straight to the GitHub sign-in. Shows nothing about the change, and opening it approves nothing. |
 | `GET /callback` | Back from the sign-in. Asks GitHub, as the app, what access that person has. With write or admin it sends the browser on to `/review`, because GitHub's code works once and a reload here would fail. Also serves the visit that comes straight from Install. |
 | `GET /review?g=…` | The page with the button. Lists the held paths under the kind of file each is, with what that kind decides and what to look at. A change to Carapace's core gets the same list and no button. `g` is sealed after the sign-in and runs out after ten minutes, and until then a reload opens the page again. Opening it approves nothing. |
@@ -20,6 +21,7 @@ It is built and tested here. It is not deployed by this repository, and no agent
 In `src/classify.ts`, each with a test.
 
 - A change takes the highest level among its files. The table from path to level is `packages/astro/src/levels.ts`, which the package's own `check` reads too. The guard imports the file itself, and it imports nothing.
+- A change that would pass waits ("Waiting for the check") until the site's check proves it passed (`src/proof.ts`). From a fork it is held for the owner, since a fork's run gets no token.
 - Level 1 passes ("Content only"): a `.mdoc` page, or a `.png`, `.jpg`, `.jpeg`, `.webp`, `.gif` or `.avif` image, inside `content/`.
 - Levels 2 and 3 are held ("Needs your OK"), with a link to the page with the button: styles, data, the layout, the site's own blocks, the settings file, `package.json`.
 - Level 4 is refused ("Not allowed"): the check fails, and it has no link. That is `.github/`, the build's config, the host's files, `scripts/`, the instructions agents read, and code or a hidden file at the top of the repository.
@@ -31,6 +33,8 @@ In `src/classify.ts`, each with a test.
 ## What it keeps
 
 Nothing. There is no database and no storage binding. After a sign-in the person's own browser holds one cookie for 15 minutes, `__Host-who`, with their GitHub login encrypted in it, so the next approval doesn't ask GitHub to sign them in again. The link on a check and the button's grant are encrypted values that carry the repository's number, the pull request's number and the commit, and they run out.
+
+The token at `/proof` names the repository, the pull request and the login that started the run. The guard reads the repository, the pull request's number and the commit from it, and drops it with the answer. GitHub's public keys are held in memory while the Worker is warm.
 
 ## What it logs
 

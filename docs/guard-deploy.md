@@ -24,13 +24,14 @@ npx wrangler deploy
 
 `npx wrangler whoami` first, if you use more than one Cloudflare account. It has to name the guard's account, not your own.
 
-Then see that it answers. The four lines below were what the live guard gave on 2026-12-26.
+Then see that it answers. The first four lines below were what the live guard gave on 2026-12-26.
 
 ```sh
 curl -s -o /dev/null -w "%{http_code}\n" https://carapace-guard.carapace.workers.dev/           # 200
 curl -s -o /dev/null -w "%{http_code}\n" https://carapace-guard.carapace.workers.dev/style.css  # 200
 curl -s -o /dev/null -w "%{http_code}\n" https://carapace-guard.carapace.workers.dev/yes        # 400, a link with no token
 curl -s -o /dev/null -w "%{http_code}\n" -X POST -d '{}' https://carapace-guard.carapace.workers.dev/webhook  # 401, no signature
+curl -s -o /dev/null -w "%{http_code}\n" -X POST -d '{"token":"x","search":[]}' https://carapace-guard.carapace.workers.dev/proof  # 401, not a token GitHub signed
 ```
 
 A `503` on the last two means a secret is missing. The front page and the stylesheet answer without them, so a `200` there proves little.
@@ -97,7 +98,7 @@ Delete both key files from your computer when the last command has run. GitHub c
 
 ### 5. See that it works
 
-Run the four `curl` lines from "Deploying new code". Then install the app on one test repository, and open two pull requests: one that changes a page, which should pass, and one that changes `carapace.settings.json`, which should be held with a link to approve. A change to `astro.config.mjs` is refused with no link, because that file is part of Carapace's core.
+Run the `curl` lines from "Deploying new code". Then install the app on one test repository, and open two pull requests: one that changes a page, which should say "Waiting for the check" and pass once the check named `check` has, and one that changes `carapace.settings.json`, which should be held with a link to approve. A change to `astro.config.mjs` is refused with no link, because that file is part of Carapace's core.
 
 ### 6. If the app's number is not the hosted one
 

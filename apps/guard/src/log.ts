@@ -14,6 +14,7 @@ export type Kind =
   | 'yes.review'
   | 'yes.approve'
   | 'install.callback'
+  | 'proof'
   | 'error';
 
 export type Outcome =
@@ -23,6 +24,13 @@ export type Outcome =
   | 'passed'
   | 'held'
   | 'held-empty'
+  | 'held-fork'
+  | 'held-search'
+  | 'waiting'
+  | 'bad-token'
+  | 'bad-body'
+  | 'not-installed'
+  | 'not-needed'
   | 'refused'
   | 'job-not-done'
   | 'refused-too-big'
