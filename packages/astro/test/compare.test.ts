@@ -232,3 +232,47 @@ describe('what else search engines and AI tools read', () => {
     expect(hid.noindex.hidden).toEqual(['/about/']);
   });
 });
+
+describe('what an agent changes without being asked', () => {
+  const words = (n: number): string => Array.from({ length: n }, (_, i) => `word${i}`).join(' ');
+  const was = {
+    ...main,
+    'index.html': page('Home', `<p>${words(200)}</p><a href="tel:+15550100">Call</a> <a href="mailto:hello@shop.example?subject=Hi">Write</a> <a href="https://www.friend.example/a">Friend</a>`, '<meta property="og:image" content="https://shop.example/_share/index.png">'),
+    'contact/index.html': page('Contact', '<form class="form" action="https://forms.example/send"><input name="email"></form>'),
+    'about/index.html': page('About', '<form action="/thanks/"><input name="email"></form>'),
+  };
+  const now = {
+    ...main,
+    'index.html': page('Home', `<p>${words(120)}</p><script>${words(300)}</script><a href="tel:+15550199">Call</a> <a href="mailto:hello@shop.example">Write</a> <a href="https://friend.example/b">Friend</a> <a href="https://shop.example/about/">Us</a> <a href="https://casino.example/">Win</a>`),
+    'contact/index.html': page('Contact', '<form class="form" action="https://elsewhere.example/send"><input name="email"></form>'),
+    'about/index.html': page('About', '<p>Us</p>'),
+  };
+
+  test('fewer words, a form, a contact, a new site and a share picture', () => {
+    const found = compareBuilt(built(was), built(now));
+    expect(found.thinner).toEqual([{ address: '/', before: 203, after: 125 }]);
+    expect(found.forms).toEqual([
+      { address: '/about/', what: 'gone' },
+      { address: '/contact/', what: 'sends' },
+    ]);
+    expect(found.contacts).toEqual({ gone: ['tel:+15550100'], added: ['tel:+15550199'] });
+    expect(found.outside).toEqual(['casino.example']);
+    expect(found.share).toEqual(['/']);
+    const short = comparisonLines(found).join('\n');
+    expect(short).toContain('**1 page holds far fewer words:** `/` (203 to 125).');
+    expect(short).toContain('**A form is gone from** `/about/`.');
+    expect(short).toContain('another address:** `/contact/`.');
+    expect(short).toContain('(1 new, 1 gone)');
+    expect(short).not.toContain('15550199');
+    expect(short).toContain('1 site this site didn’t link to before: `casino.example`.');
+    const long = comparisonReport(found).join('\n');
+    expect(long).toContain('/ holds 125 words where the main branch holds 200.'.replace('200', '203'));
+    expect(long).toContain('New in a phone or email link: tel:+15550199.');
+    expect(long).toContain('Links to sites this site didn’t link to before: casino.example.');
+  });
+
+  test('a small edit says none of it', () => {
+    const found = compareBuilt(built(was), built({ ...was, 'index.html': was['index.html'].replace('word0 word1 word2', 'three new words here') }));
+    expect([found.thinner, found.forms, found.outside, found.share, found.contacts.added, found.contacts.gone]).toEqual([[], [], [], [], [], []]);
+  });
+});

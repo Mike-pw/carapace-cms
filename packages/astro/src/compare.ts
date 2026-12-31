@@ -58,7 +58,40 @@ export interface Comparison {
   copies: string[];
   /** Files for search engines and AI tools that main's site has and the change's doesn't, such as `llms.txt`. */
   lost: string[];
+  /** Pages that hold far fewer words than before, with the count on each side. */
+  thinner: { address: string; before: number; after: number }[];
+  /** Other sites the change links to that main's site links to nowhere. */
+  outside: string[];
+  /** Pages whose form is gone, or sends what a visitor writes to another address. */
+  forms: { address: string; what: 'gone' | 'sends' }[];
+  /** Phone numbers and email addresses in links, across the site: the ones that went and the ones that came. */
+  contacts: { gone: string[]; added: string[] };
+  /** Pages that had a picture for when they are shared and no longer do. */
+  share: string[];
 }
+
+/** A page counts as thinner when it lost this share of its words, and at least this many. */
+export const thinnerBy = { share: 0.3, words: 50 };
+
+const propertyOf = (html: string, name: string): string | undefined => {
+  for (const [tag] of headOf(html).matchAll(/<meta\b[^>]*>/gi)) if (attribute(tag, 'property')?.toLowerCase() === name) return attribute(tag, 'content');
+  return undefined;
+};
+/** How many words a visitor can read on a page: its body, without scripts, styles and tags. */
+const wordsIn = (html: string): number =>
+  html
+    .replace(headOf(html), '')
+    .replace(/<(script|style|template)\b[\s\S]*?<\/\1>/gi, ' ')
+    .replace(/<[^>]*>/g, ' ')
+    .split(/\s+/)
+    .filter((word) => /[\p{L}\p{N}]/u.test(word)).length;
+const linksIn = (html: string): string[] => [...html.matchAll(/<a\b[^>]*?\shref\s*=\s*"([^"]*)"/gi)].map((match) => match[1] ?? '');
+const hostOf = (href: string): string | undefined => /^(?:https?:)?\/\/([^/?#]+)/i.exec(href)?.[1]?.toLowerCase().replace(/^www\./, '');
+/** A phone number or an email address a link holds, without what follows a `?`. */
+const contactOf = (href: string): string | undefined => (/^(?:tel|mailto|sms):/i.test(href) ? decodeURIComponent(href.split('?')[0] ?? '').replace(/\s+/g, '').toLowerCase() : undefined);
+const formsIn = (html: string): string[] => [...html.matchAll(/<form\b[^>]*>/gi)].map(([tag]) => attribute(tag, 'action') ?? '');
+const setOf = <T>(pages: Map<string, string>, from: (html: string) => (T | undefined)[]): Set<T> =>
+  new Set([...pages.values()].flatMap(from).filter((each): each is T => each !== undefined));
 
 /** The files a site writes for search engines and AI tools, said by name when a change loses one. */
 const forReaders = ['robots.txt', 'llms.txt', 'llms-full.txt'];
@@ -286,6 +319,9 @@ export function compareBuilt(mainDir: string, changeDir: string, redirects?: Rea
   const data: Comparison['data'] = [];
   const canonical: string[] = [];
   const copies: string[] = [];
+  const thinner: Comparison['thinner'] = [];
+  const forms: Comparison['forms'] = [];
+  const share: string[] = [];
   for (const [address, now] of after.pages) {
     const was = before.pages.get(address);
     if (was === undefined) continue;
@@ -298,6 +334,12 @@ export function compareBuilt(mainDir: string, changeDir: string, redirects?: Rea
     const [lost, gained] = [kindsWas.filter((kind) => !kindsNow.includes(kind)), kindsNow.filter((kind) => !kindsWas.includes(kind))];
     if (lost.length + gained.length > 0) data.push({ address, lost, gained });
     if (canonicalOf(was) !== canonicalOf(now)) canonical.push(address);
+    const [wordsWas, wordsNow] = [wordsIn(was), wordsIn(now)];
+    if (wordsWas - wordsNow >= Math.max(thinnerBy.words, wordsWas * thinnerBy.share)) thinner.push({ address, before: wordsWas, after: wordsNow });
+    const [formsWas, formsNow] = [formsIn(was), formsIn(now)];
+    if (formsNow.length < formsWas.length) forms.push({ address, what: 'gone' });
+    else if (formsWas.length > 0 && formsWas.some((action) => !formsNow.includes(action))) forms.push({ address, what: 'sends' });
+    if (propertyOf(was, 'og:image') !== undefined && propertyOf(now, 'og:image') === undefined && !hidden(now)) share.push(address);
     if (address.endsWith('/') && before.files.has(copyOf(address)) && !after.files.has(copyOf(address)) && !hidden(now)) copies.push(address);
     if (was === now && rules.length === 0) continue;
     const [headWas, headNow] = [headOf(was), headOf(now)];
@@ -319,6 +361,9 @@ export function compareBuilt(mainDir: string, changeDir: string, redirects?: Rea
   changed.sort((a, b) => b.pieces - a.pieces || b.rules.length - a.rules.length || (a.address < b.address ? -1 : 1));
 
   const origin = (address: string): string => address.replace(/^https?:\/\/[^/]+/, '');
+  // Main's canonical and sitemap addresses count too, so the site's own address is never news.
+  const hostsWas = new Set([...setOf(before.pages, (html) => [...linksIn(html), canonicalOf(html)].map(hostOf)), ...[...before.sitemap, ...after.sitemap].map(hostOf)]);
+  const [contactsWas, contactsNow] = [setOf(before.pages, (html) => linksIn(html).map(contactOf)), setOf(after.pages, (html) => linksIn(html).map(contactOf))];
   const [mapWas, mapNow] = [new Set([...before.sitemap].map(origin)), new Set([...after.sitemap].map(origin))];
   return {
     pages: after.pages.size,
@@ -345,6 +390,11 @@ export function compareBuilt(mainDir: string, changeDir: string, redirects?: Rea
     data,
     canonical,
     copies,
+    thinner,
+    outside: [...setOf(after.pages, (html) => linksIn(html).map(hostOf))].filter((host) => !hostsWas.has(host)).sort(),
+    forms,
+    contacts: { gone: [...contactsWas].filter((each) => !contactsNow.has(each)).sort(), added: [...contactsNow].filter((each) => !contactsWas.has(each)).sort() },
+    share,
     // A sitemap can go by another name, so it is gone only when no sitemap is left.
     lost: [...forReaders.filter((file) => before.files.has(file) && !after.files.has(file)), ...(before.sitemap.size > 0 && after.sitemap.size === 0 ? ['sitemap.xml'] : [])],
   };
@@ -373,7 +423,13 @@ export const same = (found: Comparison): boolean =>
   found.data.length === 0 &&
   found.canonical.length === 0 &&
   found.copies.length === 0 &&
-  found.lost.length === 0;
+  found.lost.length === 0 &&
+  found.thinner.length === 0 &&
+  found.outside.length === 0 &&
+  found.forms.length === 0 &&
+  found.contacts.gone.length === 0 &&
+  found.contacts.added.length === 0 &&
+  found.share.length === 0;
 
 /** One line on why the pages changed, when one thing explains most of it. */
 function why(found: Comparison): string | undefined {
@@ -432,6 +488,20 @@ export function comparisonLines(found: Comparison, link: (address: string) => st
     );
   }
   if (found.robots.opened.length > 0) lines.push(`- \`robots.txt\` no longer keeps search engines out of ${count(found.robots.opened.length, 'page')}.`);
+  if (found.thinner.length > 0) {
+    lines.push(
+      `- **${count(found.thinner.length, 'page')} ${found.thinner.length === 1 ? 'holds' : 'hold'} far fewer words:** ${found.thinner.slice(0, 5).map(({ address, before, after }) => `${code(address)} (${before} to ${after})`).join(', ')}${found.thinner.length > 5 ? ` and ${found.thinner.length - 5} more` : ''}.`,
+    );
+  }
+  const formGone = found.forms.filter(({ what }) => what === 'gone');
+  const formSends = found.forms.filter(({ what }) => what === 'sends');
+  if (formGone.length > 0) lines.push(`- **A form is gone from** ${formGone.slice(0, 5).map(({ address }) => code(address)).join(', ')}.`);
+  if (formSends.length > 0) lines.push(`- **A form now sends what visitors write to another address:** ${formSends.slice(0, 5).map(({ address }) => code(address)).join(', ')}.`);
+  // Counted and not named: the short lines go into a comment anyone can read.
+  const contacts = found.contacts.gone.length + found.contacts.added.length;
+  if (contacts > 0) lines.push(`- **A phone number or an email address in a link changed** (${found.contacts.added.length} new, ${found.contacts.gone.length} gone). Check each is right.`);
+  if (found.outside.length > 0) lines.push(`- Links to ${count(found.outside.length, 'site')} this site didn’t link to before: ${found.outside.slice(0, 5).map(code).join(', ')}${found.outside.length > 5 ? ` and ${found.outside.length - 5} more` : ''}.`);
+  if (found.share.length > 0) lines.push(`- ${count(found.share.length, 'page')} lost the picture shown when ${found.share.length === 1 ? 'it is' : 'they are'} shared.`);
   for (const file of found.lost) lines.push(`- **${code(file)} is gone.** Search engines and AI tools read it.`);
   const less = found.data.filter(({ lost }) => lost.length > 0);
   if (less.length > 0) {
@@ -487,6 +557,14 @@ export function comparisonReport(found: Comparison): string[] {
     );
   }
   if (found.robots.opened.length > 0) lines.push('', `robots.txt no longer keeps search engines out of: ${found.robots.opened.join(', ')}.`);
+  for (const { address, before, after } of found.thinner) lines.push('', `${address} holds ${after} words where the main branch holds ${before}.`, '  fix: If the person didn’t ask for words to be taken out, put them back. Say what was cut when they did.');
+  for (const { address, what } of found.forms) {
+    lines.push('', what === 'gone' ? `${address} had a form on the main branch and has none now.` : `The form on ${address} now sends what a visitor writes to another address.`, '  fix: If the person didn’t ask for that, undo it. If they did, say it in the pull request.');
+  }
+  if (found.contacts.added.length > 0) lines.push('', `New in a phone or email link: ${found.contacts.added.join(', ')}.`, '  fix: Use only a number or an address the person gave you or that is in content/site.json. Never make one up.');
+  if (found.contacts.gone.length > 0) lines.push('', `No longer in any phone or email link: ${found.contacts.gone.join(', ')}.`);
+  if (found.outside.length > 0) lines.push('', `Links to sites this site didn’t link to before: ${found.outside.join(', ')}.`, '  fix: Open each one and see that it is the page you meant. Take out any link you didn’t check.');
+  if (found.share.length > 0) lines.push('', `No picture any more for when the page is shared: ${found.share.join(', ')}.`);
   for (const file of found.lost) lines.push('', `${file} is gone from the built site. Search engines and AI tools read it.`, '  fix: If the person didn’t ask for that, undo what stopped it being written.');
   for (const { address, lost, gained } of found.data) {
     if (lost.length > 0) lines.push('', `${address} no longer has structured data for: ${lost.join(', ')}.${gained.length > 0 ? ` It now has: ${gained.join(', ')}.` : ''}`, '  fix: If the person didn’t ask for that, put back the block or the metadata that wrote it.');
