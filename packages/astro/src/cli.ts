@@ -13,7 +13,7 @@ import { templateChanges } from './template.js';
 import { reportBuilt, type BuiltResult } from './check/html.js';
 import { check, formattedFiles, report, withoutRepeats } from './check/index.js';
 import { codeTools, reachLines as codeReachLines, scanned } from './check/code.js';
-import { browse, browserLine } from './browser.js';
+import { browse, browserLine, browserTime, hiddenSince } from './browser.js';
 import { builtPages } from './check/html.js';
 import { firstLines } from './first-lines.js';
 import { touchesPackages } from './packages.js';
@@ -315,13 +315,26 @@ async function checkBuild(root: string, axeFolder?: string, against?: Against, b
     const legacy = new Set(built.legacy);
     const opened = browser ? await browse(dist, builtPages(dist).filter((file) => !legacy.has(`/${file.replace(/(^|\/)index\.html$/, '$1')}`))).catch(() => undefined) : undefined;
     if (opened) built.problems.push(...opened.problems);
+    const axe = axeFolder === undefined ? undefined : await secondOpinion(path.join(work, 'dist'), axeFolder);
+    const pagesCompared = against === undefined ? undefined : await compared(root, against, work);
+    // The main branch's pages are opened too, where it built, to see whether a page shows less than it did.
+    // Only the pages both have, and for half the time: this look is for one finding.
+    const mainDist = path.join(work, 'main-dist');
+    if (opened?.shown && pagesCompared !== undefined && typeof pagesCompared !== 'string' && existsSync(mainDist)) {
+      const both = builtPages(mainDist).filter((file) => opened.shown?.[file] !== undefined);
+      const before = await browse(mainDist, both, { time: browserTime / 2 }).catch(() => undefined);
+      const hidden = before?.shown ? hiddenSince(opened.shown, before.shown) : [];
+      built.problems.push(...hidden);
+      // The line at the end counts these too: they were found in the browser.
+      opened.problems.push(...hidden);
+    }
     const browserSaid = opened ? browserLine(opened) : undefined;
-    // Both read the built pages, which are gone when this function ends.
+    // All of these read the built pages, which are gone when this function ends.
     return {
       built,
       ...(browserSaid ? { browser: browserSaid } : {}),
-      ...(axeFolder === undefined ? {} : { axe: await secondOpinion(path.join(work, 'dist'), axeFolder) }),
-      ...(against === undefined ? {} : { compared: await compared(root, against, work) }),
+      ...(axe === undefined ? {} : { axe }),
+      ...(pagesCompared === undefined ? {} : { compared: pagesCompared }),
     };
   } catch (error) {
     const { stdout = '', stderr = '', message = '' } = error as { stdout?: string; stderr?: string; message?: string };
