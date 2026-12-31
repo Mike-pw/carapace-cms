@@ -15,8 +15,13 @@ describe('the level of a path', () => {
     ['content/site.json', 2, 'siteData'],
     ['content/menu/prices.json', 2, 'data'],
     ['content/logo.svg', 2, 'data'],
-    ['src/styles/custom.css', 2, 'styles'],
-    ['src/setup/setup.css', 2, 'styles'],
+    // The theme file alone passes: the check holds it to named values. A rule can hide a page, so any other stylesheet waits.
+    ['src/styles/theme.css', 2, 'theme'],
+    ['src/styles/Theme.css', 3, 'styles'],
+    ['src/styles/custom.css', 3, 'styles'],
+    ['src/styles/theme.min.css', 3, 'styles'],
+    ['src/theme.css', 3, 'styles'],
+    ['src/setup/setup.css', 3, 'styles'],
     ['src/assets/fonts/manrope-latin-wght-normal.woff2', 2, 'assets'],
     ['src/setup/ideas.json', 2, 'data'],
     ['public/robots.txt', 2, 'served'],
@@ -134,10 +139,10 @@ describe('the table', () => {
 
 describe('a change', () => {
   test('takes the highest level among its files, and names only the kinds at that level first', () => {
-    const sorted = sort(['content/a.mdoc', 'src/styles/custom.css', 'src/layouts/Site.astro', 'src/blocks.mjs']);
+    const sorted = sort(['content/a.mdoc', 'src/styles/theme.css', 'src/layouts/Site.astro', 'src/blocks.mjs']);
     expect(sorted.level).toBe(3);
     expect(sorted.top.map(({ id }) => id)).toEqual(['blocks', 'layout']);
-    expect(sorted.all.map(({ id }) => id)).toEqual(['styles', 'blocks', 'layout']);
+    expect(sorted.all.map(({ id }) => id)).toEqual(['theme', 'blocks', 'layout']);
   });
 
   test('of content alone is level 1', () => {

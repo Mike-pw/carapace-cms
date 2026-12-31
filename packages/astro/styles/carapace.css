@@ -1,10 +1,11 @@
 /*
  * Carapace's stylesheet: the page frame the default layout draws, and one rule set per block
  * (by its class names). Every page in content/ gets it, as one file. It is Carapace's, so an
- * update replaces it. A site changes its look in src/styles/custom.css, which loads after this
- * file: set any of the custom properties below there, or add rules of its own.
+ * update replaces it. A site changes its look in two files that load after this one: it sets
+ * any of the custom properties below in src/styles/theme.css, and writes rules of its own in
+ * src/styles/custom.css.
  * The dark look is the second block below. It sets the same colours again and nothing else, so
- * a site that changes a colour sets it for dark too, in a block like it in custom.css.
+ * a site that changes a colour sets it for dark too, in a block like it in theme.css.
  * Global CSS only: Carapace blocks never use Astro's scoped styles.
  */
 

@@ -11,7 +11,7 @@ import { frameSrc } from './embeds.js';
 import { connectSrc, drawnForms, formAction } from './forms.js';
 import { drawnLists, siteActionAt, siteBusinessAt, siteLangAt, siteName, siteUrl, siteWordsAt, writeCopies, writeFound } from './found.js';
 import { writeHeaders } from './headers.js';
-import { siteStylesFile } from './folders.js';
+import { siteStylesFile, siteThemeFile } from './folders.js';
 import { legacyFiles } from './legacy.js';
 import { entriesMarkdown } from './lists.js';
 import { drawnSource } from './template.js';
@@ -166,7 +166,7 @@ export default function carapace(options: CarapaceOptions = {}): AstroIntegratio
             ? `export { default } from ${JSON.stringify(path.resolve(root, siteFile))};`
             : 'export default undefined;',
           // The order is the cascade: what the site sets wins over Carapace's defaults.
-          [stylesModule]: [ownStyles, ...(existsSync(path.resolve(root, siteStyles)) ? [path.resolve(root, siteStyles)] : [])]
+          [stylesModule]: [ownStyles, ...[siteThemeFile, siteStyles].map((file) => path.resolve(root, file)).filter((file) => existsSync(file))]
             .map((file) => `import ${JSON.stringify(file)};`)
             .join('\n'),
         };

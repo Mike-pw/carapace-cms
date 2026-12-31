@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { closest, isNear } from './closest.js';
-import { siteStylesFile } from './folders.js';
+import { siteStylesFile, siteThemeFile } from './folders.js';
 import type { Problem } from './check/page.js';
 
 /**
@@ -339,15 +339,104 @@ function numberedTime(name: string, value: string): boolean {
   });
 }
 
-/** What is wrong with the theme in a site's stylesheet, as text. `file` is its name in the site. */
-export function themeProblemsIn(source: string, file: string = siteStylesFile): Problem[] {
+/** What an `@font-face` in the theme file may say. */
+const fontFacts = new Set(['font-family', 'font-style', 'font-weight', 'font-stretch', 'font-display', 'src', 'unicode-range']);
+
+/** The size of every heading, times this: under the first a heading can't be read, and over the second it fills a phone. */
+export const headingScale = [0.5, 3] as const;
+
+/**
+ * What a theme file holds that isn't a named value or a font. The file passes with no approval, so it may hold only
+ * what can't hide, move or cover anything: names set on `:root`, the same inside the dark block, and `@font-face`.
+ * A rule belongs in the site's own stylesheet, which the owner approves. The text is read strictly, so nothing in
+ * it can mean one thing here and another in a browser: no backslash, and no brace, semicolon or comment mark inside quotes.
+ */
+export function namesOnlyProblems(source: string, file: string = siteThemeFile): Problem[] {
+  const found: Problem[] = [];
+  const lineOf = (at: number): number => source.slice(0, at).split('\n').length;
+  const refuse = (at: number, message: string, fix: string): void => void found.push({ level: 'error', file, line: lineOf(at), message, fix });
+  const toRules = `Move it to ${siteStylesFile}. A change there waits for the owner, since a rule can hide or move anything on a page.`;
+
+  // Read a character at a time, as a browser does: a comment mark inside quotes is no comment, and a quote inside a comment is no quote.
+  let css = '';
+  const quoted: { at: number; text: string }[] = [];
+  for (let at = 0; at < source.length; ) {
+    const char = source[at] ?? '';
+    if (char === '/' && source[at + 1] === '*') {
+      const end = source.indexOf('*/', at + 2);
+      const stop = end < 0 ? source.length : end + 2;
+      css += source.slice(at, stop).replace(/[^\n]/g, ' ');
+      at = stop;
+    } else if (char === '"' || char === "'") {
+      let stop = at + 1;
+      while (stop < source.length && source[stop] !== char && source[stop] !== '\n') stop += 1;
+      quoted.push({ at, text: source.slice(at + 1, stop) });
+      css += source.slice(at, stop + 1);
+      at = stop + 1;
+    } else {
+      css += char;
+      at += 1;
+    }
+  }
+  const slash = css.indexOf('\\');
+  if (slash >= 0) refuse(slash, 'The theme file holds a backslash.', 'Write the value without one. A font’s name goes in quotes as it is.');
+  for (const { at, text } of quoted) {
+    if (/[{};]|\/\*|\*\//.test(text)) refuse(at, 'The theme file holds a brace, a semicolon or a comment mark inside quotes.', 'Take it out of the quotes. Quotes here are for a font’s name and a font file’s address.');
+  }
+  const loads = /@import\b/i.exec(css);
+  if (loads) refuse(loads.index, 'The theme file loads another stylesheet.', `The theme holds named values and fonts. ${toRules}`);
+
+  for (const { prelude, within, body, start } of blocks(css)) {
+    const dark = within.length === 1 && isDark(within[0] ?? '');
+    if (prelude === '@font-face' && within.length === 0) {
+      // A font is a file and how to pick it. What changes the size its letters are drawn at could draw them at no size.
+      const odd = body.split(';').map((piece) => piece.split(':')[0]?.trim().toLowerCase() ?? '').find((name) => name && !fontFacts.has(name));
+      if (odd) refuse(start, `A font in the theme file sets '${odd.slice(0, 40)}'.`, `A font here takes ${[...fontFacts].join(', ')}.`);
+      continue;
+    }
+    if (prelude !== ':root' || (within.length > 0 && !dark)) {
+      refuse(start, `The theme file holds a rule, '${[...within, prelude].join(' { ').replace(/\s+/g, ' ').slice(0, 80)}'.`, `The theme holds named values on :root, the same inside @media (prefers-color-scheme: dark), and @font-face. ${toRules}`);
+      continue;
+    }
+    let at = start;
+    for (const piece of body.split(';')) {
+      const written = piece.trim();
+      const where = at + piece.indexOf(written);
+      at += piece.length + 1;
+      if (!written) continue;
+      const named = /^(--[\w-]+)\s*:\s*([\s\S]*)$/.exec(written);
+      if (!named) {
+        refuse(where, `The theme file sets '${written.split(':')[0]?.trim().slice(0, 40)}' on the whole page, which is a rule and not a named value.`, `A named value starts with two hyphens, such as --accent. ${toRules}`);
+        continue;
+      }
+      const [, name = '', value = ''] = named;
+      if (/\b(url|image-set|image)\(/i.test(value)) {
+        refuse(where, `'${name}' loads a file.`, `A named value is a colour, a font’s name, a size or a number. A picture behind something is a rule. ${toRules}`);
+      }
+      if (name === '--heading-scale') {
+        const scale = Number(value);
+        if (!(scale >= headingScale[0] && scale <= headingScale[1])) {
+          refuse(where, `'--heading-scale' is ${value.slice(0, 20)}. It is a plain number from ${headingScale[0]} to ${headingScale[1]}.`, 'Write a number such as 1.2, which draws every heading a fifth bigger.');
+        }
+      }
+    }
+  }
+  return found.sort((a, b) => a.line - b.line);
+}
+
+/**
+ * What is wrong with the theme in one of a site's stylesheets, as text. `file` is its name in the site.
+ * `under` is the stylesheet that loads before this one, whose values this one's are laid over. `beside` is
+ * the other stylesheet whichever way round, since a name of the site's own may be set in one and read in the other.
+ */
+export function themeProblemsIn(source: string, file: string = siteStylesFile, { under, beside }: { under?: string; beside?: string } = {}): Problem[] {
   const site = tokensOf(source);
   const known = [...new Set(ownTokens().map(({ name }) => name))];
   const found: Problem[] = [];
 
   // A name Carapace doesn't have, close to one it has, that nothing in the file reads: a typo, which
   // would change nothing and say nothing. A name the file reads with var() is the site's own.
-  const read = new Set([...withoutComments(source).matchAll(/var\(\s*(--[\w-]+)/g)].map((match) => match[1]));
+  const read = new Set([...withoutComments(`${source}\n${beside ?? under ?? ''}`).matchAll(/var\(\s*(--[\w-]+)/g)].map((match) => match[1]));
   for (const { name, line } of site) {
     if (known.includes(name) || read.has(name)) continue;
     const near = closest(name.slice(2), known.map((each) => each.slice(2)));
@@ -359,7 +448,7 @@ export function themeProblemsIn(source: string, file: string = siteStylesFile): 
   const set = new Set(site.map(({ name }) => name));
   const said = new Set<string>();
   for (const dark of [false, true]) {
-    const held = values([ownTokens(), site], dark);
+    const held = values([ownTokens(), ...(under === undefined ? [] : [tokensOf(under)]), site], dark);
     // The line to point at: where the site sets the name for this look, or where it sets it at all.
     const lineOf = (name: string): number | undefined =>
       (site.filter((token) => token.name === name && token.dark === dark).at(-1) ?? site.filter((token) => token.name === name).at(-1))?.line;
@@ -422,8 +511,15 @@ export function themeProblemsIn(source: string, file: string = siteStylesFile): 
   return [...found, ...motionProblemsIn(source, file)].sort((a, b) => a.line - b.line);
 }
 
-/** What is wrong with the theme of the site at `root`. A site with no stylesheet of its own has Carapace's, which passes. */
+/**
+ * What is wrong with the theme of the site at `root`: its theme file, then its own stylesheet, which loads after it
+ * and may set a name too. A site with neither has Carapace's theme, which passes.
+ */
 export function themeProblems(root: string): Problem[] {
-  const file = path.join(root, siteStylesFile);
-  return existsSync(file) ? themeProblemsIn(readFileSync(file, 'utf8')) : [];
+  const text = (name: string): string | undefined => (existsSync(path.join(root, name)) ? readFileSync(path.join(root, name), 'utf8') : undefined);
+  const [theme, styles] = [text(siteThemeFile), text(siteStylesFile)];
+  return [
+    ...(theme === undefined ? [] : [...namesOnlyProblems(theme), ...themeProblemsIn(theme, siteThemeFile, styles === undefined ? {} : { beside: styles })]),
+    ...(styles === undefined ? [] : themeProblemsIn(styles, siteStylesFile, theme === undefined ? {} : { under: theme, beside: theme })),
+  ];
 }

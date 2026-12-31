@@ -8,7 +8,9 @@
  *
  * 1. Content. Passes.
  * 2. Can't run code. Passes: the check reads these files and refuses what is wrong in one (since 2026-12-29).
- * 3. The site's own code. "Needs your OK", one button.
+ *    A stylesheet is not one of them, though it can't run: a rule can hide or cover a page. Only the theme
+ *    file is, which the check holds to named values (since 2026-12-30).
+ * 3. The site's own code, and its CSS rules. "Needs your OK", one button.
  * 4. Carapace's core. "Not allowed", no button.
  */
 export type Level = 1 | 2 | 3 | 4;
@@ -46,12 +48,12 @@ export const kinds = {
     'The menu and the footer, on a phone and on a computer.',
     'Nothing. A menu link or the site’s name goes in content/site.json.',
   ),
-  styles: kind(
+  theme: kind(
     2,
-    'Styles',
-    'How the site looks: colours, fonts, spacing.',
+    'The theme',
+    'The site’s named colours, fonts and sizes. The check holds the file to names and fonts, and holds its colours to what can be read.',
     'The home page and one long page, in light and dark, on a phone and on a computer.',
-    'Nothing. Colours, fonts and extra styling go in src/styles/custom.css.',
+    'Nothing. A colour, a font or a size goes in src/styles/theme.css.',
   ),
   assets: kind(
     2,
@@ -88,6 +90,13 @@ export const kinds = {
     'Which layout the site uses, where its forms send answers, which other sites it may embed, whether visits are counted, and its collections with the fields each entry has.',
     'What the check’s comment says was added or taken away, by name. Then the page with the form or the embed.',
     'Nothing. A form’s address, an embed’s host and analytics go in carapace.settings.json.',
+  ),
+  styles: kind(
+    3,
+    'CSS rules',
+    'How any part of a page is drawn. A rule can move, cover or hide anything on a page.',
+    'The home page and one long page, in light and dark, on a phone and on a computer.',
+    'A colour, a font or a size is a named value in src/styles/theme.css, which passes by itself. A rule of the site’s own goes in src/styles/custom.css.',
   ),
   blocks: kind(
     3,
@@ -158,7 +167,7 @@ export const kinds = {
     'How the site is built',
     'The build’s own config. The build runs these files as code, before any check reads them.',
     undefined,
-    'A setting goes in carapace.settings.json. A block goes in src/blocks.mjs. Styling goes in src/styles/custom.css.',
+    'A setting goes in carapace.settings.json. A block goes in src/blocks.mjs. A colour or a font goes in src/styles/theme.css.',
   ),
   secrets: kind(
     4,
@@ -318,6 +327,9 @@ export function kindOf(path: string): KindId {
     if (p === 'src/blocks.mjs' || under('src/blocks/')) return 'blocks';
     if (under('src/layouts/')) return 'layout';
     if (under('src/pages/')) return 'pages';
+    // The one stylesheet the check holds to named values. Any other can hold a rule.
+    // By its exact name, as the check reads it: on a system that tells Theme.css from theme.css, the other is another file.
+    if (path === 'src/styles/theme.css') return 'theme';
     if (STYLE_TYPES.has(type)) return 'styles';
     if (DESIGN_TYPES.has(type)) return 'assets';
     return cantRun ? 'data' : 'code';

@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, describe, expect, test } from 'vitest';
-import { colourOf, contrast, coverShare, fontFiles, leastContrast, ownTokens, pairs, themeProblems, themeProblemsIn, tokensOf, motionProblemsIn } from '../src/theme.js';
+import { colourOf, contrast, coverShare, fontFiles, leastContrast, namesOnlyProblems, ownTokens, pairs, themeProblems, themeProblemsIn, tokensOf, motionProblemsIn } from '../src/theme.js';
 
 const repo = path.join(import.meta.dirname, '../../..');
 
@@ -82,7 +82,8 @@ describe("Carapace's own theme", () => {
   });
 
   test("the starter's stylesheet and the fixtures' pass", () => {
-    for (const file of ['starter/src/styles/custom.css', 'packages/astro/test/fixtures/own-styles/src/styles/custom.css']) {
+    expect(namesOnlyProblems(readFileSync(path.join(repo, 'starter/src/styles/theme.css'), 'utf8'))).toEqual([]);
+    for (const file of ['starter/src/styles/theme.css', 'starter/src/styles/custom.css', 'packages/astro/test/fixtures/own-styles/src/styles/custom.css']) {
       expect(themeProblemsIn(readFileSync(path.join(repo, file), 'utf8')), file).toEqual([]);
     }
   });
@@ -292,5 +293,82 @@ describe('the words on a cover', () => {
   test('the stylesheet draws the layer at the share the check counts with', () => {
     const css = readFileSync(path.join(repo, 'packages/astro/styles/carapace.css'), 'utf8');
     expect(css).toMatch(new RegExp(`\\.hero-cover::before \\{[^}]*background: var\\(--cover\\);\\s*opacity: ${coverShare};`));
+  });
+});
+
+describe('the theme file holds named values and fonts, and nothing else', () => {
+  const said = (source: string): string[] => namesOnlyProblems(source).map(({ level, line, message }) => `${level} ${line} ${message}`);
+  const font = "@font-face {\n  font-family: 'Manrope';\n  font-weight: 200 800;\n  font-display: swap;\n  src: url('../assets/fonts/manrope.woff2') format('woff2');\n  unicode-range: U+0000-00FF;\n}\n";
+
+  test('names on :root, the same in the dark block, a font and comments pass', () => {
+    expect(said(`/* The site's theme; with a brace } and a "quote" in a comment. */\n${font}:root {\n  --accent: #ff7a59;\n  --font-heading: 'Manrope', ui-sans-serif, "Helvetica Neue";\n  --heading-scale: 1.2;\n  --shadow: 0 1px 2px rgb(0 0 0 / 6%), 0 8px 24px rgb(0 0 0 / 6%);\n  --brand-green: color-mix(in srgb, var(--accent) 8%, var(--paper));\n}\n@media (prefers-color-scheme: dark) {\n  :root {\n    --accent: #ff7a59;\n  }\n}\n`)).toEqual([]);
+    expect(said('')).toEqual([]);
+  });
+
+  test('a rule is refused, with where it goes', () => {
+    const [problem, ...rest] = namesOnlyProblems(':root {\n  --accent: #ff7a59;\n}\nmain {\n  display: none;\n}\n');
+    expect(rest).toEqual([]);
+    expect(problem).toEqual({
+      level: 'error',
+      file: 'src/styles/theme.css',
+      line: 4,
+      message: "The theme file holds a rule, 'main'.",
+      fix: 'The theme holds named values on :root, the same inside @media (prefers-color-scheme: dark), and @font-face. Move it to src/styles/custom.css. A change there waits for the owner, since a rule can hide or move anything on a page.',
+    });
+  });
+
+  test.each([
+    ['a rule beside :root', ':root, main { --accent: red; }', "error 1 The theme file holds a rule, ':root, main'."],
+    ['a rule inside the dark block', '@media (prefers-color-scheme: dark) { p { color: red; } }', "error 1 The theme file holds a rule, '@media (prefers-color-scheme: dark) { p'."],
+    ['names inside another at-rule', '@media (min-width: 1px) { :root { --accent: red; } }', "error 1 The theme file holds a rule, '@media (min-width: 1px) { :root'."],
+    ['a property on the whole page', ':root {\n  --accent: red;\n  font-size: 0;\n}', "error 3 The theme file sets 'font-size' on the whole page, which is a rule and not a named value."],
+    ['another stylesheet', "@import './more.css';\n:root { --accent: red; }", 'error 1 The theme file loads another stylesheet.'],
+    ['a value that loads a file', ':root { --paper: url(/dot.png); }', "error 1 '--paper' loads a file."],
+    ['headings drawn at no size', ':root { --heading-scale: 0; }', "error 1 '--heading-scale' is 0. It is a plain number from 0.5 to 3."],
+    ['a heading size that is a sum', ':root { --heading-scale: calc(0 * 1); }', "error 1 '--heading-scale' is calc(0 * 1). It is a plain number from 0.5 to 3."],
+    ['a font drawn at no size', "@font-face { font-family: 'X'; src: url('./x.woff2'); size-adjust: 0%; }", "error 1 A font in the theme file sets 'size-adjust'."],
+    ['a backslash', ':root { --accent: r\\65 d; }', 'error 1 The theme file holds a backslash.'],
+  ])('%s is refused', (_, source, line) => {
+    expect(said(source)).toContain(line);
+  });
+
+  test('nothing in quotes or in a comment can hide a rule from the check', () => {
+    // A comment mark inside quotes is no comment to a browser, so what follows it is still read.
+    expect(said(':root { --x: "/*"; }\nmain { display: none; }\n:root { --y: "*/"; }')).toContain("error 2 The theme file holds a rule, 'main'.");
+    expect(said(':root { --x: "/*"; }')).toContain('error 1 The theme file holds a brace, a semicolon or a comment mark inside quotes.');
+    // A quote inside a comment is no quote, so it can't swallow the lines after it.
+    expect(said("/* it's */\nmain { display: none; }\n/* it's */")).toEqual(["error 2 The theme file holds a rule, 'main'."]);
+    expect(said(':root { --x: "}"; } main { display: none; }')).toContain('error 1 The theme file holds a brace, a semicolon or a comment mark inside quotes.');
+  });
+});
+
+describe('a site with a theme file and a stylesheet of its own', () => {
+  const root = mkdtempSync(path.join(tmpdir(), 'carapace-theme-two-'));
+  afterAll(() => rmSync(root, { recursive: true, force: true }));
+  mkdirSync(path.join(root, 'src/styles'), { recursive: true });
+  const write = (name: string, text: string): void => writeFileSync(path.join(root, 'src/styles', name), text);
+
+  test('each file is read, and a name set in one and read in the other is the site’s own', () => {
+    write('theme.css', ':root {\n  --radius: 4px;\n  --acent: #ff7a59;\n}\n');
+    write('custom.css', '.intro {\n  border-top: 4px solid var(--acent);\n}\n');
+    expect(themeProblems(root)).toEqual([]);
+    write('custom.css', '.intro {\n  border-top: 4px solid red;\n}\n');
+    expect(themeProblems(root).map(({ file, message }) => `${file} ${message}`)).toEqual(["src/styles/theme.css Carapace has no '--acent', so this line changes nothing."]);
+  });
+
+  test('the stylesheet loads last, so a colour it sets is held against the theme’s', () => {
+    write('theme.css', ':root {\n  --paper: #101010;\n  --paper-2: #181818;\n  --text: #f0f0f0;\n  --muted: #c0c0c0;\n  --ink: #ffffff;\n  --accent-ink: #9dbaff;\n  --field: #101010;\n  --note-soft: #181818;\n  --tip-soft: #181818;\n  --warn-soft: #181818;\n  --error-soft: #181818;\n}\n');
+    write('custom.css', '');
+    expect(themeProblems(root).filter(({ level }) => level === 'error')).toEqual([]);
+    write('custom.css', ':root {\n  --text: #202020;\n}\n');
+    const found = themeProblems(root).filter(({ level }) => level === 'error');
+    expect(found.every(({ file }) => file === 'src/styles/custom.css')).toBe(true);
+    expect(found[0]?.message).toMatch(/^'--text' on '--paper' is 1\.\d:1 in light\./);
+  });
+
+  test('a rule in the theme file is an error of the check', () => {
+    write('theme.css', 'main { display: none; }\n');
+    write('custom.css', '');
+    expect(themeProblems(root).map(({ level, file, message }) => `${level} ${file} ${message}`)).toEqual(["error src/styles/theme.css The theme file holds a rule, 'main'."]);
   });
 });

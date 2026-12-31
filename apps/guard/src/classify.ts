@@ -2,7 +2,7 @@
 //
 // A change takes the highest level among the files it touches ("Levels of
 // change" in the spec). Content passes by itself, and so does a file that
-// can't run code (a style, a font, a picture, data, text): the site's own
+// can't run code (the theme's named values, a font, a picture, data, text): the site's own
 // check reads those files and refuses what is wrong in one, and the rule on
 // the branch requires that check (step L5, point 12, 2026-12-29). The site's
 // own code is held for the owner's yes: one button. A change
@@ -87,7 +87,7 @@ export function classify(files: readonly ChangedFile[], changedFiles: number, _p
 export function explain(verdict: Verdict): string {
   if (verdict.pass)
     return verdict.cantRun
-      ? 'Every changed file is content or a file that can’t run code, such as a style, a font, a picture or data. The site’s own check reads those.'
+      ? 'Every changed file is content or a file that can’t run code, such as the theme, a font, a picture or data. The site’s own check reads those.'
       : 'Every changed file is a page or an image inside content/.';
   if (verdict.why === 'empty') return 'This change has no files in it, so there is nothing to pass.';
   if (!('sorted' in verdict))

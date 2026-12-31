@@ -19,7 +19,7 @@ A browser that doesn't know one of these shows the page without it. Nothing else
 
 ## Faster, slower, or none
 
-Two names in `src/styles/custom.css`, inside `:root { }`:
+Two names in `src/styles/theme.css`, inside `:root { }`:
 
 ```css
 :root {
