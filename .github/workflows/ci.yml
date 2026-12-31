@@ -16,9 +16,9 @@ jobs:
     name: Build and test the packages
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
         with:
           node-version-file: .node-version
           cache: pnpm
@@ -31,9 +31,9 @@ jobs:
     name: Packed packages build a fresh site
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
         with:
           node-version-file: .node-version
           cache: pnpm
@@ -44,9 +44,9 @@ jobs:
     name: The starter builds, on the published package and on this repo's
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
         with:
           node-version-file: .node-version
           cache: pnpm
@@ -76,9 +76,9 @@ jobs:
     name: Our website builds on this repo's package
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
         with:
           node-version-file: .node-version
           cache: pnpm
@@ -86,7 +86,7 @@ jobs:
       - name: Pack this repo's package
         run: pnpm --filter @carapace-cms/astro pack --pack-destination "$RUNNER_TEMP/pack"
       # carapace-cms.com lives in its own repo. It is public, so no token is needed.
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           repository: Mike-pw/carapace-website
           path: website
@@ -108,16 +108,16 @@ jobs:
     name: Pack the installer
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
         with:
           node-version-file: .node-version
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter create-carapace pack --pack-destination "$RUNNER_TEMP/installer"
       - run: pnpm --filter @carapace-cms/astro pack --pack-destination "$RUNNER_TEMP/installer"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: installer
           path: ${{ runner.temp }}/installer/*.tgz
@@ -140,10 +140,10 @@ jobs:
       run:
         shell: bash
     steps:
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 24
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: installer
           path: installer
