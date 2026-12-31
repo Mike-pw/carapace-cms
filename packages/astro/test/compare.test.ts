@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { describe, expect, test } from 'vitest';
-import { addressOf, compareBuilt, comparisonLines, comparisonReport, evenOut, keptOut, rulesOf, same } from '../src/compare.js';
+import { addressOf, compareBuilt, comparisonLines, comparisonReport, evenOut, keptOut, kindsIn, rulesOf, same } from '../src/compare.js';
 
 /** Two built sites, compared (step L5, point 11): which pages a change makes come out differently, and why. */
 
@@ -179,5 +179,56 @@ describe('robots.txt, before and after', () => {
   test('the same robots.txt on both sides says nothing', () => {
     const shut = { ...main, 'robots.txt': 'User-agent: *\nDisallow: /old/\n' };
     expect(same(compareBuilt(built(shut), built(shut)))).toBe(true);
+  });
+});
+
+describe('what else search engines and AI tools read', () => {
+  const ld = (json: string): string => `<script type="application/ld+json">${json}</script>`;
+  const full = {
+    ...main,
+    'index.html': page('Home', '<p>Hello</p>', `<link rel="canonical" href="https://shop.example/">${ld('{"@context":"https://schema.org","@graph":[{"@type":"WebSite"},{"@type":["WebPage","FAQPage"],"mainEntity":[{"@type":"Question"}]}]}')}`),
+    'index.md': '# Home',
+    'about/index.md': '# About',
+    'llms.txt': '# Shop',
+    'llms-full.txt': '# Shop',
+    'robots.txt': 'User-agent: *\nAllow: /\n',
+  };
+
+  test('every kind a page’s structured data names', () => {
+    expect(kindsIn(full['index.html'])).toEqual(['FAQPage', 'Question', 'WebPage', 'WebSite']);
+    expect(kindsIn(`<head>${ld('{not json')}</head>`)).toEqual([]);
+  });
+
+  test('a lost kind, a changed canonical, a lost copy and a lost file are each said', () => {
+    const { 'llms.txt': _llms, 'about/index.md': _copy, ...rest } = full;
+    const change = { ...rest, 'index.html': page('Home', '<p>Hello</p>', `<link rel="canonical" href="https://shop.example/home/">${ld('{"@type":"WebSite"}')}`) };
+    const found = compareBuilt(built(full), built(change));
+    expect(found.data).toEqual([{ address: '/', lost: ['FAQPage', 'Question', 'WebPage'], gained: [] }]);
+    expect(found.canonical).toEqual(['/']);
+    expect(found.copies).toEqual(['/about/']);
+    expect(found.lost).toEqual(['llms.txt']);
+    const { 'sitemap.xml': _map, ...bare } = full;
+    expect(compareBuilt(built(full), built(bare)).lost).toEqual(['sitemap.xml']);
+    expect(compareBuilt(built(full), built({ ...bare, 'sitemap-0.xml': full['sitemap.xml'] })).lost).toEqual([]);
+    const short = comparisonLines(found).join('\n');
+    expect(short).toContain('**`llms.txt` is gone.**');
+    expect(short).toContain('**Structured data is gone from 1 page:** `/` (FAQPage, Question, WebPage)');
+    expect(short).toContain('The canonical address changed on 1 page.');
+    expect(short).toContain('1 page lost its Markdown copy, which AI tools read: `/about/`.');
+    const long = comparisonReport(found).join('\n');
+    expect(long).toContain('/ no longer has structured data for: FAQPage, Question, WebPage.');
+    expect(long).toContain('llms.txt is gone from the built site.');
+    expect(long).toContain('No Markdown copy any more for: /about/.');
+  });
+
+  test('what a change adds is a plain line, and a page newly hidden is not said to have lost its copy', () => {
+    const found = compareBuilt(built(main), built(full));
+    expect(found.data).toEqual([{ address: '/', lost: [], gained: ['FAQPage', 'Question', 'WebPage', 'WebSite'] }]);
+    expect(found.lost).toEqual([]);
+    expect(comparisonLines(found).join('\n')).toContain('- Structured data added on 1 page.');
+    const { 'about/index.md': _copy, ...rest } = full;
+    const hid = compareBuilt(built(full), built({ ...rest, 'about/index.html': page('About', '<div class="card"><p>Us</p></div>', '<meta name="robots" content="noindex">') }));
+    expect(hid.copies).toEqual([]);
+    expect(hid.noindex.hidden).toEqual(['/about/']);
   });
 });

@@ -50,7 +50,44 @@ export interface Comparison {
   redirects: string[];
   /** Pages `robots.txt` newly tells every search engine to stay out of, and pages it no longer does. */
   robots: { blocked: string[]; opened: string[] };
+  /** Pages whose structured data (JSON-LD) names other kinds of thing than before, such as `FAQPage`. */
+  data: { address: string; lost: string[]; gained: string[] }[];
+  /** Pages whose canonical address changed. */
+  canonical: string[];
+  /** Pages that had a Markdown copy beside them and no longer do. */
+  copies: string[];
+  /** Files for search engines and AI tools that main's site has and the change's doesn't, such as `llms.txt`. */
+  lost: string[];
 }
+
+/** The files a site writes for search engines and AI tools, said by name when a change loses one. */
+const forReaders = ['robots.txt', 'llms.txt', 'llms-full.txt'];
+
+/** The kinds of thing a page's structured data names: every `@type` in its JSON-LD. A block that doesn't parse names none. */
+export function kindsIn(html: string): string[] {
+  const kinds = new Set<string>();
+  const walk = (value: unknown): void => {
+    if (Array.isArray(value)) return value.forEach(walk);
+    if (typeof value !== 'object' || value === null) return;
+    const kind = (value as Record<string, unknown>)['@type'];
+    for (const name of Array.isArray(kind) ? kind : [kind]) if (typeof name === 'string') kinds.add(name);
+    Object.values(value).forEach(walk);
+  };
+  for (const [, json = ''] of html.matchAll(/<script\b[^>]*type\s*=\s*"application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/gi)) {
+    try {
+      walk(JSON.parse(json));
+    } catch {
+      // Whether it parses is the check's to say.
+    }
+  }
+  return [...kinds].sort();
+}
+const canonicalOf = (html: string): string => {
+  for (const [tag] of headOf(html).matchAll(/<link\b[^>]*>/gi)) if (attribute(tag, 'rel')?.toLowerCase() === 'canonical') return attribute(tag, 'href') ?? '';
+  return '';
+};
+/** Where a page's Markdown copy sits: `about/index.md` beside `about/index.html`. */
+const copyOf = (address: string): string => `${address.slice(1)}index.md`;
 
 /**
  * The addresses `robots.txt` tells every crawler to stay out of: what `Disallow` says under `User-agent: *`,
@@ -182,7 +219,7 @@ export function rulesOf(css: string): Map<string, string> {
   return rules;
 }
 
-function siteOf(dir: string): { pages: Map<string, string>; rules: Map<string, string>; sitemap: Set<string>; redirects: Map<string, string>; robots: string } {
+function siteOf(dir: string): { pages: Map<string, string>; rules: Map<string, string>; sitemap: Set<string>; redirects: Map<string, string>; robots: string; files: Set<string> } {
   const files = filesUnder(dir);
   const read = (file: string): string => readFileSync(path.join(dir, file), 'utf8');
   const pages = new Map(files.filter((file) => file.endsWith('.html')).map((file) => [addressOf(file), evenOut(read(file))]));
@@ -203,7 +240,7 @@ function siteOf(dir: string): { pages: Map<string, string>; rules: Map<string, s
       if (from && to && !from.startsWith('#')) redirects.set(from, to);
     }
   }
-  return { pages, rules, sitemap, redirects, robots: files.includes('robots.txt') ? read('robots.txt') : '' };
+  return { pages, rules, sitemap, redirects, robots: files.includes('robots.txt') ? read('robots.txt') : '', files: new Set(files) };
 }
 
 /** The classes a selector names, without what its at-rules say. */
@@ -246,6 +283,9 @@ export function compareBuilt(mainDir: string, changeDir: string, redirects?: Rea
   const titles: Comparison['titles'] = [];
   const descriptions: string[] = [];
   const noindex = { hidden: [] as string[], shown: [] as string[] };
+  const data: Comparison['data'] = [];
+  const canonical: string[] = [];
+  const copies: string[] = [];
   for (const [address, now] of after.pages) {
     const was = before.pages.get(address);
     if (was === undefined) continue;
@@ -254,6 +294,11 @@ export function compareBuilt(mainDir: string, changeDir: string, redirects?: Rea
     if ((metaOf(was, 'description') ?? '') !== (metaOf(now, 'description') ?? '')) descriptions.push(address);
     if (!hidden(was) && hidden(now)) noindex.hidden.push(address);
     if (hidden(was) && !hidden(now)) noindex.shown.push(address);
+    const [kindsWas, kindsNow] = [kindsIn(was), kindsIn(now)];
+    const [lost, gained] = [kindsWas.filter((kind) => !kindsNow.includes(kind)), kindsNow.filter((kind) => !kindsWas.includes(kind))];
+    if (lost.length + gained.length > 0) data.push({ address, lost, gained });
+    if (canonicalOf(was) !== canonicalOf(now)) canonical.push(address);
+    if (address.endsWith('/') && before.files.has(copyOf(address)) && !after.files.has(copyOf(address)) && !hidden(now)) copies.push(address);
     if (was === now && rules.length === 0) continue;
     const [headWas, headNow] = [headOf(was), headOf(now)];
     const [bodyWas, bodyNow] = [piecesOf(was.replace(headWas, '')), piecesOf(now.replace(headNow, ''))];
@@ -297,6 +342,11 @@ export function compareBuilt(mainDir: string, changeDir: string, redirects?: Rea
       blocked: [...after.pages.keys()].filter((address) => outNow(address) && !outWas(address)).sort(),
       opened: [...after.pages.keys()].filter((address) => !outNow(address) && outWas(address)).sort(),
     },
+    data,
+    canonical,
+    copies,
+    // A sitemap can go by another name, so it is gone only when no sitemap is left.
+    lost: [...forReaders.filter((file) => before.files.has(file) && !after.files.has(file)), ...(before.sitemap.size > 0 && after.sitemap.size === 0 ? ['sitemap.xml'] : [])],
   };
 }
 
@@ -319,7 +369,11 @@ export const same = (found: Comparison): boolean =>
   found.sitemap.dropped.length === 0 &&
   found.redirects.length === 0 &&
   found.robots.blocked.length === 0 &&
-  found.robots.opened.length === 0;
+  found.robots.opened.length === 0 &&
+  found.data.length === 0 &&
+  found.canonical.length === 0 &&
+  found.copies.length === 0 &&
+  found.lost.length === 0;
 
 /** One line on why the pages changed, when one thing explains most of it. */
 function why(found: Comparison): string | undefined {
@@ -378,6 +432,17 @@ export function comparisonLines(found: Comparison, link: (address: string) => st
     );
   }
   if (found.robots.opened.length > 0) lines.push(`- \`robots.txt\` no longer keeps search engines out of ${count(found.robots.opened.length, 'page')}.`);
+  for (const file of found.lost) lines.push(`- **${code(file)} is gone.** Search engines and AI tools read it.`);
+  const less = found.data.filter(({ lost }) => lost.length > 0);
+  if (less.length > 0) {
+    lines.push(
+      `- **Structured data is gone from ${count(less.length, 'page')}:** ${less.slice(0, 5).map(({ address, lost }) => `${code(address)} (${lost.join(', ')})`).join(', ')}${less.length > 5 ? ` and ${less.length - 5} more` : ''}. Search engines use it to show more than a title.`,
+    );
+  }
+  const more = found.data.filter(({ lost, gained }) => lost.length === 0 && gained.length > 0);
+  if (more.length > 0) lines.push(`- Structured data added on ${count(more.length, 'page')}.`);
+  if (found.canonical.length > 0) lines.push(`- The canonical address changed on ${count(found.canonical.length, 'page')}. It tells search engines which address is the real one.`);
+  if (found.copies.length > 0) lines.push(`- ${count(found.copies.length, 'page')} lost ${found.copies.length === 1 ? 'its' : 'their'} Markdown copy, which AI tools read: ${found.copies.slice(0, 5).map(code).join(', ')}${found.copies.length > 5 ? ` and ${found.copies.length - 5} more` : ''}.`);
   if (found.titles.length > 0 || found.descriptions.length > 0) {
     const pages = new Set([...found.titles.map(({ address }) => address), ...found.descriptions]);
     lines.push(`- What a search result shows changed on ${count(pages.size, 'page')} (the title or the description).`);
@@ -422,6 +487,13 @@ export function comparisonReport(found: Comparison): string[] {
     );
   }
   if (found.robots.opened.length > 0) lines.push('', `robots.txt no longer keeps search engines out of: ${found.robots.opened.join(', ')}.`);
+  for (const file of found.lost) lines.push('', `${file} is gone from the built site. Search engines and AI tools read it.`, '  fix: If the person didn’t ask for that, undo what stopped it being written.');
+  for (const { address, lost, gained } of found.data) {
+    if (lost.length > 0) lines.push('', `${address} no longer has structured data for: ${lost.join(', ')}.${gained.length > 0 ? ` It now has: ${gained.join(', ')}.` : ''}`, '  fix: If the person didn’t ask for that, put back the block or the metadata that wrote it.');
+    else lines.push('', `${address} now has structured data for: ${gained.join(', ')}.`);
+  }
+  if (found.canonical.length > 0) lines.push('', `The canonical address changed on: ${found.canonical.join(', ')}.`, '  fix: Tell the person. It tells search engines which address is the real one.');
+  if (found.copies.length > 0) lines.push('', `No Markdown copy any more for: ${found.copies.join(', ')}.`, '  fix: A hand-written page has no copy. If the page was moved out of content/, tell the person.');
   for (const { address, before, after } of found.titles) lines.push('', `${address} has a new title: '${after}'. Before: '${before}'.`);
   if (found.descriptions.length > 0) lines.push('', `A new description: ${found.descriptions.join(', ')}.`);
   if (found.sitemap.added.length > 0) lines.push('', `Joined the sitemap: ${found.sitemap.added.join(', ')}.`);
