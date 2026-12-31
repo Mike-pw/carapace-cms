@@ -199,7 +199,7 @@ describe('the four blocks in a built site', () => {
     expect(html).toContain('You need <output class="output" data-value="pizzas" data-format="number">4</output> pizzas, <output class="output" data-value="cost" data-format="number">56</output> dollars.');
     // What doesn't show at the start is hidden in the page itself.
     expect(html).toMatch(/<div class="callout callout-note" role="note" data-visible="guests 20 >" hidden>/);
-    expect(html).toMatch(/<div class="card card-plain card-span-1" data-visible="guests 20 <=">/);
+    expect(html).toMatch(/<div class="card card-plain card-span-1" data-visible="guests 20 (?:<|&lt;)=">/);
     expect(html.match(/<script type="module"/g)).toHaveLength(1);
     // A choice, a tick box and a slider are the browser's own, each off and at its start.
     expect(html).toMatch(/<p class="input"><label>Size <select data-sum="size" disabled><option value="8">Small<\/option><option value="12" selected>Large<\/option><\/select><\/label><\/p>/);
