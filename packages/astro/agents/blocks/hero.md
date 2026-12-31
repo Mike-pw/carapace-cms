@@ -8,6 +8,7 @@ The opening of a page: its heading, a line or two, a button and a picture. A pag
 - `layout` (string, optional). The picture is beside the words with `split`, under them with `stacked`, behind them and edge to edge with `cover`. One of `"split"`, `"stacked"`, `"cover"`. Default `"split"`.
 - `focus` (string, optional). The part of the picture the crop keeps. One of `"center"`, `"top"`, `"bottom"`, `"left"`, `"right"`. Default `"center"`.
 - `typed` (boolean, optional). Writes the heading out letter by letter, once. Decoration: only when asked. Default `false`.
+- `.name` (optional). A name of the site's own, to style this one in `custom.css`: `{% hero .intro %}` is `.intro` there.
 
 Holds Markdown and other blocks.
 

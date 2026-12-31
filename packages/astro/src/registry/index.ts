@@ -1281,4 +1281,11 @@ Pick a day on the booking page.
 };
 
 /** Every block a page may hold. It is the whole grammar: a tag that isn't here fails. Everything else is a site's own block or an add-on. */
+/**
+ * The blocks that take a name of the site's own, so its stylesheet can style one of them and not the rest:
+ * `{% section .intro %}` is `.intro` in `src/styles/custom.css`. It is Markdoc's own shorthand for a class.
+ * These are the blocks that lay a page out. A name on a line of text or a picture would be a way round the registry.
+ */
+export const namedBlocks: readonly string[] = ['section', 'grid', 'stack', 'card', 'hero'];
+
 export const registry: Registry = { ...core, ...replaced };

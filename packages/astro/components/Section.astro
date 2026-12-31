@@ -3,7 +3,8 @@
 import ScrollWatch from './ScrollWatch.astro';
 
 // `visibleSteps` and `visibleHidden` come from the build, for a section with `visible`.
-const { tone, width, reveal, visibleSteps, visibleHidden } = Astro.props;
+// `class` is the section's own name, for the site's stylesheet: {% section .intro %}.
+const { tone, width, reveal, visibleSteps, visibleHidden, class: named } = Astro.props;
 ---
-<section class:list={['section', `section-${tone}`, width === 'full' && 'section-full', reveal && 'reveal', reveal && reveal !== true && reveal !== 'up' && `reveal-${reveal}`]} data-visible={visibleSteps} hidden={visibleHidden}><slot /></section>
+<section class:list={['section', named, `section-${tone}`, width === 'full' && 'section-full', reveal && 'reveal', reveal && reveal !== true && reveal !== 'up' && `reveal-${reveal}`]} data-visible={visibleSteps} hidden={visibleHidden}><slot /></section>
 {reveal && <ScrollWatch />}
