@@ -155,3 +155,24 @@ Read-only, from the records of past runs on `carapace-website`. Nothing was push
 | Works for a pull request from a fork | Yes | No: a fork's run gets no token |
 
 **To find out first for the token**, before any code: the claims a `pull_request` run's token really carries, whether the guard can tie its `sha` (the merge) to the head it is judging, and how long a pass then takes.
+
+
+## The token, measured (2026-12-31, with Mike's word)
+
+One draft pull request on `carapace-website` (88), from a side branch whose `check.yml` asked for the token and printed what it holds, never the token. The guard marked it "Not allowed", as it does any change to `.github/`. It was closed unmerged and the branch deleted.
+
+| Asked | Found |
+|---|---|
+| Can a `pull_request` run get a token? | Yes, with `id-token: write`. Asked and answered in 208 ms, 1,936 characters |
+| How is it signed? | RS256, a 256-byte signature, with a `kid` that is one of four keys at `https://token.actions.githubusercontent.com/.well-known/jwks` |
+| How long does it last? | 300 seconds. `nbf` is 300 seconds before `iat` |
+| What names the pull request? | `ref` is `refs/pull/88/merge`, `base_ref` is `main`, `head_ref` is the branch, `event_name` is `pull_request` |
+| What names the workflow? | `workflow_ref` and `job_workflow_ref`, both `Mike-pw/carapace-website/.github/workflows/check.yml@refs/pull/88/merge` |
+| Is there a `sha`? | Yes, though the docs page for the claims didn't list it. It is the trial merge commit, the same as `GITHUB_SHA`, and not the head |
+| Can the guard tie it to the head? | Yes. The merge commit's parents are `main` and the head, and the pull request's `merge_commit_sha` is that same commit, which the app can read with Pull requests: read |
+| The subject | `repo:Mike-pw@82603294/carapace-website@1510612609:pull_request`, the new form with the numbers |
+| Other claims | `repository`, `repository_id`, `repository_owner`, `repository_owner_id`, `repository_visibility`, `actor`, `actor_id`, `run_id`, `run_number`, `run_attempt`, `check_run_id`, `runner_environment`, `ref_protected`, `ref_type`, `workflow`, `workflow_sha`, `job_workflow_sha`, `aud`, `iss`, `iat`, `exp`, `nbf`, `jti` |
+
+**What the token doesn't prove.** That the workflow file is the main branch's: `workflow_sha` is the merge commit, so a pull request that changes `check.yml` runs its own copy and still gets a token. The guard closes that itself, by reading the paths: the check's word is taken only for a change that touches nothing outside content and files that can't run code, and such a change brought no workflow and no package of its own.
+
+**Not measured.** A run from a fork, and one started by Dependabot. GitHub's docs say a fork's run gets no token, so the guard holds a fork's content change for the owner without waiting.

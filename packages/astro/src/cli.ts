@@ -462,6 +462,7 @@ async function main(args: string[]): Promise<number> {
   let root = process.cwd();
   let changedFile: string | undefined;
   let statementFile: string | undefined;
+  let searchFile: string | undefined;
   // The folder main is checked out in. Given by carapace ci, where the check judges a change and writes nothing into it.
   let mainFolder: string | undefined;
   // The folder axe-core is installed in. Given by carapace ci, on a change to what draws every page.
@@ -477,6 +478,7 @@ async function main(args: string[]): Promise<number> {
     if (arg === '--json') json = true;
     else if (arg === '--changed' && rest[index + 1]) changedFile = path.resolve(rest[++index] ?? '');
     else if (arg === '--statement' && rest[index + 1]) statementFile = path.resolve(rest[++index] ?? '');
+    else if (arg === '--search' && rest[index + 1]) searchFile = path.resolve(rest[++index] ?? '');
     else if (arg === '--main' && rest[index + 1]) mainFolder = path.resolve(rest[++index] ?? '');
     else if (arg === '--packages-read' && /^\d+$/.test(rest[index + 1] ?? '')) packagesRead = Number(rest[++index]);
     else if (arg === '--axe' && rest[index + 1]) axeFolder = path.resolve(rest[++index] ?? '');
@@ -565,6 +567,8 @@ async function main(args: string[]): Promise<number> {
     const newer = update ? await updateLine() : null;
     if (newer) process.stdout.write(`\n${newer}\n`);
   }
+  // For `carapace ci`, which tells the guard: codes only, and `not-compared` when the two builds couldn't be set side by side.
+  if (searchFile) writeFileSync(searchFile, JSON.stringify(typeof pagesCompared === 'object' ? searchLosses(pagesCompared) : ['not-compared']));
   if (statementFile) {
     const line = ({ file, line: at, message }: { file: string; line: number; message: string }): string => `${file}:${at}  ${message}`;
     const all = [...result.problems, ...(built?.problems ?? [])];

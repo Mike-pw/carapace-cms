@@ -588,7 +588,7 @@ describe('carapace check, on a real build', () => {
     const ran = await check(root, '--main', main, '--changed', changed, '--statement', written);
     expect(ran.code, ran.out).toBe(0);
     const said = readFileSync(written, 'utf8');
-    expect(said).toContain('### Where to look\n\n- **This changes 1 page.** Look at: `/about/`.\n- What a search result shows changed on 1 page (the title or the description).\n');
+    expect(said).toContain('### Where to look\n\n- **This can cost the site its place in search results, so it needs the owner’s OK:** the title of a live page changed. Each is named below.\n- **This changes 1 page.** Look at: `/about/`.\n- **The title changed on 1 live page:** `/about/`. It is what a search result shows.\n');
     expect(said.indexOf('### Where to look')).toBeLessThan(said.indexOf('### What the checks found'));
     // Step L5, point 7: what was looked for and what was found comes first, a sentence for each row.
     expect(said).toContain(

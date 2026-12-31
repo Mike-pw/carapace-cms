@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { planFor } from '../src/plan.js';
-import { ORIGIN, SENSITIVE, fixture, logged, send, sign, webhook, world } from './helpers.js';
+import { ORIGIN, SENSITIVE, fixture, forPull, jobToken, logged, proof, send, sign, webhook, world } from './helpers.js';
 
 const src = fileURLToPath(new URL('../src/', import.meta.url));
 
@@ -31,6 +31,11 @@ describe('logging', () => {
       await send(w, webhook('pull_request', 'not json'));
       await send(w, webhook('ping', fixture('ping')));
       await send(w, webhook('pull_request', fixture('pull_request.opened.content')));
+      await send(w, proof(['unlisted']));
+      await send(w, proof());
+      await send(w, proof([], jobToken({}, 'stranger')));
+      await send(w, proof(['a page name']));
+      await send(w, proof([], jobToken(forPull(2))));
       await send(w, webhook('pull_request', code));
       const yesUrl = w.checks.at(-1).details_url as string;
       state = new URL(yesUrl).searchParams.get('t')!;
@@ -58,7 +63,7 @@ describe('logging', () => {
       for (const word of [...SENSITIVE, sha, state, grant]) expect(line).not.toContain(word);
     }
     expect(lines.map((line) => JSON.parse(line).outcome)).toEqual(
-      expect.arrayContaining(['bad-signature', 'not-json', 'ignored', 'passed', 'held', 'shown', 'bad-link', 'sign-in-again', 'no-sign-in', 'installed', 'may', 'yes', 'github-failed']),
+      expect.arrayContaining(['bad-signature', 'not-json', 'ignored', 'waiting', 'held-search', 'bad-token', 'bad-body', 'not-needed', 'passed', 'held', 'shown', 'bad-link', 'sign-in-again', 'no-sign-in', 'installed', 'may', 'yes', 'github-failed']),
     );
   });
 });

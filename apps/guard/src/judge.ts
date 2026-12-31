@@ -26,7 +26,8 @@ import { listFiles, pullNow } from './github.js';
 import type { Plan } from './plan.js';
 
 export type Judged =
-  | { verdict: Verdict }
+  /** `fork`: its branch is in another repository, where the site's check can't prove itself to the guard. */
+  | { verdict: Verdict; fork: boolean }
   /** The head is another commit now, or the pull request is closed. Nothing is said about this commit. */
   | { moved: true }
   /** The pull request is into a branch that isn't the default one. */
@@ -48,13 +49,13 @@ async function once(deps: Deps, token: string, repo: string, number: number, sha
   if (!before.intoMain) return { otherBase: true };
   // An empty change and one too big to list are answered at once, without listing.
   const early = verdictFromCount(before.changedFiles);
-  if (early) return { verdict: early };
+  if (early) return { verdict: early, fork: before.fork };
   const files = await listFiles(deps, token, repo, number);
   const after = await pullNow(deps, token, repo, number);
   if (after.sha !== sha || !after.open || after.changedFiles !== before.changedFiles) return { moved: true };
   if (!after.intoMain) return { otherBase: true };
   if (after.updated !== before.updated) return 'touched';
-  return { verdict: classify(files, before.changedFiles, plan) };
+  return { verdict: classify(files, before.changedFiles, plan), fork: before.fork };
 }
 
 /** Whether two answers are the same answer: used to look again after a check is posted. */

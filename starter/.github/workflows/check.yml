@@ -8,6 +8,10 @@ on: pull_request
 permissions:
   contents: read
   pull-requests: write
+  # For Carapace Guard, and unused without it: to see that the guard is waiting,
+  # and to prove to it with a token GitHub signs that this check ran and passed.
+  checks: read
+  id-token: write
 concurrency:
   group: check-${{ github.event.pull_request.number }}
   cancel-in-progress: true

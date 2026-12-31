@@ -5,9 +5,10 @@ import { AGENT_LINE } from './pages.js';
 import { canBeApproved, changesPackages, explain, summarise, LOOK_FIRST, type Verdict } from './classify.js';
 import type { Context, Deps, Env } from './env.js';
 import { JOB_NAME, postCheck, repositoryToken } from './github.js';
-import { judge, sameAnswer, MOVED } from './judge.js';
+import { judge, sameAnswer, MOVED, type Judged } from './judge.js';
 import { log, type Outcome } from './log.js';
-import { planFor } from './plan.js';
+import { planFor, type Plan } from './plan.js';
+import { readCodes, type SearchCode } from './search.js';
 import { seal, webhookSignatureIsGood } from './seal.js';
 
 const ACTIONS = ['opened', 'synchronize', 'reopened'];
@@ -29,18 +30,45 @@ export interface Held {
   s: string;
   /** The installation's number. */
   a: number;
+  /** What search engines can lose by it, when that is why it is held: codes, never a page. */
+  c?: SearchCode[];
 }
 
 export function readHeld(value: Record<string, unknown> | null): Held | null {
   if (!value) return null;
-  const { r, i, n, s, a } = value;
+  const { r, i, n, s, a, c } = value;
   if (typeof r !== 'string' || typeof i !== 'number' || typeof n !== 'number' || typeof s !== 'string' || typeof a !== 'number') return null;
   if (!/^[^/\s]+\/[^/\s]+$/.test(r) || !/^[0-9a-f]{40,64}$/.test(s)) return null;
-  return { r, i, n, s, a };
+  const codes = c === undefined ? null : readCodes(c);
+  if (c !== undefined && (!codes || codes.length === 0)) return null;
+  return { r, i, n, s, a, ...(codes ? { c: codes } : {}) };
 }
 
 const outcomeOf = (verdict: Verdict): Outcome =>
   verdict.pass ? 'passed' : verdict.why === 'empty' ? 'held-empty' : verdict.why === 'too-big' ? 'refused-too-big' : verdict.why === 'not-allowed' ? 'refused' : 'held';
+
+/** Said on a change that only touches content, until the site's own check has passed and proved it to the guard. */
+export const WAITING = {
+  conclusion: 'waiting' as const,
+  title: 'Waiting for the check',
+  summary: `This change only touches content, so it needs nobody’s approval. It passes once the check named \`${JOB_NAME}\` has passed on this commit and told Carapace Guard so, which takes a minute or two.\n\nIf it is still waiting after \`${JOB_NAME}\` has passed, the site’s \`.github/workflows/check.yml\` or its Carapace package is an older one that can’t tell the guard. The site’s owner copies the newest \`check.yml\` from Carapace and updates the package.`,
+};
+
+/** Said on a change that only touches content and comes from another repository, whose run GitHub gives no token. */
+export const FROM_A_FORK = 'This change only touches content. It comes from a copy of the repository, where the site’s check can’t prove to Carapace Guard that it ran, so it waits for the site’s owner to approve it.';
+
+/**
+ * Posts the pass, then looks once more. If the pull request is not what was read, the pass is taken back.
+ * If the look itself fails, the pass is taken back as well: a pass nobody could look at again doesn't stand.
+ */
+export async function passAndLookAgain(deps: Deps, token: string, held: Held, plan: Plan, judged: Judged & { verdict: Verdict }): Promise<boolean> {
+  const { verdict } = judged;
+  await postCheck(deps, token, held.r, held.s, { conclusion: 'success', title: verdict.pass && verdict.cantRun ? 'Nothing that runs' : 'Content only', summary: explain(verdict) });
+  const again = await judge(deps, token, held.r, held.n, held.s, plan).catch(() => null);
+  if (again && sameAnswer(judged, again)) return true;
+  await postCheck(deps, token, held.r, held.s, MOVED).catch(() => postCheck(deps, token, held.r, held.s, MOVED));
+  return false;
+}
 
 /** Judges one pull request's commit and posts the check on it. */
 async function review(env: Env, deps: Deps, origin: string, held: Held, startedAt: number): Promise<void> {
@@ -59,16 +87,18 @@ async function review(env: Env, deps: Deps, origin: string, held: Held, startedA
       return;
     }
     const { verdict } = judged;
-    if (verdict.pass) {
-      await postCheck(deps, token, held.r, held.s, { conclusion: 'success', title: verdict.cantRun ? 'Nothing that runs' : 'Content only', summary: explain(verdict) });
-      // Looked at once more after the pass is posted. If the pull request is not what was read, the pass is taken back.
-      // If the look itself fails, the pass is taken back as well: a pass nobody could look at again doesn't stand.
-      const again = await judge(deps, token, held.r, held.n, held.s, plan).catch(() => null);
-      if (!again || !sameAnswer(judged, again)) {
-        await postCheck(deps, token, held.r, held.s, MOVED).catch(() => postCheck(deps, token, held.r, held.s, MOVED));
-        log('webhook.pull_request', held.a, 'moved', deps.now() - startedAt);
-        return;
-      }
+    if (verdict.pass && judged.fork) {
+      // No token comes from a fork's run, so the owner is the one to pass it.
+      const yesUrl = `${origin}/yes?t=${await seal(env, held)}`;
+      await postCheck(deps, token, held.r, held.s, { conclusion: 'action_required', title: 'Needs your OK', summary: `${FROM_A_FORK} ${LOOK_FIRST}\n\n[Open the page to approve](${yesUrl})\n\n${AGENT_LINE}`, detailsUrl: yesUrl });
+      log('webhook.pull_request', held.a, 'held-fork', deps.now() - startedAt);
+      return;
+    } else if (verdict.pass) {
+      // Not passed here. The site's check passes it, by proving to the guard that it ran (proof.ts).
+      // The link is where the check sends its proof, and how it knows which guard is waiting.
+      await postCheck(deps, token, held.r, held.s, { ...WAITING, detailsUrl: `${origin}/proof` });
+      log('webhook.pull_request', held.a, 'waiting', deps.now() - startedAt);
+      return;
     } else if (!canBeApproved(verdict)) {
       // No link and no button: nothing the guard serves can pass this commit.
       const title = verdict.why === 'too-big' ? 'Too big to check' : 'Not allowed';

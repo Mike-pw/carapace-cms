@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { LOOK_FIRST } from '../src/classify.js';
 import { AGENT_LINE } from '../src/pages.js';
-import { ORIGIN, fixture, send, sign, webhook, world } from './helpers.js';
+import { ORIGIN, fixture, forPull, jobToken, proof, send, sign, webhook, world } from './helpers.js';
 
 const content = fixture('pull_request.opened.content');
 const code = fixture('pull_request.opened.code');
@@ -58,15 +58,22 @@ describe('a pull request that only touches content', () => {
     expect(res.status).toBe(202);
     // GitHub waits ten seconds, so it is answered before any check is posted.
     expect(answeredBeforeWork).toBe(true);
+    // Not passed yet: it waits for the site's own check to prove it ran, and says where to send the proof.
     expect(w.checks).toHaveLength(1);
-    expect(w.checks[0]).toMatchObject({
+    expect(w.checks[0]).toMatchObject({ name: 'carapace-guard', head_sha: JSON.parse(content).pull_request.head.sha, status: 'in_progress', output: { title: 'Waiting for the check' }, details_url: `${ORIGIN}/proof` });
+    expect(w.checks[0].conclusion).toBeUndefined();
+    // The check passed and says so, with nothing for search engines to lose.
+    const told = await send(w, proof());
+    expect(told.res.status).toBe(200);
+    expect(w.checks).toHaveLength(2);
+    expect(w.checks[1]).toMatchObject({
       name: 'carapace-guard',
       head_sha: JSON.parse(content).pull_request.head.sha,
       status: 'completed',
       conclusion: 'success',
       output: { title: 'Content only' },
     });
-    expect(w.checks[0].details_url).toBeUndefined();
+    expect(w.checks[1].details_url).toBeUndefined();
   });
 
   it('asks for a token for that one repository only', async () => {
@@ -142,10 +149,13 @@ describe('a pull request the guard holds without listing it', () => {
     const files = Array.from({ length: 250 }, (_, i) => ({ filename: `content/p${i}.mdoc` }));
     const w = world({ files: { 1: files } });
     await send(w, webhook('pull_request', withCount(250)));
-    // Three pages, twice: a pass is looked at once more after it is posted.
-    expect(w.calls.filter((call) => call.url.includes('/files'))).toHaveLength(6);
+    expect(w.calls.filter((call) => call.url.includes('/files'))).toHaveLength(3);
     expect(w.checks).toHaveLength(1);
-    expect(w.checks[0]).toMatchObject({ conclusion: 'success' });
+    expect(w.checks[0]).toMatchObject({ status: 'in_progress' });
+    // Three pages, twice more: read again when the proof comes, and once more after the pass is posted.
+    await send(w, proof());
+    expect(w.calls.filter((call) => call.url.includes('/files'))).toHaveLength(9);
+    expect(w.checks[1]).toMatchObject({ conclusion: 'success' });
   });
 });
 
@@ -165,8 +175,10 @@ describe('the levels, on recorded pull requests', () => {
   it.each(['src/styles/theme.css', 'content/site.json'])('passes a change to %s, which can’t run code, with nobody asked', async (path) => {
     const w = world({ files: { 2: [{ filename: path }, { filename: 'content/a.mdoc' }] } });
     await send(w, webhook('pull_request', code));
-    expect(w.checks[0]).toMatchObject({ conclusion: 'success', output: { title: 'Nothing that runs' } });
-    expect(w.checks[0].details_url).toBeUndefined();
+    expect(w.checks[0]).toMatchObject({ status: 'in_progress', output: { title: 'Waiting for the check' } });
+    await send(w, proof([], jobToken(forPull(2))));
+    expect(w.checks[1]).toMatchObject({ conclusion: 'success', output: { title: 'Nothing that runs' } });
+    expect(w.checks[1].details_url).toBeUndefined();
   });
 
   // The sentences are the table's own and the same for every site. Nothing of the change's is in them.
@@ -261,13 +273,14 @@ describe('a pull request into another branch', () => {
   it('pointed away from main while a pass was being posted, has the pass taken back', async () => {
     const head = JSON.parse(content).pull_request.head.sha;
     const w = world({ files: { 1: [{ filename: 'content/g1-note.mdoc' }] } });
-    // Asked twice to judge it, and a third time after the pass is posted.
-    w.onPull = (asked) => {
-      if (asked === 3) w.pulls[1] = { sha: head, changed_files: 1, state: 'open', base: 'staging' };
-    };
     await send(w, webhook('pull_request', content));
-    expect(w.checks.map((check) => check.conclusion)).toEqual(['success', 'failure']);
-    expect(w.checks[1]).toMatchObject({ head_sha: head, output: { title: 'Changed while it was being read' } });
+    // Asked twice by the webhook, three times when the proof comes, and a sixth time after the pass is posted.
+    w.onPull = (asked) => {
+      if (asked === 6) w.pulls[1] = { sha: head, changed_files: 1, state: 'open', base: 'staging' };
+    };
+    expect((await send(w, proof())).res.status).toBe(409);
+    expect(w.checks.map((check) => check.conclusion)).toEqual([undefined, 'success', 'failure']);
+    expect(w.checks[2]).toMatchObject({ head_sha: head, output: { title: 'Changed while it was being read' } });
   });
 });
 
@@ -316,16 +329,17 @@ describe('a pull request that changes while it is read', () => {
       if (asked === 2) w.pulls[1] = { sha: head, changed_files: 1, state: 'open', updated_at: '2026-12-29T00:00:59Z' };
     };
     await send(w, webhook('pull_request', content));
-    expect(w.checks.map((check) => check.conclusion)).toEqual(['success']);
+    expect(w.checks.map((check) => check.status)).toEqual(['in_progress']);
   });
 
   it('takes a pass back when GitHub fails at the look after it', async () => {
     const w = world({ files: { 1: [{ filename: 'content/g1-note.mdoc' }] } });
-    w.onPull = (asked) => {
-      if (asked === 3) w.pullDown = true;
-    };
     await send(w, webhook('pull_request', content));
-    expect(w.checks.map((check) => check.conclusion)).toEqual(['success', 'failure']);
+    w.onPull = (asked) => {
+      if (asked === 6) w.pullDown = true;
+    };
+    await send(w, proof());
+    expect(w.checks.map((check) => check.conclusion)).toEqual([undefined, 'success', 'failure']);
   });
 
   it('goes by GitHub’s count of files, not the webhook’s', async () => {

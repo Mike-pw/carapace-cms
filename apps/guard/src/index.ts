@@ -5,6 +5,7 @@ import { SECRETS, realDeps, type Context, type Deps, type Env } from './env.js';
 import { GitHubFailed } from './github.js';
 import { log } from './log.js';
 import { page, stylesheet } from './pages.js';
+import { handleProof } from './proof.js';
 import { handleWebhook } from './webhook.js';
 import { handleApprove, handleCallback, handleReview, handleYes } from './yes.js';
 
@@ -22,6 +23,8 @@ export async function handle(request: Request, env: Env, ctx: Context, deps: Dep
       return new Response('Not set up yet.\n', { status: 503 });
     }
     if (route === 'POST /webhook') return await handleWebhook(request, env, ctx, deps);
+    if (route === 'POST /proof') return await handleProof(request, url, env, deps);
+    if (route === 'GET /proof') return page('Waiting for the check', '<p>This change only touches the site’s content. It passes once the site’s own check has passed on it and told Carapace Guard so. Go back to the pull request and look at the check named <code>check</code>.</p>');
     if (route === 'GET /yes') return await handleYes(request, url, env, deps);
     if (route === 'GET /callback') return await handleCallback(url, env, deps);
     if (route === 'GET /review') return await handleReview(url, env, deps);

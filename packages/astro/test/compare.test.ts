@@ -131,13 +131,14 @@ describe('what search engines and visitors find differently', () => {
     expect(found.redirects).toEqual(['/gone → /new/', '/contact → /new/']);
     const lines = comparisonLines(found);
     expect(lines).toEqual([
-      '- **This can cost the site its place in search results, so it needs the owner’s OK:** a page that search engines list is now hidden from them and an address is gone with no redirect. Each is named below.',
+      '- **This can cost the site its place in search results, so it needs the owner’s OK:** a page that search engines list is now hidden from them, an address is gone with no redirect and the title of a live page changed. Each is named below.',
       '- **This changes 1 page.** Look at: `/about/`.',
       '- 1 new page: `/new/`.',
       '- **1 address is gone with no redirect:** `/old/`. A link to it from another site now finds nothing.',
       '- 1 address moved, and a redirect sends each on.',
       '- **Now hidden from search engines:** `/about/`.',
-      '- What a search result shows changed on 1 page (the title or the description).',
+      '- **The title changed on 1 live page:** `/about/`. It is what a search result shows.',
+      '- The description under a search result changed on 1 page.',
       '- **Left the sitemap:** `/about/`.',
       '- 2 redirects added.',
     ]);

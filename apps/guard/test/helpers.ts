@@ -1,5 +1,5 @@
 // A stand-in for GitHub, and the pieces every test needs. No network.
-import { createHmac, generateKeyPairSync, createVerify } from 'node:crypto';
+import { createHmac, createSign, generateKeyPairSync, createVerify } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { vi } from 'vitest';
@@ -18,6 +18,12 @@ export const env: Env = {
 };
 
 export const ORIGIN = 'https://guard.test';
+
+/** GitHub's own key for the tokens it gives a running job, and one that isn't GitHub's. */
+const actions = generateKeyPairSync('rsa', { modulusLength: 2048 });
+const stranger = generateKeyPairSync('rsa', { modulusLength: 2048 });
+/** The commit GitHub tried the merge on, for a pull request a test didn't give one. */
+export const MERGE = '5'.repeat(40);
 export const REPO = 'octo-owner/octo-site';
 /** Things that must never reach a log line. */
 export const SENSITIVE = ['octo-owner', 'octo-site', 'src/layouts/Site.astro', 'G1 test', 'INSTALL-TOKEN-VALUE', 'USER-TOKEN-VALUE', 'CLIENT-SECRET-VALUE', 'sign-in-code'];
@@ -38,7 +44,9 @@ export interface World {
   /** The files GitHub lists for a pull request, by its number. */
   files: Record<number, { filename: string; previous_filename?: string }[]>;
   /** The pull request as it is now, by its number. One a webhook names and the test didn't set is as the webhook says. `base` is the branch it is into, `main` when left out. */
-  pulls: Record<number, { sha: string; changed_files: number; state: string; base?: string; updated_at?: string }>;
+  pulls: Record<number, { sha: string; changed_files: number; state: string; base?: string; updated_at?: string; /** The commit GitHub tried the merge on. `MERGE` when left out. */ merge?: string | null; /** Its branch is in another repository. */ fork?: boolean }>;
+  /** The app isn't installed on the repository. */
+  notInstalled?: boolean;
   /** Run each time GitHub is asked for a pull request, with how many times it has been asked. A test changes the world here, as a push in the middle of the guard's work would. */
   onPull?: (asked: number) => void;
   /** Set to make GitHub fail when asked for a pull request, and for nothing else. */
@@ -92,6 +100,9 @@ export function fakeGitHub(w: World): typeof fetch {
       }
       return w.codes[body.code] ? json({ access_token: `USER-TOKEN-VALUE:${w.codes[body.code]}` }) : json({ error: 'bad_verification_code' });
     }
+    if (url.host === 'token.actions.githubusercontent.com' && url.pathname === '/.well-known/jwks') {
+      return json({ keys: [{ ...actions.publicKey.export({ format: 'jwk' }), kid: 'actions-key-1', alg: 'RS256', use: 'sig' }] });
+    }
     if (url.host !== 'api.github.com') return json({ message: 'Not Found' }, 404);
     if (w.down) return json({ message: 'Server Error' }, 500);
 
@@ -110,6 +121,12 @@ export function fakeGitHub(w: World): typeof fetch {
       if (!good || claims.iss !== env.APP_ID) return json({ message: 'A JSON web token could not be decoded' }, 401);
       return json({ token: `INSTALL-TOKEN-VALUE:${tokenFor[1]}:${body.repository_ids.join(',')}` }, 201);
     }
+    if (p === '/repos/octo-owner/octo-site/installation') {
+      const [head, payload, signature] = auth.replace('Bearer ', '').split('.');
+      const good = createVerify('RSA-SHA256').update(`${head}.${payload}`).verify(publicKey, Buffer.from(signature ?? '', 'base64url'));
+      if (!good) return json({ message: 'A JSON web token could not be decoded' }, 401);
+      return w.notInstalled ? json({ message: 'Not Found' }, 404) : json({ id: 3003 });
+    }
     if (!auth.startsWith('Bearer INSTALL-TOKEN-VALUE:3003:2002')) return json({ message: 'Bad credentials' }, 401);
 
     const repo = p.match(/^\/repos\/octo-owner\/octo-site\/(.+)$/)?.[1];
@@ -125,7 +142,7 @@ export function fakeGitHub(w: World): typeof fetch {
       if (w.pullDown) return json({ message: 'Server Error' }, 500);
       const now = w.pulls[Number(pull[1])];
       return now
-        ? json({ head: { sha: now.sha }, base: { ref: now.base ?? 'main', repo: { default_branch: 'main' } }, changed_files: now.changed_files, state: now.state, updated_at: now.updated_at ?? '2026-12-29T00:00:00Z' })
+        ? json({ head: { sha: now.sha, repo: { id: now.fork ? 9009 : 2002 } }, base: { ref: now.base ?? 'main', repo: { id: 2002, default_branch: 'main' } }, merge_commit_sha: now.merge === undefined ? MERGE : now.merge, changed_files: now.changed_files, state: now.state, updated_at: now.updated_at ?? '2026-12-29T00:00:00Z' })
         : json({ message: 'Not Found' }, 404);
     }
     const access = repo.match(/^collaborators\/([^/]+)\/permission$/);
@@ -163,6 +180,43 @@ export async function send(w: World, request: Request, now: () => number = () =>
   const callsAtAnswer = w.checks.length;
   await Promise.all(waiting);
   return { res, answeredBeforeWork: waiting.length > 0 && callsAtAnswer === 0 };
+}
+
+/** A token as GitHub signs one for a job, for the check's run on pull request 1. `over` changes what it says, and `by` who signed it. */
+export function jobToken(over: Record<string, unknown> = {}, by: 'github' | 'stranger' = 'github'): string {
+  const now = Math.floor(Date.now() / 1000);
+  const claims = {
+    iss: 'https://token.actions.githubusercontent.com',
+    aud: ORIGIN,
+    iat: now,
+    nbf: now - 300,
+    exp: now + 300,
+    event_name: 'pull_request',
+    ref: 'refs/pull/1/merge',
+    base_ref: 'main',
+    repository: REPO,
+    repository_id: '2002',
+    actor: 'octo-owner',
+    sha: MERGE,
+    workflow_ref: `${REPO}/.github/workflows/check.yml@refs/pull/1/merge`,
+    job_workflow_ref: `${REPO}/.github/workflows/check.yml@refs/pull/1/merge`,
+    ...over,
+  };
+  const part = (value: unknown): string => Buffer.from(JSON.stringify(value)).toString('base64url');
+  const signed = `${part({ alg: 'RS256', kid: 'actions-key-1', typ: 'JWT' })}.${part(claims)}`;
+  return `${signed}.${createSign('RSA-SHA256').update(signed).sign((by === 'github' ? actions : stranger).privateKey).toString('base64url')}`;
+}
+
+/** What a token says differently when the run was for another pull request. */
+export const forPull = (number: number): Record<string, unknown> => ({
+  ref: `refs/pull/${number}/merge`,
+  workflow_ref: `${REPO}/.github/workflows/check.yml@refs/pull/${number}/merge`,
+  job_workflow_ref: `${REPO}/.github/workflows/check.yml@refs/pull/${number}/merge`,
+});
+
+/** The site's check telling the guard it passed, with what search engines can lose by the change. */
+export function proof(search: string[] = [], token: string = jobToken()): Request {
+  return new Request(`${ORIGIN}/proof`, { method: 'POST', body: JSON.stringify({ token, search }), headers: { 'Content-Type': 'application/json' } });
 }
 
 export function webhook(event: string, body: string, signature: string | null = sign(body)): Request {

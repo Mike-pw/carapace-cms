@@ -64,6 +64,15 @@ export async function repositoryToken(env: Env, deps: Deps, installationId: numb
   return token;
 }
 
+/** The app's installation on one repository, or null when it isn't installed there. */
+export async function installationOf(env: Env, deps: Deps, repo: string): Promise<number | null> {
+  const res = await call(deps, `/repos/${repoPath(repo)}/installation`, await appJwt(env, deps));
+  const id = field(res.json, 'id');
+  if (res.status === 404) return null;
+  if (!res.ok || typeof id !== 'number') throw new GitHubFailed('token', res.status);
+  return id;
+}
+
 /** Every file GitHub will list for a pull request: the path, and the old path of a renamed file. */
 export async function listFiles(deps: Deps, token: string, repo: string, number: number): Promise<ChangedFile[]> {
   const files: ChangedFile[] = [];
@@ -82,7 +91,8 @@ export async function listFiles(deps: Deps, token: string, repo: string, number:
 }
 
 export interface Check {
-  conclusion: 'success' | 'action_required' | 'failure';
+  /** `waiting` is a check that isn't finished: nothing merges on it, and the site's own check can finish it. */
+  conclusion: 'success' | 'action_required' | 'failure' | 'waiting';
   title: string;
   summary: string;
   /** Where GitHub's own "Resolve" button and the check's link go. */
@@ -96,8 +106,7 @@ export async function postCheck(deps: Deps, token: string, repo: string, sha: st
     body: {
       name: CHECK_NAME,
       head_sha: sha,
-      status: 'completed',
-      conclusion: check.conclusion,
+      ...(check.conclusion === 'waiting' ? { status: 'in_progress' } : { status: 'completed', conclusion: check.conclusion }),
       ...(check.detailsUrl ? { details_url: check.detailsUrl } : {}),
       output: { title: check.title, summary: check.summary },
     },
@@ -106,7 +115,7 @@ export async function postCheck(deps: Deps, token: string, repo: string, sha: st
 }
 
 /** The pull request as it is now: its newest commit, how many files it changes, and whether it is still open. */
-export async function pullNow(deps: Deps, token: string, repo: string, number: number): Promise<{ sha: string; changedFiles: number; open: boolean; /** Whether it is into the repository's default branch. */ intoMain: boolean; /** When GitHub last changed anything about it. */ updated: string }> {
+export async function pullNow(deps: Deps, token: string, repo: string, number: number): Promise<{ sha: string; changedFiles: number; open: boolean; /** Whether it is into the repository's default branch. */ intoMain: boolean; /** The commit GitHub made to try the merge on, which a pull request's run is made on. Null while GitHub works it out. */ merge: string | null; /** Whether its branch is in another repository. */ fork: boolean; /** When GitHub last changed anything about it. */ updated: string }> {
   const res = await call(deps, `/repos/${repoPath(repo)}/pulls/${number}`, token);
   const sha = field(field(res.json, 'head'), 'sha');
   const changedFiles = field(res.json, 'changed_files');
@@ -114,7 +123,10 @@ export async function pullNow(deps: Deps, token: string, repo: string, number: n
   const base = field(res.json, 'base');
   const into = field(base, 'ref');
   const main = field(field(base, 'repo'), 'default_branch');
-  return { sha, changedFiles, open: field(res.json, 'state') === 'open', intoMain: typeof into === 'string' && into !== '' && into === main, updated: String(field(res.json, 'updated_at') ?? '') };
+  const merge = field(res.json, 'merge_commit_sha');
+  const from = field(field(field(res.json, 'head'), 'repo'), 'id');
+  const fork = typeof from !== 'number' || from !== field(field(base, 'repo'), 'id');
+  return { sha, changedFiles, open: field(res.json, 'state') === 'open', intoMain: typeof into === 'string' && into !== '' && into === main, merge: typeof merge === 'string' ? merge : null, fork, updated: String(field(res.json, 'updated_at') ?? '') };
 }
 
 /** GitHub Actions' own app. A check of the same name from any other app doesn't count (step L0, point 5). */

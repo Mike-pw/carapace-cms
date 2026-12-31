@@ -16,6 +16,7 @@ import { log } from './log.js';
 import { AGENT_LINE, escapeHtml, go, page } from './pages.js';
 import { planFor, type Plan } from './plan.js';
 import { seal, unseal } from './seal.js';
+import { SEARCH_SAYS, type SearchCode } from './search.js';
 import { readHeld, type Held } from './webhook.js';
 
 /**
@@ -96,7 +97,11 @@ export async function handleYes(request: Request, url: URL, env: Env, deps: Deps
   return start;
 }
 
-function heldList(verdict: Verdict): string {
+function heldList(verdict: Verdict, codes?: readonly SearchCode[]): string {
+  // Held for what search engines can lose: said in the guard's own words, since no page was ever sent to it.
+  if (verdict.pass && codes) return `<p>This change only touches the site’s content, and search engines can lose something by it.</p>
+<ul>${codes.map((code) => `<li>${escapeHtml(SEARCH_SAYS[code])}</li>`).join('')}</ul>
+<p>If you meant that, approve it. If not, close this tab and tell whoever made the change.</p>`;
   if (verdict.pass) return '<p>GitHub now lists nothing in this change that needs your approval. Approving lets it through as it is.</p>';
   if (!('sorted' in verdict)) return `<p>${escapeHtml(explain(verdict))}</p>`;
   // Each kind of file, with what it decides and what to look at. The paths are shown here, after the sign-in, and nowhere else.
@@ -288,7 +293,7 @@ export async function handleReview(url: URL, env: Env, deps: Deps): Promise<Resp
   return page(
     'Approve this change?',
     `<p class="where">Pull request ${escapeHtml(held.n)} in <code>${escapeHtml(held.r)}</code>, commit <code>${escapeHtml(held.s.slice(0, 7))}</code>.</p>
-${heldList(verdict)}
+${heldList(verdict, held.c)}
 <p>${changesPackages(verdict) ? `The check named <code>${JOB_NAME}</code> read every package this change installs, before installing any, and passed. ` : ''}${escapeHtml(LOOK_FIRST)}</p>
 <form method="post" action="/approve">
 <input type="hidden" name="grant" value="${escapeHtml(await seal(env, { ...grant, saw: await markOf(verdict) }))}">
