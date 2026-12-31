@@ -6,6 +6,7 @@ A bordered box for one idea: title, text, optional link. One idea should stand a
 - `tone` (string, optional). Use accent to make one card stand out from the others. One of `"plain"`, `"accent"`. Default `"plain"`.
 - `span` (number, optional). How many grid columns the card takes up. Only matters inside a grid. One of `1`, `2`, `3`, `4`. Default `1`.
 - `visible` (string, optional). A formula, such as "guests > 20". The card shows only while it is true. See input.
+- `.name` (optional). A name of the site's own, to style this one in `custom.css`: `{% card .intro %}` is `.intro` there.
 
 Holds Markdown and other blocks.
 

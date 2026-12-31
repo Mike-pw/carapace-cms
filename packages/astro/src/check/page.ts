@@ -14,7 +14,7 @@ import { tagSchemas } from '../markdoc/schema.js';
 import { pageSums } from '../sums.js';
 import { bodyTag, isTemplate, namesFor, templateFields, templateFor, templateName } from '../template.js';
 import { tabAlone } from '../tab-sets.js';
-import { currentBlocks, renamedTags, type Registry } from '../registry/index.js';
+import { currentBlocks, namedBlocks, renamedTags, type Registry } from '../registry/index.js';
 import { settingsFrom, type Settings } from '../settings.js';
 import { isSafeUrl, linkRule, urlRule } from '../url.js';
 
@@ -168,7 +168,8 @@ function explain(registry: Registry, error: ValidationError, node: Node): Pick<F
           message: `${name === 'id' ? 'An id' : 'A class'} can't be set on '${tag}'.`,
           fix:
             `Remove it. Styling comes from the block's own attributes` +
-            (attributes.length ? `: ${list(attributes)}.` : ', and this block has none.'),
+            (attributes.length ? `: ${list(attributes)}.` : ', and this block has none.') +
+            (name === 'class' ? ` A name for the site's own styles goes on the block that holds this one: ${list(namedBlocks)}.` : ''),
         };
       }
       return {
@@ -179,6 +180,10 @@ function explain(registry: Registry, error: ValidationError, node: Node): Pick<F
       };
 
     case 'attribute-value-invalid': {
+      // A block's own name, written with a dot. The message says what is wrong with it.
+      if (node.attributes.class !== undefined && /name/.test(error.message) && !Object.hasOwn(entry?.attributes ?? {}, 'class')) {
+        return { message: error.message, fix: `Write a name of the site’s own after a dot, such as {% ${tag} .intro %}, and style it as .intro in src/styles/custom.css.` };
+      }
       const attribute = entry?.attributes[name];
       if (attribute?.values) {
         return {

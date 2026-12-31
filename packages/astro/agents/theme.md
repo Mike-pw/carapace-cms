@@ -55,4 +55,12 @@ Two font files is the budget, one for headings and one for text. The check warns
 
 ## Anything else
 
+## Rules of the site's own
+
+The named values set the mood. Rules are how a site gets a look of its own, and they are welcome: bigger type, a hero split another way, lists in place of cards, steps in a row.
+
+Give the block a name and style the name. `{% section .intro %}` draws `<section class="section intro">`, so the rule is `.intro { ... }`, and `.intro h2 { ... }` for what is inside it. `section`, `grid`, `stack`, `card` and `hero` take a name, and one block can take two: `{% card .lead .tall %}`. A name is small letters, digits and hyphens. The check refuses one that Carapace's own stylesheet uses.
+
+Style names of the site's own, and the tag names inside them (`h2`, `p`, `a`, `li`, `img`). Carapace's own class names (`.card`, `.section-full`) can change between versions, so a rule on one may stop working after an update.
+
 A rule that isn't a named value goes in `custom.css` too, below the theme. Read colours, sizes and speeds from the names (`var(--accent)`, `var(--speed)`), so the rule follows light, dark and the next change of colour.

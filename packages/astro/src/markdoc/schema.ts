@@ -7,7 +7,8 @@ import type {
   SchemaAttribute,
   ValidationError,
 } from '@markdoc/markdoc';
-import type { Registry, RegistryAttribute, RegistryEntry } from '../registry/index.js';
+import { readFileSync } from 'node:fs';
+import { namedBlocks, type Registry, type RegistryAttribute, type RegistryEntry } from '../registry/index.js';
 import { closestIcon, iconSetName, isIcon } from '../icons.js';
 import { isSafeLink, isSafeUrl, linkRule, urlRule } from '../url.js';
 
@@ -59,6 +60,50 @@ export class Link implements CustomAttributeTypeInterface {
 }
 
 const types = { string: String, number: Number, boolean: Boolean, url: Url, link: Link } as const;
+
+/** A name is small letters, digits and hyphens, starting with a letter. */
+const nameRule = /^[a-z][a-z0-9-]*$/;
+
+let ownClasses: Set<string> | undefined;
+/** Every class Carapace's own stylesheet styles. A site's name can't be one of them: `.reveal-wait` would hide the block. */
+export function carapaceClasses(): Set<string> {
+  if (!ownClasses) {
+    let css = '';
+    try {
+      css = readFileSync(new URL('../../styles/carapace.css', import.meta.url), 'utf8');
+    } catch {
+      // No stylesheet beside the package: nothing is taken.
+    }
+    ownClasses = new Set([...css.matchAll(/\.([a-z][a-z0-9-]*)/g)].map(([, name = '']) => name));
+  }
+  return ownClasses;
+}
+
+/** The names as written: `.intro .wide` is an object of names, and `class="intro wide"` is text. */
+const namesOf = (value: unknown): string[] | undefined =>
+  typeof value === 'string'
+    ? value.split(/\s+/).filter(Boolean)
+    : typeof value === 'object' && value !== null && !Array.isArray(value)
+      ? Object.entries(value).flatMap(([name, on]) => (on ? [name] : []))
+      : undefined;
+
+/** A block's names, as a Markdoc attribute type. */
+export class Names implements CustomAttributeTypeInterface {
+  validate(value: unknown): ValidationError[] {
+    const wrong = (message: string): ValidationError[] => [{ id: 'attribute-value-invalid', level: 'error', message }];
+    const names = namesOf(value);
+    if (!names) return wrong('A block’s name is written with a dot, such as .intro.');
+    const odd = names.find((name) => !nameRule.test(name));
+    if (odd !== undefined) return wrong(`A block’s name is small letters, digits and hyphens, starting with a letter, such as .intro. Got '.${odd}' instead.`);
+    const taken = names.find((name) => carapaceClasses().has(name));
+    if (taken !== undefined) return wrong(`'.${taken}' is a name Carapace’s own stylesheet uses, so it would change how the block is drawn. Pick one of the site’s own, such as .site-${taken}.`);
+    return [];
+  }
+
+  transform(value: unknown): Scalar {
+    return (namesOf(value) ?? []).filter((name) => nameRule.test(name) && !carapaceClasses().has(name)).join(' ');
+  }
+}
 
 function attribute(from: RegistryAttribute): SchemaAttribute {
   const schema: SchemaAttribute = {
@@ -114,13 +159,14 @@ function tag(name: string, entry: RegistryEntry): Schema {
     // `{% card %}text{% /card %}` on one line would put a block element inside a <p>.
     ...(inlineTags.includes(name) ? {} : { inline: false }),
     description: entry.description,
-    attributes: Object.fromEntries(
-      Object.entries(entry.attributes).map(([name, from]) => [name, attribute(from)]),
-    ),
+    attributes: {
+      ...Object.fromEntries(Object.entries(entry.attributes).map(([name, from]) => [name, attribute(from)])),
+      ...(namedBlocks.includes(name) ? { class: { type: Names, required: false } } : {}),
+    },
     selfClosing: entry.children === 'none',
     validate: (node: Node): ValidationError[] => [
       ...everyTagTakes
-        .filter((attribute) => attribute in node.attributes && !Object.hasOwn(entry.attributes, attribute))
+        .filter((attribute) => attribute in node.attributes && !Object.hasOwn(entry.attributes, attribute) && !(attribute === 'class' && namedBlocks.includes(name)))
         .map((attribute): ValidationError => ({
           id: 'attribute-undefined',
           level: 'error',

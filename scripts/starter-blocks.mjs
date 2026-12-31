@@ -9,7 +9,7 @@
 // Node 24 reads the registry's TypeScript directly.
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { currentBlocks, grouped, registry as whole } from '../packages/astro/src/registry/index.ts';
+import { currentBlocks, grouped, namedBlocks, registry as whole } from '../packages/astro/src/registry/index.ts';
 
 // The blocks a page is written with. An old name still works, and no guide shows it.
 const registry = currentBlocks(whole);
@@ -40,6 +40,7 @@ const entry = (name, block) =>
     `${block.description} ${block.useWhen}`,
     '',
     ...attributeLines(block.attributes),
+    ...(namedBlocks.includes(name) ? [`- \`.name\` (optional). A name of the site's own, to style this one in \`custom.css\`: \`{% ${name} .intro %}\` is \`.intro\` there.`] : []),
     '',
     block.children === 'none' ? 'Self-closing. It takes no content.' : 'Holds Markdown and other blocks.',
     '',

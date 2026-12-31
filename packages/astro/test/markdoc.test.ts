@@ -4,7 +4,7 @@ import Markdoc, { type Config } from '@markdoc/markdoc';
 import { describe, expect, test } from 'vitest';
 import carapaceMarkdoc, { componentFile } from '../src/markdoc/index.js';
 import { inlineTags, markdocOwnTags, tagSchemas } from '../src/markdoc/schema.js';
-import { registry } from '../src/registry/index.js';
+import { namedBlocks, registry } from '../src/registry/index.js';
 import { isSafeLink, isSafeUrl, linkRule, urlRule } from '../src/url.js';
 
 const tags = tagSchemas(registry);
@@ -26,7 +26,8 @@ describe('the schema is the registry', () => {
   test('one tag per entry, with the same attributes', () => {
     expect(Object.keys(tags).sort()).toEqual(Object.keys(registry).sort());
     for (const [name, entry] of Object.entries(registry)) {
-      expect(Object.keys(tags[name]?.attributes ?? {}), name).toEqual(Object.keys(entry.attributes));
+      // A block that lays the page out takes a name of the site's own as well, which no entry declares.
+      expect(Object.keys(tags[name]?.attributes ?? {}), name).toEqual([...Object.keys(entry.attributes), ...(namedBlocks.includes(name) ? ['class'] : [])]);
       expect(tags[name]?.selfClosing, name).toBe(entry.children === 'none');
     }
   });
@@ -74,8 +75,10 @@ describe('what the schema refuses', () => {
       "attribute-undefined: Invalid attribute: 'class'",
       "attribute-undefined: Invalid attribute: 'id'",
     ];
-    expect(problems(block('card class="big" id="one"', 'card'))).toEqual(refused);
-    expect(problems(block('card .big #one', 'card'))).toEqual(refused);
+    expect(problems(block('callout class="big" id="one"', 'callout'))).toEqual(refused);
+    expect(problems(block('callout .big #one', 'callout'))).toEqual(refused);
+    // A card lays the page out, so it takes a name. An id is still refused.
+    expect(problems(block('card .big #one', 'card'))).toEqual(["attribute-undefined: Invalid attribute: 'id'"]);
   });
 
   test('a value outside the allowed ones', () => {

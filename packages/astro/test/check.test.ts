@@ -313,10 +313,10 @@ describe('the registry is the whole grammar', () => {
     ]);
   });
 
-  test('a class or an id on a block is refused', () => {
-    expect(found(page('{% card .big %}\nText.\n{% /card %}\n'))).toEqual([`${bodyStarts}: A class can't be set on 'card'.`]);
+  test('a class on a block that doesn’t lay the page out, and an id on any block, are refused', () => {
+    expect(found(page('{% callout .big %}\nText.\n{% /callout %}\n'))).toEqual([`${bodyStarts}: A class can't be set on 'callout'.`]);
     expect(found(page('{% card #first %}\nText.\n{% /card %}\n'))).toEqual([`${bodyStarts}: An id can't be set on 'card'.`]);
-    expect(found(page('{% card class="big" %}\nText.\n{% /card %}\n'))).toEqual([`${bodyStarts}: A class can't be set on 'card'.`]);
+    expect(found(page('{% details summary="More" class="big" %}\nText.\n{% /details %}\n'))).toEqual([`${bodyStarts}: A class can't be set on 'details'.`]);
   });
 
   test('a class or an id on Markdown is refused', () => {
@@ -325,6 +325,19 @@ describe('the registry is the whole grammar', () => {
     expect(found(page('## Prices {% #prices %}\n'))).toEqual(refused);
     expect(found(page('A paragraph. {% id="first" %}\n'))).toEqual(refused);
     expect(found(page('A paragraph. {% class="big" %}\n'))).toEqual(refused);
+  });
+
+  test('a block that lays the page out takes a name of the site’s own, written as Markdoc’s dot or as class', () => {
+    expect(problemsIn(page('{% section .intro .wide-type %}\nText.\n{% /section %}\n\n{% card class="lead" %}\nText.\n{% /card %}\n\n{% hero .big %}\n# A second heading is its own problem\n{% /hero %}\n')).filter(({ message }) => /name/.test(message))).toEqual([]);
+  });
+
+  test('a name Carapace’s own stylesheet uses, one that isn’t a name, and a name on a block that takes none are refused', () => {
+    const told = (source: string): string[] => problemsIn(page(source)).map(({ message, fix }) => `${message} ${fix}`);
+    expect(told('{% section .reveal-wait %}\nText.\n{% /section %}\n')).toEqual([
+      "'.reveal-wait' is a name Carapace’s own stylesheet uses, so it would change how the block is drawn. Pick one of the site’s own, such as .site-reveal-wait. Write a name of the site’s own after a dot, such as {% section .intro %}, and style it as .intro in src/styles/custom.css.",
+    ]);
+    expect(told('{% card class="Bad_Name" %}\nText.\n{% /card %}\n')[0]).toContain("A block’s name is small letters, digits and hyphens, starting with a letter, such as .intro. Got '.Bad_Name' instead.");
+    expect(told('{% callout .loud %}\nText.\n{% /callout %}\n')[0]).toBe("A class can't be set on 'callout'. Remove it. Styling comes from the block's own attributes: type, visible, close. A name for the site's own styles goes on the block that holds this one: section, grid, stack, card, hero.");
   });
 
   test('a tag outside the registry gets the nearest name', () => {
