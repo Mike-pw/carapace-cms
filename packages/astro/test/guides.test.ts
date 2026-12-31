@@ -13,8 +13,8 @@ const guides = readdirSync(folder).filter((name) => name.endsWith('.md')).sort()
 const read = (name: string): string => readFileSync(path.join(folder, name), 'utf8');
 
 describe('the guides agents read, in the package', () => {
-  test('are the twelve guides, the block list and a line where a guide had another name', () => {
-    expect(guides).toEqual(['analytics.md', 'blocks.md', 'build-site.md', 'change-site.md', 'collections.md', 'forms.md', 'guardrails.md', 'interactive.md', 'layout.md', 'lists.md', 'motion.md', 'own-blocks.md', 'ship.md', 'theme.md']);
+  test('are the fifteen guides, the block list and a line where a guide had another name', () => {
+    expect(guides).toEqual(['analytics.md', 'blocks.md', 'build-site.md', 'change-site.md', 'collections.md', 'form-fallback.md', 'forms.md', 'guardrails.md', 'interactive.md', 'layout.md', 'lists.md', 'motion.md', 'move-in.md', 'own-blocks.md', 'ship.md', 'sums.md', 'theme.md']);
   });
 
   test('the examples in the guide to a site’s own blocks are the ones the tests build', () => {
@@ -34,7 +34,7 @@ describe('the guides agents read, in the package', () => {
   });
 
   test('each worked example of the built-in sums passes the check, is in canonical form and builds its answers', () => {
-    const shown = [...read('interactive.md').matchAll(/```markdoc\n([\s\S]*?)```/g)].map(([, text]) => text ?? '');
+    const shown = [...read('sums.md').matchAll(/```markdoc\n([\s\S]*?)```/g)].map(([, text]) => text ?? '');
     expect(shown).toHaveLength(6);
     const answers: Record<string, number>[] = [];
     for (const body of shown) {
