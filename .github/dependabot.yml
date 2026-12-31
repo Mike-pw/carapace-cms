@@ -12,8 +12,10 @@ updates:
     cooldown:
       default-days: 5
     groups:
+      # A new major version comes by itself, so one that breaks the build doesn't hold the rest back.
       packages:
         patterns: ['*']
+        update-types: [minor, patch]
       packages-fixes:
         applies-to: security-updates
         patterns: ['*']
@@ -32,6 +34,7 @@ updates:
     groups:
       starter:
         patterns: ['*']
+        update-types: [minor, patch]
       starter-fixes:
         applies-to: security-updates
         patterns: ['*']
