@@ -53,6 +53,13 @@ With a picture of each page before and after, and how fast each loads.
 
 **A line to try.** "Move your old WordPress site to one an AI can safely look after, with proof that nothing got lost."
 
+## From the third fresh agent's review
+
+- **Fixing a typo without an agent.** The clearest thing a CMS with an editing screen has and Carapace doesn't. GitHub's own editor already does it for a content file, and the check and the guard run on the result. A short guide for the owner may be all it needs.
+- **RSS**, first if Carapace is pitched for blogs. Then tag pages, linked translations and site-wide search.
+- **The browser pass on changed pages only.** On 302 pages it took 37 seconds of a 42-second check.
+- **Only the scripts a page uses in its policy.** Every page lists every script's hash now. Harmless, and loose.
+
 ## One comparison, three uses
 
 `src/compare.ts` takes two built folders and says what visitors and search engines get differently: pages, titles, descriptions, `noindex`, `robots.txt`, the sitemap, redirects and style rules. It imports nothing from the rest of Carapace, only `node:fs` and `node:path`.

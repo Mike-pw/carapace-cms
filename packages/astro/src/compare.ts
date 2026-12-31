@@ -68,7 +68,23 @@ export interface Comparison {
   contacts: { gone: string[]; added: string[] };
   /** Pages that had a picture for when they are shared and no longer do. */
   share: string[];
+  /** Figures (a price, a percentage, a large count) and quotes the change's pages hold that no page of main holds. The check can't know they are true, so the owner is asked. */
+  claims: { figures: string[]; quotes: string[] };
 }
+
+/** What a visitor reads on a page: its body, without scripts, styles and tags. */
+const readable = (html: string): string =>
+  html
+    .replace(headOf(html), '')
+    .replace(/<(script|style|template)\b[\s\S]*?<\/\1>/gi, ' ')
+    .replace(/<[^>]*>/g, ' ')
+    .replace(/&nbsp;/g, ' ')
+    .replace(/\s+/g, ' ');
+/** A price, a percentage, a count with thousands in it, or a count that says "and more": `$49`, `98%`, `10,000`, `500+`. A year and a phone number are not these. */
+const figuresIn = (html: string): string[] => [...readable(html).matchAll(/[$£€]\s?\d[\d,.]*\d\+?[kKmM]?|[$£€]\s?\d\+?[kKmM]?|\b\d[\d,.]*\s?%|\b\d{1,3}(?:,\d{3})+\+?|\b\d+[kKmM]?\+(?!\d)/g)].map(([found]) => found.replace(/\s/g, ''));
+/** What a page quotes someone as saying, each cut short. */
+const quotesIn = (html: string): string[] =>
+  [...html.matchAll(/<(blockquote|q)\b[^>]*>([\s\S]*?)<\/\1>/gi)].map(([, , inside = '']) => inside.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim()).filter(Boolean).map((quote) => (quote.length > 70 ? `${quote.slice(0, 70).trimEnd()}…` : quote));
 
 /** A page counts as thinner when it lost this share of its words, and at least this many. */
 export const thinnerBy = { share: 0.3, words: 50 };
@@ -364,6 +380,7 @@ export function compareBuilt(mainDir: string, changeDir: string, redirects?: Rea
   const origin = (address: string): string => address.replace(/^https?:\/\/[^/]+/, '');
   // Main's canonical and sitemap addresses count too, so the site's own address is never news.
   const hostsWas = new Set([...setOf(before.pages, (html) => [...linksIn(html), canonicalOf(html)].map(hostOf)), ...[...before.sitemap, ...after.sitemap].map(hostOf)]);
+  const [figuresWas, quotesWas] = [setOf(before.pages, figuresIn), setOf(before.pages, quotesIn)];
   const [contactsWas, contactsNow] = [setOf(before.pages, (html) => linksIn(html).map(contactOf)), setOf(after.pages, (html) => linksIn(html).map(contactOf))];
   const [mapWas, mapNow] = [new Set([...before.sitemap].map(origin)), new Set([...after.sitemap].map(origin))];
   return {
@@ -394,6 +411,10 @@ export function compareBuilt(mainDir: string, changeDir: string, redirects?: Rea
     thinner,
     outside: [...setOf(after.pages, (html) => linksIn(html).map(hostOf))].filter((host) => !hostsWas.has(host)).sort(),
     forms,
+    claims: {
+      figures: [...setOf(after.pages, figuresIn)].filter((each) => !figuresWas.has(each)).sort(),
+      quotes: [...setOf(after.pages, quotesIn)].filter((each) => !quotesWas.has(each)).sort(),
+    },
     contacts: { gone: [...contactsWas].filter((each) => !contactsNow.has(each)).sort(), added: [...contactsNow].filter((each) => !contactsWas.has(each)).sort() },
     share,
     // A sitemap can go by another name, so it is gone only when no sitemap is left.
@@ -430,7 +451,9 @@ export const same = (found: Comparison): boolean =>
   found.forms.length === 0 &&
   found.contacts.gone.length === 0 &&
   found.contacts.added.length === 0 &&
-  found.share.length === 0;
+  found.share.length === 0 &&
+  found.claims.figures.length === 0 &&
+  found.claims.quotes.length === 0;
 
 /** One line on why the pages changed, when one thing explains most of it. */
 function why(found: Comparison): string | undefined {
@@ -498,6 +521,9 @@ export function comparisonLines(found: Comparison, link: (address: string) => st
   const formSends = found.forms.filter(({ what }) => what === 'sends');
   if (formGone.length > 0) lines.push(`- **A form is gone from** ${formGone.slice(0, 5).map(({ address }) => code(address)).join(', ')}.`);
   if (formSends.length > 0) lines.push(`- **A form now sends what visitors write to another address:** ${formSends.slice(0, 5).map(({ address }) => code(address)).join(', ')}.`);
+  // What no check can know is true. The owner is the only one who can say, so it is put in front of them.
+  if (found.claims.figures.length > 0) lines.push(`- **New figures. Check each is true:** ${found.claims.figures.slice(0, 8).map(code).join(', ')}${found.claims.figures.length > 8 ? ` and ${found.claims.figures.length - 8} more` : ''}.`);
+  if (found.claims.quotes.length > 0) lines.push(`- **New quotes. Check each is real:** ${found.claims.quotes.slice(0, 4).map((quote) => `“${quote}”`).join(', ')}${found.claims.quotes.length > 4 ? ` and ${found.claims.quotes.length - 4} more` : ''}.`);
   // Counted and not named: the short lines go into a comment anyone can read.
   const contacts = found.contacts.gone.length + found.contacts.added.length;
   if (contacts > 0) lines.push(`- **A phone number or an email address in a link changed** (${found.contacts.added.length} new, ${found.contacts.gone.length} gone). Check each is right.`);
@@ -562,6 +588,8 @@ export function comparisonReport(found: Comparison): string[] {
   for (const { address, what } of found.forms) {
     lines.push('', what === 'gone' ? `${address} had a form on the main branch and has none now.` : `The form on ${address} now sends what a visitor writes to another address.`, '  fix: If the person didn’t ask for that, undo it. If they did, say it in the pull request.');
   }
+  if (found.claims.figures.length > 0) lines.push('', `New figures on the site: ${found.claims.figures.join(', ')}.`, '  fix: Each one must come from the person. Take out any that didn’t, and list it as an open question.');
+  if (found.claims.quotes.length > 0) lines.push('', `New quotes on the site: ${found.claims.quotes.map((quote) => `“${quote}”`).join(', ')}.`, '  fix: A quote is someone’s real words. Take out any the person didn’t give you.');
   if (found.contacts.added.length > 0) lines.push('', `New in a phone or email link: ${found.contacts.added.join(', ')}.`, '  fix: Use only a number or an address the person gave you or that is in content/site.json. Never make one up.');
   if (found.contacts.gone.length > 0) lines.push('', `No longer in any phone or email link: ${found.contacts.gone.join(', ')}.`);
   if (found.outside.length > 0) lines.push('', `Links to sites this site didn’t link to before: ${found.outside.join(', ')}.`, '  fix: Open each one and see that it is the page you meant. Take out any link you didn’t check.');

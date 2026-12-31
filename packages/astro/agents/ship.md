@@ -30,7 +30,7 @@ https://<site>.<account>.workers.dev
 
 Tell them that address too, the first time. They may never have seen it.
 
-If you can't reach `workers.dev`, say so. The person can allow that domain in your network settings, or open the preview themselves.
+If you can't reach `workers.dev`, say so. The person can allow that domain in your network settings, or open the preview themselves. Until then look at your own build: `npm run build`, then `npm run preview`, on a phone's width and a computer's.
 
 ## Harmless on day one
 

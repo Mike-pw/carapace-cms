@@ -560,6 +560,8 @@ async function main(args: string[]): Promise<number> {
     // Help for the agent that made the change, before it pushes. Never a reason to fail.
     const touches = levelLines(changedFile ? changed : changedAgainstMain(root));
     if (touches.length > 0) process.stdout.write(`\n${touches.join('\n')}\n`);
+    // A warning is not a pass: nothing told a hurried agent which ones matter (third review, 2026-12-30).
+    if (errors === 0 && allWarnings > 0) process.stdout.write(`\nA warning doesn’t stop the change, and each one is still yours. Fix it, or tell the person which you left and why.\n`);
     const newer = update ? await updateLine() : null;
     if (newer) process.stdout.write(`\n${newer}\n`);
   }
