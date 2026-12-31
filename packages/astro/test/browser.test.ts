@@ -3,7 +3,7 @@ import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, describe, expect, test } from 'vitest';
-import { allowedHosts, browse, browserLine, builtFile, carriesScript, findChrome, hostAllowed, lookProblems } from '../src/browser.js';
+import { allowedHosts, browse, browserLine, builtFile, carriesScript, findChrome, hiddenSince, hostAllowed, lookProblems } from '../src/browser.js';
 
 /** The built pages in a real browser (step L7). Four findings are errors (decided 2026-12-30) and the rest are warnings. */
 
@@ -137,6 +137,41 @@ describe('what two looks at a page come to', () => {
   });
 });
 
+describe('a page that shows less than it did on the main branch', () => {
+  const view = (text: number, all: number, width = 390, dark = false) => ({ width, dark, wide: 0, text, all, low: [], lows: 0 });
+  const four = (text: number, all: number) => [view(text, all), view(text, all, 390, true), view(text, all, 1280), view(text, all, 1280, true)];
+
+  test('holding as much and showing far less is said once, with the numbers', () => {
+    const found = hiddenSince({ 'index.html': four(1200, 3500) }, { 'index.html': four(3400, 3500) });
+    expect(found).toEqual([
+      {
+        level: 'warn',
+        file: 'index.html',
+        line: 1,
+        message: 'This page shows less than it does on the main branch at any width, in light and in dark: 1,200 characters of text where the main branch shows 3,400, and the page still holds 3,500. Something in this change hides part of it.',
+        fix: 'If the words moved into a tab, a details or a step on purpose, there is nothing to fix. If not, look in src/styles/custom.css, and in a block or a layout of the site’s own, for display: none, visibility: hidden, opacity: 0, a font size of 0 or a height of 0, and take it out.',
+      },
+    ]);
+  });
+
+  test('only the views it is true of are named', () => {
+    const [problem] = hiddenSince({ 'index.html': [view(100, 900), view(880, 900, 1280)] }, { 'index.html': [view(880, 900), view(880, 900, 1280)] });
+    expect(problem?.message).toMatch(/^This page shows less than it does on the main branch on a phone in light: 100 characters/);
+  });
+
+  test('a page that was cut, a page that is new, a page with more folded away and a page that shows a little less say nothing', () => {
+    // Words taken out of the page are a change to its content, which the comparison shows.
+    expect(hiddenSince({ 'index.html': four(1000, 1100) }, { 'index.html': four(3400, 3500) })).toEqual([]);
+    expect(hiddenSince({ 'new/index.html': four(100, 3500) }, {})).toEqual([]);
+    expect(hiddenSince({ 'index.html': four(3380, 3500) }, { 'index.html': four(3400, 3500) })).toEqual([]);
+    // A closed details that is new: more is hidden, and nothing that was shown is gone.
+    expect(hiddenSince({ 'index.html': four(3400, 4500) }, { 'index.html': four(3400, 3500) })).toEqual([]);
+    // One section of a long page, hidden: a tenth of it.
+    expect(hiddenSince({ 'index.html': four(3050, 3500) }, { 'index.html': four(3400, 3500) })).toHaveLength(1);
+    expect(hiddenSince({ 'index.html': four(0, 30) }, { 'index.html': four(30, 30) })).toEqual([]);
+  });
+});
+
 describe('the line at the end of the check', () => {
   test('says how many were opened, or why none was', () => {
     expect(browserLine({ pages: 0, looked: 0, problems: [] })).toBeUndefined();
@@ -241,6 +276,43 @@ describe.skipIf(!chrome && !process.env.CI)('in a real browser', () => {
     for (const quiet of ['asks/', 'café menu/', 'listed/']) expect(said.filter((line) => line.startsWith(quiet))).toEqual([]);
     // One finding each, and nothing else.
     expect(result.problems).toHaveLength(13);
+  });
+
+  test('a page with part of it hidden by a style is found against the page as it was', { timeout: 120_000 }, async () => {
+    expect(chrome, 'CI must have a browser').toBeTruthy();
+    const [was, now] = [mkdtempSync(path.join(tmpdir(), 'carapace-browser-main-')), mkdtempSync(path.join(tmpdir(), 'carapace-browser-change-'))];
+    const long = `<h2>What we do</h2>${words}<div class="more">${words.repeat(3)}</div>`;
+    const tabs = `${words}<div hidden>${words.repeat(3)}</div>`;
+    const sites: [string, Record<string, string>][] = [
+      [was, { 'part/index.html': page(long), 'small/index.html': page(long), 'tabs/index.html': page(tabs), 'cut/index.html': page(long) }],
+      [
+        now,
+        {
+          // A style hides most of the page, another draws most of it with no size, one page hid as much before, and one lost its words.
+          'part/index.html': page(long, '<style>.more { display: none; }</style>'),
+          'small/index.html': page(long, '<style>.more { font-size: 0; }</style>'),
+          'tabs/index.html': page(tabs),
+          'cut/index.html': page(`<h2>What we do</h2>${words}`),
+        },
+      ],
+    ];
+    for (const [folder, files] of sites) {
+      for (const [file, html] of Object.entries(files)) {
+        mkdirSync(path.dirname(path.join(folder, file)), { recursive: true });
+        writeFileSync(path.join(folder, file), html);
+      }
+    }
+    try {
+      const files = Object.keys(sites[0]?.[1] ?? {});
+      const [before, after] = [await browse(was, files, { chrome }), await browse(now, files, { chrome })];
+      // Neither site has a finding of its own: no page is all hidden.
+      expect([...before.problems, ...after.problems]).toEqual([]);
+      const found = hiddenSince(after.shown ?? {}, before.shown ?? {});
+      expect(found.map(({ level, file }) => `${level} ${file}`)).toEqual(['warn part/index.html', 'warn small/index.html']);
+      expect(found[0]?.message).toMatch(/^This page shows less than it does on the main branch at any width, in light and in dark: \d+ characters of text where the main branch shows \d+/);
+    } finally {
+      for (const folder of [was, now]) rmSync(folder, { recursive: true, force: true });
+    }
   });
 
   test('nothing a page does reaches the network, by a WebSocket either', { timeout: 60_000 }, async () => {

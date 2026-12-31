@@ -412,6 +412,11 @@ const measure = `(() => {
       if (!words || !parent || parent.closest('script, style, template, noscript')) continue;
       all += words.length;
       if (parent.checkVisibility && !parent.checkVisibility({ visibilityProperty: true, opacityProperty: true })) continue;
+      // Words drawn with no size take no room on the page: a font size of 0, or a box squeezed to nothing.
+      const drawn = document.createRange();
+      drawn.selectNodeContents(node);
+      const room = drawn.getBoundingClientRect();
+      if (room.width === 0 || room.height === 0) continue;
       text += words.length;
       if (!ctx || seen.has(parent) || seen.size >= 800) continue;
       seen.add(parent);
@@ -603,6 +608,8 @@ export interface BrowserResult {
   problems: Problem[];
   /** Why no page was opened, when none was. */
   failure?: string;
+  /** What each page that was opened shows, by its file: the four views of it. For comparing with the main branch. */
+  shown?: Record<string, View[]>;
 }
 
 /** How long the pages are opened for, in milliseconds. Past it no new page is started, and the result says how many were. */
@@ -703,6 +710,41 @@ export function lookProblems(file: string, on: Look, off?: Look): Problem[] {
   return found;
 }
 
+/** Text that went out of sight counts as hidden once it is this share of what the main branch's page shows, and never under `fewWords`. */
+const shareHidden = 0.05;
+
+/**
+ * Part of a page hidden by a change: a visitor sees less text than on the main branch, and the page holds that
+ * much more text nobody sees. So words that were cut say nothing (less is shown, and no more is hidden), and a
+ * closed details that was added says nothing (more is hidden, and no less is shown). A page with everything hidden is refused by its own look. This is the smaller case, which only
+ * shows against the page as it was, since a page may hide words on purpose: a closed details, a tab, a step.
+ * A warning, for a person to weigh: words moved into a tab are hidden on purpose too.
+ */
+export function hiddenSince(change: Readonly<Record<string, readonly View[]>>, main: Readonly<Record<string, readonly View[]>>): Problem[] {
+  const found: Problem[] = [];
+  for (const [file, views] of Object.entries(change)) {
+    const before = main[file];
+    if (!before) continue;
+    const less = views.flatMap((view) => {
+      const was = before.find(({ width, dark }) => width === view.width && dark === view.dark);
+      if (!was) return [];
+      // What a visitor no longer sees, and how much more the page holds out of sight. The smaller of the two went from seen to unseen.
+      const went = Math.min(was.text - view.text, view.all - view.text - (was.all - was.text));
+      return went >= Math.max(fewWords, was.text * shareHidden) ? [{ view, was }] : [];
+    });
+    const [worst] = [...less].sort((a, b) => a.view.text / a.was.text - b.view.text / b.was.text);
+    if (!worst) continue;
+    found.push(
+      warn(
+        file,
+        `This page shows less than it does on the main branch ${less.length === ways.length ? 'at any width, in light and in dark' : where(less.map(({ view }) => view))}: ${worst.view.text.toLocaleString('en')} characters of text where the main branch shows ${worst.was.text.toLocaleString('en')}, and the page still holds ${worst.view.all.toLocaleString('en')}. Something in this change hides part of it.`,
+        'If the words moved into a tab, a details or a step on purpose, there is nothing to fix. If not, look in src/styles/custom.css, and in a block or a layout of the site’s own, for display: none, visibility: hidden, opacity: 0, a font size of 0 or a height of 0, and take it out.',
+      ),
+    );
+  }
+  return found;
+}
+
 /** How many pages are open at once. */
 const atOnce = 4;
 
@@ -740,6 +782,7 @@ export async function browse(dist: string, pages: readonly string[], options: { 
   const browser = await started(chrome);
   if (!browser) return { pages: every.length, looked: 0, scripted, problems: [], failure: 'The browser couldn’t be started.' };
   const found = new Map<string, Problem[]>();
+  const shown: Record<string, View[]> = {};
   const until = Date.now() + (options.time ?? browserTime);
   // The pages with a script first: they take longest, and they are the ones that can do something.
   const queue = [...every.filter(({ script }) => script), ...every.filter(({ script }) => !script)];
@@ -754,6 +797,7 @@ export async function browse(dist: string, pages: readonly string[], options: { 
         // A page with no script is the same with scripts off, so it is opened once.
         const off = !script ? undefined : on.stuck ? on : await look(browser, browserContextId, dist, address, allowed, false);
         found.set(file, lookProblems(file, on, off));
+        if (on.views) shown[file] = on.views;
       } catch {
         // The browser went, or this page couldn't be opened at all. It is not counted as looked at.
       }
@@ -766,7 +810,7 @@ export async function browse(dist: string, pages: readonly string[], options: { 
   }
   if (found.size === 0) return { pages: every.length, looked: 0, scripted, problems: [], failure: 'The browser stopped before it had opened a page.' };
   // In the order the pages were given, whichever finished first.
-  return { pages: every.length, looked: found.size, scripted, problems: every.flatMap(({ file }) => found.get(file) ?? []) };
+  return { pages: every.length, looked: found.size, scripted, problems: every.flatMap(({ file }) => found.get(file) ?? []), shown: Object.fromEntries(every.flatMap(({ file }) => (shown[file] ? [[file, shown[file]] as const] : []))) };
 }
 
 /** One line for the end of the check's report: how many pages were opened, or why none was. */
