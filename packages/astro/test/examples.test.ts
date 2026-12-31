@@ -32,7 +32,7 @@ describe('every example works', () => {
     // All 13 blocks were looked at: a registry with one broken example says so.
     const broken = { ...settingsFrom(), registry: { ...registry, card: { ...registry.card!, example: '{% card tone="loud" %}\nText.\n{% /card %}' } } };
     expect(exampleProblems(broken, true)).toEqual([
-      `The example of the tag 'card' from Carapace doesn't pass the check. Attribute 'tone' must match one of ["plain","accent"]. Got 'loud' instead. ` +
+      `The example of the tag 'card' from Carapace doesn't pass the check. Attribute 'tone' must match one of ["plain","dark","accent"]. Got 'loud' instead. ` +
         'An example is what the docs teach, so it has to be a block that works.',
     ]);
   });
