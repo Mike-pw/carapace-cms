@@ -48,6 +48,40 @@ export interface Comparison {
   sitemap: { added: string[]; dropped: string[] };
   /** Redirects the change adds, as `from → to`. */
   redirects: string[];
+  /** Pages `robots.txt` newly tells every search engine to stay out of, and pages it no longer does. */
+  robots: { blocked: string[]; opened: string[] };
+}
+
+/**
+ * The addresses `robots.txt` tells every crawler to stay out of: what `Disallow` says under `User-agent: *`,
+ * less what a longer `Allow` gives back. `*` and a closing `$` are read as crawlers read them.
+ */
+export function keptOut(robots: string): (address: string) => boolean {
+  const rules: { allow: boolean; pattern: RegExp; length: number }[] = [];
+  let everyone = false;
+  let ruled = false;
+  for (const written of robots.split('\n')) {
+    const [name = '', ...rest] = written.replace(/#.*$/, '').split(':');
+    const value = rest.join(':').trim();
+    const field = name.trim().toLowerCase();
+    if (field === 'user-agent') {
+      // A new group starts at the first User-agent after a rule.
+      if (ruled) everyone = false;
+      ruled = false;
+      everyone ||= value === '*';
+    } else if (field === 'disallow' || field === 'allow') {
+      ruled = true;
+      if (!everyone || value === '') continue;
+      const end = value.endsWith('$');
+      const body = (end ? value.slice(0, -1) : value).split('*').map((piece) => piece.replace(/[.+?^${}()|[\]\\]/g, '\\$&')).join('.*');
+      rules.push({ allow: field === 'allow', pattern: new RegExp(`^${body}${end ? '$' : ''}`), length: value.length });
+    }
+  }
+  return (address) => {
+    // The longest rule that matches wins, and an Allow wins a tie.
+    const [best] = rules.filter(({ pattern }) => pattern.test(address)).sort((a, b) => b.length - a.length || Number(b.allow) - Number(a.allow));
+    return best !== undefined && !best.allow;
+  };
 }
 
 function filesUnder(dir: string, under = ''): string[] {
@@ -148,7 +182,7 @@ export function rulesOf(css: string): Map<string, string> {
   return rules;
 }
 
-function siteOf(dir: string): { pages: Map<string, string>; rules: Map<string, string>; sitemap: Set<string>; redirects: Map<string, string> } {
+function siteOf(dir: string): { pages: Map<string, string>; rules: Map<string, string>; sitemap: Set<string>; redirects: Map<string, string>; robots: string } {
   const files = filesUnder(dir);
   const read = (file: string): string => readFileSync(path.join(dir, file), 'utf8');
   const pages = new Map(files.filter((file) => file.endsWith('.html')).map((file) => [addressOf(file), evenOut(read(file))]));
@@ -169,7 +203,7 @@ function siteOf(dir: string): { pages: Map<string, string>; rules: Map<string, s
       if (from && to && !from.startsWith('#')) redirects.set(from, to);
     }
   }
-  return { pages, rules, sitemap, redirects };
+  return { pages, rules, sitemap, redirects, robots: files.includes('robots.txt') ? read('robots.txt') : '' };
 }
 
 /** The classes a selector names, without what its at-rules say. */
@@ -180,7 +214,9 @@ const tokensOf = (sets: string): Map<string, string> => new Map([...sets.matchAl
 /** Compares main's built site with a change's. `redirects` is the change's redirect list, old address to new, for a build that wrote none. */
 export function compareBuilt(mainDir: string, changeDir: string, redirects?: ReadonlyMap<string, string>): Comparison {
   const before = siteOf(mainDir);
+  const outWas = keptOut(before.robots);
   const after = siteOf(changeDir);
+  const outNow = keptOut(after.robots);
   // The build `carapace check` makes writes no `_redirects`, so the check hands over what the change's own list says.
   if (after.redirects.size === 0 && redirects) for (const [from, to] of redirects) after.redirects.set(from, to);
 
@@ -257,6 +293,10 @@ export function compareBuilt(mainDir: string, changeDir: string, redirects?: Rea
     noindex,
     sitemap: { added: [...mapNow].filter((address) => !mapWas.has(address)).sort(), dropped: [...mapWas].filter((address) => !mapNow.has(address)).sort() },
     redirects: [...after.redirects].filter(([from, to]) => before.redirects.get(from) !== to && !from.endsWith('/')).map(([from, to]) => `${from} → ${to}`),
+    robots: {
+      blocked: [...after.pages.keys()].filter((address) => outNow(address) && !outWas(address)).sort(),
+      opened: [...after.pages.keys()].filter((address) => !outNow(address) && outWas(address)).sort(),
+    },
   };
 }
 
@@ -277,7 +317,9 @@ export const same = (found: Comparison): boolean =>
   found.noindex.shown.length === 0 &&
   found.sitemap.added.length === 0 &&
   found.sitemap.dropped.length === 0 &&
-  found.redirects.length === 0;
+  found.redirects.length === 0 &&
+  found.robots.blocked.length === 0 &&
+  found.robots.opened.length === 0;
 
 /** One line on why the pages changed, when one thing explains most of it. */
 function why(found: Comparison): string | undefined {
@@ -328,6 +370,14 @@ export function comparisonLines(found: Comparison, link: (address: string) => st
   if (sent.length > 0) lines.push(`- ${count(sent.length, 'address')} moved, and a redirect sends each on.`);
   if (found.noindex.hidden.length > 0) lines.push(`- **Now hidden from search engines:** ${found.noindex.hidden.slice(0, 5).map(code).join(', ')}.`);
   if (found.noindex.shown.length > 0) lines.push(`- No longer hidden from search engines: ${found.noindex.shown.slice(0, 5).map(code).join(', ')}.`);
+  if (found.robots.blocked.length > 0) {
+    lines.push(
+      found.robots.blocked.length === found.pages
+        ? '- **`robots.txt` now tells every search engine to stay out of the whole site.** If that isn’t meant, don’t approve it.'
+        : `- **\`robots.txt\` now tells search engines to stay out of ${count(found.robots.blocked.length, 'page')}:** ${found.robots.blocked.slice(0, 5).map(code).join(', ')}${found.robots.blocked.length > 5 ? ` and ${found.robots.blocked.length - 5} more` : ''}.`,
+    );
+  }
+  if (found.robots.opened.length > 0) lines.push(`- \`robots.txt\` no longer keeps search engines out of ${count(found.robots.opened.length, 'page')}.`);
   if (found.titles.length > 0 || found.descriptions.length > 0) {
     const pages = new Set([...found.titles.map(({ address }) => address), ...found.descriptions]);
     lines.push(`- What a search result shows changed on ${count(pages.size, 'page')} (the title or the description).`);
@@ -362,6 +412,16 @@ export function comparisonReport(found: Comparison): string[] {
   }
   for (const address of found.noindex.hidden) lines.push('', `${address} is now hidden from search engines (noindex).`, '  fix: If that is not meant, take noindex out of the page’s metadata.');
   for (const address of found.noindex.shown) lines.push('', `${address} is no longer hidden from search engines.`);
+  if (found.robots.blocked.length > 0) {
+    lines.push(
+      '',
+      found.robots.blocked.length === found.pages
+        ? 'robots.txt now tells every search engine to stay out of the whole site.'
+        : `robots.txt now tells search engines to stay out of ${count(found.robots.blocked.length, 'page')}: ${found.robots.blocked.join(', ')}.`,
+      '  fix: If the person didn’t ask for that, take the Disallow line out of public/robots.txt. To keep one page out of search, write noindex: true in that page’s metadata.',
+    );
+  }
+  if (found.robots.opened.length > 0) lines.push('', `robots.txt no longer keeps search engines out of: ${found.robots.opened.join(', ')}.`);
   for (const { address, before, after } of found.titles) lines.push('', `${address} has a new title: '${after}'. Before: '${before}'.`);
   if (found.descriptions.length > 0) lines.push('', `A new description: ${found.descriptions.join(', ')}.`);
   if (found.sitemap.added.length > 0) lines.push('', `Joined the sitemap: ${found.sitemap.added.join(', ')}.`);

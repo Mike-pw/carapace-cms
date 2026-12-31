@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { describe, expect, test } from 'vitest';
-import { addressOf, compareBuilt, comparisonLines, comparisonReport, evenOut, rulesOf, same } from '../src/compare.js';
+import { addressOf, compareBuilt, comparisonLines, comparisonReport, evenOut, keptOut, rulesOf, same } from '../src/compare.js';
 
 /** Two built sites, compared (step L5, point 11): which pages a change makes come out differently, and why. */
 
@@ -144,5 +144,40 @@ describe('what search engines and visitors find differently', () => {
     const report = comparisonReport(found).join('\n');
     for (const said of ['/old/ is gone, and nothing sends its visitors on.', 'fix: Add a redirect in content/redirects.json', "/about/ has a new title: 'About us'. Before: 'About'.", '/about/ is now hidden from search engines (noindex).']) expect(report).toContain(said);
     expect(`${lines.join('\n')}${report}`).not.toMatch(/\bsafe\b/i);
+  });
+});
+
+describe('robots.txt, before and after', () => {
+  test('which addresses every crawler is told to stay out of', () => {
+    const out = keptOut('User-agent: GPTBot\nDisallow: /\n\nUser-agent: *\nDisallow: /private/ # a note\nDisallow: /*.pdf$\nAllow: /private/open/\nDisallow:\n');
+    expect(['/', '/private/', '/private/notes/', '/private/open/', '/files/a.pdf', '/files/a.pdf.html'].map(out)).toEqual([false, true, true, false, true, false]);
+    expect(keptOut('User-agent: Googlebot\nUser-agent: *\nDisallow: /\n')('/about/')).toBe(true);
+    expect(keptOut('User-agent: GPTBot\nDisallow: /\n')('/about/')).toBe(false);
+    expect(keptOut('')('/')).toBe(false);
+  });
+
+  test('a change that shuts the whole site is said in both reports', () => {
+    const open = { ...main, 'robots.txt': 'User-agent: *\nAllow: /\n' };
+    const found = compareBuilt(built(open), built({ ...main, 'robots.txt': 'User-agent: *\nDisallow: /\n' }));
+    expect(found.robots.blocked).toEqual(['/', '/about/', '/contact/', '/old/']);
+    expect(same(found)).toBe(false);
+    expect(comparisonLines(found).join('\n')).toContain('`robots.txt` now tells every search engine to stay out of the whole site.');
+    expect(comparisonReport(found).join('\n')).toContain('robots.txt now tells every search engine to stay out of the whole site.');
+  });
+
+  test('a change that shuts some pages names them, and one that opens them says so', () => {
+    const shut = { ...main, 'robots.txt': 'User-agent: *\nDisallow: /old/\n' };
+    const found = compareBuilt(built(main), built(shut));
+    expect(found.robots).toEqual({ blocked: ['/old/'], opened: [] });
+    expect(comparisonLines(found).join('\n')).toContain('stay out of 1 page:** `/old/`');
+    expect(comparisonReport(found).join('\n')).toContain('robots.txt now tells search engines to stay out of 1 page: /old/.');
+    const back = compareBuilt(built(shut), built(main));
+    expect(back.robots).toEqual({ blocked: [], opened: ['/old/'] });
+    expect(comparisonLines(back).join('\n')).toContain('no longer keeps search engines out of 1 page');
+  });
+
+  test('the same robots.txt on both sides says nothing', () => {
+    const shut = { ...main, 'robots.txt': 'User-agent: *\nDisallow: /old/\n' };
+    expect(same(compareBuilt(built(shut), built(shut)))).toBe(true);
   });
 });
