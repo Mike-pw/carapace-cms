@@ -77,7 +77,7 @@ describe('the statement', () => {
   test('the theme, a font and a picture are said to pass by themselves, and a CSS rule is not', () => {
     const quiet = statement({ ...passed, changed: ['src/styles/theme.css', 'src/assets/fonts/Manrope.woff2', 'src/assets/hill.jpg'] });
     expect(quiet).toContain('3 files outside your content, and none of them can run code.');
-    expect(quiet).toContain('- **The site’s look:** `src/assets/fonts/Manrope.woff2`, `src/assets/hill.jpg`, `src/styles/theme.css`. The theme’s named values, fonts and pictures. None of these can run code, so they pass by themselves.');
+    expect(quiet).toContain('- **The site’s look:** `src/styles/theme.css`, `src/assets/fonts/Manrope.woff2`, `src/assets/hill.jpg`. The theme’s named values, fonts and pictures. None of these can run code, so they pass by themselves.');
     expect(quiet).not.toContain('The site’s own code');
     const mixed = statement({ ...passed, changed: ['src/styles/theme.css', 'src/styles/custom.css', 'src/layouts/Page.astro'] });
     expect(mixed).toContain('3 files outside your content. 2 of them decide how the site is built, checked or run, so look at those before you merge. The rest can’t run code.');

@@ -21,13 +21,13 @@ Don't edit this file. Notes about this one site go in `SITE.md`. Read it before 
 
 Pages are Markdown plus Carapace's blocks. The `blocks.md` guide lists them, one line each. Read it before you write a page, then the file it names for each block you use.
 
-`npm run check` reads every page and says what is wrong, with the file, the line and the fix. It catches an unknown block, attribute or value, missing metadata, an image with no alt text or no file, a link to a page the site doesn't have, a link that is only `#`, and a page that moved with no redirect. It warns about a skipped heading level and raw HTML. Fix what it names. Don't work around it. When it says a page "needs tidying", run `npm run format`. It tidies the file and changes no words.
+`npm run check` reads every page and says what is wrong, with the file, the line and the fix. It catches an unknown block, attribute or value, missing metadata, an image with no alt text or no file, a link to a page the site doesn't have, a link that is only `#`, and a page that moved with no redirect. Fix what it names. Don't work around it. When it says a page "needs tidying", run `npm run format`. It tidies the file and changes no words.
 
-It can't judge these, so they are yours:
+It can't judge these:
 
 1. **Honest content.** Never invent testimonials, reviews, customer names, statistics, prices, awards, team members or contact details. If you don't have a fact, ask, or leave it out and list it as an open question.
-2. **Real links.** A link to another site goes to a page that exists: the check doesn't open other sites. A link to a heading on a page, such as `/menu/#drinks`, is fine.
-3. **No HTML in a page.** It isn't an error. It shows up as text on the page.
+2. **Real links.** A link to another site goes to a page that exists. A link to a heading on a page, such as `/menu/#drinks`, is fine.
+3. **No HTML in a page.** It shows up as text.
 4. **Headings in order** (`##` then `###`, inside a card too), and a `description` of 50 to 160 characters. Put a `title` or `description` that holds a colon in double quotes.
 5. **Contrast in a rule of your own**, in light and in dark. The check holds the theme's colours to 4.5:1.
 
@@ -38,7 +38,7 @@ Sums, a quiz, a filter and tabs are built in: read the `interactive.md` guide. A
 ## Before you say you're done
 
 1. Run `npm run check`. It must print no errors. It checks the pages, then builds the site in a temporary folder and checks that, so `dist/` stays as it is. For a change outside `content/`, add `-- --against main`. If you can't run it, say so first.
-2. Commit on a branch of its own, named in lowercase letters and dashes (`add-menu-page`), and push it. If your tool gives you a branch name, use that one. Never commit on or push to the main branch. Keep one kind of change to a pull request: pages, images and the theme pass by themselves, the site's own code and CSS rules wait for the person's approval, and a change to Carapace's files is refused. `npm run check` says which of these your branch is.
+2. Commit on a branch of its own, named in lowercase letters and dashes (`add-menu-page`), and push it. If your tool names the branch, use its name. Never commit on or push to the main branch. Keep one kind of change to a pull request: pages, images and the theme pass by themselves, the site's own code and CSS rules wait for the person's approval, and a change to Carapace's files is refused. `npm run check` says which of these your branch is.
 3. Open a pull request if your tool can. If it can't, tell the person to click **Create PR**. Work you pushed only to keep it safe is a draft pull request with "not ready" in its title.
 4. Wait for the preview. Cloudflare posts its address as a comment on the pull request, about a minute after each push, and it is new with every push. The `ship.md` guide has the rest: an address that stays the same, the live site's address, and what to do when the pull request won't open or the preview can't be reached.
 5. Tell the person, in plain words: what you built, what you assumed, what's still open, and that their next step is to open the preview, then click **Merge** when they're happy. Give the preview's link every time.
