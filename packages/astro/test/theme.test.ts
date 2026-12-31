@@ -163,6 +163,29 @@ describe('what the check says about a site’s theme', () => {
     ]);
   });
 
+  test('a mix of two colours the check can read is worked out, shares and all', () => {
+    // Carapace's own wash is such a mix, of the site's accent and its page, so a site's link is held to it.
+    expect(themeProblemsIn(':root {\n  --accent-soft: color-mix(in srgb, var(--accent) 8%, var(--paper));\n}\n')).toEqual([]);
+    const dark = themeProblemsIn(':root {\n  --accent-soft: color-mix(in srgb, #000000 60%, #ffffff);\n}\n');
+    expect(dark.map(({ level, line, message }) => `${level} ${line} ${message.split(' is ')[0]}`)).toEqual([
+      "error 2 '--ink' on '--accent-soft'",
+      "error 2 '--text' on '--accent-soft'",
+      "error 2 '--accent-ink' on '--accent-soft'",
+      // And once more for dark, where the link is a paler blue.
+      "error 2 '--accent-ink' on '--accent-soft'",
+    ]);
+    // The share may sit on either colour. 60% black on white is #666666, which the band's quieter text can't be read on.
+    const band = themeProblemsIn(':root {\n  --band: color-mix(in srgb, #ffffff, #000000 60%);\n}\n').map(({ message }) => message);
+    expect(band).toContain("'--on-ink-muted' on '--band' is 3.2:1 in light. Text needs 4.5:1 to be read.");
+    expect(band.some((message) => message.startsWith("'--on-ink' on"))).toBe(false);
+  });
+
+  test('a form field’s fill is held to the text typed in it', () => {
+    const [problem] = themeProblemsIn(':root {\n  --field: #0d1b2a;\n}\n');
+    expect(problem).toMatchObject({ level: 'error', line: 2, fix: "Change '--field' in the light block until it reads on '--ink'." });
+    expect(problem?.message).toMatch(/^'--ink' on '--field' is 1\.0:1 in light\./);
+  });
+
   test('a colour that names another is followed to its value', () => {
     expect(themeProblemsIn(':root {\n  --brand: #ffffff;\n  --paper: var(--brand);\n}\n@media (prefers-color-scheme: dark) {\n  :root {\n    --paper: #0d1b2a;\n  }\n}\n')).toEqual([]);
     expect(themeProblemsIn(':root {\n  --brand: #777777;\n  --muted: var(--brand);\n}\n')[0]?.message).toBe("'--muted' on '--paper' is 4.4:1 in light. Text needs 4.5:1 to be read.");

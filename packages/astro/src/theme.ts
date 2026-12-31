@@ -150,6 +150,8 @@ export const pairs: readonly (readonly [text: string, on: string])[] = [
   ['--accent-ink', '--paper'],
   ['--accent-ink', '--paper-2'],
   ['--accent-ink', '--accent-soft'],
+  ['--ink', '--field'],
+  ['--text', '--field'],
   ['--on-accent', '--accent'],
   ['--on-ink', '--band'],
   ['--on-cover', '--cover'],
@@ -197,14 +199,45 @@ function values(sheets: readonly Token[][], dark: boolean): Map<string, string> 
   return held;
 }
 
-/** The colour a name ends at, through any `var()` it holds. */
-function resolved(name: string, held: ReadonlyMap<string, string>, depth = 0): Rgb | undefined {
-  const value = held.get(name);
-  if (value === undefined || depth > 8) return undefined;
-  const through = /^var\(\s*(--[\w-]+)\s*(?:,\s*(.+))?\)$/.exec(value);
-  if (!through) return colourOf(value);
-  return held.has(through[1] ?? '') ? resolved(through[1] ?? '', held, depth + 1) : colourOf(through[2] ?? '');
+/** A share of a mix as written, `40%`, from 0 to 1. */
+const share = /^(.*?)\s+([\d.]+)%$|^([\d.]+)%\s+(.*)$/;
+
+/**
+ * The colour a value ends at: a colour, a `var()` of one, or two of them mixed with
+ * `color-mix(in srgb, ...)`, which is how Carapace's own pale wash follows the accent.
+ */
+function colourIn(value: string, held: ReadonlyMap<string, string>, depth = 0): Rgb | undefined {
+  if (depth > 8) return undefined;
+  const text = value.trim();
+  const through = /^var\(\s*(--[\w-]+)\s*(?:,\s*(.+))?\)$/.exec(text);
+  if (through) {
+    const next = held.get(through[1] ?? '');
+    return next !== undefined ? colourIn(next, held, depth + 1) : through[2] ? colourIn(through[2], held, depth + 1) : undefined;
+  }
+  const mix = /^color-mix\(\s*in\s+srgb\s*,(.+)\)$/i.exec(text);
+  if (!mix) return colourOf(text);
+  const parts = (mix[1] ?? '').split(/,(?![^(]*\))/).map((part) => part.trim());
+  if (parts.length !== 2) return undefined;
+  const read = parts.map((part) => {
+    const match = share.exec(part);
+    const colour = colourIn(match ? (match[1] ?? match[4] ?? '') : part, held, depth + 1);
+    return { colour, share: match ? Number.parseFloat(match[2] ?? match[3] ?? '') / 100 : undefined };
+  });
+  const [a, b] = read;
+  if (!a?.colour || !b?.colour) return undefined;
+  const first = a.share ?? (b.share === undefined ? 0.5 : 1 - b.share);
+  const second = b.share ?? 1 - first;
+  const whole = first + second;
+  // Shares that come to under the whole leave the mix see-through, and nothing here reads through a colour.
+  if (whole < 1 || first < 0 || second < 0) return undefined;
+  return a.colour.map((part, at) => (part * first + (b.colour?.[at] ?? 0) * second) / whole) as unknown as Rgb;
 }
+
+/** The colour a name ends at, through any `var()` or mix it holds. */
+const resolved = (name: string, held: ReadonlyMap<string, string>): Rgb | undefined => {
+  const value = held.get(name);
+  return value === undefined ? undefined : colourIn(value, held);
+};
 
 /** Properties that move the page around when they change: a browser lays the page out again for each frame. */
 const layoutProperty = /^(width|height|block-size|inline-size|(min|max)-(width|height|block-size|inline-size)|top|right|bottom|left|inset(-[\w-]+)?|margin(-[\w-]+)?|padding(-[\w-]+)?)$/;

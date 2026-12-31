@@ -35,7 +35,7 @@
   --accent: #2f5bd3; /* buttons and the focus ring */
   --on-accent: #ffffff; /* the words on a button */
   --accent-ink: #2f5bd3; /* links, and small marks in the accent colour */
-  --accent-soft: #eef3ff; /* a pale wash of the accent colour */
+  --accent-soft: color-mix(in srgb, var(--accent) 8%, var(--paper)); /* the fill of an accent section: a pale wash that follows --accent, in light and in dark, until a site sets it */
   --note: #2f5bd3; /* the three callouts: the edge, the fill and the border of each */
   --note-soft: #eef3ff;
   --note-line: #cfdcfb;
@@ -59,12 +59,32 @@
   --radius: 14px;
   --radius-sm: 8px;
 
+  /* Headings. */
+  --heading-weight: 800; /* the page's title and the headings under it */
+  --heading-tracking: -0.02em; /* the room between a heading's letters. The title is a little tighter still */
+  --heading-scale: 1; /* every heading's size, times this: 1.2 is a fifth bigger */
+
+  /* Buttons. */
+  --button-radius: 999px; /* a pill. 0 is square, and var(--radius-sm) follows the site's corners */
+  --button-weight: 650;
+
+  /* Cards. */
+  --card-border: 1px; /* how thick a card's border is. 0 is none */
+  --card-shadow: none; /* a shadow under every card, such as var(--shadow) */
+  --card-padding: 1.4rem 1.5rem; /* the room inside a card */
+
+  /* Form fields: a form's, a search box, and a field a visitor sets. */
+  --field: var(--paper); /* a field's fill */
+  --field-border: 1px;
+  --field-radius: var(--radius-sm);
+
   /* Spacing and widths. */
   --gap-sm: 0.5rem;
   --gap-md: 1rem;
   --gap-lg: 2rem;
   --measure: 44rem; /* a column of text */
   --wide: 72rem; /* the header and the footer */
+  --section-space: 4.5rem; /* the room above and below what a full-width section holds */
 
   /* Motion. Every transition of Carapace's own runs at this speed, with this easing. */
   --speed: 120ms;
@@ -97,7 +117,6 @@
     --accent: #8fb0ff;
     --on-accent: #0d1b2a;
     --accent-ink: #9dbaff;
-    --accent-soft: #16294a;
     --note: #8fb0ff;
     --note-soft: #14274a;
     --note-line: #2c4680;
@@ -170,29 +189,29 @@ h4 {
   color: var(--ink);
   font-family: var(--font-heading);
   line-height: 1.2;
-  letter-spacing: -0.02em;
+  letter-spacing: var(--heading-tracking);
   margin: 2.2em 0 0.6em;
   font-weight: 700;
 }
 
 h1,
 h2 {
-  font-weight: 800;
+  font-weight: var(--heading-weight);
 }
 
 h1 {
-  font-size: clamp(2.1rem, 4.5vw, 3rem);
+  font-size: calc(clamp(2.1rem, 4.5vw, 3rem) * var(--heading-scale));
   margin-top: 0.4em;
-  letter-spacing: -0.035em;
+  letter-spacing: calc(var(--heading-tracking) * 1.75);
   word-spacing: 0.06em;
 }
 
 h2 {
-  font-size: clamp(1.5rem, 3vw, 1.9rem);
+  font-size: calc(clamp(1.5rem, 3vw, 1.9rem) * var(--heading-scale));
 }
 
 h3 {
-  font-size: 1.2rem;
+  font-size: calc(1.2rem * var(--heading-scale));
 }
 
 p,
@@ -1029,8 +1048,8 @@ hr {
   align-items: center;
   gap: 0.5rem;
   padding: 0.8rem 1.35rem;
-  border-radius: 999px;
-  font-weight: 650;
+  border-radius: var(--button-radius);
+  font-weight: var(--button-weight);
   font-size: 1rem;
   line-height: 1.2;
   text-decoration: none;
@@ -1248,7 +1267,7 @@ button.button:is(:disabled, [aria-disabled='true']) {
 
 /* section: a full-width band */
 .section {
-  padding: 4.5rem 0;
+  padding: var(--section-space) 0;
 }
 
 .prose .section {
@@ -1267,9 +1286,9 @@ button.button:is(:disabled, [aria-disabled='true']) {
 }
 
 /* A pale wash of the site's own accent colour, so the band follows the brand in light and dark.
-   8% keeps a link at 4.5:1 on it for every palette measured (the lowest was 4.73). */
+   The name's own value is 8% of it, which keeps a link at 4.5:1 for every palette measured (the lowest was 4.73). */
 .section-accent {
-  background: color-mix(in srgb, var(--accent) 8%, var(--paper));
+  background: var(--accent-soft);
 }
 
 /* A quiet grey band. */
@@ -1418,7 +1437,7 @@ button.button:is(:disabled, [aria-disabled='true']) {
 .prose .section-full {
   width: 100vw;
   margin-inline: calc(50% - 50vw);
-  padding: 4.5rem max(1.25rem, (100vw - var(--wide)) / 2);
+  padding: var(--section-space) max(1.25rem, (100vw - var(--wide)) / 2);
   border-radius: 0;
 }
 
@@ -1533,9 +1552,10 @@ body:has(.section-full, .hero-cover) {
 .card {
   display: block;
   background: var(--paper);
-  border: 1px solid var(--line);
+  border: var(--card-border) solid var(--line);
   border-radius: var(--radius);
-  padding: 1.4rem 1.5rem;
+  box-shadow: var(--card-shadow);
+  padding: var(--card-padding);
   color: var(--text);
   text-decoration: none;
 }
@@ -1754,10 +1774,10 @@ a.card-accent h3::after {
   font: inherit;
   font-weight: 400;
   padding: 0.65rem 0.8rem;
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius-sm);
+  border: var(--field-border) solid var(--line-strong);
+  border-radius: var(--field-radius);
   /* The page's own colours, so a field isn't a pale box on a dark page. */
-  background: var(--paper);
+  background: var(--field);
   color: var(--ink);
 }
 
@@ -1803,9 +1823,9 @@ a.card-accent h3::after {
 .form button {
   justify-self: start;
   font: inherit;
-  font-weight: 650;
+  font-weight: var(--button-weight);
   border: 0;
-  border-radius: 999px;
+  border-radius: var(--button-radius);
   padding: 0.75rem 1.3rem;
   background: var(--accent);
   color: var(--on-accent);
@@ -1927,9 +1947,9 @@ a.card-accent h3::after {
   font-weight: 400;
   min-height: 2.75rem;
   padding: 0.55rem 0.8rem;
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius-sm);
-  background: var(--paper);
+  border: var(--field-border) solid var(--line-strong);
+  border-radius: var(--field-radius);
+  background: var(--field);
   color: var(--text);
 }
 
@@ -1965,9 +1985,9 @@ a.card-accent h3::after {
   font-weight: 400;
   min-height: 2.75rem;
   padding: 0.55rem 0.8rem;
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius-sm);
-  background: var(--paper);
+  border: var(--field-border) solid var(--line-strong);
+  border-radius: var(--field-radius);
+  background: var(--field);
   color: var(--text);
 }
 
@@ -1976,9 +1996,9 @@ a.card-accent h3::after {
   font-weight: 400;
   min-height: 2.75rem;
   padding: 0.55rem 0.8rem;
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius-sm);
-  background: var(--paper);
+  border: var(--field-border) solid var(--line-strong);
+  border-radius: var(--field-radius);
+  background: var(--field);
   color: var(--text);
 }
 
@@ -3083,8 +3103,9 @@ aside {
   flex-direction: column;
   margin: 0 0 1.5rem;
   padding: 1.5rem;
-  border: 1px solid var(--line);
+  border: var(--card-border) solid var(--line);
   border-radius: var(--radius);
+  box-shadow: var(--card-shadow);
   background: var(--paper);
 }
 
