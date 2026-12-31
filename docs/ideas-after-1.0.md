@@ -1,0 +1,84 @@
+# Ideas for after 1.0
+
+Brain dumps from Mike, kept so they aren't lost. None is a plan or a decision. Nothing here is built, and nothing here changes the path to 1.0 in `HANDOFF.md`.
+
+## Moving an old site in
+
+Recorded 2026-12-30, from Mike's talk with a fresh agent that had just reviewed 0.2.0-beta.14.
+
+**The idea.** A person gives the address of a site they already have, on WordPress, Wix or Squarespace, and gets the same content and addresses as a Carapace site, with proof that nothing was lost.
+
+**The name.** In this repo "migration" already means a change to a site's content when Carapace's format changes (`carapace upgrade`). Call this one "moving a site in", so the two never get mixed up.
+
+**Why it is a good start for a person.**
+
+- They start from a site they have. Nobody has to imagine the result or write the words.
+- The words and the pictures exist already, which is the hardest part of a new site.
+- The fear is one they can name: "will I lose my Google traffic?"
+- Agencies and freelancers hold many old sites they would like to stop looking after.
+
+**What would set it apart is the proof.** Copying a page is easy and gets easier. The report is the product:
+
+> 42 old addresses: 39 matched, 3 redirected, 0 lost. Titles and descriptions kept. 118 pictures moved. 2 forms need you.
+
+With a picture of each page before and after, and how fast each loads.
+
+**What Carapace has today that this stands on.**
+
+- `content/redirects.json`, and a check that fails a redirect that leads nowhere.
+- `content/addresses.txt`, the list of every address the site has had, and a check that fails when one goes missing.
+- A title and a description on every page, held by the check.
+- Pictures resized and re-encoded at build.
+- The built pages opened in a real browser by the check.
+
+**What it would need.**
+
+- A reader for the old site: its sitemap, each page's address, title, description, headings, words, pictures and links.
+- The report above, as a command. It could run before anything is moved ("what would move, what wouldn't, what is at risk") and again after ("what moved").
+- A guide for the agent that does the move, since turning a page's words into blocks is the agent's work.
+
+**Where it gets hard.**
+
+- **Design.** An exact copy fights the blocks. The promise is "same content and addresses, cleaner design".
+- **What doesn't copy.** Forms, bookings, shops, logins, and anything a plugin did. List them before the move, never after.
+- **Search.** The signals can be kept (addresses, redirects, titles, descriptions, headings). A ranking can never be promised.
+- **Permission.** The person has to own the site, or this is a tool for cloning other people's. One way is a file or a DNS record only the owner could add.
+- **"One click"** is a headline. The honest words are "one link, then a review".
+
+**How to find out whether anyone wants it, cheapest first.**
+
+1. The free report alone. Paste an address, see what would move and what is at risk. Useful with no Carapace site at all.
+2. Three real WordPress brochure sites of 5 to 20 pages, moved by hand with an agent. One of Mike's own could be the first, since he can watch its Search Console afterwards.
+3. Offer it to five agencies as a paid service before automating anything. Two who pay is a reason to go on.
+
+**A line to try.** "Move your old WordPress site to one an AI can safely look after, with proof that nothing got lost."
+
+## What to write about
+
+Recorded 2026-12-30, from the same talk. Guesses about what people search for, not measured. To see what sticks.
+
+**Who to write for.** People who built a site with an AI and are now stuck changing it, hosting it or trusting it. Agencies and freelancers who look after many small sites.
+
+**Searches that may be worth a page.**
+
+- how to let clients edit a website built with Claude Code
+- CMS for a Claude Code website, CMS for a vibe coded site
+- how to update a website I built with AI
+- how to stop AI from breaking my website
+- AGENTS.md for a website
+- Astro CMS for AI agents
+- manage multiple client websites with AI
+- comparisons with the nearest tools
+
+Skip "best AI website builder" and "free website builder". Big sites hold those.
+
+**Kinds of page.**
+
+- **Fix a problem.** You built a site with AI, now what. Why an AI changes things you didn't ask for. Contact forms that send. One page for each real error message people meet.
+- **Experiments.** The same ten changes given to an AI on four tools, and what broke. Fifty changes later, does the site hold up. What an AI makes up when nothing stops it.
+- **How-to.** Moving from WordPress, Wix or Squarespace without losing search traffic. Restyling a site from one file. Handing a site to a client. GitHub for people who don't code.
+- **Opinion.** Does a small business still need a CMS. An AI proposes, a person publishes. When not to use Carapace.
+- **Free tools.** The move report above. A check of any address before launch.
+- **Showcase.** Example sites by trade, each with its prompt. One site restyled five ways.
+
+**Before writing any of it.** Add carapace-cms.com to Search Console, and look for the same questions where people ask them. A new search often shows no volume in a keyword tool.
