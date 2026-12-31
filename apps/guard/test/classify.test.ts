@@ -52,14 +52,17 @@ describe('the rule', () => {
   });
 
   // Step L5, point 12: the site's own check reads these files, and the rule on the branch requires it.
-  it.each(['src/styles/custom.css', 'content/site.json', 'public/robots.txt', 'src/assets/logo.png', 'SITE.md'])('passes %s, a file that can’t run code, and says so', (path) => {
+  it.each(['src/styles/theme.css', 'content/site.json', 'public/robots.txt', 'src/assets/logo.png', 'SITE.md'])('passes %s, a file that can’t run code, and says so', (path) => {
     const verdict = classify([{ filename: path }, { filename: 'content/a.mdoc' }], 2, 'free');
     expect(verdict).toEqual({ pass: true, cantRun: true });
-    expect(explain(verdict)).toBe('Every changed file is content or a file that can’t run code, such as a style, a font, a picture or data. The site’s own check reads those.');
+    expect(explain(verdict)).toBe('Every changed file is content or a file that can’t run code, such as the theme, a font, a picture or data. The site’s own check reads those.');
   });
 
   it('holds a file that can’t run code when it comes with one that can', () => {
-    expect(held([{ filename: 'src/styles/custom.css' }, { filename: 'src/layouts/Site.astro' }])).toEqual(['src/layouts/Site.astro', 'src/styles/custom.css']);
+    expect(held([{ filename: 'src/styles/theme.css' }, { filename: 'src/layouts/Site.astro' }])).toEqual(['src/layouts/Site.astro', 'src/styles/theme.css']);
+    // A CSS rule can hide a page, so a stylesheet other than the theme waits for the owner by itself.
+    expect(held([{ filename: 'src/styles/custom.css' }])).toEqual(['src/styles/custom.css']);
+    expect(classify([{ filename: 'src/styles/custom.css' }], 1, 'free')).toMatchObject({ pass: false, why: 'needs-ok' });
   });
 
   it('holds a file renamed out of content into code, under its new path', () => {

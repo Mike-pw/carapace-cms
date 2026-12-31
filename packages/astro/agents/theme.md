@@ -6,7 +6,9 @@ The look is a set of named values, the theme. Carapace's stylesheet reads every 
 
 ## Where a value goes
 
-In `src/styles/custom.css`, inside `:root { }`. Set only the names you change.
+In `src/styles/theme.css`, inside `:root { }`. Set only the names you change.
+
+That file holds named values and `@font-face`, and nothing else. A value can't hide or move anything, so a change to it passes with no approval, and the check refuses a rule in it. A site made before this file existed has its values in `custom.css`, where they still work. Move them to `theme.css` in one change, and later changes of colour pass by themselves.
 
 | Group | Names | What they change |
 | --- | --- | --- |
@@ -42,7 +44,7 @@ So when you change a colour, set its dark value in that block as well. The same 
 
 ## What the check holds
 
-`npm run check` reads `custom.css` and fails with the line and the fix when:
+`npm run check` reads `theme.css` and `custom.css` and fails with the line and the fix when:
 
 1. Text can't be read: a pair of text and what it sits on is under 4.5:1, in light or in dark. The message names the pair, such as `'--on-accent' on '--accent'`.
 2. A name is a typo of one of Carapace's, such as `--acent`. That line would change nothing.
@@ -53,7 +55,7 @@ A name of your own, such as `--brand-green`, is fine when a rule in the file rea
 
 ## A font
 
-A font is a file in the repo, never a link to another site's server. Put the `.woff2` file in `src/assets/fonts/` with its licence beside it, add one `@font-face` rule at the top of `custom.css`, and name the family in `--font-heading` or `--font`, followed by the fallbacks already there. Ask the person for the file or for a font whose licence allows it. A variable font is one file for every weight.
+A font is a file in the repo, never a link to another site's server. Put the `.woff2` file in `src/assets/fonts/` with its licence beside it, add one `@font-face` rule at the top of `theme.css`, and name the family in `--font-heading` or `--font`, followed by the fallbacks already there. Ask the person for the file or for a font whose licence allows it. A variable font is one file for every weight.
 
 Two font files is the budget, one for headings and one for text. The check warns at a third, because a page waits for each one it uses.
 
@@ -65,4 +67,4 @@ Give the block a name and style the name. `{% section .intro %}` draws `<section
 
 Style names of the site's own, and the tag names inside them (`h2`, `p`, `a`, `li`, `img`). Carapace's own class names (`.card`, `.section-full`) can change between versions, so a rule on one may stop working after an update.
 
-A rule that isn't a named value goes in `custom.css` too, below the theme. Read colours, sizes and speeds from the names (`var(--accent)`, `var(--speed)`), so the rule follows light, dark and the next change of colour.
+Rules go in `src/styles/custom.css`. A rule can hide or cover anything on a page, so a change to that file waits for the person's approval: tell them which pages to look at, and keep it in a pull request apart from changes that pass by themselves. Read colours, sizes and speeds from the names (`var(--accent)`, `var(--speed)`), so the rule follows light, dark and the next change of colour.

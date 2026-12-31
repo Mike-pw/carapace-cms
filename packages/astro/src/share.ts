@@ -4,7 +4,7 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import opentype, { type Font } from 'opentype.js';
 import { address, builtPages } from './check/html.js';
-import { siteStylesFile } from './folders.js';
+import { siteStylesFile, siteThemeFile } from './folders.js';
 
 /**
  * The share image: the picture a link to a page shows when it is shared. The
@@ -155,10 +155,14 @@ export function shareSvg({ name, title, description, accent = defaultAccent, act
 
 /** The site's accent colour: the first `--accent` in its own stylesheet that is a plain hex colour. */
 export function siteAccent(root: string): string | undefined {
-  const file = path.resolve(root, siteStylesFile);
-  if (!existsSync(file)) return undefined;
-  const found = /--accent\s*:\s*(#[0-9a-f]{6}|#[0-9a-f]{3})\s*[;}]/i.exec(readFileSync(file, 'utf8'));
-  return found?.[1];
+  // The site's own stylesheet loads last, so a value there wins over the theme's.
+  for (const name of [siteStylesFile, siteThemeFile]) {
+    const file = path.resolve(root, name);
+    if (!existsSync(file)) continue;
+    const found = /--accent\s*:\s*(#[0-9a-f]{6}|#[0-9a-f]{3})\s*[;}]/i.exec(readFileSync(file, 'utf8'));
+    if (found?.[1]) return found[1];
+  }
+  return undefined;
 }
 
 interface Drawing {

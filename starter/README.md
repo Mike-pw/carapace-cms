@@ -32,7 +32,8 @@ Two things look like faults on a new site and aren't.
 | Path | What |
 | --- | --- |
 | `content/` | Your pages (`.mdoc` files) and `site.json` (name, navigation) |
-| `src/styles/custom.css` | Your colours, fonts and any styling of your own |
+| `src/styles/theme.css` | Your colours, fonts and sizes. A change here goes live with no approval |
+| `src/styles/custom.css` | CSS rules of your own. A change here waits for your approval |
 | `src/layouts/Site.astro`, `src/setup/` | The page around your content, and the "build your site" box a new site shows |
 | `carapace.settings.json` | The settings Carapace offers: the layout, forms, embeds and analytics |
 | `astro.config.mjs`, `markdoc.config.mjs`, `src/content.config.ts`, `.carapace-version` | The four small files that plug Carapace in. They have no reason to change |

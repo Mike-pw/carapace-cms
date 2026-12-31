@@ -162,7 +162,7 @@ describe('the levels, on recorded pull requests', () => {
     expect(w.checks[0].details_url).toMatch(new RegExp(`^${ORIGIN}/yes\\?t=`));
   });
 
-  it.each(['src/styles/custom.css', 'content/site.json'])('passes a change to %s, which can’t run code, with nobody asked', async (path) => {
+  it.each(['src/styles/theme.css', 'content/site.json'])('passes a change to %s, which can’t run code, with nobody asked', async (path) => {
     const w = world({ files: { 2: [{ filename: path }, { filename: 'content/a.mdoc' }] } });
     await send(w, webhook('pull_request', code));
     expect(w.checks[0]).toMatchObject({ conclusion: 'success', output: { title: 'Nothing that runs' } });

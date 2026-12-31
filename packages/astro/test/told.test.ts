@@ -178,17 +178,20 @@ describe('the starter’s hook file', () => {
 
 describe('what carapace check says about the files a change touches', () => {
   test('names each kind at level 3 or 4, the refused first, with where the change belongs', () => {
-    const lines = levelLines(['content/a.mdoc', 'src/styles/custom.css', 'src/layouts/Site.astro', 'astro.config.mjs']);
+    const lines = levelLines(['content/a.mdoc', 'src/styles/theme.css', 'src/layouts/Site.astro', 'astro.config.mjs']);
     expect(lines[2]).toBe('astro.config.mjs  Level 4, not allowed  How the site is built. The build’s own config. The build runs these files as code, before any check reads them.');
     expect(lines[3]).toMatch(/^ {2}fix: Undo this change\. A setting goes in carapace\.settings\.json\./);
     expect(lines[5]).toMatch(/^src\/layouts\/Site\.astro {2}Level 3, needs the owner’s OK {2}The layout\./);
     expect(lines.at(-1)).toContain('A pull request with a level 4 file in it is refused whole.');
     // Levels 1 and 2 need nobody, so they aren't named.
-    expect(lines.some((line) => line.startsWith('src/styles/custom.css') || line.startsWith('content/a.mdoc'))).toBe(false);
+    expect(lines.some((line) => line.startsWith('src/styles/theme.css') || line.startsWith('content/a.mdoc'))).toBe(false);
   });
 
-  test('says nothing for content and styles alone', () => {
-    expect(levelLines(['content/a.mdoc', 'src/styles/custom.css', 'content/site.json'])).toEqual([]);
+  test('says nothing for content and the theme alone, and a CSS rule waits for the owner', () => {
+    expect(levelLines(['content/a.mdoc', 'src/styles/theme.css', 'content/site.json'])).toEqual([]);
+    const rules = levelLines(['content/a.mdoc', 'src/styles/custom.css']);
+    expect(rules[2]).toBe('src/styles/custom.css  Level 3, needs the owner’s OK  CSS rules. How any part of a page is drawn. A rule can move, cover or hide anything on a page.');
+    expect(rules[3]).toContain('A colour, a font or a size is a named value in src/styles/theme.css, which passes by itself.');
   });
 
   test('with --changed, the lines follow the result and the exit code doesn’t change', () => {

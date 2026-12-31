@@ -47,8 +47,11 @@ const warn = (file: string, line: number, message: string, fix: string): Problem
 const refuse = (file: string, line: number, message: string, fix: string): Problem => ({ level: 'error', file, line, message, fix });
 const typeOf = (file: string): string => file.slice(file.lastIndexOf('.') + 1).toLowerCase();
 const lineAt = (text: string, at: number): number => text.slice(0, at).split('\n').length;
-/** A file that can't run code, by the one table every part of Carapace reads. */
-const cantRun = (file: string): boolean => kinds[kindOf(file)].level === 2;
+/**
+ * A file that can't run code, by the one table every part of Carapace reads. A stylesheet of the site's own is
+ * read here too: it waits for the owner because a rule can hide a page, and it still may not load from another site.
+ */
+const cantRun = (file: string): boolean => kinds[kindOf(file)].level === 2 || kindOf(file) === 'styles';
 
 /** A link file or a submodule outside `content/`. The ones in `content/` are refused already, by `linkProblems`. */
 export function linksOutsideContent(root: string, files: readonly RepoFile[]): Problem[] {

@@ -78,7 +78,8 @@ write('src/blocks/Sticker.astro', '---\nconst { label } = Astro.props;\n---\n<p 
 write('content/site.json', JSON.stringify({ name: 'Smoke site', setup: true, nav: [{ label: 'Home', href: '/' }] }, null, 2));
 // The site's own stylesheet, which loads after the package's.
 // A colour for light and for dark: one set for light only is used in dark too, where the check fails it as unreadable.
-write('src/styles/custom.css', ':root {\n  --accent: #b00020;\n}\n@media (prefers-color-scheme: dark) {\n  :root {\n    --accent: #ff8a9b;\n  }\n}\n');
+write('src/styles/theme.css', ':root {\n  --accent: #b00020;\n}\n@media (prefers-color-scheme: dark) {\n  :root {\n    --accent: #ff8a9b;\n  }\n}\n');
+write('src/styles/custom.css', '.smoke-rule {\n  margin: 0;\n}\n');
 write(
   'content/index.mdoc',
   `---
@@ -185,13 +186,13 @@ if (!/src="\/_astro\/workshop\.[\w-]+\.webp"/.test(picture) || !['alt="A picture
 for (const block of blocks) {
   if (!html.includes(block)) throw new Error(`The built page is missing a block. Expected ${block} in:\n${html}`);
 }
-// The package's stylesheet is one file on the page, with the site's own after it.
+// The package's stylesheet is one file on the page, with the site's theme after it and the site's own rules last.
 const sheets = [...html.matchAll(/<link rel="stylesheet" href="(\/_astro\/[\w.-]+\.css)">/g)].map((match) => match[1]);
 if (sheets.length !== 1) throw new Error(`The built page should link one stylesheet. It links ${sheets.length}:\n${html}`);
 const css = readFileSync(path.join(site, 'dist', sheets[0]), 'utf8');
 const theirs = css.indexOf('--accent:#b00020');
-if (!css.includes('.callout-warning') || theirs < 0 || theirs < css.indexOf('--accent:#2f5bd3')) {
-  throw new Error(`The stylesheet should hold the blocks' styles, then the site's own custom.css:\n${css.slice(0, 600)}`);
+if (!css.includes('.callout-warning') || theirs < 0 || theirs < css.indexOf('--accent:#2f5bd3') || css.indexOf('.smoke-rule') < theirs) {
+  throw new Error(`The stylesheet should hold the blocks' styles, then the site's theme.css, then its custom.css:\n${css.slice(0, 600)}`);
 }
 if (html.includes('data-astro') || html.includes('<article')) {
   throw new Error(`The built page has a generated attribute or an <article>:\n${html}`);

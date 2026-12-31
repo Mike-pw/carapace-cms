@@ -70,17 +70,17 @@ The name and the menu come from `content/site.json`:
 
 Every key is optional. `url` is the site's address (see "Being found and shared"). `footer` is one line of text in the footer. The footer ends with a small "Built with Carapace" link, and `"credit": false` leaves it out. A value of the wrong kind stops the build and names the field.
 
-Every page in `content/` links one stylesheet, a file, never a `<style>` element. It holds Carapace's styles for the page frame and the blocks, then the site's own `src/styles/custom.css` when that file is there. So a site changes its look in `custom.css` and nowhere else. Colours, fonts, corner radius and spacing are CSS custom properties, listed with what each one colours at the top of `styles/carapace.css` in this package:
+Every page in `content/` links one stylesheet, a file, never a `<style>` element. It holds Carapace's styles for the page frame and the blocks, then the site's own `src/styles/theme.css` and `src/styles/custom.css` when those files are there. A site sets its named values in `theme.css`, which holds nothing else and passes the guard by itself, and writes rules of its own in `custom.css`, which waits for the owner. Colours, fonts, corner radius and spacing are CSS custom properties, listed with what each one colours at the top of `styles/carapace.css` in this package:
 
 ```css
-/* src/styles/custom.css */
+/* src/styles/theme.css */
 :root {
   --accent: #b00020;
   --font-heading: Georgia, serif;
 }
 ```
 
-The stylesheet has a dark look, for a visitor whose device is set to dark. It is one `@media (prefers-color-scheme: dark)` block that sets the colours again and nothing else. A colour set in `custom.css` as above holds in both settings, so a site that changes a colour sets a dark value for it too, or checks that the one value reads well on both backgrounds:
+The stylesheet has a dark look, for a visitor whose device is set to dark. It is one `@media (prefers-color-scheme: dark)` block that sets the colours again and nothing else. A colour set in `theme.css` as above holds in both settings, so a site that changes a colour sets a dark value for it too, or checks that the one value reads well on both backgrounds:
 
 ```css
 @media (prefers-color-scheme: dark) {
@@ -115,7 +115,7 @@ The build writes what a search engine and a shared link need, from the pages it 
 
 - **Share tags, on every page.** `og:title` and `og:description` from the page's `title` and `description`, `og:type`, the site's name, and `twitter:card`.
 - **A canonical link**, the one address search engines should list for the page, with `og:url` beside it.
-- **A share image**, the picture a shared link shows, drawn for every page: the site's name, the page's title and its description, under a bar in the site's `--accent` colour from `custom.css`. It is a 1200 by 630 PNG in `_share/`, with `og:image` and the large card set in the page's head.
+- **A share image**, the picture a shared link shows, drawn for every page: the site's name, the page's title and its description, under a bar in the site's `--accent` colour from `theme.css`. It is a 1200 by 630 PNG in `_share/`, with `og:image` and the large card set in the page's head.
 - **`sitemap.xml`**, listing every built page except the 404 page and a page with `noindex: true`.
 - **`robots.txt`**, which lets every crawler in and points to the sitemap.
 - **Structured data**, one JSON-LD block in each page's head: the site, the page as part of it, and the way down to the page from the home page. It comes from the page's `title` and `description` and the site's name, so it can't say something the page doesn't.

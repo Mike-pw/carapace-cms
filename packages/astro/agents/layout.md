@@ -6,7 +6,7 @@ It wraps Carapace's own layout, which draws the header, the menu and the footer,
 
 ## Before you change it
 
-- **Most things don't need it.** The site's name, menu and footer line are in `content/site.json`. Colours and fonts are in `src/styles/custom.css`. The sitemap, the canonical link and the tags a shared link reads are written by the build.
+- **Most things don't need it.** The site's name, menu and footer line are in `content/site.json`. Colours and fonts are in `src/styles/theme.css`. The sitemap, the canonical link and the tags a shared link reads are written by the build.
 - **These need no layout either.** Each is one line:
 
   | To get | Write |
