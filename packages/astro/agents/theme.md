@@ -2,7 +2,7 @@
 
 Use this when the person asks for a colour, a font, rounder or squarer corners, bigger or lighter headings, another shape of button or card, or more or less space.
 
-The look is a set of named values, the theme. Carapace's stylesheet reads every colour, font and size from a name, so changing a name's value changes it on every page and in every block. The names and what each one changes are in the first block of `node_modules/@carapace-cms/astro/styles/carapace.css`. Read that block. Don't edit that file.
+The look is a set of named values, the theme. Carapace's stylesheet reads every colour, font and size from a name, so changing a name's value changes it on every page and in every block. The table below is every group of names. Each name's own line, with what it changes, is in the first block of `node_modules/@carapace-cms/astro/styles/carapace.css`: look there when the table isn't enough. Don't edit that file.
 
 ## Where a value goes
 
@@ -65,6 +65,6 @@ The named values set the mood. Rules are how a site gets a look of its own, and 
 
 Give the block a name and style the name. `{% section .intro %}` draws `<section class="section intro">`, so the rule is `.intro { ... }`, and `.intro h2 { ... }` for what is inside it. `section`, `grid`, `stack`, `card` and `hero` take a name, and one block can take two: `{% card .lead .tall %}`. A name is small letters, digits and hyphens. The check refuses one that Carapace's own stylesheet uses.
 
-Style names of the site's own, and the tag names inside them (`h2`, `p`, `a`, `li`, `img`). Carapace's own class names (`.card`, `.section-full`) can change between versions, so a rule on one may stop working after an update.
+What is safe to style, and stays so across updates: a name you gave a block, the tag names inside it (`h2`, `p`, `a`, `li`, `img`), and every named value. Carapace's own class names (`.card`, `.section-full`) can change between versions, so a rule on one may stop working after an update.
 
 Rules go in `src/styles/custom.css`. A rule can hide or cover anything on a page, so a change to that file waits for the person's approval: tell them which pages to look at, and keep it in a pull request apart from changes that pass by themselves. Read colours, sizes and speeds from the names (`var(--accent)`, `var(--speed)`), so the rule follows light, dark and the next change of colour.

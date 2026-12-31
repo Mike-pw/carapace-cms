@@ -113,7 +113,7 @@ const core: Registry = {
     attributes: {
       tone: {
         type: 'string',
-        description: 'The background of the band. `soft` is a quiet grey, `accent` a pale wash of the site’s accent colour, `dark` the site’s dark band with light words, `solid` the accent colour itself, for one call to action.',
+        description: 'The band’s background: `soft` a quiet grey, `accent` a pale wash of the accent colour, `dark` the site’s dark band with light words, `solid` the accent colour itself, for one call to action.',
         required: false,
         values: ['plain', 'soft', 'accent', 'dark', 'solid'],
         default: 'plain',
@@ -134,7 +134,7 @@ const core: Registry = {
       },
       image: {
         type: 'url',
-        description: 'A picture behind the words: a file next to the page. It is decoration, so it takes no alt. A dark layer sits over it and the words are light, whatever the tone.',
+        description: 'A picture behind the words, a file next to the page, under a dark layer with light words. Decoration, so it takes no alt.',
         required: false,
       },
       focus: {

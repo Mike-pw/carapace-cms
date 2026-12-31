@@ -21,7 +21,7 @@ Don't edit this file. Notes about this one site go in `SITE.md`. Read it before 
 
 Pages are Markdown plus Carapace's blocks. The `blocks.md` guide lists them, one line each. Read it before you write a page, then the file it names for each block you use.
 
-`npm run check` reads every page and says what is wrong, with the file, the line and the fix. It catches an unknown block, attribute or value, a missing `title` or `description`, a second `# Heading`, an image with no alt text, an image whose file isn't there, a link to a page the site doesn't have, and a page that moved with no redirect. Fix what it names. Don't work around it. When it says a page is "not in canonical form", run `npm run format`. It tidies the file and changes no words.
+`npm run check` reads every page and says what is wrong, with the file, the line and the fix. It catches an unknown block, attribute or value, missing metadata, an image with no alt text or no file, a link to a page the site doesn't have, and a page that moved with no redirect. Fix what it names. Don't work around it. When it says a page is "not in canonical form", run `npm run format`. It tidies the file and changes no words.
 
 It can't see these, so they are yours:
 
@@ -29,7 +29,7 @@ It can't see these, so they are yours:
 2. **Real links.** A link to another site goes to a page that exists. No placeholder links (`#`). A link to a heading on a page, such as `/menu/#drinks`, is fine.
 3. **No HTML in a page.** It isn't an error. It shows up as text on the page.
 4. **Headings in order** (`##` then `###`, inside a card too), and a `description` of 50 to 160 characters. Put a `title` or `description` that holds a colon in double quotes.
-5. **Contrast in a rule of your own.** The check holds the theme's colours to 4.5:1. A colour you write into a rule of your own is yours to check, in light and in dark.
+5. **Contrast in a rule of your own**, in light and in dark. The check holds the theme's colours to 4.5:1.
 
 ## Something interactive
 

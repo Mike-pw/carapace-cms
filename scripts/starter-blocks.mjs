@@ -59,6 +59,8 @@ const list = `# Blocks
 
 Pages are Markdown plus these ${names.length} blocks and nothing else.
 
+**Start here.** Most pages are plain Markdown inside \`hero\`, \`section\`, \`grid\`, \`card\` and \`button\`. Reach for another block when the page has what that block is for.
+
 Find what the page wants to show in the lists, then read only the file of each block it uses: \`blocks/card.md\`, beside this file, holds card's attributes and an example.
 
 ${grouped(registry)
