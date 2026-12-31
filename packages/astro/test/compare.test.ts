@@ -294,3 +294,28 @@ describe('what no check can know is true', () => {
     expect(compareBuilt(built(now), built(now)).claims).toEqual({ figures: [], quotes: [] });
   });
 });
+
+describe('the site telling search engines it lives somewhere else', () => {
+  const at = (origin: string): Record<string, string> => ({
+    ...main,
+    'index.html': page('Home', '<p>Hello</p>', `<link rel="canonical" href="${origin}/"><script type="application/ld+json">{"@type":"WebSite","url":"${origin}/"}</script>`),
+    'about/index.html': page('About', '<p>Us</p>', `<link rel="canonical" href="${origin}/about/">`),
+  });
+
+  test('a changed address is said first, once, and the data block is not called the title', () => {
+    const found = compareBuilt(built(at('https://shop.example')), built(at('http://localhost:4321')));
+    expect(found.address).toEqual({ before: 'https://shop.example', after: 'http://localhost:4321' });
+    const short = comparisonLines(found);
+    expect(short[0]).toBe('- **The site’s address changed from `https://shop.example` to `http://localhost:4321`.** Every page now tells search engines it lives there. If the site hasn’t moved, don’t approve it.');
+    expect(short.join('\n')).not.toContain('The canonical address changed on');
+    expect(found.changed.find(({ address }) => address === '/')?.head).toEqual(['link canonical', 'structured data']);
+    expect(compareBuilt(built(at('https://shop.example')), built(at('https://shop.example'))).address).toBeUndefined();
+  });
+
+  test('robots.txt that shuts crawlers out of the styles and scripts is said', () => {
+    const found = compareBuilt(built(main), built({ ...main, 'robots.txt': 'User-agent: *\nDisallow: /_astro/\n' }));
+    expect(found.assets).toBe(true);
+    expect(found.robots.blocked).toEqual([]);
+    expect(comparisonLines(found).join('\n')).toContain('**`robots.txt` now keeps search engines from the site’s styles and scripts.**');
+  });
+});

@@ -87,7 +87,7 @@ const data =
     : undefined;
 ---
 <!doctype html>
-<html lang={lang}>
+<html lang={lang} dir={/^(ar|he|fa|ur|ps|sd|yi|dv|ckb)\b/i.test(lang) ? 'rtl' : undefined}>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />

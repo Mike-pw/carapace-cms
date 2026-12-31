@@ -368,6 +368,13 @@ describe('once the site is built', () => {
       ]);
     });
 
+    test('words that name one site on a link to another are a warning, and words that name the site they go to are not', () => {
+      const html = '<!doctype html><html><body><a href="https://evil.example/login">https://mybank.com</a><a href="https://www.shop.example/a">shop.example</a><a href="https://maps.example/x">Find us</a></body></html>';
+      const site = builtSite({ 'index.html': html });
+      const withPages: Site = { ...site, pages: [{ file: 'content/index.mdoc', source: '# Home\n\n[https://mybank.com](https://evil.example/login) [shop.example](https://www.shop.example/a) [Find us](https://maps.example/x)\n', data: {} }] };
+      expect(addressProblems(withPages).map(({ level, file, line, message }) => `${level} ${file}:${line} ${message}`)).toEqual(['warn content/index.mdoc:3 A link’s words name mybank.com, and it goes to evil.example.']);
+    });
+
     test('a link that is only # is an error where the page wrote it, and one the layout wrote is left alone', () => {
       const site = builtSite({ 'index.html': page('#', '/about/'), 'about/index.html': page('#') });
       const withPages: Site = { ...site, pages: [{ file: 'content/index.mdoc', source: '# Home\n\n[Book now](#) or read [about us](/about/).\n', data: {} }] };

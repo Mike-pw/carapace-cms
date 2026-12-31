@@ -56,6 +56,9 @@ With a picture of each page before and after, and how fast each loads.
 ## From the third fresh agent's review
 
 - **Fixing a typo without an agent.** The clearest thing a CMS with an editing screen has and Carapace doesn't. GitHub's own editor already does it for a content file, and the check and the guard run on the result. A short guide for the owner may be all it needs.
+- **A scheduled look at the live site.** Fetch the home page, `robots.txt` and the sitemap, compare the canonical address with the real one, try the outside links, and tell the owner in plain words. Everything now guards the moment of merging and nothing watches afterwards: a form key that ran out, a lapsed domain, a dead outside link. It is the third use of the comparison below.
+- **What a check before merging can't see.** The site listed at both its `workers.dev` address and its own, previews being listed, and the `.md` copies with no canonical header of their own.
+- **More in an article's data**: image, author and publisher. **A business type that isn't a real one**, checked against schema.org's list. **Dates that can't be**, such as `updated` before `date`. **A title too long for a search result.** **An end date on a notice.**
 - **RSS**, first if Carapace is pitched for blogs. Then tag pages, linked translations and site-wide search.
 - **The browser pass on changed pages only.** On 302 pages it took 37 seconds of a 42-second check.
 - **Only the scripts a page uses in its policy.** Every page lists every script's hash now. Harmless, and loose.

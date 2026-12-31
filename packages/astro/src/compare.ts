@@ -68,6 +68,10 @@ export interface Comparison {
   contacts: { gone: string[]; added: string[] };
   /** Pages that had a picture for when they are shared and no longer do. */
   share: string[];
+  /** The address the pages say the site lives at (their canonical links), when the change moves it. */
+  address?: { before: string; after: string };
+  /** Set when `robots.txt` newly keeps crawlers from the site's own styles and scripts, which they need to see a page as a visitor does. */
+  assets: boolean;
   /** Figures (a price, a percentage, a large count) and quotes the change's pages hold that no page of main holds. The check can't know they are true, so the owner is asked. */
   claims: { figures: string[]; quotes: string[] };
 }
@@ -209,7 +213,8 @@ const classesIn = (html: string): Set<string> => new Set([...html.matchAll(/\scl
 /** What a tag in the head is called, for a person: `title`, `meta description`, `link stylesheet`. */
 function headName(piece: string): string | undefined {
   const tag = /^<\/?([a-z][\w-]*)/i.exec(piece)?.[1]?.toLowerCase();
-  if (!tag) return 'title';
+  // Words with no tag: the title's, or what a data block holds.
+  if (!tag) return /^\s*[{[]/.test(piece) ? 'structured data' : 'title';
   if (tag === 'meta') return `meta ${attribute(piece, 'name') ?? attribute(piece, 'property') ?? attribute(piece, 'http-equiv') ?? ''}`.trim();
   if (tag === 'link') return `link ${attribute(piece, 'rel') ?? ''}`.trim();
   return tag;
@@ -380,6 +385,16 @@ export function compareBuilt(mainDir: string, changeDir: string, redirects?: Rea
   const origin = (address: string): string => address.replace(/^https?:\/\/[^/]+/, '');
   // Main's canonical and sitemap addresses count too, so the site's own address is never news.
   const hostsWas = new Set([...setOf(before.pages, (html) => [...linksIn(html), canonicalOf(html)].map(hostOf)), ...[...before.sitemap, ...after.sitemap].map(hostOf)]);
+  // Where most pages say the site lives.
+  const siteOfPages = (pages: Map<string, string>): string => {
+    const counts = new Map<string, number>();
+    for (const html of pages.values()) {
+      const at = /^https?:\/\/[^/]+/i.exec(canonicalOf(html))?.[0];
+      if (at) counts.set(at, (counts.get(at) ?? 0) + 1);
+    }
+    return [...counts].sort((a, b) => b[1] - a[1])[0]?.[0] ?? '';
+  };
+  const [siteWas, siteNow] = [siteOfPages(before.pages), siteOfPages(after.pages)];
   const [figuresWas, quotesWas] = [setOf(before.pages, figuresIn), setOf(before.pages, quotesIn)];
   const [contactsWas, contactsNow] = [setOf(before.pages, (html) => linksIn(html).map(contactOf)), setOf(after.pages, (html) => linksIn(html).map(contactOf))];
   const [mapWas, mapNow] = [new Set([...before.sitemap].map(origin)), new Set([...after.sitemap].map(origin))];
@@ -411,6 +426,8 @@ export function compareBuilt(mainDir: string, changeDir: string, redirects?: Rea
     thinner,
     outside: [...setOf(after.pages, (html) => linksIn(html).map(hostOf))].filter((host) => !hostsWas.has(host)).sort(),
     forms,
+    ...(siteWas !== '' && siteNow !== '' && siteWas !== siteNow ? { address: { before: siteWas, after: siteNow } } : {}),
+    assets: outNow('/_astro/page.css') && !outWas('/_astro/page.css'),
     claims: {
       figures: [...setOf(after.pages, figuresIn)].filter((each) => !figuresWas.has(each)).sort(),
       quotes: [...setOf(after.pages, quotesIn)].filter((each) => !quotesWas.has(each)).sort(),
@@ -452,6 +469,8 @@ export const same = (found: Comparison): boolean =>
   found.contacts.gone.length === 0 &&
   found.contacts.added.length === 0 &&
   found.share.length === 0 &&
+  found.address === undefined &&
+  !found.assets &&
   found.claims.figures.length === 0 &&
   found.claims.quotes.length === 0;
 
@@ -493,6 +512,8 @@ export function comparisonLines(found: Comparison, link: (address: string) => st
     const first = found.changed.slice(0, 5).map(({ address }) => show(address));
     lines.push(`- **This changes ${count(total, 'page')}.** ${total > 5 ? 'Look at these first' : 'Look at'}: ${first.join(', ')}.`);
   }
+  // The whole site telling search engines it lives somewhere else: nothing on a page shows it, so it is said first.
+  if (found.address) lines.unshift(`- **The site’s address changed from ${code(found.address.before)} to ${code(found.address.after)}.** Every page now tells search engines it lives there. If the site hasn’t moved, don’t approve it.`);
   // Many pages gone at once is how a site is emptied by mistake, so it is said first and by its number.
   if (found.gone.length > manyGone) lines.unshift(`- **This takes ${found.gone.length} pages off the site.** If that isn’t meant, don’t approve it.`);
   const reason = why(found);
@@ -538,7 +559,8 @@ export function comparisonLines(found: Comparison, link: (address: string) => st
   }
   const more = found.data.filter(({ lost, gained }) => lost.length === 0 && gained.length > 0);
   if (more.length > 0) lines.push(`- Structured data added on ${count(more.length, 'page')}.`);
-  if (found.canonical.length > 0) lines.push(`- The canonical address changed on ${count(found.canonical.length, 'page')}. It tells search engines which address is the real one.`);
+  if (found.assets) lines.push('- **`robots.txt` now keeps search engines from the site’s styles and scripts.** They then can’t see a page as a visitor does.');
+  if (found.canonical.length > 0 && !found.address) lines.push(`- The canonical address changed on ${count(found.canonical.length, 'page')}. It tells search engines which address is the real one.`);
   if (found.copies.length > 0) lines.push(`- ${count(found.copies.length, 'page')} lost ${found.copies.length === 1 ? 'its' : 'their'} Markdown copy, which AI tools read: ${found.copies.slice(0, 5).map(code).join(', ')}${found.copies.length > 5 ? ` and ${found.copies.length - 5} more` : ''}.`);
   if (found.titles.length > 0 || found.descriptions.length > 0) {
     const pages = new Set([...found.titles.map(({ address }) => address), ...found.descriptions]);
@@ -599,7 +621,9 @@ export function comparisonReport(found: Comparison): string[] {
     if (lost.length > 0) lines.push('', `${address} no longer has structured data for: ${lost.join(', ')}.${gained.length > 0 ? ` It now has: ${gained.join(', ')}.` : ''}`, '  fix: If the person didn’t ask for that, put back the block or the metadata that wrote it.');
     else lines.push('', `${address} now has structured data for: ${gained.join(', ')}.`);
   }
-  if (found.canonical.length > 0) lines.push('', `The canonical address changed on: ${found.canonical.join(', ')}.`, '  fix: Tell the person. It tells search engines which address is the real one.');
+  if (found.address) lines.push('', `The site’s address changed from ${found.address.before} to ${found.address.after}. Every page now tells search engines it lives there.`, '  fix: If the person didn’t ask to move the site, put "url" in content/site.json back. If they did, say so in the pull request, in the first line.');
+  if (found.assets) lines.push('', 'robots.txt now keeps search engines from /_astro/, the site’s styles and scripts.', '  fix: Take that Disallow line out. A search engine that can’t load them can’t see the page as a visitor does.');
+  if (found.canonical.length > 0 && !found.address) lines.push('', `The canonical address changed on: ${found.canonical.join(', ')}.`, '  fix: Tell the person. It tells search engines which address is the real one.');
   if (found.copies.length > 0) lines.push('', `No Markdown copy any more for: ${found.copies.join(', ')}.`, '  fix: A hand-written page has no copy. If the page was moved out of content/, tell the person.');
   for (const { address, before, after } of found.titles) lines.push('', `${address} has a new title: '${after}'. Before: '${before}'.`);
   if (found.descriptions.length > 0) lines.push('', `A new description: ${found.descriptions.join(', ')}.`);

@@ -836,7 +836,18 @@ Six words joined the table of words a site can set: `menuButton`, `notice`, `bre
 - **The check closes with one line when only warnings are left**: each is still the agent's to fix or to tell the person about.
 - **The guides agree with the check**: what it catches, the branch name a tool assigns, an empty "My site is for", a preview that can't be reached, the hook's silence, the motion example, the embed list, the block list's first line and where the build log's vulnerabilities come from.
 
-Left for Mike: a contents list above the title on a phone (`shape: article`), every script's hash in every page's policy, the browser pass on changed pages only, and RSS.
+**The same agent's second pass, on what breaks search without showing** (68 more tests, 2026-12-30).
+
+- **`url` in `content/site.json` that is plain `http`, or the machine the site was written on, is an error.** It passed in silence, and every page's canonical link is written from it.
+- **A changed site address is the first line of the statement**: "The site's address changed from A to B. Every page now tells search engines it lives there. If the site hasn't moved, don't approve it." It replaces the per-page canonical line.
+- **`robots.txt` that newly shuts crawlers out of `/_astro/`** is said, since a crawler then can't see a page as a visitor does.
+- **A link whose words name one site and that goes to another is a warning** (`[https://mybank.com](https://evil.example/login)`).
+- **A right-to-left language sets `dir="rtl"`** on the page.
+- **A data block that differs is called "structured data"** in the comparison, where it was called "title".
+
+Not changed, and why: a key in `site.json` near a setting the file already has stays silent, because any other key is the site's own. The double build on Cloudflare is on purpose, since its form sometimes leaves the build command empty.
+
+Left for Mike: whether a lost page in search, a lost sitemap or lost structured data should need the owner's OK and not only be said, a contents list above the title on a phone (`shape: article`), every script's hash in every page's policy, the browser pass on changed pages only, and RSS.
 
 **Plainer names (2026-12-30, from the second fresh agent's review).** A card's dark fill is `tone="dark"`, the same word a section uses. `accent` still works and draws the same card, with both classes, so no page and no rule of a site's own breaks. The format error reads "The page needs tidying" where it read "not in canonical form". What the check tells an agent about a level 3 file is "needs the owner's OK" throughout, the guard's own words for it. The `lists.md` pointer is gone, three versions after lists became collections. The code-block colours sit under the theme guide's table, not in it.
 

@@ -424,6 +424,18 @@ export function addressProblems(site: Site): Problem[] {
     const here = `https://site.invalid${under}${page.address}`;
     const said = new Set<string>();
     const source = sources.get(key(`${under}${page.address}`));
+    // Words that name one site on a link to another: how a visitor is sent somewhere they didn't choose.
+    if (source) {
+      const host = (text: string): string | undefined => /^(?:https?:\/\/)?((?:[a-z0-9-]+\.)+[a-z]{2,})(?:[/:?#]|$)/i.exec(text.trim())?.[1]?.toLowerCase().replace(/^www\./, '');
+      for (const [, href = '', inside = ''] of page.html.matchAll(/<a\b[^>]*?\shref\s*=\s*"(https?:\/\/[^"]*)"[^>]*>([\s\S]*?)<\/a>/gi)) {
+        const [named, goes] = [host(inside.replace(/<[^>]*>/g, '')), host(href)];
+        if (!named || !goes || named === goes || goes.endsWith(`.${named}`) || named.endsWith(`.${goes}`)) continue;
+        const line = lineOf(source.lines, href);
+        if (line === 0 || told.has(`${source.file}:${line}:names`)) continue;
+        told.add(`${source.file}:${line}:names`);
+        problems.push({ level: 'warn', file: source.file, line, message: `A link’s words name ${named}, and it goes to ${goes}.`, fix: 'Make the words say where the link goes, or link to the site the words name.' });
+      }
+    }
     for (const href of links(page.html)) {
       const written = href.trim();
       if (written === '#') {

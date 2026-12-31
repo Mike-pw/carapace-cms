@@ -57,6 +57,32 @@ export function siteKeyProblems(root: string): Problem[] {
     });
 }
 
+/**
+ * An address no live site has: plain http, or the machine the site was written on. Every page's canonical
+ * link, the sitemap and the share tags are written from it, so a wrong one tells search engines the site
+ * lives somewhere else while every page looks right (third review, 2026-12-30).
+ */
+export function siteAddressProblems(root: string): Problem[] {
+  const file = read(root);
+  const url = file?.raw.url;
+  if (!file || typeof url !== 'string') return [];
+  let parsed: URL;
+  try {
+    parsed = new URL(url);
+  } catch {
+    // The build says what is wrong with an address it can't read.
+    return [];
+  }
+  const local = /^(localhost|127\.\d+\.\d+\.\d+|0\.0\.0\.0|\[::1\])$/.test(parsed.hostname) || /\.(local|localhost|test|invalid)$/.test(parsed.hostname);
+  const said = local
+    ? `"url" is "${url}", an address on the machine the site was written on. Every page would tell search engines the site lives there.`
+    : parsed.protocol === 'http:'
+      ? `"url" is "${url}", which isn’t https. Every page would tell search engines the site lives at an address browsers warn about.`
+      : undefined;
+  if (said === undefined) return [];
+  return [{ level: 'error', file: siteFile, line: lineOf(file.text, 'url'), message: said, fix: 'Set it to the address people will type, starting with https://. Ask the person which address that is. Until they have their own, it is the address the host gave the live site.' }];
+}
+
 /** A site that is past its first build and has no address: no page of the built site names the one address it is found at. */
 export function noAddressProblems(root: string, pages: readonly { html: string }[]): Problem[] {
   const file = read(root);
