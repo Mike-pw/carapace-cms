@@ -23,7 +23,8 @@ In `src/classify.ts`, each with a test.
 - A change takes the highest level among its files. The table from path to level is `packages/astro/src/levels.ts`, which the package's own `check` reads too. The guard imports the file itself, and it imports nothing.
 - A change that would pass waits ("Waiting for the check") until the site's check proves it passed (`src/proof.ts`). From a fork it is held for the owner, since a fork's run gets no token.
 - Level 1 passes ("Content only"): a `.mdoc` page, or a `.png`, `.jpg`, `.jpeg`, `.webp`, `.gif` or `.avif` image, inside `content/`.
-- Levels 2 and 3 are held ("Needs your OK"), with a link to the page with the button: styles, data, the layout, the site's own blocks, the settings file, `package.json`.
+- Level 2 passes the same way ("Can't run code"): the site's name and menu, the theme's named values, fonts and pictures for the design, data files, files served as they are, and notes. The site's check reads each one.
+- Level 3 is held ("Needs your OK"), with a link to the page with the button: the settings file, CSS rules, the layout, the site's own blocks and code, `public/_redirects`, and `package.json`.
 - Level 4 is refused ("Not allowed"): the check fails, and it has no link. That is `.github/`, the build's config, the host's files, `scripts/`, the instructions agents read, and code or a hidden file at the top of the repository.
 - The check's text names the kinds of file and what each decides, from the table. It never names a file of the change.
 - A change that touches `package.json` or a lockfile gets the button only when the job named `check`, from GitHub Actions' own app, passed on that commit. This is the one thing the guard reads besides paths: a job's result.

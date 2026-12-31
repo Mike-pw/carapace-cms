@@ -77,6 +77,16 @@ That one piece could serve three jobs.
 
 **If it is ever pulled out,** the work is a way to save a live site as a folder of files. The comparison itself needs no change.
 
+## Which pages matter most
+
+The guard holds a change that can cost a live page its place in search results, and it treats every live page the same (step 8). It can't say "this is the page that brings the most visitors", because that number is in Search Console and not in the repository.
+
+**The idea** (Mike, 2026-12-31): before a title or an address changes, look the page up and say what it earns, something like "this page gets the most clicks on the site".
+
+- **Where it fits.** In the agent's hands, not in the guard. An agent with the owner's Search Console connected can look a page up before it proposes the change, and a guide can tell it to. The free guard stores nothing and reads nothing about a person, and a Search Console sign-in would break both.
+- **What it could be later.** A Pro feature that keeps a short list of the site's top pages, and adds one line to "Needs your OK" for a change to one of them.
+- **Until then.** The held change already says which pages lose a title or an address. The owner knows which of those matter.
+
 ## What to write about
 
 Recorded 2026-12-30, from the same talk. Guesses about what people search for, not measured. To see what sticks.
