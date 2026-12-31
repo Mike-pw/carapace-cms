@@ -380,14 +380,16 @@ export function addressProblems(site: Site): Problem[] {
       const near = gone.length === 1 && fresh.length === 1 ? fresh[0] : (nearest(old, fresh, true) ?? nearest(old, pages, true));
       const move = `{ "from": "${old}", "to": "${near ?? '/the-new-page/'}" }`;
       const remove = `{ "from": "${old}", "gone": true }`;
+      // A page made and removed inside one pull request was never live, and needs no redirect.
+      const never = ` If it was never on the live site, because this same pull request made it, take its line out of ${addressesFile} instead.`;
       problems.push({
         level: 'error',
         file: addressesFile,
         line: lineInList(site.root, old),
         message: `The site had a page at ${old}, and this build has none. Anyone who follows an old link there gets "not found".`,
         fix: near
-          ? `Add a redirect from ${old} to ${near}: put ${move} in ${redirectsFile}. If the page was removed on purpose, put ${remove} there.`
-          : `Say in ${redirectsFile} what became of it. If it moved, put ${move} there, with the page that took its place${fresh.length > 0 ? ` (new in this change: ${fresh.slice(0, 5).join(', ')})` : ''}. If it was removed on purpose, put ${remove} there.`,
+          ? `Add a redirect from ${old} to ${near}: put ${move} in ${redirectsFile}. If the page was removed on purpose, put ${remove} there.${never}`
+          : `Say in ${redirectsFile} what became of it. If it moved, put ${move} there, with the page that took its place${fresh.length > 0 ? ` (new in this change: ${fresh.slice(0, 5).join(', ')})` : ''}. If it was removed on purpose, put ${remove} there.${never}`,
       });
     }
   }

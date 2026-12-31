@@ -2,7 +2,8 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { describe, expect, test } from 'vitest';
-import { noAddressProblems, siteAddressProblems, siteKeyProblems } from '../src/check/site-file.js';
+import { readFileSync } from 'node:fs';
+import { noAddressProblems, siteAddressProblems, siteFileBroken, siteFileProblems, siteKeyProblems } from '../src/check/site-file.js';
 
 /** A site folder that holds only `content/site.json`. */
 function site(json: unknown): string {
@@ -65,5 +66,29 @@ describe('an address no live site has', () => {
     expect(siteAddressProblems(site({ url: 'https://my-site.someone.workers.dev' }))).toEqual([]);
     expect(siteAddressProblems(site({ name: 'Shop' }))).toEqual([]);
     expect(siteAddressProblems(site({ url: 'not an address' }))).toEqual([]);
+  });
+});
+
+describe('a value in content/site.json that can’t be read', () => {
+  const midnight = { name: 'Rink', nav: [], business: { phone: '+1 555 0100', hours: [{ days: ['Fri'], opens: '18:00', closes: '24:00' }] } };
+
+  test('is an error that says which value and what to write, on the line of its key', () => {
+    const root = site(midnight);
+    const [problem, ...rest] = siteFileProblems(root);
+    expect(rest).toEqual([]);
+    expect(problem).toMatchObject({
+      level: 'error',
+      file: 'content/site.json',
+      message: 'content/site.json can’t be read as it is written: item 1 of "hours" needs "opens" and "closes" as 24-hour times, such as "09:00" and "17:30". Midnight is "00:00", not "24:00".',
+    });
+    expect(problem?.line).toBe(readFileSync(path.join(root, 'content/site.json'), 'utf8').split('\n').findIndex((line) => line.includes('"hours"')) + 1);
+    expect(siteFileBroken(root)).toContain('Midnight is "00:00"');
+  });
+
+  test('a file that reads, one that isn’t there and one that isn’t JSON say nothing here', () => {
+    expect(siteFileProblems(site({ name: 'Rink', nav: [], business: { hours: [{ days: ['Fri'], opens: '18:00', closes: '00:00' }] } }))).toEqual([]);
+    expect(siteFileProblems(site({ name: 'Rink' }))).toEqual([]);
+    expect(siteFileProblems(mkdtempSync(path.join(tmpdir(), 'carapace-site-file-')))).toEqual([]);
+    expect(siteFileProblems(site('{ not json'))).toEqual([]);
   });
 });

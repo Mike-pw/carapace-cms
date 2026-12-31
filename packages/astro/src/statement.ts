@@ -54,7 +54,7 @@ const places: readonly Place[] = [
   },
   {
     name: 'The site’s own code',
-    why: 'The layout, a block or a script.',
+    why: 'The layout, a block or a script. A script runs in every visitor’s browser.',
     holds: starts('src/', 'plugins/', 'behaviours/', 'scripts/'),
   },
   {

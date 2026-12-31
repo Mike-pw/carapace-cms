@@ -308,6 +308,12 @@ describe('a price inside a formula', () => {
     expect(comparisonReport(found).join('\n')).toContain('Sums on the site with new numbers in them: gutters (95).\n  fix: A price or a rate inside a formula must come from the person');
   });
 
+  test('a choice’s values are numbers the sums use, so a changed one is named', () => {
+    const pick = (dj: number): string => `<p class="input"><label>Extras <select data-sum="extras" disabled><option value="0" selected>None</option><option value="${dj}">A DJ</option></select></label></p>`;
+    const found = compareBuilt(built({ ...main, 'index.html': page('Home', pick(75)) }), built({ ...main, 'index.html': page('Home', pick(95)) }));
+    expect(found.claims.sums).toEqual(['extras (0, 95)']);
+  });
+
   test('a new sum is named too, and one that didn’t change is not', () => {
     const fresh = compareBuilt(built(main), built({ ...main, 'index.html': page('Home', calc('metres 80 *')) }));
     expect(fresh.claims.sums).toEqual(['gutters (80)']);

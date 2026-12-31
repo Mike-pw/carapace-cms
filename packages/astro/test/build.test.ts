@@ -466,7 +466,7 @@ test('carapace check opens the built pages that carry a script in a browser, and
   try {
     const ran = await carapaceCheck('--root', fixture('own-script'));
     expect(ran.code, ran.stdout + ran.stderr).toBe(0);
-    if (findChrome() || process.env.CI) expect(ran.stdout).toMatch(/\n\d+ pages? opened in a browser, at a phone’s width and a computer’s, in light and in dark\..* Nothing found\.\n/);
+    if (findChrome() || process.env.CI) expect(ran.stdout).toMatch(/\n\d+ pages? opened in a browser, at a phone’s width and a computer’s, in light and in dark\..* Nothing found\. Text over a picture or a gradient isn’t measured, so look at it yourself\.\n/);
     else expect(ran.stdout).toContain('No Chrome, Chromium or Edge was found on this machine.');
     expect((await carapaceCheck('--root', fixture('own-script'), '--no-browser')).stdout).not.toContain('in a browser');
   } finally {

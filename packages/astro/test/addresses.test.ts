@@ -253,7 +253,7 @@ describe('once the site is built', () => {
           message: 'The site had a page at /about/, and this build has none. Anyone who follows an old link there gets "not found".',
           fix:
             'Add a redirect from /about/ to /about-us/: put { "from": "/about/", "to": "/about-us/" } in content/redirects.json. ' +
-            'If the page was removed on purpose, put { "from": "/about/", "gone": true } there.',
+            'If the page was removed on purpose, put { "from": "/about/", "gone": true } there. If it was never on the live site, because this same pull request made it, take its line out of content/addresses.txt instead.',
         },
       ]);
     });
@@ -262,7 +262,7 @@ describe('once the site is built', () => {
       const [far] = addressProblems(builtSite(pages, addresses('/', '/about/', '/prices/', '/workshops/')));
       expect(far?.fix).toBe(
         'Say in content/redirects.json what became of it. If it moved, put { "from": "/workshops/", "to": "/the-new-page/" } there, with the page that took its place. ' +
-          'If it was removed on purpose, put { "from": "/workshops/", "gone": true } there.',
+          'If it was removed on purpose, put { "from": "/workshops/", "gone": true } there. If it was never on the live site, because this same pull request made it, take its line out of content/addresses.txt instead.',
       );
       const [near] = addressProblems(builtSite(pages, addresses('/', '/about/', '/prices/', '/price/')));
       expect(near?.fix).toContain('{ "from": "/price/", "to": "/prices/" }');

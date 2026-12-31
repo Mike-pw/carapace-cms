@@ -98,7 +98,13 @@ const sumsIn = (html: string): string[] =>
     if (name === undefined) return [];
     const numbers = (attribute(tag, 'data-steps') ?? '').split(/\s+/).filter((step) => /^\d[\d.]*$/.test(step));
     return [numbers.length > 0 ? `${name} (${numbers.join(', ')})` : name];
-  });
+  }).concat(
+    // A choice the visitor picks from: each option's value is a number the sums use.
+    [...html.matchAll(/<select\b[^>]*\bdata-sum="([^"]*)"[^>]*>([\s\S]*?)<\/select>/gi)].flatMap(([, name = '', inside = '']) => {
+      const values = [...inside.matchAll(/<option\b[^>]*\bvalue="([^"]*)"/gi)].map(([, value = '']) => value);
+      return values.length > 0 ? [`${name} (${values.join(', ')})`] : [];
+    }),
+  );
 /** What a page quotes someone as saying, each cut short. */
 const quotesIn = (html: string): string[] =>
   [...html.matchAll(/<(blockquote|q)\b[^>]*>([\s\S]*?)<\/\1>/gi)].map(([, , inside = '']) => inside.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim()).filter(Boolean).map((quote) => (quote.length > 70 ? `${quote.slice(0, 70).trimEnd()}…` : quote));

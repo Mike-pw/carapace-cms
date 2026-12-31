@@ -86,6 +86,8 @@ Follow every rule in `AGENTS.md`. Facts come only from the person. Anything miss
 
 You can only use a photo that is in the repository. Ask the person for theirs in whatever way your tool takes files: attached to the chat, or added to the repository on GitHub with **Add file**, then **Upload files**, into any folder. Move each one beside the page that shows it in `content/`, at the size it came in. The build makes every size a screen needs.
 
+A photo from a free library is fine when the person asks for one and its licence allows it. Check the licence of each, and give the credit it asks for: the photographer and the licence, on the page or on a credits page. Say in the hand-over which photos are not the person's own.
+
 ### When the person has no photos
 
 Ask once whether they have photos of their own: the place, the work, the people. If they have none, build without. A hero with no picture, an `icon` on each card and a `stat` or a `quote` they gave you carry a page well. Never use a stock photo or a generated one as if it were theirs, and never a picture of a person who isn't them. Say in the hand-over which pages would be better with a photo, so they know what to take.

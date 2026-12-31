@@ -77,6 +77,14 @@ That one piece could serve three jobs.
 
 **If it is ever pulled out,** the work is a way to save a live site as a folder of files. The comparison itself needs no change.
 
+## From the fourth fresh agent's review
+
+It built a made-up roller disco on beta.18 with photos, a quiz and a price calculator (2026-12-31). What it found wrong is fixed. These are the ideas left.
+
+- **The day and the time in a formula.** "Open now" and "tonight" suit almost every local business, and the agent had to write a script for them. It needs a time zone in `content/site.json`, and a decision on what a visitor sees with scripts off, since the build can't know when the page is read.
+- **Carapace's stylesheet in a CSS layer**, so a rule of the site's own always wins whatever Carapace's selector weighs. One rule that lost was fixed by hand (the hero's headline). A layer fixes the whole class, but rules on old sites that lose today would start to win, so it wants a trial on real sites first.
+- **Sites in more than one language.**
+
 ## Which pages matter most
 
 The guard holds a change that can cost a live page its place in search results, and it treats every live page the same (step 8). It can't say "this is the page that brings the most visitors", because that number is in Search Console and not in the repository.
