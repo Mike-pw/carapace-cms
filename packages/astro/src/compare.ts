@@ -474,6 +474,37 @@ export const same = (found: Comparison): boolean =>
   found.claims.figures.length === 0 &&
   found.claims.quotes.length === 0;
 
+/** Why a change can cost the site its place in search results. A code names the kind and nothing about the site. */
+export type SearchLoss = 'unlisted' | 'address-gone' | 'sitemap-lost' | 'data-lost' | 'site-address';
+
+/**
+ * What in a change can take a page that is live out of search results, or move it where search engines
+ * won't follow. Each is fine when it is meant and costly when it isn't, and nothing on the page shows it,
+ * so the site's owner is the one to say (Mike, 2026-12-30). A new page is never one: it had no place to lose.
+ */
+export function searchLosses(found: Comparison): SearchLoss[] {
+  const losses: SearchLoss[] = [];
+  if (found.noindex.hidden.length > 0 || found.robots.blocked.length > 0) losses.push('unlisted');
+  if (found.gone.some(({ redirect }) => redirect === undefined)) losses.push('address-gone');
+  if (found.lost.includes('sitemap.xml')) losses.push('sitemap-lost');
+  if (found.data.some(({ lost }) => lost.length > 0)) losses.push('data-lost');
+  if (found.address) losses.push('site-address');
+  return losses;
+}
+
+const lossWords: Record<SearchLoss, string> = {
+  unlisted: 'a page that search engines list is now hidden from them',
+  'address-gone': 'an address is gone with no redirect',
+  'sitemap-lost': 'the sitemap is gone',
+  'data-lost': 'structured data is gone',
+  'site-address': 'the site’s address changed',
+};
+
+const lossList = (losses: SearchLoss[]): string => {
+  const words = losses.map((loss) => lossWords[loss]);
+  return words.length === 1 ? words[0]! : `${words.slice(0, -1).join(', ')} and ${words.at(-1)}`;
+};
+
 /** One line on why the pages changed, when one thing explains most of it. */
 function why(found: Comparison): string | undefined {
   if (found.changed.length < 2) return undefined;
@@ -512,6 +543,9 @@ export function comparisonLines(found: Comparison, link: (address: string) => st
     const first = found.changed.slice(0, 5).map(({ address }) => show(address));
     lines.push(`- **This changes ${count(total, 'page')}.** ${total > 5 ? 'Look at these first' : 'Look at'}: ${first.join(', ')}.`);
   }
+  // Said near the top: the one part of a change that costs something no preview shows.
+  const losses = searchLosses(found);
+  if (losses.length > 0) lines.unshift(`- **This can cost the site its place in search results, so it needs the owner’s OK:** ${lossList(losses)}. Each is named below.`);
   // The whole site telling search engines it lives somewhere else: nothing on a page shows it, so it is said first.
   if (found.address) lines.unshift(`- **The site’s address changed from ${code(found.address.before)} to ${code(found.address.after)}.** Every page now tells search engines it lives there. If the site hasn’t moved, don’t approve it.`);
   // Many pages gone at once is how a site is emptied by mistake, so it is said first and by its number.
@@ -586,6 +620,10 @@ export function comparisonReport(found: Comparison): string[] {
     lines.push(`  ${address}  ${parts.join('. ')}.`);
   }
   if (found.changed.length > 0) lines.push('  fix: Open these pages in the preview, on a phone and on a computer, and tell the person which ones to look at.');
+  const losses = searchLosses(found);
+  if (losses.length > 0) {
+    lines.push('', `This can cost the site its place in search results: ${lossList(losses)}. Each is named below.`, '  fix: Undo any the person didn’t ask for. For the rest, name each one to the person in your hand-over and in the pull request, and say it needs the owner’s OK before the merge.');
+  }
   if (found.gone.length > manyGone) lines.push('', `This takes ${found.gone.length} pages off the site.`, '  fix: If the person didn’t ask for that, put the pages back. If they did, say so in the pull request, with the number.');
   const every = found.rules.filter((rule) => rule.every);
   if (every.length > 0) lines.push('', `Style rules with no class, which can reach any page: ${every.map(({ selector }) => selector).slice(0, 8).join(' | ')}.`);

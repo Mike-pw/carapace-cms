@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { describe, expect, test } from 'vitest';
-import { addressOf, compareBuilt, comparisonLines, comparisonReport, evenOut, keptOut, kindsIn, rulesOf, same } from '../src/compare.js';
+import { addressOf, compareBuilt, comparisonLines, comparisonReport, evenOut, keptOut, kindsIn, rulesOf, same, searchLosses } from '../src/compare.js';
 
 /** Two built sites, compared (step L5, point 11): which pages a change makes come out differently, and why. */
 
@@ -131,6 +131,7 @@ describe('what search engines and visitors find differently', () => {
     expect(found.redirects).toEqual(['/gone → /new/', '/contact → /new/']);
     const lines = comparisonLines(found);
     expect(lines).toEqual([
+      '- **This can cost the site its place in search results, so it needs the owner’s OK:** a page that search engines list is now hidden from them and an address is gone with no redirect. Each is named below.',
       '- **This changes 1 page.** Look at: `/about/`.',
       '- 1 new page: `/new/`.',
       '- **1 address is gone with no redirect:** `/old/`. A link to it from another site now finds nothing.',
@@ -317,5 +318,33 @@ describe('the site telling search engines it lives somewhere else', () => {
     expect(found.assets).toBe(true);
     expect(found.robots.blocked).toEqual([]);
     expect(comparisonLines(found).join('\n')).toContain('**`robots.txt` now keeps search engines from the site’s styles and scripts.**');
+  });
+});
+
+describe('what can cost the site its place in search results', () => {
+  const hidden = { ...main, 'about/index.html': page('About', '<div class="card"><p>Us</p></div>', '<meta name="robots" content="noindex">') };
+
+  test('a listed page that becomes hidden is a loss, named by a code that says nothing about the site', () => {
+    const found = compareBuilt(built(main), built(hidden));
+    expect(searchLosses(found)).toEqual(['unlisted']);
+    expect(comparisonLines(found).join('\n')).toContain('- **This can cost the site its place in search results, so it needs the owner’s OK:** a page that search engines list is now hidden from them. Each is named below.');
+    expect(comparisonReport(found).join('\n')).toContain('  fix: Undo any the person didn’t ask for. For the rest, name each one to the person in your hand-over and in the pull request, and say it needs the owner’s OK before the merge.');
+  });
+
+  test('an address gone with no redirect, a lost sitemap and a blocking robots.txt are losses', () => {
+    const { 'old/index.html': _old, 'sitemap.xml': _map, ...rest } = main;
+    const found = compareBuilt(built(main), built({ ...rest, 'robots.txt': 'User-agent: *\nDisallow: /\n' }));
+    expect(searchLosses(found)).toEqual(['unlisted', 'address-gone', 'sitemap-lost']);
+    expect(comparisonLines(found).join('\n')).toContain('a page that search engines list is now hidden from them, an address is gone with no redirect and the sitemap is gone.');
+  });
+
+  test('a page that moved with a redirect, a new page and a new hidden page are not', () => {
+    const { 'old/index.html': _old, ...rest } = main;
+    const moved = compareBuilt(built(main), built({ ...rest, 'new/index.html': page('New', '<p>New</p>'), '_redirects': `${main._redirects}/old /new/ 301\n/old/ /new/ 301\n` }));
+    expect(searchLosses(moved)).toEqual([]);
+    const added = compareBuilt(built(main), built({ ...main, 'secret/index.html': page('Secret', '<p>Shh</p>', '<meta name="robots" content="noindex">') }));
+    expect(searchLosses(added)).toEqual([]);
+    expect(comparisonLines(added).join('\n')).not.toContain('place in search results');
+    expect(searchLosses(compareBuilt(built(main), built(main)))).toEqual([]);
   });
 });

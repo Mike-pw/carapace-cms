@@ -19,7 +19,7 @@ import { firstLines } from './first-lines.js';
 import { touchesPackages } from './packages.js';
 import { ci } from './ci.js';
 import { needsTidying } from './check/builtin.js';
-import { compareBuilt, comparisonLines, comparisonReport, type Comparison } from './compare.js';
+import { compareBuilt, comparisonLines, comparisonReport, searchLosses, type Comparison } from './compare.js';
 import { formatPage } from './format.js';
 import { harden } from './harden.js';
 import { loadSettings } from './load-settings.js';
@@ -542,7 +542,7 @@ async function main(args: string[]): Promise<number> {
 
   if (json) {
     process.stdout.write(
-      `${JSON.stringify({ pages: result.pages, errors, warnings: allWarnings, problems: result.problems, built: built ?? null, ...(failure ? { failure } : {}), ...(axe ? { axe } : {}), ...(typeof pagesCompared === 'object' ? { compared: pagesCompared } : {}), ...(unprotected ? { unprotected } : {}) }, null, 2)}\n`,
+      `${JSON.stringify({ pages: result.pages, errors, warnings: allWarnings, problems: result.problems, built: built ?? null, ...(failure ? { failure } : {}), ...(axe ? { axe } : {}), ...(typeof pagesCompared === 'object' ? { compared: pagesCompared, search: searchLosses(pagesCompared) } : {}), ...(unprotected ? { unprotected } : {}) }, null, 2)}\n`,
     );
   } else {
     process.stdout.write(report(result));
