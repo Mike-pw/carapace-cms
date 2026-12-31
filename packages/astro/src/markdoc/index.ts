@@ -130,6 +130,7 @@ export default function carapaceMarkdoc(): ResolvedAstroMarkdocConfig {
             // The old name for a picture. `embed` never draws one, so it isn't here.
             media: ({ type }) => type === 'image',
             hero: ({ image }) => image !== undefined,
+            section: ({ image }) => image !== undefined,
           };
           const tags = { ...config.tags };
           // A Markdown image inside one of these is drawn the block's way: cropped to its shape, at its size.

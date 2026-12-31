@@ -5,7 +5,7 @@ content/index.mdoc:7  error  'lightbox' is not a tag in the registry.
   fix: Did you mean 'gallery'? blocks.md lists every block. Or write it as plain Markdown.
 
 content/index.mdoc:11  error  'card' has no attribute 'colour'.
-  fix: Remove it, or use one of: href, tone, span, visible.
+  fix: Remove it, or use one of: href, tone, border, span, visible.
 
 content/index.mdoc:15  error  Attribute 'type' must match one of ["note","tip","warning","error"]. Got 'danger' instead.
   fix: Set type to one of: "note", "tip", "warning", "error".

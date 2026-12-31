@@ -18,6 +18,26 @@ const there: FindFile = (name) => ({ path: `content/${name.replace('./', '')}`, 
 const said = (body: string, site?: { business: boolean }, find: FindFile = there): string[] =>
   checkPage(page(body), 'content/index.mdoc', settingsFrom(), find, site).filter(({ level }) => level === 'error').map(({ message }) => message);
 
+describe('section, in the check', () => {
+  const section = (attributes: string): string => `# A page\n\n{% section ${attributes} %}\nWords in a band.\n{% /section %}`;
+
+  test('each tone, a middle and a picture behind the words pass, and the picture takes no alt', () => {
+    for (const tone of ['plain', 'soft', 'accent', 'dark', 'solid']) expect(said(section(`tone="${tone}" align="center"`)), tone).toEqual([]);
+    expect(said(section('image="./shop.jpg" focus="top"'))).toEqual([]);
+  });
+
+  test('its image is a picture file, and one that is there', () => {
+    expect(said(section('image="./film.mp4"'))).toEqual([`'section' takes a picture as its image. Got './film.mp4'.`]);
+    const missing = said(section('image="./shop.jpg"'), undefined, (name) => ({ path: `content/${name}`, exists: false }));
+    expect(missing).toHaveLength(1);
+    expect(missing[0]).toContain('shop.jpg');
+  });
+
+  test('a tone it doesn’t have is refused with the ones it has', () => {
+    expect(said(section('tone="navy"'))).toHaveLength(1);
+  });
+});
+
 describe('hero, in the check', () => {
   const hero = (attributes: string): string => `{% hero ${attributes} %}\n# Bikes fixed while you wait\n\nSince 1987.\n{% /hero %}`;
 
@@ -184,7 +204,7 @@ describe('the four blocks in a built site', () => {
     // A choice, a tick box and a slider are the browser's own, each off and at its start.
     expect(html).toMatch(/<p class="input"><label>Size <select data-sum="size" disabled><option value="8">Small<\/option><option value="12" selected>Large<\/option><\/select><\/label><\/p>/);
     expect(html).toMatch(/<p class="input input-check"><label><input type="checkbox" checked data-sum="wrap" disabled> Gift wrap<\/label><\/p>/);
-    expect(html).toMatch(/<p class="input"><label>Level <input type="range" value="2" min="1" max="10" step="1" data-sum="level" disabled><\/label><\/p>/);
+    expect(html).toMatch(/<p class="input"><label>Level <input type="range" value="2" min="1" max="10" step="1" data-sum="level" disabled><output class="input-value" aria-hidden="true">2<\/output><\/label><\/p>/);
     const copy = built('sums/index.md');
     expect(copy).toContain('You need 4 pizzas, 56 dollars.');
     expect(copy).toContain('No notice needed.');

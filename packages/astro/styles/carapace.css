@@ -1272,6 +1272,147 @@ button.button:is(:disabled, [aria-disabled='true']) {
   background: color-mix(in srgb, var(--accent) 8%, var(--paper));
 }
 
+/* A quiet grey band. */
+.section-soft {
+  background: var(--paper-2);
+}
+
+/* dark and solid: a band of the site's dark colour, or of its accent. What a band holds reads the page's names,
+   so inside one each name holds the band's own value: text is the band's text, and a card or a field is the
+   band's colour with a border. A name is worked out where it is set, so these read the page's values. */
+.section-dark {
+  --paper: var(--band);
+  --paper-2: color-mix(in srgb, var(--on-ink) 8%, var(--band));
+  --ink: var(--on-ink);
+  --text: var(--on-ink-muted);
+  --muted: var(--on-ink-muted);
+  --accent-ink: var(--on-ink-soft);
+  --line: color-mix(in srgb, var(--on-ink) 22%, var(--band));
+  --line-strong: var(--on-ink-faint);
+  background: var(--band);
+}
+
+.section-solid {
+  --paper: var(--accent);
+  --paper-2: color-mix(in srgb, var(--on-accent) 10%, var(--accent));
+  --ink: var(--on-accent);
+  --text: var(--on-accent);
+  --muted: var(--on-accent);
+  --accent-ink: var(--on-accent);
+  --line: color-mix(in srgb, var(--on-accent) 35%, var(--accent));
+  --line-strong: var(--on-accent);
+  background: var(--accent);
+}
+
+/* The main button on the accent colour swaps its two colours, or it couldn't be seen. */
+.section-solid:not(.section-cover) :is(.button:not(.button-plain), .form button) {
+  background: var(--on-accent);
+  color: var(--accent);
+}
+
+.section-solid:not(.section-cover) .button:not(.button-plain):hover {
+  background: color-mix(in srgb, var(--on-accent) 85%, var(--accent));
+}
+
+/* A picture behind the words, under the same layer a cover hero has: 60% of --cover, with the words in --on-cover.
+   Whatever the band holds sits on the picture: a card and a field have a border and no fill. */
+.section-cover {
+  --paper: transparent;
+  --paper-2: color-mix(in srgb, var(--on-cover) 12%, transparent);
+  --ink: var(--on-cover);
+  --text: var(--on-cover);
+  --muted: var(--on-cover);
+  --accent-ink: var(--on-cover);
+  --line: color-mix(in srgb, var(--on-cover) 40%, transparent);
+  --line-strong: var(--on-cover);
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background: none;
+}
+
+.section-cover > picture,
+.section-cover > .section-picture {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  margin: 0;
+}
+
+.section-cover .section-picture {
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  aspect-ratio: auto;
+  object-fit: cover;
+  border-radius: 0;
+}
+
+.section-cover::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--cover);
+  opacity: 0.6;
+}
+
+/* The picture is the band's first child, so the first words are its second. */
+.section-cover > :is(picture, .section-picture) + * {
+  margin-top: 0;
+}
+
+/* In all three, the pale fills are the band's own quiet fill, a field is the band's colour, and the ring
+   round whatever has the keyboard's focus is the colour of the words. */
+.section-dark,
+.section-solid,
+.section-cover {
+  --field: var(--paper);
+  --accent-soft: var(--paper-2);
+  --note-soft: var(--paper-2);
+  --tip-soft: var(--paper-2);
+  --warn-soft: var(--paper-2);
+  --error-soft: var(--paper-2);
+  --note-line: var(--line);
+  --tip-line: var(--line);
+  --warn-line: var(--line);
+  --error-line: var(--line);
+  color: var(--text);
+}
+
+:is(.section-dark, .section-solid, .section-cover) :focus-visible {
+  outline-color: var(--ink);
+}
+
+/* A card that stands out on a dark band is the band's quiet fill with a border, since the band's own colour is the card's. */
+.section-dark .card-accent {
+  background: var(--paper-2);
+  border-color: var(--line-strong);
+}
+
+/* center: a few lines and a button, in the middle of the band. */
+.section-center {
+  text-align: center;
+}
+
+.section-center > :is(h2, h3, h4, p, ul, ol) {
+  max-width: var(--measure);
+  margin-inline: auto;
+}
+
+.section-center > .stack-row {
+  justify-content: center;
+}
+
+.section-center > .stack-column {
+  align-items: center;
+}
+
+/* A band with no colour of its own has nothing to stand clear of, so its words line up with the page's. */
+.prose .section-plain:not(.section-full, .section-cover) {
+  padding-inline: 0;
+}
+
 /* A band from edge to edge of the screen. What it holds keeps to the page's width. Inside a frame it keeps to the column. */
 .section-full,
 .prose .section-full {
@@ -1286,6 +1427,11 @@ button.button:is(:disabled, [aria-disabled='true']) {
   margin-inline: 0;
   padding: 2rem 1.75rem;
   border-radius: var(--radius);
+}
+
+/* Two bands from edge to edge, one after the other, touch. */
+.section-full + .section-full {
+  margin-top: -1.5rem;
 }
 
 /* A screen with a scrollbar that takes room is a little narrower than 100vw, and the page must not scroll sideways for it. */
@@ -1338,6 +1484,11 @@ body:has(.section-full, .hero-cover) {
   }
 }
 
+/* The items by their middles: a picture beside a few lines. */
+.grid-center {
+  align-items: center;
+}
+
 /* stack: a row or a column with even spacing */
 .stack {
   display: flex;
@@ -1350,6 +1501,15 @@ body:has(.section-full, .hero-cover) {
 
 .stack-column {
   flex-direction: column;
+}
+
+/* A button in a column is as wide as its words. */
+.stack-column > .button {
+  align-self: flex-start;
+}
+
+.section-center > .stack-column > .button {
+  align-self: center;
 }
 
 .stack-row {
@@ -1413,6 +1573,33 @@ a.card h2::after,
 a.card h3::after {
   content: ' →';
   color: var(--accent-ink);
+}
+
+/* A plain card with one rule above it, or with nothing round it: the words sit on the page. */
+.card-plain.card-border-top {
+  border: 0;
+  border-top: 2px solid var(--line-strong);
+  border-radius: 0;
+  box-shadow: none;
+  background: none;
+  padding: 1.25rem 0 0;
+}
+
+.card-plain.card-border-none {
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: none;
+  padding: 0;
+}
+
+a.card-plain:is(.card-border-top, .card-border-none):hover {
+  box-shadow: none;
+  transform: none;
+}
+
+a.card-plain.card-border-top:hover {
+  border-top-color: var(--accent);
 }
 
 .card-accent {
@@ -1805,6 +1992,26 @@ a.card-accent h3::after {
 
 .input input[type='range'] {
   height: 2.75rem;
+}
+
+/* Where the slider stands, beside it. Its digits keep one width, so the slider doesn't shift as the number changes. */
+.input label:has(input[type='range']) {
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  column-gap: 0.75rem;
+}
+
+.input label:has(input[type='range']) input {
+  grid-column: 1;
+}
+
+.input-value {
+  grid-column: 2;
+  min-width: 2ch;
+  color: var(--text);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
 }
 
 /* A tick box sits before its words, and the pair is tall enough for a finger. */
@@ -2207,6 +2414,19 @@ aside {
 
 .steps li strong {
   color: var(--ink);
+}
+
+/* Side by side on a wide screen, each step under its number. */
+@media (min-width: 52rem) {
+  .steps-row ol {
+    grid-auto-flow: column;
+    grid-auto-columns: 1fr;
+    gap: 2rem;
+  }
+
+  .steps-row li {
+    padding: 3rem 0 0;
+  }
 }
 
 /* stat: one figure, a large number over its label. The old stats block draws a list of them in a row. */

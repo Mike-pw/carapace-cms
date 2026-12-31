@@ -8,7 +8,7 @@ Find what the page wants to show in the lists, then read only the file of each b
 
 - `hero`: A page, most often the home page, opens with what the site is for and the one thing to do next. Once a page, at its top, holding the page’s `# Heading`.
 - `section`: A page has distinct parts and one needs its own background or breathing room.
-- `grid`: Several items of the same kind sit side by side, such as cards, plans, people or stats.
+- `grid`: Several items of the same kind sit side by side, such as cards, plans, people or stats. For a picture beside words, two columns with `align="center"`: the picture, then a stack of the words.
 - `stack`: A few unlike items belong together in a line. For matching items in columns, use grid.
 - `aside`: A quiet side remark the page still makes sense without. For a point the reader must not miss, use callout.
 
