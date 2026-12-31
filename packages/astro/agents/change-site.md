@@ -22,16 +22,14 @@ Read the pages involved first. If the request is clear, do it. If it is not, ask
 
 ## 3. Make the change
 
-Follow "What is where, and whose it is" and "Writing pages" in `AGENTS.md`. `blocks.md`, beside this file, lists the blocks a page can use, and names the file to read for each one you use. Keep the change as small as the request. If it needs anything outside `content/`, say so in one sentence before you do it.
+Follow "What is where, and whose it is" and "Writing pages" in `AGENTS.md`. Keep the change as small as the request. If it needs anything outside `content/`, say so in one sentence before you do it.
 
 **A notice on every page**, such as holiday hours, is one line in `content/site.json`: `"notice": "Closed 24 December to 2 January."`. Take it out when it is over.
 
-**Moving, renaming or removing a page.** People have the old address saved, and search engines have it listed. So after the change, add one line to `content/redirects.json`:
+**Moving, renaming or removing a page.** People and search engines hold the old address, so add one line to `content/redirects.json`:
 
 - The page moved: `{ "from": "/old-name/", "to": "/new-name/" }`. The host then sends every visitor on, and search engines follow.
-- The page is gone for good and nothing took its place: `{ "from": "/old-name/", "gone": true }`. Say so to the person first, because that address will answer "not found" from now on.
-
-If they asked for the page to come down, they have been told. Say in your hand-over that its address answers "not found" from now on.
+- The page is gone for good and nothing took its place: `{ "from": "/old-name/", "gone": true }`. That address answers "not found" from now on. Say so to the person first unless they asked for it, and again in your hand-over.
 
 `npm run check` fails until one of the two is there. When a page moved and another went in one change, it can't tell which is which, so choose the line yourself. It also names every link that still leads to the old address, by file and line. Fix those too, the menu in `content/site.json` included, and take out a sentence that was only there to carry the link. The check adds new addresses to `content/addresses.txt` on the first run that passes: commit that file with your change, and never take a line out of it.
 
@@ -39,14 +37,14 @@ Renaming a page is four things: its file, its `title`, its `# ` heading and its 
 
 ## 4. Check
 
-Run `npm run check`. It checks the pages, builds the site and checks what was built. Fix anything it names and run it again.
+Run `npm run check`. Fix anything it names and run it again.
 
 ## 5. Look at it
 
-Once the preview is up, open it and look before you hand over. The check can't judge how a page looks.
+First commit, push and open the pull request: steps 1 to 4 of "Before you say you're done" in `AGENTS.md`. Then open the preview and look, because the check can't judge how a page looks. If you can't reach it, `ship.md` says what to look at instead.
 
 1. At phone width (390 px) and at desktop width (1280 px).
-2. In light and in dark. Your browser's developer tools can switch between them.
+2. In light and in dark.
 3. Every page you made or changed, to the bottom. Nothing runs past the edge of the screen, and no text is hard to read.
 4. Read the browser console. It should be empty.
 
@@ -54,7 +52,7 @@ If you can't open a browser, say so in the hand-over, and say which of these nob
 
 ## 6. Hand over
 
-Follow "Before you say you're done" in `AGENTS.md`. Then tell them:
+Finish "Before you say you're done" in `AGENTS.md`. Then tell them:
 
 - What changed, in one or two sentences.
 - The preview address, and: "This is a pull request, a proposed change. Nothing goes live until you click **Merge** on GitHub."

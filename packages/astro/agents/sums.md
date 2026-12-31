@@ -92,10 +92,6 @@ By the slice or whole.
 That comes to {% output value="due" /%} dollars.
 ```
 
-Write a widget of your own only for something these don't cover.
-
-Tell the person first: this adds code that runs in their visitors' browsers. If they asked for the interactive thing themselves, don't stop to ask again. Build it, and say so in your summary and in the pull request's first line.
-
 **Steps, one at a time.** A button sets the `input`, and each `section` shows for one value of it. The input's `min` and `max` hold, so Back does nothing on the first step and Next nothing on the last. With scripts off the first step shows and the buttons are off.
 
 ```markdoc
@@ -119,3 +115,7 @@ Tell us who is coming.
 ```
 
 `to="1 - on"` switches a tick box named `on`, and `to="1"` on a button named "Show more" opens a block with `visible="more = 1"`.
+
+Write a widget of your own only for something these don't cover.
+
+Tell the person first: this adds code that runs in their visitors' browsers. If they asked for the interactive thing themselves, don't stop to ask again. Build it, and say so in your summary and in the pull request's first line.

@@ -178,7 +178,7 @@ const pause = 3000;
 
 /**
  * GitHub's own free checks: a bonus, never the guarantee. Dependabot alerts
- * are turned on where GitHub allows it, and push protection is only reported.
+ * and its security updates are turned on where GitHub allows it, and push protection is only reported.
  * Each is one line. A refusal by GitHub is a line of advice, and never a
  * failure of `harden` (measured in step L0, point 10).
  */
@@ -200,6 +200,24 @@ async function githubsOwnChecks(gh: Gh, repo: string): Promise<string[]> {
       lines.push(`Dependabot alerts are on for ${repo}. GitHub now tells you when a package the site uses has a known flaw.`);
     } catch {
       lines.push(`GitHub didn't turn on Dependabot alerts for ${repo}. They are free, and you can turn them on at ${where}.`);
+    }
+  }
+  // The fix itself: a pull request from GitHub when a package with a known flaw has a patched version.
+  // It needs the alerts, and it is the part that keeps a site safe when nobody is looking (Mike, 2026-12-31).
+  let fixes = '';
+  try {
+    fixes = (await gh(['api', `repos/${repo}/automated-security-fixes`, '--jq', '.enabled'])).trim();
+  } catch {
+    // Not ours to read. Try to turn them on.
+  }
+  if (fixes === 'true') {
+    lines.push(`Dependabot security updates are already on for ${repo}.`);
+  } else {
+    try {
+      await gh(['api', '-X', 'PUT', `repos/${repo}/automated-security-fixes`]);
+      lines.push(`Dependabot security updates are on for ${repo}. When a package the site uses has a known flaw and a fixed version, GitHub opens a pull request with the fix.`);
+    } catch {
+      lines.push(`GitHub didn't turn on Dependabot security updates for ${repo}. They are free, and you can turn them on at ${where}.`);
     }
   }
   let protection = '';

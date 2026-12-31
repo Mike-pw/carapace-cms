@@ -1,0 +1,24 @@
+# Keeps what the site installs current. GitHub reads this file, and nothing in the site runs it.
+#
+# Once a week it opens one pull request with the small updates, Carapace's own among them.
+# A fix for a known flaw comes at once, when "Dependabot security updates" is on (carapace harden turns it on).
+# A release has to be five days old first, so one that is pulled within days never arrives.
+# A new major version is left out: it comes with an update to Carapace, which is tested on it.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 5
+    ignore:
+      - dependency-name: '*'
+        update-types: ['version-update:semver-major']
+    groups:
+      updates:
+        patterns: ['*']
+        update-types: [minor, patch]
+      fixes:
+        applies-to: security-updates
+        patterns: ['*']
