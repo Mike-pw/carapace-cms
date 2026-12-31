@@ -42,7 +42,7 @@ const entry = (name, block) =>
     ...attributeLines(block.attributes),
     ...(namedBlocks.includes(name) ? [`- \`.name\` (optional). A name of the site's own, to style this one in \`custom.css\`: \`{% ${name} .intro %}\` is \`.intro\` there.`] : []),
     '',
-    block.children === 'none' ? 'Self-closing. It takes no content.' : 'Holds Markdown and other blocks.',
+    block.children === 'none' ? 'Self-closing. It takes no content.' : block.useWhen.includes('and nothing else') ? 'Holds only Markdown images.' : 'Holds Markdown and other blocks.',
     '',
     '```markdoc',
     block.example.trimEnd(),
@@ -68,7 +68,7 @@ ${grouped(registry)
   .join('\n')}
 Put a block tag on its own line, with a blank line before and after its content. \`icon\`, \`badge\` and \`output\` go inside a line of text.
 
-These files are written from Carapace's block registry, for the version in \`.carapace-version\`. Don't edit them.
+These files are written from Carapace's block registry, for the version of the package that is installed. Don't edit them.
 `;
 
 /** Every file, by its name in the guides' folder. Exported so a test can read them without running a process. */

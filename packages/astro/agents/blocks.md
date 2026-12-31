@@ -56,4 +56,4 @@ Find what the page wants to show in the lists, then read only the file of each b
 
 Put a block tag on its own line, with a blank line before and after its content. `icon`, `badge` and `output` go inside a line of text.
 
-These files are written from Carapace's block registry, for the version in `.carapace-version`. Don't edit them.
+These files are written from Carapace's block registry, for the version of the package that is installed. Don't edit them.

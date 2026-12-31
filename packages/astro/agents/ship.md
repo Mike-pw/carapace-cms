@@ -20,7 +20,7 @@ The address in Cloudflare's comment is new with every push. The branch also has 
 https://<branch>-<site>.<account>.workers.dev
 ```
 
-If you can open it and it shows your newest change, give the person that one. If not, give the newest address from the comment.
+If you can open it and it shows your newest change, give the person that one. If not, or if the branch's name holds a `/`, give the newest address from the comment.
 
 The live site is the same address with nothing before the site's name, unless the person has put a domain of their own on it:
 
@@ -30,7 +30,7 @@ https://<site>.<account>.workers.dev
 
 Tell them that address too, the first time. They may never have seen it.
 
-If you can't reach `workers.dev`, say so. The person can allow that domain in your network settings, or open the preview themselves. Until then look at your own build: `npm run build`, then `npm run preview`, on a phone's width and a computer's.
+If you can't reach `workers.dev`, say so. The person can allow that domain in your network settings, or open the preview themselves. Until then look at your own build: `npm run build`, then `npm run preview`, on a phone's width and a computer's. For a page with a script use `npx wrangler dev`, which sends the security policy the live site sends.
 
 ## Harmless on day one
 

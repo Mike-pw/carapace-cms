@@ -4,7 +4,7 @@ Carapace's blocks are fixed: a site can't change one or take its name. A site ca
 
 Use this when the blocks in `blocks.md`, beside this file, can't make what the person asked for. Try them first: a grid of cards covers most things.
 
-Tell the person before you start: this adds code to their site, so the change will wait for their approval, and they should look at every page that uses the new block. If they asked for it themselves, build it and say so in your summary.
+Tell the person before you start: this adds code to their site, so the change needs the owner's OK, and they should look at every page that uses the new block. If they asked for it themselves, build it and say so in your summary.
 
 ## A new block
 
@@ -83,7 +83,7 @@ import shop from 'some-shop-package';
 export const plugins = [shop()];
 ```
 
-A package is someone else's code, and it runs when the site is built. Say its name to the person and why you chose it, and prefer one that many sites already use. A change to `package.json` waits for their approval too.
+A package is someone else's code, and it runs when the site is built. Say its name to the person and why you chose it, and prefer one that many sites already use. A change to `package.json` needs the owner's OK too.
 
 ## Then
 

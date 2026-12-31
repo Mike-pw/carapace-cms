@@ -4,7 +4,7 @@ A row of small logos, all the same height. A page names the brands a business st
 
 No attributes.
 
-Holds Markdown and other blocks.
+Holds only Markdown images.
 
 ```markdoc
 {% logos %}

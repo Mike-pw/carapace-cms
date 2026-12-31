@@ -11,11 +11,11 @@ For a quiz, a calculator, a filter, a game, or an effect on every page. Most of 
 - **A Copy button on a code block**: every code block has one. Add a line above the code that isn't part of it, such as the file or the folder a command runs in, with a title: ` ```sh {% title="In your site's folder" %} `.
 - **Come in on scroll**: `reveal` on a `section`, a `grid` or a `figure`, with how: `reveal="up"` (fade and lift, and what `reveal=true` means), `"fade"`, `"left"`, `"right"` or `"zoom"`. Speed is the theme's `--speed`, for the whole site. **Figures that count up**: `count=true` on `stat`. Both are decoration, so add them only when the person asks for motion. For a way in that is not one of the five, restyle `.reveal-wait` and `.reveal-in` in `src/styles/custom.css`.
 - **A notice a visitor can close**: `close=true` on a `callout`. It stays closed for them until its words change.
-- **Show and hide**: the `details` block. **A row that scrolls**: `carousel`. **Pictures that open large**: `gallery`. **Light and dark**: `"colourSwitch": true` in `content/site.json`. **A heading written out a letter at a time**: `typed=true` on `hero`, once, when the page opens. Decoration, so only when the person asks.
+- **Show and hide**: the `details` block. **A row that scrolls**: `carousel`. **Pictures that open large**: `lightbox=true` on `gallery`. **Light and dark**: `"colourSwitch": true` in `content/site.json`. **A heading written out a letter at a time**: `typed=true` on `hero`, once, when the page opens. Decoration, so only when the person asks.
 
 ## Worked examples, with nothing but content
 
-A question with one right answer, a quote, an order total, a unit switch, a recipe that scales and a set of steps, each as a page's content that passes the check as written: `sums.md`, beside this file. Read it before you write an `input`.
+A question with one right answer, a score over several questions, cards by category, two measures of the same thing, an order total and steps one at a time, each as a page's content that passes the check as written: `sums.md`, beside this file. Read it before you write an `input`.
 
 ## The rules
 

@@ -18,7 +18,7 @@ If you are any other tool, don't send them to that page. It gives access to Clau
 
 Then run the check again. Do not build until it passes. If it fails another way, such as no `origin` to push to, tell the person what it printed and ask before you go on.
 
-Then make a new branch for your work, named in lowercase letters and dashes, such as `build-site`. No `/` in the name.
+Then make a new branch for your work, named in lowercase letters and dashes, such as `build-site`. If your tool already put you on a branch, stay on it, whatever its name.
 
 ## 2. Find out what the site is for
 
@@ -76,7 +76,7 @@ Nothing in the last two rows is discouraged. When the blocks don't fit what the 
 4. Design the site, don't only colour it. Take what they gave you about the look and decide the type, the spacing, the shapes and how each kind of section is drawn, then follow `theme.md`, beside this file: named values first, in `theme.css`, then rules of the site's own in `custom.css`, which are welcome and which the person approves. Two sites built with Carapace should not look alike. To see every block in the site's colours and fonts, run `npm run dev` and open `/_carapace/blocks/`. Only dev serves that page.
 5. If they asked for a form, follow `forms.md`, beside this file. If they asked for something interactive, follow `interactive.md`, beside this file. For a logo, a footer with links or an extra tag in the head, follow `layout.md`, beside this file.
 6. Set `"setup": false` in `content/site.json`. That removes the "Next: build your site" box.
-   In the same file set `"url"` to the address people will type, such as `"url": "https://example.com"`: their own domain when it already points at this site, and the live site's address until then (`ship.md`, beside this file, says how to work that out). Without it the site has no sitemap and no page names its one address, and the check warns.
+   In the same file set `"url"` to the address people will type, such as `"url": "https://example.com"`: their own domain when it already points at this site, and the live site's address until then. If you don't know that address yet, leave `url` out for now: the first push gives a preview, `ship.md`, beside this file, works the live address out from it, and you set `url` and push again. Without it the site has no sitemap and no page names its one address, and the check warns.
 7. Run `npm run check` as you go, after each page or two. It names what is wrong with the file, the line and the fix. If it says a page "needs tidying", run `npm run format` and check again. Where your tool runs hooks, one also reads each edit as you make it. It speaks only when something is wrong, so silence means the edit was fine.
 8. Write what the next agent needs to know about this site in `SITE.md`, in a few lines.
 
@@ -102,7 +102,7 @@ Run `npm run check`. It checks the pages, builds the site and checks what was bu
 
 ## 6. Look at it
 
-Once the preview is up, open it and look before you hand over. The check can't judge how a page looks.
+First commit, push and open the pull request: steps 1 to 4 of "Before you say you're done" in `AGENTS.md`. The first build is one pull request, whatever it holds. Once the preview is up, open it and look before you hand over. The check can't judge how a page looks. If the preview can't be reached, `ship.md` says what to look at instead.
 
 1. At phone width (390 px) and at desktop width (1280 px).
 2. In light and in dark. Your browser's developer tools can switch between them.
@@ -113,7 +113,7 @@ If you can't open a browser, say so in the hand-over, and say which of these nob
 
 ## 7. Hand over
 
-Follow "Before you say you're done" in `AGENTS.md`. Then tell them:
+Finish "Before you say you're done" in `AGENTS.md`. Then tell them:
 
 - What pages you built.
 - Any defaults you chose and any open questions.

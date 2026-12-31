@@ -64,6 +64,20 @@ Use a collection when there are several of a thing and they share fields. For th
 
 4. Run `npx carapace check`. A missing field, a wrong type or a field the collection lacks is an error with the file, the line and the fix.
 
+## A blog
+
+A blog is a collection whose entries are posts. Every page already has `title`, `description`, `date` and `image`, so it needs no fields of its own:
+
+```json
+{ "collections": { "posts": { "pages": true } } }
+```
+
+Each post is `content/posts/<address>.mdoc` with a `date` in its metadata, such as `date: 2026-03-14`. `content/posts/index.mdoc` shows them, newest first:
+
+```markdoc
+{% collection from="posts" sort="newest" /%}
+```
+
 ## The settings of a collection
 
 - `pages`, required. `true` when each entry gets a page of its own, at the address its file gives it, and its card links there. `false` when entries are only shown where a page shows the collection, such as a team.

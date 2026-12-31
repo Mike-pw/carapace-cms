@@ -48,8 +48,8 @@ If they don't want a form service at all, don't add a form. A form that looks ri
    {% /form %}
    ```
 3. **Add the thank-you page**, `content/thanks.mdoc`, saying what happens next, with `noindex: true` in its metadata: nobody should find it by search. The check fails if `thanks` names a page the site doesn't have.
-4. **Check and ship** the usual way, with the settings, the page that shows the form and the thank-you page in one pull request: the page fails the check without the settings. The pull request needs the person's approval, and the check's comment tells them in plain words where the form sends what visitors type. Tell them to read that line.
-5. **Tell the person to send one real message** from the preview and look for it in their form service. You can't see their inbox, so don't say the form works until they have.
+4. **Check and ship** the usual way, with the settings, the page that shows the form and the thank-you page in one pull request: the page fails the check without the settings. The address must start with `https://`. The pull request needs the owner's OK, and the check's comment tells them in plain words where the form sends what visitors type. Tell them to read that line.
+5. **Tell the person to send one real message** from the preview and look for it in their form service. You can't see their inbox, so don't say the form works until they have. A service that sends the visitor back to the site sends them to the live site's thank-you page, which shows "not found" until this pull request is merged. The message still arrives, so tell them that before they try.
 
 ## What a form takes
 
