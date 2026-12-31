@@ -181,6 +181,8 @@ describe.skipIf(!chrome && !process.env.CI)('in a real browser', () => {
     'faint/index.html': page(`${words}<p style="color: #fdfdfd">Words nobody can read, in light.</p>`),
     // White words over a photo laid behind them by position: what is behind them isn't one colour, so nothing is said.
     'cover/index.html': page(`${words}<div style="position: relative; height: 200px"><img alt="" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" style="position: absolute; inset: 0; width: 100%; height: 100%"><p style="position: relative; color: #fff">Words over a photo of the workshop.</p></div>`),
+    // A band as wide as the screen on a page long enough to scroll. Where the scrollbar takes room the page is narrower than the band, and nothing scrolls sideways.
+    'band/index.html': page(`${words}<div style="width: 100vw; margin-inline: calc(50% - 50vw)">A band from edge to edge</div><div style="height: 3000px"></div>`, '<style>body { margin: 0; overflow-x: clip; }</style>'),
     'broad/index.html': page(`${words}<div style="width: 1600px">A row that is too wide</div>`),
     'drawn/index.html': page(`<p>Menu</p><div id="app"></div><script type="module">document.querySelector('#app').textContent = ${JSON.stringify(words.repeat(4))};</script>`),
   };
@@ -209,7 +211,8 @@ describe.skipIf(!chrome && !process.env.CI)('in a real browser', () => {
     expect(result.failure).toBeUndefined();
     const said = result.problems.map(({ file, message }) => `${file}  ${message}`);
     // Every page is opened, the ones with no script too.
-    expect(result).toMatchObject({ pages: 19, looked: 19, scripted: 14 });
+    expect(result).toMatchObject({ pages: 20, looked: 20, scripted: 14 });
+    expect(said.filter((line) => line.startsWith('band/'))).toEqual([]);
     expect(said.filter((line) => line.startsWith('cover/'))).toEqual([]);
     expect(said.filter((line) => line.startsWith('plain/'))).toEqual([]);
     expect(said).toContain('hidden/index.html  This page shows no words at all at any width, in light or in dark: everything in it is hidden.');
@@ -273,7 +276,7 @@ describe.skipIf(!chrome && !process.env.CI)('in a real browser', () => {
 
   test('with no browser it says so and finds nothing', async () => {
     const result = await browse(dist, Object.keys(pages), { chrome: undefined });
-    expect(result).toEqual({ pages: 19, looked: 0, scripted: 14, problems: [], failure: 'No Chrome, Chromium or Edge was found on this machine.' });
+    expect(result).toEqual({ pages: 20, looked: 0, scripted: 14, problems: [], failure: 'No Chrome, Chromium or Edge was found on this machine.' });
   });
 
   test('a browser that can’t start is said, and the check goes on', async () => {

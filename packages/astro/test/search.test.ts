@@ -48,6 +48,12 @@ describe('titles and descriptions', () => {
 });
 
 describe('a page nothing links to', () => {
+  test('a form’s thank-you page is reached by the form, so it isn’t one', () => {
+    const form = '<form data-thanks="/thanks/"><button>Send</button></form>';
+    const found = searchProblems([page('/', 'Home', good, form), page('/thanks/', 'Thank you', `${good} Sent.`, '<a href="/">Home</a>')]);
+    expect(found.filter(({ message }) => message.startsWith('No other page links'))).toEqual([]);
+  });
+
   const lost = page('/lost/', 'Lost', `${good} Lost.`, nav);
 
   test('is named, and the home page never is', () => {

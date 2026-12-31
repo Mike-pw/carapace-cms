@@ -101,6 +101,14 @@ export function searchProblems(pages: readonly SearchPage[], base = '/'): Proble
       const path = bare(to.pathname);
       if (path !== whole(address)) reached.add(path);
     }
+    // A form sends its visitor to its thank-you page, which no link names.
+    for (const [, thanks = ''] of html.matchAll(/\sdata-thanks="([^"]+)"/g)) {
+      try {
+        reached.add(bare(new URL(thanks, `https://site.invalid${whole(address)}`).pathname));
+      } catch {
+        // Not an address.
+      }
+    }
   }
   for (const { file, address } of listed) {
     if (address === '/' || reached.has(whole(address))) continue;
