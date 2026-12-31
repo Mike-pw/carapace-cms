@@ -434,7 +434,14 @@ const measure = `(() => {
     if (low.length) scrollTo(0, 0);
   }
   const root = document.documentElement;
-  return { wide: root.scrollWidth - root.clientWidth, text, all, low: low.slice(0, 3), lows: low.length };
+  // Against the screen's whole width. A scrollbar that takes room makes the page a little narrower than that,
+  // and a band 100vw wide is then wider than the page without anything scrolling sideways.
+  const probe = document.createElement('div');
+  probe.style.cssText = 'position: fixed; left: 0; top: 0; width: 100vw; height: 0; visibility: hidden;';
+  root.append(probe);
+  const screen = probe.getBoundingClientRect().width;
+  probe.remove();
+  return { wide: Math.max(0, Math.round(root.scrollWidth - Math.max(root.clientWidth, screen))), text, all, low: low.slice(0, 3), lows: low.length };
 })()`;
 
 /** A page's own words, made fit for one line of a report: no control characters, and not long. */

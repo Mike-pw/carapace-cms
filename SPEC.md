@@ -989,6 +989,18 @@ Settled in step 15 (see "As built" under "Redirects happen"): the list is `conte
 - **`AGENTS.md` is shorter: 1,374 words to 1,208.** It is read in every session, so what is needed only now and then moved to a guide of its own, `ship.md`: the way round a blocked `gh pr create`, the preview address that stays the same, the live site's address, and the two harmless things in a host's log on day one. `AGENTS.md` keeps the steps.
 - **"The main branch didn't build" now ends with the build's own last line.** The report that it always fails was not reproduced: on a new site it builds and compares. The likely cause was a main branch at an older Carapace, built with the packages the branch installs.
 
+**What the second outside review found, on `0.2.0-beta.14` (2026-12-30).** A second fresh agent built an eight-page site and reported these.
+
+- **"The page scrolls 8 px sideways" was a false alarm.** Not reproduced on a Mac, where a scrollbar takes no room. Where it does, a page is a little narrower than `100vw`, so a band from edge to edge is wider than the page while nothing scrolls. The look now measures against the screen's whole width. A test page with such a band runs in CI on Linux.
+- **"Nothing links to /thanks/" was a false alarm.** A form sends its visitor there, and that now counts. `forms.md` also gives the thank-you page `noindex: true`.
+- **A link whose address is only `#` is a warning**, where a page or the menu wrote it. `AGENTS.md` already banned it and nothing checked it.
+- **Two guides disagreed on styles.** `guardrails.md` said styles and data need the owner's OK. They pass by themselves, as `AGENTS.md` and the levels table say, and the guide now says so.
+- **A form and its settings go in one pull request.** The check told an agent to keep settings apart from content, and a page with a form fails until its settings exist. `forms.md` says to ship them together, and the check's line now says "content changes that don't need it".
+- **No photos.** `build-site.md` says what to do: ask once, build without, never a stock or generated photo as if it were theirs.
+- **A form's fields in dark** took the browser's pale box. They take the page's colours.
+- **The line that tells an agent a change waits for approval read as broken sentences**: "Then the page with the form or the embed. Nothing. A form's address…". What to look at was joined to where the change belongs instead, which for most kinds starts "Nothing." That part is now left off when there is nowhere else.
+- Not done here, for a look of their own: a plain section sits further in than a full-width one, the slider doesn't show its value, and a block for a picture beside words in the middle of a page.
+
 **Markdown for agents that read the site.** Three layers, the first two plain files that work on any host:
 
 1. `llms.txt` and `llms-full.txt`, generated from the page list and descriptions.

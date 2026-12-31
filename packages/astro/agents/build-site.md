@@ -71,6 +71,10 @@ Do not ask about tone when their words already show it. Do not ask about anythin
 
 Follow every rule in `AGENTS.md`. Facts come only from the person. Anything missing becomes an open question, not placeholder text.
 
+### When the person has no photos
+
+Ask once whether they have photos of their own: the place, the work, the people. If they have none, build without. A hero with no picture, an `icon` on each card and a `stat` or a `quote` they gave you carry a page well. Never use a stock photo or a generated one as if it were theirs, and never a picture of a person who isn't them. Say in the hand-over which pages would be better with a photo, so they know what to take.
+
 ### Before it goes live
 
 - **The address.** `"url"` in `content/site.json`, as in step 6. When the person connects their own domain later, at their host, it changes to that.

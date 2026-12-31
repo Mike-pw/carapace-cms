@@ -1569,6 +1569,9 @@ a.card-accent h3::after {
   padding: 0.65rem 0.8rem;
   border: 1px solid var(--line-strong);
   border-radius: var(--radius-sm);
+  /* The page's own colours, so a field isn't a pale box on a dark page. */
+  background: var(--paper);
+  color: var(--ink);
 }
 
 .form textarea {

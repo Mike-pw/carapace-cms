@@ -426,7 +426,18 @@ export function addressProblems(site: Site): Problem[] {
     const source = sources.get(key(`${under}${page.address}`));
     for (const href of links(page.html)) {
       const written = href.trim();
-      if (written === '' || written === '#' || written.startsWith('//') || /^[a-z][a-z0-9+.-]*:/i.test(written)) continue;
+      if (written === '#') {
+        // A link that leads nowhere, where the page or the menu wrote it. One a layout or a script uses as a button is not this check's.
+        const inPage = source ? lineOf(source.lines, written) : 0;
+        const inMenu = inPage > 0 ? 0 : lineOf(menu, written);
+        const [file, line] = inPage > 0 && source ? [source.file, inPage] : inMenu > 0 ? [menuFile, inMenu] : ['', 0];
+        if (file && !told.has(`${file}:${line}:#`)) {
+          told.add(`${file}:${line}:#`);
+          problems.push({ level: 'warn', file, line, message: 'A link leads nowhere: its address is only #.', fix: 'Link to the page it is meant for. If there is no page yet, take the link out and leave the words.' });
+        }
+        continue;
+      }
+      if (written === '' || written.startsWith('//') || /^[a-z][a-z0-9+.-]*:/i.test(written)) continue;
       let target: URL;
       try {
         target = new URL(written, here);
