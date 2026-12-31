@@ -53,6 +53,20 @@ With a picture of each page before and after, and how fast each loads.
 
 **A line to try.** "Move your old WordPress site to one an AI can safely look after, with proof that nothing got lost."
 
+## One comparison, three uses
+
+`src/compare.ts` takes two built folders and says what visitors and search engines get differently: pages, titles, descriptions, `noindex`, `robots.txt`, the sitemap, redirects and style rules. It imports nothing from the rest of Carapace, only `node:fs` and `node:path`.
+
+That one piece could serve three jobs.
+
+- **The guard**, as now: main against a change.
+- **Moving an old site in** (above): the old site saved as files against the new build.
+- **Watching a live site**: last week's copy against today's.
+
+**Until 1.0 it stays inside Carapace.** On a repository that isn't a Carapace site it can only report, not refuse, because nothing there says which files are content. A hosted service that fetches and compares live sites is a different product with its own costs.
+
+**If it is ever pulled out,** the work is a way to save a live site as a folder of files. The comparison itself needs no change.
+
 ## What to write about
 
 Recorded 2026-12-30, from the same talk. Guesses about what people search for, not measured. To see what sticks.

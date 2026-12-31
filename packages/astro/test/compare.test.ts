@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { describe, expect, test } from 'vitest';
-import { addressOf, compareBuilt, comparisonLines, comparisonReport, evenOut, rulesOf, same } from '../src/compare.js';
+import { addressOf, compareBuilt, comparisonLines, comparisonReport, evenOut, keptOut, kindsIn, rulesOf, same } from '../src/compare.js';
 
 /** Two built sites, compared (step L5, point 11): which pages a change makes come out differently, and why. */
 
@@ -144,5 +144,135 @@ describe('what search engines and visitors find differently', () => {
     const report = comparisonReport(found).join('\n');
     for (const said of ['/old/ is gone, and nothing sends its visitors on.', 'fix: Add a redirect in content/redirects.json', "/about/ has a new title: 'About us'. Before: 'About'.", '/about/ is now hidden from search engines (noindex).']) expect(report).toContain(said);
     expect(`${lines.join('\n')}${report}`).not.toMatch(/\bsafe\b/i);
+  });
+});
+
+describe('robots.txt, before and after', () => {
+  test('which addresses every crawler is told to stay out of', () => {
+    const out = keptOut('User-agent: GPTBot\nDisallow: /\n\nUser-agent: *\nDisallow: /private/ # a note\nDisallow: /*.pdf$\nAllow: /private/open/\nDisallow:\n');
+    expect(['/', '/private/', '/private/notes/', '/private/open/', '/files/a.pdf', '/files/a.pdf.html'].map(out)).toEqual([false, true, true, false, true, false]);
+    expect(keptOut('User-agent: Googlebot\nUser-agent: *\nDisallow: /\n')('/about/')).toBe(true);
+    expect(keptOut('User-agent: GPTBot\nDisallow: /\n')('/about/')).toBe(false);
+    expect(keptOut('')('/')).toBe(false);
+  });
+
+  test('a change that shuts the whole site is said in both reports', () => {
+    const open = { ...main, 'robots.txt': 'User-agent: *\nAllow: /\n' };
+    const found = compareBuilt(built(open), built({ ...main, 'robots.txt': 'User-agent: *\nDisallow: /\n' }));
+    expect(found.robots.blocked).toEqual(['/', '/about/', '/contact/', '/old/']);
+    expect(same(found)).toBe(false);
+    expect(comparisonLines(found).join('\n')).toContain('`robots.txt` now tells every search engine to stay out of the whole site.');
+    expect(comparisonReport(found).join('\n')).toContain('robots.txt now tells every search engine to stay out of the whole site.');
+  });
+
+  test('a change that shuts some pages names them, and one that opens them says so', () => {
+    const shut = { ...main, 'robots.txt': 'User-agent: *\nDisallow: /old/\n' };
+    const found = compareBuilt(built(main), built(shut));
+    expect(found.robots).toEqual({ blocked: ['/old/'], opened: [] });
+    expect(comparisonLines(found).join('\n')).toContain('stay out of 1 page:** `/old/`');
+    expect(comparisonReport(found).join('\n')).toContain('robots.txt now tells search engines to stay out of 1 page: /old/.');
+    const back = compareBuilt(built(shut), built(main));
+    expect(back.robots).toEqual({ blocked: [], opened: ['/old/'] });
+    expect(comparisonLines(back).join('\n')).toContain('no longer keeps search engines out of 1 page');
+  });
+
+  test('the same robots.txt on both sides says nothing', () => {
+    const shut = { ...main, 'robots.txt': 'User-agent: *\nDisallow: /old/\n' };
+    expect(same(compareBuilt(built(shut), built(shut)))).toBe(true);
+  });
+});
+
+describe('what else search engines and AI tools read', () => {
+  const ld = (json: string): string => `<script type="application/ld+json">${json}</script>`;
+  const full = {
+    ...main,
+    'index.html': page('Home', '<p>Hello</p>', `<link rel="canonical" href="https://shop.example/">${ld('{"@context":"https://schema.org","@graph":[{"@type":"WebSite"},{"@type":["WebPage","FAQPage"],"mainEntity":[{"@type":"Question"}]}]}')}`),
+    'index.md': '# Home',
+    'about/index.md': '# About',
+    'llms.txt': '# Shop',
+    'llms-full.txt': '# Shop',
+    'robots.txt': 'User-agent: *\nAllow: /\n',
+  };
+
+  test('every kind a page’s structured data names', () => {
+    expect(kindsIn(full['index.html'])).toEqual(['FAQPage', 'Question', 'WebPage', 'WebSite']);
+    expect(kindsIn(`<head>${ld('{not json')}</head>`)).toEqual([]);
+  });
+
+  test('a lost kind, a changed canonical, a lost copy and a lost file are each said', () => {
+    const { 'llms.txt': _llms, 'about/index.md': _copy, ...rest } = full;
+    const change = { ...rest, 'index.html': page('Home', '<p>Hello</p>', `<link rel="canonical" href="https://shop.example/home/">${ld('{"@type":"WebSite"}')}`) };
+    const found = compareBuilt(built(full), built(change));
+    expect(found.data).toEqual([{ address: '/', lost: ['FAQPage', 'Question', 'WebPage'], gained: [] }]);
+    expect(found.canonical).toEqual(['/']);
+    expect(found.copies).toEqual(['/about/']);
+    expect(found.lost).toEqual(['llms.txt']);
+    const { 'sitemap.xml': _map, ...bare } = full;
+    expect(compareBuilt(built(full), built(bare)).lost).toEqual(['sitemap.xml']);
+    expect(compareBuilt(built(full), built({ ...bare, 'sitemap-0.xml': full['sitemap.xml'] })).lost).toEqual([]);
+    const short = comparisonLines(found).join('\n');
+    expect(short).toContain('**`llms.txt` is gone.**');
+    expect(short).toContain('**Structured data is gone from 1 page:** `/` (FAQPage, Question, WebPage)');
+    expect(short).toContain('The canonical address changed on 1 page.');
+    expect(short).toContain('1 page lost its Markdown copy, which AI tools read: `/about/`.');
+    const long = comparisonReport(found).join('\n');
+    expect(long).toContain('/ no longer has structured data for: FAQPage, Question, WebPage.');
+    expect(long).toContain('llms.txt is gone from the built site.');
+    expect(long).toContain('No Markdown copy any more for: /about/.');
+  });
+
+  test('what a change adds is a plain line, and a page newly hidden is not said to have lost its copy', () => {
+    const found = compareBuilt(built(main), built(full));
+    expect(found.data).toEqual([{ address: '/', lost: [], gained: ['FAQPage', 'Question', 'WebPage', 'WebSite'] }]);
+    expect(found.lost).toEqual([]);
+    expect(comparisonLines(found).join('\n')).toContain('- Structured data added on 1 page.');
+    const { 'about/index.md': _copy, ...rest } = full;
+    const hid = compareBuilt(built(full), built({ ...rest, 'about/index.html': page('About', '<div class="card"><p>Us</p></div>', '<meta name="robots" content="noindex">') }));
+    expect(hid.copies).toEqual([]);
+    expect(hid.noindex.hidden).toEqual(['/about/']);
+  });
+});
+
+describe('what an agent changes without being asked', () => {
+  const words = (n: number): string => Array.from({ length: n }, (_, i) => `word${i}`).join(' ');
+  const was = {
+    ...main,
+    'index.html': page('Home', `<p>${words(200)}</p><a href="tel:+15550100">Call</a> <a href="mailto:hello@shop.example?subject=Hi">Write</a> <a href="https://www.friend.example/a">Friend</a>`, '<meta property="og:image" content="https://shop.example/_share/index.png">'),
+    'contact/index.html': page('Contact', '<form class="form" action="https://forms.example/send"><input name="email"></form>'),
+    'about/index.html': page('About', '<form action="/thanks/"><input name="email"></form>'),
+  };
+  const now = {
+    ...main,
+    'index.html': page('Home', `<p>${words(120)}</p><script>${words(300)}</script><a href="tel:+15550199">Call</a> <a href="mailto:hello@shop.example">Write</a> <a href="https://friend.example/b">Friend</a> <a href="https://shop.example/about/">Us</a> <a href="https://casino.example/">Win</a>`),
+    'contact/index.html': page('Contact', '<form class="form" action="https://elsewhere.example/send"><input name="email"></form>'),
+    'about/index.html': page('About', '<p>Us</p>'),
+  };
+
+  test('fewer words, a form, a contact, a new site and a share picture', () => {
+    const found = compareBuilt(built(was), built(now));
+    expect(found.thinner).toEqual([{ address: '/', before: 203, after: 125 }]);
+    expect(found.forms).toEqual([
+      { address: '/about/', what: 'gone' },
+      { address: '/contact/', what: 'sends' },
+    ]);
+    expect(found.contacts).toEqual({ gone: ['tel:+15550100'], added: ['tel:+15550199'] });
+    expect(found.outside).toEqual(['casino.example']);
+    expect(found.share).toEqual(['/']);
+    const short = comparisonLines(found).join('\n');
+    expect(short).toContain('**1 page holds far fewer words:** `/` (203 to 125).');
+    expect(short).toContain('**A form is gone from** `/about/`.');
+    expect(short).toContain('another address:** `/contact/`.');
+    expect(short).toContain('(1 new, 1 gone)');
+    expect(short).not.toContain('15550199');
+    expect(short).toContain('1 site this site didn’t link to before: `casino.example`.');
+    const long = comparisonReport(found).join('\n');
+    expect(long).toContain('/ holds 125 words where the main branch holds 200.'.replace('200', '203'));
+    expect(long).toContain('New in a phone or email link: tel:+15550199.');
+    expect(long).toContain('Links to sites this site didn’t link to before: casino.example.');
+  });
+
+  test('a small edit says none of it', () => {
+    const found = compareBuilt(built(was), built({ ...was, 'index.html': was['index.html'].replace('word0 word1 word2', 'three new words here') }));
+    expect([found.thinner, found.forms, found.outside, found.share, found.contacts.added, found.contacts.gone]).toEqual([[], [], [], [], [], []]);
   });
 });
