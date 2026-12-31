@@ -1454,6 +1454,15 @@ button.button:is(:disabled, [aria-disabled='true']) {
   margin-top: -1.5rem;
 }
 
+/* A band from edge to edge at the foot of a page meets the footer, with no strip of page between. */
+main.wrap > .section-full:last-child {
+  margin-bottom: 0;
+}
+
+body:has(main.wrap > .section-full:last-child) .site-footer {
+  margin-top: 0;
+}
+
 /* A screen with a scrollbar that takes room is a little narrower than 100vw, and the page must not scroll sideways for it. */
 body:has(.section-full, .hero-cover) {
   overflow-x: clip;

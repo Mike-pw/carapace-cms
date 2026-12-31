@@ -23,7 +23,10 @@ import { fileProblems } from './files.js';
 import { builtKeyProblems, keyProblems } from './keys.js';
 import { askProblems, placeProblems } from './places.js';
 import { linkProblems, svgProblems } from './svg.js';
-import { noAddressProblems, siteKeyProblems } from './site-file.js';
+import { noAddressProblems, siteKeyProblems, siteAddressProblems } from './site-file.js';
+
+/** What the check says of a page `carapace format` would change. The page still builds, so the built pages are checked all the same. */
+export const needsTidying = 'The page needs tidying, from this line on.';
 
 /** A file a page names, looked for from the page's own folder. */
 const findFrom =
@@ -80,7 +83,7 @@ function formatProblems(pages: Site['pages']): Problem[] {
           level: 'error',
           file,
           line: result.line,
-          message: 'The page needs tidying, from this line on.',
+          message: needsTidying,
           fix: 'Run carapace format. It changes no words.',
         },
       ];
@@ -191,7 +194,7 @@ export function ownChecks(settings: Settings): CarapacePlugin[] {
     {
       // content/site.json: a key that is a slip of a setting, and a finished site that doesn't say its address.
       name: `${ownPrefix}site-file`,
-      check: (site) => (site.built ? noAddressProblems(site.root, site.built.pages) : siteKeyProblems(site.root)),
+      check: (site) => (site.built ? noAddressProblems(site.root, site.built.pages) : [...siteKeyProblems(site.root), ...siteAddressProblems(site.root)]),
     },
     {
       name: `${ownPrefix}settings`,

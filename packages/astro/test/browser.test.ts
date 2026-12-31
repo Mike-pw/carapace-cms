@@ -123,10 +123,10 @@ describe('what two looks at a page come to', () => {
     });
     // Grey that is only hard to read is a warning.
     expect(lookProblems('index.html', { ...quiet, views: four.map((each) => ({ ...each, low: [{ words: 'Small print', ratio: 2.4 }], lows: 1 })) }).map(({ level, message }) => `${level} ${message}`)).toEqual([
-      'warn Some words on this page are hard to read at any width, in light and in dark: “Small print” has a contrast of 2.4 against what is behind it, where 3 is the least any text may have.',
+      'warn Some words on this page are hard to read at any width, in light and in dark: “Small print” has a contrast of 2.4 against what is behind it, where text needs 4.5, or 3 when it is large.',
     ]);
     expect(found.map(({ level, message }) => `${level} ${message}`)).toEqual([
-      'error Some words on this page can’t be seen on a phone in dark, and on a computer in dark: “Opening hours” has a contrast of 1.2 against what is behind it, where 3 is the least any text may have. 3 pieces of text are like it.',
+      'error Some words on this page can’t be seen on a phone in dark, and on a computer in dark: “Opening hours” has a contrast of 1.2 against what is behind it, where text needs 4.5, or 3 when it is large. 3 pieces of text are like it.',
       'warn On a computer this page scrolls sideways: it is 300 px wider than a 1280 px screen.',
     ]);
   });

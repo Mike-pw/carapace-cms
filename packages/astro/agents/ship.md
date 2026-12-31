@@ -30,9 +30,9 @@ https://<site>.<account>.workers.dev
 
 Tell them that address too, the first time. They may never have seen it.
 
-If you can't reach `workers.dev`, say so. The person can allow that domain in your network settings, or open the preview themselves.
+If you can't reach `workers.dev`, say so. The person can allow that domain in your network settings, or open the preview themselves. Until then look at your own build: `npm run build`, then `npm run preview`, on a phone's width and a computer's.
 
 ## Harmless on day one
 
 - **A failed "Uploading template" row** in Cloudflare's list of deployments. Cloudflare builds once before the site's files arrive. The build after it is the real one.
-- **"vulnerabilities" in the build log.** They are in packages Astro uses while building, not in anything visitors get. Tell the person the count if they ask, and leave the packages alone. Fixes arrive through normal updates.
+- **"vulnerabilities" in the build log.** They are in tools that build and deploy the site, most often under `wrangler`, not in anything visitors get. Tell the person the count if they ask, and leave the packages alone. Fixes arrive through normal updates.

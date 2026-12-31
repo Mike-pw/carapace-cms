@@ -40,14 +40,16 @@ It goes in `src/styles/custom.css`, below the theme. Keep to four things and the
 4. Start it from something the visitor does, such as `:hover` or `:focus-visible`. Nothing moves by itself.
 
 ```css
-.card img {
+.team-photo img {
   transition: transform var(--speed) var(--ease);
 }
 
-.card:hover img {
+.team-photo:hover img {
   transform: scale(1.03);
 }
 ```
+
+`team-photo` is a name the page gave a block (`{% figure .team-photo %}`). Style your own names, not Carapace's class names, as `theme.md` says.
 
 `carapace check` warns on a time written as a number with no rule for less motion, on a size or a position that is animated, and on an animation that never stops. A warning doesn't fail the check. Tell the person what it said and what you chose.
 

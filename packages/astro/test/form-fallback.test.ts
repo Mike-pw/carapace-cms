@@ -266,6 +266,14 @@ describe('a fallback in the settings', () => {
     expect(problems(withFallback({ endpoint: 'https://two.example/f/abc' }))).toEqual([]);
   });
 
+  test('a form that posts over http is an error, with a fallback or without', () => {
+    const plain = problems({ contact: { ...contact, endpoint: 'http://one.example/f' } });
+    expect(plain).toHaveLength(1);
+    expect(plain[0]).toMatch(/^error \d+ /);
+    expect(plain[0]).toContain("posts to 'http://one.example/f', which isn't https, so what a visitor writes can be read on the way.");
+    expect(problems(withFallback({ endpoint: 'https://two.example/f' })).length).toBe(0);
+  });
+
   test.each([
     ['is no settings', 'https://two.example/f/abc', "The form 'contact' has a \"fallback\" that doesn't hold its settings."],
     ['has nowhere to go', { fields: [] }, "The form 'contact' has a fallback with nowhere to go."],
@@ -276,7 +284,7 @@ describe('a fallback in the settings', () => {
     ['is the same address with nothing of its own', { endpoint: `${contact.endpoint}/` }, "The form 'contact' has a fallback that is the same place as the form itself."],
     ['has a fixed value under the name of a field a visitor fills in', { endpoint: 'https://two.example/f', fields: [{ name: 'email', type: 'hidden', value: 'owner@example.com' }] }, "has a fallback with a field 'email', and that name is a field a visitor fills in."],
     ['has a fixed value under the name of the trap', { endpoint: 'https://two.example/f', fields: [{ name: 'botcheck', type: 'hidden', value: 'x' }] }, "has a fallback with a field 'botcheck', and that name is the form's trap field."],
-    ['is not https', { endpoint: 'http://two.example/f' }, "has a fallback that posts to 'http://two.example/f', which isn't https."],
+    ['is not https', { endpoint: 'http://two.example/f' }, "has a fallback that posts to 'http://two.example/f', which isn't https, so what a visitor writes can be read on the way."],
   ])('one that %s is an error', (_, fallback, message) => {
     const found = problems(withFallback(fallback));
     expect(found).toHaveLength(1);

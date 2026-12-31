@@ -334,8 +334,10 @@ const ways: readonly { size: typeof phone; dark: boolean }[] = [
   { size: computer, dark: false },
   { size: computer, dark: true },
 ];
-/** Text with less contrast than this against what is behind it is hard to read at any size (WCAG's least, for large text). */
+/** Large text with less contrast than this against what is behind it is hard to read (WCAG AA, for text of 24px, or of 18.66px in bold). */
 const leastContrast = 3;
+/** The same for text of any other size (WCAG AA). The theme's named colours are held to it too. */
+const textContrast = 4.5;
 /** Under this the words are the colour of what is behind them, near enough: nobody can see them. */
 const unseen = 1.5;
 /** A page that holds fewer characters than this has too little to say that it is hidden. */
@@ -425,7 +427,12 @@ const measure = `(() => {
       const front = over(rgba(getComputedStyle(parent).color), back);
       const [a, b] = [light(front), light(back)];
       const ratio = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
-      if (ratio >= ${leastContrast}) continue;
+      const type = getComputedStyle(parent);
+      const size = parseFloat(type.fontSize);
+      const large = size >= 24 || (size >= 18.66 && Number(type.fontWeight) >= 700);
+      if (ratio >= (large ? ${leastContrast} : ${textContrast})) continue;
+      // A control that is switched off is let off, as WCAG lets it.
+      if (parent.closest(':disabled, [aria-disabled="true"]')) continue;
       // What is really under the words, where they are drawn: a picture laid behind them by position isn't in their own chain.
       parent.scrollIntoView({ block: 'center', behavior: 'instant' });
       const range = document.createRange();
@@ -686,7 +693,7 @@ export function lookProblems(file: string, on: Look, off?: Look): Problem[] {
     found.push(
       ((worst?.ratio ?? 1) < unseen ? refuse : warn)(
         file,
-        `Some words on this page ${(worst?.ratio ?? 1) < unseen ? 'can’t be seen' : 'are hard to read'} ${faint.length === ways.length ? 'at any width, in light and in dark' : where(faint)}: “${short(worst?.words ?? '')}” has a contrast of ${worst?.ratio ?? 1} against what is behind it, where ${leastContrast} is the least any text may have${most > 1 ? `. ${most.toLocaleString('en')} pieces of text are like it` : ''}.`,
+        `Some words on this page ${(worst?.ratio ?? 1) < unseen ? 'can’t be seen' : 'are hard to read'} ${faint.length === ways.length ? 'at any width, in light and in dark' : where(faint)}: “${short(worst?.words ?? '')}” has a contrast of ${worst?.ratio ?? 1} against what is behind it, where text needs ${textContrast}, or ${leastContrast} when it is large${most > 1 ? `. ${most.toLocaleString('en')} pieces of text are like it` : ''}.`,
         'A colour was set by hand, most often in src/styles/custom.css or in a block of the site’s own, and it only suits light or only dark. Use the theme’s named colours (theme.md), which the check reads as pairs, or set the colour for both.',
       ),
     );

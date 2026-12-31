@@ -1,6 +1,6 @@
 # Blocks
 
-Pages are Markdown plus these 30 blocks and nothing else.
+Pages are Markdown plus these 30 blocks, and blocks of the site's own (`own-blocks.md`).
 
 **Start here.** Most pages are plain Markdown inside `hero`, `section`, `grid`, `card` and `button`. Reach for another block when the page has what that block is for.
 

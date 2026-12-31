@@ -307,7 +307,7 @@ Simple plans for small sites.
     attributes: {
       src: {
         type: 'url',
-        description: 'What to show. A file next to the page or an address that ends in mp4 or webm is a video. One that ends in mp3, m4a, ogg or wav is audio. Anything else is an embedded page, at an https address on the site’s `embeds` list.',
+        description: 'What to show. A file next to the page or an address that ends in mp4 or webm is a video. One that ends in mp3, m4a, ogg or wav is audio. Anything else is an embedded page, at an https address on the site’s `embeds` list. YouTube and Vimeo are on it from the start.',
         required: true,
       },
       alt: {

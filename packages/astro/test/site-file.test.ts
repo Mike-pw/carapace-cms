@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { describe, expect, test } from 'vitest';
-import { noAddressProblems, siteKeyProblems } from '../src/check/site-file.js';
+import { noAddressProblems, siteAddressProblems, siteKeyProblems } from '../src/check/site-file.js';
 
 /** A site folder that holds only `content/site.json`. */
 function site(json: unknown): string {
@@ -48,5 +48,22 @@ describe('a built site that doesn’t say its address', () => {
     expect(noAddressProblems(site({ name: 'Shop', url: 'https://shop.example' }), [page])).toEqual([]);
     // The address is in the Astro config.
     expect(noAddressProblems(site({ name: 'Shop' }), [page, withAddress])).toEqual([]);
+  });
+});
+
+describe('an address no live site has', () => {
+  test('plain http and the machine the site was written on are errors, on the line that says them', () => {
+    expect(told(siteAddressProblems(site({ name: 'Shop', url: 'http://shop.example' })))).toEqual([
+      'error content/site.json:3 "url" is "http://shop.example", which isn’t https. Every page would tell search engines the site lives at an address browsers warn about.',
+    ]);
+    expect(told(siteAddressProblems(site({ url: 'http://localhost:4321' })))[0]).toContain('an address on the machine the site was written on');
+    expect(siteAddressProblems(site({ url: 'https://127.0.0.1' }))).toHaveLength(1);
+  });
+
+  test('an https address, a missing one and one the build can’t read say nothing here', () => {
+    expect(siteAddressProblems(site({ url: 'https://shop.example' }))).toEqual([]);
+    expect(siteAddressProblems(site({ url: 'https://my-site.someone.workers.dev' }))).toEqual([]);
+    expect(siteAddressProblems(site({ name: 'Shop' }))).toEqual([]);
+    expect(siteAddressProblems(site({ url: 'not an address' }))).toEqual([]);
   });
 });

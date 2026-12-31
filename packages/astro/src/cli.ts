@@ -18,6 +18,7 @@ import { builtPages } from './check/html.js';
 import { firstLines } from './first-lines.js';
 import { touchesPackages } from './packages.js';
 import { ci } from './ci.js';
+import { needsTidying } from './check/builtin.js';
 import { compareBuilt, comparisonLines, comparisonReport, type Comparison } from './compare.js';
 import { formatPage } from './format.js';
 import { harden } from './harden.js';
@@ -221,9 +222,22 @@ function astroIn(root: string): string | undefined {
   }
 }
 
+/** A new folder for the main branch's files, inside the site's `.astro`. The system's own when that can't be written. */
+function mainFolder(root: string): string {
+  try {
+    const under = path.join(root, '.astro');
+    mkdirSync(under, { recursive: true });
+    return mkdtempSync(path.join(under, 'carapace-main-'));
+  } catch {
+    return mkdtempSync(path.join(tmpdir(), 'carapace-main-'));
+  }
+}
+
 /**
- * The main branch's files in a folder of their own, from git, with the site's installed packages linked in.
- * Nothing is written into the site or into git. Undefined when git can't give them.
+ * The main branch's files in a folder of their own, from git. The folder sits inside the site, so the
+ * site's installed packages are found from it the way any package is, by looking in the folders above.
+ * A link to them from a folder elsewhere broke the build when the two shared no folder (third review, 2026-12-30).
+ * Nothing is written into git. Undefined when git can't give them.
  */
 async function mainFromGit(root: string, ref: string, into: string): Promise<string | undefined> {
   const run = promisify(execFile);
@@ -244,7 +258,8 @@ async function mainFromGit(root: string, ref: string, into: string): Promise<str
     await run('git', ['archive', '--format=tar', '-o', tar, from, '.'], { cwd: root });
     await run('tar', ['-xf', tar, '-C', into]);
     rmSync(tar, { force: true });
-    symlinkSync(path.join(root, 'node_modules'), path.join(into, 'node_modules'), 'junction');
+    // Only when the folder had to be made elsewhere: there the packages are not above it.
+    if (path.relative(root, into).startsWith('..')) symlinkSync(path.join(root, 'node_modules'), path.join(into, 'node_modules'), 'junction');
     return into;
   } catch {
     return undefined;
@@ -256,8 +271,8 @@ export type Against = { folder: string } | { ref: string };
 
 /** Builds main as the check builds the change, and compares the two built sites. A line of words when it couldn't. */
 async function compared(root: string, against: Against, work: string): Promise<Comparison | string> {
-  // Outside node_modules: a build treats source under it as a package's.
-  const scratch = 'ref' in against ? mkdtempSync(path.join(tmpdir(), 'carapace-main-')) : undefined;
+  // Outside node_modules: a build treats source under it as a package's. Inside `.astro`, which Astro makes and every site's .gitignore names.
+  const scratch = 'ref' in against ? mainFolder(root) : undefined;
   try {
     const main = 'folder' in against ? against.folder : await mainFromGit(root, against.ref, path.join(scratch ?? work, 'site'));
     if (main === undefined) return `git has no branch named '${'ref' in against ? against.ref : ''}' to compare with, so the built pages weren’t compared.`;
@@ -272,7 +287,9 @@ async function compared(root: string, against: Against, work: string): Promise<C
       });
     } catch (error) {
       // The build's own last words, so the reason isn't a guess: most often main is at an older Carapace than the packages installed here.
-      const said = String((error as { stderr?: unknown }).stderr ?? '').split('\n').map((line) => line.trim()).filter(Boolean).at(-1)?.slice(0, 300);
+      // The line that names the error, and not the last one, which is where in Astro it happened.
+      const lines = String((error as { stderr?: unknown }).stderr ?? '').split('\n').map((line) => line.trim()).filter(Boolean);
+      const said = (lines.find((line) => line.includes('[ERROR]')) ?? [...lines].reverse().find((line) => !line.startsWith('at ')) ?? lines.at(-1))?.replace(/\u001b\[[0-9;]*m/g, '').slice(0, 300);
       return `The main branch didn’t build, so the built pages weren’t compared.${said ? ` Its build said: ${said}` : ''}`;
     }
     const redirects = new Map(readRedirects(root).redirects.flatMap(({ from, to }) => (to === undefined ? [] : [[from, to] as const, [from.replace(/\/$/, ''), to] as const])));
@@ -500,7 +517,9 @@ async function main(args: string[]): Promise<number> {
 
   // The build stops on a content error too, so there are no built pages to check until the content is right.
   const against: Against | undefined = againstRef !== undefined ? { ref: againstRef } : mainFolder !== undefined ? { folder: mainFolder } : undefined;
-  const second = build && contentErrors === 0 ? await checkBuild(root, axeFolder, against, browser) : undefined;
+  // A page that only needs tidying builds as it is, so the built pages are still checked (third review, 2026-12-30).
+  const stops = result.problems.filter(({ level, message }) => level === 'error' && message !== needsTidying).length;
+  const second = build && stops === 0 ? await checkBuild(root, axeFolder, against, browser) : undefined;
   // A plugin's check runs both times. What it said about the content isn't said again.
   const built = second && 'built' in second ? withoutRepeats(second.built, result.problems) : undefined;
   // The address list. By hand the check keeps it up to date. In CI it only reads it, and a change that left it behind fails.
@@ -528,7 +547,7 @@ async function main(args: string[]): Promise<number> {
   } else {
     process.stdout.write(report(result));
     if (built) process.stdout.write(`\n${reportBuilt(built)}`);
-    else if (build && contentErrors > 0) process.stdout.write(`\nThe built pages are checked once the content has no errors.\n`);
+    else if (build && stops > 0) process.stdout.write(`\nThe built pages are checked once the content has no errors.\n`);
     if (failure) process.stderr.write(`\n${failure}\n`);
     if (list?.said) process.stdout.write(`\n${list.said}\n`);
     if (listing?.said) process.stdout.write(`\n${listing.said}\n`);
@@ -541,6 +560,8 @@ async function main(args: string[]): Promise<number> {
     // Help for the agent that made the change, before it pushes. Never a reason to fail.
     const touches = levelLines(changedFile ? changed : changedAgainstMain(root));
     if (touches.length > 0) process.stdout.write(`\n${touches.join('\n')}\n`);
+    // A warning is not a pass: nothing told a hurried agent which ones matter (third review, 2026-12-30).
+    if (errors === 0 && allWarnings > 0) process.stdout.write(`\nA warning doesn’t stop the change, and each one is still yours. Fix it, or tell the person which you left and why.\n`);
     const newer = update ? await updateLine() : null;
     if (newer) process.stdout.write(`\n${newer}\n`);
   }
