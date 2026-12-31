@@ -68,7 +68,7 @@ const installer = path.join(root, 'packages/create-carapace');
 run('pnpm', ['pack', '--pack-destination', path.join(work, 'installer')], installer);
 const [installerTarball] = readdirSync(path.join(work, 'installer'));
 const inInstaller = execFileSync('tar', ['-tzf', path.join(work, 'installer', installerTarball)], { encoding: 'utf8' }).split('\n');
-const carried = ['bin/create-carapace.js', 'dist/cli.js', 'README.md', 'template/_gitignore', 'template/package.json', 'template/package-lock.json', 'template/wrangler.jsonc', 'template/AGENTS.md', 'template/.node-version', 'template/.carapace-version', 'template/.github/workflows/check.yml', 'template/.github/rulesets/protect-main.json', 'template/.github/rulesets/guard.json', 'template/.claude/skills/build-site/SKILL.md', 'template/content/index.mdoc'];
+const carried = ['bin/create-carapace.js', 'dist/cli.js', 'README.md', 'template/_gitignore', 'template/package.json', 'template/package-lock.json', 'template/wrangler.jsonc', 'template/AGENTS.md', 'template/.node-version', 'template/.carapace-version', 'template/.github/workflows/check.yml', 'template/.github/dependabot.yml', 'template/.github/rulesets/protect-main.json', 'template/.github/rulesets/guard.json', 'template/.claude/skills/build-site/SKILL.md', 'template/content/index.mdoc'];
 const notCarried = carried.filter((file) => !inInstaller.includes(`package/${file}`));
 if (notCarried.length > 0) throw new Error(`The installer's tarball is missing: ${notCarried.join(', ')}`);
 if (inInstaller.some((entry) => /\/(node_modules|dist|\.astro)\//.test(entry.replace('package/dist/', '')))) throw new Error('The installer carries a built or installed folder of the starter.');

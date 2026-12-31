@@ -105,4 +105,6 @@ Skip "best AI website builder" and "free website builder". Big sites hold those.
 - **Free tools.** The move report above. A check of any address before launch.
 - **Showcase.** Example sites by trade, each with its prompt. One site restyled five ways.
 
+**The first post, and the name** (from a fresh agent's review, 2026-12-31). "CMS" sets the wrong expectation when it is left unexplained, and works as a hook when the contradiction is said out loud: "The CMS with no dashboard, no database and no login", with how that works right beside it, so nobody goes looking for the admin screen. The origin story as the first post, something like "Why are we teaching AI to use a dashboard?": a real argument, people will disagree with it, and it is ours, so it is harder to copy than a list of builders. The one honest hole to answer in it: fixing a typo without an agent.
+
 **Before writing any of it.** Add carapace-cms.com to Search Console, and look for the same questions where people ask them. A new search often shows no volume in a keyword tool.

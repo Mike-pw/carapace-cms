@@ -23,12 +23,18 @@ function github(start: object[] = [], refuse?: string) {
   const rulesets: ({ id: number; name?: string } & Record<string, unknown>)[] = start.map((each, index) => ({ id: index + 1, ...each }));
   const calls: string[] = [];
   /** GitHub's own checks: whether Dependabot alerts are on, what push protection says, and every call about them. */
-  const own = { alerts: false, refuseAlerts: false, protection: 'disabled', calls: [] as string[] };
+  const own = { alerts: false, refuseAlerts: false, fixes: false, protection: 'disabled', calls: [] as string[] };
   const gh: Gh = async (args, input) => {
     const about = args.find((arg) => arg.startsWith('repos/')) ?? '';
-    if (about.endsWith('/vulnerability-alerts') || args.includes('--jq')) {
+    if (about.endsWith('/vulnerability-alerts') || about.endsWith('/automated-security-fixes') || args.includes('--jq')) {
       if (args[0] !== 'repo') {
         own.calls.push(args.join(' '));
+        if (about.endsWith('/automated-security-fixes')) {
+          if (args[1] !== '-X') return `${own.fixes}\n`;
+          if (own.refuseAlerts) throw new Error('gh: Resource not accessible (HTTP 403)');
+          own.fixes = true;
+          return '';
+        }
         if (!about.endsWith('/vulnerability-alerts')) return `${own.protection}\n`;
         if (args[1] === '-X') {
           if (own.refuseAlerts) throw new Error('gh: Resource not accessible (HTTP 403)');
@@ -394,6 +400,7 @@ describe('GitHub’s own free checks', () => {
     expect(own.alerts).toBe(true);
     expect(result.also).toEqual([
       'Dependabot alerts are on for owner/site. GitHub now tells you when a package the site uses has a known flaw.',
+      'Dependabot security updates are on for owner/site. When a package the site uses has a known flaw and a fixed version, GitHub opens a pull request with the fix.',
       'Push protection is off. GitHub offers it free on a public repository, at https://github.com/owner/site/settings/security_analysis. Carapace\'s own check for keys runs either way.',
     ]);
   });
@@ -401,9 +408,10 @@ describe('GitHub’s own free checks', () => {
   test('run again, it changes nothing', async () => {
     const { gh, own } = github();
     own.alerts = true;
+    own.fixes = true;
     own.protection = 'enabled';
     const result = await harden({ root: site(), guard: false, gh });
-    expect(result.also).toEqual(['Dependabot alerts are already on for owner/site.', 'Push protection is on. GitHub refuses a push that holds a key it knows.']);
+    expect(result.also).toEqual(['Dependabot alerts are already on for owner/site.', 'Dependabot security updates are already on for owner/site.', 'Push protection is on. GitHub refuses a push that holds a key it knows.']);
     expect(own.calls.some((call) => call.includes('-X PUT'))).toBe(false);
   });
 
@@ -414,7 +422,8 @@ describe('GitHub’s own free checks', () => {
     const result = await harden({ root: site(), guard: false, gh });
     expect(result.ok).toBe(true);
     expect(result.also?.[0]).toContain('GitHub didn\'t turn on Dependabot alerts for owner/site.');
-    expect(result.also?.[1]).toContain('GitHub didn’t say whether push protection is on.');
+    expect(result.also?.[1]).toContain('GitHub didn\'t turn on Dependabot security updates for owner/site.');
+    expect(result.also?.[2]).toContain('GitHub didn’t say whether push protection is on.');
   });
 
   test('nothing is asked when a rule could not be turned on', async () => {
