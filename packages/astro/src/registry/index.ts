@@ -113,9 +113,9 @@ const core: Registry = {
     attributes: {
       tone: {
         type: 'string',
-        description: 'The background of the band. `accent` is a pale wash of the site’s accent colour.',
+        description: 'The background of the band. `soft` is a quiet grey, `accent` a pale wash of the site’s accent colour, `dark` the site’s dark band with light words, `solid` the accent colour itself, for one call to action.',
         required: false,
-        values: ['plain', 'accent'],
+        values: ['plain', 'soft', 'accent', 'dark', 'solid'],
         default: 'plain',
       },
       width: {
@@ -124,6 +124,25 @@ const core: Registry = {
         required: false,
         values: ['default', 'full'],
         default: 'default',
+      },
+      align: {
+        type: 'string',
+        description: '`center` centres what the band holds, for a few lines and a button.',
+        required: false,
+        values: ['start', 'center'],
+        default: 'start',
+      },
+      image: {
+        type: 'url',
+        description: 'A picture behind the words: a file next to the page. It is decoration, so it takes no alt. A dark layer sits over it and the words are light, whatever the tone.',
+        required: false,
+      },
+      focus: {
+        type: 'string',
+        description: 'With image: the part of the picture the crop keeps.',
+        required: false,
+        values: ['center', 'top', 'bottom', 'left', 'right'],
+        default: 'center',
       },
       reveal: {
         type: 'string',
@@ -152,7 +171,7 @@ We are open Monday to Friday, 9 to 5.
 
   grid: {
     description: 'Columns of equal or spanned items.',
-    useWhen: 'Several items of the same kind sit side by side, such as cards, plans, people or stats.',
+    useWhen: 'Several items of the same kind sit side by side, such as cards, plans, people or stats. For a picture beside words, two columns with `align="center"`: the picture, then a stack of the words.',
     attributes: {
       columns: {
         type: 'number',
@@ -160,6 +179,13 @@ We are open Monday to Friday, 9 to 5.
         required: false,
         values: [2, 3, 4],
         default: 3,
+      },
+      align: {
+        type: 'string',
+        description: '`center` lines the items up by their middles, such as a picture beside a few lines. `stretch` makes them one height.',
+        required: false,
+        values: ['stretch', 'center'],
+        default: 'stretch',
       },
       filter: {
         type: 'string',
@@ -241,6 +267,13 @@ We are open Monday to Friday, 9 to 5.
         required: false,
         values: ['plain', 'accent'],
         default: 'plain',
+      },
+      border: {
+        type: 'string',
+        description: 'On a plain card: `top` draws one rule above the words and no box, `none` draws nothing round them.',
+        required: false,
+        values: ['all', 'top', 'none'],
+        default: 'all',
       },
       span: {
         type: 'number',
@@ -648,7 +681,15 @@ Repairs, parts and honest advice since 1987.
   steps: {
     description: 'A numbered list drawn as steps, each with its number in a circle.',
     useWhen: 'A visitor does things in order: how to book, how an order works, what happens next. Holds one numbered list. `carapace format` writes each number as `1.`, and the page counts them.',
-    attributes: {},
+    attributes: {
+      direction: {
+        type: 'string',
+        description: 'Which way the steps run. `row` sets them side by side on a wide screen, for three or four short ones.',
+        required: false,
+        values: ['column', 'row'],
+        default: 'column',
+      },
+    },
     children: 'flow',
     example: `{% steps %}
 1. **Book a time.** Online or by phone.

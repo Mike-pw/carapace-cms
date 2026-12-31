@@ -139,9 +139,18 @@ export function watchSums(root: Document): void {
     return came;
   };
 
+  /** A slider's value, in the words beside it. */
+  const shown = (field: HTMLInputElement | HTMLSelectElement): void => {
+    const beside = field.parentElement?.querySelector('output.input-value');
+    if (beside && beside.textContent !== field.value) beside.textContent = field.value;
+  };
   for (const field of fields) {
-    field.addEventListener('input', () => void run());
+    field.addEventListener('input', () => {
+      shown(field);
+      run();
+    });
     field.disabled = false;
+    shown(field);
   }
   for (const button of buttons) {
     button.addEventListener('click', () => {
@@ -150,6 +159,7 @@ export function watchSums(root: Document): void {
       const next = work(button.dataset.to ?? '', worked());
       if (!field || !Number.isFinite(next)) return;
       put(field, next);
+      shown(field);
       const came = run();
       // A button inside a block it has just hidden, such as Next inside a step, would leave the keyboard
       // nowhere. The first block that came in takes it, so the next step is where the visitor is.

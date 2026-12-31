@@ -1,10 +1,13 @@
 ---
 // Props come from the block registry, through the Markdoc schema, with defaults filled in.
+import PagePic from './PagePic.astro';
 import ScrollWatch from './ScrollWatch.astro';
 
 // `visibleSteps` and `visibleHidden` come from the build, for a section with `visible`.
 // `class` is the section's own name, for the site's stylesheet: {% section .intro %}.
-const { tone, width, reveal, visibleSteps, visibleHidden, class: named } = Astro.props;
+// `first` isn't an attribute an author writes: the page's Markdoc sets it on the first picture of the page.
+// A picture behind the words is decoration, so its alt is empty.
+const { tone, width, align, image, focus, reveal, first, visibleSteps, visibleHidden, class: named } = Astro.props;
 ---
-<section class:list={['section', named, `section-${tone}`, width === 'full' && 'section-full', reveal && 'reveal', reveal && reveal !== true && reveal !== 'up' && `reveal-${reveal}`]} data-visible={visibleSteps} hidden={visibleHidden}><slot /></section>
+<section class:list={['section', named, `section-${tone}`, width === 'full' && 'section-full', align === 'center' && 'section-center', image && 'section-cover', reveal && 'reveal', reveal && reveal !== true && reveal !== 'up' && `reveal-${reveal}`]} data-visible={visibleSteps} hidden={visibleHidden}>{image && <PagePic block="section" class="section-picture" src={image} alt="" ratio="16:9" focus={focus} wide first={first} />}<slot /></section>
 {reveal && <ScrollWatch />}

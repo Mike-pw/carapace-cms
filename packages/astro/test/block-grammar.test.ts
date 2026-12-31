@@ -163,6 +163,16 @@ describe('a site written with the old names, and one page with the new', () => {
           '{% figure caption="The workshop on Mill Lane." reveal="zoom" %}\nA picture goes here.\n{% /figure %}',
       ).replace('# A page', '# What moves'),
     );
+    // The choices the layout blocks take: a section's tones, its picture and its middle, a card's border, steps in a row.
+    write('content/back.svg', '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 9"><rect width="16" height="9" fill="#345"/></svg>');
+    write(
+      'content/choices.mdoc',
+      page(
+        ['tone="soft"', 'tone="dark" width="full" align="center"', 'tone="solid"', 'image="./back.svg" focus="top"'].map((choice) => `{% section ${choice} %}\nWords in a band.\n{% /section %}`).join('\n\n') +
+          '\n\n{% grid columns=2 align="center" %}\n{% card border="top" %}\nOne.\n{% /card %}\n\n{% card border="none" %}\nTwo.\n{% /card %}\n\n{% card tone="accent" %}\nThree.\n{% /card %}\n{% /grid %}\n\n' +
+          '{% steps direction="row" %}\n1. Book.\n1. Ride.\n{% /steps %}\n\n{% steps %}\n1. Book.\n1. Ride.\n{% /steps %}\n\n{% input name="level" label="Level" type="range" value=2 min=1 max=10 /%}',
+      ).replace('# A page', '# The choices'),
+    );
     try {
       await promisify(execFile)(process.execPath, [astro, 'build', '--root', root], { env });
     } catch (error) {
@@ -186,6 +196,23 @@ describe('a site written with the old names, and one page with the new', () => {
     ]);
     expect(html).toContain('<div class="grid grid-2 reveal reveal-each reveal-left">');
     expect(html).toContain('<figure class="reveal reveal-zoom">');
+  });
+
+  test('a section, a card, a grid and steps draw the choice each was given', () => {
+    const html = built('choices/index.html');
+    expect([...html.matchAll(/<section class="(section[^"]*)"/g)].map((found) => found[1])).toEqual([
+      'section section-soft',
+      'section section-dark section-full section-center',
+      'section section-solid',
+      'section section-plain section-cover',
+    ]);
+    // The picture behind a section's words is decoration: it is the band's first child, with an empty alt.
+    expect(html).toMatch(/<section class="section section-plain section-cover"><img (?=[^>]*class="section-picture pic-16x9 pic-top")(?=[^>]*\balt(?:=""|[ >]))/);
+    expect(html).toContain('<div class="grid grid-2 grid-center">');
+    expect([...html.matchAll(/<div class="(card[^"]*)"/g)].map((found) => found[1])).toEqual(['card card-plain card-border-top card-span-1', 'card card-plain card-border-none card-span-1', 'card card-accent card-span-1']);
+    expect([...html.matchAll(/<div class="(steps[^"]*)"/g)].map((found) => found[1])).toEqual(['steps steps-row', 'steps']);
+    // A slider says where it stands, to a visitor who sees it. A screen reader hears the slider's own value.
+    expect(html).toContain('<input type="range" value="2" min="1" max="10" step="1" data-sum="level" disabled><output class="input-value" aria-hidden="true">2</output></label></p>');
   });
 
   test('an old name is still drawn', () => {

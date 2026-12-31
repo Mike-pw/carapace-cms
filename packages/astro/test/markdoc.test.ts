@@ -193,6 +193,7 @@ describe('the url type', () => {
         .map(([attribute]) => [name, attribute] as const),
     );
     expect(urls).toEqual([
+      ['section', 'image'],
       ['card', 'href'],
       ['embed', 'src'],
       ['embed', 'poster'],

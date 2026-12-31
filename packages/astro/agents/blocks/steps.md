@@ -2,7 +2,7 @@
 
 A numbered list drawn as steps, each with its number in a circle. A visitor does things in order: how to book, how an order works, what happens next. Holds one numbered list. `carapace format` writes each number as `1.`, and the page counts them.
 
-No attributes.
+- `direction` (string, optional). Which way the steps run. `row` sets them side by side on a wide screen, for three or four short ones. One of `"column"`, `"row"`. Default `"column"`.
 
 Holds Markdown and other blocks.
 

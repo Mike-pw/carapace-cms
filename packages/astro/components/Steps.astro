@@ -1,4 +1,5 @@
 ---
 // A numbered list drawn as steps. The list is the page's own Markdown, so it reads the same with no styles.
+const { direction } = Astro.props;
 ---
-<div class="steps"><slot /></div>
+<div class={direction === 'row' ? 'steps steps-row' : 'steps'}><slot /></div>

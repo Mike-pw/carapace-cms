@@ -768,6 +768,17 @@ export function checkPage(
         heroes += 1;
         if (heroes === 2) error(lineOf(node), 'The page has a second hero.', 'A hero opens a page, once. Use a section for the rest.');
       }
+      // section: a picture behind its words is decoration, so it is checked as a file and takes no alt.
+      if (tag === 'section') {
+        const { image } = node.attributes;
+        if (typeof image === 'string' && isSafeUrl(image)) {
+          if (!/\.(png|jpe?g|webp|avif|gif|svg)$/i.test(image.split(/[?#]/)[0] ?? '')) {
+            error(lineOf(node), `'section' takes a picture as its image. Got '${image}'.`, `Name a ${list(mediaFiles.image).replace(/, ([^,]+)$/, ' or $1')} file next to the page.`);
+          } else if (!isLocal(image) || !missing(lineOf(node), `'section'`, image)) {
+            picture(lineOf(node), image);
+          }
+        }
+      }
       // steps and the old stats each draw one list, which is the page's own Markdown.
       if (tag === 'steps' || tag === 'stats') {
         const lists = node.children.filter((child) => child.type === 'list');
