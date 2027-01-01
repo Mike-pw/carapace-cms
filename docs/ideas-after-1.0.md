@@ -107,6 +107,12 @@ Recorded 2026-12-31, from the fourth fresh agent's report card ("hide GitHub fro
 
 **Before building any of it.** Watch two or three people who aren't developers take a site from nothing to live, and design from what stops them. Read v1's spec first for what was learned about sign-in and install friction.
 
+## Who made a change
+
+Recorded 2027-01-01, from Mike. An agent works with the owner's own access, so on GitHub every branch, commit and pull request is the owner's. With one person and one agent that is fine. With several people, or several agents, nothing says which of them made a change.
+
+What would help without a new service: the agent names itself in each commit (a `Co-Authored-By` line) and at the top of the pull request, and the statement the check writes could repeat it. A GitHub App or a machine account per agent would give a real identity, and is more than a small site needs. Not built, and a line in `AGENTS.md` costs words from the 5,000-token budget.
+
 ## Which pages matter most
 
 The guard holds a change that can cost a live page its place in search results, and it treats every live page the same (step 8). It can't say "this is the page that brings the most visitors", because that number is in Search Console and not in the repository.

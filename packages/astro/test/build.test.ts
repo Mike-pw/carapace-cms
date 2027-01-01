@@ -197,11 +197,12 @@ const directive = (policy: string, name: string): string | undefined =>
     .find((each) => each.startsWith(`${name} `));
 
 describe('the Content Security Policy', () => {
-  test('is on every page of the basic fixture, with frame-src exactly the embed list', { timeout: 60_000 }, () => {
+  test('is on every page of the basic fixture, with frame-src only the hosts that page frames', { timeout: 60_000 }, () => {
     const root = fixture('basic');
     for (const file of ['index.html', 'about/index.html', 'guides/index.html', 'guides/brakes/index.html']) {
       const policy = policyOf(readFileSync(path.join(root, 'dist', file), 'utf8'));
-      expect(directive(policy, 'frame-src'), file).toBe('frame-src https://www.youtube-nocookie.com https://player.vimeo.com');
+      // The site's list is YouTube and Vimeo. The home page frames one video from YouTube, and the others frame nothing.
+      expect(directive(policy, 'frame-src'), file).toBe(file === 'index.html' ? 'frame-src https://www.youtube-nocookie.com' : "frame-src 'none'");
       expect(directive(policy, 'object-src'), file).toBe("object-src 'none'");
       expect(directive(policy, 'base-uri'), file).toBe("base-uri 'none'");
       expect(directive(policy, 'script-src'), file).toMatch(/^script-src 'self' ('sha256-[\w+/]+=*' )*'strict-dynamic'$/);

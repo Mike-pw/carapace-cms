@@ -1,5 +1,5 @@
-import { expect, test } from 'vitest';
-import { defaultEmbeds, embedAttributes, embedList, frameSrc, isEmbed, listed } from '../src/embeds.js';
+import { describe, expect, test } from 'vitest';
+import { defaultEmbeds, embedAttributes, embedList, frameSrc, isEmbed, listed, withOwnFrames } from '../src/embeds.js';
 import carapace from '../src/index.js';
 
 test('the default embed list is the two hosts in YouTube’s and Vimeo’s embed code', () => {
@@ -68,4 +68,39 @@ test('a message lists the hosts the way a sentence does', () => {
   expect(listed(['a.example'])).toBe('a.example');
   expect(listed(defaultEmbeds)).toBe('www.youtube-nocookie.com and player.vimeo.com');
   expect(listed(['a.example', 'b.example', 'c.example'])).toBe('a.example, b.example and c.example');
+});
+
+describe('a built page may frame only what its own frames come from', () => {
+  const meta = (frames: string): string => `<meta http-equiv="content-security-policy" content="object-src 'none';base-uri 'none';${frames};form-action 'self'; script-src 'self' 'strict-dynamic';">`;
+  const whole = meta('frame-src https://www.youtube-nocookie.com https://player.vimeo.com');
+  const frame = (src: string): string => `<iframe class="media media-embed" src="${src}" title="A film" loading="lazy"></iframe>`;
+
+  test('a page with no frame can frame nothing', () => {
+    expect(withOwnFrames(`${whole}<p>Words.</p>`, defaultEmbeds)).toBe(`${meta("frame-src 'none'")}<p>Words.</p>`);
+  });
+
+  test('a page with one keeps that host, and one with both keeps the list as it was', () => {
+    const one = `${whole}${frame('https://player.vimeo.com/video/1?a=1&amp;b=2')}`;
+    expect(withOwnFrames(one, defaultEmbeds)).toBe(`${meta('frame-src https://player.vimeo.com')}${frame('https://player.vimeo.com/video/1?a=1&amp;b=2')}`);
+    const both = `${one}${frame('https://www.youtube-nocookie.com/embed/x')}`;
+    expect(withOwnFrames(both, defaultEmbeds)).toBe(both);
+  });
+
+  test('a frame from a host that is not on the list adds nothing, and the check on the built page refuses it', () => {
+    expect(withOwnFrames(`${whole}${frame('https://evil.example/x')}`, defaultEmbeds)).toContain("frame-src 'none';form-action");
+  });
+
+  test('a policy the build did not write is left alone', () => {
+    const own = meta('frame-src https://maps.example');
+    expect(withOwnFrames(own, defaultEmbeds)).toBe(own);
+    // A longer list that starts the same way is another policy.
+    const longer = meta('frame-src https://www.youtube-nocookie.com https://player.vimeo.com https://maps.example');
+    expect(withOwnFrames(longer, defaultEmbeds)).toBe(longer);
+    expect(withOwnFrames('<p>No policy.</p>', defaultEmbeds)).toBe('<p>No policy.</p>');
+  });
+
+  test('a site with an empty list stays at none', () => {
+    const none = meta("frame-src 'none'");
+    expect(withOwnFrames(none, [])).toBe(none);
+  });
 });
