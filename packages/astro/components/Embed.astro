@@ -12,10 +12,10 @@ import { siteWords } from '../dist/words.js';
 const { src, alt, poster, captions, ratio = '16:9', height, kind = sourceKind(src), block = 'embed' } = Astro.props;
 // The check says the same, with the line and what to write.
 if (kind === 'image') throw new Error(`embed takes no picture. Got '${src}'. Write it as Markdown: ![${alt}](${src}).`);
-// The class an embedded page has had from the start, so a site's own styles for it hold.
 // A page with a height of its own has no shape. The check holds the range, with the line.
 const tall = kind === 'page' && typeof height === 'number' ? Math.min(2000, Math.max(120, Math.round(height))) : undefined;
 const shape = kind === 'page' && tall === undefined && ratio !== '16:9' ? ` media-embed-${ratio.replace(':', 'x')}` : '';
+// The class an embedded page has had from the start, so a site's own styles for it hold.
 const classes = `media media-${kind === 'page' ? 'embed' : kind}${shape}`;
 
 // A file next to the page goes through Astro's pipeline, the same way ![alt](./file.png) does:

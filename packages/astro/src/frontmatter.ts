@@ -28,7 +28,6 @@ export const frontmatterFields = {
 export const shapes = ['landing', 'article', 'docs'] as const;
 export type Shape = (typeof shapes)[number];
 
-export type FrontmatterField = keyof typeof frontmatterFields;
 
 const kinds: Record<Field['type'], string> = {
   string: 'text',

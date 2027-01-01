@@ -71,7 +71,6 @@ jobs:
       - name: Lighthouse on the starter
         run: node scripts/lighthouse.mjs starter/dist
 
-
   website:
     name: Our website builds on this repo's package
     runs-on: ubuntu-latest

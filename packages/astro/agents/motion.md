@@ -51,6 +51,6 @@ It goes in `src/styles/custom.css`, below the theme. Keep to four things and the
 
 `team-photo` is a name the page gave a block (`{% card .team-photo %}`). Style your own names, not Carapace's class names, as `theme.md` says.
 
-`carapace check` warns on a time written as a number with no rule for less motion, on a size or a position that is animated, and on an animation that never stops. A warning doesn't fail the check. Tell the person what it said and what you chose.
+`npm run check` warns on a time written as a number with no rule for less motion, on a size or a position that is animated, and on an animation that never stops. A warning doesn't fail the check. Tell the person what it said and what you chose.
 
 Motion that needs a script, such as something that appears as the page is scrolled, is in the `interactive.md` guide, beside this file.

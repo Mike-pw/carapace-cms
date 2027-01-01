@@ -36,8 +36,8 @@ npm create carapace my-site -- --yes
 
 - `--public`, `--private`: the repository. GitHub's rules are free on a public one and need a paid plan on a private one.
 - `--no-guard`: don't install Carapace Guard.
-- `--local`: local only. The site's folder and nothing else.
-- `--yes`: ask nothing and take every default. For an agent or a script. It installs nothing and signs in to nothing, and says what is missing.
+- `--local`: manual install. The site's folder and nothing else.
+- `--yes`: ask nothing and take every default. For an agent or a script. It installs no tools and signs in to nothing, and says what is missing.
 
 ## What it holds and sends
 

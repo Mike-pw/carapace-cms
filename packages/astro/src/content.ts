@@ -9,20 +9,6 @@ import { isUnderscore } from './template.js';
 
 export { contentFolder } from './folders.js';
 
-/** The collection the injected route reads. A site must name it `pages`. */
-export const collectionName = 'pages';
-
-/**
- * The pages collection: every `.mdoc` file in `content/`, with the front
- * matter from SPEC.md ("Content model"), and the fields the site's plugins
- * add. A field that isn't here fails the build.
- *
- * ```ts
- * // src/content.config.ts
- * import { pages } from '@carapace-cms/astro/content';
- * export const collections = { pages: pages() };
- * ```
- */
 /**
  * A collection's template is loaded with the pages, so the route can draw an
  * entry through it. Its metadata is its own (a shape, and nothing a page
@@ -40,6 +26,17 @@ function withTemplates(inner: Loader): Loader {
   };
 }
 
+/**
+ * The pages collection: every `.mdoc` file in `content/`, with the front
+ * matter from SPEC.md ("Content model"), and the fields the site's plugins
+ * add. A field that isn't here fails the build.
+ *
+ * ```ts
+ * // src/content.config.ts
+ * import { pages } from '@carapace-cms/astro/content';
+ * export const collections = { pages: pages() };
+ * ```
+ */
 export function pages() {
   const { fields, lists } = sharedSettings();
   return defineCollection({

@@ -151,6 +151,19 @@ describe('harm an owner wouldn’t notice', () => {
   });
 });
 
+describe('a hidden home page, however the line is written', () => {
+  test.each([
+    ['a comment after it', '---\ntitle: Home\nnoindex: true # for now\n---\n\n# Home\n'],
+    ['Windows line ends', '---\r\ntitle: Home\r\nnoindex: true\r\n---\r\n\r\n# Home\r\n'],
+  ])('%s', (_, page) => {
+    expect(said(site({ 'content/index.mdoc': page }))).toEqual(['warn content/index.mdoc:3 The home page is hidden from search engines.']);
+  });
+
+  test('a page that is listed says nothing', () => {
+    expect(said(site({ 'content/index.mdoc': '---\ntitle: Home\nnoindex: false\n---\n\n# Home\n' }))).toEqual([]);
+  });
+});
+
 describe('a photo in public/ that says where it was taken', () => {
   /** A JPEG's first bytes with an Exif block whose first folder holds these tags. Made here, so no real photo is in the repository. */
   const jpeg = (...tags: number[]): Buffer => {

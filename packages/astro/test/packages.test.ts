@@ -159,6 +159,12 @@ describe('what a change may do to the packages', () => {
     expect(result.lines[0]).toContain('**2 known flaws** in this version, by npm’s list.');
   });
 
+  test('a package installed at two versions is asked about at both', async () => {
+    const has = { ...registryHas, 'has-flaw': [{ version: '1.0.0', age: 300, flaws: 2 }, { version: '2.0.0', age: 200 }] };
+    const result = await judge(withDep('has-flaw', '^1.0.0', {}, { 'canvas-confetti/node_modules/has-flaw': { version: '2.0.0' } }), has);
+    expect(result.lines.join('\n')).toContain('**2 known flaws**');
+  });
+
   test('when npm can’t be reached the change is not passed', async () => {
     const { problems } = await judge(withDep('canvas-confetti', '^1.9.3'), registryHas, true);
     expect(problems[0]).toContain('npm’s registry didn’t answer for 1 of the 1 packages this change adds or moves');

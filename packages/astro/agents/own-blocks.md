@@ -39,7 +39,7 @@ export const blocks = {
 - **The tag's name** is lower case letters, digits and hyphens. It can't be one Carapace has.
 - **`group`** is optional: `layout`, `input`, `text`, `media`, `data` or `social` lists the block with Carapace's of that kind. Left out, it is listed under the site's own.
 - **`children`** is `'flow'` for a block that holds Markdown, or `'none'` for one that closes itself.
-- **An attribute's `type`** is `string`, `number`, `boolean` or `url`. Add `values: [...]` for a fixed set, and `default` for the one used when it is left out.
+- **An attribute's `type`** is `string`, `number`, `boolean`, `url`, or `link` for an address a visitor follows (it takes `tel:` and `mailto:` too). Add `values: [...]` for a fixed set, and `default` for the one used when it is left out.
 - **`example`** has to pass the check as a page of its own, so make it real.
 - **`markdown`** writes the block as plain Markdown, for the copy of each page that AI tools read. It gets the attributes and the content.
 - **Styles** go in `src/styles/custom.css`, with class names that start with the block's name. No `<style>` and no `style=` in the component: both fail the build.

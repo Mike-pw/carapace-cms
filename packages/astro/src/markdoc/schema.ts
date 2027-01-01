@@ -12,10 +12,6 @@ import { namedBlocks, type Registry, type RegistryAttribute, type RegistryEntry 
 import { closestIcon, iconSetName, isIcon } from '../icons.js';
 import { isSafeLink, isSafeUrl, linkRule, urlRule } from '../url.js';
 
-/**
- * The registry's `url` type, as a Markdoc attribute type. Markdoc calls
- * `validate` when it checks a page and `transform` when it renders one.
- */
 /** True for a picture Astro has read: where it is on the built site, and how big it is. */
 export function isReadPicture(value: unknown): value is { src: string; width: number; height: number; format: string } {
   if (typeof value !== 'object' || value === null) return false;
@@ -23,6 +19,10 @@ export function isReadPicture(value: unknown): value is { src: string; width: nu
   return typeof src === 'string' && isSafeUrl(src) && typeof width === 'number' && typeof height === 'number' && typeof format === 'string';
 }
 
+/**
+ * The registry's `url` type, as a Markdoc attribute type. Markdoc calls
+ * `validate` when it checks a page and `transform` when it renders one.
+ */
 export class Url implements CustomAttributeTypeInterface {
   validate(value: unknown, _config: Config, name: string): ValidationError[] {
     if (typeof value === 'string' && isSafeUrl(value)) return [];

@@ -5,7 +5,7 @@ import { emitKeypressEvents } from 'node:readline';
 import { createInterface } from 'node:readline/promises';
 import { create, windowsHomes, type Options, type Paint, type Ran, type World } from './create.js';
 
-const usage = `npm create carapace [name] [-- --local] [--public | --private] [--no-guard] [--yes]
+const usage = `npm create carapace [name] [-- [--local] [--public | --private] [--no-guard] [--yes]]
 
   Makes a Carapace website: a folder with the site in it, its repository on
   GitHub with protection on, and Cloudflare open at the page that puts it live.
@@ -20,8 +20,8 @@ const usage = `npm create carapace [name] [-- --local] [--public | --private] [-
   --local       Manual install: the site's folder and nothing else. No GitHub,
                 no protection, no hosting. Those are yours to set up.
   --yes         Ask nothing and take every default. For an agent or a script:
-                it installs nothing and signs in to nothing, and says what is
-                missing instead.
+                it installs no tools and signs in to nothing, and says what
+                is missing instead.
 `;
 
 // On Windows, npm and npx are scripts, which only a shell can start. git and gh are programs, and

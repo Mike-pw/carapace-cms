@@ -118,7 +118,7 @@ export function afterEdit(root: string, input: { file_path?: unknown; command?: 
     }
     // How far the edit reaches, while the agent can still change course. Help, and never a problem.
     try {
-      const written = [input.old_string, input.new_string].filter((each): each is string => typeof each === 'string').join('\n');
+      const written = [input.old_string, input.new_string, input.content].filter((each): each is string => typeof each === 'string').join('\n');
       lines.push(...reachLines(root, relative, written));
     } catch {
       // A site whose pages can't be read gets no such lines.

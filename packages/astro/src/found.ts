@@ -11,8 +11,9 @@ import { drawnBusiness, siteDetails, siteFile, type DrawnBusiness } from './site
 
 /**
  * What lets a site be found: its address, the list of its pages for search
- * engines (`sitemap.xml`) and the file that points them to it (`robots.txt`).
- * The build writes both from the pages it made, so nobody keeps them by hand.
+ * engines (`sitemap.xml`), the file that points them to it (`robots.txt`), and
+ * for AI tools `llms.txt`, `llms-full.txt` and a Markdown copy of each page.
+ * The build writes them all from the pages it made, so nobody keeps them by hand.
  */
 
 const wrong = (what: string): Error => new Error(`${siteFile}: ${what}`);
@@ -322,7 +323,7 @@ export function writeFound(dir: string, site: string | undefined, base: string, 
       // An AI tool is sent to the Markdown copy when the page has one.
       url: existsSync(at(copyOf(file))) ? fileAt(copyOf(file)) : where(file),
       // The title a shared link gets is the page's own, without the site's name after it.
-      title: meta(html, 'og:title') ?? plain(/<title>([^<]*)<\/title>/i.exec(html)?.[1] ?? '') ?? address(file),
+      title: (meta(html, 'og:title') ?? plain(/<title>([^<]*)<\/title>/i.exec(html)?.[1] ?? '')) || address(file),
       description: meta(html, 'description') ?? '',
     }));
     writeFileSync(at('llms.txt'), llmsTxt(siteName, listed));

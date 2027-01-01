@@ -469,9 +469,9 @@ const wait = (ms: number): { done: Promise<void>; clear: () => void } => {
   return { done, clear: () => clearTimeout(timer) };
 };
 
-/** One page, opened once, in a tab of its own. What the page kept in the browser is taken away after, so no look sees another's. */
 /**
- * Opens one page and says what it did. `scripts` off is the second look, at what is left without them.
+ * Opens one page once, in a tab of its own, and says what it did. What the page kept in the browser is
+ * taken away after, so no look sees another's. `scripts` off is the second look, at what is left without them.
  * `runs` is false for a page that carries no script, which has nothing to wait for.
  */
 async function look(browser: Browser, browserContextId: string, dist: string, address: string, allowed: readonly string[], scripts: boolean, runs = true): Promise<Look> {
@@ -772,8 +772,8 @@ async function started(chrome: string): Promise<Browser | undefined> {
 }
 
 /**
- * Opens every built page that carries a script, at a phone's width, once with
- * scripts on and once with them off. `pages` are the built files, from the
+ * Opens every built page, at a phone's width and a computer's, in light and in
+ * dark. A page that carries a script is opened again with scripts off. `pages` are the built files, from the
  * built folder, with forward slashes, home page and short addresses first.
  */
 export async function browse(dist: string, pages: readonly string[], options: { chrome?: string | undefined; time?: number } = {}): Promise<BrowserResult> {

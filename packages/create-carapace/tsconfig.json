@@ -3,8 +3,7 @@
   "compilerOptions": {
     "rootDir": "src",
     "outDir": "dist",
-    // The package ships dist/ and not src/, so a source map would point at files a site
-    // doesn't have, and Vite warns about each one in every build.
+    // The package ships dist/ and not src/, so a source map would point at files nobody has.
     "sourceMap": false
   },
   "include": ["src"]

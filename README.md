@@ -21,8 +21,10 @@ Content is Markdoc in git, Astro builds plain HTML, and guardrails (a content gr
 | Path | What |
 | --- | --- |
 | `packages/astro` | `@carapace-cms/astro`, the integration and the `carapace` command ([README](packages/astro/README.md)) |
-| `starter` | The site the Deploy to Cloudflare button copies |
-| `apps/guard` | The guard, a Worker that checks pull requests |
+| `packages/create-carapace` | `npm create carapace`, the installer ([README](packages/create-carapace/README.md)) |
+| `starter` | The site the installer copies |
+| `apps/guard` | The guard, a Worker that checks pull requests ([README](apps/guard/README.md)) |
+| `docs` | Releasing, deploying the guard, moving a site to 0.2, ideas for after 1.0, and the research behind decisions |
 | `scripts/pack-smoke.mjs` | Packs the packages and builds a fresh site from the tarballs, to test the real install path |
 
 ## Working in this repo

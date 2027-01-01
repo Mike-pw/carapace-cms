@@ -57,7 +57,7 @@ export const blocks = {
 };
 ```
 
-`children` is `'none'` for a tag that closes itself, or `'flow'` for one that holds Markdown. An attribute's `type` is `string`, `number`, `boolean` or `url`. The `example` has to pass the check as a page of its own, so make it real. From then on `npm run check` checks the tag like any other block: a wrong attribute is an error with a fix.
+`children` is `'none'` for a tag that closes itself, or `'flow'` for one that holds Markdown. An attribute's `type` is `string`, `number`, `boolean`, `url`, or `link` for an address a visitor follows, which takes `tel:` and `mailto:` too. The `example` has to pass the check as a page of its own, so make it real. From then on `npm run check` checks the tag like any other block: a wrong attribute is an error with a fix.
 
 An effect on every page (snow, a scroll effect) is the one case that needs `src/layouts/Site.astro`: add its component after `<slot />` and nothing else.
 

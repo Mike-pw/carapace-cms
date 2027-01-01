@@ -47,9 +47,6 @@ function mdocFiles(root: string, command: string): string[] {
 /** Every page in `content/`, from the site's root, with forward slashes, in order. A file whose name starts with `_` is not one. */
 export const pageFiles = (root: string, command = 'carapace check'): string[] => mdocFiles(root, command).filter((file) => !isUnderscore(file));
 
-/** The files in `content/` whose name starts with `_`: a collection's template, and anything else that is no page. */
-export const underscoreFiles = (root: string, command = 'carapace check'): string[] => mdocFiles(root, command).filter(isUnderscore);
-
 /** Every file `carapace format` writes: the pages, and each collection's template. */
 export const formattedFiles = (root: string, command = 'carapace check'): string[] => mdocFiles(root, command).filter((file) => !isUnderscore(file) || isTemplate(file));
 

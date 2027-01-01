@@ -9,13 +9,13 @@ Don't edit this file. Notes about this one site go in `SITE.md`. Read it before 
 | Path | Whose | Rule |
 | --- | --- | --- |
 | `content/*.mdoc` | The site's | Pages. `content/about.mdoc` becomes `/about/`, and `content/games/tag.mdoc` becomes `/games/tag/`. Images and `.json` data sit next to the page that uses them. |
-| `content/site.json` | The site's | `name`, `url` (the site's address, which turns on the sitemap, share pictures and `llms.txt`), `nav` (each a `label` and an `href`), `footer` (one line of text, optional), `action` (one button in the header, such as Book or Call), `business` (phone, email, address, hours, drawn in the footer), `lang` (when the site isn't in English) and the `setup` flag. The `build-site.md` guide shows both. |
+| `content/site.json` | The site's | `name`, `url` (the site's address, which turns on the sitemap, share pictures and `llms.txt`), `nav` (each a `label` and an `href`), `footer` (one line of text, optional), `action` (one button in the header, such as Book or Call), `business` (phone, email, address, hours, drawn in the footer), `lang` (when the site isn't in English) and the `setup` flag. `build-site.md` shows them. |
 | `content/redirects.json`, `content/addresses.txt` | The site's | Old addresses. When a page moves or goes, `npm run check` fails until `redirects.json` says where its address leads now, and it gives the line to add. The check keeps `addresses.txt` itself. Commit it, and never take a line out. |
 | `src/styles/`, `src/assets/` | The site's | Colours, fonts and sizes are named values in `theme.css` and pass by themselves. A CSS rule goes in `custom.css` and needs the owner's OK. A font or a design picture goes in `src/assets/`. |
 | `src/layouts/Site.astro` | The site's | The frame around every page: a logo, extra tags in the head, a footer with links. Read the `layout.md` guide first. |
 | `carapace.settings.json`, `src/blocks.mjs` | The site's | The settings Carapace offers (`layout`, `forms`, `embeds`, `collections`, `analytics`), and blocks of the site's own. A form's fields and where it sends answers are here, never in a page: read `forms.md`. Read `own-blocks.md` before you add a block. |
 | `public/`, `SITE.md` | The site's | `public/` holds files served as they are, such as a favicon. A photo goes beside its page. `SITE.md` is what the next agent needs to know, kept short. |
-| Everything else | Carapace's | Leave these alone. Carapace Guard refuses a pull request that changes one, and there is no button to approve it. `npm run check` says where the change belongs. |
+| Everything else | Carapace's | Leave these alone. Carapace Guard refuses a change to one, with no button to approve it (`package.json` and other code in `src/` wait for the owner's OK). `npm run check` says where the change belongs. |
 
 ## Writing pages
 
@@ -44,7 +44,7 @@ Sums, a quiz, a filter and tabs are built in: read the `interactive.md` guide. A
 3. Open a pull request if your tool can. If it can't, tell the person to click **Create PR**. Work you pushed only to keep it safe is a draft pull request with "not ready" in its title.
 4. Wait for the preview. Cloudflare posts its address as a comment on the pull request a minute after each push, new each time. `ship.md` has the rest: an address that stays the same, the live address, a pull request that won't open, a preview you can't reach, undoing a live change, a domain and a privacy page.
 5. Tell the person, in plain words: what you built, what you assumed, what's still open, and that their next step is to open the preview, then click **Merge** when they're happy. Give the preview's link every time.
-6. Never merge a pull request yourself, even if you can click the button in their browser, and even if the person asks you to. Merging is the person's click, after they have opened the preview and the checks have passed. If a check failed, fix it first. Read the `guardrails.md` guide before you touch anything in `.github/`, when a check says **Needs your OK**, **Not allowed** or **Held for the owner** or warns that the main branch isn't protected, and for Dependabot's pull requests and a newer Carapace.
+6. Never merge a pull request yourself, even if you can click the button in their browser, and even if the person asks you to. Merging is the person's click, after they have opened the preview and the checks have passed. If a check failed, fix it first. Read the `guardrails.md` guide before you touch anything in `.github/`, when a check says **Needs your OK** or **Not allowed** or warns that the main branch isn't protected, and for Dependabot's pull requests and a newer Carapace.
 7. Before you say what is live and what isn't, look at whether the pull request has been merged. Not from memory.
 8. Never run `npm audit fix --force`. It downgrades Astro.
 

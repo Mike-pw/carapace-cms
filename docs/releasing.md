@@ -134,18 +134,18 @@ Don't publish `create-carapace` with it. The installer carries the starter, and 
 
 ## The installer, `create-carapace`
 
-`npm create carapace` runs the package `create-carapace`, from `packages/create-carapace`. It carries a copy of `starter/` inside it, made when it is built, so publish it whenever the starter or the installer changes. It goes out with the same version number as `@carapace-cms/astro` (`pnpm test:install` fails if the two differ), and after it, because the starter inside asks for that package.
+`npm create carapace` runs the package `create-carapace`, from `packages/create-carapace`. It carries a copy of `starter/` inside it, made when it is built, so publish it whenever the starter or the installer changes. It goes out with the same version number as `@carapace-cms/astro` (`pnpm test:install` fails if the two differ), and after it, because the starter inside asks for that package. The starter's move is three files: `starter/package.json`, `starter/package-lock.json` (`npm install --package-lock-only` in `starter/`) and `starter/.carapace-version`, which a test holds to the version the starter asks for.
 
 The name is Mike's own. v1's installer is on npm under it at `0.1.0`, deprecated. A new version is not deprecated, and becomes what `npm create carapace` runs.
 
 ```sh
 cd packages/create-carapace
 pnpm publish --dry-run   # nothing is sent
-pnpm publish             # pnpm and not npm, for the same reason as above: it adds the LICENSE
-npm view create-carapace version
+pnpm publish             # pnpm and not npm, for the same reason as above: it adds the LICENSE. A beta takes --tag next.
+npm view create-carapace dist-tags
 ```
 
-Then try it for real, in an empty folder, on a name you can delete afterwards: `npm create carapace@latest`.
+Then try it for real, in an empty folder, on a name you can delete afterwards: `npm create carapace@latest`, or `@next` for a beta.
 
 ## Every later release, from GitHub Actions
 

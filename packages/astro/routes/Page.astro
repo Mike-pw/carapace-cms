@@ -47,7 +47,7 @@ const through = template ? await render(template) : undefined;
 const Content = through ? through.Content : own.Content;
 const headings = through ? headingsThrough(through.headings, own.headings, templateFacts(typeof template.body === 'string' ? template.body : '')) : own.headings;
 
-// Blocks that load a file next to the page (embed) need to know where the page is.
+// Blocks that load a file next to the page (a picture or an embed) need to know where the page is.
 Astro.locals.carapacePage = page.filePath;
 // The page's headings, for a layout that lists them. A site's own layout wraps Carapace's and needn't pass them on.
 Astro.locals.carapaceHeadings = headings;

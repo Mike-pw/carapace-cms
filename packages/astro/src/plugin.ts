@@ -72,7 +72,7 @@ export interface Site {
 
 /**
  * A Carapace plugin: a plain object, as in SPEC.md ("Plugin interface"). Every
- * hook is optional. v0.1 has `schema`, `components` and `check`.
+ * hook is optional: `schema`, `components` and `check`.
  */
 export interface CarapacePlugin {
   name: string;

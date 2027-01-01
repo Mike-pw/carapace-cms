@@ -121,7 +121,7 @@ const shared = Symbol.for('@carapace-cms/astro:settings');
 
 /**
  * Keeps the site's settings where the other two config files can read them.
- * A site lists its plugins once, in `carapace({ plugins })`, and the Markdoc
+ * A site lists its blocks and plugins once (`src/blocks.mjs`, or `carapace({ plugins })`), and the Markdoc
  * preset (`markdoc.config.mjs`) and the pages collection
  * (`src/content.config.ts`) need the same list. Astro loads all three in one
  * process, but as separate copies of this package, so the settings sit on

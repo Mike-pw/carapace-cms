@@ -310,19 +310,19 @@ export interface SiteFacts {
   template?: { title: boolean; shows?: readonly string[] };
 }
 
-/**
- * Finds every problem in one page. `file` is only the label in the result.
- * `settings` are the site's, from its Astro config, with the blocks and the
- * metadata fields its plugins add. `find` looks for a file
- * the page names. Without it, the files a page names aren't looked for.
- * `site` is what `content/site.json` holds that a block draws from.
- */
 /** The problems of one page in line order, each with its file. */
 const sorted = (found: Found[], file: string): Problem[] =>
   found
     .sort((a, b) => a.line - b.line)
     .map((problem) => ({ level: problem.level, file, line: problem.line, message: problem.message, fix: problem.fix }));
 
+/**
+ * Finds every problem in one page. `file` is only the label in the result.
+ * `settings` are the site's, with the blocks and the
+ * metadata fields its plugins add. `find` looks for a file
+ * the page names. Without it, the files a page names aren't looked for.
+ * `site` is what `content/site.json` holds that a block draws from.
+ */
 export function checkPage(
   source: string,
   file: string,
@@ -460,7 +460,7 @@ export function checkPage(
   } else {
     // The metadata starts on line 2, after the opening ---.
     const keyLine = (key: string): number => {
-      const index = raw.split('\n').findIndex((line) => new RegExp(`^${key}\\s*:`).test(line));
+      const index = raw.split('\n').findIndex((line) => line.startsWith(key) && /^\s*:/.test(line.slice(key.length)));
       return index === -1 ? 1 : index + 2;
     };
     let data: unknown;

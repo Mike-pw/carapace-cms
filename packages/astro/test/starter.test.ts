@@ -15,6 +15,11 @@ test("the starter's AGENTS.md is 60 lines or fewer", () => {
   expect(readFileSync(`${repo}starter/AGENTS.md`, 'utf8').trimEnd().split('\n').length).toBeLessThanOrEqual(60);
 });
 
+test('the starter says its content is at the version of the package it asks for', () => {
+  const { dependencies } = JSON.parse(readFileSync(`${repo}starter/package.json`, 'utf8')) as { dependencies: Record<string, string> };
+  expect(readFileSync(`${repo}starter/.carapace-version`, 'utf8').trim()).toBe((dependencies['@carapace-cms/astro'] ?? '').replace(/^[\^~]/, ''));
+});
+
 test('the starter is not in the pnpm workspace, and has npm\'s lock file', () => {
   expect(readFileSync(`${repo}pnpm-workspace.yaml`, 'utf8')).not.toContain('starter');
   expect(JSON.parse(readFileSync(`${repo}starter/package-lock.json`, 'utf8')).name).toBe('my-site');

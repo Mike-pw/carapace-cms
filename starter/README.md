@@ -1,30 +1,21 @@
 # Carapace starter
 
-A website you build and change by asking an AI agent. No terminal needed.
+A website you build and change by asking an AI agent.
 
 It is built on [Carapace](https://carapace-cms.com), which checks every page before it goes live: only the blocks Carapace knows, no stray code, and a strict security policy on every page.
 
 ## Start here
 
-The easiest way is to let an AI agent walk you through it: [carapace-cms.com/get-started](https://carapace-cms.com/get-started/).
+This repository is a site. Open it in the AI agent you use and say: "Build my website. Follow the build-site instructions in this repo. My site is for: …"
 
-Or do it by hand:
+The agent asks a few questions, builds your pages and gives you a preview link. When you're happy, you click Merge and it's live.
 
-[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/Mike-pw/carapace-cms/tree/main/starter)
-
-1. **Click the button.** Cloudflare copies this starter into your own GitHub account and puts it online. Change the name if you like, click Deploy, ignore the rest. You need a free Cloudflare account and a free GitHub account.
-2. **Open your new site.** It shows the message to give your AI agent.
-3. **Tell your agent what your site is for.** Open the site's repository in the agent you use and give it that message. It asks a few questions, builds your pages and gives you a preview link. When you're happy, you click Merge and it's live.
-
-## Next: build your site
-
-Already deployed? Open this repository in the AI agent you use and say: "Build my website. Follow the build-site instructions in this repo. My site is for: …"
+To make a new site, [carapace-cms.com/get-started](https://carapace-cms.com/get-started/) has the one command that sets up the repository, the hosting and the protection.
 
 ## Harmless on day one
 
-Two things look like faults on a new site and aren't.
+One thing looks like a fault on a new site and isn't.
 
-- **A failed "Uploading template" row** in Cloudflare's list of deployments. Cloudflare builds once before the site's files arrive. The build after it is the real one.
 - **"vulnerabilities" in the build log.** They are in tools that build and deploy the site, most often under `wrangler`, not in anything your visitors get. Fixes arrive through normal updates. Don't run `npm audit fix --force`: it downgrades Astro and breaks the site.
 
 ## What's in here
@@ -35,7 +26,7 @@ Two things look like faults on a new site and aren't.
 | `src/styles/theme.css` | Your colours, fonts and sizes. A change here goes live with no approval |
 | `src/styles/custom.css` | CSS rules of your own. A change here waits for your approval |
 | `src/layouts/Site.astro`, `src/setup/` | The page around your content, and the "build your site" box a new site shows |
-| `carapace.settings.json` | The settings Carapace offers: the layout, forms, embeds and analytics |
+| `carapace.settings.json` | The settings Carapace offers: the layout, forms, embeds, collections and analytics |
 | `astro.config.mjs`, `markdoc.config.mjs`, `src/content.config.ts`, `.carapace-version` | The four small files that plug Carapace in. They have no reason to change |
 | `AGENTS.md`, `.claude/` | Instructions for AI agents. The longer guides come with the package |
 | `SITE.md` | Notes about your site, kept by the agents that work on it |

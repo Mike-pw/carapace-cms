@@ -2,8 +2,6 @@
 // tarballs into a fresh site in a temp folder with plain npm (no workspace
 // links), check it and build it. Catches a missing file in `files`, a wrong
 // `exports` or a `bin` that doesn't run.
-// Once the real starter is built on the packages (v0.2), this copies the
-// starter instead of writing a site by hand.
 // The site itself is in smoke-site.mjs, which registry-smoke.mjs builds too.
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';

@@ -1,6 +1,6 @@
 # timeline
 
-Dated moments in order, down a line. A story has dates: the history of the business, or what happens when. Holds one list, each item a date or a label in bold and then what happened. May change before 1.0.
+Dated moments in order, down a line. A story has dates: the history of the business, or what happens when. Holds one list, each item a date or a label in bold and then what happened.
 
 No attributes.
 

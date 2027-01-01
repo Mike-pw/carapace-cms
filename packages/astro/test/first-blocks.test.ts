@@ -309,9 +309,12 @@ describe('the four blocks in a built site', () => {
 
   test('the Markdown copy holds the hero’s words and picture, the lists, and the business’s details', () => {
     const copy = built('split/index.md');
-    for (const line of ['# Bikes fixed while you wait', '[Book a repair](/contact/)', '![Green hills](./hills.jpg)', '- **1,200** bikes a year', '1. **Book a time.** Online or by phone.', '4 Mill Lane, Riverside R1 2AB', '- Tue to Sat, 9:00 AM to 5:00 PM', '[Get directions](']) {
+    for (const line of ['# Bikes fixed while you wait', '[Book a repair](/contact/)', '- **1,200** bikes a year', '1. **Book a time.** Online or by phone.', '4 Mill Lane, Riverside R1 2AB', '- Tue to Sat, 9:00 AM to 5:00 PM', '[Get directions](']) {
       expect(copy).toContain(line);
     }
+    // The hero's picture is at the address of the one the page shows. The file beside the page has no address on the built site.
+    expect(copy).toMatch(/!\[Green hills\]\(\/_astro\/hills\.[\w-]+\.webp\)/);
+    expect(copy).not.toContain('./hills.jpg');
     // A decorative picture says nothing, so it isn't in the copy.
     expect(built('short/index.md')).not.toContain('small.jpg');
   });

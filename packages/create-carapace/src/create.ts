@@ -153,7 +153,7 @@ export async function create(options: Options, world: World): Promise<Result> {
   say('');
   world.say(paint('title', 'Carapace: Talk to an agent. Get a website'));
 
-  // Full or local only. Asked unless the command line already said.
+  // The recommended install or the manual one (`--local`). Asked unless the command line already said.
   let local = options.local;
   if (local === undefined) {
     if (options.yes || options.visibility !== undefined || options.guard !== undefined) local = false;
@@ -175,55 +175,55 @@ export async function create(options: Options, world: World): Promise<Result> {
   let login = '';
   let id = '';
   if (!local) {
-  for (const tool of ['git', 'gh'] as const) {
-    // A terminal that was open before a tool was installed doesn't know its folder yet, so this run looks there itself:
-    // before it offers to install one that is already here, and again after it installs one.
-    const there = async (): Promise<boolean> => (await run(tool, ['--version'])).code === 0;
-    const found = async (): Promise<boolean> => (await there()) || (world.look?.(tool) === true && (await there()));
-    if (await found()) {
-      done(tool === 'git' ? 'git' : 'gh, GitHub’s command-line tool');
-      continue;
+    for (const tool of ['git', 'gh'] as const) {
+      // A terminal that was open before a tool was installed doesn't know its folder yet, so this run looks there itself:
+      // before it offers to install one that is already here, and again after it installs one.
+      const there = async (): Promise<boolean> => (await run(tool, ['--version'])).code === 0;
+      const found = async (): Promise<boolean> => (await there()) || (world.look?.(tool) === true && (await there()));
+      if (await found()) {
+        done(tool === 'git' ? 'git' : 'gh, GitHub’s command-line tool');
+        continue;
+      }
+      const way = await wayToInstall(tool, world);
+      wrong(`${tool} isn’t installed.`);
+      say(`  ${way.what}`);
+      if (!way.command || options.yes) {
+        return stop(way.command ? `fix: Install it with: ${way.command[0]} ${way.command[1].join(' ')}` : `fix: Install it from ${way.link}`, 'Then run this again.');
+      }
+      if (!yes(await ask(`Install ${tool} now, with ${way.command[0]}? (Y/n) `), true)) {
+        return stop(`fix: Install it from ${way.link}, then run this again.`);
+      }
+      const code = await show(way.command[0], way.command[1]);
+      // What counts is whether the tool is here now, not what the installer said. winget says no when
+      // the tool was already installed and has nothing newer, and the tool is there all the same.
+      if (!(await found())) {
+        // On Windows a new program is often only found by a terminal opened after it was installed.
+        return stop(
+          code === 0 ? `${tool} is installed, and this terminal can’t see it yet.` : `${tool} didn’t install.`,
+          code === 0 ? 'fix: Close this terminal, open a new one, and run the same command again.' : `fix: Install it from ${way.link}, then run this again.`,
+        );
+      }
+      done(`${tool} is installed`);
     }
-    const way = await wayToInstall(tool, world);
-    wrong(`${tool} isn’t installed.`);
-    say(`  ${way.what}`);
-    if (!way.command || options.yes) {
-      return stop(way.command ? `fix: Install it with: ${way.command[0]} ${way.command[1].join(' ')}` : `fix: Install it from ${way.link}`, 'Then run this again.');
-    }
-    if (!yes(await ask(`Install ${tool} now, with ${way.command[0]}? (Y/n) `), true)) {
-      return stop(`fix: Install it from ${way.link}, then run this again.`);
-    }
-    const code = await show(way.command[0], way.command[1]);
-    // What counts is whether the tool is here now, not what the installer said. winget says no when
-    // the tool was already installed and has nothing newer, and the tool is there all the same.
-    if (!(await found())) {
-      // On Windows a new program is often only found by a terminal opened after it was installed.
-      return stop(
-        code === 0 ? `${tool} is installed, and this terminal can’t see it yet.` : `${tool} didn’t install.`,
-        code === 0 ? 'fix: Close this terminal, open a new one, and run the same command again.' : `fix: Install it from ${way.link}, then run this again.`,
-      );
-    }
-    done(`${tool} is installed`);
-  }
 
-  // The sign-in is GitHub's own, in the person's browser. The workflow scope lets the first push carry the check workflow.
-  let status = await run('gh', ['auth', 'status']);
-  if (status.code !== 0) {
-    wrong('You aren’t signed in to GitHub in this terminal yet.');
-    if (options.yes) return stop('fix: Run gh auth login --web --git-protocol https --scopes workflow, then run this again.');
-    if (!yes(await ask('Sign in now? It opens your browser. (Y/n) '), true)) return stop('fix: Run gh auth login when you are ready, then run this again.');
-    if ((await show('gh', ['auth', 'login', '--web', '--git-protocol', 'https', '--scopes', 'workflow'])) !== 0) {
-      return stop('The sign-in didn’t finish.', 'fix: Run this again and sign in when the browser opens.');
+    // The sign-in is GitHub's own, in the person's browser. The workflow scope lets the first push carry the check workflow.
+    let status = await run('gh', ['auth', 'status']);
+    if (status.code !== 0) {
+      wrong('You aren’t signed in to GitHub in this terminal yet.');
+      if (options.yes) return stop('fix: Run gh auth login --web --git-protocol https --scopes workflow, then run this again.');
+      if (!yes(await ask('Sign in now? It opens your browser. (Y/n) '), true)) return stop('fix: Run gh auth login when you are ready, then run this again.');
+      if ((await show('gh', ['auth', 'login', '--web', '--git-protocol', 'https', '--scopes', 'workflow'])) !== 0) {
+        return stop('The sign-in didn’t finish.', 'fix: Run this again and sign in when the browser opens.');
+      }
+      status = await run('gh', ['auth', 'status']);
     }
-    status = await run('gh', ['auth', 'status']);
-  }
-  if (!/workflow/.test(status.out)) {
-    wrong('Your GitHub sign-in can’t add a workflow file yet, and your site has one: the check that runs on every change.');
-    if (options.yes) return stop('fix: Run gh auth refresh --scopes workflow, then run this again.');
-    if ((await show('gh', ['auth', 'refresh', '--scopes', 'workflow'])) !== 0) return stop('fix: Run gh auth refresh --scopes workflow, then run this again.');
-  }
-  [login = '', id = ''] = (await run('gh', ['api', 'user', '--jq', '"\\(.login) \\(.id)"'])).out.trim().split(' ');
-  done(login ? `Signed in to GitHub as ${login}` : 'Signed in to GitHub');
+    if (!/workflow/.test(status.out)) {
+      wrong('Your GitHub sign-in can’t add a workflow file yet, and your site has one: the check that runs on every change.');
+      if (options.yes) return stop('fix: Run gh auth refresh --scopes workflow, then run this again.');
+      if ((await show('gh', ['auth', 'refresh', '--scopes', 'workflow'])) !== 0) return stop('fix: Run gh auth refresh --scopes workflow, then run this again.');
+    }
+    [login = '', id = ''] = (await run('gh', ['api', 'user', '--jq', '"\\(.login) \\(.id)"'])).out.trim().split(' ');
+    done(login ? `Signed in to GitHub as ${login}` : 'Signed in to GitHub');
   }
 
   // 2. The questions. The name is checked against the folder and the person's GitHub account before anything is made.

@@ -10,11 +10,10 @@ import { listingChanges } from './check/listing.js';
 import { formChanges, formsIn } from './forms.js';
 import { listChanges, listsIn, type Lists } from './lists.js';
 import { templateChanges } from './template.js';
-import { reportBuilt, type BuiltResult } from './check/html.js';
+import { builtPages, reportBuilt, type BuiltResult } from './check/html.js';
 import { check, formattedFiles, report, withoutRepeats } from './check/index.js';
 import { codeTools, reachLines as codeReachLines, scanned } from './check/code.js';
 import { browse, browserLine, browserTime, hiddenSince } from './browser.js';
-import { builtPages } from './check/html.js';
 import { firstLines } from './first-lines.js';
 import { touchesPackages } from './packages.js';
 import { ci } from './ci.js';
@@ -31,12 +30,13 @@ import { changedFiles, statement } from './statement.js';
 import { afterEdit, changedAgainstMain, levelLines } from './told.js';
 import { updateLine } from './update-line.js';
 
-const usage = `carapace check [--json] [--no-build] [--no-update-line] [--root <folder>]
-               [--changed <file> --statement <file>] [--main <folder>]
-               [--axe <folder>] [--against <branch>]
+const usage = `carapace check [--json] [--no-build] [--no-browser] [--no-update-line]
+               [--root <folder>] [--against <branch>]
+               [--changed <file> --statement <file> --search <file>]
+               [--main <folder>] [--packages-read <n>] [--axe <folder>]
 
-  Checks every page in content/ against the block registry, the front
-  matter schema and the site's settings in its Astro config. When the
+  Checks every page in content/ against the block registry, the metadata
+  fields and the site's settings (carapace.settings.json). When the
   content has no errors, it builds the site into a temporary folder and
   checks every built page against the allow-list. Every problem is
   printed with where it is and its fix.
@@ -50,6 +50,8 @@ const usage = `carapace check [--json] [--no-build] [--no-update-line] [--root <
   --statement <file>  For CI. Where to write the statement: what the change
                       touches outside content, and what the checks found.
                       It needs --changed.
+  --search <file>     For CI. Where to write what search engines can lose
+                      by the change, for the guard.
 
   --main <folder>     For CI. The folder main is checked out in. With it,
                       check writes nothing into the site.
@@ -75,6 +77,8 @@ const usage = `carapace check [--json] [--no-build] [--no-update-line] [--root <
                       the check.
 
   --no-update-line    Don't ask npm whether a newer Carapace is out.
+                      Setting CARAPACE_NO_UPDATE_LINE does the same, and
+                      CARAPACE_NO_BROWSER is --no-browser.
 
   check keeps content/addresses.txt, the list of every address the site
   has had. It adds the addresses of new pages, and it fails when one in
@@ -113,7 +117,8 @@ carapace format [--root <folder>]
 
   --root <folder>  The site's root. The default is the current folder.
 
-carapace harden [--no-guard] [--repo <owner/name>] [--root <folder>]
+carapace harden [--no-guard | --guard [--app-id <id>]] [--repo <owner/name>]
+                [--root <folder>]
 
   Turns on the rules that protect the site's main branch on GitHub, with
   your own gh sign-in. Run it yourself: an agent on the web can't change a
@@ -208,11 +213,6 @@ async function secondOpinion(dist: string, folder: string): Promise<string[]> {
   }
 }
 
-/**
- * Builds the site into a temporary folder, the way `astro build` does, and
- * returns what the check on the built HTML found. The integration does the
- * checking: it writes its result to a file here, in place of stopping the build.
- */
 /** Astro's own command in a site's folder. It doesn't export its bin, so it is found next to its package.json. */
 function astroIn(root: string): string | undefined {
   try {
@@ -300,6 +300,11 @@ async function compared(root: string, against: Against, work: string): Promise<C
   }
 }
 
+/**
+ * Builds the site into a temporary folder, the way `astro build` does, and
+ * returns what the check on the built HTML found. The integration does the
+ * checking: it writes its result to a file here, in place of stopping the build.
+ */
 async function checkBuild(root: string, axeFolder?: string, against?: Against, browser = true): Promise<{ built: BuiltResult; axe?: string[]; compared?: Comparison | string; browser?: string } | { failure: string }> {
   const astro = astroIn(root);
   if (astro === undefined) {
@@ -328,7 +333,7 @@ async function checkBuild(root: string, axeFolder?: string, against?: Against, b
       };
     }
     const built = JSON.parse(readFileSync(resultFile, 'utf8')) as BuiltResult;
-    // The pages that carry a script, opened in a real browser (step L7). Four of its findings are errors and the rest are warnings. With no browser on the machine it says so in one line and the check goes on.
+    // Every built page, opened in a real browser. Four of its findings are errors and the rest are warnings. With no browser on the machine it says so in one line and the check goes on.
     const dist = path.join(work, 'dist');
     const legacy = new Set(built.legacy);
     const opened = browser ? await browse(dist, builtPages(dist).filter((file) => !legacy.has(`/${file.replace(/(^|\/)index\.html$/, '$1')}`))).catch(() => undefined) : undefined;

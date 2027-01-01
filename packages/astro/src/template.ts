@@ -32,7 +32,7 @@ export const pageFieldsShown: readonly string[] = ['title', 'description', 'date
  */
 export const pictureField = 'image';
 
-/** The metadata a template takes, and what each is for. Everything else belongs to an entry. */
+/** The metadata a template takes. Everything else belongs to an entry. */
 export const templateFields: readonly string[] = ['shape', 'sectionLinks'];
 
 const bare = (file: string): string => file.replace(new RegExp(`^${contentFolder}/`), '').replace(/\.mdoc$/, '');

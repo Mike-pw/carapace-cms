@@ -192,7 +192,8 @@ export function ownChecks(settings: Settings): CarapacePlugin[] {
       check: (site) => (site.built ? [] : formatProblems(site.pages)),
     },
     {
-      // content/site.json: a key that is a slip of a setting, and a finished site that doesn't say its address.
+      // content/site.json: a file that doesn't parse, an address that isn't one, a key that is a slip of a setting,
+      // and a finished site that doesn't say its address.
       name: `${ownPrefix}site-file`,
       check: (site) => (site.built ? noAddressProblems(site.root, site.built.pages) : [...siteFileProblems(site.root), ...siteKeyProblems(site.root), ...siteAddressProblems(site.root)]),
     },
@@ -201,7 +202,7 @@ export function ownChecks(settings: Settings): CarapacePlugin[] {
       check: (site) => (site.built ? [] : oldSettings(site.root, settings)),
     },
     {
-      // The site says which version its content is at. Migrations (v0.2) start from it.
+      // The site says which version its content is at. Migrations start from it.
       name: `${ownPrefix}version`,
       check: (site) => (site.built ? [] : versionProblems(site.root)),
     },
@@ -251,7 +252,7 @@ export function ownChecks(settings: Settings): CarapacePlugin[] {
     },
     {
       // What the files that can't run code hold, outside content/: a link, a submodule, a stylesheet that loads
-      // from another site, a data file that doesn't parse, an SVG with a script. New, so each is a warning.
+      // from another site, a data file that doesn't parse, an SVG with a script. Each is refused. The harm an owner wouldn't notice is a warning.
       name: `${ownPrefix}files`,
       check: (site) => (site.built ? [] : fileProblems(site.root)),
     },
