@@ -1,6 +1,6 @@
 {
   "name": "@carapace-cms/astro",
-  "version": "0.2.0-beta.18",
+  "version": "0.2.0-beta.19",
   "description": "Carapace, the AI-native CMS: an Astro integration. No server. No database. No admin.",
   "type": "module",
   "license": "MIT",
