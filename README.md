@@ -11,7 +11,7 @@
 
 Content is Markdoc in git, Astro builds plain HTML, and guardrails (a content grammar that can't contain code, checks on every change, instructions for agents) keep agent edits safe.
 
-**Status:** v2 is being rebuilt as an Astro integration. v0.1 is built: the integration renders pages from `content/` with 13 blocks, `carapace check` and the build refuse anything outside the block registry with the file, the line and a fix, every built page is checked against an allow-list and carries a strict Content Security Policy, and plugins can add a block, a metadata field or a check. It is on npm as `@carapace-cms/astro`, and the [starter](starter/) is built on it. v1 (MCP server, Workers, `carapace-cms@1.x` on npm) is on the [`v1.x` branch](https://github.com/Mike-pw/carapace-cms/tree/v1.x).
+**Status:** v2 is an Astro integration. 0.2 is in beta on npm's `next` tag, on the way to 1.0, and `npm create carapace@next` starts a site on it. The integration renders pages from `content/` with 30 blocks, `carapace check` and the build refuse anything outside the block registry with the file, the line and a fix, every built page is checked against an allow-list and carries a strict Content Security Policy, and plugins can add a block, a metadata field or a check. It is on npm as `@carapace-cms/astro`, and the [starter](starter/) is built on it. v1 (MCP server, Workers, `carapace-cms@1.x` on npm) is on the [`v1.x` branch](https://github.com/Mike-pw/carapace-cms/tree/v1.x).
 
 - [SPEC.md](SPEC.md): the design and the source of truth
 - [HANDOFF.md](HANDOFF.md): where things stand and what's next

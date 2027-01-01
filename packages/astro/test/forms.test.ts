@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
-import { drawnForms, fieldTypes, formAction, formChanges, formProblems, jsonLines, type Forms } from '../src/forms.js';
+import { drawnForms, fieldTypes, formAction, formChanges, formProblems, isPlaceholder, jsonLines, type Forms } from '../src/forms.js';
 import { settingsFile } from '../src/settings-file.js';
 import { statement } from '../src/statement.js';
 
@@ -99,6 +99,18 @@ describe('a form’s definition', () => {
     const one = (type: string): string => problemsOf({ c: { endpoint: 'https://f.example', fields: [{ name: 'a', label: 'A', type }] } })[0]?.fix ?? '';
     expect(one('emaill')).toMatch(/^Use "type": "email"\. /);
     expect(one('colour')).toBe('The types are text, email, phone, long-text, choice, checkbox, number, date, hidden.');
+  });
+
+  test.each(['<key>', '...', 'YOUR_ACCESS_KEY', 'your-key-here', 'xxxx', ' <the key> '])('a hidden value left as the placeholder %s is a warning: the form would deliver nothing', (value) => {
+    const forms = { contact: { endpoint: 'https://api.web3forms.com/submit', fields: [{ name: 'email', label: 'Email', type: 'email' }, { name: 'access_key', type: 'hidden', value }] } };
+    const [problem, ...rest] = problemsOf(forms);
+    expect(rest).toEqual([]);
+    expect(problem).toMatchObject({ level: 'warn', message: `The form 'contact' has a field 'access_key' whose value is '${value}', which looks like a placeholder. The form service will refuse what visitors send.` });
+    expect(problem?.fix).toContain('Put the real value in');
+  });
+
+  test.each(['a1b2c3d4-0000-4000-8000-123456789abc', 'yes', 'New enquiry from the site', 'x', '<b>bold</b> words'])('a real hidden value such as %s is not one', (value) => {
+    expect(isPlaceholder(value)).toBe(false);
   });
 
   test('two fields with one name fail, on the second one’s line, and say where the first is', () => {

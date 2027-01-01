@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { closest, distance, isNear } from '../closest.js';
-import { siteFile } from '../site.js';
+import { siteDetails, siteFile } from '../site.js';
 import type { Problem } from './page.js';
 
 /**
@@ -31,6 +31,32 @@ const lineOf = (text: string, key: string): number => {
   const at = text.indexOf(`"${key}"`);
   return at < 0 ? 1 : text.slice(0, at).split('\n').length;
 };
+
+/** What the layout would say is wrong with the file, or undefined when it reads. */
+export function siteFileBroken(root: string): string | undefined {
+  const file = read(root);
+  if (!file) return undefined;
+  try {
+    siteDetails(file.raw);
+    return undefined;
+  } catch (error) {
+    return error instanceof Error ? error.message : String(error);
+  }
+}
+
+/**
+ * A value in the file that can't be read, such as a closing time of "24:00". The build says so too, but only once a page
+ * is built, and a page with a `business` block was told the file had no business at all (a fresh agent's review, 2026-12-31).
+ */
+export function siteFileProblems(root: string): Problem[] {
+  const said = siteFileBroken(root);
+  const file = read(root);
+  if (said === undefined || !file) return [];
+  const what = said.startsWith(`${siteFile}: `) ? said.slice(siteFile.length + 2) : said;
+  // The first key the message names is where to look.
+  const key = [...what.matchAll(/"([A-Za-z]+)"/g)].map(([, name = '']) => name).find((name) => file.text.includes(`"${name}"`));
+  return [{ level: 'error', file: siteFile, line: key ? lineOf(file.text, key) : 1, message: `${siteFile} can’t be read as it is written: ${what}`, fix: `Fix that value in ${siteFile}. Nothing from the file is drawn until it reads.` }];
+}
 
 /** A key that reads as a slip of a setting the file doesn't have: `"nva"` for `"nav"`, `"fotter"` for `"footer"`. */
 export function siteKeyProblems(root: string): Problem[] {

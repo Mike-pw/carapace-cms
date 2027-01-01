@@ -175,9 +175,9 @@ describe('a page that shows less than it did on the main branch', () => {
 describe('the line at the end of the check', () => {
   test('says how many were opened, or why none was', () => {
     expect(browserLine({ pages: 0, looked: 0, problems: [] })).toBeUndefined();
-    expect(browserLine({ pages: 3, looked: 3, problems: [] })).toBe('3 pages opened in a browser, at a phone’s width and a computer’s, in light and in dark. Nothing found.');
+    expect(browserLine({ pages: 3, looked: 3, problems: [] })).toBe('3 pages opened in a browser, at a phone’s width and a computer’s, in light and in dark. Nothing found. Text over a picture or a gradient isn’t measured, so look at it yourself.');
     expect(browserLine({ pages: 12, looked: 12, scripted: 2, problems: [] })).toBe(
-      '12 pages opened in a browser, at a phone’s width and a computer’s, in light and in dark. The 2 with a script were opened with scripts off too. Nothing found.',
+      '12 pages opened in a browser, at a phone’s width and a computer’s, in light and in dark. The 2 with a script were opened with scripts off too. Nothing found. Text over a picture or a gradient isn’t measured, so look at it yourself.',
     );
     expect(browserLine({ pages: 1, looked: 1, scripted: 1, problems: [] })).toContain('It has a script, and was opened with scripts off too.');
     expect(browserLine({ pages: 9, looked: 4, problems: [] })).toContain('4 of 9 pages opened');

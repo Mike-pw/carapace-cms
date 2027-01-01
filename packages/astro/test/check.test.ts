@@ -84,7 +84,7 @@ describe('a page with five problems', () => {
   test('the command prints the same, and exits with 1', async () => {
     const result = await carapace('check', '--root', root);
     // Nothing is built while the content has errors, as in a build.
-    expect(result.stdout).toBe(`${expected}\nThe built pages are checked once the content has no errors.\n`);
+    expect(result.stdout).toBe(`${expected}\nThe built pages are checked once the content has no errors. Broken links, pages opened in a browser and what changed against main come then, so expect a second round.\n`);
     expect(result.code).toBe(1);
   });
 

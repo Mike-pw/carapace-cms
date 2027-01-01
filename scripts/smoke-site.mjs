@@ -120,7 +120,7 @@ const check = () => {
     // The check ends with a line about the browser: the page was opened and nothing was found, or this machine has no browser.
     // Either is a pass here, so the line is taken off before the rest is read exactly. A finding would not be.
     const said = execFileSync('npx', ['carapace', 'check'], { cwd: site, encoding: 'utf8', env: notCi });
-    return { code: 0, output: said.replace(/\n1 page (opened in a browser[^\n]* Nothing found\.|wasn’t opened in a browser[^\n]*)\n$/, '') };
+    return { code: 0, output: said.replace(/\n1 page (opened in a browser[^\n]* Nothing found\.[^\n]*|wasn’t opened in a browser[^\n]*)\n$/, '') };
   } catch (error) {
     return { code: error.status, output: `${error.stdout}${error.stderr}` };
   }

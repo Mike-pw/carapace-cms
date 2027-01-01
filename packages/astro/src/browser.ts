@@ -827,5 +827,5 @@ export function browserLine({ pages, looked, scripted = 0, problems, failure }: 
   if (failure) return `${count(pages, 'page')} ${pages === 1 ? 'wasn’t' : 'weren’t'} opened in a browser. ${failure} Set CARAPACE_CHROME to where one is, or run the check where there is one.`;
   const some = looked < pages ? `${looked} of ${count(pages, 'page')}` : count(pages, 'page');
   const twice = scripted === 0 ? '' : ` ${scripted === pages ? (pages === 1 ? 'It has a script, and was' : 'Each has a script, and was') : `The ${scripted} with a script ${scripted === 1 ? 'was' : 'were'}`} opened with scripts off too.`;
-  return `${some} opened in a browser, at a phone’s width and a computer’s, in light and in dark.${twice} ${problems.length === 0 ? 'Nothing found.' : `${count(problems.length, 'finding')}, above.`}`;
+  return `${some} opened in a browser, at a phone’s width and a computer’s, in light and in dark.${twice} ${problems.length === 0 ? 'Nothing found.' : `${count(problems.length, 'finding')}, above.`} Text over a picture or a gradient isn’t measured, so look at it yourself.`;
 }

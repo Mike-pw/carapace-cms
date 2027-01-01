@@ -234,7 +234,7 @@ function businessOf(raw: unknown): Business {
         throw wrong(`item ${index + 1} of "hours" needs "days" as a list of ${days.join(', ')}, ${sample}`);
       }
       if (typeof entry.opens !== 'string' || typeof entry.closes !== 'string' || !time.test(entry.opens) || !time.test(entry.closes)) {
-        throw wrong(`item ${index + 1} of "hours" needs "opens" and "closes" as 24-hour times, such as "09:00" and "17:30".`);
+        throw wrong(`item ${index + 1} of "hours" needs "opens" and "closes" as 24-hour times, such as "09:00" and "17:30". Midnight is "00:00", not "24:00".`);
       }
       return { days: list as Day[], opens: entry.opens, closes: entry.closes };
     });

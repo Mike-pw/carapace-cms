@@ -323,6 +323,10 @@ function whereWritten(root: string): { file: string; lineOf: (...parts: (string 
   return { file: config ? path.basename(config) : settingsFile, lineOf: () => 1 };
 }
 
+/** A value nobody filled in: `<key>`, `...`, `YOUR_KEY`, `xxxx`. */
+export const isPlaceholder = (value: unknown): boolean =>
+  typeof value === 'string' && (/^\s*<[^<>]*>\s*$/.test(value) || /^\s*(\.{3,}|…+|x{3,}|todo|tbd|changeme)\s*$/i.test(value) || /^\s*(your|my)[-_ ]/i.test(value));
+
 const example =
   '{ "name": "email", "label": "Email", "type": "email", "required": true }';
 
@@ -403,6 +407,14 @@ export function formProblems(root: string, forms: Forms): Problem[] {
               `${said} has a fallback with a field that isn't a hidden field with a name and a value.`,
               `A fallback sends what the visitor typed, and adds only fixed values of its own. Write each like { "name": "access_key", "type": "hidden", "value": "..." }.`,
             );
+          } else if (isPlaceholder(field.value)) {
+            problems.push({
+              level: 'warn',
+              file,
+              line: lineOf(form, 'fallback', 'fields', index, 'value'),
+              message: `${said} has a fallback with a field '${field.name}' whose value is '${field.value}', which looks like a placeholder. The second form service will refuse what visitors send.`,
+              fix: 'Put the real value in. If the owner hasn’t given it to you yet, ask, and say in your hand-over that the fallback can’t deliver until they do.',
+            });
           }
         });
         // A fallback's fixed value under a name the form already uses would be sent twice, and the service keeps one of them.
@@ -499,6 +511,15 @@ export function formProblems(root: string, forms: Forms): Problem[] {
       }
       if (type === 'hidden' && typeof field.value !== 'string') {
         error(at, `${what} that is hidden and has no value.`, 'Add "value": "...", the fixed value the form service asks for.');
+      } else if (type === 'hidden' && isPlaceholder(field.value)) {
+        // A guide's `<key>` left as it was: the form builds, passes, and delivers nothing (a fresh agent's review, 2026-12-31).
+        problems.push({
+          level: 'warn',
+          file,
+          line: lineOf(...at, 'value'),
+          message: `${what} whose value is '${field.value}', which looks like a placeholder. The form service will refuse what visitors send.`,
+          fix: 'Put the real value in, such as the access key the owner was sent. If they haven’t given it to you yet, ask, and say in your hand-over that the form can’t deliver until they do.',
+        });
       }
       if (type === 'hidden' && field.label !== undefined) {
         error([...at, 'label'], `${what} that is hidden and has a label.`, 'Take the label out. A visitor never sees a hidden field.');

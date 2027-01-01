@@ -31,7 +31,7 @@ export function levelLines(changed: readonly string[]): string[] {
   lines.push(
     top === 4
       ? 'A pull request with a level 4 file in it is refused whole. Take those files out, and put the change where the fix line says.'
-      : 'A pull request with a level 3 file in it needs the owner’s OK. Keep it apart from content changes that don’t need it, which pass by themselves.',
+      : 'A pull request with a level 3 file in it needs the owner’s OK. The site’s first build is one pull request whatever it holds. After that, keep it apart from content changes that don’t need it, which pass by themselves.',
   );
   return lines;
 }

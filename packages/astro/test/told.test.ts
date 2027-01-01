@@ -201,7 +201,7 @@ describe('what carapace check says about the files a change touches', () => {
     const run = spawnSync(process.execPath, [bin, 'check', '--no-build', '--root', root, '--changed', list, '--statement', path.join(root, 'statement.md')], { encoding: 'utf8' });
     expect(run.status).toBe(0);
     expect(run.stdout).toContain('src/blocks.mjs  Level 3, needs the owner’s OK  The site’s own blocks.');
-    expect(run.stdout).toContain('needs the owner’s OK. Keep it apart');
+    expect(run.stdout).toContain('needs the owner’s OK. The site’s first build is one pull request whatever it holds. After that, keep it apart');
   });
 
   test('with no list, git says what this branch changed against main', () => {

@@ -77,6 +77,30 @@ That one piece could serve three jobs.
 
 **If it is ever pulled out,** the work is a way to save a live site as a folder of files. The comparison itself needs no change.
 
+## From the fourth fresh agent's review
+
+It built a made-up roller disco on beta.18 with photos, a quiz and a price calculator (2026-12-31). What it found wrong is fixed. These are the ideas left.
+
+- **The day and the time in a formula.** "Open now" and "tonight" suit almost every local business, and the agent had to write a script for them. It needs a time zone in `content/site.json`, and a decision on what a visitor sees with scripts off, since the build can't know when the page is read.
+- **Carapace's stylesheet in a CSS layer**, so a rule of the site's own always wins whatever Carapace's selector weighs. One rule that lost was fixed by hand (the hero's headline). A layer fixes the whole class, but rules on old sites that lose today would start to win, so it wants a trial on real sites first.
+- **Sites in more than one language.**
+
+## Publishing without GitHub's screens
+
+Recorded 2026-12-31, from the fourth fresh agent's report card ("hide GitHub from owners") and a talk with Mike. A suggestion, not a plan, and not part of 1.0.
+
+**Where things stand.** Whoever uses Carapace has a coding agent, and a real site needs git and a real host, so those two are the least anyone can start with. Preview, publish and undo all exist already: a pull request's preview, a merge, a revert. Git is the store, so nothing like v1's server with its own database comes back. What is left is that Merge sits on a page built for developers.
+
+**Three ways to close that.**
+
+- **Content goes live with no click.** GitHub's auto-merge once the check and the guard pass. Nothing to build. Not recommended: nobody looked at the preview, and the checks can't tell whether new opening hours or a price are true. It gives up "an AI proposes, a person publishes".
+- **A Publish button on a page of ours, with Undo beside it.** The owner opens one link, sees the preview and what changed, and presses Publish. This needs an app that can write to the repository, so it is a second app and not a bigger guard. The free guard stays read-only and stores nothing, and a break-in there still can't change a site. A likely paid feature.
+- **Polish the hand-over.** The agent gives one link straight to the Merge button and a sentence on what it does. This is what 1.0 ships.
+
+**A bigger version.** A hosted, hands-off product where the owner only talks to an agent and never sees a repository or a host. That is a new product, not a feature of this one.
+
+**Before building any of it.** Watch two or three people who aren't developers take a site from nothing to live, and design from what stops them. Read v1's spec first for what was learned about sign-in and install friction.
+
 ## Which pages matter most
 
 The guard holds a change that can cost a live page its place in search results, and it treats every live page the same (step 8). It can't say "this is the page that brings the most visitors", because that number is in Search Console and not in the repository.
