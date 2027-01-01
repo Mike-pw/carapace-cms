@@ -234,6 +234,11 @@ describe('a site with its own embed list', () => {
     );
   });
 
+  test('an embedded page takes a shape, or a height of its own', () => {
+    expect(html).toContain(`<iframe class="media media-embed media-embed-9x16" src="https://player.vimeo.com/video/1084537" title="An upright film" ${attributes}></iframe>`);
+    expect(html).toContain(`<iframe class="media media-embed" src="https://www.loom.com/embed/e5b8c04bca094dd8a5507925ab887002" title="A page that needs room" height="700" ${attributes}></iframe>`);
+  });
+
   test('frame-src is exactly that list, so YouTube is no longer in it', () => {
     expect(directive(policyOf(html), 'frame-src')).toBe('frame-src https://player.vimeo.com https://www.loom.com');
   });
@@ -314,7 +319,7 @@ describe('a site with nothing of its own but content', () => {
     expect(built('about/index.html')).toContain(
       '<div class="footer-business"><address>4 Mill Lane<br>Riverside R1 2AB</address>' +
         '<p><a href="tel:+15550100">+1 555 0100</a><br><a href="mailto:hello@riversidebikes.example">hello@riversidebikes.example</a></p>' +
-        '<ul class="footer-hours"><li>Tue to Sat, 09:00 to 17:00</li></ul>' +
+        '<ul class="footer-hours"><li>Tue to Sat, 9:00 AM to 5:00 PM</li></ul>' +
         '<ul class="footer-profiles"><li><a href="https://www.instagram.com/riversidebikes">Instagram</a></li></ul></div>',
     );
   });

@@ -99,6 +99,12 @@ Recorded 2026-12-31, from the fourth fresh agent's report card ("hide GitHub fro
 
 **A bigger version.** A hosted, hands-off product where the owner only talks to an agent and never sees a repository or a host. That is a new product, not a feature of this one.
 
+**What an app with write access could take over** (Mike, 2027-01-01: "a lot more hands off"). Most of it is what the owner does by hand today, once: making the repository from the starter, switching on the rules that `carapace harden` switches on, connecting the host. After that: Publish and Undo, merging a dependency update whose checks pass, and putting the site back when a publish breaks it. None of it needs the app to write content. A pull request still comes from the owner's agent, and the app only merges one that passed the check and that a person pressed Publish on.
+
+**What it costs.** The guard today can be wrong about a check and nothing more. An app that can write to every site that installed it is worth breaking into, so it is built and reviewed as a separate thing, with its own keys, on its own account. It stays off by default, and a site works the same without it. Whoever runs it holds more than "no personal details" allows for today, since a Publish button needs to know who pressed it.
+
+**If it is tried before 1.0,** the first cut is a design and a trial on a test repository, not a release: which permissions, what a break-in could do with them, and whether one person who isn't a developer gets a site live faster with it than with the Merge link.
+
 **Before building any of it.** Watch two or three people who aren't developers take a site from nothing to live, and design from what stops them. Read v1's spec first for what was learned about sign-in and install friction.
 
 ## Which pages matter most

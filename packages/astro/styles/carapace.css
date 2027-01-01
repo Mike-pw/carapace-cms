@@ -1449,6 +1449,11 @@ button.button:is(:disabled, [aria-disabled='true']) {
   border-radius: var(--radius);
 }
 
+/* Straight under the header it touches it, as a cover hero does. */
+.site-header + .prose > .section-full:first-child {
+  margin-top: -2.5rem;
+}
+
 /* Two bands from edge to edge, one after the other, touch. */
 .section-full + .section-full {
   margin-top: -1.5rem;
@@ -1667,6 +1672,10 @@ a.card-dark h3::after {
 .media {
   display: block;
   border-radius: var(--radius-sm);
+}
+
+/* An embedded page with a height of its own keeps it. Everything else is as tall as its shape makes it. */
+.media:where(:not(iframe[height])) {
   height: auto;
 }
 
@@ -1674,6 +1683,24 @@ a.card-dark h3::after {
   width: 100%;
   aspect-ratio: 16 / 9;
   border: 0;
+}
+
+.media-embed-4x3 {
+  aspect-ratio: 4 / 3;
+}
+
+.media-embed-1x1 {
+  aspect-ratio: 1;
+}
+
+/* An upright film as wide as the column would be taller than the screen. */
+.media-embed-9x16 {
+  width: min(100%, 24rem);
+  aspect-ratio: 9 / 16;
+}
+
+.media-embed[height] {
+  aspect-ratio: auto;
 }
 
 .media-audio {

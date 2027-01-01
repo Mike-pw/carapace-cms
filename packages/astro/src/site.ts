@@ -44,7 +44,7 @@ export interface DrawnBusiness {
   address: readonly string[];
   phone?: { label: string; href: string };
   email?: { label: string; href: string };
-  /** One line for each entry of the hours: "Mon to Fri, 09:00 to 17:00". */
+  /** One line for each entry of the hours: "Mon to Fri, 9:00 AM to 5:00 PM", or "Mon to Fri, 09:00 to 17:00" where people use a 24-hour clock. */
   hours: readonly string[];
   /** Where the link to a map goes. None when there is no address and no `map`. */
   map?: string;
@@ -271,11 +271,30 @@ export function mapLink(business: Business): string | undefined {
   return lines.length > 0 ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(lines.join(', '))}` : undefined;
 }
 
+/**
+ * A time of day as the site's language writes it. Where people use a 12-hour
+ * clock it is "9:00 AM" (`en`, `en-CA`, `en-AU`). Everywhere else it stays as
+ * the file has it, "09:00" (`en-GB`, `de`, `fr`). The file holds 24-hour time,
+ * which is what search engines are told. With no language, or one the build
+ * doesn't know, as written.
+ */
+export function timeSaid(time: string, lang?: string): string {
+  const [hour, minute] = time.split(':').map(Number);
+  if (lang === undefined || hour === undefined || minute === undefined) return time;
+  try {
+    const clock = new Intl.DateTimeFormat(lang, { hour: 'numeric', minute: '2-digit', timeZone: 'UTC' });
+    // Some languages put a narrow space before AM. A plain one reads the same in a page and in its Markdown copy.
+    return clock.resolvedOptions().hour12 ? clock.format(new Date(Date.UTC(2000, 0, 1, hour, minute))).replace(/[\u00a0\u202f]/g, ' ') : time;
+  } catch {
+    return time;
+  }
+}
+
 /** The business's details as the `business` block draws them. Undefined when the site has none to draw. */
-export function drawnBusiness(business: Business | undefined, words: Readonly<Record<Day | 'to', string>> = defaultWords): DrawnBusiness | undefined {
+export function drawnBusiness(business: Business | undefined, words: Readonly<Record<Day | 'to', string>> = defaultWords, lang?: string): DrawnBusiness | undefined {
   if (!business) return undefined;
   const address = addressLines(business.address);
-  const hours = (business.hours ?? []).map((entry) => `${daysSaid(entry.days, words)}, ${entry.opens} ${words.to} ${entry.closes}`);
+  const hours = (business.hours ?? []).map((entry) => `${daysSaid(entry.days, words)}, ${timeSaid(entry.opens, lang)} ${words.to} ${timeSaid(entry.closes, lang)}`);
   if (address.length === 0 && !business.phone && !business.email && hours.length === 0) return undefined;
   const map = mapLink(business);
   return {

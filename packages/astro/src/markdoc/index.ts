@@ -136,6 +136,8 @@ export default function carapaceMarkdoc(): ResolvedAstroMarkdocConfig {
           // A Markdown image inside one of these is drawn the block's way: cropped to its shape, at its size.
           // The page is walked in order, so the block being walked is the one an image is inside.
           let inside: string | undefined;
+          // The part of each picture the block's crop keeps, when the block says one.
+          let kept: unknown;
           for (const name of Object.keys(pictureBlocks)) {
             const schema = config.tags?.[name];
             if (!schema?.render) continue;
@@ -144,11 +146,14 @@ export default function carapaceMarkdoc(): ResolvedAstroMarkdocConfig {
               transform: (each: Node, inner: Config) => {
                 const attributes = each.transformAttributes(inner);
                 const outer = inside;
+                const outerKept = kept;
+                kept = attributes.focus;
                 // A gallery that doesn't crop draws its pictures another way, so it goes by another name.
                 inside = name === 'gallery' && attributes.crop === false ? wholeGallery : name;
                 if (name === 'gallery' && attributes.lightbox === true) inside += opensLarge;
                 const children = each.transformChildren(inner);
                 inside = outer;
+                kept = outerKept;
                 return new Markdoc.Tag(schema.render, attributes, children);
               },
             } satisfies Schema;
@@ -172,7 +177,7 @@ export default function carapaceMarkdoc(): ResolvedAstroMarkdocConfig {
                 transform: (each) => {
                   const { src, alt, title, __optimizedSrc: file } = each.attributes as Record<string, unknown>;
                   // `file` is the picture as Astro read it, when it is beside the page. `src` is the address as written.
-                  return new Markdoc.Tag(drawn as string, { src: file ?? src, alt, title, ...first(), ...(inside ? { block: inside } : undefined), ...(inside?.endsWith(opensLarge) ? { number: (opened += 1) } : undefined) });
+                  return new Markdoc.Tag(drawn as string, { src: file ?? src, alt, title, ...first(), ...(inside ? { block: inside } : undefined), ...(inside && typeof kept === 'string' && kept !== 'center' ? { focus: kept } : undefined), ...(inside?.endsWith(opensLarge) ? { number: (opened += 1) } : undefined) });
                 },
               }
             : undefined;

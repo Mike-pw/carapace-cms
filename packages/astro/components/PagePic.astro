@@ -10,8 +10,10 @@ const images = import.meta.glob<{ default: ImageMetadata }>(
   '/content/**/*.{png,jpg,jpeg,webp,avif,gif,svg}',
   { eager: true },
 );
-const local = !/^(?:[a-z][a-z0-9+.-]*:|\/)/i.test(src);
-let image: ImageMetadata | undefined;
+// In a collection's template the picture is the entry's own, `image=$image`, which Astro has read already.
+const read = typeof src === 'object' && src !== null;
+const local = !read && !/^(?:[a-z][a-z0-9+.-]*:|\/)/i.test(src);
+let image: ImageMetadata | undefined = read ? src : undefined;
 if (local) {
   const page = Astro.locals.carapacePage;
   if (!page) throw new Error(`${block} can only load '${src}' from a page in content/.`);

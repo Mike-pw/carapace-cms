@@ -125,6 +125,7 @@ Made it? Tell us how it went.
 ```
 
 - **`$name` is a field of the entry**, in a sentence or a heading as `{% $title %}`, and in a block's option as `value=$serves`. The names are `title`, `description`, `date`, `updated` and the collection's own fields. It arrives as words: a date in the site's language, several values with commas between.
+- **`$image` is the entry's picture**, the `image` in its metadata. It goes in a block's `image` option and nowhere else: `{% hero image=$image alt=$title %}`. An entry with none gets the block without a picture.
 - **`{% body /%}` is where the entry's own words go.** Exactly one.
 - **Every other block works as on a page.** The metadata takes only `shape` and `sectionLinks`, and an entry may set its own.
 - **An entry then holds its fields and its words.** When the template has the `# ` heading, the entry has none.

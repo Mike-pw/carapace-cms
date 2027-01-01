@@ -12,7 +12,7 @@ import { iconSetName } from '../icons.js';
 import { exampleOf, isShownOnly, kindOf, listFields, listOf, listShape, showNames } from '../lists.js';
 import { tagSchemas } from '../markdoc/schema.js';
 import { pageSums } from '../sums.js';
-import { bodyTag, isTemplate, namesFor, templateFields, templateFor, templateName } from '../template.js';
+import { bodyTag, isTemplate, namesFor, pictureField, templateFields, templateFor, templateName } from '../template.js';
 import { tabAlone } from '../tab-sets.js';
 import { currentBlocks, namedBlocks, renamedTags, type Registry } from '../registry/index.js';
 import { settingsFrom, type Settings } from '../settings.js';
@@ -574,19 +574,24 @@ export function checkPage(
 
     if (!skipMarkdoc) {
       // Variables and functions, as a value or in the text.
-      const values = node.type === 'text' ? [node.attributes.content] : Object.values(node.attributes);
-      for (const value of values.flatMap((each) => [...Markdoc.Ast.getAstValues(each)])) {
+      const values: (readonly [string, unknown])[] = node.type === 'text' ? [['content', node.attributes.content]] : Object.entries(node.attributes);
+      for (const [held, value] of values.flatMap(([key, each]) => [...Markdoc.Ast.getAstValues(each)].map((found) => [key, found] as const))) {
         if (Markdoc.Ast.isVariable(value)) {
           const name = `$${value.path.join('.')}`;
           const top = String(value.path[0] ?? '');
           if (!template) {
             error(lineWith(node, name), `Variables are not allowed. Found ${name}.`, `Write the value out in place of ${name}. Only a collection's template takes one.`);
-          } else if (collection !== undefined && (!names.includes(top) || value.path.length > 1)) {
+          } else if (collection !== undefined && top === pictureField && value.path.length === 1) {
+            // The entry's picture is a file and no words, so it goes where a block takes a picture.
+            if (node.type !== 'tag' || held !== 'image') {
+              error(lineWith(node, name), `${name} is the entry's picture, and a picture goes in a block's image option.`, `Write it as {% hero image=${name} alt=$title /%}, or as image=${name} on a section.`);
+            }
+          } else if (collection !== undefined && ((!names.includes(top) && top !== pictureField) || value.path.length > 1)) {
             // In a template a `$` name is a field of the entry, and each is handed over as words.
             error(
               lineWith(node, name),
-              names.includes(top) ? `${name} reaches inside a field. A template prints a whole field.` : `${name} is not a field of the collection '${collection}'.`,
-              names.includes(top) ? `Write $${top}.` : `${didYouMean(top, names)}The fields are: ${list(names.map((each) => `$${each}`))}.`,
+              names.includes(top) || top === pictureField ? `${name} reaches inside a field. A template prints a whole field.` : `${name} is not a field of the collection '${collection}'.`,
+              names.includes(top) || top === pictureField ? `Write $${top}.` : `${didYouMean(top, names)}The fields are: ${list(names.map((each) => `$${each}`))}. The entry's picture is $${pictureField}, in a block's image option.`,
             );
           }
         } else if (Markdoc.Ast.isFunction(value)) {
@@ -703,6 +708,15 @@ export function checkPage(
         } else if (!isLocal(value)) {
           error(lineOf(node), `'${tag}' takes a file next to the page as its ${name}. Got '${value}'.`, `Put the file next to the page and name it, such as ${name}="./${name === 'poster' ? 'poster.jpg' : 'captions.vtt'}".`);
         }
+      }
+      // The shape or the height of an embedded page: for a page only, one of the two, and a height a screen can show.
+      if (tag === 'embed' && kind !== undefined && kind !== 'image') {
+        const { ratio, height } = node.attributes as { ratio?: unknown; height?: unknown };
+        for (const [name, value] of [['ratio', ratio], ['height', height]] as const) {
+          if (value !== undefined && kind !== 'page') error(lineOf(node), `'embed' has ${name}, and only an embedded page takes one.`, `Take ${name} out. A ${kind} is as tall as it is.`);
+        }
+        if (kind === 'page' && ratio !== undefined && height !== undefined) error(lineOf(node), `'embed' has both 'ratio' and 'height'.`, `Keep 'height' for a page that needs room, such as a booking form, or 'ratio' for a video or a map.`);
+        if (kind === 'page' && typeof height === 'number' && (!Number.isInteger(height) || height < 120 || height > 2000)) error(lineOf(node), `'embed' takes a height from 120 to 2000, in whole pixels. Got ${height}.`, 'Set a height in that range, such as height=700.');
       }
       if (tag === 'media' && (type === undefined || type === 'image') && typeof src === 'string' && src.startsWith('/')) picture(lineOf(node), src);
       // A collection the site's settings don't have, or a field the collection doesn't have.

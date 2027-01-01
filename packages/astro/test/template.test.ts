@@ -50,7 +50,7 @@ describe('which file is a template', () => {
     expect(pageFiles(root)).toEqual(['content/index.mdoc', 'content/recipes/index.mdoc', 'content/recipes/porridge.mdoc', 'content/recipes/shakshuka.mdoc']);
     expect(underscoreFiles(root)).toEqual([file]);
     expect(formattedFiles(root)).toContain(file);
-    expect(templatesIn(root, settings.lists)).toEqual({ recipes: { file, title: true, bodies: 1, headingsBefore: 1, shows: ['title', 'description', 'serves', 'minutes', 'date', 'tags'] } });
+    expect(templatesIn(root, settings.lists)).toEqual({ recipes: { file, title: true, bodies: 1, headingsBefore: 1, shows: ['image', 'title', 'description', 'serves', 'minutes', 'date', 'tags'] } });
   });
 
   test('it is content: level 1', () => {
@@ -73,7 +73,7 @@ describe('what a template is handed', () => {
 
   test('the contents list holds the template’s headings around the entry’s own', () => {
     const facts = templateFacts(source);
-    expect(facts).toEqual({ title: true, bodies: 1, headingsBefore: 1, shows: ['title', 'description', 'serves', 'minutes', 'date', 'tags'] });
+    expect(facts).toEqual({ title: true, bodies: 1, headingsBefore: 1, shows: ['image', 'title', 'description', 'serves', 'minutes', 'date', 'tags'] });
     const h = (depth: number, text: string): { depth: number; text: string } => ({ depth, text });
     // A heading that prints a field has no words until the page is drawn, so the title's is empty here.
     expect(headingsThrough([h(1, ''), h(2, 'Before you start'), h(2, 'Made it?')], [h(2, 'Method')], facts).map(({ text }) => text)).toEqual(['Before you start', 'Method', 'Made it?']);
@@ -91,26 +91,34 @@ describe('the check reads a template like a page, with its own rules', () => {
     const found = checkPage(source.replace('value=$serves', 'value=$serve'), file, settings);
     expect(found).toHaveLength(1);
     expect(found[0]?.message).toBe(`$serve is not a field of the collection 'recipes'.`);
-    expect(found[0]?.fix).toBe(`Did you mean 'serves'? The fields are: $title, $description, $date, $updated, $serves, $minutes, $tags.`);
-    expect(found[0]?.line).toBe(10);
+    expect(found[0]?.fix).toBe(`Did you mean 'serves'? The fields are: $title, $description, $date, $updated, $serves, $minutes, $tags. The entry's picture is $image, in a block's image option.`);
+    expect(found[0]?.line).toBe(12);
   });
 
   test('a $ name reaches no further than a field', () => {
-    expect(messages(source.replace('{% $tags %}', '{% $tags.first %}'))).toEqual(['24 $tags.first reaches inside a field. A template prints a whole field.']);
+    expect(messages(source.replace('{% $tags %}', '{% $tags.first %}'))).toEqual(['26 $tags.first reaches inside a field. A template prints a whole field.']);
+  });
+
+  test('the entry’s picture goes in a block’s image option, and nowhere else', () => {
+    expect(messages(source)).toEqual([]);
+    expect(messages(source.replace('{% $description %}', '{% $image %}'))).toEqual(['8 $image is the entry’s picture, and a picture goes in a block’s image option.'.replaceAll('’', "'")]);
+    expect(messages(source.replace('value=$serves', 'value=$image'))).toEqual(['12 $image is the entry’s picture, and a picture goes in a block’s image option.'.replaceAll('’', "'")]);
+    expect(messages(source.replace('image=$image', 'image=$image.src'))).toEqual(['5 $image.src reaches inside a field. A template prints a whole field.']);
+    expect(messages('# Hello\n\n{% hero image=$image alt="A pan" /%}\n', 'content/about.mdoc').join(' ')).toContain('Variables are not allowed. Found $image.');
   });
 
   test('a function is still refused', () => {
-    expect(messages(source.replace('{% $tags %}', '{% upper($tags) %}'))).toContain('24 Functions are not allowed. Found upper().');
+    expect(messages(source.replace('{% $tags %}', '{% upper($tags) %}'))).toContain('26 Functions are not allowed. Found upper().');
   });
 
   test('a missing body, a second one, and one that holds something', () => {
     expect(messages(source.replace('{% body /%}\n', ''))).toEqual([expect.stringContaining('The template has no {% body /%}')]);
-    expect(messages(source.replace('{% body /%}', '{% body /%}\n\n{% body /%}'))).toEqual(['21 The template has more than one {% body /%}.']);
-    expect(messages(source.replace('{% body /%}', '{% body %}\nWords.\n{% /body %}'))).toEqual([`19 'body' takes no options and holds nothing.`]);
+    expect(messages(source.replace('{% body /%}', '{% body /%}\n\n{% body /%}'))).toEqual(['23 The template has more than one {% body /%}.']);
+    expect(messages(source.replace('{% body /%}', '{% body %}\nWords.\n{% /body %}'))).toEqual([`21 'body' takes no options and holds nothing.`]);
   });
 
   test('a second # heading', () => {
-    expect(messages(source.replace('## Made it?', '# Made it?'))).toEqual([`21 The template has more than one '# ' heading.`]);
+    expect(messages(source.replace('## Made it?', '# Made it?'))).toEqual([`23 The template has more than one '# ' heading.`]);
   });
 
   test('its metadata takes a shape and section links, and nothing of one page', () => {
@@ -126,7 +134,7 @@ describe('the check reads a template like a page, with its own rules', () => {
   });
 
   test('every other block is checked as on a page', () => {
-    expect(messages(source.replace('{% callout %}', '{% callout type="loud" %}'))[0]).toContain('23 ');
+    expect(messages(source.replace('{% callout %}', '{% callout type="loud" %}'))[0]).toContain('25 ');
     expect(messages(source.replace('{% grid columns=2 %}', '{% grid columns=9 %}'))).toHaveLength(1);
   });
 });
@@ -147,9 +155,9 @@ describe('an entry of a collection with a template', () => {
   test('is warned of each field the template shows and it leaves out', () => {
     const found = check(root, settings).problems;
     expect(found.map(({ level, file: at, line, message }) => `${level} ${at}:${line} ${message}`)).toEqual(
-      ['minutes', 'date', 'tags'].map((name) => `warn content/recipes/porridge.mdoc:1 The collection's template shows '${name}', and this entry doesn't set it, so that place is empty on its page.`),
+      ['image', 'minutes', 'date', 'tags'].map((name) => `warn content/recipes/porridge.mdoc:1 The collection's template shows '${name}', and this entry doesn't set it, so that place is empty on its page.`),
     );
-    expect(found[0]?.fix).toBe('Add minutes: to the metadata. Or take $minutes out of content/recipes/_template.mdoc.');
+    expect(found[0]?.fix).toBe('Add image: to the metadata. Or take $image out of content/recipes/_template.mdoc.');
   });
 
   test('needs no # heading when the template draws the title', () => {
@@ -158,18 +166,18 @@ describe('an entry of a collection with a template', () => {
 
   test('and a # heading of its own is a second one', () => {
     const found = checkPage(words.replace('Soften an onion', '# Shakshuka\n\nSoften an onion'), entry, settings, undefined, { business: false, template: { title: true } });
-    expect(found.map(({ line, message }) => `${line} ${message}`)).toEqual([`12 The collection's template draws this page's title, so this is a second '# ' heading.`]);
+    expect(found.map(({ line, message }) => `${line} ${message}`)).toEqual([`13 The collection's template draws this page's title, so this is a second '# ' heading.`]);
     expect(found[0]?.fix).toContain(`The title comes from 'title' in the metadata.`);
   });
 
   test('still needs one when the template draws no title, or there is no template', () => {
-    expect(messages(words, entry, { business: false, template: { title: false } })).toEqual([`11 The page has no '# ' heading.`]);
-    expect(messages(words, entry)).toEqual([`11 The page has no '# ' heading.`]);
+    expect(messages(words, entry, { business: false, template: { title: false } })).toEqual([`12 The page has no '# ' heading.`]);
+    expect(messages(words, entry)).toEqual([`12 The page has no '# ' heading.`]);
   });
 
   test('a problem in its own words is at its own file and line', () => {
     const found = checkPage(`${words}\n{% nope /%}\n`, entry, settings, undefined, { business: false, template: { title: true } });
-    expect(found.map(({ file: at, line }) => `${at}:${line}`)).toEqual([`${entry}:20`]);
+    expect(found.map(({ file: at, line }) => `${at}:${line}`)).toEqual([`${entry}:21`]);
   });
 });
 
@@ -238,6 +246,10 @@ describe('the template fixture, built', () => {
     expect(html).toContain('<strong>35</strong> <span>Minutes</span>');
     expect(html).toContain('Published December 24, 2026.');
     expect(html).toContain('Tagged eggs, one pan.');
+    // The entry's picture, in the template's hero, with the entry's title as its words.
+    expect(html).toMatch(/<img[^>]*class="[^"]*hero-picture[^"]*"[^>]*>|<picture[^>]*class="[^"]*hero-picture/);
+    expect(html).toMatch(/src="[^"]*shakshuka\.[^"]*\.webp"/);
+    expect(html).toContain('alt="Shakshuka"');
     const order = ['Before you start', 'Soften an onion', 'id="method"', 'Cover until the whites are set', 'Made it?', 'Tell us how it went'].map((text) => html.indexOf(text));
     expect(order.every((at) => at > 0)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
@@ -248,6 +260,9 @@ describe('the template fixture, built', () => {
     expect(html).toContain('<h1 id="overnight-porridge">Overnight porridge</h1>');
     expect(html).toContain('Published .');
     expect(html).toContain('<strong></strong> <span>Minutes</span>');
+    // With no picture of its own the hero has none, and says so in its class.
+    expect(html).toContain('hero-plain');
+    expect(html).not.toContain('hero-picture');
     expect(html).toContain('Stir the oats into the milk');
   });
 
@@ -259,6 +274,8 @@ describe('the template fixture, built', () => {
   test('an entry’s Markdown copy is the page as drawn: the template filled in, around its own words', () => {
     const copy = built('recipes/shakshuka/index.md');
     expect(copy.startsWith('# Shakshuka\n\nEggs poached in a spiced tomato sauce')).toBe(true);
+    expect(copy).toContain('![Shakshuka](./shakshuka.png)');
+    expect(built('recipes/porridge/index.md')).not.toContain('![');
     expect(copy).toContain('- **4** Serves');
     expect(copy).toContain('Published December 24, 2026.');
     expect(copy.indexOf('## Before you start')).toBeLessThan(copy.indexOf('Soften an onion'));

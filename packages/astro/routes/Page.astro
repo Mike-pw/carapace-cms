@@ -12,7 +12,7 @@ import CodeCopy from '../components/CodeCopy.astro';
 import MarkdownImage from '../components/MarkdownImage.astro';
 import SectionLinkCopy from '../components/SectionLinkCopy.astro';
 import { isShownOnly, listOf, pagedBlock, partsOf } from '../dist/lists.js';
-import { bodyPropsVariable, bodyVariable, headingsThrough, isUnderscore, templateFacts, templateOf, wordsOf } from '../dist/template.js';
+import { bodyPropsVariable, bodyVariable, headingsThrough, isUnderscore, pictureField, templateFacts, templateOf, wordsOf } from '../dist/template.js';
 import { hasCodeBlock, hasSectionLinks, siteDetails } from '../dist/site.js';
 import { siteWords } from '../dist/words.js';
 
@@ -59,6 +59,7 @@ const hasCode = [page.body, template?.body].some((source) => typeof source === '
 // What every Content is handed, the template's and the entry's alike.
 const drawnWith = { carapaceImage: MarkdownImage, carapaceLang: lang, carapaceSectionLink: sectionLink, carapaceCodeCopy: hasCode ? words.copyCode : undefined };
 // In a template a $ name is a field of the entry, already as words.
-const fields = through ? wordsOf(lists[listOf(page.id, lists)], page.data, lang) : {};
+// The one that is no words is the entry's picture, for a block's image option. An entry with none has none there.
+const fields = through ? { ...wordsOf(lists[listOf(page.id, lists)], page.data, lang), [pictureField]: page.data.image } : {};
 ---
 <Layout page={page} headings={headings}><Content {...fields} {...drawnWith} {...(through ? { [bodyVariable]: own.Content, [bodyPropsVariable]: drawnWith } : {})} />{sectionLink && <SectionLinkCopy copied={words.linkCopied} />}{hasCode && <CodeCopy copied={words.codeCopied} />}{analytics && <Analytics />}</Layout>

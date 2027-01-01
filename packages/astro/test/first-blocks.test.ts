@@ -301,7 +301,7 @@ describe('the four blocks in a built site', () => {
     const html = built('split/index.html');
     expect(html).toContain(
       '<div class="business"><address>4 Mill Lane<br>Riverside R1 2AB</address><p><a href="tel:+15550100">+1 555 0100</a><br><a href="mailto:hello@riversidebikes.example">hello@riversidebikes.example</a></p>' +
-        '<ul class="business-hours"><li>Tue to Sat, 09:00 to 17:00</li></ul><p><a class="business-map" href="https://www.google.com/maps/search/?api=1&amp;query=4%20Mill%20Lane%2C%20Riverside%20R1%202AB">Get directions</a></p></div>',
+        '<ul class="business-hours"><li>Tue to Sat, 9:00 AM to 5:00 PM</li></ul><p><a class="business-map" href="https://www.google.com/maps/search/?api=1&amp;query=4%20Mill%20Lane%2C%20Riverside%20R1%202AB">Get directions</a></p></div>',
     );
     // A link and no frame: nothing of a map is loaded with the page.
     expect(html).not.toContain('<iframe');
@@ -309,7 +309,7 @@ describe('the four blocks in a built site', () => {
 
   test('the Markdown copy holds the hero’s words and picture, the lists, and the business’s details', () => {
     const copy = built('split/index.md');
-    for (const line of ['# Bikes fixed while you wait', '[Book a repair](/contact/)', '![Green hills](./hills.jpg)', '- **1,200** bikes a year', '1. **Book a time.** Online or by phone.', '4 Mill Lane, Riverside R1 2AB', '- Tue to Sat, 09:00 to 17:00', '[Get directions](']) {
+    for (const line of ['# Bikes fixed while you wait', '[Book a repair](/contact/)', '![Green hills](./hills.jpg)', '- **1,200** bikes a year', '1. **Book a time.** Online or by phone.', '4 Mill Lane, Riverside R1 2AB', '- Tue to Sat, 9:00 AM to 5:00 PM', '[Get directions](']) {
       expect(copy).toContain(line);
     }
     // A decorative picture says nothing, so it isn't in the copy.

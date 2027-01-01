@@ -9,11 +9,14 @@ import { siteWords } from '../dist/words.js';
 
 // Props come from the block registry, through the Markdoc schema, with defaults filled in.
 // `kind` and `block` aren't attributes an author writes: the old `media` block says what it was told, and its own name.
-const { src, alt, poster, captions, kind = sourceKind(src), block = 'embed' } = Astro.props;
+const { src, alt, poster, captions, ratio = '16:9', height, kind = sourceKind(src), block = 'embed' } = Astro.props;
 // The check says the same, with the line and what to write.
 if (kind === 'image') throw new Error(`embed takes no picture. Got '${src}'. Write it as Markdown: ![${alt}](${src}).`);
 // The class an embedded page has had from the start, so a site's own styles for it hold.
-const classes = `media media-${kind === 'page' ? 'embed' : kind}`;
+// A page with a height of its own has no shape. The check holds the range, with the line.
+const tall = kind === 'page' && typeof height === 'number' ? Math.min(2000, Math.max(120, Math.round(height))) : undefined;
+const shape = kind === 'page' && tall === undefined && ratio !== '16:9' ? ` media-embed-${ratio.replace(':', 'x')}` : '';
+const classes = `media media-${kind === 'page' ? 'embed' : kind}${shape}`;
 
 // A file next to the page goes through Astro's pipeline, the same way ![alt](./file.png) does:
 // a poster is optimised, and video and audio get a hashed address.
@@ -61,4 +64,4 @@ const { lang, words } = siteWords(site);
   </video>
 )}
 {kind === 'audio' && <audio class={classes} src={url} controls aria-label={alt}></audio>}
-{kind === 'page' && <iframe class={classes} src={src} title={alt} loading="lazy" {...embedAttributes}></iframe>}
+{kind === 'page' && <iframe class={classes} src={src} title={alt} height={tall} loading="lazy" {...embedAttributes}></iframe>}
