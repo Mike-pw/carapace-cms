@@ -2,7 +2,7 @@
   "name": "guard",
   "private": true,
   "type": "module",
-  "description": "The Carapace guard: a GitHub app's Worker that passes a content-only change and holds anything else for the owner's yes.",
+  "description": "The Carapace guard: a GitHub app's Worker that passes a content-only change, holds a change to the site's own files for the owner's yes, and refuses a change to Carapace's.",
   "scripts": {
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.test.json",
     "test": "vitest run"

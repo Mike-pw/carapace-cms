@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { LOOK_FIRST } from '../src/classify.js';
+import { LOOK_FIRST, LOOK_FIRST_FORK } from '../src/classify.js';
 import { AGENT_LINE } from '../src/pages.js';
 import { ORIGIN, fixture, send, webhook, world, type World } from './helpers.js';
 
@@ -851,5 +851,37 @@ describe('why a sign-in missed is in the log, as one of a fixed few words', () =
   it('an answer with a login and no account number is nobody', async () => {
     const { w, yesUrl } = await heldWorld({ user: new Response(JSON.stringify({ login: 'octo-owner' }), { status: 200 }) });
     expect(await outcomes(() => send(w, callback(yesUrl)))).toEqual(['miss-user', 'sign-in-again']);
+  });
+});
+
+describe('a content change from a fork, at the page and on the approved check', () => {
+  const content = fixture('pull_request.opened.content');
+  const head = JSON.parse(content).pull_request.head.sha as string;
+
+  it('says why it waits, and the approved check says content and not “outside the site’s content”', async () => {
+    const w = world({ files: { 1: [{ filename: 'content/g1-note.mdoc' }] }, pulls: { 1: { sha: head, changed_files: 1, state: 'open', fork: true } } });
+    await send(w, webhook('pull_request', content));
+    const { res } = await signedIn(w, w.checks[0].details_url);
+    const html = await res.text();
+    expect(res.status).toBe(200);
+    expect(html).toContain('It comes from a copy of the repository');
+    expect(html).not.toContain('GitHub now lists nothing in this change');
+    // No check can comment on a pull request from a fork, so the owner is sent to the check itself.
+    expect(w.checks[0].output.summary).toContain(LOOK_FIRST_FORK);
+    expect(html).toContain(LOOK_FIRST_FORK);
+    expect(html).not.toContain(LOOK_FIRST);
+    const done = await send(w, approve(grantOf(html)));
+    expect(done.res.status).toBe(200);
+    const last = w.checks.at(-1);
+    expect(last).toMatchObject({ conclusion: 'success', output: { title: 'Approved by the owner' } });
+    expect(last.output.summary).toContain('only touches the site’s content, and it comes from a copy of the repository');
+    expect(last.output.summary).not.toContain('outside the site’s content');
+  });
+
+  it('a change to the site’s own files still says so when it is approved', async () => {
+    const { w, yesUrl } = await heldWorld();
+    const { res } = await signedIn(w, yesUrl);
+    await send(w, approve(grantOf(await res.text())));
+    expect(w.checks.at(-1).output.summary).toContain('This change touches something outside the site’s content.');
   });
 });

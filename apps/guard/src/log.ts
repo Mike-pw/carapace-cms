@@ -36,7 +36,6 @@ export type Outcome =
   | 'refused-too-big'
   | 'other-base'
   | 'moved'
-  | 'check-refused'
   | 'bad-link'
   | 'shown'
   | 'step'

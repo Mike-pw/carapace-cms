@@ -58,13 +58,13 @@ async function once(deps: Deps, token: string, repo: string, number: number, sha
   return { verdict: classify(files, before.changedFiles, plan), fork: before.fork };
 }
 
-/** Whether two answers are the same answer: used to look again after a check is posted. */
 /** A short mark of one verdict, sealed into the approve page so the button passes only what the page showed. */
 export async function markOf(verdict: Verdict): Promise<string> {
   const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify(verdict)));
   return [...new Uint8Array(hash).slice(0, 16)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
 }
 
+/** Whether two answers are the same answer: used to look again after a check is posted. */
 export const sameAnswer = (a: Judged, b: Judged): boolean => JSON.stringify(a) === JSON.stringify(b);
 
 /** Said on a commit that changed while it was being read, when a check had already been posted on it. */
