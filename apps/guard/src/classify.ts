@@ -102,6 +102,9 @@ export function explain(verdict: Verdict): string {
 /** Where the owner is sent for what to look at. The same words for every site: the guard reads no file. */
 export const LOOK_FIRST = 'The check’s comment on this pull request says what to look at first.';
 
+/** The same for a change from a fork, which GitHub lets no check comment on: what it found is on the check itself. */
+export const LOOK_FIRST_FORK = 'The check named “check” on this pull request says what to look at first.';
+
 /**
  * The check's summary, as Markdown. It names the kinds of file and never a
  * file: for each, what it decides and where the change belongs instead.

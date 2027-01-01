@@ -8,7 +8,7 @@
 // from themselves. So the yes is one sign-in and one button, with no captcha,
 // no second sign-in and nothing that needs a person's address (the spec,
 // "Who the guard protects, and from what").
-import { canBeApproved, changesPackages, explain, LOOK_FIRST, type Verdict } from './classify.js';
+import { canBeApproved, changesPackages, explain, LOOK_FIRST, LOOK_FIRST_FORK, type Verdict } from './classify.js';
 import type { Deps, Env } from './env.js';
 import { accessNow, accessOf, isLimit, jobResult, limitBeforeCode, signIn, postCheck, pullNow, repositoryToken, signInUrl, JOB_NAME, type Access, type JobResult } from './github.js';
 import { judge, markOf, sameAnswer, MOVED } from './judge.js';
@@ -105,7 +105,7 @@ interface HeldParts {
 }
 
 /** `fold` puts a kind's files behind one line the owner can open, for a page that shows one box at a time. */
-function heldParts(verdict: Verdict, codes?: readonly SearchCode[], fold = false): HeldParts {
+function heldParts(verdict: Verdict, codes?: readonly SearchCode[], fold = false, fork = false): HeldParts {
   // Held for what search engines can lose: said in the guard's own words, since no page was ever sent to it.
   if (verdict.pass && codes) {
     return {
@@ -121,6 +121,8 @@ function heldParts(verdict: Verdict, codes?: readonly SearchCode[], fold = false
       outro: '\n<p>If you meant that, approve it. If not, close this tab and tell whoever made the change.</p>',
     };
   }
+  // Content from a fork: nothing in it needs a yes, and the site's check could not vouch for it.
+  if (verdict.pass && fork) return { intro: '<p>This change only touches the site’s content. It comes from a copy of the repository, where the site’s check can’t prove that it ran, so it waits for you. If you know who sent it and you want it, approve it.</p>', boxes: [], outro: '' };
   if (verdict.pass) return { intro: '<p>GitHub now lists nothing in this change that needs your approval. Approving lets it through as it is.</p>', boxes: [], outro: '' };
   if (!('sorted' in verdict)) return { intro: `<p>${escapeHtml(explain(verdict))}</p>`, boxes: [], outro: '' };
   // Each kind of file, with what it decides and what to look at. The paths are shown here, after the sign-in, and nowhere else.
@@ -150,8 +152,8 @@ ${files}${look}
   return { intro: `<p>It changes ${verdict.held.length === 1 ? 'this file' : `these ${verdict.held.length} files`} outside the site’s pages and images.</p>`, boxes, outro: '' };
 }
 
-function heldList(verdict: Verdict, codes?: readonly SearchCode[]): string {
-  const { intro, boxes, outro } = heldParts(verdict, codes);
+function heldList(verdict: Verdict, codes?: readonly SearchCode[], fork = false): string {
+  const { intro, boxes, outro } = heldParts(verdict, codes, false, fork);
   return boxes.length > 0 ? `${intro}\n${boxes.join('\n')}${outro}` : intro;
 }
 
@@ -237,12 +239,9 @@ export async function handleCallback(url: URL, env: Env, deps: Deps): Promise<Re
   }
   const code = url.searchParams.get('code');
   let found = code ? await signIn(env, deps, code) : { miss: 'miss-code' as const };
-  // GitHub has been seen to refuse the first ask and take the next (2026-12-29, six sign-ins in a row). With the
-  // reason in the log it was "slow down", answered in 68 ms, and the same person got through 29 seconds later:
-  // so it is not the hourly limit. Why GitHub says it is not known: one guess is a limit on the address the guard's
-  // request leaves from, which other Workers share. A limit met before the code was read should leave the code
-  // unused, so the same code is asked about again, twice at most, a second and then two seconds later. A refused code is asked about once
-  // more, as before. The log says which ask worked, so this is kept or taken out on what it shows.
+  // GitHub has been seen to refuse the first ask with "slow down" and take the next (2026-12-29). It is not the
+  // hourly limit, and why is not known. A limit met before the code was read leaves the code unused, so the same
+  // code is asked about again, twice at most, a second and then two seconds later. The log says which ask worked.
   for (let asked = 0; code && 'miss' in found && asked < ASK_AGAIN_AFTER_MS.length; asked += 1) {
     const limited = limitBeforeCode(found.miss);
     if (!limited && !(found.miss === 'miss-code' && asked === 0)) break;
@@ -326,7 +325,7 @@ export async function handleReview(url: URL, env: Env, deps: Deps): Promise<Resp
   // of text with a button under it (Mike, 2026-12-31). Which one is showing is sealed into the page's own address,
   // so nothing is kept and no script runs, and the button is only ever on the last.
   const where = `<p class="where">Pull request ${escapeHtml(held.n)} in <code>${escapeHtml(held.r)}</code>, commit <code>${escapeHtml(held.s.slice(0, 7))}</code>.</p>`;
-  const { intro, boxes, outro } = heldParts(verdict, held.c, true);
+  const { intro, boxes, outro } = heldParts(verdict, held.c, true, judged.fork);
   const last = boxes.length - 1;
   const at = boxes.length > 1 && typeof grant.at === 'number' && Number.isInteger(grant.at) ? Math.min(Math.max(grant.at, 0), last) : 0;
   if (boxes.length > 1 && at < last) {
@@ -349,8 +348,8 @@ ${agents}`,
   return page(
     'Approve this change?',
     `${where}
-${boxes.length > 1 ? `<p class="step">${boxes.length} of ${boxes.length}</p>\n${boxes[last]}${outro}` : heldList(verdict, held.c)}
-${packages || boxes.length <= 1 ? `<p>${packages}${boxes.length > 1 ? '' : escapeHtml(LOOK_FIRST)}</p>\n` : ''}<form method="post" action="/approve">
+${boxes.length > 1 ? `<p class="step">${boxes.length} of ${boxes.length}</p>\n${boxes[last]}${outro}` : heldList(verdict, held.c, judged.fork)}
+${packages || boxes.length <= 1 ? `<p>${packages}${boxes.length > 1 ? '' : escapeHtml(judged.fork ? LOOK_FIRST_FORK : LOOK_FIRST)}</p>\n` : ''}<form method="post" action="/approve">
 <input type="hidden" name="grant" value="${escapeHtml(await seal(env, { ...grant, saw: await markOf(verdict) }))}">
 <button class="button" type="submit">Approve this change</button>
 </form>
@@ -412,10 +411,16 @@ export async function handleApprove(request: Request, env: Env, deps: Deps): Pro
     log('yes.approve', held.a, stopped.status === 403 ? 'refused' : 'job-not-done', deps.now() - startedAt);
     return stopped;
   }
+  // Why it was held, so the approved check doesn't say a content change touched something else.
+  const why = !verdict.pass
+    ? 'This change touches something outside the site’s content.'
+    : held.c
+      ? 'This change only touches the site’s content, and search engines can lose something by it.'
+      : 'This change only touches the site’s content, and it comes from a copy of the repository.';
   await postCheck(deps, token, held.r, held.s, {
     conclusion: 'success',
     title: 'Approved by the owner',
-    summary: 'This change touches something outside the site’s content. It was held, and the owner signed in and approved this commit.',
+    summary: `${why} It was held, and the owner signed in and approved this commit.`,
   });
   // Looked at once more after the approval is posted. If the pull request is not what was approved, the approval is taken back.
   const after = await judge(deps, token, held.r, held.n, held.s, planFor(held.a)).catch(() => null);

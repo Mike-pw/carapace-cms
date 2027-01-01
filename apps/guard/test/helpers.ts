@@ -55,11 +55,10 @@ export interface World {
   access: Record<string, string>;
   /** Who a sign-in code belongs to. */
   codes: Record<string, string>;
-  /** Set to make every call to api.github.com fail. */
   /** The site's own check job on a commit, as GitHub lists check runs. Nothing listed means the job never ran. */
   jobs: Record<string, { name?: string; status: string; conclusion: string | null; app?: { id: number } }[]>;
+  /** Set to make every call to api.github.com fail. */
   down: boolean;
-  /** Set to make GitHub refuse a sign-in the way it does when an app asks too often. */
   /** GitHub says to slow down at the sign-in: always, or this many times and then not. */
   limited?: boolean | number;
   /** The number of each login's account. Anyone not listed is 7001. */

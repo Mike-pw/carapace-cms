@@ -1,6 +1,6 @@
 {
   // The Carapace guard. Deployed by its owner, by hand, to a Cloudflare account
-  // that holds nothing else and has no agent connected to it (docs/guard-deploy.md, step G3).
+  // that holds nothing else and has no agent connected to it (docs/guard-deploy.md).
   "name": "carapace-guard",
   "main": "src/index.ts",
   "compatibility_date": "2026-12-01",

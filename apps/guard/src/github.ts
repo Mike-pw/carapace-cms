@@ -10,7 +10,7 @@ export const CHECK_NAME = 'carapace-guard';
 
 /** A call GitHub refused. `what` is one of this file's own short words, never GitHub's text. */
 export class GitHubFailed extends Error {
-  constructor(readonly what: 'token' | 'files' | 'check' | 'pull' | 'permission' | 'sign-in' | 'job', readonly status: number) {
+  constructor(readonly what: 'token' | 'files' | 'check' | 'pull' | 'permission' | 'sign-in' | 'job' | 'down', readonly status: number) {
     super(`${what} ${status}`);
   }
 }
@@ -37,8 +37,8 @@ async function call(deps: Deps, pathname: string, token: string, init: { method?
     },
     ...(init.body === undefined ? {} : { body: JSON.stringify(init.body) }),
   });
-  // GitHub being down is not the same as a wrong code: one is a 502, the other a 400.
-  if (res.status >= 500) throw new GitHubFailed('sign-in', res.status);
+  // GitHub being down is not the same as GitHub saying no: the caller decides what a refusal means.
+  if (res.status >= 500) throw new GitHubFailed('down', res.status);
   let json: unknown = null;
   try {
     json = await res.json();

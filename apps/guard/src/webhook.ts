@@ -2,7 +2,7 @@
 // GitHub is answered first and the work is done after, because it waits ten
 // seconds and listing a very large change takes longer (step G1).
 import { AGENT_LINE } from './pages.js';
-import { canBeApproved, changesPackages, explain, summarise, LOOK_FIRST, type Verdict } from './classify.js';
+import { canBeApproved, changesPackages, explain, summarise, LOOK_FIRST, LOOK_FIRST_FORK, type Verdict } from './classify.js';
 import type { Context, Deps, Env } from './env.js';
 import { JOB_NAME, postCheck, repositoryToken } from './github.js';
 import { judge, sameAnswer, MOVED, type Judged } from './judge.js';
@@ -90,7 +90,7 @@ async function review(env: Env, deps: Deps, origin: string, held: Held, startedA
     if (verdict.pass && judged.fork) {
       // No token comes from a fork's run, so the owner is the one to pass it.
       const yesUrl = `${origin}/yes?t=${await seal(env, held)}`;
-      await postCheck(deps, token, held.r, held.s, { conclusion: 'action_required', title: 'Needs your OK', summary: `${FROM_A_FORK} ${LOOK_FIRST}\n\n[Open the page to approve](${yesUrl})\n\n${AGENT_LINE}`, detailsUrl: yesUrl });
+      await postCheck(deps, token, held.r, held.s, { conclusion: 'action_required', title: 'Needs your OK', summary: `${FROM_A_FORK} ${LOOK_FIRST_FORK}\n\n[Open the page to approve](${yesUrl})\n\n${AGENT_LINE}`, detailsUrl: yesUrl });
       log('webhook.pull_request', held.a, 'held-fork', deps.now() - startedAt);
       return;
     } else if (verdict.pass) {
