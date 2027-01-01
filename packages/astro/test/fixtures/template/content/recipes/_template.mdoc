@@ -2,9 +2,11 @@
 shape: article
 ---
 
+{% hero image=$image alt=$title layout="stacked" %}
 # {% $title %}
 
 {% $description %}
+{% /hero %}
 
 {% grid columns=2 %}
 {% stat value=$serves label="Serves" /%}

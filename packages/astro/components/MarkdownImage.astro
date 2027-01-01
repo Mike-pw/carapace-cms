@@ -10,7 +10,8 @@ import LightboxMove from './LightboxMove.astro';
 // thumbnails of one shape, a carousel's are one shape and one width, and a row of logos is small ones.
 // A gallery with lightbox=true adds '+lightbox' to its name, and each picture opens large.
 // `number` is which of the page's pictures that open large this one is, counted where the page is walked in order.
-const { src, alt = '', first, block = '', number } = Astro.props;
+// `focus` is the part of the picture a block's crop keeps, when the block says one.
+const { src, alt = '', first, block = '', number, focus } = Astro.props;
 const image = typeof src === 'object' ? src : undefined;
 const [inside, large] = block.split('+');
 const ways = {
@@ -21,7 +22,8 @@ const ways = {
   // A logo keeps its own shape, and is drawn small.
   logos: { class: 'logos-picture', shown: 160 },
 };
-const how = ways[inside] ?? { class: 'media media-image' };
+const way = ways[inside] ?? { class: 'media media-image' };
+const how = focus && way.ratio ? { ...way, focus } : way;
 const id = `lightbox-${number}`;
 // The bar under a picture that is open large is drawn hidden. The script shows it (src/lightbox-move.ts), so with scripts off the picture opens and closes as it always did.
 const { words } = siteWords(site);

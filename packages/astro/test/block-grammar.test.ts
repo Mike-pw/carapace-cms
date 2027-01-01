@@ -94,6 +94,19 @@ describe('what an embed is, from its address', () => {
     }
   });
 
+  test('a shape or a height is for an embedded page only, one of the two, and a height a screen can show', () => {
+    const film = 'src="https://player.vimeo.com/video/76979871" alt="A tour"';
+    const messages = (body: string): string[] => said(body).map(({ message }) => message);
+    expect(messages(`{% embed ${film} ratio="9:16" /%}`)).toEqual([]);
+    expect(messages(`{% embed ${film} height=700 /%}`)).toEqual([]);
+    expect(messages(`{% embed ${film} ratio="3:2" /%}`)).toHaveLength(1);
+    expect(messages(`{% embed ${film} ratio="4:3" height=700 /%}`)).toEqual(["'embed' has both 'ratio' and 'height'."]);
+    expect(messages(`{% embed ${film} height=40 /%}`)).toEqual(["'embed' takes a height from 120 to 2000, in whole pixels. Got 40."]);
+    expect(messages(`{% embed ${film} height=700.5 /%}`)).toEqual(["'embed' takes a height from 120 to 2000, in whole pixels. Got 700.5."]);
+    expect(messages('{% embed src="./tour.mp4" alt="A tour" height=700 /%}')).toEqual(["'embed' has height, and only an embedded page takes one."]);
+    expect(messages('{% embed src="./bell.mp3" alt="A bell" ratio="1:1" /%}')).toEqual(["'embed' has ratio, and only an embedded page takes one."]);
+  });
+
   test('a poster and captions are for a video only', () => {
     expect(said('{% embed src="./tour.mp4" alt="A tour" poster="./a.jpg" captions="./a.vtt" /%}')).toEqual([]);
     expect(said('{% embed src="https://player.vimeo.com/video/76979871" alt="A tour" poster="./a.jpg" /%}').map(({ message }) => message)).toEqual(["'embed' has poster, and only a video takes one."]);

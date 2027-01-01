@@ -6,8 +6,8 @@ import { siteWords } from '../dist/words.js';
 
 // Props come from the block registry, through the Markdoc schema, with defaults filled in.
 const { map } = Astro.props;
-const { words } = siteWords(site);
-const drawn = drawnBusiness(siteDetails(site).business, words);
+const { lang, words } = siteWords(site);
+const drawn = drawnBusiness(siteDetails(site).business, words, lang);
 if (!drawn) {
   throw new Error(
     `A page uses the business block, and content/site.json has no details for it to draw. ` +

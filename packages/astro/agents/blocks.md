@@ -9,7 +9,7 @@ Find what the page wants to show in the lists, then read only the file of each b
 ## Layout
 
 - `hero`: A page, most often the home page, opens with what the site is for and the one thing to do next. Once a page, at its top, holding the page’s `# Heading`.
-- `section`: A page has distinct parts and one needs its own background or breathing room.
+- `section`: One part of a page needs its own background or room.
 - `grid`: Several items of the same kind sit side by side, such as cards, plans, people or stats. For a picture beside words, two columns with `align="center"`: the picture, then a stack of the words.
 - `stack`: A few unlike items belong together in a line. For matching items in columns, use grid.
 - `aside`: A quiet side remark the page still makes sense without. For a point the reader must not miss, use callout.
@@ -37,7 +37,7 @@ Find what the page wants to show in the lists, then read only the file of each b
 - `figure`: Something needs a caption or credit that stays attached to it. A picture with none is plain Markdown.
 - `gallery`: Several pictures of the same kind are shown together, such as finished work or the premises. Holds Markdown images and nothing else.
 - `carousel`: More items of one kind than fit in a row, where the first few matter most: pictures, cards or quotes. Each picture, block or paragraph between the tags is one item. For a few items, use grid.
-- `embed`: The page plays something, or shows a map or a video from its host. A picture is plain Markdown, `![alt](./file.jpg)`.
+- `embed`: The page plays something, or shows a page from its host. A picture is plain Markdown, `![alt](./file.jpg)`.
 - `logos`: A page names the brands a business stocks, its clients or where it has been written about. Holds Markdown images and nothing else, each with the name as its alt text. Use only logos the person has the right to show.
 
 ## Data

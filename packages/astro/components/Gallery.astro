@@ -1,6 +1,7 @@
 ---
 // Pictures in a grid. The pictures are the page's own Markdown images, cropped to one shape by the build.
 // With crop=false each keeps its own shape, and they fill columns from the top of each.
+// `focus` is read where the pictures are drawn (src/markdoc/index.ts).
 const { columns, crop = true } = Astro.props;
 ---
 <div class={`gallery gallery-${columns}${crop ? '' : ' gallery-whole'}`}><slot /></div>

@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, test } from 'vitest';
-import { daysSaid, dial, isCurrent, profileName, siteDetails } from '../src/site.js';
+import { daysSaid, dial, drawnBusiness, isCurrent, profileName, siteDetails, timeSaid } from '../src/site.js';
 
 describe('what the default layout reads from content/site.json', () => {
   test('a site with no file gets no name, no menu, no footer line and the link to Carapace', () => {
@@ -99,6 +99,23 @@ describe('the business’s details', () => {
     expect(daysSaid(['Sat', 'Sun'])).toBe('Sat, Sun');
     expect(daysSaid(['Fri', 'Mon', 'Wed'])).toBe('Mon, Wed, Fri');
     expect(daysSaid(['Sun', 'Mon', 'Tue', 'Wed', 'Fri'])).toBe('Mon to Wed, Fri, Sun');
+  });
+
+  test('a time is written as the site’s language writes it: twelve hours where people use them, as the file has it elsewhere', () => {
+    expect(timeSaid('09:00', 'en')).toBe('9:00 AM');
+    expect(timeSaid('17:30', 'en')).toBe('5:30 PM');
+    expect(timeSaid('00:00', 'en')).toBe('12:00 AM');
+    expect(timeSaid('12:00', 'en-US')).toBe('12:00 PM');
+    for (const lang of ['en-GB', 'de', 'fr', 'es', 'pt-BR', 'ja']) expect(timeSaid('09:00', lang)).toBe('09:00');
+    // The space before AM is a plain one, so the line reads the same in a page and in its Markdown copy.
+    expect(timeSaid('09:00', 'en')).not.toMatch(/[\u00a0\u202f]/);
+    // With no language, and with one the build doesn't know, as written.
+    expect(timeSaid('09:00')).toBe('09:00');
+    expect(timeSaid('09:00', 'not a language')).toBe('09:00');
+    const business = siteDetails({ business: { hours: [{ days: ['Mon', 'Tue'], opens: '09:00', closes: '17:00' }] } }).business;
+    expect(drawnBusiness(business, undefined, 'en')?.hours).toEqual(['Mon, Tue, 9:00 AM to 5:00 PM']);
+    expect(drawnBusiness(business, undefined, 'en-GB')?.hours).toEqual(['Mon, Tue, 09:00 to 17:00']);
+    expect(drawnBusiness(business)?.hours).toEqual(['Mon, Tue, 09:00 to 17:00']);
   });
 
   test('a profile link is named by the site it is on', () => {

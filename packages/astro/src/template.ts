@@ -26,6 +26,12 @@ export const bodyPropsVariable = 'carapaceBodyProps';
 /** The fields every page has that a template can print. A collection's own fields come on top. */
 export const pageFieldsShown: readonly string[] = ['title', 'description', 'date', 'updated'];
 
+/**
+ * The one field a template takes that is no words: the entry's picture. It goes
+ * in a block's `image` option, `{% hero image=$image %}`, and nowhere else.
+ */
+export const pictureField = 'image';
+
 /** The metadata a template takes, and what each is for. Everything else belongs to an entry. */
 export const templateFields: readonly string[] = ['shape', 'sectionLinks'];
 
@@ -167,15 +173,22 @@ export function drawnSource(root: string, file: string, lists: Lists, lang: stri
   } catch {
     return own;
   }
-  const words = wordsOf(lists[name], typeof data === 'object' && data !== null ? (data as Record<string, unknown>) : {}, lang);
-  const said = (value: unknown): unknown => (Markdoc.Ast.isVariable(value) ? (words[String(value.path[0] ?? '')] ?? '') : value);
+  const set = typeof data === 'object' && data !== null ? (data as Record<string, unknown>) : {};
+  const words = wordsOf(lists[name], set, lang);
+  // The entry's picture is the file its metadata names. With none, the block has no picture.
+  const picture = typeof set[pictureField] === 'string' ? set[pictureField] : undefined;
+  const said = (value: unknown): unknown => {
+    if (!Markdoc.Ast.isVariable(value)) return value;
+    const field = String(value.path[0] ?? '');
+    return field === pictureField ? picture : (words[field] ?? '');
+  };
   const mark = 'carapace-entry-words-go-here';
   const tree = Markdoc.parse(readFileSync(template, 'utf8').replace(metadata, ''));
   const filled = (node: Node): Node => {
     if (node.type === 'tag' && node.tag === bodyTag) {
       return new Markdoc.Ast.Node('paragraph', {}, [new Markdoc.Ast.Node('inline', {}, [new Markdoc.Ast.Node('text', { content: mark })])]);
     }
-    const copy = new Markdoc.Ast.Node(node.type, Object.fromEntries(Object.entries(node.attributes).map(([key, value]) => [key, said(value)])), node.children.map(filled), node.tag);
+    const copy = new Markdoc.Ast.Node(node.type, Object.fromEntries(Object.entries(node.attributes).map(([key, value]) => [key, said(value)] as const).filter(([, value]) => value !== undefined)), node.children.map(filled), node.tag);
     copy.inline = node.inline;
     copy.annotations = [];
     return copy;

@@ -13,7 +13,7 @@ import site from 'virtual:carapace/site';
 import { lists } from 'virtual:carapace/settings';
 import { folderMenu, sections, shapeClass } from '../dist/frame.js';
 import { isShownOnly } from '../dist/lists.js';
-import { addressLines as lines, creditLink, daysSaid, dial, isCurrent, navLinks, profileName, siteDetails } from '../dist/site.js';
+import { addressLines as lines, creditLink, daysSaid, dial, isCurrent, navLinks, profileName, siteDetails, timeSaid } from '../dist/site.js';
 import { blockFacts, crumbs, dataBlock, structuredData } from '../dist/structured.js';
 import { siteWords } from '../dist/words.js';
 import ColourSwitch from '../components/ColourSwitch.astro';
@@ -239,7 +239,7 @@ const data =
                 )}
                 {business.hours && business.hours.length > 0 && (
                   <ul class="footer-hours">
-                    {business.hours.map((entry) => <li>{daysSaid(entry.days, words)}, {entry.opens} {words.to} {entry.closes}</li>)}
+                    {business.hours.map((entry) => <li>{daysSaid(entry.days, words)}, {timeSaid(entry.opens, lang)} {words.to} {timeSaid(entry.closes, lang)}</li>)}
                   </ul>
                 )}
                 {business.profiles && business.profiles.length > 0 && (

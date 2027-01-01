@@ -16,6 +16,13 @@ import { isSafeLink, isSafeUrl, linkRule, urlRule } from '../url.js';
  * The registry's `url` type, as a Markdoc attribute type. Markdoc calls
  * `validate` when it checks a page and `transform` when it renders one.
  */
+/** True for a picture Astro has read: where it is on the built site, and how big it is. */
+export function isReadPicture(value: unknown): value is { src: string; width: number; height: number; format: string } {
+  if (typeof value !== 'object' || value === null) return false;
+  const { src, width, height, format } = value as Record<string, unknown>;
+  return typeof src === 'string' && isSafeUrl(src) && typeof width === 'number' && typeof height === 'number' && typeof format === 'string';
+}
+
 export class Url implements CustomAttributeTypeInterface {
   validate(value: unknown, _config: Config, name: string): ValidationError[] {
     if (typeof value === 'string' && isSafeUrl(value)) return [];
@@ -35,6 +42,9 @@ export class Url implements CustomAttributeTypeInterface {
   transform(value: unknown): Scalar {
     // A tag without the attribute comes through as undefined, and stays that way.
     if (value === undefined || (typeof value === 'string' && isSafeUrl(value))) return value as string;
+    // In a collection's template, `image=$image` is the entry's picture as Astro read it from the entry's
+    // metadata: a file of the site with its size. Written on a page, such a value never gets past `validate`.
+    if (isReadPicture(value)) return value as unknown as Scalar;
     throw new Error(`A link or source must be ${urlRule}. Got '${String(value)}' instead.`);
   }
 }

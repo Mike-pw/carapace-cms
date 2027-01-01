@@ -89,7 +89,10 @@ describe('the second batch in a built site', () => {
         '{% carousel label="Photos of the workshop" %}\n![The bench](./hills.jpg)\n![The stand](./hills.jpg)\n{% /carousel %}\n\n' +
         '![Hills, in the column](./hills.jpg)\n\n' +
         '{% gallery columns=4 crop=false %}\n![Hills, whole](./hills.jpg)\n![Hills, small and whole](./small.jpg)\n{% /gallery %}\n\n' +
-        '{% gallery lightbox=true %}\n![Hills, to open](./hills.jpg)\n![Hills, to open again](./hills.jpg)\n{% /gallery %}\n',
+        '{% gallery lightbox=true %}\n![Hills, to open](./hills.jpg)\n![Hills, to open again](./hills.jpg)\n{% /gallery %}\n\n' +
+        '{% carousel label="The people who work here" focus="top" %}\n![Dana](./hills.jpg)\n![Sam](./hills.jpg)\n{% /carousel %}\n\n' +
+        '{% gallery columns=2 focus="left" %}\n![Hills, from the left](./hills.jpg)\n{% /gallery %}\n\n' +
+        '{% gallery columns=2 crop=false focus="left" %}\n![Hills, whole again](./hills.jpg)\n{% /gallery %}\n',
     );
     try {
       await promisify(execFile)(process.execPath, [astro, 'build', '--root', root], { env });
@@ -184,6 +187,19 @@ describe('the second batch in a built site', () => {
     expect(html).toContain('<div class="carousel" role="region" aria-label="Photos of the workshop" tabindex="0">');
     const carousel = html.slice(html.indexOf('<div class="carousel"'));
     expect(carousel.match(/class="carousel-picture pic-4x3 pic-center"/g)).toHaveLength(2);
+  });
+
+  test('focus says which part of each picture the crop keeps, on a carousel and on a gallery', () => {
+    const html = strip(built('second/index.html'));
+    const people = html.slice(html.indexOf('aria-label="The people who work here"'));
+    expect(people.slice(0, people.indexOf('</div>')).match(/class="carousel-picture pic-4x3 pic-top"/g)).toHaveLength(2);
+    expect(html).toMatch(/alt="Hills, from the left"[^>]*class="gallery-picture pic-4x3 pic-left"/);
+    // A gallery that crops nothing has no part to keep.
+    expect(html).toMatch(/alt="Hills, whole again"[^>]*class="gallery-picture"/);
+    // The block itself is drawn as before: the option is for its pictures.
+    expect(html).not.toContain('focus="');
+    expect(said('{% carousel label="People" focus="top" %}\n![One](./one.jpg)\n{% /carousel %}')).toEqual([]);
+    expect(said('{% gallery focus="middle" %}\n![One](./one.jpg)\n{% /gallery %}')).toHaveLength(1);
   });
 
   test('its two buttons are drawn hidden, with their names from the site’s words, so a page with scripts off shows none', () => {

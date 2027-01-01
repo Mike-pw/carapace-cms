@@ -109,11 +109,11 @@ export function grouped(blocks: Registry): { title: string; names: string[] }[] 
 const core: Registry = {
   section: {
     description: 'A full-width band of the page.',
-    useWhen: 'A page has distinct parts and one needs its own background or breathing room.',
+    useWhen: 'One part of a page needs its own background or room.',
     attributes: {
       tone: {
         type: 'string',
-        description: 'The band’s background: `soft` a quiet grey, `accent` a pale wash of the accent colour, `dark` the site’s dark band with light words, `solid` the accent colour itself, for one call to action.',
+        description: 'The band’s background: `soft` a quiet grey, `accent` a pale wash of the accent colour, `dark` the site’s dark band, `solid` the accent colour itself, for one call to action.',
         required: false,
         values: ['plain', 'soft', 'accent', 'dark', 'solid'],
         default: 'plain',
@@ -134,7 +134,7 @@ const core: Registry = {
       },
       image: {
         type: 'url',
-        description: 'A picture behind the words, a file next to the page, under a dark layer with light words. Decoration, so it takes no alt.',
+        description: 'A picture behind the words, under a dark layer: a file next to the page. It takes no alt.',
         required: false,
       },
       focus: {
@@ -146,7 +146,7 @@ const core: Registry = {
       },
       reveal: {
         type: 'string',
-        description: 'Brings the section in when a visitor scrolls to it: `up` fades and lifts (`true` means it), `fade` only fades, `left` and `right` slide in, `zoom` grows a little. Decoration: only when the person asks.',
+        description: 'Brings the section in as a visitor scrolls to it: `up` fades and lifts (as `true` does), `fade` fades, `left` and `right` slide in, `zoom` grows a little. Only when the person asks.',
         required: false,
         values: revealWays,
         alsoTrue: 'up',
@@ -303,26 +303,38 @@ Simple plans for small sites.
 
   embed: {
     description: 'A video, an audio clip, or a page of another site such as a map.',
-    useWhen: 'The page plays something, or shows a map or a video from its host. A picture is plain Markdown, `![alt](./file.jpg)`.',
+    useWhen: 'The page plays something, or shows a page from its host. A picture is plain Markdown, `![alt](./file.jpg)`.',
     attributes: {
       src: {
         type: 'url',
-        description: 'What to show. A file next to the page or an address that ends in mp4 or webm is a video. One that ends in mp3, m4a, ogg or wav is audio. Anything else is an embedded page, at an https address on the site’s `embeds` list. YouTube and Vimeo are on it from the start. For another host, write the whole list in `carapace.settings.json`, such as `"embeds": ["www.youtube-nocookie.com", "www.google.com"]`. It replaces the list the site starts with, and needs the owner’s OK.',
+        description: 'What to show. A file next to the page, or an address ending in mp4 or webm, is a video. Ending in mp3, m4a, ogg or wav, audio. Anything else is an embedded page, at an https address on the site’s `embeds` list, which starts with YouTube and Vimeo. For another host, write the whole list in `carapace.settings.json`, such as `"embeds": ["www.youtube-nocookie.com", "www.google.com"]`. It needs the owner’s OK.',
         required: true,
       },
       alt: {
         type: 'string',
-        description: 'What it is, for people who cannot see it. A screen reader reads it as the name of the player or the frame.',
+        description: 'What it is, for people who cannot see it. A screen reader reads it as the player’s name.',
         required: true,
       },
       poster: {
         type: 'url',
-        description: 'For a video: the picture shown before it plays, a file next to the page. With one, nothing of the video is downloaded until a visitor presses play.',
+        description: 'For a video: the picture shown before it plays, a file next to the page. The video then loads only when a visitor presses play.',
         required: false,
       },
       captions: {
         type: 'url',
         description: 'For a video: its captions, a .vtt file next to the page.',
+        required: false,
+      },
+      ratio: {
+        type: 'string',
+        description: 'For an embedded page: its shape.',
+        required: false,
+        values: ['16:9', '4:3', '1:1', '9:16'],
+        default: '16:9',
+      },
+      height: {
+        type: 'number',
+        description: 'For an embedded page that needs room, such as a booking form: its height in pixels, 120 to 2000. Not with `ratio`.',
         required: false,
       },
     },
@@ -958,6 +970,13 @@ They had my bike back on the road the same day.
         required: false,
         default: false,
       },
+      focus: {
+        type: 'string',
+        description: 'The part of each picture the crop keeps. `top` keeps faces in photos of people. Not with `crop=false`.',
+        required: false,
+        values: ['center', 'top', 'bottom', 'left', 'right'],
+        default: 'center',
+      },
     },
     children: 'flow',
     example: `{% gallery columns=2 %}
@@ -978,6 +997,13 @@ They had my bike back on the road the same day.
         type: 'string',
         description: 'What the row holds, for a screen reader, such as "Photos of the workshop".',
         required: true,
+      },
+      focus: {
+        type: 'string',
+        description: 'The part of each picture the crop keeps. `top` keeps faces in photos of people.',
+        required: false,
+        values: ['center', 'top', 'bottom', 'left', 'right'],
+        default: 'center',
       },
     },
     children: 'flow',
