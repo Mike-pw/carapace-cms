@@ -83,3 +83,29 @@ export function listed(hosts: readonly string[]): string {
 export function frameSrc(hosts: readonly string[]): `frame-src ${string}` {
   return `frame-src ${hosts.length === 0 ? "'none'" : hosts.map((host) => `https://${host}`).join(' ')}`;
 }
+
+/**
+ * A built page with its frame policy cut down to the hosts its own frames come
+ * from. Astro writes one policy for the whole site, with every host on the
+ * embed list. Most pages hold no frame, so on them nothing can be framed at
+ * all, whatever finds its way into the page. Only the policy the build wrote
+ * is touched: one that holds the site's whole list, word for word.
+ */
+export function withOwnFrames(html: string, hosts: readonly string[]): string {
+  const whole = frameSrc(hosts);
+  const framed = new Set<string>();
+  for (const [, src = ''] of html.matchAll(/<iframe\b[^>]*?\ssrc="([^"]*)"/gi)) {
+    try {
+      framed.add(new URL(src.replaceAll('&amp;', '&')).host);
+    } catch {
+      // No address a browser would load. The check on the built page says so.
+    }
+  }
+  const own = frameSrc(hosts.filter((host) => framed.has(host)));
+  if (own === whole) return html;
+  return html.replace(/<meta\b[^>]*\bhttp-equiv="content-security-policy"[^>]*>/gi, (meta) => {
+    const at = meta.indexOf(whole);
+    // The list ends where the directive does, so a longer list that starts the same way is left alone.
+    return at >= 0 && /^(;|")/.test(meta.slice(at + whole.length)) ? meta.slice(0, at) + own + meta.slice(at + whole.length) : meta;
+  });
+}

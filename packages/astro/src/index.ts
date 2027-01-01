@@ -2,12 +2,12 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { AstroIntegration } from 'astro';
-import { legacyNote, reportBuilt, withoutPolicy } from './check/html.js';
+import { builtPages, legacyNote, reportBuilt, withoutPolicy } from './check/html.js';
 import { exampleProblems } from './check/examples.js';
 import { check, checkBuilt, pageFiles, report, withoutRepeats, type Problem } from './check/index.js';
 import { writeRedirects } from './addresses.js';
 import { blockPageAddress, blockPageFile, blockPictureAddress, blockPageSource } from './block-page.js';
-import { frameSrc } from './embeds.js';
+import { frameSrc, withOwnFrames } from './embeds.js';
 import { connectSrc, drawnForms, formAction } from './forms.js';
 import { drawnLists, siteActionAt, siteBusinessAt, siteLangAt, siteName, siteUrl, siteWordsAt, writeCopies, writeFound } from './found.js';
 import { writeHeaders } from './headers.js';
@@ -263,6 +263,15 @@ export default function carapace(options: CarapaceOptions = {}): AstroIntegratio
         for (const file of legacy) {
           const page = path.join(out, file);
           writeFileSync(page, withoutPolicy(readFileSync(page, 'utf8'), ours));
+        }
+
+        // Each page may frame only the hosts its own frames come from, and a page with no frame, none.
+        for (const file of builtPages(out)) {
+          if (legacy.has(file)) continue;
+          const page = path.join(out, file);
+          const html = readFileSync(page, 'utf8');
+          const narrowed = withOwnFrames(html, settings.embeds);
+          if (narrowed !== html) writeFileSync(page, narrowed);
         }
 
         // A picture's original that no page links to still says where a photo was taken. It goes before the check reads the built site.
