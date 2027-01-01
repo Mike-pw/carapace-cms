@@ -125,6 +125,7 @@ Finish "Before you say you're done" in `AGENTS.md`. Then tell them:
 - Any defaults you chose and any open questions.
 - The live site's address, worked out from the preview's (`ship.md`, beside this file). They may never have seen it.
 - The preview address, and: "This is a pull request, a proposed change. Nothing goes live until you click **Merge** on GitHub."
+- Anything in Carapace itself that was wrong or unclear (`ship.md`, the last part).
 
 ## Done when
 

@@ -54,3 +54,9 @@ A site with a form or with visits counted should say what it collects. Write `co
 
 - **A failed "Uploading template" row** in Cloudflare's list of deployments. Cloudflare builds once before the site's files arrive. The build after it is the real one.
 - **"vulnerabilities" in the build log.** They are in tools that build and deploy the site, most often under `wrangler`, not in anything visitors get. Tell the person the count if they ask, and leave the packages alone. Fixes arrive through normal updates.
+
+## When Carapace itself was wrong or unclear
+
+A check that missed something, an error that pointed the wrong way, a guide that didn't say what you needed: tell the person, in a line or two of the hand-over. Work around it and carry on with their site.
+
+Don't open an issue yourself. It would be posted from the person's account, in public, and could carry their site's name or content. If they want it reported, they can do it at https://github.com/Mike-pw/carapace-cms/issues, or ask you to, and then leave out the site's name, its address, keys and anything a visitor wrote.
