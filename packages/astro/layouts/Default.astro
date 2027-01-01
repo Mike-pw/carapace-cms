@@ -22,7 +22,7 @@ const { page } = Astro.props;
 const { title, description, seoTitle, noindex, shape, date, updated, image } = page.data;
 const { name, nav, footer, credit, action, business, notice, breadcrumb, currency, colourSwitch } = siteDetails(site);
 // The page's language, and the words Carapace writes by itself, in it.
-const { lang, words } = siteWords(site);
+const { lang, words, clock } = siteWords(site);
 // The address as lines: the street, then the town with its region and postcode, then the country.
 const addressLines = lines(business?.address);
 const path = Astro.url.pathname;
@@ -239,7 +239,7 @@ const data =
                 )}
                 {business.hours && business.hours.length > 0 && (
                   <ul class="footer-hours">
-                    {business.hours.map((entry) => <li>{daysSaid(entry.days, words)}, {timeSaid(entry.opens, lang)} {words.to} {timeSaid(entry.closes, lang)}</li>)}
+                    {business.hours.map((entry) => <li>{daysSaid(entry.days, words)}, {timeSaid(entry.opens, lang, clock)} {words.to} {timeSaid(entry.closes, lang, clock)}</li>)}
                   </ul>
                 )}
                 {business.profiles && business.profiles.length > 0 && (

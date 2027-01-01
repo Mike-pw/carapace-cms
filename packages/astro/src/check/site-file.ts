@@ -13,7 +13,7 @@ import type { Problem } from './page.js';
  */
 
 /** Every key of `content/site.json` that Carapace reads. Any other key is the site's own. */
-export const siteKeys = ['name', 'url', 'nav', 'footer', 'credit', 'action', 'business', 'notice', 'breadcrumb', 'sectionLinks', 'colourSwitch', 'currency', 'lang', 'words', 'setup'] as const;
+export const siteKeys = ['name', 'url', 'nav', 'footer', 'credit', 'action', 'business', 'notice', 'breadcrumb', 'sectionLinks', 'colourSwitch', 'currency', 'lang', 'clock', 'words', 'setup'] as const;
 
 /** The file's own object and its text, or undefined when it isn't there or can't be read. The layout says what is wrong with one that can't. */
 function read(root: string): { raw: Record<string, unknown>; text: string } | undefined {

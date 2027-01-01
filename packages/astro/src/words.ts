@@ -102,13 +102,17 @@ const tag = /^[a-zA-Z]{2,3}(-[a-zA-Z0-9]{2,8})*$/;
  * whatever the file leaves out. A word Carapace doesn't have stops the build,
  * with the nearest one it has.
  */
-export function siteWords(raw: unknown): { lang: string; words: Words } {
-  const { lang = 'en', words = {} } = (typeof raw === 'object' && raw !== null && !Array.isArray(raw) ? raw : {}) as Record<string, unknown>;
+/** How the site writes a time of day: `12` is "5:30 PM", `24` is "17:30". Left out, the site's language decides. */
+export type Clock = 12 | 24;
+
+export function siteWords(raw: unknown): { lang: string; words: Words; clock?: Clock } {
+  const { lang = 'en', words = {}, clock } = (typeof raw === 'object' && raw !== null && !Array.isArray(raw) ? raw : {}) as Record<string, unknown>;
+  if (clock !== undefined && clock !== 12 && clock !== 24) throw wrong('"clock" must be 12 or 24, such as "clock": 24 for times written "17:30". Leave it out and times follow "lang".');
   if (typeof lang !== 'string' || !tag.test(lang)) throw wrong('"lang" must be a language tag, such as "lang": "fr" or "lang": "pt-BR".');
   if (typeof words !== 'object' || words === null || Array.isArray(words)) throw wrong('"words" must be an object, such as "words": { "send": "Envoyer" }.');
   for (const [name, value] of Object.entries(words)) {
     if (!Object.hasOwn(defaultWords, name)) throw wrong(`"words" has "${name}", and Carapace writes no such word. Did you mean "${closest(name, names)}"? The words are: ${names.join(', ')}.`);
     if (typeof value !== 'string' || value.trim() === '') throw wrong(`"words" needs text for "${name}", such as "${name}": "${defaultWords[name as Word]}".`);
   }
-  return { lang, words: { ...defaultWords, ...(words as Partial<Words>) } };
+  return { lang, words: { ...defaultWords, ...(words as Partial<Words>) }, ...(clock === undefined ? {} : { clock }) };
 }
