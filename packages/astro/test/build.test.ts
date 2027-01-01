@@ -403,6 +403,29 @@ describe('a site with a stylesheet of its own', () => {
     expect(css.indexOf('--accent:#b00020')).toBeGreaterThan(css.indexOf('--accent:#2f5bd3'));
   });
 
+  test('Carapace’s styles are in a layer and the site’s are outside it, so a site’s rule wins however short it is written', () => {
+    const html = readFileSync(path.join(root, 'dist/index.html'), 'utf8');
+    const sheet = /<link rel="stylesheet" href="(\/_astro\/[\w.-]+\.css)">/.exec(html)?.[1] ?? '';
+    const css = readFileSync(path.join(root, 'dist', sheet), 'utf8');
+    expect(css.startsWith('@layer carapace{')).toBe(true);
+    // Where the layer ends: the brace that closes the one it opens with.
+    let depth = 0;
+    let end = -1;
+    for (let at = css.indexOf('{'); at < css.length; at++) {
+      if (css[at] === '{') depth++;
+      else if (css[at] === '}' && --depth === 0) {
+        end = at;
+        break;
+      }
+    }
+    expect(end).toBeGreaterThan(0);
+    // Carapace's own colour is inside it, and the site's colour, in light and in dark, comes after it.
+    expect(css.indexOf('--accent:#2f5bd3')).toBeLessThan(end);
+    expect(css.indexOf('--accent:#b00020')).toBeGreaterThan(end);
+    expect(css.indexOf('--accent:#ff8a9b')).toBeGreaterThan(end);
+    expect(css.slice(end)).not.toContain('@layer');
+  });
+
   test('the menu link of a section says "page" on the page it leads to and "true" on a page deeper in it', () => {
     expect(readFileSync(path.join(root, 'dist/guides/index.html'), 'utf8')).toContain(
       '<li><a href="/">Home</a></li><li><a href="/guides/" aria-current="page">Guides</a></li>',

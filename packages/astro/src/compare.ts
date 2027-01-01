@@ -276,6 +276,10 @@ export function rulesOf(css: string): Map<string, string> {
       const sets = (declarations: string): void => void rules.set(key, `${rules.get(key) ?? ''}${declarations.replace(/\s+/g, ' ').trim()};`);
       if (!body.includes('{')) {
         sets(body);
+      } else if (/^@layer\b/.test(prelude)) {
+        // A layer says which rules win, not which rules there are. Its rules are read by their own names, so a
+        // site that moves to a Carapace whose styles are in a layer isn't told that every rule changed.
+        walk(open + 1, close - 1, context);
       } else if (prelude.startsWith('@')) {
         // An at-rule that holds rules: they are read with it in front of their names.
         walk(open + 1, close - 1, `${key} `);

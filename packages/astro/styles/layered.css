@@ -1,0 +1,3 @@
+/* Carapace's own styles, in a layer of their own. A rule outside a layer wins over every rule inside one,
+   however either is written, so what a site sets in its theme and in custom.css always wins over these. */
+@import './carapace.css' layer(carapace);
