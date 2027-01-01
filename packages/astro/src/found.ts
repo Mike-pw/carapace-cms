@@ -66,8 +66,8 @@ export function siteWordsAt(root: string): Words {
 export function siteBusinessAt(root: string): DrawnBusiness | undefined {
   try {
     const raw: unknown = JSON.parse(readFileSync(path.resolve(root, siteFile), 'utf8'));
-    const { lang, words } = siteWords(raw);
-    return drawnBusiness(siteDetails(raw).business, words, lang);
+    const { lang, words, clock } = siteWords(raw);
+    return drawnBusiness(siteDetails(raw).business, words, lang, clock);
   } catch {
     return undefined;
   }

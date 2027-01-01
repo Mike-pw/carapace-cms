@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, test } from 'vitest';
 import { daysSaid, dial, drawnBusiness, isCurrent, profileName, siteDetails, timeSaid } from '../src/site.js';
+import { siteWords } from '../src/words.js';
 
 describe('what the default layout reads from content/site.json', () => {
   test('a site with no file gets no name, no menu, no footer line and the link to Carapace', () => {
@@ -116,6 +117,16 @@ describe('the business’s details', () => {
     expect(drawnBusiness(business, undefined, 'en')?.hours).toEqual(['Mon, Tue, 9:00 AM to 5:00 PM']);
     expect(drawnBusiness(business, undefined, 'en-GB')?.hours).toEqual(['Mon, Tue, 09:00 to 17:00']);
     expect(drawnBusiness(business)?.hours).toEqual(['Mon, Tue, 09:00 to 17:00']);
+    // "clock" settles it where people write times another way than the language does.
+    expect(timeSaid('17:30', 'en', 24)).toBe('17:30');
+    expect(timeSaid('17:30', 'en-GB', 12)).toBe('5:30 pm');
+    expect(timeSaid('17:30', 'de', 12)).toMatch(/^5:30 /);
+    expect(timeSaid('17:30', 'de', 24)).toBe('17:30');
+    expect(drawnBusiness(business, undefined, 'en', 24)?.hours).toEqual(['Mon, Tue, 09:00 to 17:00']);
+    expect(siteWords({ clock: 24 }).clock).toBe(24);
+    expect(siteWords({}).clock).toBeUndefined();
+    expect(() => siteWords({ clock: '24' })).toThrow('"clock" must be 12 or 24');
+    expect(() => siteWords({ clock: 18 })).toThrow('"clock" must be 12 or 24');
   });
 
   test('a profile link is named by the site it is on', () => {

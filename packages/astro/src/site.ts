@@ -276,25 +276,26 @@ export function mapLink(business: Business): string | undefined {
  * clock it is "9:00 AM" (`en`, `en-CA`, `en-AU`). Everywhere else it stays as
  * the file has it, "09:00" (`en-GB`, `de`, `fr`). The file holds 24-hour time,
  * which is what search engines are told. With no language, or one the build
- * doesn't know, as written.
+ * doesn't know, as written. `"clock"` in `content/site.json` settles it for a
+ * site whose people write times another way than its language does: 12 or 24.
  */
-export function timeSaid(time: string, lang?: string): string {
+export function timeSaid(time: string, lang?: string, clock?: 12 | 24): string {
   const [hour, minute] = time.split(':').map(Number);
-  if (lang === undefined || hour === undefined || minute === undefined) return time;
+  if (lang === undefined || hour === undefined || minute === undefined || clock === 24) return time;
   try {
-    const clock = new Intl.DateTimeFormat(lang, { hour: 'numeric', minute: '2-digit', timeZone: 'UTC' });
+    const said = new Intl.DateTimeFormat(lang, { hour: 'numeric', minute: '2-digit', timeZone: 'UTC', ...(clock === 12 ? { hour12: true } : {}) });
     // Some languages put a narrow space before AM. A plain one reads the same in a page and in its Markdown copy.
-    return clock.resolvedOptions().hour12 ? clock.format(new Date(Date.UTC(2000, 0, 1, hour, minute))).replace(/[\u00a0\u202f]/g, ' ') : time;
+    return said.resolvedOptions().hour12 ? said.format(new Date(Date.UTC(2000, 0, 1, hour, minute))).replace(/[\u00a0\u202f]/g, ' ') : time;
   } catch {
     return time;
   }
 }
 
 /** The business's details as the `business` block draws them. Undefined when the site has none to draw. */
-export function drawnBusiness(business: Business | undefined, words: Readonly<Record<Day | 'to', string>> = defaultWords, lang?: string): DrawnBusiness | undefined {
+export function drawnBusiness(business: Business | undefined, words: Readonly<Record<Day | 'to', string>> = defaultWords, lang?: string, clock?: 12 | 24): DrawnBusiness | undefined {
   if (!business) return undefined;
   const address = addressLines(business.address);
-  const hours = (business.hours ?? []).map((entry) => `${daysSaid(entry.days, words)}, ${timeSaid(entry.opens, lang)} ${words.to} ${timeSaid(entry.closes, lang)}`);
+  const hours = (business.hours ?? []).map((entry) => `${daysSaid(entry.days, words)}, ${timeSaid(entry.opens, lang, clock)} ${words.to} ${timeSaid(entry.closes, lang, clock)}`);
   if (address.length === 0 && !business.phone && !business.email && hours.length === 0) return undefined;
   const map = mapLink(business);
   return {
