@@ -251,7 +251,12 @@ export async function checkPackages({ mainJson, mainLock, changeJson, changeLock
   });
 
   let advisories: Record<string, unknown[]> | null = null;
-  const versions = Object.fromEntries(fromNpm.map(([key, entry]) => [nameOf(key, entry), [entry.version ?? '']]));
+  // A package can be installed at two versions, each at its own path. Both are asked about.
+  const versions: Record<string, string[]> = {};
+  for (const [key, entry] of fromNpm) {
+    const held = (versions[nameOf(key, entry)] ??= []);
+    if (!held.includes(entry.version ?? '')) held.push(entry.version ?? '');
+  }
   if (fromNpm.length > 0) {
     try {
       const answer = await ask(`${registry}-/npm/v1/security/advisories/bulk`, {

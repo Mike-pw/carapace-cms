@@ -56,13 +56,13 @@ Use a collection when there are several of a thing and they share fields. For th
    Warm the glass first.
    ```
 
-3. **Show the collection on a page.** `content/recipes/index.mdoc` is the natural one, at `/recipes/`, and any page can show any collection. The file `agents/blocks/collection.md` has every attribute.
+3. **Show the collection on a page.** `content/recipes/index.mdoc` is the natural one, at `/recipes/`, and any page can show any collection. The file `blocks/collection.md`, beside this file, has every attribute.
 
    ```markdoc
    {% collection from="recipes" show="serves, minutes" /%}
    ```
 
-4. Run `npx carapace check`. A missing field, a wrong type or a field the collection lacks is an error with the file, the line and the fix.
+4. Run `npm run check`. A missing field, a wrong type or a field the collection lacks is an error with the file, the line and the fix.
 
 ## A blog
 

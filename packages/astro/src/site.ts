@@ -104,8 +104,9 @@ export interface Notice {
 const wrong = (what: string): Error => new Error(`${siteFile}: ${what}`);
 
 /**
- * What the default layout draws from `content/site.json`: `name`, `nav`,
- * `footer` and `credit`. `url`, the address, is read by the build (`found.ts`). Every one is optional, and a site with no file gets
+ * What the default layout draws from `content/site.json`: `name`, `nav`, `action`,
+ * `footer`, `business`, `notice`, `credit`, `currency` and the three switches (`breadcrumb`,
+ * `sectionLinks`, `colourSwitch`). `url`, the address, is read by the build (`found.ts`). Every one is optional, and a site with no file gets
  * a page with no header. Any other key is the site's own and is left alone.
  * A value of the wrong kind stops the build, in plain words.
  */

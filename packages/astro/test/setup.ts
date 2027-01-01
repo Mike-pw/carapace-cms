@@ -4,7 +4,7 @@
 delete process.env.GITHUB_ACTIONS;
 
 // `carapace check` asks npm whether a newer Carapace is out. The tests read its exact output
-// and run with no network, so the question is off. `update-line.test.ts` covers it with an npm of its own.
+// and run with no network, so the question is off. `told.test.ts` covers it with an npm of its own.
 process.env.CARAPACE_NO_UPDATE_LINE = '1';
 
 // Run by hand, `carapace check` adds new addresses to the site's content/addresses.txt. The

@@ -31,18 +31,6 @@ export const sectionLinkVariable = 'carapaceSectionLink';
 export const codeCopyVariable = 'carapaceCodeCopy';
 
 /**
- * The Carapace preset for Markdoc: every block in the registry as a tag, each
- * rendered by its Astro component. `table` is the one Markdoc renders itself.
- * The blocks the site's plugins add are in it too: it reads them from
- * `carapace({ plugins })` in the Astro config.
- *
- * ```js
- * // markdoc.config.mjs
- * import carapaceMarkdoc from '@carapace-cms/astro/markdoc';
- * export default { extends: [carapaceMarkdoc()] };
- * ```
- */
-/**
  * The two pictures in a code block's copy button: two pages, and the tick that takes their place for a
  * moment once the code is copied (Mike, 2026-12-30: the two pages are what people know). Both are in the
  * page from the build, and the stylesheet shows one at a time. The button's name is its `aria-label`.
@@ -63,6 +51,18 @@ const copyIcons = (): Tag[] => {
   ];
 };
 
+/**
+ * The Carapace preset for Markdoc: every block in the registry as a tag, each
+ * rendered by its Astro component. `table` is the one Markdoc renders itself.
+ * The site's own blocks (`src/blocks.mjs`) and the blocks its plugins add are
+ * in it too.
+ *
+ * ```js
+ * // markdoc.config.mjs
+ * import carapaceMarkdoc from '@carapace-cms/astro/markdoc';
+ * export default { extends: [carapaceMarkdoc()] };
+ * ```
+ */
 export default function carapaceMarkdoc(): ResolvedAstroMarkdocConfig {
   // Markdoc wraps a page in <article>. Leave `render` out, so the page's layout
   // owns the landmarks.
@@ -204,8 +204,6 @@ export default function carapaceMarkdoc(): ResolvedAstroMarkdocConfig {
                   },
                 }
               : undefined;
-          // The page's sums are read once, here, where the whole page is in hand. Each block that draws one is handed
-          // its part: a calc its steps and its place, an output its answer, and a block with `visible` whether it shows.
           // Tabs written one after another are one set, so each run is put in its holder before anything is drawn.
           holdTabs(node);
           const drawnTab = tags.tab;
@@ -219,6 +217,8 @@ export default function carapaceMarkdoc(): ResolvedAstroMarkdocConfig {
                   : new Markdoc.Tag(drawnTab.render, each.transformAttributes(inner), each.transformChildren(inner)),
             } satisfies Schema;
           }
+          // The page's sums are read once, here, where the whole page is in hand. Each block that draws one is handed
+          // its part: a calc its steps and its place, an output its answer, and a block with `visible` whether it shows.
           const sums = pageSums(node);
           if (sums.any) {
             const lang = typeof config.variables?.[langVariable] === 'string' ? (config.variables[langVariable] as string) : 'en';

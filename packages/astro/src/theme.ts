@@ -7,7 +7,7 @@ import type { Problem } from './check/page.js';
 
 /**
  * The theme: the names in the top block of Carapace's stylesheet, which a site
- * sets again in `src/styles/custom.css`. The check reads both files as text,
+ * sets again in `src/styles/theme.css` (or `custom.css`, where they still work). The check reads the files as text,
  * with no browser, and holds the site's values to what a visitor can read.
  */
 

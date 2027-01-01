@@ -112,7 +112,7 @@ export function listsFrom(raw: unknown, taken: readonly string[]): Lists {
  * is a page like any other. `file` is from the site's root or from
  * `content/`, with or without `.mdoc`. The folder's own `index` is the page
  * that shows the list, and never an entry. Nor is a file whose name starts
- * with `_`, which is never a page (SPEC.md, "A collection's template").
+ * with `_`, which is never a page (SPEC.md, "A template for a collection").
  */
 export function listOf(file: string, lists: Lists): string | undefined {
   const [folder, ...rest] = file.replace(new RegExp(`^${contentFolder}/`), '').replace(/\.mdoc$/, '').split('/');
@@ -377,13 +377,19 @@ export function entriesMarkdown(lists: Readonly<Record<string, DrawnList>>, lang
   const { from, show, sort, limit, heading } = attributes;
   const list = lists[String(from)];
   if (!list) return '';
-  const day = new Intl.DateTimeFormat(lang, { dateStyle: 'long', timeZone: 'UTC' });
+  const day = (value: Date): string => {
+    try {
+      return new Intl.DateTimeFormat(lang, { dateStyle: 'long', timeZone: 'UTC' }).format(value);
+    } catch {
+      return value.toISOString().slice(0, 10);
+    }
+  };
   const names = showNames(show).filter((name) => list.fields[name]);
   return inOrder(list.entries, sorts.includes(sort as Sort) ? (sort as Sort) : 'title', typeof limit === 'number' ? limit : undefined)
     .map((entry) =>
       [
         `${'#'.repeat(heading === 3 ? 3 : 2)} ${entry.href ? `[${plain(entry.title)}](${entry.href})` : plain(entry.title)}`,
-        entry.date ? day.format(entry.date) : '',
+        entry.date ? day(entry.date) : '',
         plain(entry.description),
         names
           .flatMap((name) => {

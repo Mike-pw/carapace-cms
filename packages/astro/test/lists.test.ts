@@ -433,6 +433,8 @@ describe('a list, read for the Markdown copy', () => {
   test('the limit, the order and the heading level are the block’s', () => {
     expect(entriesMarkdown(lists, 'en', { from: 'drinks', sort: 'newest', limit: 1, heading: 3 })).toBe('### [Hot \\*toddy\\*](/drinks/hot-toddy/)\n\nDecember 1, 2026\n\nWhisky and honey.');
     expect(entriesMarkdown(lists, 'en', { from: 'cakes' })).toBe('');
+    // A language tag the check lets through and the runtime refuses: the date is written plainly.
+    expect(entriesMarkdown(lists, 'en-a1', { from: 'drinks', sort: 'newest', limit: 1, heading: 3 })).toContain('\n\n2026-12-01\n\n');
   });
 });
 

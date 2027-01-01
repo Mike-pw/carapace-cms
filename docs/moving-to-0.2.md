@@ -47,18 +47,20 @@ The settings, with only the ones your site uses:
 }
 ```
 
-- **`plugins` move to `src/blocks.mjs`:** `export const plugins = [widgets];`. They still work in the config, but once the guard reads levels (later in 0.2) a change to the config is refused and a change to this file takes one click.
+- **`plugins` move to `src/blocks.mjs`:** `export const plugins = [widgets];`. They still work in the config, but the guard refuses a change to the config, and a change to this file takes one click.
 - **`legacy` stays in the config:** `export default site({ legacy: [...] });`
 - **A config with more in it** than `markdoc()` and `carapace()`, such as another integration, keeps its own shape. Move only the settings.
 - **A setting made in both places** is an error that names both.
+
+- **Names that changed** still work, each with a warning from `check` that gives the new one: `"lists"` is `"collections"`, `entries` is `collection`, and `media`, `stats`, `people`, `plans` and `tabs` have a block each in their place. Named values (colours, fonts, sizes) move from `src/styles/custom.css` to `src/styles/theme.css`, where a change to them passes by itself.
 
 Then run `npx carapace check` and `npm run build`, open the pull request, and look at the preview.
 
 ### If the Carapace guard is on
 
-The guard holds both pull requests, because they change more than content. Open the link on the check, read what is held, and approve it.
+The guard holds the first pull request, because it changes `package.json`. Open the link on the check, read what is held, and approve it.
 
-A later version of the guard refuses the second one. If yours does, the owner turns the rule named "Carapace: guard" off in the repository's settings (Settings, Rules, Rulesets), merges the move, and runs `npx carapace harden`, which turns it on again.
+It refuses the second one, because it changes `astro.config.mjs`, and there is no button. The owner turns the rule named "Carapace: guard" off in the repository's settings (Settings, Rules, Rulesets), merges the move, and runs `npx carapace harden`, which turns it on again.
 
 ## When a pull request waits for `check` and nothing happens
 

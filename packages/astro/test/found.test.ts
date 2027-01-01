@@ -122,6 +122,12 @@ describe('llms.txt', () => {
     );
   });
 
+  test('a page with no title is listed by its address', () => {
+    put('bare/index.html', '<!doctype html><html><head><title></title><meta name="description" content="No title."></head><body></body></html>');
+    writeFound(dir, undefined, '/');
+    expect(read('llms.txt')).toContain('- [/bare/](/bare/): No title.');
+  });
+
   test('with no address the links are paths, and with no name the heading is the home page’s title', () => {
     writeFound(dir, undefined, '/');
     expect(read('llms.txt')).toContain('# Riverside Bikes\n');

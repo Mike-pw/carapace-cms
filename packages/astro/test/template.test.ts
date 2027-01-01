@@ -5,12 +5,12 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { beforeAll, describe, expect, test } from 'vitest';
-import { check, formattedFiles, pageFiles, underscoreFiles } from '../src/check/index.js';
+import { check, formattedFiles, pageFiles } from '../src/check/index.js';
 import { checkPage } from '../src/check/page.js';
 import { levelOf } from '../src/levels.js';
 import { withSettingsFile } from '../src/settings-file.js';
 import { settingsFrom } from '../src/settings.js';
-import { headingsThrough, isTemplate, isUnderscore, namesFor, templateFacts, templateFor, templateChanges, templateOf, templatesIn, wordsOf } from '../src/template.js';
+import { headingsThrough, isTemplate, isUnderscore, namesFor, templateFacts, templateFor, templateChanges, templateOf, templatesIn, underscoreFilesIn, wordsOf } from '../src/template.js';
 
 /** A template for a collection (SPEC.md): the blocks every entry's page is drawn with, written once. */
 
@@ -48,7 +48,7 @@ describe('which file is a template', () => {
 
   test('the pages leave it out, and the formatter still writes it', () => {
     expect(pageFiles(root)).toEqual(['content/index.mdoc', 'content/recipes/index.mdoc', 'content/recipes/porridge.mdoc', 'content/recipes/shakshuka.mdoc']);
-    expect(underscoreFiles(root)).toEqual([file]);
+    expect(underscoreFilesIn(root)).toEqual([file]);
     expect(formattedFiles(root)).toContain(file);
     expect(templatesIn(root, settings.lists)).toEqual({ recipes: { file, title: true, bodies: 1, headingsBefore: 1, shows: ['image', 'title', 'description', 'serves', 'minutes', 'date', 'tags'] } });
   });
@@ -274,7 +274,7 @@ describe('the template fixture, built', () => {
   test('an entry’s Markdown copy is the page as drawn: the template filled in, around its own words', () => {
     const copy = built('recipes/shakshuka/index.md');
     expect(copy.startsWith('# Shakshuka\n\nEggs poached in a spiced tomato sauce')).toBe(true);
-    expect(copy).toContain('![Shakshuka](./shakshuka.png)');
+    expect(copy).toMatch(/!\[Shakshuka\]\(\/_astro\/shakshuka\.[\w-]+\.webp\)/);
     expect(built('recipes/porridge/index.md')).not.toContain('![');
     expect(copy).toContain('- **4** Serves');
     expect(copy).toContain('Published December 24, 2026.');

@@ -5,7 +5,7 @@ import type { Problem } from './page.js';
 
 /**
  * Out of place (step L5, point 5): what a website's repository has no reason to hold, and what a page has
- * no reason to ask for. Each at the strength step L0 point 9 allowed, A program, an archive and a direction mark in code are
+ * no reason to ask for. A program, an archive and a direction mark in code are
  * refused (Mike, 2026-12-29). The rest are warnings, since each can be what was meant.
  */
 

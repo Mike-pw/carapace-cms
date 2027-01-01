@@ -158,6 +158,8 @@ describe('metadata', () => {
     expect(problem).toMatchObject({ line: 4, message: "The metadata has no field 'author'." });
     expect(problem?.fix).toContain('title, description, seoTitle, image, date, updated, draft, noindex');
     expect(problemsIn('---\ntitle: T\ndescription: D\ndescripton: E\n---\n\n# T\n')[0]?.fix).toContain("Did you mean 'description'?");
+    // A name with a character a pattern reads is still found on its line.
+    expect(problemsIn('---\ntitle: T\ndescription: D\nc++: true\n---\n\n# T\n')[0]).toMatchObject({ line: 4, message: "The metadata has no field 'c++'." });
   });
 
   test('checks the type of each field', () => {

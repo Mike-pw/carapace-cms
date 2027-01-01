@@ -170,16 +170,21 @@ export function harmProblems(root: string, files: readonly RepoFile[]): Problem[
   const read = (file: string): string => readFileSync(path.join(root, file), 'utf8');
   const has = (file: string): boolean => files.some((each) => each.file === file && !each.link);
   const home = `${contentFolder}/index.mdoc`;
+  // Read as the build reads it, so `noindex: true # for now` counts too.
   let hidden = false;
   if (has(home)) {
-    const front = /^---\n([\s\S]*?)\n---/.exec(read(home))?.[1] ?? '';
-    hidden = /^noindex:\s*true\s*$/m.test(front);
+    try {
+      const data: unknown = parseYaml(/^---\r?\n([\s\S]*?)\r?\n---/.exec(read(home))?.[1] ?? '');
+      hidden = typeof data === 'object' && data !== null && (data as Record<string, unknown>).noindex === true;
+    } catch {
+      // Metadata that can't be read is the page check's to report.
+    }
   }
   const redirects = has('public/_redirects') ? aboutRow('outside', redirectProblems('public/_redirects', read('public/_redirects'))) : [];
   const harm = [
     ...(has('public/robots.txt') ? robotsProblems('public/robots.txt', read('public/robots.txt')) : []),
     ...(hidden
-      ? [warn(home, 1 + read(home).split('\n').findIndex((line) => /^noindex:\s*true\s*$/.test(line)), 'The home page is hidden from search engines.', 'If that is meant, there is nothing to do. If it isn’t, take noindex: true out of its metadata.')]
+      ? [warn(home, 1 + read(home).split('\n').findIndex((line) => /^noindex\s*:/.test(line)), 'The home page is hidden from search engines.', 'If that is meant, there is nothing to do. If it isn’t, take noindex: true out of its metadata.')]
       : []),
     ...files
       .filter(({ file, link }) => !link && file.startsWith('public/') && servedPicture.test(file))

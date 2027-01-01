@@ -1,5 +1,8 @@
 import type { BlockGroup, Registry, RegistryEntry } from './types.js';
 
+/** The part of a picture to keep in view when a block crops it. */
+const focuses = ['center', 'top', 'bottom', 'left', 'right'] as const;
+
 /** The ways a block with `reveal` comes in. `up` is what `reveal=true` has always done. */
 export const revealWays = ['up', 'fade', 'left', 'right', 'zoom'] as const;
 
@@ -56,6 +59,18 @@ const text = (value: unknown): string => String(value ?? '').replace(/[\\`*_[\]<
 const link = (label: unknown, url: unknown): string => {
   const target = String(url);
   return `[${text(label)}](${/[\s()]/.test(target) ? `<${target}>` : target})`;
+};
+
+/**
+ * A picture a block names in an option, such as a hero's `image`. A file beside the page has no such address
+ * on the built site, so the copy gives the address of the picture the page shows, or the picture's words when
+ * it shows none: the same as for a Markdown image (`markdown.ts`).
+ */
+const pictured = (alt: unknown, src: unknown, site?: { picture?: (src: string) => string | undefined }): string => {
+  const written = String(src);
+  if (!site?.picture || /^(?:[a-z][a-z0-9+.-]*:|\/)/i.test(written)) return `!${link(alt, written)}`;
+  const shown = site.picture(written);
+  return shown ? `!${link(alt, shown)}` : text(alt);
 };
 
 const listItem = (child: string): string => `- ${child.replace(/\n(?=[^\n])/g, '\n  ')}`;
@@ -141,7 +156,7 @@ const core: Registry = {
         type: 'string',
         description: 'With image: the part of the picture the crop keeps.',
         required: false,
-        values: ['center', 'top', 'bottom', 'left', 'right'],
+        values: [...focuses],
         default: 'center',
       },
       reveal: {
@@ -665,7 +680,7 @@ The shop opened in 1987 in a converted stable.
         type: 'string',
         description: 'The part of the picture the crop keeps.',
         required: false,
-        values: ['center', 'top', 'bottom', 'left', 'right'],
+        values: [...focuses],
         default: 'center',
       },
       typed: {
@@ -684,8 +699,8 @@ Repairs, parts and honest advice since 1987.
 {% button href="/contact/" label="Book a repair" /%}
 {% /hero %}
 `,
-    markdown: ({ image, alt, decorative }, children) =>
-      blocks([...children, image !== undefined && decorative !== true ? `!${link(alt, image)}` : '']),
+    markdown: ({ image, alt, decorative }, children, site) =>
+      blocks([...children, image !== undefined && decorative !== true ? pictured(alt, image, site) : '']),
     behaviour: null,
     group: 'layout',
   },
@@ -974,7 +989,7 @@ They had my bike back on the road the same day.
         type: 'string',
         description: 'The part of each picture the crop keeps. `top` keeps faces in photos of people. Not with `crop=false`.',
         required: false,
-        values: ['center', 'top', 'bottom', 'left', 'right'],
+        values: [...focuses],
         default: 'center',
       },
     },
@@ -1002,7 +1017,7 @@ They had my bike back on the road the same day.
         type: 'string',
         description: 'The part of each picture the crop keeps. `top` keeps faces in photos of people.',
         required: false,
-        values: ['center', 'top', 'bottom', 'left', 'right'],
+        values: [...focuses],
         default: 'center',
       },
     },
@@ -1060,7 +1075,7 @@ Knows every part number by heart.
 
   timeline: {
     description: 'Dated moments in order, down a line.',
-    useWhen: 'A story has dates: the history of the business, or what happens when. Holds one list, each item a date or a label in bold and then what happened. May change before 1.0.',
+    useWhen: 'A story has dates: the history of the business, or what happens when. Holds one list, each item a date or a label in bold and then what happened.',
     attributes: {},
     children: 'flow',
     example: `{% timeline %}
@@ -1135,7 +1150,7 @@ Knows every part number by heart.
 
   logos: {
     description: 'A row of small logos, all the same height.',
-    useWhen: 'A page names the brands a business stocks, its clients or where it has been written about. Holds Markdown images and nothing else, each with the name as its alt text. Use only logos the person has the right to show. May change before 1.0.',
+    useWhen: 'A page names the brands a business stocks, its clients or where it has been written about. Holds Markdown images and nothing else, each with the name as its alt text. Use only logos the person has the right to show.',
     attributes: {},
     children: 'flow',
     example: `{% logos %}
@@ -1224,9 +1239,9 @@ const replaced: Registry = {
     children: 'none',
     example: `{% media src="./workshop.jpg" alt="Two people repairing a bicycle" /%}
 `,
-    markdown: ({ src, type, alt, decorative }) => {
+    markdown: ({ src, type, alt, decorative }, _children, site) => {
       if (decorative === true) return '';
-      return type === 'image' ? `!${link(alt, src)}` : link(alt ?? src, src);
+      return type === 'image' ? pictured(alt, src, site) : link(alt ?? src, src);
     },
     behaviour: null,
     group: 'media',
@@ -1347,7 +1362,6 @@ Pick a day on the booking page.
   },
 };
 
-/** Every block a page may hold. It is the whole grammar: a tag that isn't here fails. Everything else is a site's own block or an add-on. */
 /**
  * The blocks that take a name of the site's own, so its stylesheet can style one of them and not the rest:
  * `{% section .intro %}` is `.intro` in `src/styles/custom.css`. It is Markdoc's own shorthand for a class.
@@ -1355,4 +1369,5 @@ Pick a day on the booking page.
  */
 export const namedBlocks: readonly string[] = ['section', 'grid', 'stack', 'card', 'hero'];
 
+/** Every block a page may hold. It is the whole grammar: a tag that isn't here fails. Everything else is a site's own block or an add-on. */
 export const registry: Registry = { ...core, ...replaced };

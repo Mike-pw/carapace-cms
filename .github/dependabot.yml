@@ -20,7 +20,7 @@ updates:
         applies-to: security-updates
         patterns: ['*']
 
-  # What a new site installs. Its lockfile is what the Deploy button builds from.
+  # What a new site installs. Its lockfile is what the installer copies.
   - package-ecosystem: npm
     directory: /starter
     schedule:

@@ -4,17 +4,12 @@ The Carapace integration for Astro 7. Version 0.2, in beta: pages in Markdoc, 30
 
 ## A site
 
-A site has no page files. Every page is a `.mdoc` file in `content/`, and its address follows the folder: `content/about.mdoc` is `/about/`. Four small files wire it up.
+A site has no page files. Every page is a `.mdoc` file in `content/`, and its address follows the folder: `content/about.mdoc` is `/about/`. Four small files wire it up. `npm create carapace` writes them all.
 
 ```js
 // astro.config.mjs
-import markdoc from '@astrojs/markdoc';
-import carapace from '@carapace-cms/astro';
-import { defineConfig } from 'astro/config';
-
-export default defineConfig({
-  integrations: [markdoc(), carapace()],
-});
+import site from '@carapace-cms/astro/config';
+export default site();
 ```
 
 ```js
@@ -31,10 +26,10 @@ export const collections = { pages: pages() };
 
 ```text
 # .carapace-version
-0.1.0
+0.2.0
 ```
 
-The last one holds the installed version of this package, the one the content is written for. `check` names the right value when the file is missing (see "The version file" below). The two middle files are the same on every site: options and plugins go in `carapace({ ... })` and nowhere else.
+The last one holds the Carapace version the content was last migrated to. `check` names the right value when the file is missing (see "The version file" below). The first three are the same on every site: what a site sets is in `carapace.settings.json`, and its own blocks and plugins are in `src/blocks.mjs` (see "Options" below).
 
 A page:
 
@@ -115,10 +110,10 @@ The build writes what a search engine and a shared link need, from the pages it 
 
 - **Share tags, on every page.** `og:title` and `og:description` from the page's `title` and `description`, `og:type`, the site's name, and `twitter:card`.
 - **A canonical link**, the one address search engines should list for the page, with `og:url` beside it.
-- **A share image**, the picture a shared link shows, drawn for every page: the site's name, the page's title and its description, under a bar in the site's `--accent` colour from `theme.css`. It is a 1200 by 630 PNG in `_share/`, with `og:image` and the large card set in the page's head.
+- **A share image**, the picture a shared link shows, drawn for every page in the site's colours from `theme.css`: the site's name, the page's title and its description on the left, with the site's logo when it has one, and a panel in `--accent` on the right. It is a 1200 by 630 PNG in `_share/`, with `og:image` and the large card set in the page's head.
 - **`sitemap.xml`**, listing every built page except the 404 page and a page with `noindex: true`.
 - **`robots.txt`**, which lets every crawler in and points to the sitemap.
-- **Structured data**, one JSON-LD block in each page's head: the site, the page as part of it, and the way down to the page from the home page. It comes from the page's `title` and `description` and the site's name, so it can't say something the page doesn't.
+- **Structured data**, one JSON-LD block in each page's head: the site, the page as part of it, and the way down to the page from the home page. Questions and answers, an article, a plan's price and the business's details are added where the page or the site has them. It all comes from what the page draws, so it can't say something the page doesn't.
 - **A Markdown copy of each page**, next to it: `/about/` has `/about/index.md`, and the page's head links to it. An AI tool reads that in place of the HTML. Each block is written the way its registry entry's `markdown` rule says, so a card is a heading and a paragraph and a button is a link.
 - **`llms.txt`**, the pages as a short Markdown list with each one's title and description, linking to the copies. And **`llms-full.txt`**, every copy in one file.
 
@@ -144,42 +139,43 @@ A layout that replaces the default one, and a hand-written page in `src/pages/`,
 
 ## Options
 
-```js
-carapace({
-  // The layout every page renders in. Leave it out for Carapace's own (see "The page around it").
-  layout: './src/layouts/Page.astro',
-  // The site's forms, by name. A page picks one with {% form name="contact" /%}.
-  // Each holds where it posts and its fields. See agents/forms.md for all a form takes.
-  forms: {
-    contact: {
-      endpoint: 'https://forms.example.com/contact',
-      fields: [{ name: 'email', label: 'Email', type: 'email', required: true }],
-    },
+A site's settings are data, in `carapace.settings.json` at its root. Every one is optional, and a name that isn't one of these stops the build.
+
+```json
+{
+  "layout": "./src/layouts/Site.astro",
+  "forms": {
+    "contact": {
+      "endpoint": "https://forms.example.com/contact",
+      "fields": [{ "name": "email", "label": "Email", "type": "email", "required": true }]
+    }
   },
-  // The hosts an embed may come from. This replaces the default list,
-  // www.youtube-nocookie.com and player.vimeo.com. Each entry is one exact host.
-  embeds: ['player.vimeo.com', 'www.loom.com'],
-  // For a site that had pages before Carapace: hand-written pages that aren't
-  // inside the rules yet. A listed page skips the check on the built HTML and
-  // gets no Content Security Policy, and every run names it. A page in
-  // content/ can't be listed. The aim is a list that shrinks to nothing.
-  legacy: ['src/pages/old/**'],
-  // The site's plugins, in the order they run. This is the only place they
-  // are listed. A list can hold lists, so a preset goes in as it is.
-  plugins: [reviews()],
-  // Visitor counts, off unless set. The token from Cloudflare's Web Analytics snippet.
-  analytics: { cloudflare: '0123456789abcdef0123456789abcdef' },
-});
+  "embeds": ["player.vimeo.com", "www.loom.com"],
+  "collections": { "recipes": { "fields": { "serves": { "type": "number" } } } },
+  "analytics": { "cloudflare": "0123456789abcdef0123456789abcdef" }
+}
 ```
+
+- `layout`: the layout every page renders in. Leave it out for Carapace's own (see "The page around it").
+- `forms`: the site's forms, by name. A page picks one with `{% form name="contact" /%}`. Each holds where it posts and its fields. `agents/forms.md` has all a form takes.
+- `embeds`: the hosts an embed may come from. This replaces the default list, `www.youtube-nocookie.com` and `player.vimeo.com`. Each entry is one exact host.
+- `collections`: folders of pages that share fields, such as recipes or team members. `agents/collections.md` has the rest.
+- `analytics`: visitor counts, off unless set. The token from Cloudflare's Web Analytics snippet.
+
+Code is kept apart from settings. A site's own blocks and its plugins are in `src/blocks.mjs` (`export const blocks = { ... }` and `export const plugins = [ ... ]`; `agents/own-blocks.md` has the rest). A list of plugins can hold lists, so a preset goes in as it is.
+
+One option is left in `astro.config.mjs`, for a site that had pages before Carapace: `site({ legacy: ['src/pages/old/**'] })`. A listed page skips the check on the built HTML and gets no Content Security Policy, and every run names it. A page in `content/` can't be listed. The aim is a list that shrinks to nothing.
+
+A site that builds its own Astro config can use the integration directly: `integrations: [carapace(), markdoc()]`, with `carapace` from `@carapace-cms/astro`. It reads the same settings file.
 
 ## Analytics
 
-Off unless the site sets it. With `analytics: { cloudflare: '<token>' }`, every page in `content/` loads Cloudflare Web Analytics, on the built site and never in `dev`.
+Off unless the site sets it. With `"analytics": { "cloudflare": "<token>" }` in `carapace.settings.json`, every page in `content/` loads Cloudflare Web Analytics, on the built site and never in `dev`.
 
 1. In Cloudflare, open Web Analytics and add the site. Pick the JS snippet, not the automatic setup.
-2. Copy the token from the snippet, 32 characters, into `astro.config.mjs`. The token is public. Every visitor's browser sees it.
+2. Copy the token from the snippet, 32 characters, into `carapace.settings.json`. The token is public. Every visitor's browser sees it.
 
-Cloudflare's automatic setup doesn't work on a Carapace site, and that is on purpose. It adds a script after the build, the page's policy has no hash for it, and the browser refuses it. The setting works because the build writes a small loader, Astro puts its hash in the policy, and the loader brings in the beacon. So an analytics script is on a page only when the site's config asked for it.
+Cloudflare's automatic setup doesn't work on a Carapace site, and that is on purpose. It adds a script after the build, the page's policy has no hash for it, and the browser refuses it. The setting works because the build writes a small loader, Astro puts its hash in the policy, and the loader brings in the beacon. So an analytics script is on a page only when the site's settings asked for it.
 
 A hand-written page in `src/pages/` can add `<Analytics />` from `@carapace-cms/astro/components/Analytics.astro`. It loads nothing when the setting is off.
 
@@ -236,7 +232,7 @@ The types are exported: `CarapacePlugin`, `Field`, `Block`, `Site` and `Problem`
 ## What a build does
 
 1. Runs `carapace check` on `content/`, and stops with its report if a page has an error.
-2. Builds the site, with Astro's Content Security Policy on. The policy holds the hash of every script Astro bundles, `object-src 'none'`, `base-uri 'none'`, and a `frame-src` written from the embed list.
+2. Builds the site, with Astro's Content Security Policy on. The policy holds the hash of every script Astro bundles, `object-src 'none'`, `base-uri 'none'`, a `form-action` and a `connect-src` written from the forms, and a `frame-src` narrowed on each page to the hosts its own embeds use (`'none'` on a page with no embed).
 3. Reads every built page, and fails on anything outside the allow-list: a `<style>`, a script the policy doesn't hold, an `on*` or `style` attribute, a `javascript:` or `data:` address, or an iframe that isn't a sandboxed embed from a host on the list. A JSON-LD block (`<script type="application/ld+json">` with JSON inside) passes as data.
 
 ## What `carapace check` does
@@ -262,6 +258,6 @@ Rewrites every page in `content/` with `Markdoc.format`, so a later change, a mi
 
 ## The version file
 
-Every site commits a `.carapace-version` file at its root, holding the Carapace version its content was last migrated to, such as `0.1.0`. `check` and the build fail without it. Migrations, which use it, come in v0.2.
+Every site commits a `.carapace-version` file at its root, holding the Carapace version its content was last migrated to, such as `0.2.0`. `check` and the build fail without it. Migrations, which will use it, come with `carapace upgrade`, which is not built yet.
 
 See [SPEC.md](https://github.com/Mike-pw/carapace-cms/blob/main/SPEC.md) for the design.

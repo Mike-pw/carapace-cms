@@ -125,6 +125,8 @@ describe('the hook after an edit', () => {
     const style = afterEdit(root, { file_path: 'src/styles/custom.css', old_string: '.card-accent { color: red }', new_string: '.card-accent { color: blue }\n.pullquote footer { margin: 0 }' }).lines;
     expect(style[0]).toBe("src/styles/custom.css  For your information, nothing is wrong. This edit styles 'card', 'pullquote', which 3 pages use: content/cards.mdoc, content/index.mdoc, content/quote.mdoc.");
     expect(style[1]).toContain('npm run check -- --against main');
+    // A whole file written at once is read the same way.
+    expect(afterEdit(root, { file_path: 'src/styles/custom.css', content: '.pullquote { margin: 0 }' }).lines[0]).toContain("This edit styles 'pullquote'");
 
     // A value of the theme.
     expect(afterEdit(root, { file_path: 'src/styles/custom.css', new_string: ':root { --accent: #06f; }' }).lines[0]).toContain('This edit sets --accent. A value of the theme reaches every rule that uses it');

@@ -67,10 +67,6 @@ const stepWidths = [480, 800, 1200, 1600, 2000, 2400] as const;
 export const ratios = { '4:3': 4 / 3, '16:9': 16 / 9, '1:1': 1 } as const;
 export type Ratio = keyof typeof ratios;
 
-/** The part of a picture to keep in view when a block crops it. */
-export const focuses = ['center', 'top', 'bottom', 'left', 'right'] as const;
-export type Focus = (typeof focuses)[number];
-
 /**
  * The height a picture `width` wide is cropped to for a shape. A file too
  * short for the shape at that width keeps the width it has, and the shape

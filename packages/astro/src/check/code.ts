@@ -248,8 +248,10 @@ export function siteReach(root: string, only?: readonly string[], tools: CodeToo
   return { reach, unread, tools: true };
 }
 
-/** The scan as the check says it: one warning for each thing on each line. New, so each is a warning (HANDOFF, "Releases"). */
-/** `borrowed` is for a test: its own parser, or `null` for a site with none. */
+/**
+ * The scan as the check says it: one warning for each thing on each line. New, so each is a warning (HANDOFF, "Releases").
+ * `borrowed` is for a test: its own parser, or `null` for a site with none.
+ */
 export function codeProblems(root: string, borrowed?: CodeTools | null): Problem[] {
   const { reach, unread, tools } = siteReach(root, undefined, borrowed === null ? null : (borrowed ?? codeTools(root)));
   if (!tools) {

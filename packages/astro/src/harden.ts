@@ -75,8 +75,7 @@ export const protectMain: Ruleset = {
   ],
 };
 
-/** The guard's rule: its check is required, from its own app, with no way round for anyone. */
-/** The same rule with the check asked for by name alone: what a site had before step L5, and the fallback. */
+/** The same rule with the check asked for by name alone: what a site had before the guard's own rule, and the fallback. */
 const checkFromAnywhere: Ruleset = {
   ...protectMain,
   rules: protectMain.rules.map((rule) =>
@@ -84,6 +83,7 @@ const checkFromAnywhere: Ruleset = {
   ),
 };
 
+/** The guard's rule: its check is required, from its own app, with no way round for anyone. */
 export const guardRule = (appId: number = guardApp.id): Ruleset => ({
   name: 'Carapace: guard',
   target: 'branch',

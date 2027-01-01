@@ -18,7 +18,7 @@
   --text: #1c2733; /* body text */
   --muted: #5a6877; /* small print */
   --ink: #0d1b2a; /* headings and the site's name */
-  --band: var(--ink); /* the dark bands: the footer, code, an accent card */
+  --band: var(--ink); /* the dark bands: the footer, code, a dark card */
   --on-ink: #ffffff; /* headings on a dark band */
   --on-ink-soft: #dbe3ea; /* links on a dark band */
   --on-ink-muted: #b8c4d0; /* text on a dark band */
@@ -37,7 +37,7 @@
   --on-accent: #ffffff; /* the words on a button */
   --accent-ink: #2f5bd3; /* links, and small marks in the accent colour */
   --accent-soft: color-mix(in srgb, var(--accent) 8%, var(--paper)); /* the fill of an accent section: a pale wash that follows --accent, in light and in dark, until a site sets it */
-  --note: #2f5bd3; /* the three callouts: the edge, the fill and the border of each */
+  --note: #2f5bd3; /* the callouts: the edge, the fill and the border of each */
   --note-soft: #eef3ff;
   --note-line: #cfdcfb;
   --tip: #0f766e;
@@ -1040,7 +1040,7 @@ hr {
   max-width: none;
 }
 
-.shape-landing .prose > :not(.hero, .section, .grid, .stats, .gallery, .carousel, .people, .plans, .logos) {
+.shape-landing .prose > :not(.hero, .section, .grid, .filtered:has(> .grid), .pages, .stats, .gallery, .carousel, .carousel-buttons, .people, .plans, .logos) {
   max-width: var(--measure);
 }
 
@@ -1078,7 +1078,7 @@ button.button:is(:disabled, [aria-disabled='true']) {
   box-shadow: none;
 }
 
-/* The one attention style: the main button lifts under the pointer. Nothing on a page moves by itself. */
+/* The main button lifts under the pointer. */
 .button-accent:hover {
   transform: translateY(-1px);
   box-shadow: var(--shadow);
@@ -2805,7 +2805,7 @@ aside {
 }
 
 /* A gallery with lightbox=true: each picture is a button that opens it large, over the page, in the
-   browser's own popover. No script. Escape closes it, and so does a press anywhere. */
+   browser's own popover. It opens and closes with no script. Escape closes it, and so does a press anywhere. */
 .gallery-open {
   display: block;
   width: 100%;
@@ -2968,7 +2968,7 @@ aside {
   background: var(--band);
 }
 
-/* carousel: a row that scrolls sideways and stops at each item. No script, and nothing moves by itself. */
+/* carousel: a row that scrolls sideways and stops at each item. It works with no script, and nothing moves by itself. */
 .carousel {
   display: flex;
   gap: var(--gap-md);
@@ -3275,8 +3275,8 @@ table :is(td, th):last-child :is(code, a) {
 /* On paper: the words, dark on white, with no header, menu or buttons, and a link's address after its words. */
 @media print {
   /* These win over a site's own colours, so a site that is dark on a screen is still dark words on white paper.
-     The accent prints as black, with its fill kept, so a badge or a mark in it still shows. */
-  /* !important, since a visitor who picked the dark colours has them set on the page itself. */
+     The accent prints as black, with its fill kept, so a badge or a mark in it still shows.
+     !important, since a visitor who picked the dark colours has them set on the page itself. */
   :root {
     color-scheme: light !important;
     print-color-adjust: exact;
@@ -3306,7 +3306,7 @@ table :is(td, th):last-child :is(code, a) {
     --code-attribute: #000 !important;
     --code-mark: #000 !important;
     --code-comment: #333 !important;
-    /* A visitor who picked the dark colours has them set on the page itself, so the rest of them are set back here too. */
+    /* The rest of the dark colours are set back too. */
     --note: #2f5bd3 !important;
     --note-line: #cfdcfb !important;
     --tip: #0f766e !important;

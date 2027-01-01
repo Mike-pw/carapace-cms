@@ -22,7 +22,7 @@ export interface SumProblem {
 }
 
 export interface PageSums {
-  /** Whether the page has any of the four. */
+  /** Whether the page has anything a sum draws or sets. */
   any: boolean;
   /** Every value's name, in the order written. */
   names: readonly string[];

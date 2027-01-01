@@ -82,10 +82,10 @@ describe('the two rulesets', () => {
 
 describe('the files for turning a rule on by hand', () => {
   // GitHub's Import a ruleset takes a JSON file. These are the same rules the command writes.
-  // The starter ships them, so every new site has them. The copies in docs/drafts are what the
-  // website's guard page links to, and go once it links to the starter's.
+  // The starter ships them, so every new site has them.
   const repo = path.join(import.meta.dirname, '../../..');
-  test.each(['starter/.github/rulesets', 'docs/drafts/step-14c'])('in %s are the rules the command writes', (folder) => {
+  test('in the starter are the rules the command writes', () => {
+    const folder = 'starter/.github/rulesets';
     expect(JSON.parse(readFileSync(path.join(repo, folder, 'protect-main.json'), 'utf8'))).toEqual(protectMain);
     expect(JSON.parse(readFileSync(path.join(repo, folder, 'guard.json'), 'utf8'))).toEqual(guardRule());
   });
@@ -150,14 +150,10 @@ describe('carapace harden', () => {
     expect(calls.some((call) => /POST|PUT/.test(call))).toBe(false);
   });
 
-  test('the starter has the package’s check workflow, once it is on a package that has carapace ci', () => {
+  test('the starter has the package’s check workflow', () => {
     const starter = path.resolve(import.meta.dirname, '../../../starter');
-    const { dependencies } = JSON.parse(readFileSync(path.join(starter, 'package.json'), 'utf8')) as { dependencies: Record<string, string> };
     const theirs = readFileSync(path.join(starter, checkWorkflow), 'utf8');
-    // `carapace ci` is new in 0.2.0-beta.1. The Deploy button copies the starter as it is on main,
-    // so until it asks for that release it keeps the workflow that works on 0.1.
-    if (/^\D*0\.1\./.test(dependencies['@carapace-cms/astro'] ?? '')) expect(theirs).toContain('npx carapace check --changed');
-    else expect(theirs).toBe(readFileSync(checkWorkflowSource, 'utf8'));
+    expect(theirs).toBe(readFileSync(checkWorkflowSource, 'utf8'));
   });
 
   test('the workflow holds one command of Carapace’s, run from the main branch’s copy', () => {

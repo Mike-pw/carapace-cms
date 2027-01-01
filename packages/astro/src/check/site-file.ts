@@ -5,11 +5,12 @@ import { siteDetails, siteFile } from '../site.js';
 import type { Problem } from './page.js';
 
 /**
- * Two things about `content/site.json` that nothing else says. A key that is
+ * Four things about `content/site.json` that nothing else says. A file that
+ * doesn't parse and an address that isn't one are refused. A key that is
  * one slip away from a setting is read as the site's own key, so the setting
  * it was meant to be is silently left out: `"nva"` gives a site with no menu.
  * And a finished site with no address has no sitemap and no canonical link,
- * which only the build's log said. Both are warnings.
+ * which only the build's log said. Those two are warnings.
  */
 
 /** Every key of `content/site.json` that Carapace reads. Any other key is the site's own. */
