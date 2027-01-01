@@ -57,8 +57,12 @@ const stylesModule = 'virtual:carapace/styles';
 const analyticsModule = 'virtual:carapace/analytics';
 /** The page that shows every block. In dev only. */
 const blocksModule = 'virtual:carapace/blocks';
-/** Carapace's stylesheet: the page frame and the blocks. This file is `dist/index.js`, next to `styles/`. */
-const ownStyles = fileURLToPath(new URL('../styles/carapace.css', import.meta.url));
+/**
+ * Carapace's stylesheet: the page frame and the blocks, in a CSS layer named `carapace`. The file loaded is a
+ * one-line one that imports `carapace.css` into that layer, so every check that reads `carapace.css` reads it
+ * as it is written. This file is `dist/index.js`, next to `styles/`.
+ */
+const ownStyles = fileURLToPath(new URL('../styles/layered.css', import.meta.url));
 /** The site's own stylesheet, from its root. It loads after Carapace's when the file is there. */
 export const siteStyles = siteStylesFile;
 
@@ -165,7 +169,8 @@ export default function carapace(options: CarapaceOptions = {}): AstroIntegratio
           [siteModule]: existsSync(path.resolve(root, siteFile))
             ? `export { default } from ${JSON.stringify(path.resolve(root, siteFile))};`
             : 'export default undefined;',
-          // The order is the cascade: what the site sets wins over Carapace's defaults.
+          // The order is the cascade: what the site sets wins over Carapace's defaults. Carapace's are in a layer
+          // too, so a site's rule wins however short it is written.
           [stylesModule]: [ownStyles, ...[siteThemeFile, siteStyles].map((file) => path.resolve(root, file)).filter((file) => existsSync(file))]
             .map((file) => `import ${JSON.stringify(file)};`)
             .join('\n'),

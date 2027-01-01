@@ -46,6 +46,8 @@ describe('what every build changes is evened out', () => {
 
 describe('a stylesheet as its rules', () => {
   test('each selector with the at-rules it sits in, nested rules too', () => {
+    // A layer is not part of a rule's name: the same rules in a layer and out of one read the same.
+    expect([...rulesOf('@layer carapace{.a{color:red}@media (min-width:40rem){.a{color:blue}}}')]).toEqual([...rulesOf('.a{color:red}@media (min-width:40rem){.a{color:blue}}')]);
     const rules = rulesOf('/* note */ .a{color:red} @media (min-width:40rem){.a{color:blue}.b{margin:0}} .c{color:red;.d{color:blue}} @font-face{font-family:X}');
     expect(Object.fromEntries(rules)).toEqual({
       '.a': 'color:red;',
