@@ -2,9 +2,9 @@
 
 Carapace's blocks are fixed: a site can't change one or take its name. A site can add to them, in three ways, and all three are switched on in one file, `src/blocks.mjs`. Don't change `astro.config.mjs` for this.
 
-Use this when the blocks in `blocks.md`, beside this file, can't make what the person asked for. Try them first: a grid of cards covers most things.
+Use this when the blocks in `blocks.md`, beside this file, can't draw what the page needs as it is. A grid of cards covers most things. When it doesn't, a block of the site's own is better than a built-in one bent with CSS: it says what it is, the check knows its attributes, and the next agent can use it from content.
 
-Tell the person before you start: this adds code to their site, so the change needs the owner's OK, and they should look at every page that uses the new block. If they asked for it themselves, build it and say so in your summary.
+It adds code to the site, so the change needs the owner's OK, and they should look at every page that uses the new block. In the site's first build that is the pull request they approve anyway, so build it and say so in your summary. On a built site, tell the person before you start, unless they asked for it themselves.
 
 ## A new block
 

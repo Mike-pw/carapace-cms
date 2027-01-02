@@ -1,10 +1,10 @@
 # Blocks
 
-Pages are Markdown plus these 30 blocks, and blocks of the site's own (`own-blocks.md`).
+Pages are Markdown plus these 30 blocks. If none fits, don't bend one. Add the site's own (`own-blocks.md`).
 
-**Start here.** Most pages are plain Markdown inside `hero`, `section`, `grid`, `card` and `button`. Reach for another block when the page has what that block is for.
+**Start here.** Most pages are plain Markdown inside `hero`, `section`, `grid`, `card` and `button`. Use another when the page has what it is for.
 
-Find what the page wants to show in the lists, then read only the file of each block it uses: `blocks/card.md`, beside this file, holds card's attributes and an example.
+Find what the page shows in the lists, then read only the file of each block it uses: `blocks/card.md`, beside this file, holds card's attributes and an example.
 
 ## Layout
 

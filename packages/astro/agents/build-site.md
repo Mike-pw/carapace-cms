@@ -46,7 +46,15 @@ You can build anything a marketing site needs. What differs is where a thing goe
 | A look of the site's own: CSS rules on names you give the blocks | `src/styles/custom.css` | After the person's OK |
 | A block, a layout or a script of your own, a form, an embed | `src/blocks.mjs`, `src/layouts/`, `carapace.settings.json` | After the person's OK |
 
-Nothing in the last two rows is discouraged. When the blocks don't fit what the person asked for, write the rule or the block, say what you added, and tell them which pages to look at.
+Nothing in the last two rows is discouraged, and in the first build neither costs anything more: the first pull request waits for the person's OK whatever it holds.
+
+Make a block of the site's own (`own-blocks.md`, beside this file) when you catch yourself doing one of these:
+
+- Hiding or undoing part of a built-in block with CSS, such as a cover with its dark layer switched off.
+- Wanting a size, a shape or an order that a block has no option for.
+- Writing the same five lines of blocks on many pages.
+
+A block of your own is a component and a few lines that describe it. Pages that use it afterwards pass by themselves. Say what you added, and tell the person which pages to look at.
 
 1. Set `name`, `nav` and, if they want one, `footer` in `content/site.json`. For a site not in English, set `"lang"` there too (`"lang": "fr"`), and under `"words"` the few words Carapace writes by itself. A wrong name there stops the build and lists them all. For a business, add the two below, with only the details the person gave you. Never invent a phone number, an address or opening hours.
 
