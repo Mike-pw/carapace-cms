@@ -6,7 +6,7 @@ import { promisify } from 'node:util';
 import { JSDOM, VirtualConsole } from 'jsdom';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import { blockPageSource, blockPicture, blockPictureAddress } from '../src/block-page.js';
-import { currentBlocks, registry } from '../src/registry/index.js';
+import { registry } from '../src/registry/index.js';
 
 // A second opinion on Carapace's own blocks and layout, from rules Carapace didn't write. axe-core is a
 // development dependency of this repository only: no site installs it, and `carapace check` doesn't use it.
@@ -106,7 +106,7 @@ describe('axe-core, on the pages Carapace draws', () => {
 
   test('the page of every block holds every block', () => {
     const source = readFileSync(path.join(root, 'content/every-block.mdoc'), 'utf8');
-    for (const tag of Object.keys(currentBlocks(registry))) expect(source).toContain(`{% ${tag}`);
+    for (const tag of Object.keys(registry)) expect(source).toContain(`{% ${tag}`);
   });
 
   test('says so when a page is wrong, so a pass means something', async () => {

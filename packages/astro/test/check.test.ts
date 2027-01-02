@@ -34,10 +34,8 @@ const page = (body: string): string => `${frontmatter}\n# Opening hours\n\n${bod
 const bodyStarts = 8;
 
 const problemsIn = (source: string): Problem[] => checkPage(source, 'content/index.mdoc');
-/** An old block is refused by name on each use (block-grammar.test.ts). Its own rules are still read, and these tests are about them. */
-const oldName = ({ message }: Problem): boolean => message.endsWith('is an old block. It no longer works.');
-/** The errors, with no warning and no old name. */
-const errors = (source: string): string[] => problemsIn(source).filter((each) => each.level === 'error' && !oldName(each)).map(({ line, message }) => `${line}: ${message}`);
+/** The errors, with no warning. */
+const errors = (source: string): string[] => problemsIn(source).filter(({ level }) => level === 'error').map(({ line, message }) => `${line}: ${message}`);
 /** Every problem in a page, as `line: message`. */
 const found = (source: string): string[] => problemsIn(source).map(({ line, message }) => `${line}: ${message}`);
 
@@ -255,20 +253,6 @@ describe('alt text', () => {
     expect(found(page('{% embed src="./a.mp4" /%}\n'))).toEqual([`${bodyStarts}: 'embed' needs the attribute 'alt'.`]);
     expect(found(page('{% embed src="./a.mp4" alt="  " /%}\n'))).toEqual([`${bodyStarts}: 'embed' needs alt text.`]);
     expect(found(page('{% embed src="./a.mp4" alt="A tour" /%}\n'))).toEqual([]);
-  });
-
-  test('the old media needs alt', () => {
-    const [problem, ...rest] = problemsIn(page('{% media src="./a.jpg" /%}\n')).filter((each) => each.level === 'error' && !oldName(each));
-    expect(problem).toMatchObject({ line: bodyStarts, message: "'media' needs alt text." });
-    expect(problem?.fix).toContain('decorative=true');
-    expect(rest).toEqual([]);
-    expect(errors(page('{% media src="./a.jpg" alt="  " /%}\n'))).toEqual([`${bodyStarts}: 'media' needs alt text.`]);
-  });
-
-  test('or decorative=true', () => {
-    expect(errors(page('{% media src="./a.jpg" decorative=true /%}\n'))).toEqual([]);
-    expect(errors(page('{% media src="./a.jpg" alt="A red door" /%}\n'))).toEqual([]);
-    expect(errors(page('{% media src="./a.jpg" decorative=false /%}\n'))).toEqual([`${bodyStarts}: 'media' needs alt text.`]);
   });
 
   test('a Markdown image needs it too', () => {
@@ -590,22 +574,6 @@ describe('a file next to the page', () => {
       "4: Metadata field 'image' names './share.png', and there is no file at content/share.png.",
     ]);
     expect(using(source, beside('./share.png'))).toEqual([]);
-  });
-
-  test('of the old media has to be a file its type loads', () => {
-    const find = beside('./tour.mp4', './notes.pdf');
-    expect(checkPage(page('{% media src="./tour.mp4" alt="A tour" /%}\n'), 'content/index.mdoc', settingsFrom(), find).filter((each) => each.level === 'error' && !oldName(each))).toMatchObject([
-      {
-        line: bodyStarts,
-        message: `'media' with type="image" loads a png, jpg, jpeg, webp, avif, gif or svg file. Got './tour.mp4'.`,
-        fix: 'Set type="video", or name an image file.',
-      },
-    ]);
-    const wrong = (source: string): string[] => using(source, find).filter((each) => !each.includes("'media' is an old block"));
-    expect(wrong(page('{% media src="./tour.mp4" type="video" alt="A tour" /%}\n'))).toEqual([]);
-    expect(wrong(page('{% media src="./notes.pdf" type="audio" alt="Notes" /%}\n'))).toEqual([
-      `${bodyStarts}: 'media' with type="audio" loads a mp3, m4a, ogg or wav file. Got './notes.pdf'.`,
-    ]);
   });
 
   test('a site path or an address on another host is not looked for', () => {

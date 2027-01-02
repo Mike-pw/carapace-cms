@@ -10,7 +10,7 @@ import { isObject } from './small.js';
  */
 export const settingsFile = 'carapace.settings.json';
 
-type FromFile = Pick<CarapaceOptions, 'layout' | 'forms' | 'embeds' | 'analytics' | 'collections' | 'lists'>;
+type FromFile = Pick<CarapaceOptions, 'layout' | 'forms' | 'embeds' | 'analytics' | 'collections'>;
 
 const wrong = (what: string, fix: string): Error => new Error(`${settingsFile}: ${what}\n  fix: ${fix}`);
 const listed = (names: readonly string[]): string => names.map((name) => `"${name}"`).join(', ');
@@ -46,8 +46,6 @@ const shapes: { [name in keyof Required<FromFile>]: (value: unknown) => void } =
     if (!Array.isArray(value)) throw wrong('"embeds" must be a list of hosts.', 'Write it like "embeds": ["player.vimeo.com"].');
   },
   collections,
-  // The old name of the same setting. It is read, so the check can say its new name on its line, as an error.
-  lists: collections,
   analytics(value) {
     const example = '"analytics": { "cloudflare": "<token>" }';
     if (!isObject(value)) throw wrong('"analytics" must name the service.', `Write it like ${example}.`);
@@ -70,9 +68,9 @@ export function readSettingsFile(root: string): FromFile {
   if ('plugins' in raw) throw wrong('"plugins" can\'t be set here, because a plugin is code.', 'Put it in src/blocks.mjs: export const plugins = [ ... ].');
   if ('legacy' in raw) throw wrong('"legacy" can\'t be set here.', "Set it in astro.config.mjs, in the call that takes Carapace's options: { legacy: [...] }.");
 
-  // The old name is let through and never offered.
-  const { lists: _old, ...named } = raw;
-  only(named, Object.keys(shapes).filter((name) => name !== 'lists'), 'it');
+  // The name this setting had before 2026-12-29. It says its new name, and is never offered for a mistyped one.
+  if ('lists' in raw) throw wrong('"lists" is now "collections". The old name no longer works.', 'Rename "lists" to "collections". What it holds stays as it is.');
+  only(raw, Object.keys(shapes), 'it');
   for (const [name, shape] of Object.entries(shapes)) if (name in raw) shape(raw[name]);
   return raw as FromFile;
 }

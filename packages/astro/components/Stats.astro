@@ -1,8 +1,0 @@
----
-// The old block for a few figures in a row. A page puts stat blocks in a grid now. The list is the page's own Markdown: each item is a figure in bold, then its label.
-import ScrollWatch from './ScrollWatch.astro';
-
-const { count } = Astro.props;
----
-<div class:list={['stats', count && 'stats-count']}><slot /></div>
-{count && <ScrollWatch />}

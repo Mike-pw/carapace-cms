@@ -8,7 +8,7 @@ import { check, checkPage } from '../src/check/index.js';
 import type { FindFile } from '../src/check/page.js';
 import { sourceKind } from '../src/embeds.js';
 import { listsIn } from '../src/lists.js';
-import { currentBlocks, registry } from '../src/registry/index.js';
+import { oldNames, registry } from '../src/registry/index.js';
 import { readSettingsFile, settingsFile, withSettingsFile } from '../src/settings-file.js';
 import { settingsFrom } from '../src/settings.js';
 
@@ -30,8 +30,8 @@ describe('an old name, in the check', () => {
   ])('%s is an error on each use, with what to write', (tag, body, message, fix) => {
     const found = said(`${body}\n\n${body}`);
     expect(found).toEqual([
-      { level: 'error', line: 8, message, fix: registry[tag]?.replacedBy },
-      { level: 'error', line: 9 + body.split('\n').length, message, fix: registry[tag]?.replacedBy },
+      { level: 'error', line: 8, message, fix: oldNames[tag] },
+      { level: 'error', line: 9 + body.split('\n').length, message, fix: oldNames[tag] },
     ]);
     expect(found[0]?.fix).toContain(fix);
   });
@@ -39,7 +39,7 @@ describe('an old name, in the check', () => {
   test('is never offered to someone who writes an unknown tag', () => {
     const [problem] = said('{% entrys from="drinks" /%}');
     expect(problem?.fix).not.toMatch(/entries|media|stats|people|plans|tabs/);
-    expect(Object.keys(currentBlocks(registry))).toHaveLength(30);
+    expect(Object.keys(registry)).toHaveLength(30);
   });
 
   test('what each old name is told to write passes with nothing said', () => {
@@ -244,19 +244,13 @@ describe('a site written with the new names', () => {
     expect(built('new/index.html')).not.toContain('.hero-typed');
   });
 
-  test('the old setting is an error on its line that names the new one', () => {
-    const now = readFileSync(path.join(root, settingsFile), 'utf8');
-    try {
-      write(settingsFile, JSON.stringify({ embeds: ['player.vimeo.com'], lists: { drinks: lists.drinks } }, null, 2));
-      const result = check(root, settingsFrom(withSettingsFile(root, {})));
-      expect(result.problems.filter(({ level }) => level === 'error')).toEqual([
-        { level: 'error', file: settingsFile, line: 5, message: "The setting 'lists' is now 'collections'. The old name no longer works.", fix: 'Rename "lists" to "collections". What it holds stays as it is.' },
-      ]);
-      // It is still read, so a pull request that only renames it says nothing about the collections.
-      expect(Object.keys(listsIn(root))).toEqual(['drinks']);
-    } finally {
-      write(settingsFile, now);
-    }
+  test('the old setting stops the build, with its new name', () => {
+    const copy = path.join(path.dirname(root), 'old-setting');
+    mkdirSync(copy, { recursive: true });
+    writeFileSync(path.join(copy, settingsFile), JSON.stringify({ lists: { drinks: lists.drinks } }));
+    expect(() => readSettingsFile(copy)).toThrow(`${settingsFile}: "lists" is now "collections". The old name no longer works.\n  fix: Rename "lists" to "collections". What it holds stays as it is.`);
+    // The same for a site that names it in its Astro config.
+    expect(() => settingsFrom({ lists: {} } as Parameters<typeof settingsFrom>[0])).toThrow('"lists" is now "collections"');
     expect(check(root, settingsFrom(withSettingsFile(root, {}))).problems.filter(({ file }) => file === settingsFile)).toEqual([]);
   });
 
@@ -270,16 +264,13 @@ describe('a site written with the new names', () => {
     expect([...html.matchAll(/<section class="section section-plain" data-visible="[^"]+"( hidden)?>/g)].map((each) => each[1] ?? '')).toEqual(['', ' hidden', ' hidden']);
   });
 
-  test('the new setting has nothing said about it, and both at once is an error', () => {
+  test('the new setting is read by its name', () => {
     const copy = path.join(path.dirname(root), 'both');
     mkdirSync(copy, { recursive: true });
     const put = (value: unknown): void => writeFileSync(path.join(copy, settingsFile), JSON.stringify(value));
     put({ collections: lists });
-    expect(settingsFrom(withSettingsFile(copy, {})).oldListsName).toBe(false);
     expect(Object.keys(listsIn(copy))).toEqual(['drinks', 'team']);
-    put({ collections: lists, lists });
-    expect(() => settingsFrom(withSettingsFile(copy, {}))).toThrow('"collections" and "lists" are both set');
-    put({ lists: [] });
+    put({ collections: [] });
     expect(() => readSettingsFile(copy)).toThrow('"collections" must hold each collection by the name of its folder');
   });
 });

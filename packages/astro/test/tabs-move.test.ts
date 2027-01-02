@@ -166,14 +166,8 @@ describe('the tabs on the page', () => {
 describe('tabs, in the check and as Markdown', () => {
   const page = (body: string): string => `---\ntitle: A page\ndescription: A page that holds one block, to read what the check says about it.\n---\n\n# A page\n\n${body}\n`;
   const there: FindFile = (name) => ({ path: `content/${name.replace('./', '')}`, exists: true });
-  const said = (body: string): string[] => checkPage(page(body), 'content/index.mdoc', settingsFrom(), there).filter(({ level }) => level === 'error').map(({ message }) => message).filter((message) => !message.endsWith('is an old block. It no longer works.'));
+  const said = (body: string): string[] => checkPage(page(body), 'content/index.mdoc', settingsFrom(), there).filter(({ level }) => level === 'error').map(({ message }) => message);
   const phone = '{% tab label="By phone" %}\nCall the workshop.\n{% /tab %}';
-
-  test('tabs holds tab blocks and nothing else', () => {
-    expect(said(`{% tabs label="Ways to book" %}\n${phone}\n\n{% tab label="Online" %}\nPick a day.\n{% /tab %}\n{% /tabs %}`)).toEqual([]);
-    expect(said(`{% tabs %}\n${phone}\n\nSome words.\n{% /tabs %}`)).toEqual([`'tabs' holds 'tab' blocks and nothing else.`]);
-    expect(said('{% tabs %}\n{% /tabs %}')).toEqual([`'tabs' holds 'tab' blocks and nothing else.`]);
-  });
 
   const online = '{% tab label="Online" %}\nPick a day.\n{% /tab %}';
 
@@ -189,15 +183,15 @@ describe('tabs, in the check and as Markdown', () => {
   });
 
   test('the build puts each run of tabs in one holder, and a second pass changes nothing', () => {
-    const document = Markdoc.parse(`${phone}\n\n${online}\n\nSome words.\n\n{% section %}\n${phone}\n\n${online}\n\n${online}\n{% /section %}\n\n{% tabs %}\n${phone}\n\n${online}\n{% /tabs %}`);
+    const document = Markdoc.parse(`${phone}\n\n${online}\n\nSome words.\n\n{% section %}\n${phone}\n\n${online}\n\n${online}\n{% /section %}`);
     const shape = (): string => {
       const names = (node: Node): string => (node.type === 'tag' ? `${node.attributes.tabSet === true ? 'set' : node.tag}(${node.children.filter((child) => child.type === 'tag').map(names).join(' ')})` : '');
       return document.children.filter((child) => child.type === 'tag').map(names).join(' ');
     };
     holdTabs(document);
-    expect(shape()).toBe('set(tab() tab()) section(set(tab() tab() tab())) tabs(tab() tab())');
+    expect(shape()).toBe('set(tab() tab()) section(set(tab() tab() tab()))');
     holdTabs(document);
-    expect(shape()).toBe('set(tab() tab()) section(set(tab() tab() tab())) tabs(tab() tab())');
+    expect(shape()).toBe('set(tab() tab()) section(set(tab() tab() tab()))');
   });
 
   test('the Markdown copy is each label in bold above what it holds', () => {

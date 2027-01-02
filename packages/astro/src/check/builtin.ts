@@ -6,10 +6,9 @@ import { formatPage } from '../format.js';
 import { listOf, pagedBlock } from '../lists.js';
 import { isTemplate, templatesIn, templateName, underscoreFilesIn } from '../template.js';
 import { siteBusinessAt } from '../found.js';
-import { builtFormProblems, formProblems, jsonLines } from '../forms.js';
+import { builtFormProblems, formProblems } from '../forms.js';
 import { themeProblems } from '../theme.js';
 import { configFile, configLine, legacyFiles } from '../legacy.js';
-import { settingsFile } from '../settings-file.js';
 import { ownPrefix, type CarapacePlugin, type Site } from '../plugin.js';
 import type { Settings } from '../settings.js';
 import { isVersion, packageVersion, versionFile } from '../version.js';
@@ -27,6 +26,21 @@ import { noAddressProblems, siteFileBroken, siteFileProblems, siteKeyProblems, s
 
 /** What the check says of a page `carapace format` would change. The page still builds, so the built pages are checked all the same. */
 export const needsTidying = 'The page needs tidying, from this line on.';
+
+/** `content/drinks/index.mdoc` and `content/drinks.mdoc` are both the folder `drinks`, and the home page is the empty one. */
+const folderOf = (file: string): string => file.replace(new RegExp(`^${contentFolder}/`), '').replace(/\.mdoc$/, '').replace(/(^|\/)index$/, '');
+
+function partClashes(pages: Site['pages']): Problem[] {
+  const paged = new Map(pages.flatMap(({ source, file }) => (pagedBlock(source) ? [[folderOf(file), file] as const] : [])));
+  if (paged.size === 0) return [];
+  return pages.flatMap(({ file }) => {
+    const [, folder = '', number] = /^(?:(.*)\/)?(\d+)$/.exec(folderOf(file)) ?? [];
+    const list = number === undefined ? undefined : paged.get(folder);
+    return list === undefined
+      ? []
+      : [{ level: 'error' as const, file, line: 1, message: `This page's address is one that ${list} uses for a later page of its collection.`, fix: 'Give the file a name that is not only a number.' }];
+  });
+}
 
 /**
  * A site built under a path (`base: '/docs/'` in the Astro config). A Carapace site lives at the root of its
@@ -140,34 +154,6 @@ function versionProblems(root: string): Problem[] {
   return [];
 }
 
-/** The settings a site still writes under an old name, each an error. */
-function oldSettings(root: string, settings: Settings): Problem[] {
-  if (!settings.oldListsName) return [];
-  let at: number | undefined;
-  try {
-    at = jsonLines(readFileSync(path.join(root, settingsFile), 'utf8').replace(/^\uFEFF/, '')).get('lists');
-  } catch {
-    // No settings file, so the name is in the Astro config.
-  }
-  const { file, line } = at === undefined ? configLine(root, 'lists') : { file: settingsFile, line: at };
-  return [{ level: 'error', file, line, message: "The setting 'lists' is now 'collections'. The old name no longer works.", fix: 'Rename "lists" to "collections". What it holds stays as it is.' }];
-}
-
-/** `content/drinks/index.mdoc` and `content/drinks.mdoc` are both the folder `drinks`, and the home page is the empty one. */
-const folderOf = (file: string): string => file.replace(new RegExp(`^${contentFolder}/`), '').replace(/\.mdoc$/, '').replace(/(^|\/)index$/, '');
-
-function partClashes(pages: Site['pages']): Problem[] {
-  const paged = new Map(pages.flatMap(({ source, file }) => (pagedBlock(source) ? [[folderOf(file), file] as const] : [])));
-  if (paged.size === 0) return [];
-  return pages.flatMap(({ file }) => {
-    const [, folder = '', number] = /^(?:(.*)\/)?(\d+)$/.exec(folderOf(file)) ?? [];
-    const list = number === undefined ? undefined : paged.get(folder);
-    return list === undefined
-      ? []
-      : [{ level: 'error' as const, file, line: 1, message: `This page's address is one that ${list} uses for a later page of its collection.`, fix: 'Give the file a name that is not only a number.' }];
-  });
-}
-
 /**
  * Carapace's own checks, as plugins. They run first, through the same `check`
  * hook a site's plugin uses, so nothing about them is special.
@@ -217,10 +203,6 @@ export function ownChecks(settings: Settings): CarapacePlugin[] {
       // and a finished site that doesn't say its address.
       name: `${ownPrefix}site-file`,
       check: (site) => (site.built ? noAddressProblems(site.root, site.built.pages) : [...siteFileProblems(site.root), ...siteKeyProblems(site.root), ...siteAddressProblems(site.root)]),
-    },
-    {
-      name: `${ownPrefix}settings`,
-      check: (site) => (site.built ? [] : oldSettings(site.root, settings)),
     },
     {
       // The site says which version its content is at. Migrations start from it.

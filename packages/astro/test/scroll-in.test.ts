@@ -116,7 +116,7 @@ describe('a block that fades in', () => {
 });
 
 describe('figures that count up', () => {
-  const stats = '<div class="stats stats-count"><ul><li><strong id="a">1,200</strong> bikes repaired a year</li><li><strong id="b">24/7</strong> on call</li><li><strong id="c">4.9</strong> out of 5</li></ul></div><div class="stats"><ul><li><strong id="d">38</strong> years</li></ul></div>';
+  const stats = '<p class="stat stat-count"><strong id="a">1,200</strong> <span>bikes repaired a year</span></p><p class="stat stat-count"><strong id="b">24/7</strong> <span>on call</span></p><p class="stat stat-count"><strong id="c">4.9</strong> <span>out of 5</span></p><p class="stat"><strong id="d">38</strong> <span>years</span></p>';
 
   test('only a figure it can read, in a block with count, is watched', () => {
     const { document, watched } = page(stats);
@@ -172,14 +172,12 @@ describe('in the check, the stylesheet and the script', () => {
   const said = (body: string): string[] =>
     checkPage(`---\ntitle: A page\ndescription: A page that holds one block, to read what the check says about it.\n---\n\n# A page\n\n${body}\n`, 'content/index.mdoc', settingsFrom(), () => ({ path: '', exists: true }))
       .filter(({ level }) => level === 'error')
-      .map(({ message }) => message)
-      .filter((message) => !message.endsWith('is an old block. It no longer works.'));
+      .map(({ message }) => message);
 
-  test('section, grid and figure take reveal, and stat and the old stats take count', () => {
+  test('section, grid and figure take reveal, and stat takes count', () => {
     expect(said('{% section reveal=true %}\nWords.\n{% /section %}')).toEqual([]);
     expect(said('{% grid reveal=true %}\n{% card %}\nOne.\n{% /card %}\n{% /grid %}')).toEqual([]);
     expect(said('{% stat value="38" label="years on Mill Lane" count=true /%}')).toEqual([]);
-    expect(said('{% stats count=true %}\n- **38** years on Mill Lane\n{% /stats %}')).toEqual([]);
     expect(said('{% card reveal=true %}\nOne.\n{% /card %}')).toHaveLength(1);
   });
 

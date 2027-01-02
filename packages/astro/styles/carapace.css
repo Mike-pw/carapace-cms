@@ -1040,7 +1040,7 @@ hr {
   max-width: none;
 }
 
-.shape-landing .prose > :not(.hero, .section, .grid, .filtered:has(> .grid), .pages, .stats, .gallery, .carousel, .carousel-buttons, .people, .plans, .logos) {
+.shape-landing .prose > :not(.hero, .section, .grid, .filtered:has(> .grid), .pages, .gallery, .carousel, .carousel-buttons, .logos) {
   max-width: var(--measure);
 }
 
@@ -2488,30 +2488,14 @@ aside {
   }
 }
 
-/* stat: one figure, a large number over its label. The old stats block draws a list of them in a row. */
+/* stat: one figure, a large number over its label. */
 .stat {
   margin: 0 0 1.5rem;
   color: var(--muted);
   line-height: 1.4;
 }
 
-.stats ul {
-  list-style-type: '';
-  padding: 0;
-  margin: 0 0 1.5rem;
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
-  gap: var(--gap-lg) var(--gap-md);
-}
-
-.stats li {
-  margin: 0;
-  color: var(--muted);
-  line-height: 1.4;
-}
-
-.stat > strong,
-.stats li > strong:first-child {
+.stat > strong {
   display: block;
   margin-bottom: 0.2rem;
   font-family: var(--font-heading);
@@ -2522,7 +2506,7 @@ aside {
 }
 
 /* A stat, a plan or a person inside another block takes that block's gaps, and none of its own. */
-:is(.grid, .stack, .card, .plans, .people) > :is(.stat, .plan, .person) {
+:is(.grid, .stack, .card) > :is(.stat, .plan, .person) {
   margin: 0;
 }
 
@@ -3049,14 +3033,7 @@ aside {
   cursor: default;
 }
 
-/* person: a picture, a name and a line. The old people block is a grid of them. */
-.people {
-  margin: 0 0 1.5rem;
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 12rem), 1fr));
-  gap: var(--gap-lg) var(--gap-md);
-}
-
+/* person: a picture, a name and a line. */
 .person {
   margin: 0 0 1.5rem;
 }
@@ -3128,15 +3105,7 @@ aside {
   font-family: var(--font-heading);
 }
 
-/* plan: a price in a box. In a grid the boxes of a row are one height. The old plans block is a grid of them. */
-.plans {
-  margin: 0 0 1.5rem;
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
-  gap: var(--gap-md);
-  align-items: stretch;
-}
-
+/* plan: a price in a box. In a grid the boxes of a row are one height. */
 .plan {
   display: flex;
   flex-direction: column;
