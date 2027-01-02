@@ -134,7 +134,7 @@ describe('the frame in a built site', () => {
     mkdirSync(path.dirname(root), { recursive: true });
     cpSync(path.join(import.meta.dirname, 'fixtures/site'), root, { recursive: true, filter: (source) => !/[\\/](dist|\.astro|node_modules)$/.test(source) });
     const site = JSON.parse(readFileSync(path.join(root, 'content/site.json'), 'utf8')) as Record<string, unknown>;
-    writeFileSync(path.join(root, 'content/site.json'), JSON.stringify({ ...site, notice: { text: 'Closed 24 December to 2 January.', href: '/contact/', label: 'Our hours' } }, null, 2));
+    writeFileSync(path.join(root, 'content/site.json'), JSON.stringify({ ...site, notice: { text: 'Closed 24 December to 2 January.', href: '/contact/', label: 'Our hours', until: '2999-12-31' } }, null, 2));
     write('guides/index.mdoc', 'Guides', 'shape: docs\n', sectionsOf(['Start here', 'What you need']));
     write('guides/chain.mdoc', 'Clean a chain', 'shape: docs\norder: 1\n', sectionsOf(['Clean it', 'Oil it']));
     write('guides/brakes.mdoc', 'Adjust the brakes', 'order: 2\n', 'One paragraph, and no sections.');
@@ -154,8 +154,10 @@ describe('the frame in a built site', () => {
   test('the notice is a named region at the top of every page, with its link', () => {
     for (const file of ['index.html', 'about/index.html', 'guides/chain/index.html']) {
       const html = built(file);
-      expect(html).toContain('<div class="site-notice" role="region" aria-label="Notice"><p class="wrap">Closed 24 December to 2 January. <a href="/contact/">Our hours</a></p></div>');
+      expect(html).toContain('<div class="site-notice" role="region" aria-label="Notice" data-until="2999-12-31"><p class="wrap">Closed 24 December to 2 January. <a href="/contact/">Our hours</a></p></div>');
       expect(html.indexOf('class="site-notice"')).toBeLessThan(html.indexOf('<header'));
+      // Its last day is in the page, and the script that reads it comes straight after.
+      expect(html.slice(html.indexOf('class="site-notice"'), html.indexOf('<header'))).toMatch(/<script type="module"/);
     }
   });
 
@@ -166,7 +168,9 @@ describe('the frame in a built site', () => {
     const menu = html.slice(html.indexOf('<details class="site-menu">'), html.indexOf('</details>'));
     expect(menu.match(/<li>/g)).toHaveLength(5);
     expect(menu).toContain('<a href="/about/" aria-current="page">About</a>');
-    expect(html).not.toMatch(/<script(?! type="application\/ld\+json")/);
+    // The one script in the page is the notice's, which has a last day here. The menu has none.
+    expect(html.match(/<script(?! type="application\/ld\+json")/g)).toHaveLength(1);
+    expect(html.slice(html.indexOf('<header')).replace(/<script type="application\/ld\+json">/g, '')).not.toContain('<script');
   });
 
   test('a page inside a folder shows the way back up, and a page that is not shows none', () => {

@@ -1,0 +1,9 @@
+---
+// The script for a notice with a last day (src/notice-until.ts). Only a site whose notice has one draws
+// this, straight after the notice, so it is gone before the page is painted.
+---
+<script>
+  import { endNotices } from '../dist/notice-until.js';
+
+  endNotices(document);
+</script>

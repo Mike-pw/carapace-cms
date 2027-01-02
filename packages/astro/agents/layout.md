@@ -11,7 +11,7 @@ It wraps Carapace's own layout, which draws the header, the menu and the footer,
 
   | To get | Write |
   | --- | --- |
-  | One line across the top of every page | `"notice": "Closed 24 December to 2 January."` in `content/site.json`. With a link: `"notice": { "text": "...", "href": "/contact/", "label": "Our hours" }`. Take the line out when it is over. |
+  | One line across the top of every page | `"notice": "Closed 24 December to 2 January."` in `content/site.json`. With a link and a last day: `"notice": { "text": "...", "href": "/contact/", "label": "Our hours", "until": "2027-01-02" }`. After that day the notice is gone for every visitor, with no new build, and the check asks for the line to come out. With no `until`, take the line out when it is over. |
   | A page as wide as the header, for a home page of blocks | `shape: landing` in the page's metadata |
   | A list of the page's sections beside a long page | `shape: article` |
   | That list and a menu of the pages in the same folder | `shape: docs` on each page of the folder. `order: 2` in the metadata puts a page second in that menu. |
