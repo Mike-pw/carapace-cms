@@ -29,7 +29,7 @@ import {
   type Settings,
 } from './settings.js';
 
-export { blockGroups, currentBlocks, grouped, registry } from './registry/index.js';
+export { blockGroups, grouped, registry } from './registry/index.js';
 export type {
   AttributeType,
   BlockGroup,

@@ -8,8 +8,8 @@ import { columnWidth } from '../dist/pictures.js';
 import { siteWords } from '../dist/words.js';
 
 // Props come from the block registry, through the Markdoc schema, with defaults filled in.
-// `kind` and `block` aren't attributes an author writes: the old `media` block says what it was told, and its own name.
-const { src, alt, poster, captions, ratio = '16:9', height, kind = sourceKind(src), block = 'embed' } = Astro.props;
+const { src, alt, poster, captions, ratio = '16:9', height } = Astro.props;
+const kind = sourceKind(src);
 // The check says the same, with the line and what to write.
 if (kind === 'image') throw new Error(`embed takes no picture. Got '${src}'. Write it as Markdown: ![${alt}](${src}).`);
 // A page with a height of its own has no shape. The check holds the range, with the line.
@@ -40,12 +40,12 @@ if (kind === 'page' && !isEmbed(src, embeds)) {
 let url = src;
 if (kind !== 'page' && !/^(?:[a-z][a-z0-9+.-]*:|\/)/i.test(src)) {
   const page = Astro.locals.carapacePage;
-  if (!page) throw new Error(`${block} can only load '${src}' from a page in content/.`);
+  if (!page) throw new Error(`embed can only load '${src}' from a page in content/.`);
   const file = beside(src);
   url = files[file];
   if (!url) {
     throw new Error(
-      `${block} in ${page} names '${src}', but there is no ${kind} file at ${file.slice(1)}. ` +
+      `embed in ${page} names '${src}', but there is no ${kind} file at ${file.slice(1)}. ` +
         'Put the file next to the page, or fix the name.',
     );
   }

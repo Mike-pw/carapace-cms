@@ -183,8 +183,7 @@ export const looseShape = (lists: Lists): Record<string, z.ZodType> =>
 export function listsIn(root: string): Record<string, { pages?: unknown; fields?: unknown }> {
   try {
     const raw: unknown = JSON.parse(readFileSync(path.join(root, settingsFile), 'utf8').replace(/^\uFEFF/, ''));
-    // `lists` is the setting's old name.
-    const lists = isObject(raw) ? (raw.collections ?? raw.lists) : undefined;
+    const lists = isObject(raw) ? raw.collections : undefined;
     return isObject(lists) ? (Object.fromEntries(Object.entries(lists).filter(([, list]) => isObject(list))) as Record<string, { pages?: unknown; fields?: unknown }>) : {};
   } catch {
     return {};
@@ -265,7 +264,7 @@ export interface Part {
 export function pagedBlock(source: string): { from: string; perPage: number; line: number } | undefined {
   for (const node of Markdoc.parse(source).walk()) {
     const { from, perPage } = node.attributes as { from?: unknown; perPage?: unknown };
-    if (node.type === 'tag' && (node.tag === 'collection' || node.tag === 'entries') && typeof from === 'string' && typeof perPage === 'number' && Number.isInteger(perPage) && perPage >= 1) {
+    if (node.type === 'tag' && node.tag === 'collection' && typeof from === 'string' && typeof perPage === 'number' && Number.isInteger(perPage) && perPage >= 1) {
       return { from, perPage, line: (node.location?.start.line ?? 0) + 1 };
     }
   }

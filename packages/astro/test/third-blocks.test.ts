@@ -11,7 +11,7 @@ import { settingsFrom } from '../src/settings.js';
 
 const page = (body: string): string => `---\ntitle: A page\ndescription: A page that holds one block, to read what the check says about it.\n---\n\n# A page\n\n${body}\n`;
 const there: FindFile = (name) => ({ path: `content/${name.replace('./', '')}`, exists: true });
-const said = (body: string): string[] => checkPage(page(body), 'content/index.mdoc', settingsFrom(), there).filter(({ level }) => level === 'error').map(({ message }) => message).filter((message) => !message.endsWith('is an old block. It no longer works.'));
+const said = (body: string): string[] => checkPage(page(body), 'content/index.mdoc', settingsFrom(), there).filter(({ level }) => level === 'error').map(({ message }) => message);
 
 const ana = '{% person name="Ana Ruiz" role="Head mechanic" %}\nTwenty years of building wheels.\n{% /person %}';
 const tuneUp = '{% plan\n   name="Tune-up"\n   price="$60"\n   per="per bike"\n   href="/contact/"\n   action="Book a tune-up" %}\n- Gears and brakes adjusted\n{% /plan %}';
@@ -20,12 +20,6 @@ const tuneUp = '{% plan\n   name="Tune-up"\n   price="$60"\n   per="per bike"\n 
 const inside = (holder: string, block: string): string => (holder ? `{% ${holder} %}\n${block}\n{% /${holder.split(' ')[0]} %}` : block);
 
 describe('the third batch, in the check', () => {
-  test('the old people holds person blocks and nothing else', () => {
-    expect(said(`{% people %}\n${ana}\n{% /people %}`)).toEqual([]);
-    expect(said(`{% people %}\n${ana}\n\nSome words.\n{% /people %}`)).toEqual([`'people' holds 'person' blocks and nothing else.`]);
-    expect(said('{% people %}\n{% /people %}')).toEqual([`'people' holds 'person' blocks and nothing else.`]);
-  });
-
   test('a person goes anywhere, and needs a name', () => {
     for (const holder of ['', 'grid', 'stack', 'section', 'carousel label="The team"']) expect(said(inside(holder, ana)), holder).toEqual([]);
     expect(said('{% person role="Head mechanic" %}\nWheels.\n{% /person %}')).toHaveLength(1);
@@ -43,9 +37,7 @@ describe('the third batch, in the check', () => {
     expect(said('{% timeline %}\n{% /timeline %}')).toEqual([`'timeline' holds one list and nothing else.`]);
   });
 
-  test('the old plans holds plan blocks and nothing else, and a plan goes anywhere', () => {
-    expect(said(`{% plans %}\n${tuneUp}\n{% /plans %}`)).toEqual([]);
-    expect(said(`{% plans %}\n${tuneUp}\n\n- A list\n{% /plans %}`)).toEqual([`'plans' holds 'plan' blocks and nothing else.`]);
+  test('a plan goes anywhere', () => {
     for (const holder of ['', 'grid', 'stack', 'section', 'carousel label="Prices"']) expect(said(inside(holder, tuneUp)), holder).toEqual([]);
   });
 

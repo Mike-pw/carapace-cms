@@ -2,7 +2,7 @@ import { existsSync } from 'node:fs';
 import Markdoc, { type Node } from '@markdoc/markdoc';
 import { describe, expect, test } from 'vitest';
 import { inlineTags } from '../src/markdoc/schema.js';
-import { blockGroups, currentBlocks, grouped, registry, type RegistryAttribute, type RegistryEntry } from '../src/registry/index.js';
+import { blockGroups, grouped, oldNames, registry, type RegistryAttribute, type RegistryEntry } from '../src/registry/index.js';
 
 const coreSet = [
   'section', 'grid', 'stack', 'card', 'embed', 'callout', 'button', 'icon', 'form',
@@ -17,8 +17,6 @@ const coreSet = [
   // Step 19: sums.
   'input', 'calc', 'output',
 ];
-/** The names from before 2026-12-29, which still work and warn (block-grammar.test.ts). */
-const oldNames = ['media', 'stats', 'people', 'plans', 'tabs', 'entries'];
 
 const entry = (name: string): RegistryEntry => {
   const found = registry[name];
@@ -32,21 +30,25 @@ const jsType = (attribute: RegistryAttribute): 'string' | 'number' | 'boolean' =
 const tagsIn = (source: string): Node[] =>
   [...Markdoc.parse(source).walk()].filter((node) => node.type === 'tag');
 
-test('the registry is exactly the core set and the old names', () => {
-  expect(Object.keys(registry).sort()).toEqual([...coreSet, ...oldNames].sort());
-  expect(Object.keys(currentBlocks(registry)).sort()).toEqual([...coreSet].sort());
+test('the registry is exactly the core set, and no old name is a block', () => {
+  expect(Object.keys(registry).sort()).toEqual([...coreSet].sort());
+  expect(Object.keys(oldNames).sort()).toEqual(['entries', 'media', 'people', 'plans', 'stats', 'tabs']);
+  for (const [name, fix] of Object.entries(oldNames)) {
+    expect(registry[name], name).toBeUndefined();
+    expect(fix.trim(), name).not.toBe('');
+  }
 });
 
-test('the groups list every block of today once, and no old name', () => {
+test('the groups list every block once', () => {
   expect(blockGroups.flatMap(({ blocks }) => blocks).sort()).toEqual([...coreSet].sort());
   expect(grouped(registry).flatMap(({ names }) => names)).toEqual(blockGroups.flatMap(({ blocks }) => blocks));
 });
 
-describe.each([...coreSet, ...oldNames])('%s', (name) => {
+describe.each(coreSet)('%s', (name) => {
   test('has every field', () => {
     const block = entry(name);
     expect(Object.keys(block).sort()).toEqual([
-      'attributes', 'behaviour', 'children', 'description', 'example', 'group', 'markdown', ...(oldNames.includes(name) ? ['replacedBy'] : []), 'useWhen',
+      'attributes', 'behaviour', 'children', 'description', 'example', 'group', 'markdown', 'useWhen',
     ]);
     // Every block of Carapace's is in one of the groups, so the lists made from them leave none out.
     expect(blockGroups.map(({ id }) => id)).toContain(block.group);
@@ -127,20 +129,6 @@ describe('as Markdown', () => {
   test('an embed is a link, and a stat is its figure in bold and its label', () => {
     expect(entry('embed').markdown({ src: './tour.mp4', alt: 'A tour' }, [])).toBe('[A tour](./tour.mp4)');
     expect(entry('stat').markdown({ value: '1,200', label: 'bikes repaired a year' }, [])).toBe('**1,200** bikes repaired a year');
-  });
-
-  test('the old media is an image or a link, and nothing when decorative', () => {
-    const { markdown } = entry('media');
-    expect(markdown({ src: './a.jpg', type: 'image', alt: 'A [red] door' }, [])).toBe(
-      '![A \\[red\\] door](./a.jpg)',
-    );
-    expect(markdown({ src: './a (1).jpg', type: 'image', alt: 'A door' }, [])).toBe(
-      '![A door](<./a (1).jpg>)',
-    );
-    expect(markdown({ src: 'https://example.com/v', type: 'video', alt: 'A tour' }, [])).toBe(
-      '[A tour](https://example.com/v)',
-    );
-    expect(markdown({ src: './a.jpg', type: 'image', decorative: true }, [])).toBe('');
   });
 
   test('a table is a pipe table, from one row per child and one line per cell', () => {

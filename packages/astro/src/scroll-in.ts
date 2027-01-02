@@ -89,7 +89,7 @@ export function watchCounts(root: Document): void {
   const view = root.defaultView;
   if (!view) return;
   const figures = new Map<Element, Figure>();
-  for (const element of root.querySelectorAll<HTMLElement>('.stat-count > strong, .stats-count li > strong:first-child')) {
+  for (const element of root.querySelectorAll<HTMLElement>('.stat-count > strong')) {
     const figure = figureOf(element.textContent ?? '');
     // A figure with markup inside it, and one that reads as nothing to count, stay as written.
     if (figure && element.children.length === 0 && figure.value > 0) figures.set(element, figure);

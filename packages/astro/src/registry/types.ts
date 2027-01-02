@@ -82,11 +82,6 @@ export interface RegistryEntry {
    * block may name one, and is listed under the site's own when it doesn't.
    */
   group?: BlockGroup;
-  /**
-   * Set on an old name only: what to write instead, as the check's fix line. The block still renders as it
-   * did, each use is a warning, and no guide, list or preview shows it. The old names go in 1.0.
-   */
-  replacedBy?: string;
 }
 
 export type Registry = Readonly<Record<string, RegistryEntry>>;

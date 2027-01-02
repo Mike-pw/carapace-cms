@@ -9,10 +9,7 @@
 // Node 24 reads the registry's TypeScript directly.
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { currentBlocks, grouped, namedBlocks, registry as whole } from '../packages/astro/src/registry/index.ts';
-
-// The blocks a page is written with. An old name still works, and no guide shows it.
-const registry = currentBlocks(whole);
+import { grouped, namedBlocks, registry } from '../packages/astro/src/registry/index.ts';
 
 const folder = 'packages/astro/agents';
 const at = (name) => fileURLToPath(new URL(`../${folder}/${name}`, import.meta.url));

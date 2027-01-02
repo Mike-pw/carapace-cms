@@ -127,8 +127,7 @@ export default function carapaceMarkdoc(): ResolvedAstroMarkdocConfig {
           let opened = 0;
           // The blocks that draw a picture of the page's own, and when each does.
           const draws: Record<string, (attributes: Record<string, unknown>) => boolean> = {
-            // The old name for a picture. `embed` never draws one, so it isn't here.
-            media: ({ type }) => type === 'image',
+            // `embed` never draws a picture, so it isn't here.
             hero: ({ image }) => image !== undefined,
             section: ({ image }) => image !== undefined,
           };

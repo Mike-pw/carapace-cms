@@ -40,7 +40,7 @@ describe('the schema is the registry', () => {
       matches: [2, 3, 4],
       default: 3,
     });
-    expect(tags.media?.attributes?.decorative).toMatchObject({ type: Boolean, default: false });
+    expect(tags.hero?.attributes?.decorative).toMatchObject({ type: Boolean, default: false });
     expect(tags.figure?.attributes?.caption).toMatchObject({ type: String, required: true });
     expect(tags.figure?.attributes?.caption).not.toHaveProperty('matches');
     expect(tags.figure?.attributes?.caption).not.toHaveProperty('default');
@@ -97,7 +97,7 @@ describe('what the schema refuses', () => {
   });
 
   test('a missing required attribute', () => {
-    expect(problems('{% media alt="A door" /%}\n')).toEqual([
+    expect(problems('{% embed alt="A tour" /%}\n')).toEqual([
       "attribute-missing-required: Missing required attribute: 'src'",
     ]);
   });
@@ -112,8 +112,8 @@ describe('what the schema refuses', () => {
   });
 
   test('content inside a block that takes none', () => {
-    expect(problems(block('media src="/a.jpg"', 'media'))).toEqual([
-      "tag-selfclosing-has-children: 'media' tag should be self-closing",
+    expect(problems(block('embed src="./tour.mp4" alt="A tour"', 'embed'))).toEqual([
+      "tag-selfclosing-has-children: 'embed' tag should be self-closing",
     ]);
   });
 
@@ -180,8 +180,8 @@ describe('the url type', () => {
   test('a source is never a phone number or an email address: only an attribute a visitor follows takes them', () => {
     expect(isSafeUrl('tel:+15550100')).toBe(false);
     expect(isSafeUrl('mailto:hello@example.com')).toBe(false);
-    expect(registry.media?.attributes.src?.type).toBe('url');
-    expect(problems('{% media src="tel:+15550100" alt="x" /%}\n').join('\n')).toContain(`Attribute 'src' must be ${urlRule}. Got 'tel:+15550100' instead.`);
+    expect(registry.embed?.attributes.src?.type).toBe('url');
+    expect(problems('{% embed src="tel:+15550100" alt="x" /%}\n').join('\n')).toContain(`Attribute 'src' must be ${urlRule}. Got 'tel:+15550100' instead.`);
     expect(problems('{% button href="tel:+15550100" label="Call us" /%}\n')).toEqual([]);
     expect(problems('{% card href="mailto:hello@example.com" %}\nWrite to us.\n{% /card %}\n')).toEqual([]);
   });
@@ -203,10 +203,6 @@ describe('the url type', () => {
       ['quote', 'image'],
       ['person', 'image'],
       ['plan', 'href'],
-      // The old block.
-      ['media', 'src'],
-      ['media', 'poster'],
-      ['media', 'captions'],
     ]);
 
     for (const [name, attribute] of urls) {
@@ -253,8 +249,6 @@ describe('the preset', () => {
       });
       expect(existsSync(path.join(components, componentFile(name))), name).toBe(true);
     }
-    // The old `entries` is drawn by the component of its new name.
-    expect(componentFile('entries')).toBe('Collection.astro');
     // Seven files here are not blocks: the analytics loader, which the page route adds and content can't name,
     // the three scripts a block can bring (a form with a fallback, a carousel's buttons, a gallery's large pictures),
     // the one drawer of pictures every block uses, the Markdown image that goes through it, and the picture a block names.

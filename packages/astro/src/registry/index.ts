@@ -97,18 +97,9 @@ export const blockGroups: readonly { id: BlockGroup; title: string; blocks: read
 /** What a block with no group is listed under: a site's own block, or a plugin's, that names none. */
 export const ownGroup = 'This site’s own';
 
-/**
- * The blocks a page is written with today: every one but the old names (`replacedBy`). It is what a person
- * or an agent is shown. The whole registry is what a page may still hold.
- */
-export const currentBlocks = (blocks: Registry): Registry => Object.fromEntries(Object.entries(blocks).filter(([, entry]) => entry.replacedBy === undefined));
-
-/** An old name that is the same block under a new one, so both are drawn by one component. */
-export const renamedTags: Readonly<Record<string, string>> = { entries: 'collection' };
-
-/** The blocks of a registry under their groups, in the groups' order, without the old names. Inside a group, Carapace's blocks come in the group's own order, then any other in the registry's. A group with no block is left out. */
+/** The blocks of a registry under their groups, in the groups' order. Inside a group, Carapace's blocks come in the group's own order, then any other in the registry's. A group with no block is left out. */
 export function grouped(blocks: Registry): { title: string; names: string[] }[] {
-  const names = Object.keys(currentBlocks(blocks));
+  const names = Object.keys(blocks);
   const place = (order: readonly string[], name: string): number => (order.includes(name) ? order.indexOf(name) : order.length);
   return [
     ...blockGroups.map(({ id, title, blocks: order }) => ({
@@ -1194,172 +1185,16 @@ Knows every part number by heart.
 };
 
 /**
- * The names a block had before 2026-12-29. A page that uses one is still drawn as it was, and the check warns
- * with what to write. None is in the guides. They stop working in 1.0.
+ * The names a block had before 2026-12-29, each with what to write in its place. A page that uses one fails the
+ * check, and this is the fix the check gives. Nothing else in the package knows them.
  */
-const replaced: Registry = {
-  media: {
-    description: 'An image, video, audio clip or embed, by reference.',
-    useWhen: 'Never on a new page.',
-    attributes: {
-      src: {
-        type: 'url',
-        description: 'The file next to the page, or the address on the video, audio or embed host.',
-        required: true,
-      },
-      type: {
-        type: 'string',
-        description: 'What the source is.',
-        required: false,
-        values: ['image', 'video', 'audio', 'embed'],
-        default: 'image',
-      },
-      alt: {
-        type: 'string',
-        description: 'What it shows, for people who cannot see it. Needed unless decorative is true.',
-        required: false,
-      },
-      decorative: {
-        type: 'boolean',
-        description: 'True for an image that adds nothing to the meaning. Then leave alt out.',
-        required: false,
-        default: false,
-      },
-      poster: {
-        type: 'url',
-        description: 'For a video: the picture shown before it plays, a file next to the page. With one, nothing of the video is downloaded until a visitor presses play.',
-        required: false,
-      },
-      captions: {
-        type: 'url',
-        description: 'For a video: its captions, a .vtt file next to the page.',
-        required: false,
-      },
-    },
-    children: 'none',
-    example: `{% media src="./workshop.jpg" alt="Two people repairing a bicycle" /%}
-`,
-    markdown: ({ src, type, alt, decorative }, _children, site) => {
-      if (decorative === true) return '';
-      return type === 'image' ? pictured(alt, src, site) : link(alt ?? src, src);
-    },
-    behaviour: null,
-    group: 'media',
-    replacedBy: 'For a picture write ![alt](./file.jpg), and for one that was decorative write ![](./file.jpg){% decorative=true %} on a line of its own. For a video, audio or an embedded page use embed, such as {% embed src="./tour.mp4" alt="A tour of the workshop" /%}. It takes no type.',
-  },
-
-  stats: {
-    description: 'A few figures in a row, each a large number over a short label.',
-    useWhen: 'Never on a new page.',
-    attributes: {
-      count: {
-        type: 'boolean',
-        description: 'Counts each figure up from 0 when a visitor scrolls to it. Decoration: leave it out unless the person asks for motion.',
-        required: false,
-        default: false,
-      },
-    },
-    children: 'flow',
-    example: `{% stats %}
-- **1,200** bikes repaired a year
-- **38** years on Mill Lane
-- **4.9** out of 5 from our customers
-{% /stats %}
-`,
-    markdown: (_, children) => blocks(children),
-    behaviour: null,
-    group: 'data',
-    replacedBy: 'Write one {% stat value="38" label="years on Mill Lane" /%} for each figure, between {% grid columns=3 %} and {% /grid %}. To count up, set count=true on each stat.',
-  },
-
-  people: {
-    description: 'The people behind the business, in a grid: a picture, a name, what they do and a line about them.',
-    useWhen: 'Never on a new page.',
-    attributes: {},
-    children: 'flow',
-    example: `{% people %}
-{% person name="Ana Ruiz" role="Head mechanic" %}
-Twenty years of building wheels.
-{% /person %}
-
-{% person name="Tom Becker" role="Front of shop" %}
-Knows every part number by heart.
-{% /person %}
-{% /people %}
-`,
-    markdown: (_, children) => children.filter(Boolean).map(listItem).join('\n'),
-    behaviour: null,
-    group: 'social',
-    replacedBy: 'Write {% grid columns=3 %} in place of {% people %}, and {% /grid %} in place of {% /people %}. The person blocks inside stay as they are.',
-  },
-
-  plans: {
-    description: 'Prices side by side: each plan’s name, its price, what it includes and a button.',
-    useWhen: 'Never on a new page.',
-    attributes: {},
-    children: 'flow',
-    example: `{% plans %}
-{% plan
-   name="Tune-up"
-   price="$60"
-   per="per bike"
-   href="/contact/"
-   action="Book a tune-up" %}
-- Gears and brakes adjusted
-- Chain cleaned and oiled
-{% /plan %}
-
-{% plan
-   name="Full service"
-   price="$140"
-   per="per bike"
-   href="/contact/"
-   action="Book a service"
-   featured=true %}
-- Everything in a tune-up
-- Bearings stripped and regreased
-{% /plan %}
-{% /plans %}
-`,
-    markdown: (_, children) => children.filter(Boolean).map(listItem).join('\n'),
-    behaviour: null,
-    group: 'data',
-    replacedBy: 'Write {% grid columns=3 %} in place of {% plans %}, and {% /grid %} in place of {% /plans %}. The plan blocks inside stay as they are.',
-  },
-
-  tabs: {
-    description: 'A few sections of which a visitor wants one, as tabs.',
-    useWhen: 'Never on a new page.',
-    attributes: {
-      label: {
-        type: 'string',
-        description: 'What the tabs are a choice of, for a screen reader, such as "Ways to install".',
-        required: false,
-      },
-    },
-    children: 'flow',
-    example: `{% tabs label="Ways to book" %}
-{% tab label="By phone" %}
-Call the workshop between 9 and 5.
-{% /tab %}
-
-{% tab label="Online" %}
-Pick a day on the booking page.
-{% /tab %}
-{% /tabs %}
-`,
-    markdown: (_, children) => blocks(children),
-    behaviour: 'tabs-move',
-    group: 'text',
-    replacedBy: 'Take {% tabs %} and {% /tabs %} out. The tab blocks stay as they are, one after another, and make one set of tabs by themselves.',
-  },
-
-  entries: {
-    ...(core.collection as RegistryEntry),
-    example: `{% entries from="drinks" show="serves, minutes" /%}
-`,
-    replacedBy: 'Write {% collection from="..." /%} in its place. It takes the same attributes.',
-  },
+export const oldNames: Readonly<Record<string, string>> = {
+  media: 'For a picture write ![alt](./file.jpg), and for one that was decorative write ![](./file.jpg){% decorative=true %} on a line of its own. For a video, audio or an embedded page use embed, such as {% embed src="./tour.mp4" alt="A tour of the workshop" /%}. It takes no type.',
+  stats: 'Write one {% stat value="38" label="years on Mill Lane" /%} for each figure, between {% grid columns=3 %} and {% /grid %}. To count up, set count=true on each stat.',
+  people: 'Write {% grid columns=3 %} in place of {% people %}, and {% /grid %} in place of {% /people %}. The person blocks inside stay as they are.',
+  plans: 'Write {% grid columns=3 %} in place of {% plans %}, and {% /grid %} in place of {% /plans %}. The plan blocks inside stay as they are.',
+  tabs: 'Take {% tabs %} and {% /tabs %} out. The tab blocks stay as they are, one after another, and make one set of tabs by themselves.',
+  entries: 'Write {% collection from="..." /%} in its place. It takes the same attributes.',
 };
 
 /**
@@ -1370,4 +1205,4 @@ Pick a day on the booking page.
 export const namedBlocks: readonly string[] = ['section', 'grid', 'stack', 'card', 'hero'];
 
 /** Every block a page may hold. It is the whole grammar: a tag that isn't here fails. Everything else is a site's own block or an add-on. */
-export const registry: Registry = { ...core, ...replaced };
+export const registry: Registry = core;

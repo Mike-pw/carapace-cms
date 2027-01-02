@@ -4,7 +4,6 @@ import type { Forms } from './forms.js';
 import { frontmatterFields } from './frontmatter.js';
 import { legacyList } from './legacy.js';
 import { listsFrom, type Lists } from './lists.js';
-import { settingsFile } from './settings-file.js';
 import { resolvePlugins, type Plugins, type Resolved } from './plugin.js';
 import { isSafeUrl, urlRule } from './url.js';
 
@@ -65,8 +64,6 @@ export interface CarapaceOptions {
    * by the check. See SPEC.md, "Collections".
    */
   collections?: unknown;
-  /** The old name of `collections`. It is read, and the check refuses it with the new name. */
-  lists?: unknown;
 }
 
 /** The options, checked, with the defaults filled in. What `check` and the build both read. */
@@ -78,8 +75,6 @@ export interface Settings extends Resolved {
   analytics: { cloudflare?: string };
   /** The site's collections, by folder name. Empty when it has none. */
   lists: Lists;
-  /** True when the site still sets its collections under the old name, `lists`. The check warns. */
-  oldListsName: boolean;
 }
 
 export function settingsFrom(options: CarapaceOptions = {}): Settings {
@@ -99,8 +94,8 @@ export function settingsFrom(options: CarapaceOptions = {}): Settings {
         `Got '${token}' instead. In Cloudflare, open Web Analytics, pick the site, and copy the token from the snippet.`,
     );
   }
-  if (options.collections !== undefined && options.lists !== undefined) {
-    throw new Error(`${settingsFile}: "collections" and "lists" are both set, and "lists" is the old name of "collections".\n  fix: Move what is under "lists" into "collections", and take "lists" out.`);
+  if ('lists' in options) {
+    throw new Error('"lists" is now "collections". The old name no longer works.\n  fix: Rename "lists" to "collections" in the options given to carapace(). What it holds stays as it is.');
   }
   const resolved = resolvePlugins(options.plugins, ownBlocks);
   return {
@@ -108,8 +103,7 @@ export function settingsFrom(options: CarapaceOptions = {}): Settings {
     analytics: token === undefined ? {} : { cloudflare: token },
     embeds: embedList(options.embeds),
     legacy: legacyList(options.legacy),
-    lists: listsFrom(options.collections ?? options.lists, [...Object.keys(frontmatterFields), ...Object.keys(resolved.fields)]),
-    oldListsName: options.lists !== undefined,
+    lists: listsFrom(options.collections, [...Object.keys(frontmatterFields), ...Object.keys(resolved.fields)]),
     ...resolved,
   };
 }

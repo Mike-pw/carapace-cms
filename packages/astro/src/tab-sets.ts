@@ -16,15 +16,14 @@ const isTab = (node: Node | undefined): boolean => node?.type === 'tag' && node.
 
 /** True for a tab with no tab beside it, which is a section under a label and no choice at all. */
 export function tabAlone(node: Node, parent: Node | undefined): boolean {
-  if (!isTab(node) || !parent || (parent.type === 'tag' && parent.tag === 'tabs')) return false;
+  if (!isTab(node) || !parent) return false;
   const at = parent.children.indexOf(node);
   return !isTab(parent.children[at - 1]) && !isTab(parent.children[at + 1]);
 }
 
 /** Puts every run of tabs in the page inside one holder. It changes the page it is given, and a second call changes nothing. */
 export function holdTabs(node: Node): void {
-  const held = (node.type === 'tag' && node.tag === 'tabs') || isHolder(node);
-  if (!held && node.children.some(isTab)) {
+  if (!isHolder(node) && node.children.some(isTab)) {
     const children: Node[] = [];
     let run: Node[] | undefined;
     for (const child of node.children) {

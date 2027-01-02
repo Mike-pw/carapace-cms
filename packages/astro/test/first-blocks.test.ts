@@ -16,7 +16,7 @@ import { drawnBusiness, mapLink, siteDetails } from '../src/site.js';
 const page = (body: string): string => `---\ntitle: A page\ndescription: A page that holds one block, to read what the check says about it.\n---\n\n${body}\n`;
 const there: FindFile = (name) => ({ path: `content/${name.replace('./', '')}`, exists: true });
 const said = (body: string, site?: { business: boolean }, find: FindFile = there): string[] =>
-  checkPage(page(body), 'content/index.mdoc', settingsFrom(), find, site).filter(({ level }) => level === 'error').map(({ message }) => message).filter((message) => !message.endsWith('is an old block. It no longer works.'));
+  checkPage(page(body), 'content/index.mdoc', settingsFrom(), find, site).filter(({ level }) => level === 'error').map(({ message }) => message);
 
 describe('section, in the check', () => {
   const section = (attributes: string): string => `# A page\n\n{% section ${attributes} %}\nWords in a band.\n{% /section %}`;
@@ -83,11 +83,6 @@ describe('steps and stats, in the check', () => {
     expect(said('# How it works\n\n{% steps %}\nBook online, then ride home.\n{% /steps %}')).toEqual([`'steps' holds one numbered list and nothing else.`]);
   });
 
-  test('stats holds one list, each item a figure in bold and then its label', () => {
-    expect(said('# How it works\n\n{% stats %}\n- **38** years on Mill Lane\n- **4.9** out of 5\n{% /stats %}')).toEqual([]);
-    expect(said('# How it works\n\n{% stats %}\n1. **38** years on Mill Lane\n{% /stats %}')).toEqual([`'stats' holds one list and nothing else.`]);
-    expect(said('# How it works\n\n{% stats %}\n- **38** years on Mill Lane\n- years of work\n{% /stats %}')).toEqual([`An item in 'stats' doesn't start with its figure in bold.`]);
-  });
 });
 
 describe('business', () => {

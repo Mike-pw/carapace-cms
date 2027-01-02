@@ -1,6 +1,0 @@
----
-// The old holder of person blocks. A page puts them in a grid now.
-// It was a list, and is still told to a screen reader as one: "list, 3 items".
-const inside = (await Astro.slots.render('default')).replace(/<div class="person(?=[" ])/g, '<div role="listitem" class="person');
----
-<div class="people" role="list"><Fragment set:html={inside} /></div>

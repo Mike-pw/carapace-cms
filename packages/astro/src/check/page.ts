@@ -15,7 +15,7 @@ import { tagSchemas } from '../markdoc/schema.js';
 import { pageSums } from '../sums.js';
 import { bodyTag, isTemplate, namesFor, pictureField, templateFields, templateFor, templateName } from '../template.js';
 import { tabAlone } from '../tab-sets.js';
-import { currentBlocks, namedBlocks, renamedTags, type Registry } from '../registry/index.js';
+import { namedBlocks, oldNames, type Registry } from '../registry/index.js';
 import { settingsFrom, type Settings } from '../settings.js';
 import { isSafeUrl, linkRule, urlRule } from '../url.js';
 import { isText } from '../small.js';
@@ -139,8 +139,7 @@ const blockFor = (name: string, candidates: readonly string[]): string => {
 
 /** Markdoc's finding, as a message and a fix. Markdoc says what is wrong; this adds what to do. */
 function explain(registry: Registry, error: ValidationError, node: Node): Pick<Found, 'message' | 'fix'> {
-  // An old name still works, and is never offered.
-  const tagNames = Object.keys(currentBlocks(registry));
+  const tagNames = Object.keys(registry);
   const tag = node.tag ?? '';
   const entry = registry[tag];
   const name = /'([^']+)'/.exec(error.message)?.[1] ?? '';
@@ -148,6 +147,13 @@ function explain(registry: Registry, error: ValidationError, node: Node): Pick<F
 
   switch (error.id) {
     case 'tag-undefined':
+      // A name a block had once: the fix is what to write in its place, and the name is never offered to anyone.
+      if (Object.hasOwn(oldNames, tag)) {
+        return {
+          message: tag === 'entries' ? `'entries' is now 'collection'. The old name no longer works.` : `'${tag}' is an old block. It no longer works.`,
+          fix: oldNames[tag] ?? '',
+        };
+      }
       return {
         message: `'${tag}' is not a tag in the registry.`,
         // With a block to point at, the fix is short. With none, it lists them all.
@@ -639,32 +645,18 @@ export function checkPage(
         });
       }
 
-      // An old name is an error, and each use says what to write in its place.
-      const instead = registry[tag]?.replacedBy;
-      if (instead !== undefined) {
-        const now = renamedTags[tag];
-        error(lineOf(node), now ? `'${tag}' is now '${now}'. The old name no longer works.` : `'${tag}' is an old block. It no longer works.`, instead);
-      }
-
       const { alt, decorative } = node.attributes;
-      if (tag === 'media' && !isText(alt) && decorative !== true && !Markdoc.Ast.isAst(alt)) {
-        error(
-          lineOf(node),
-          `'media' needs alt text.`,
-          'Add alt="..." saying what it shows. For a picture that adds nothing to the meaning, add decorative=true.',
-        );
-      }
       if (tag === 'embed' && typeof alt === 'string' && !isText(alt)) {
         error(lineOf(node), `'embed' needs alt text.`, 'Write alt="..." with what it is, such as alt="A tour of the workshop".');
       }
-      const { src, type } = node.attributes;
+      const { src } = node.attributes;
       // What an embed's address points to. One that isn't safe at all is Markdoc's to report.
       const kind = tag === 'embed' && typeof src === 'string' && isSafeUrl(src) ? sourceKind(src) : undefined;
       if (kind === 'image') {
         error(lineOf(node), `'embed' takes no picture. Got '${src}'.`, `Write it as Markdown, ![${isText(alt) ? alt : 'What it shows'}](${src}). For a caption, put that line inside a figure.`);
       }
       // An embedded page from a host that isn't on the list.
-      if (((tag === 'media' && type === 'embed') || kind === 'page') && typeof src === 'string' && isSafeUrl(src) && !isEmbed(src, settings.embeds)) {
+      if (kind === 'page' && typeof src === 'string' && isSafeUrl(src) && !isEmbed(src, settings.embeds)) {
         if (kind === 'page' && !/^https?:/i.test(src)) {
           error(
             lineOf(node),
@@ -682,26 +674,12 @@ export function checkPage(
         }
       }
       if ((kind === 'video' || kind === 'audio') && isLocal(src as string)) missing(lineOf(node), `'embed'`, src as string);
-      // A media file next to the page: it has to be there, and be a file its type loads.
-      if (tag === 'media' && type !== 'embed' && typeof src === 'string' && isSafeUrl(src) && isLocal(src)) {
-        const wanted = typeof type === 'string' && Object.hasOwn(mediaFiles, type) ? (type as keyof typeof mediaFiles) : 'image';
-        const actual = sourceKind(src);
-        const there = !missing(lineOf(node), `'media'`, src);
-        if (there && wanted === 'image' && actual === 'image') picture(lineOf(node), src);
-        if (there && find && actual !== wanted) {
-          error(
-            lineOf(node),
-            `'media' with type="${wanted}" loads a ${list(mediaFiles[wanted]).replace(/, ([^,]+)$/, ' or $1')} file. Got '${src}'.`,
-            actual === 'page' ? `Name ${wanted === 'image' ? 'an image' : `a ${wanted}`} file.` : `Set type="${actual}", or name ${wanted === 'image' ? 'an image' : `a ${wanted}`} file.`,
-          );
-        }
-      }
       // What a video shows before it plays, and its captions: for a video only, and files that are there.
       for (const [name, files, what] of [['poster', mediaFiles.image, 'an image'], ['captions', ['vtt'], 'a .vtt']] as const) {
-        const value = tag === 'media' || (kind !== undefined && kind !== 'image') ? node.attributes[name] : undefined;
+        const value = kind !== undefined && kind !== 'image' ? node.attributes[name] : undefined;
         if (typeof value !== 'string') continue;
-        if ((kind ?? type) !== 'video') {
-          error(lineOf(node), `'${tag}' has ${name}, and only a video takes one.`, tag === 'media' ? `Take ${name} out, or set type="video".` : `Take ${name} out. A video is a src that ends in ${mediaFiles.video.join(' or ')}.`);
+        if (kind !== 'video') {
+          error(lineOf(node), `'${tag}' has ${name}, and only a video takes one.`, `Take ${name} out. A video is a src that ends in ${mediaFiles.video.join(' or ')}.`);
         } else if (isSafeUrl(value) && isLocal(value) && !missing(lineOf(node), `'${tag}'`, value) && find && !(files as readonly string[]).includes(/\.([a-z0-9]+)$/i.exec(value)?.[1]?.toLowerCase() ?? '')) {
           error(lineOf(node), `'${tag}' takes ${what} file as its ${name}. Got '${value}'.`, `Name ${what} file next to the page.`);
         } else if (!isLocal(value)) {
@@ -717,9 +695,8 @@ export function checkPage(
         if (kind === 'page' && ratio !== undefined && height !== undefined) error(lineOf(node), `'embed' has both 'ratio' and 'height'.`, `Keep 'height' for a page that needs room, such as a booking form, or 'ratio' for a video or a map.`);
         if (kind === 'page' && typeof height === 'number' && (!Number.isInteger(height) || height < 120 || height > 2000)) error(lineOf(node), `'embed' takes a height from 120 to 2000, in whole pixels. Got ${height}.`, 'Set a height in that range, such as height=700.');
       }
-      if (tag === 'media' && (type === undefined || type === 'image') && typeof src === 'string' && src.startsWith('/')) picture(lineOf(node), src);
       // A collection the site's settings don't have, or a field the collection doesn't have.
-      if ((tag === 'collection' || tag === 'entries') && typeof node.attributes.from === 'string') {
+      if (tag === 'collection' && typeof node.attributes.from === 'string') {
         const { from, show, limit, perPage } = node.attributes as { from: string; show?: unknown; limit?: unknown; perPage?: unknown };
         if (typeof perPage === 'number' && node.attributes.filter !== undefined) error(lineOf(node), `'${tag}' has both 'filter' and 'perPage'.`, `A search box looks through the entries on the page, so it would miss the ones on the other pages. Take 'perPage' out to show and search them all, or take 'filter' out.`);
         if (typeof perPage === 'number') {
@@ -792,15 +769,11 @@ export function checkPage(
           }
         }
       }
-      // steps and the old stats each draw one list, which is the page's own Markdown.
-      if (tag === 'steps' || tag === 'stats') {
+      // steps draws one list, which is the page's own Markdown.
+      if (tag === 'steps') {
         const lists = node.children.filter((child) => child.type === 'list');
-        const ordered = tag === 'steps';
-        const sample = ordered ? '1. **Book a time.** Online or by phone.' : '- **38** years on Mill Lane';
-        if (lists.length !== 1 || node.children.length !== 1 || (lists[0]?.attributes.ordered === true) !== ordered) {
-          error(lineOf(node), `'${tag}' holds one ${ordered ? 'numbered ' : ''}list and nothing else.`, `Write each ${ordered ? 'step' : 'figure'} as a list item between the tags, such as: ${sample}`);
-        } else if (!ordered && lists[0]?.children.some((item) => !startsBold(item))) {
-          error(lineOf(node), `An item in 'stats' doesn't start with its figure in bold.`, `Write the figure in bold and then its label, such as: ${sample}`);
+        if (lists.length !== 1 || node.children.length !== 1 || lists[0]?.attributes.ordered !== true) {
+          error(lineOf(node), `'steps' holds one numbered list and nothing else.`, 'Write each step as a list item between the tags, such as: 1. **Book a time.** Online or by phone.');
         }
       }
       // business draws from content/site.json, which has to hold something to draw.
@@ -820,13 +793,6 @@ export function checkPage(
         if (items.length === 0 || items.some((each) => each.type !== 'image')) {
           error(lineOf(node), `'${tag}' holds Markdown images and nothing else.`, tag === 'gallery' ? 'Write each picture on a line of its own between the tags, such as: ![Two people repairing a bicycle](./workshop.jpg). For a picture with a caption, use figure.' : 'Write each logo on a line of its own between the tags, with the name as its alt text, such as: ![Shimano](./shimano.svg).');
         }
-      }
-      // The old tabs, people and plans hold only their own item. The item itself goes anywhere.
-      for (const [outer, item] of [['people', 'person'], ['plans', 'plan'], ['tabs', 'tab']] as const) {
-        if (tag === outer && (node.children.length === 0 || node.children.some((child) => child.type !== 'tag' || child.tag !== item))) {
-          error(lineOf(node), `'${outer}' holds '${item}' blocks and nothing else.`, `Write one {% ${item} %} for each, between the tags.`);
-        }
-
       }
       if (tabAlone(node, parents.at(-1))) {
         error(lineOf(node), `This 'tab' has no other tab beside it.`, 'Tabs are a choice of two or more: write another {% tab label="..." %} straight after this one. For one section that opens and closes, use details.');
