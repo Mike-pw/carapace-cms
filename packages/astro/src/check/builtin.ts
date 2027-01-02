@@ -140,7 +140,7 @@ function versionProblems(root: string): Problem[] {
   return [];
 }
 
-/** The settings a site still writes under an old name, each a warning until 1.0. */
+/** The settings a site still writes under an old name, each an error. */
 function oldSettings(root: string, settings: Settings): Problem[] {
   if (!settings.oldListsName) return [];
   let at: number | undefined;
@@ -150,7 +150,7 @@ function oldSettings(root: string, settings: Settings): Problem[] {
     // No settings file, so the name is in the Astro config.
   }
   const { file, line } = at === undefined ? configLine(root, 'lists') : { file: settingsFile, line: at };
-  return [{ level: 'warn', file, line, message: "The setting 'lists' is now 'collections'. The old name stops working in 1.0.", fix: 'Rename "lists" to "collections". What it holds stays as it is.' }];
+  return [{ level: 'error', file, line, message: "The setting 'lists' is now 'collections'. The old name no longer works.", fix: 'Rename "lists" to "collections". What it holds stays as it is.' }];
 }
 
 /** `content/drinks/index.mdoc` and `content/drinks.mdoc` are both the folder `drinks`, and the home page is the empty one. */

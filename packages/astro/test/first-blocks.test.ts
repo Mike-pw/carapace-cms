@@ -16,7 +16,7 @@ import { drawnBusiness, mapLink, siteDetails } from '../src/site.js';
 const page = (body: string): string => `---\ntitle: A page\ndescription: A page that holds one block, to read what the check says about it.\n---\n\n${body}\n`;
 const there: FindFile = (name) => ({ path: `content/${name.replace('./', '')}`, exists: true });
 const said = (body: string, site?: { business: boolean }, find: FindFile = there): string[] =>
-  checkPage(page(body), 'content/index.mdoc', settingsFrom(), find, site).filter(({ level }) => level === 'error').map(({ message }) => message);
+  checkPage(page(body), 'content/index.mdoc', settingsFrom(), find, site).filter(({ level }) => level === 'error').map(({ message }) => message).filter((message) => !message.endsWith('is an old block. It no longer works.'));
 
 describe('section, in the check', () => {
   const section = (attributes: string): string => `# A page\n\n{% section ${attributes} %}\nWords in a band.\n{% /section %}`;
@@ -167,7 +167,7 @@ describe('the four blocks in a built site', () => {
     for (const name of ['hills.jpg', 'small.jpg']) cpSync(path.join(import.meta.dirname, 'pictures', name), path.join(root, 'content', name));
     write(
       'split',
-      '{% hero image="./hills.jpg" alt="Green hills" focus="top" %}\n# Bikes fixed while you wait\n\nSince 1987.\n\n{% button href="/contact/" label="Book a repair" /%}\n{% /hero %}\n\n![The same hills, further down](./hills.jpg)\n\n{% stats %}\n- **1,200** bikes a year\n- **38** years on Mill Lane\n{% /stats %}\n\n{% steps %}\n1. **Book a time.** Online or by phone.\n1. **Ride home.** Within the hour.\n{% /steps %}\n\n{% business /%}',
+      '{% hero image="./hills.jpg" alt="Green hills" focus="top" %}\n# Bikes fixed while you wait\n\nSince 1987.\n\n{% button href="/contact/" label="Book a repair" /%}\n{% /hero %}\n\n![The same hills, further down](./hills.jpg)\n\n{% steps %}\n1. **Book a time.** Online or by phone.\n1. **Ride home.** Within the hour.\n{% /steps %}\n\n{% business /%}',
     );
     write('stacked', '{% hero image="./hills.jpg" alt="Green hills" layout="stacked" %}\n# Bikes fixed while you wait\n{% /hero %}');
     write('cover', '{% hero image="./hills.jpg" alt="Green hills" layout="cover" %}\n# Bikes fixed while you wait\n{% /hero %}\n\n{% section tone="accent" width="full" %}\n## Opening hours\n\nMonday to Friday.\n{% /section %}\n\n{% section %}\n## Prices\n\nFair ones.\n{% /section %}');
@@ -291,9 +291,8 @@ describe('the four blocks in a built site', () => {
     expect(pictures('plain/index.html')).toEqual([]);
   });
 
-  test('stats and steps are the page’s own lists, in a box of their own', () => {
+  test('steps is the page’s own list, in a box of its own', () => {
     const html = built('split/index.html');
-    expect(html).toContain('<div class="stats"><ul><li><strong>1,200</strong> bikes a year</li><li><strong>38</strong> years on Mill Lane</li></ul></div>');
     expect(html).toContain('<div class="steps"><ol><li><strong>Book a time.</strong> Online or by phone.</li><li><strong>Ride home.</strong> Within the hour.</li></ol></div>');
   });
 
@@ -309,7 +308,7 @@ describe('the four blocks in a built site', () => {
 
   test('the Markdown copy holds the hero’s words and picture, the lists, and the business’s details', () => {
     const copy = built('split/index.md');
-    for (const line of ['# Bikes fixed while you wait', '[Book a repair](/contact/)', '- **1,200** bikes a year', '1. **Book a time.** Online or by phone.', '4 Mill Lane, Riverside R1 2AB', '- Tue to Sat, 9:00 AM to 5:00 PM', '[Get directions](']) {
+    for (const line of ['# Bikes fixed while you wait', '[Book a repair](/contact/)', '1. **Book a time.** Online or by phone.', '4 Mill Lane, Riverside R1 2AB', '- Tue to Sat, 9:00 AM to 5:00 PM', '[Get directions](']) {
       expect(copy).toContain(line);
     }
     // The hero's picture is at the address of the one the page shows. The file beside the page has no address on the built site.

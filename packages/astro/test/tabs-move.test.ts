@@ -166,7 +166,7 @@ describe('the tabs on the page', () => {
 describe('tabs, in the check and as Markdown', () => {
   const page = (body: string): string => `---\ntitle: A page\ndescription: A page that holds one block, to read what the check says about it.\n---\n\n# A page\n\n${body}\n`;
   const there: FindFile = (name) => ({ path: `content/${name.replace('./', '')}`, exists: true });
-  const said = (body: string): string[] => checkPage(page(body), 'content/index.mdoc', settingsFrom(), there).filter(({ level }) => level === 'error').map(({ message }) => message);
+  const said = (body: string): string[] => checkPage(page(body), 'content/index.mdoc', settingsFrom(), there).filter(({ level }) => level === 'error').map(({ message }) => message).filter((message) => !message.endsWith('is an old block. It no longer works.'));
   const phone = '{% tab label="By phone" %}\nCall the workshop.\n{% /tab %}';
 
   test('tabs holds tab blocks and nothing else', () => {

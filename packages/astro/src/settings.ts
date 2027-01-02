@@ -65,7 +65,7 @@ export interface CarapaceOptions {
    * by the check. See SPEC.md, "Collections".
    */
   collections?: unknown;
-  /** The old name of `collections`. It is still read, with a warning, and it stops working in 1.0. */
+  /** The old name of `collections`. It is read, and the check refuses it with the new name. */
   lists?: unknown;
 }
 

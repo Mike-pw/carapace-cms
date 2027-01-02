@@ -5,7 +5,7 @@ import path from 'node:path';
 import { promisify } from 'node:util';
 import { parse, type DefaultTreeAdapterMap } from 'parse5';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
-import { registry } from '../src/registry/index.js';
+import { currentBlocks, registry } from '../src/registry/index.js';
 import { settingsFile } from '../src/settings-file.js';
 
 /**
@@ -34,7 +34,8 @@ const wordList = (text: string): string[] => text.toLowerCase().match(/[\p{L}\p{
 
 const astro = path.join(path.dirname(createRequire(import.meta.url).resolve('astro/package.json')), 'bin/astro.mjs');
 const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !/^(VITEST|BASE_URL|DEV|MODE|NODE_ENV|PROD|SSR|TEST)/.test(key)));
-const tags = Object.keys(registry);
+// Every block a page is written with today. An old name is refused by the check, so it has no page to build.
+const tags = Object.keys(currentBlocks(registry));
 
 describe('the block contract', () => {
   const root = path.join(import.meta.dirname, 'fixtures-tmp-contract/site');

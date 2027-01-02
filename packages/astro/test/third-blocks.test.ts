@@ -11,7 +11,7 @@ import { settingsFrom } from '../src/settings.js';
 
 const page = (body: string): string => `---\ntitle: A page\ndescription: A page that holds one block, to read what the check says about it.\n---\n\n# A page\n\n${body}\n`;
 const there: FindFile = (name) => ({ path: `content/${name.replace('./', '')}`, exists: true });
-const said = (body: string): string[] => checkPage(page(body), 'content/index.mdoc', settingsFrom(), there).filter(({ level }) => level === 'error').map(({ message }) => message);
+const said = (body: string): string[] => checkPage(page(body), 'content/index.mdoc', settingsFrom(), there).filter(({ level }) => level === 'error').map(({ message }) => message).filter((message) => !message.endsWith('is an old block. It no longer works.'));
 
 const ana = '{% person name="Ana Ruiz" role="Head mechanic" %}\nTwenty years of building wheels.\n{% /person %}';
 const tuneUp = '{% plan\n   name="Tune-up"\n   price="$60"\n   per="per bike"\n   href="/contact/"\n   action="Book a tune-up" %}\n- Gears and brakes adjusted\n{% /plan %}';

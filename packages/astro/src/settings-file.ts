@@ -46,7 +46,7 @@ const shapes: { [name in keyof Required<FromFile>]: (value: unknown) => void } =
     if (!Array.isArray(value)) throw wrong('"embeds" must be a list of hosts.', 'Write it like "embeds": ["player.vimeo.com"].');
   },
   collections,
-  // The old name of the same setting. It is read until 1.0, and the check warns.
+  // The old name of the same setting. It is read, so the check can say its new name on its line, as an error.
   lists: collections,
   analytics(value) {
     const example = '"analytics": { "cloudflare": "<token>" }';

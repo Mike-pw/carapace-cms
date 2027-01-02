@@ -52,7 +52,7 @@ The settings, with only the ones your site uses:
 - **A config with more in it** than `markdoc()` and `carapace()`, such as another integration, keeps its own shape. Move only the settings.
 - **A setting made in both places** is an error that names both.
 
-- **Names that changed** still work, each with a warning from `check` that gives the new one: `"lists"` is `"collections"`, `entries` is `collection`, and `media`, `stats`, `people`, `plans` and `tabs` have a block each in their place. Named values (colours, fonts, sizes) move from `src/styles/custom.css` to `src/styles/theme.css`, where a change to them passes by itself.
+- **Names that changed** are errors from `check`, each with the new one as its fix: `"lists"` is `"collections"`, `entries` is `collection`, and `media`, `stats`, `people`, `plans` and `tabs` have a block each in their place. Named values (colours, fonts, sizes) move from `src/styles/custom.css` to `src/styles/theme.css`, where a change to them passes by itself.
 
 Then run `npx carapace check` and `npm run build`, open the pull request, and look at the preview.
 

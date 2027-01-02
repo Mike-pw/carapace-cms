@@ -1,7 +1,7 @@
 import { z } from 'astro/zod';
 import { parse as parseYaml } from 'yaml';
 import { allFields, frontmatterFields, frontmatterShape } from '../frontmatter.js';
-import { registry as ownRegistry, type RegistryEntry } from '../registry/index.js';
+import { currentBlocks, registry as ownRegistry, type RegistryEntry } from '../registry/index.js';
 import type { Settings } from '../settings.js';
 import { checkPage } from './page.js';
 
@@ -50,13 +50,14 @@ function fieldPasses(name: string, example: string, type: z.ZodType | undefined)
  * example is what the generated docs teach an agent, so a broken one teaches
  * broken pages: every block's example has to pass the check, and every
  * field's example has to be a line the field takes. With `own`, Carapace's
- * own examples are held to the same, which is how its tests check them.
+ * own examples are held to the same, which is how its tests check them. An old
+ * name has no example to hold: the check refuses it.
  */
 export function exampleProblems(settings: Settings, own = false): string[] {
   const shape: Record<string, z.ZodType> = frontmatterShape(() => z.string(), settings.fields);
   const kinds = allFields(settings.fields);
   const sources = [
-    ...(own ? [{ from: 'Carapace', tags: Object.keys(ownRegistry), fields: Object.keys(frontmatterFields) }] : []),
+    ...(own ? [{ from: 'Carapace', tags: Object.keys(currentBlocks(ownRegistry)), fields: Object.keys(frontmatterFields) }] : []),
     ...settings.plugins.map(({ name, components = {}, schema = {} }) => ({
       from: `plugin '${name}'`,
       tags: Object.keys(components),

@@ -4,7 +4,7 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
-import { check, checkPage, report } from '../src/check/index.js';
+import { check, checkPage } from '../src/check/index.js';
 import type { FindFile } from '../src/check/page.js';
 import { sourceKind } from '../src/embeds.js';
 import { listsIn } from '../src/lists.js';
@@ -12,7 +12,7 @@ import { currentBlocks, registry } from '../src/registry/index.js';
 import { readSettingsFile, settingsFile, withSettingsFile } from '../src/settings-file.js';
 import { settingsFrom } from '../src/settings.js';
 
-/** The block grammar, simplified (2026-12-29): the new names, and the old ones, which work and warn until 1.0. */
+/** The block grammar, simplified (2026-12-29): the new names, and the old ones, which the check refuses with what to write. */
 
 const page = (body: string): string => `---\ntitle: A page\ndescription: A page that holds one block, to read what the check says about it.\n---\n\n# A page\n\n${body}\n`;
 const there: FindFile = (name) => ({ path: `content/${name.replace('./', '')}`, exists: true });
@@ -21,17 +21,17 @@ const said = (body: string) => checkPage(page(body), 'content/index.mdoc', setti
 
 describe('an old name, in the check', () => {
   test.each([
-    ['entries', '{% entries from="drinks" /%}', "'entries' is now 'collection'. The old name stops working in 1.0.", '{% collection from="..." /%}'],
-    ['media', '{% media src="./a.jpg" alt="A door" /%}', "'media' is an old block. It stops working in 1.0.", 'For a picture write ![alt](./file.jpg), and for one that was decorative write ![](./file.jpg){% decorative=true %} on a line of its own. For a video, audio or an embedded page use embed'],
-    ['stats', '{% stats %}\n- **38** years on Mill Lane\n{% /stats %}', "'stats' is an old block. It stops working in 1.0.", '{% stat value="38" label="years on Mill Lane" /%}'],
-    ['people', '{% people %}\n{% person name="Ana Ruiz" /%}\n{% /people %}', "'people' is an old block. It stops working in 1.0.", 'Write {% grid columns=3 %} in place of {% people %}'],
-    ['plans', '{% plans %}\n{% plan name="Safety check" price="Free" /%}\n{% /plans %}', "'plans' is an old block. It stops working in 1.0.", 'Write {% grid columns=3 %} in place of {% plans %}'],
-    ['tabs', '{% tabs %}\n{% tab label="By phone" %}\nCall.\n{% /tab %}\n\n{% tab label="Online" %}\nPick a day.\n{% /tab %}\n{% /tabs %}', "'tabs' is an old block. It stops working in 1.0.", 'Take {% tabs %} and {% /tabs %} out.'],
-  ])('%s is a warning on each use, with what to write', (tag, body, message, fix) => {
+    ['entries', '{% entries from="drinks" /%}', "'entries' is now 'collection'. The old name no longer works.", '{% collection from="..." /%}'],
+    ['media', '{% media src="./a.jpg" alt="A door" /%}', "'media' is an old block. It no longer works.", 'For a picture write ![alt](./file.jpg), and for one that was decorative write ![](./file.jpg){% decorative=true %} on a line of its own. For a video, audio or an embedded page use embed'],
+    ['stats', '{% stats %}\n- **38** years on Mill Lane\n{% /stats %}', "'stats' is an old block. It no longer works.", '{% stat value="38" label="years on Mill Lane" /%}'],
+    ['people', '{% people %}\n{% person name="Ana Ruiz" /%}\n{% /people %}', "'people' is an old block. It no longer works.", 'Write {% grid columns=3 %} in place of {% people %}'],
+    ['plans', '{% plans %}\n{% plan name="Safety check" price="Free" /%}\n{% /plans %}', "'plans' is an old block. It no longer works.", 'Write {% grid columns=3 %} in place of {% plans %}'],
+    ['tabs', '{% tabs %}\n{% tab label="By phone" %}\nCall.\n{% /tab %}\n\n{% tab label="Online" %}\nPick a day.\n{% /tab %}\n{% /tabs %}', "'tabs' is an old block. It no longer works.", 'Take {% tabs %} and {% /tabs %} out.'],
+  ])('%s is an error on each use, with what to write', (tag, body, message, fix) => {
     const found = said(`${body}\n\n${body}`);
     expect(found).toEqual([
-      { level: 'warn', line: 8, message, fix: registry[tag]?.replacedBy },
-      { level: 'warn', line: 9 + body.split('\n').length, message, fix: registry[tag]?.replacedBy },
+      { level: 'error', line: 8, message, fix: registry[tag]?.replacedBy },
+      { level: 'error', line: 9 + body.split('\n').length, message, fix: registry[tag]?.replacedBy },
     ]);
     expect(found[0]?.fix).toContain(fix);
   });
@@ -125,7 +125,7 @@ test('a stat needs its figure and its label', () => {
 const astro = path.join(path.dirname(createRequire(import.meta.url).resolve('astro/package.json')), 'bin/astro.mjs');
 const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !/^(VITEST|BASE_URL|DEV|MODE|NODE_ENV|PROD|SSR|TEST)/.test(key)));
 
-describe('a site written with the old names, and one page with the new', () => {
+describe('a site written with the new names', () => {
   const root = path.join(import.meta.dirname, 'fixtures-tmp-block-grammar/site');
   const built = (file: string): string => readFileSync(path.join(root, 'dist', file), 'utf8');
   const write = (file: string, text: string): void => writeFileSync(path.join(root, file), text);
@@ -136,7 +136,7 @@ describe('a site written with the old names, and one page with the new', () => {
     mkdirSync(path.dirname(root), { recursive: true });
     cpSync(path.join(import.meta.dirname, 'fixtures/site'), root, { recursive: true, filter: (source) => !/[\\/](dist|\.astro|node_modules)$/.test(source) });
     cpSync(path.join(import.meta.dirname, 'fixtures/lists/content/drinks'), path.join(root, 'content/drinks'), { recursive: true });
-    write(settingsFile, JSON.stringify({ embeds: ['player.vimeo.com'], lists: { drinks: lists.drinks } }, null, 2));
+    write(settingsFile, JSON.stringify({ embeds: ['player.vimeo.com'], collections: { drinks: lists.drinks } }, null, 2));
     // Three steps: a button sets the input, and each section shows for one value of it.
     write(
       'content/steps.mdoc',
@@ -151,14 +151,6 @@ describe('a site written with the old names, and one page with the new', () => {
     write(
       'content/typed.mdoc',
       '---\ntitle: Written out\ndescription: A page whose hero writes its heading out a letter at a time, to see what the build draws for it.\n---\n\n{% hero typed=true %}\n# Bikes fixed while you wait\n\nRepairs and honest advice.\n{% /hero %}\n',
-    );
-    write(
-      'content/old.mdoc',
-      page(
-        '{% media src="/divider.svg" decorative=true /%}\n\n{% media src="https://videos.example/stream" type="video" alt="A stream" /%}\n\n{% media src="./tour.mp4" type="video" alt="A tour" /%}\n\n' +
-          '{% media\n   type="embed"\n   src="https://player.vimeo.com/video/76979871"\n   alt="A film" /%}\n\n{% entries from="drinks" limit=2 /%}\n\n' +
-          '{% plans %}\n{% plan name="Safety check" price="Free" /%}\n{% /plans %}\n\n{% people %}\n{% person name="Ana Ruiz" /%}\n{% /people %}\n\n{% stats %}\n- **38** years on Mill Lane\n{% /stats %}',
-      ).replace('# A page', '# The old names'),
     );
     write(
       'content/new.mdoc',
@@ -190,7 +182,7 @@ describe('a site written with the old names, and one page with the new', () => {
       await promisify(execFile)(process.execPath, [astro, 'build', '--root', root], { env });
     } catch (error) {
       const { stdout = '', stderr = '' } = error as { stdout?: string; stderr?: string };
-      throw new Error(`The site with the old names didn't build.\n${stdout}${stderr}`);
+      throw new Error(`The site with the new names didn't build.\n${stdout}${stderr}`);
     }
   }, 240_000);
   afterAll(() => rmSync(path.dirname(root), { recursive: true, force: true }));
@@ -228,21 +220,9 @@ describe('a site written with the old names, and one page with the new', () => {
     expect(html).toContain('<input type="range" value="2" min="1" max="10" step="1" data-sum="level" disabled><output class="input-value" aria-hidden="true">2</output></label></p>');
   });
 
-  test('an old name is still drawn', () => {
-    const html = built('old/index.html');
-    expect(html).toContain('<img class="media media-image" src="/divider.svg" alt loading="eager" decoding="async" fetchpriority="high">');
-    // The old type wins over how the address ends.
-    expect(html).toContain('<video class="media media-video" src="https://videos.example/stream" controls aria-label="A stream" preload="metadata"></video>');
-    expect(html).toMatch(/<video class="media media-video" src="\/_astro\/tour\.[\w-]+\.mp4"/);
-    expect(html).toContain('<iframe class="media media-embed" src="https://player.vimeo.com/video/76979871" title="A film"');
-    // Each was a list, and a screen reader is still told so.
-    expect(html).toContain('<div class="plans" role="list"><div role="listitem" class="plan">');
-    expect(html).toContain('<div class="people" role="list"><div role="listitem" class="person">');
-    expect(html).toMatch(/<div class="stats"><ul>\s*<li><strong>38<\/strong> years on Mill Lane<\/li>/);
-    const cards = (page: string): string[] => [...built(page).matchAll(/<a class="card card-plain card-span-1 entry" href="[^"]+">/g)].map(([card]) => card);
-    expect(cards('old/index.html')).toHaveLength(2);
-    // The new name draws the same.
-    expect(cards('new/index.html')).toEqual(cards('old/index.html'));
+  test('a collection draws each entry as a card that is one link', () => {
+    const cards = [...built('new/index.html').matchAll(/<a class="card card-plain card-span-1 entry" href="[^"]+">/g)];
+    expect(cards).toHaveLength(2);
   });
 
   test('a stat is a paragraph with its figure in bold, and only one that counts brings the script', () => {
@@ -264,15 +244,20 @@ describe('a site written with the old names, and one page with the new', () => {
     expect(built('new/index.html')).not.toContain('.hero-typed');
   });
 
-  test('the old setting is read, with a warning on its line that names the new one', () => {
-    const result = check(root, settingsFrom(withSettingsFile(root, {})));
-    expect(result.problems.filter(({ level }) => level === 'error')).toEqual([]);
-    expect(result.problems.filter(({ file }) => file === settingsFile)).toEqual([
-      { level: 'warn', file: settingsFile, line: 5, message: "The setting 'lists' is now 'collections'. The old name stops working in 1.0.", fix: 'Rename "lists" to "collections". What it holds stays as it is.' },
-    ]);
-    expect(report(result)).toContain('9 warnings in 2 files.');
-    // So a pull request that only renames it says nothing about the collections.
-    expect(Object.keys(listsIn(root))).toEqual(['drinks']);
+  test('the old setting is an error on its line that names the new one', () => {
+    const now = readFileSync(path.join(root, settingsFile), 'utf8');
+    try {
+      write(settingsFile, JSON.stringify({ embeds: ['player.vimeo.com'], lists: { drinks: lists.drinks } }, null, 2));
+      const result = check(root, settingsFrom(withSettingsFile(root, {})));
+      expect(result.problems.filter(({ level }) => level === 'error')).toEqual([
+        { level: 'error', file: settingsFile, line: 5, message: "The setting 'lists' is now 'collections'. The old name no longer works.", fix: 'Rename "lists" to "collections". What it holds stays as it is.' },
+      ]);
+      // It is still read, so a pull request that only renames it says nothing about the collections.
+      expect(Object.keys(listsIn(root))).toEqual(['drinks']);
+    } finally {
+      write(settingsFile, now);
+    }
+    expect(check(root, settingsFrom(withSettingsFile(root, {}))).problems.filter(({ file }) => file === settingsFile)).toEqual([]);
   });
 
   test('a button that sets a value is a real button, drawn off, with its formula as steps', () => {
