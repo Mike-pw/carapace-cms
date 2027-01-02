@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { closest, distance, isNear } from '../closest.js';
-import { siteDetails, siteFile } from '../site.js';
+import { endedIn, siteDetails, siteFile } from '../site.js';
 import type { Problem } from './page.js';
 
 /**
@@ -57,6 +57,22 @@ export function siteFileProblems(root: string): Problem[] {
   // The first key the message names is where to look.
   const key = [...what.matchAll(/"([A-Za-z]+)"/g)].map(([, name = '']) => name).find((name) => file.text.includes(`"${name}"`));
   return [{ level: 'error', file: siteFile, line: key ? lineOf(file.text, key) : 1, message: `${siteFile} can’t be read as it is written: ${what}`, fix: `Fix that value in ${siteFile}. Nothing from the file is drawn until it reads.` }];
+}
+
+/**
+ * A notice or a season of the hours whose last day is over. The build has stopped drawing it, so nothing is
+ * wrong on the site. The line is still in the file, where the next person would read it as live: a warning.
+ */
+export function siteEndedProblems(root: string, today?: string): Problem[] {
+  const file = read(root);
+  if (!file) return [];
+  return endedIn(file.raw, today).map((message) => ({
+    level: 'warn' as const,
+    file: siteFile,
+    line: lineOf(file.text, message.startsWith('The notice') ? 'notice' : 'hours'),
+    message,
+    fix: `Take it out of ${siteFile}, or give it a later "until".`,
+  }));
 }
 
 /** A key that reads as a slip of a setting the file doesn't have: `"nva"` for `"nav"`, `"fotter"` for `"footer"`. */

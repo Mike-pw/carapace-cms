@@ -22,7 +22,7 @@ import { fileProblems } from './files.js';
 import { builtKeyProblems, keyProblems } from './keys.js';
 import { askProblems, placeProblems } from './places.js';
 import { linkProblems, svgProblems } from './svg.js';
-import { noAddressProblems, siteFileBroken, siteFileProblems, siteKeyProblems, siteAddressProblems } from './site-file.js';
+import { noAddressProblems, siteEndedProblems, siteFileBroken, siteFileProblems, siteKeyProblems, siteAddressProblems } from './site-file.js';
 
 /** What the check says of a page `carapace format` would change. The page still builds, so the built pages are checked all the same. */
 export const needsTidying = 'The page needs tidying, from this line on.';
@@ -199,10 +199,10 @@ export function ownChecks(settings: Settings): CarapacePlugin[] {
       check: (site) => (site.built ? [] : formatProblems(site.pages)),
     },
     {
-      // content/site.json: a file that doesn't parse, an address that isn't one, a key that is a slip of a setting,
+      // content/site.json: a file that doesn't parse, an address that isn't one, a key that is a slip of a setting, a notice or a season that is over,
       // and a finished site that doesn't say its address.
       name: `${ownPrefix}site-file`,
-      check: (site) => (site.built ? noAddressProblems(site.root, site.built.pages) : [...siteFileProblems(site.root), ...siteKeyProblems(site.root), ...siteAddressProblems(site.root)]),
+      check: (site) => (site.built ? noAddressProblems(site.root, site.built.pages) : [...siteFileProblems(site.root), ...siteKeyProblems(site.root), ...siteAddressProblems(site.root), ...siteEndedProblems(site.root)]),
     },
     {
       // The site says which version its content is at. Migrations start from it.

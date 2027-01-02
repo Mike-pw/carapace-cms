@@ -18,6 +18,9 @@ export interface Hours {
   /** 24-hour time, such as `09:00`. */
   opens: string;
   closes: string;
+  /** The first and the last day these hours hold, such as `2027-06-01` and `2027-08-31`: a season. Both or neither. With neither they always hold. */
+  from?: string;
+  until?: string;
 }
 
 /**
@@ -100,6 +103,38 @@ export interface Notice {
   /** Where the notice's link goes, with the words on it. Both or neither. */
   href?: string;
   label?: string;
+  /** The last day the notice shows, such as `2027-01-02`. After it the build leaves the notice out, and a page built before takes it out in the visitor's browser. */
+  until?: string;
+}
+
+const isoDay = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
+/** True for a day the calendar has, written `2027-06-01`. `2027-02-30` is not one. */
+export const isDay = (value: unknown): value is string =>
+  typeof value === 'string' && isoDay.test(value) && new Date(`${value}T00:00:00Z`).toISOString().slice(0, 10) === value;
+
+/**
+ * The day it is in the last place on earth to reach it, as `2027-01-02`. A notice or a season whose last
+ * day is before this one is over for every visitor, so the build can leave it out whatever clock it runs on.
+ */
+export const dayEverywhere = (now: Date = new Date()): string => new Date(now.getTime() - 12 * 3600 * 1000).toISOString().slice(0, 10);
+
+/** Whether something that ends on `until` is over everywhere. With no end it never is. */
+export const isOver = (until: string | undefined, today: string = dayEverywhere()): boolean => until !== undefined && until < today;
+
+/**
+ * What in the file has ended and is no longer drawn, for the check to say: the notice, and each season of
+ * the hours. Empty for a file that is wrong in another way, which the build says.
+ */
+export function endedIn(raw: unknown, today: string = dayEverywhere()): string[] {
+  try {
+    const { notice, business } = siteDetails(raw, '0000-00-00');
+    return [
+      ...(isOver(notice?.until, today) ? [`The notice ended on ${notice?.until}, so it is no longer shown.`] : []),
+      ...(business?.hours ?? []).flatMap((entry) => (isOver(entry.until, today) ? [`The hours from ${entry.from} ended on ${entry.until}, so they are no longer shown.`] : [])),
+    ];
+  } catch {
+    return [];
+  }
 }
 
 const wrong = (what: string): Error => new Error(`${siteFile}: ${what}`);
@@ -111,7 +146,7 @@ const wrong = (what: string): Error => new Error(`${siteFile}: ${what}`);
  * a page with no header. Any other key is the site's own and is left alone.
  * A value of the wrong kind stops the build, in plain words.
  */
-export function siteDetails(raw: unknown): SiteDetails {
+export function siteDetails(raw: unknown, today: string = dayEverywhere()): SiteDetails {
   if (raw === undefined || raw === null) return { name: '', nav: [], footer: '', credit: true, breadcrumb: true, sectionLinks: true };
   if (typeof raw !== 'object' || Array.isArray(raw)) throw wrong('the file must hold one object, such as { "name": "My site", "nav": [] }.');
   const { name = '', nav = [], footer = '', credit = true, action, business, notice, breadcrumb = true, sectionLinks = true, colourSwitch = false, currency } = raw as Record<string, unknown>;
@@ -163,23 +198,32 @@ export function siteDetails(raw: unknown): SiteDetails {
     ...(colourSwitch ? { colourSwitch } : {}),
     ...(currency ? { currency } : {}),
     ...(action === undefined ? {} : { action: actionOf(action) }),
-    ...(business === undefined ? {} : { business: businessOf(business) }),
-    ...(notice === undefined ? {} : { notice: noticeOf(notice) }),
+    ...(business === undefined ? {} : { business: current(businessOf(business), today) }),
+    // A notice past its last day is left out, as if the file had none.
+    ...(notice === undefined || isOver(noticeOf(notice).until, today) ? {} : { notice: noticeOf(notice) }),
   };
 }
 
+/** The business with the seasons that are over left out of its hours. */
+function current(business: Business, today: string): Business {
+  if (!business.hours?.some((entry) => isOver(entry.until, today))) return business;
+  return { ...business, hours: business.hours.filter((entry) => !isOver(entry.until, today)) };
+}
 
-/** `"notice": "Closed 24 December to 2 January."`, or the same with a link: `{ "text": ..., "href": "/hours/", "label": "Our hours" }`. */
+
+/** `"notice": "Closed 24 December to 2 January."`, or the same with a link and a last day: `{ "text": ..., "href": "/hours/", "label": "Our hours", "until": "2027-01-02" }`. */
 function noticeOf(raw: unknown): Notice {
   const sample = 'such as "notice": "Closed 24 December to 2 January." or "notice": { "text": "Closed 24 December to 2 January.", "href": "/contact/", "label": "Our hours" }.';
   if (isText(raw)) return { text: raw.trim() };
   if (!isObject(raw) || !isText(raw.text)) throw wrong(`"notice" is one line of text, or a "text" with an "href" and a "label", ${sample}`);
-  const extra = Object.keys(raw).find((each) => !['text', 'href', 'label'].includes(each));
-  if (extra !== undefined) throw wrong(`"notice" has "${extra}", and takes only "text", "href" and "label", ${sample}`);
-  if (raw.href === undefined && raw.label === undefined) return { text: raw.text.trim() };
+  const extra = Object.keys(raw).find((each) => !['text', 'href', 'label', 'until'].includes(each));
+  if (extra !== undefined) throw wrong(`"notice" has "${extra}", and takes only "text", "href", "label" and "until", ${sample}`);
+  if (raw.until !== undefined && !isDay(raw.until)) throw wrong(`the "until" of "notice" is the last day it shows, written as "2027-01-02". Got ${JSON.stringify(raw.until)} instead.`);
+  const until = raw.until === undefined ? {} : { until: raw.until };
+  if (raw.href === undefined && raw.label === undefined) return { text: raw.text.trim(), ...until };
   if (!isText(raw.href) || !isText(raw.label)) throw wrong(`a "notice" with a link needs both an "href" and a "label", ${sample}`);
   if (!isSafeLink(raw.href)) throw wrong(hrefWrong('notice', raw.href));
-  return { text: raw.text.trim(), href: raw.href, label: raw.label.trim() };
+  return { text: raw.text.trim(), href: raw.href, label: raw.label.trim(), ...until };
 }
 
 /** What is wrong with a link in the settings, which says so when it is only what follows an email address. */
@@ -242,7 +286,12 @@ function businessOf(raw: unknown): Business {
       if (typeof entry.opens !== 'string' || typeof entry.closes !== 'string' || !time.test(entry.opens) || !time.test(entry.closes)) {
         throw wrong(`item ${index + 1} of "hours" needs "opens" and "closes" as 24-hour times, such as "09:00" and "17:30". Midnight is "00:00", not "24:00".`);
       }
-      return { days: list as Day[], opens: entry.opens, closes: entry.closes };
+      const { from, until } = entry;
+      if (from === undefined && until === undefined) return { days: list as Day[], opens: entry.opens, closes: entry.closes };
+      if (!isDay(from) || !isDay(until) || from > until) {
+        throw wrong(`item ${index + 1} of "hours" holds for a season when it has both a "from" and an "until", the first and the last day, such as "from": "2027-06-01", "until": "2027-08-31". Leave both out for hours that always hold.`);
+      }
+      return { days: list as Day[], opens: entry.opens, closes: entry.closes, from, until };
     });
   }
   if (profiles !== undefined) {
@@ -297,11 +346,33 @@ export function timeSaid(time: string, lang?: string, clock?: 12 | 24): string {
   }
 }
 
+/**
+ * The days a season runs, as the site's language writes them: "Jun 1 – Aug 31, 2027". With no language,
+ * or one the build doesn't know, as the file has them.
+ */
+export function seasonSaid(from: string, until: string, lang?: string): string {
+  try {
+    if (lang !== undefined) {
+      const said = new Intl.DateTimeFormat(lang, { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+      return said.formatRange(new Date(`${from}T00:00:00Z`), new Date(`${until}T00:00:00Z`)).replace(/[\u00a0\u2009\u202f]/g, ' ');
+    }
+  } catch {
+    // As written, below.
+  }
+  return `${from} – ${until}`;
+}
+
+/** One entry of the hours as a line: "Mon to Fri, 9:00 AM to 5:00 PM", with its season in front when it has one. */
+export function hoursLine(entry: Hours, words: Readonly<Record<Day | 'to', string>> = defaultWords, lang?: string, clock?: 12 | 24): string {
+  const line = `${daysSaid(entry.days, words)}, ${timeSaid(entry.opens, lang, clock)} ${words.to} ${timeSaid(entry.closes, lang, clock)}`;
+  return entry.from !== undefined && entry.until !== undefined ? `${seasonSaid(entry.from, entry.until, lang)}: ${line}` : line;
+}
+
 /** The business's details as the `business` block draws them. Undefined when the site has none to draw. */
 export function drawnBusiness(business: Business | undefined, words: Readonly<Record<Day | 'to', string>> = defaultWords, lang?: string, clock?: 12 | 24): DrawnBusiness | undefined {
   if (!business) return undefined;
   const address = addressLines(business.address);
-  const hours = (business.hours ?? []).map((entry) => `${daysSaid(entry.days, words)}, ${timeSaid(entry.opens, lang, clock)} ${words.to} ${timeSaid(entry.closes, lang, clock)}`);
+  const hours = (business.hours ?? []).map((entry) => hoursLine(entry, words, lang, clock));
   if (address.length === 0 && !business.phone && !business.email && hours.length === 0) return undefined;
   const map = mapLink(business);
   return {

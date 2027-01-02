@@ -74,6 +74,8 @@ A block of your own is a component and a few lines that describe it. Pages that 
    }
    ```
 
+   Hours for a season take a first and a last day: `{ "days": ["Sat", "Sun"], "opens": "10:00", "closes": "16:00", "from": "2027-06-01", "until": "2027-08-31" }`. The page says the dates before the line, search engines are told them, and the entry is left out once it is over. A notice takes a last day the same way: `"notice": { "text": "Closed 24 December to 2 January.", "until": "2027-01-02" }`.
+
    A menu item can hold links under it, one level deep, when the site has more pages than fit in a row: `{ "label": "Sessions", "children": [{ "label": "Family", "href": "/sessions/family/" }] }`. Give the item an `href` too if it has a page of its own. Keep the top row to five items or fewer, with short labels.
 
    `action` is the one thing the site most wants a visitor to do, as a button in the header: a page (`/book/`), `tel:` or `mailto:`. Every part of `business` is optional. The footer draws it on every page and the build tells search engines the same. `type` is schema.org's word for the kind of business (`Restaurant`, `Dentist`). Leave it out if you aren't sure. A day in no `hours` entry is closed. Write times as 24-hour. The page shows them the way the site's language does: `9:00 AM` in English, `09:00` in German. Where people write them the other way, set `"clock": 24` or `"clock": 12` next to `"lang"`. The `business` block draws the same details in a page, with a link to a map. The link searches for the address. To send people to the business's own listing, add `"map"` to `business` with the https link a map gives when you share the place.

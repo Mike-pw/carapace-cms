@@ -14,10 +14,11 @@ import { lists } from 'virtual:carapace/settings';
 import { folderMenu, sections, shapeClass } from '../dist/frame.js';
 import { isShownOnly } from '../dist/lists.js';
 import { isUnderscore } from '../dist/template.js';
-import { addressLines as lines, creditLink, daysSaid, dial, isCurrent, navLinks, profileName, siteDetails, timeSaid } from '../dist/site.js';
+import { addressLines as lines, creditLink, dial, hoursLine, isCurrent, navLinks, profileName, siteDetails } from '../dist/site.js';
 import { blockFacts, crumbs, dataBlock, structuredData } from '../dist/structured.js';
 import { siteWords } from '../dist/words.js';
 import ColourSwitch from '../components/ColourSwitch.astro';
+import NoticeUntil from '../components/NoticeUntil.astro';
 
 const { page } = Astro.props;
 const { title, description, seoTitle, noindex, shape, date, updated, image } = page.data;
@@ -119,10 +120,11 @@ const data =
   <body class={`page-${section}${shapeClass(shape)}`}>
     <a class="skip" href="#content">{words.skip}</a>
     {notice && (
-      <div class="site-notice" role="region" aria-label={words.notice}>
+      <div class="site-notice" role="region" aria-label={words.notice} data-until={notice.until}>
         <p class="wrap">{notice.text}{notice.href && <>{' '}<a href={notice.href}>{notice.label}</a></>}</p>
       </div>
     )}
+    {notice?.until && <NoticeUntil />}
     {(name || nav.length > 0 || action || Astro.slots.has('brand') || Astro.slots.has('header-end')) && (
       <header class="site-header">
         <div class="wrap header-inner">
@@ -240,7 +242,7 @@ const data =
                 )}
                 {business.hours && business.hours.length > 0 && (
                   <ul class="footer-hours">
-                    {business.hours.map((entry) => <li>{daysSaid(entry.days, words)}, {timeSaid(entry.opens, lang, clock)} {words.to} {timeSaid(entry.closes, lang, clock)}</li>)}
+                    {business.hours.map((entry) => <li>{hoursLine(entry, words, lang, clock)}</li>)}
                   </ul>
                 )}
                 {business.profiles && business.profiles.length > 0 && (

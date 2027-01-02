@@ -24,7 +24,7 @@ Read the pages involved first. If the request is clear, do it. If not, ask one q
 
 Follow "What is where, and whose it is" and "Writing pages" in `AGENTS.md`. Keep the change as small as the request. If it needs anything outside `content/`, say so in one sentence before you do it.
 
-**A notice on every page**, such as holiday hours, is one line in `content/site.json`: `"notice": "Closed 24 December to 2 January."`. Take it out when it is over.
+**A notice on every page** is one line in `content/site.json`: `"notice": { "text": "Closed for the holidays.", "until": "2027-01-02" }`. It goes after that day.
 
 **Moving, renaming or removing a page.** People and search engines hold the old address, so add one line to `content/redirects.json`:
 

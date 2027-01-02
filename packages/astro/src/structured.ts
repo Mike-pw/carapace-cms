@@ -185,6 +185,7 @@ function businessNode(site: string, name: string, business: Business): Record<st
             dayOfWeek: entry.days.map((day) => dayNames[day]),
             opens: entry.opens,
             closes: entry.closes,
+            ...(entry.from !== undefined && entry.until !== undefined ? { validFrom: entry.from, validThrough: entry.until } : {}),
           })),
         }
       : {}),
