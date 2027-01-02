@@ -10,6 +10,7 @@ import { isTemplate, isUnderscore } from '../template.js';
 import { ownChecks } from './builtin.js';
 import { address, builtPages, type BuiltResult } from './html.js';
 import type { Problem } from './page.js';
+import { count, isText } from '../small.js';
 
 export type { FindFile, Problem } from './page.js';
 export { checkPage } from './page.js';
@@ -60,7 +61,6 @@ function siteOf(root: string, settings: Settings): Site {
   return { root, registry: settings.registry, pages };
 }
 
-const isText = (value: unknown): value is string => typeof value === 'string' && value.trim() !== '';
 
 /** Runs every plugin's check, Carapace's own first and then the site's, in config order. */
 function run(settings: Settings, site: Site): Problem[] {
@@ -153,7 +153,6 @@ export function withoutRepeats(built: BuiltResult, before: readonly Problem[]): 
   return { ...built, problems: built.problems.filter(({ file, line, message }) => !said.has(`${file}:${line} ${message}`)) };
 }
 
-const count = (n: number, word: string): string => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 /** The result as text: one problem, then its fix on the next line. */
 export function report({ pages, problems }: CheckResult): string {

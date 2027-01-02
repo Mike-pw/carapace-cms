@@ -176,7 +176,7 @@ Once a release from the workflow has worked, npm's docs advise turning tokens of
 ### Each release
 
 1. A pull request changes `version` in `packages/astro/package.json`. A beta is `0.2.0-beta.1` and so on. Merge it.
-2. On GitHub, open Actions, then Release, then "Run workflow". Choose `main` for a release, or `next` for a beta.
+2. On GitHub, open Actions, then Release, then "Run workflow". Choose `main`. A beta goes out from `main` too.
 3. The workflow runs the four checks, stops if that version is already on npm, packs with pnpm, and publishes. A version with a hyphen goes out under the npm tag `next`. Any other goes out under `latest`.
 4. Its last step runs `pnpm test:registry`. A green run means the published package built a fresh site.
 5. Check, then tag as in steps 7 and 9 above, with the new version.

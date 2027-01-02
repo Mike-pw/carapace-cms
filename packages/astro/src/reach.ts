@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { formattedFiles, pageFiles } from './check/index.js';
 import { registry } from './registry/index.js';
+import { count } from './small.js';
 
 /**
  * How far an edit reaches, said at once and with no build (step L5, point 11): after an edit to a block, a
@@ -39,7 +40,6 @@ function pagesWith(root: string, tags: readonly string[]): string[] {
 }
 
 const list = (pages: readonly string[]): string => `${pages.slice(0, named).join(', ')}${pages.length > named ? ` and ${pages.length - named} more` : ''}`;
-const count = (n: number): string => `${n} ${n === 1 ? 'page' : 'pages'}`;
 
 /**
  * What an edit to a file outside `content/` reaches, as lines for the agent. Empty when the file is not one
@@ -57,7 +57,7 @@ export function reachLines(root: string, file: string, written = ''): string[] {
     const tokens = [...new Set([...written.matchAll(/(?<![\w-])(--[a-z][\w-]*)\s*:/g)].map((match) => match[1] ?? ''))];
     const lines: string[] = [];
     const pages = pagesWith(root, blocks);
-    if (pages.length > 0) lines.push(`${file}  For your information, nothing is wrong. This edit styles ${blocks.map((tag) => `'${tag}'`).join(', ')}, which ${count(pages.length)} use: ${list(pages)}.`);
+    if (pages.length > 0) lines.push(`${file}  For your information, nothing is wrong. This edit styles ${blocks.map((tag) => `'${tag}'`).join(', ')}, which ${count(pages.length, 'page')} use: ${list(pages)}.`);
     if (tokens.length > 0) lines.push(`${file}  For your information, nothing is wrong. This edit sets ${tokens.join(', ')}. A value of the theme reaches every rule that uses it, which can be every page.`);
     return lines.length > 0 ? [...lines, `  ${exact}`, ''] : [];
   }
@@ -66,7 +66,7 @@ export function reachLines(root: string, file: string, written = ''): string[] {
     const tags = file === blocksFile ? [...own.keys()] : [...own].filter(([, component]) => component === file).map(([tag]) => tag);
     const pages = pagesWith(root, tags);
     if (pages.length === 0) return [];
-    return [`${file}  For your information, nothing is wrong. ${tags.length === 1 ? `The block '${tags[0]}' is` : `The blocks ${tags.map((tag) => `'${tag}'`).join(', ')} are`} used on ${count(pages.length)}: ${list(pages)}.`, `  ${exact}`, ''];
+    return [`${file}  For your information, nothing is wrong. ${tags.length === 1 ? `The block '${tags[0]}' is` : `The blocks ${tags.map((tag) => `'${tag}'`).join(', ')} are`} used on ${count(pages.length, 'page')}: ${list(pages)}.`, `  ${exact}`, ''];
   }
 
   // A layout, a part of one, or a behaviour: what draws or runs on every page.

@@ -1,6 +1,7 @@
 import { defaultWords } from './words.js';
 import { contentFolder } from './folders.js';
 import { isSafeLink, linkRule } from './url.js';
+import { isObject, isText } from './small.js';
 
 /** The file the default layout reads the site's name and menu from. */
 export const siteFile = `${contentFolder}/site.json`;
@@ -167,8 +168,6 @@ export function siteDetails(raw: unknown): SiteDetails {
   };
 }
 
-const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
-const isText = (value: unknown): value is string => typeof value === 'string' && value.trim() !== '';
 
 /** `"notice": "Closed 24 December to 2 January."`, or the same with a link: `{ "text": ..., "href": "/hours/", "label": "Our hours" }`. */
 function noticeOf(raw: unknown): Notice {

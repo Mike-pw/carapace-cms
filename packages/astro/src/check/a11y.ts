@@ -1,4 +1,5 @@
 import { parse, type DefaultTreeAdapterTypes } from 'parse5';
+import { attribute } from './html.js';
 import type { Problem } from './page.js';
 
 type Element = DefaultTreeAdapterTypes.Element;
@@ -10,8 +11,6 @@ type Node = DefaultTreeAdapterTypes.Node;
  * rules are Carapace's own, on the page a browser gets. What is certainly
  * wrong is an error. What takes a judgement is a warning.
  */
-
-const attribute = (element: Element, name: string): string | undefined => element.attrs.find((each) => each.name === name)?.value;
 
 const has = (element: Element, name: string): boolean => (attribute(element, name) ?? '').trim() !== '';
 

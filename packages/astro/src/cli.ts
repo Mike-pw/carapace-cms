@@ -29,6 +29,7 @@ import { serviceChanges, servicesIn } from './services.js';
 import { changedFiles, statement } from './statement.js';
 import { afterEdit, changedAgainstMain, levelLines } from './told.js';
 import { updateLine } from './update-line.js';
+import { count } from './small.js';
 
 const usage = `carapace check [--json] [--no-build] [--no-browser] [--no-update-line]
                [--root <folder>] [--against <branch>]
@@ -141,7 +142,6 @@ carapace harden [--no-guard | --guard [--app-id <id>]] [--repo <owner/name>]
   --root <folder>  The site's root. The default is the current folder.
 `;
 
-const count = (n: number, word: string): string => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 /** `carapace format`: every page in content/, rewritten where it is safe. */
 function format(root: string): number {

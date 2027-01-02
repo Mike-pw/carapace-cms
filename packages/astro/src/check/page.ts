@@ -3,6 +3,7 @@ import { z } from 'astro/zod';
 import { LineCounter, parse as parseYaml, parseDocument, YAMLParseError } from 'yaml';
 import { ownFolder } from '../block-page.js';
 import { columnWidth, wideWidths } from '../pictures.js';
+import { short } from './html.js';
 import { pictureFile } from './picture-file.js';
 import { closest, isNear } from '../closest.js';
 import { isEmbed, listed, mediaFiles, sourceKind } from '../embeds.js';
@@ -17,6 +18,7 @@ import { tabAlone } from '../tab-sets.js';
 import { currentBlocks, namedBlocks, renamedTags, type Registry } from '../registry/index.js';
 import { settingsFrom, type Settings } from '../settings.js';
 import { isSafeUrl, linkRule, urlRule } from '../url.js';
+import { isText } from '../small.js';
 
 /** One thing wrong with a page. The shape every check returns (SPEC.md, "Plugin interface"). */
 export interface Problem {
@@ -54,8 +56,6 @@ const heavyPng = 500_000;
 
 /** An HTML tag written into prose, such as `<div class="box">` or `</script>`. Not `1 < 2`, and not an address in angle brackets. */
 const htmlTag = /<\/?[a-z][a-z0-9-]*(?:\s[^<>]*)?\/?>/i;
-const short = (text: string): string => (text.length > 60 ? `${text.slice(0, 57)}...` : text);
-
 const list = (names: readonly string[]): string => names.join(', ');
 const reference = 'See the block reference for an example.';
 
@@ -277,7 +277,6 @@ function explain(registry: Registry, error: ValidationError, node: Node): Pick<F
   return { message: error.message, fix: `Fix the Markdoc on this line. ${reference}` };
 }
 
-const isText = (value: unknown): value is string => typeof value === 'string' && value.trim() !== '';
 
 /** The embed address to use in place of a watch page's, for the hosts people paste most. */
 function embedHint(src: string, embeds: readonly string[]): string | undefined {

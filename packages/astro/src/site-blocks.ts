@@ -2,6 +2,7 @@ import { existsSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import type { CarapacePlugin, Plugins } from './plugin.js';
+import { isObject } from './small.js';
 
 /**
  * Where a site switches on blocks of its own: ones it wrote, ones built on Carapace's,
@@ -17,7 +18,6 @@ import type { CarapacePlugin, Plugins } from './plugin.js';
 export const blocksFile = 'src/blocks.mjs';
 
 const wrong = (what: string, fix: string): Error => new Error(`${blocksFile}: ${what}\n  fix: ${fix}`);
-const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 
 /** What `src/blocks.mjs` adds, as plugins. Nothing when the site has no such file. */
 export async function readBlocksFile(root: string): Promise<Plugins> {

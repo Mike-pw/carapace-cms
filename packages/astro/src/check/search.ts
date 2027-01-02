@@ -1,5 +1,6 @@
 import { links } from './html.js';
 import type { Problem } from './page.js';
+import { plain } from '../small.js';
 
 /**
  * What makes a site's pages easy to find, looked at across the whole built
@@ -24,15 +25,6 @@ export const longest = 160;
 /** About what a search result shows on a phone. Advice in the fix, and never a warning: most good descriptions are longer. */
 export const phone = 120;
 
-const plain = (text: string): string =>
-  text
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
-    .replace(/&quot;/g, '"')
-    .replace(/&#(?:39|x27);/gi, "'")
-    .replace(/&amp;/g, '&')
-    .replace(/\s+/g, ' ')
-    .trim();
 
 const titleOf = (html: string): string => plain(/<title>([^<]*)<\/title>/i.exec(html)?.[1] ?? '');
 

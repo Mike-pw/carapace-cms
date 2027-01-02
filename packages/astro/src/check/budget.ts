@@ -1,4 +1,5 @@
 import { parse, type DefaultTreeAdapterTypes } from 'parse5';
+import { attribute } from './html.js';
 import type { Problem } from './page.js';
 
 type Element = DefaultTreeAdapterTypes.Element;
@@ -17,8 +18,6 @@ export const pageBudget = 500_000;
 export const pictureBudget = 500_000;
 /** Font files a page's stylesheets name. */
 export const fontBudget = 4;
-
-const attribute = (element: Element, name: string): string | undefined => element.attrs.find((each) => each.name === name)?.value;
 
 function* elements(node: Node): Generator<Element> {
   if ('tagName' in node) yield node;

@@ -9,6 +9,7 @@ import { siteUrl } from './found.js';
 import { siteFile } from './site.js';
 import { fieldTypes, type DrawnField, type DrawnForm, type FieldType } from './form-fields.js';
 import { isSafeUrl } from './url.js';
+import { isObject, isText, quoted } from './small.js';
 
 export { fieldTypes, type DrawnField, type DrawnForm, type FieldType } from './form-fields.js';
 
@@ -102,8 +103,6 @@ const fieldKeys = ['name', 'label', 'type', 'required', 'options', 'value', 'aut
 
 /** A field name is the receiver's to choose (`EMAIL`, `00N5e00000abcde`, `entry.1234`), so only what would break the HTML is refused. */
 const fieldName = /^[^\s"'<>]{1,100}$/;
-const isText = (value: unknown): value is string => typeof value === 'string' && value.trim() !== '';
-const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 const listed = (names: readonly string[]): string => names.join(', ');
 
 /** What a browser fills in when the definition doesn't say: by the type, then by a name everyone uses. */
@@ -585,7 +584,6 @@ export function formsIn(root: string): Record<string, FormSetting> {
   }
 }
 
-const quoted = (text: string): string => `\`${text.replaceAll('`', "'")}\``;
 
 /** The fixed values a form sends with every answer, by field name. At some form services one of them decides whose inbox the answers reach. */
 const fixedValues = (form: FormSetting): Map<string, string> =>
