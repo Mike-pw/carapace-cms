@@ -166,13 +166,13 @@ describe('the url type', () => {
   test.each(unsafe)('refuses %j', (value) => expect(isSafeUrl(value)).toBe(false));
 
   // A link also takes a phone number and an email address, whole and nothing after them.
-  test.each(['tel:+15550100', 'tel:555-0100', 'tel:+44(0)20.7946.0000', 'mailto:hello@example.com', 'mailto:first.last+shop@mail.example.co.uk', ...safe])(
+  test.each(['tel:+15550100', 'tel:555-0100', 'tel:+44(0)20.7946.0000', 'mailto:hello@example.com', 'mailto:first.last+shop@mail.example.co.uk', 'mailto:hello@example.com?subject=Table%20for%20two', ...safe])(
     'a link allows %j',
     (value) => expect(isSafeLink(value)).toBe(true),
   );
   test.each([
     'tel:', 'tel:+', 'tel:call-me', 'tel:+1555 0100', 'tel:+15550100;javascript:alert(1)', 'TEL:+15550100',
-    'mailto:', 'mailto:hello', 'mailto:hello@example', 'mailto:hello@example.com?body=Send%20money', 'mailto:a@b.com,c@d.com', 'mailto:hello@example.com\n',
+    'mailto:', 'mailto:hello', 'mailto:hello@example', 'mailto:hello@example.com?body=Send%20money', 'mailto:hello@example.com?subject=Hi&body=Send', 'mailto:hello@example.com?subject=Hi%0ABcc:x@example.com', 'mailto:hello@example.com?subject=a b', 'mailto:hello@example.com?subject=', 'mailto:a@b.com,c@d.com', 'mailto:hello@example.com\n',
     'sms:+15550100', 'javascript:tel:+15550100', ' tel:+15550100',
     ...unsafe.filter((value) => value !== 'mailto:someone@example.com'),
   ])('a link refuses %j', (value) => expect(isSafeLink(value)).toBe(false));

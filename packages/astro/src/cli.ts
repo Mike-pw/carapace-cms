@@ -27,7 +27,7 @@ import { unprotectedMain, unprotectedLines } from './protection.js';
 import { axeInstalled, axeLines, type AxeResult } from './axe.js';
 import { serviceChanges, servicesIn } from './services.js';
 import { changedFiles, statement } from './statement.js';
-import { afterEdit, changedAgainstMain, levelLines } from './told.js';
+import { afterEdit, changedAgainstMain, levelLinesOnce } from './told.js';
 import { updateLine } from './update-line.js';
 import { count } from './small.js';
 
@@ -566,7 +566,7 @@ async function main(args: string[]): Promise<number> {
     else if (againstRef !== undefined && !failure) process.stdout.write('\nThe built pages are compared with the main branch once the content has no errors.\n');
     if (unprotected) process.stdout.write(`\n${unprotectedLines(unprotected).join('\n')}\n`);
     // Help for the agent that made the change, before it pushes. Never a reason to fail.
-    const touches = levelLines(changedFile ? changed : changedAgainstMain(root));
+    const touches = levelLinesOnce(root, changedFile ? changed : changedAgainstMain(root));
     if (touches.length > 0) process.stdout.write(`\n${touches.join('\n')}\n`);
     // A warning is not a pass: nothing told a hurried agent which ones matter (third review, 2026-12-30).
     if (errors === 0 && allWarnings > 0) process.stdout.write(`\nA warning doesn’t stop the change, and each one is still yours. Fix it, or tell the person which you left and why.\n`);

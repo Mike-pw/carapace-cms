@@ -1,5 +1,6 @@
 import { execFileSync } from 'node:child_process';
-import { existsSync, readFileSync, statSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { kindOf, kinds, sort, type Kind } from './levels.js';
 import { reachLines } from './reach.js';
@@ -33,6 +34,33 @@ export function levelLines(changed: readonly string[]): string[] {
       ? 'A pull request with a level 4 file in it is refused whole. Take those files out, and put the change where the fix line says.'
       : 'A pull request with a level 3 file in it needs the owner’s OK. The site’s first build is one pull request whatever it holds. After that, keep it apart from content changes that don’t need it, which pass by themselves.',
   );
+  return lines;
+}
+
+/**
+ * The same lines, in full the first time and as one line while nothing about them has changed: every
+ * check of a site's first build printed the whole text again (fifth review, 2027-01-01). What was said
+ * last is kept in `node_modules/.cache`, which git ignores, so CI and a fresh clone get the full text.
+ * A refused file is always said in full, since it has to change.
+ */
+export function levelLinesOnce(root: string, changed: readonly string[]): string[] {
+  const lines = levelLines(changed);
+  const groups = sort(changed).all.filter(({ kind }) => kind.level >= 3);
+  if (lines.length === 0 || groups.some(({ kind }) => kind.level === 4)) return lines;
+  try {
+    const folder = path.join(root, 'node_modules', '.cache');
+    if (!existsSync(path.join(root, 'node_modules'))) return lines;
+    const file = path.join(folder, 'carapace-levels');
+    const said = createHash('sha256').update(lines.join('\n')).digest('hex');
+    if (existsSync(file) && readFileSync(file, 'utf8') === said) {
+      const paths = groups.flatMap(({ paths: each }) => each);
+      return [`As the last check said: ${named(paths)} still ${paths.length === 1 ? 'needs' : 'need'} the owner’s OK.`];
+    }
+    mkdirSync(folder, { recursive: true });
+    writeFileSync(file, said);
+  } catch {
+    // These lines are help. A folder that can't be written to gets the full text each time.
+  }
   return lines;
 }
 

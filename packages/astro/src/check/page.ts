@@ -817,7 +817,7 @@ export function checkPage(
           if (!/\.(png|jpe?g|webp|avif|gif|svg)$/i.test(image.split(/[?#]/)[0] ?? '')) {
             error(lineOf(node), `'${tag}' takes a picture as its image. Got '${image}'.`, `Name a ${list(mediaFiles.image).replace(/, ([^,]+)$/, ' or $1')} file next to the page.`);
           } else if (!isLocal(image) || !missing(lineOf(node), `'${tag}'`, image)) {
-            picture(lineOf(node), image, tag === 'person' ? personWidth : portraitWidth);
+            picture(lineOf(node), image, tag === 'person' ? (node.attributes.size === 'large' ? 2 * personWidth : personWidth) : portraitWidth);
           }
         }
       }

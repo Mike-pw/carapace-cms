@@ -1047,6 +1047,13 @@ Honest advice, and a fair price.
         description: 'A picture of the person: a file next to the page, cropped square. It needs no alt text, since the name is beside it.',
         required: false,
       },
+      size: {
+        type: 'string',
+        description: 'How big the picture is drawn: `small` is 96 pixels across and `large` is 192, for a page about one or two people.',
+        required: false,
+        values: ['small', 'large'],
+        default: 'small',
+      },
     },
     children: 'flow',
     example: `{% grid columns=2 %}

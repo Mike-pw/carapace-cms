@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, describe, expect, test } from 'vitest';
 import { findKeys } from '../src/secrets.js';
-import { afterEdit, changedAgainstMain, levelLines } from '../src/told.js';
+import { afterEdit, changedAgainstMain, levelLines, levelLinesOnce } from '../src/told.js';
 import { isNewer, updateLine } from '../src/update-line.js';
 
 const bin = path.join(import.meta.dirname, '../bin/carapace.js');
@@ -194,6 +194,26 @@ describe('what carapace check says about the files a change touches', () => {
     const rules = levelLines(['content/a.mdoc', 'src/styles/custom.css']);
     expect(rules[2]).toBe('src/styles/custom.css  Level 3, needs the owner’s OK  CSS rules. How any part of a page is drawn. A rule can move, cover or hide anything on a page.');
     expect(rules[3]).toContain('A colour, a font or a size is a named value in src/styles/theme.css, which passes by itself.');
+  });
+
+  test('the text is said in full once, then as one line while it is the same, and a refused file is always in full', () => {
+    const root = mkdtempSync(path.join(tmpdir(), 'carapace-once-'));
+    const changed = ['content/a.mdoc', 'src/layouts/Site.astro'];
+    // With no node_modules there is nowhere to keep what was said.
+    expect(levelLinesOnce(root, changed)).toEqual(levelLines(changed));
+    expect(levelLinesOnce(root, changed)).toEqual(levelLines(changed));
+    mkdirSync(path.join(root, 'node_modules'));
+    expect(levelLinesOnce(root, changed)).toEqual(levelLines(changed));
+    expect(levelLinesOnce(root, changed)).toEqual(['As the last check said: src/layouts/Site.astro still needs the owner’s OK.']);
+    // Another file is news.
+    const more = [...changed, 'src/styles/custom.css'];
+    expect(levelLinesOnce(root, more)).toEqual(levelLines(more));
+    expect(levelLinesOnce(root, more)).toEqual(['As the last check said: src/styles/custom.css, src/layouts/Site.astro still need the owner’s OK.']);
+    const refused = [...changed, 'astro.config.mjs'];
+    expect(levelLinesOnce(root, refused)).toEqual(levelLines(refused));
+    expect(levelLinesOnce(root, refused)).toEqual(levelLines(refused));
+    expect(levelLinesOnce(root, ['content/a.mdoc'])).toEqual([]);
+    rmSync(root, { recursive: true, force: true });
   });
 
   test('with --changed, the lines follow the result and the exit code doesn’t change', () => {

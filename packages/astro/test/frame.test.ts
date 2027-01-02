@@ -30,8 +30,8 @@ describe('the settings of the frame, in content/site.json', () => {
   });
 
   test('the settings say the same of an email link in a notice', () => {
-    expect(() => siteDetails({ notice: { text: 'Closed.', href: 'mailto:hello@example.com?subject=Hi', label: 'Write' } })).toThrow(
-      "Got \"mailto:hello@example.com?subject=Hi\" instead. Take out '?subject=Hi'.",
+    expect(() => siteDetails({ notice: { text: 'Closed.', href: 'mailto:hello@example.com?body=Hi', label: 'Write' } })).toThrow(
+      "Got \"mailto:hello@example.com?body=Hi\" instead. Take out '?body=Hi'.",
     );
   });
 
