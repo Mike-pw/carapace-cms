@@ -1,5 +1,6 @@
 import { contentFolder } from './folders.js';
 import { kindOf, levelOf } from './levels.js';
+import { count, quoted } from './small.js';
 
 /**
  * The statement: a few plain lines about one change, written by `check` from
@@ -108,8 +109,6 @@ export interface StatementInput {
   unprotected?: { repo: string; branch: string };
 }
 
-const count = (n: number, word: string): string => `${n} ${word}${n === 1 ? '' : 's'}`;
-const code = (file: string): string => `\`${file.replaceAll('`', "'")}\``;
 const shown = 8;
 
 /** The files of a change, read from a list with one path on each line. */
@@ -160,7 +159,7 @@ export function statement({ changed, pages, errors, warnings, problems, failure,
     );
     for (const { name, why, files } of groups) {
       const more = files.length - shown;
-      const list = files.slice(0, shown).map(code).join(', ') + (more > 0 ? ` and ${more} more` : '');
+      const list = files.slice(0, shown).map(quoted).join(', ') + (more > 0 ? ` and ${more} more` : '');
       lines.push(`- **${name}:** ${list}${why ? `. ${why}` : ''}`);
     }
     if (content > 0) lines.push('', `And ${count(content, 'file')} in \`${contentFolder}/\`.`);

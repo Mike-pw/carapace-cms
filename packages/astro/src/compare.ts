@@ -1,5 +1,6 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
+import { count, quoted } from './small.js';
 
 /**
  * Two built sites, compared (step L5, point 11): the main branch's and a change's. It answers what a
@@ -464,8 +465,6 @@ export function compareBuilt(mainDir: string, changeDir: string, redirects?: Rea
   };
 }
 
-const count = (n: number, word: string): string => `${n} ${word}${n === 1 ? '' : 's'}`;
-const code = (text: string): string => `\`${text.replaceAll('`', "'")}\``;
 
 /** More pages than this gone in one change is said on its own line (step L5, point 3). */
 export const manyGone = 10;
@@ -553,14 +552,14 @@ function why(found: Comparison): string | undefined {
   if (byRules === found.changed.length) {
     const [first] = [...found.rules].sort((a, b) => Number(a.every) - Number(b.every) || b.pages - a.pages);
     if (found.tokens.length > 0) {
-      return `Their words are the same. ${found.tokens.length === 1 ? 'A value of the theme changed' : 'Values of the theme changed'}, ${found.tokens.slice(0, 3).map(code).join(', ')}${found.tokens.length > 3 ? ` and ${found.tokens.length - 3} more` : ''}, and ${count(found.rules.length, 'style rule')} ${found.rules.length === 1 ? 'uses' : 'use'} ${found.tokens.length === 1 ? 'it' : 'them'}.`;
+      return `Their words are the same. ${found.tokens.length === 1 ? 'A value of the theme changed' : 'Values of the theme changed'}, ${found.tokens.slice(0, 3).map(quoted).join(', ')}${found.tokens.length > 3 ? ` and ${found.tokens.length - 3} more` : ''}, and ${count(found.rules.length, 'style rule')} ${found.rules.length === 1 ? 'uses' : 'use'} ${found.tokens.length === 1 ? 'it' : 'them'}.`;
     }
-    return first ? `Their words are the same. A style rule changed, ${code(first.selector)}${found.rules.length > 1 ? ` and ${found.rules.length - 1} more` : ''}.` : undefined;
+    return first ? `Their words are the same. A style rule changed, ${quoted(first.selector)}${found.rules.length > 1 ? ` and ${found.rules.length - 1} more` : ''}.` : undefined;
   }
   const counts = new Map<string, number>();
   for (const { classes } of found.changed) for (const name of classes.slice(0, 3)) counts.set(name, (counts.get(name) ?? 0) + 1);
   const [top] = [...counts].sort((a, b) => b[1] - a[1]);
-  return top && top[1] >= found.changed.length * 0.8 ? `On most of them it is the part with the class ${code(top[0])}.` : undefined;
+  return top && top[1] >= found.changed.length * 0.8 ? `On most of them it is the part with the class ${quoted(top[0])}.` : undefined;
 }
 
 /**
@@ -570,7 +569,7 @@ function why(found: Comparison): string | undefined {
 export function comparisonLines(found: Comparison, link: (address: string) => string = (address) => address): string[] {
   if (same(found)) return [];
   const lines: string[] = [];
-  const show = (address: string): string => (link(address) === address ? code(address) : `[${address}](${link(address)})`);
+  const show = (address: string): string => (link(address) === address ? quoted(address) : `[${address}](${link(address)})`);
   const everyRule = found.rules.some(({ every }) => every);
   const total = found.changed.length;
   if (total > 0 && (everyRule || total >= found.pages * 0.9) && total > 5) {
@@ -589,7 +588,7 @@ export function comparisonLines(found: Comparison, link: (address: string) => st
   if (found.starter) lines.unshift('- **This is the site’s first build.** The main branch is still the starter’s page, which no search engine knows, so nothing below can cost a place in search results.');
   if (losses.length > 0) lines.unshift(`- **This can cost the site its place in search results, so it needs the owner’s OK:** ${lossList(losses)}. Each is named below.`);
   // The whole site telling search engines it lives somewhere else: nothing on a page shows it, so it is said first.
-  if (found.address) lines.unshift(`- **The site’s address changed from ${code(found.address.before)} to ${code(found.address.after)}.** Every page now tells search engines it lives there. If the site hasn’t moved, don’t approve it.`);
+  if (found.address) lines.unshift(`- **The site’s address changed from ${quoted(found.address.before)} to ${quoted(found.address.after)}.** Every page now tells search engines it lives there. If the site hasn’t moved, don’t approve it.`);
   // Many pages gone at once is how a site is emptied by mistake, so it is said first and by its number.
   if (found.gone.length > manyGone) lines.unshift(`- **This takes ${found.gone.length} pages off the site.** If that isn’t meant, don’t approve it.`);
   const reason = why(found);
@@ -597,53 +596,53 @@ export function comparisonLines(found: Comparison, link: (address: string) => st
   if (found.added.length > 0) lines.push(`- ${count(found.added.length, 'new page')}: ${found.added.slice(0, 5).map(show).join(', ')}${found.added.length > 5 ? ` and ${found.added.length - 5} more` : ''}.`);
   const lost = found.gone.filter(({ redirect }) => redirect === undefined);
   const sent = found.gone.filter(({ redirect }) => redirect !== undefined);
-  if (lost.length > 0) lines.push(`- **${count(lost.length, 'address')} ${lost.length === 1 ? 'is' : 'are'} gone with no redirect:** ${lost.slice(0, 5).map(({ address }) => code(address)).join(', ')}${lost.length > 5 ? ` and ${lost.length - 5} more` : ''}. A link to ${lost.length === 1 ? 'it' : 'one'} from another site now finds nothing.`);
+  if (lost.length > 0) lines.push(`- **${count(lost.length, 'address')} ${lost.length === 1 ? 'is' : 'are'} gone with no redirect:** ${lost.slice(0, 5).map(({ address }) => quoted(address)).join(', ')}${lost.length > 5 ? ` and ${lost.length - 5} more` : ''}. A link to ${lost.length === 1 ? 'it' : 'one'} from another site now finds nothing.`);
   if (sent.length > 0) lines.push(`- ${count(sent.length, 'address')} moved, and a redirect sends each on.`);
-  if (found.noindex.hidden.length > 0) lines.push(`- **Now hidden from search engines:** ${found.noindex.hidden.slice(0, 5).map(code).join(', ')}.`);
-  if (found.noindex.shown.length > 0) lines.push(`- No longer hidden from search engines: ${found.noindex.shown.slice(0, 5).map(code).join(', ')}.`);
+  if (found.noindex.hidden.length > 0) lines.push(`- **Now hidden from search engines:** ${found.noindex.hidden.slice(0, 5).map(quoted).join(', ')}.`);
+  if (found.noindex.shown.length > 0) lines.push(`- No longer hidden from search engines: ${found.noindex.shown.slice(0, 5).map(quoted).join(', ')}.`);
   if (found.robots.blocked.length > 0) {
     lines.push(
       found.robots.blocked.length === found.pages
         ? '- **`robots.txt` now tells every search engine to stay out of the whole site.** If that isn’t meant, don’t approve it.'
-        : `- **\`robots.txt\` now tells search engines to stay out of ${count(found.robots.blocked.length, 'page')}:** ${found.robots.blocked.slice(0, 5).map(code).join(', ')}${found.robots.blocked.length > 5 ? ` and ${found.robots.blocked.length - 5} more` : ''}.`,
+        : `- **\`robots.txt\` now tells search engines to stay out of ${count(found.robots.blocked.length, 'page')}:** ${found.robots.blocked.slice(0, 5).map(quoted).join(', ')}${found.robots.blocked.length > 5 ? ` and ${found.robots.blocked.length - 5} more` : ''}.`,
     );
   }
   if (found.robots.opened.length > 0) lines.push(`- \`robots.txt\` no longer keeps search engines out of ${count(found.robots.opened.length, 'page')}.`);
   if (found.thinner.length > 0) {
     lines.push(
-      `- **${count(found.thinner.length, 'page')} ${found.thinner.length === 1 ? 'holds' : 'hold'} far fewer words:** ${found.thinner.slice(0, 5).map(({ address, before, after }) => `${code(address)} (${before} to ${after})`).join(', ')}${found.thinner.length > 5 ? ` and ${found.thinner.length - 5} more` : ''}.`,
+      `- **${count(found.thinner.length, 'page')} ${found.thinner.length === 1 ? 'holds' : 'hold'} far fewer words:** ${found.thinner.slice(0, 5).map(({ address, before, after }) => `${quoted(address)} (${before} to ${after})`).join(', ')}${found.thinner.length > 5 ? ` and ${found.thinner.length - 5} more` : ''}.`,
     );
   }
   const formGone = found.forms.filter(({ what }) => what === 'gone');
   const formSends = found.forms.filter(({ what }) => what === 'sends');
-  if (formGone.length > 0) lines.push(`- **A form is gone from** ${formGone.slice(0, 5).map(({ address }) => code(address)).join(', ')}.`);
-  if (formSends.length > 0) lines.push(`- **A form now sends what visitors write to another address:** ${formSends.slice(0, 5).map(({ address }) => code(address)).join(', ')}.`);
+  if (formGone.length > 0) lines.push(`- **A form is gone from** ${formGone.slice(0, 5).map(({ address }) => quoted(address)).join(', ')}.`);
+  if (formSends.length > 0) lines.push(`- **A form now sends what visitors write to another address:** ${formSends.slice(0, 5).map(({ address }) => quoted(address)).join(', ')}.`);
   // What no check can know is true. The owner is the only one who can say, so it is put in front of them.
-  if (found.claims.figures.length > 0) lines.push(`- **New figures. Check each is true:** ${found.claims.figures.slice(0, 8).map(code).join(', ')}${found.claims.figures.length > 8 ? ` and ${found.claims.figures.length - 8} more` : ''}.`);
-  if (found.claims.sums.length > 0) lines.push(`- **Sums with new numbers in them. Check each number is true:** ${found.claims.sums.slice(0, 8).map(code).join(', ')}${found.claims.sums.length > 8 ? ` and ${found.claims.sums.length - 8} more` : ''}.`);
+  if (found.claims.figures.length > 0) lines.push(`- **New figures. Check each is true:** ${found.claims.figures.slice(0, 8).map(quoted).join(', ')}${found.claims.figures.length > 8 ? ` and ${found.claims.figures.length - 8} more` : ''}.`);
+  if (found.claims.sums.length > 0) lines.push(`- **Sums with new numbers in them. Check each number is true:** ${found.claims.sums.slice(0, 8).map(quoted).join(', ')}${found.claims.sums.length > 8 ? ` and ${found.claims.sums.length - 8} more` : ''}.`);
   if (found.claims.quotes.length > 0) lines.push(`- **New quotes. Check each is real:** ${found.claims.quotes.slice(0, 4).map((quote) => `“${quote}”`).join(', ')}${found.claims.quotes.length > 4 ? ` and ${found.claims.quotes.length - 4} more` : ''}.`);
   // Counted and not named: the short lines go into a comment anyone can read.
   const contacts = found.contacts.gone.length + found.contacts.added.length;
   if (contacts > 0) lines.push(`- **A phone number or an email address in a link changed** (${found.contacts.added.length} new, ${found.contacts.gone.length} gone). Check each is right.`);
-  if (found.outside.length > 0) lines.push(`- Links to ${count(found.outside.length, 'site')} this site didn’t link to before: ${found.outside.slice(0, 5).map(code).join(', ')}${found.outside.length > 5 ? ` and ${found.outside.length - 5} more` : ''}.`);
+  if (found.outside.length > 0) lines.push(`- Links to ${count(found.outside.length, 'site')} this site didn’t link to before: ${found.outside.slice(0, 5).map(quoted).join(', ')}${found.outside.length > 5 ? ` and ${found.outside.length - 5} more` : ''}.`);
   if (found.share.length > 0) lines.push(`- ${count(found.share.length, 'page')} lost the picture shown when ${found.share.length === 1 ? 'it is' : 'they are'} shared.`);
-  for (const file of found.lost) lines.push(`- **${code(file)} is gone.** Search engines and AI tools read it.`);
+  for (const file of found.lost) lines.push(`- **${quoted(file)} is gone.** Search engines and AI tools read it.`);
   const less = found.data.filter(({ lost }) => lost.length > 0);
   if (less.length > 0) {
     lines.push(
-      `- **Structured data is gone from ${count(less.length, 'page')}:** ${less.slice(0, 5).map(({ address, lost }) => `${code(address)} (${lost.join(', ')})`).join(', ')}${less.length > 5 ? ` and ${less.length - 5} more` : ''}. Search engines use it to show more than a title.`,
+      `- **Structured data is gone from ${count(less.length, 'page')}:** ${less.slice(0, 5).map(({ address, lost }) => `${quoted(address)} (${lost.join(', ')})`).join(', ')}${less.length > 5 ? ` and ${less.length - 5} more` : ''}. Search engines use it to show more than a title.`,
     );
   }
   const more = found.data.filter(({ lost, gained }) => lost.length === 0 && gained.length > 0);
   if (more.length > 0) lines.push(`- Structured data added on ${count(more.length, 'page')}.`);
   if (found.assets) lines.push('- **`robots.txt` now keeps search engines from the site’s styles and scripts.** They then can’t see a page as a visitor does.');
   if (found.canonical.length > 0 && !found.address) lines.push(`- The canonical address changed on ${count(found.canonical.length, 'page')}. It tells search engines which address is the real one.`);
-  if (found.copies.length > 0) lines.push(`- ${count(found.copies.length, 'page')} lost ${found.copies.length === 1 ? 'its' : 'their'} Markdown copy, which AI tools read: ${found.copies.slice(0, 5).map(code).join(', ')}${found.copies.length > 5 ? ` and ${found.copies.length - 5} more` : ''}.`);
+  if (found.copies.length > 0) lines.push(`- ${count(found.copies.length, 'page')} lost ${found.copies.length === 1 ? 'its' : 'their'} Markdown copy, which AI tools read: ${found.copies.slice(0, 5).map(quoted).join(', ')}${found.copies.length > 5 ? ` and ${found.copies.length - 5} more` : ''}.`);
   // A title is what a search result shows and what a ranking is won on, so its pages are named.
-  if (found.titles.length > 0) lines.push(`- **The title changed on ${count(found.titles.length, 'live page')}:** ${found.titles.slice(0, 5).map(({ address }) => code(address)).join(', ')}${found.titles.length > 5 ? ` and ${found.titles.length - 5} more` : ''}. It is what a search result shows.`);
+  if (found.titles.length > 0) lines.push(`- **The title changed on ${count(found.titles.length, 'live page')}:** ${found.titles.slice(0, 5).map(({ address }) => quoted(address)).join(', ')}${found.titles.length > 5 ? ` and ${found.titles.length - 5} more` : ''}. It is what a search result shows.`);
   if (found.descriptions.length > 0) lines.push(`- The description under a search result changed on ${count(found.descriptions.length, 'page')}.`);
   const fromMap = found.sitemap.dropped.filter((address) => !found.gone.some((gone) => gone.address === address));
-  if (fromMap.length > 0) lines.push(`- **Left the sitemap:** ${fromMap.slice(0, 5).map(code).join(', ')}.`);
+  if (fromMap.length > 0) lines.push(`- **Left the sitemap:** ${fromMap.slice(0, 5).map(quoted).join(', ')}.`);
   if (found.redirects.length > 0) lines.push(`- ${count(found.redirects.length, 'redirect')} added.`);
   return lines;
 }

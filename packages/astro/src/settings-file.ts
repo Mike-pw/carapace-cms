@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import type { CarapaceOptions } from './settings.js';
+import { isObject } from './small.js';
 
 /**
  * The site's settings, as data, at its root. It holds the options a site may want to change
@@ -12,7 +13,6 @@ export const settingsFile = 'carapace.settings.json';
 type FromFile = Pick<CarapaceOptions, 'layout' | 'forms' | 'embeds' | 'analytics' | 'collections' | 'lists'>;
 
 const wrong = (what: string, fix: string): Error => new Error(`${settingsFile}: ${what}\n  fix: ${fix}`);
-const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 const listed = (names: readonly string[]): string => names.map((name) => `"${name}"`).join(', ');
 
 /** Stops on a name that isn't known, so a typing mistake is never a setting that quietly does nothing. */

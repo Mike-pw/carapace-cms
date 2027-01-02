@@ -7,6 +7,7 @@ import { contentFolder } from './folders.js';
 import type { FieldType } from './plugin.js';
 import { settingsFile } from './settings-file.js';
 import { isSafeUrl, urlRule } from './url.js';
+import { isObject, quoted, valueTypes } from './small.js';
 
 /**
  * Collections (SPEC.md, "Collections"): recipes, menu items, events,
@@ -45,8 +46,6 @@ export interface List {
 
 export type Lists = Readonly<Record<string, List>>;
 
-const fieldTypes: readonly string[] = ['string', 'number', 'boolean', 'date', 'url'];
-const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 const wrong = (what: string, fix: string): Error => new Error(`${settingsFile}: ${what}\n  fix: ${fix}`);
 
 const sample =
@@ -60,8 +59,8 @@ function fieldOf(raw: unknown, where: string, taken: readonly string[], inGroup:
     if (inGroup) throw wrong(`${where} is a group inside a group.`, 'A group holds plain fields. Give the inner fields names of their own in the outer group.');
     if (raw.type !== undefined || raw.values !== undefined) throw wrong(`${where} has "fields" and also a "type" or "values".`, 'A group has only "fields". Take the other out.');
     if (!isObject(raw.fields) || Object.keys(raw.fields).length === 0) throw wrong(`the "fields" of ${where} must hold at least one field.`, `Write it like ${sample}.`);
-  } else if (typeof raw.type !== 'string' || !fieldTypes.includes(raw.type)) {
-    throw wrong(`${where} needs a "type".`, `Use one of: ${fieldTypes.join(', ')}. For a group of fields, give it "fields".`);
+  } else if (typeof raw.type !== 'string' || !valueTypes.includes(raw.type)) {
+    throw wrong(`${where} needs a "type".`, `Use one of: ${valueTypes.join(', ')}. For a group of fields, give it "fields".`);
   }
   for (const flag of ['required', 'many'] as const) {
     if (raw[flag] !== undefined && typeof raw[flag] !== 'boolean') throw wrong(`"${flag}" of ${where} must be true or false.`, `Write "${flag}": true, or take it out.`);
@@ -192,7 +191,6 @@ export function listsIn(root: string): Record<string, { pages?: unknown; fields?
   }
 }
 
-const quoted = (text: string): string => `\`${text.replaceAll('`', "'")}\``;
 const fieldNames = (list: { fields?: unknown }): string[] => (isObject(list.fields) ? Object.keys(list.fields) : []);
 
 /** What a change does to the site's collections, as lines for the statement on the pull request. */

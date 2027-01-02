@@ -8,6 +8,7 @@ import { toMarkdown } from './markdown.js';
 import type { Registry } from './registry/index.js';
 import type { MarkdownSite } from './registry/types.js';
 import { drawnBusiness, siteDetails, siteFile, type DrawnBusiness } from './site.js';
+import { plain } from './small.js';
 
 /**
  * What lets a site be found: its address, the list of its pages for search
@@ -152,15 +153,6 @@ export function sitemap(addresses: readonly string[], changed: ReadonlyMap<strin
 }
 
 /** A value out of the built HTML, as the text it stands for. */
-const plain = (text: string): string =>
-  text
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
-    .replace(/&quot;/g, '"')
-    .replace(/&#(?:39|x27);/gi, "'")
-    .replace(/&amp;/g, '&')
-    .replace(/\s+/g, ' ')
-    .trim();
 
 /** The `content` of the first `<meta>` in the page whose `name` or `property` is this. */
 function meta(html: string, key: string): string | undefined {

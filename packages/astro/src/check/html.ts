@@ -4,6 +4,7 @@ import path from 'node:path';
 import { parse, type DefaultTreeAdapterTypes } from 'parse5';
 import { isEmbed, listed } from '../embeds.js';
 import type { Problem } from './page.js';
+import { count } from '../small.js';
 
 type Element = DefaultTreeAdapterTypes.Element;
 type Node = DefaultTreeAdapterTypes.Node;
@@ -50,7 +51,7 @@ export function schemes(name: string, value: string): string[] {
   });
 }
 
-const short = (value: string): string => (value.length > 60 ? `${value.slice(0, 57)}...` : value);
+export const short = (value: string): string => (value.length > 60 ? `${value.slice(0, 57)}...` : value);
 
 /** The opening tag, to find the element by. */
 function written(element: Element): string {
@@ -59,7 +60,8 @@ function written(element: Element): string {
   return tag.length > 160 ? `${tag.slice(0, 157)}...` : tag;
 }
 
-const attribute = (element: Element, name: string): string | undefined =>
+/** An attribute's value, or nothing when the element doesn't have it. */
+export const attribute = (element: Element, name: string): string | undefined =>
   element.attrs.find((each) => each.name === name)?.value;
 
 const text = (element: Element): string =>
@@ -307,7 +309,6 @@ export function fileReader(dir: string, base: string): (src: string) => Uint8Arr
   };
 }
 
-const count = (n: number, word: string): string => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 /** The pages the legacy list keeps out of the rules, named every time. */
 export const legacyNote = (legacy: readonly string[]): string =>

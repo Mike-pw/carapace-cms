@@ -1,4 +1,5 @@
 import type { Problem, Row } from './check/page.js';
+import { count, quoted } from './small.js';
 
 /**
  * The statement's first lines: what was looked for and what was found, one
@@ -22,8 +23,6 @@ export interface FirstLinesInput {
   gone?: number;
 }
 
-const count = (n: number, word: string): string => `${n} ${word}${n === 1 ? '' : 's'}`;
-const tick = (text: string): string => `\`${text.replaceAll('`', "'")}\``;
 const shown = 3;
 
 /** One row's sentence, and under it the first findings when there are any. `also` is said either way. */
@@ -31,7 +30,7 @@ function row(name: string, found: FirstLinesInput['problems'], clean: string, al
   if (found.length === 0) return [`- **${name}:** ${clean}${also}`];
   return [
     `- **${name}:** ${count(found.length, 'finding')}.${also}`,
-    ...found.slice(0, shown).map(({ file, line, message }) => `  - ${tick(`${file}:${line}`)} ${message}`),
+    ...found.slice(0, shown).map(({ file, line, message }) => `  - ${quoted(`${file}:${line}`)} ${message}`),
     ...(found.length > shown ? [`  - and ${found.length - shown} more, in the check’s own output`] : []),
   ];
 }

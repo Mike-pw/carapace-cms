@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { defaultEmbeds } from './embeds.js';
 import { settingsFile } from './settings-file.js';
+import { isObject, quoted } from './small.js';
 
 /**
  * The other sites a change lets this one reach, for the statement on the pull request (step L5, point 6).
@@ -17,8 +18,6 @@ export interface Services {
   analytics?: string;
 }
 
-const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
-const quoted = (text: string): string => `\`${text.replaceAll('`', "'")}\``;
 
 /** What a site's settings file says about the services it reaches. A file that is missing or broken says nothing, and the check says so itself. */
 export function servicesIn(root: string): Services {

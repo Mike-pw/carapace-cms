@@ -17,8 +17,8 @@ concurrency:
 jobs:
   publish:
     name: Publish @carapace-cms/astro
-    # `main` for a release, `next` for a beta.
-    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/next'
+    # From `main` only. A beta goes out from `main` too: its version has a hyphen, so it takes the npm tag `next`.
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7

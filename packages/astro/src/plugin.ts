@@ -2,6 +2,7 @@ import type { Problem } from './check/page.js';
 import { blockGroups } from './registry/index.js';
 import type { Registry, RegistryEntry } from './registry/types.js';
 import { bodyTag } from './template.js';
+import { isObject, valueTypes } from './small.js';
 
 /** The value types a metadata field can hold. `url` is text checked as a link, and `date` is a day such as 2026-07-10. */
 export type FieldType = 'string' | 'number' | 'boolean' | 'date' | 'url';
@@ -98,7 +99,6 @@ export const ownPrefix = 'carapace:';
 /** Tags Markdoc keeps for itself. The check refuses them in content, so no block can have the name. */
 const markdocTags = ['if', 'else', 'partial', 'slot'];
 
-const fieldTypes: readonly string[] = ['string', 'number', 'boolean', 'date', 'url'];
 
 /** A built-in plugin's blocks. `table` has no component: Markdoc builds it. */
 export type OwnBlocks = Readonly<Record<string, RegistryEntry & { component?: string }>>;
@@ -114,8 +114,6 @@ export interface Resolved {
   fields: Readonly<Record<string, Field>>;
 }
 
-const isObject = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value);
 
 /**
  * Puts the plugins together: one registry, one list of metadata fields.
@@ -215,8 +213,8 @@ export function resolvePlugins(
       if (other) {
         throw new Error(`Plugins '${other}' and '${name}' both add the metadata field '${field}'. A field comes from one plugin: remove one of them, or rename its field.`);
       }
-      if (!isObject(value) || typeof value.type !== 'string' || !fieldTypes.includes(value.type)) {
-        throw new Error(`The metadata field '${field}' of plugin '${name}' needs a type: ${fieldTypes.join(', ')}.`);
+      if (!isObject(value) || typeof value.type !== 'string' || !valueTypes.includes(value.type)) {
+        throw new Error(`The metadata field '${field}' of plugin '${name}' needs a type: ${valueTypes.join(', ')}.`);
       }
       if (typeof value.example !== 'string' || !value.example.startsWith(`${field}:`)) {
         throw new Error(
