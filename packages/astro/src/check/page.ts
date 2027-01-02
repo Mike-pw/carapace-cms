@@ -17,7 +17,7 @@ import { bodyTag, isTemplate, namesFor, pictureField, templateFields, templateFo
 import { tabAlone } from '../tab-sets.js';
 import { namedBlocks, oldNames, type Registry } from '../registry/index.js';
 import { settingsFrom, type Settings } from '../settings.js';
-import { isSafeUrl, linkRule, urlRule } from '../url.js';
+import { isSafeUrl, linkFix, urlRule } from '../url.js';
 import { isText } from '../small.js';
 
 /** One thing wrong with a page. The shape every check returns (SPEC.md, "Plugin interface"). */
@@ -198,7 +198,7 @@ function explain(registry: Registry, error: ValidationError, node: Node): Pick<F
         };
       }
       if (attribute?.type === 'url') return { message: error.message, fix: `Use ${urlRule}.` };
-      if (attribute?.type === 'link') return { message: error.message, fix: `Use ${linkRule}.` };
+      if (attribute?.type === 'link') return { message: error.message, fix: linkFix(node.attributes[name]) };
       if (tag === 'icon') {
         const nearest = /Did you mean '([^']+)'/.exec(error.message)?.[1] ?? 'check';
         return { message: error.message, fix: `Write name="${nearest}", or the name of another ${iconSetName} icon.` };

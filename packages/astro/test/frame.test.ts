@@ -29,6 +29,12 @@ describe('the settings of the frame, in content/site.json', () => {
     expect(() => siteDetails({ notice: { text: 'Closed.', colour: 'red' } })).toThrow('"notice" has "colour"');
   });
 
+  test('the settings say the same of an email link in a notice', () => {
+    expect(() => siteDetails({ notice: { text: 'Closed.', href: 'mailto:hello@example.com?subject=Hi', label: 'Write' } })).toThrow(
+      "Got \"mailto:hello@example.com?subject=Hi\" instead. Take out '?subject=Hi'.",
+    );
+  });
+
   test('the breadcrumb and the section links are on until the file turns them off', () => {
     expect(siteDetails({})).toMatchObject({ breadcrumb: true, sectionLinks: true });
     expect(siteDetails(undefined)).toMatchObject({ breadcrumb: true, sectionLinks: true });

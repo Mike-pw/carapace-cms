@@ -21,7 +21,8 @@ const usage = `npm create carapace [name] [-- [--local] [--public | --private] [
                 no protection, no hosting. Those are yours to set up.
   --yes         Ask nothing and take every default. For an agent or a script:
                 it installs no tools and signs in to nothing, and says what
-                is missing instead.
+                is missing instead. The name has no default, so give it:
+                npm create carapace my-site -- --yes
 `;
 
 // On Windows, npm and npx are scripts, which only a shell can start. git and gh are programs, and

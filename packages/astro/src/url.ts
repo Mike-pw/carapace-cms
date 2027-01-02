@@ -39,3 +39,20 @@ const email = /^mailto:[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$/;
  * can be a way to write another scheme.
  */
 export const isSafeLink = (value: string): boolean => isSafeUrl(value) || phone.test(value) || email.test(value);
+
+/**
+ * What to take out of an email link that holds more than its address, or nothing when that isn't the
+ * trouble. The rule alone reads as if an email address were refused, when it is what comes after it:
+ * a subject, a body or a second address.
+ */
+export function mailExtra(value: unknown): string | undefined {
+  if (typeof value !== 'string' || !/^mailto:/i.test(value)) return undefined;
+  const extra = /[?,;&].*$/.exec(value)?.[0];
+  if (extra === undefined) return undefined;
+  const address = value.slice(0, value.length - extra.length);
+  if (!email.test(address)) return undefined;
+  return `Take out '${extra}'. An email link holds one address and nothing after it, so write ${address}. A subject, a body or a second address can't be set from a link.`;
+}
+
+/** What to change in a link that isn't one, as the check's fix line. */
+export const linkFix = (value: unknown): string => mailExtra(value) ?? `Use ${linkRule}.`;

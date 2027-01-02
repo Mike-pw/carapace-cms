@@ -1,6 +1,6 @@
 import { defaultWords } from './words.js';
 import { contentFolder } from './folders.js';
-import { isSafeLink, linkRule } from './url.js';
+import { isSafeLink, linkRule, mailExtra } from './url.js';
 import { isObject, isText } from './small.js';
 
 /** The file the default layout reads the site's name and menu from. */
@@ -178,14 +178,20 @@ function noticeOf(raw: unknown): Notice {
   if (extra !== undefined) throw wrong(`"notice" has "${extra}", and takes only "text", "href" and "label", ${sample}`);
   if (raw.href === undefined && raw.label === undefined) return { text: raw.text.trim() };
   if (!isText(raw.href) || !isText(raw.label)) throw wrong(`a "notice" with a link needs both an "href" and a "label", ${sample}`);
-  if (!isSafeLink(raw.href)) throw wrong(`the "href" of "notice" must be ${linkRule}. Got "${raw.href}" instead.`);
+  if (!isSafeLink(raw.href)) throw wrong(hrefWrong('notice', raw.href));
   return { text: raw.text.trim(), href: raw.href, label: raw.label.trim() };
+}
+
+/** What is wrong with a link in the settings, which says so when it is only what follows an email address. */
+function hrefWrong(name: string, href: string): string {
+  const extra = mailExtra(href);
+  return `the "href" of "${name}" must be ${linkRule}. Got "${href}" instead.${extra === undefined ? '' : ` ${extra}`}`;
 }
 
 function actionOf(raw: unknown): { label: string; href: string } {
   const sample = 'such as "action": { "label": "Book a table", "href": "/book/" }.';
   if (!isObject(raw) || !isText(raw.label) || !isText(raw.href)) throw wrong(`"action" needs a "label" and an "href", ${sample}`);
-  if (!isSafeLink(raw.href)) throw wrong(`the "href" of "action" must be ${linkRule}. Got "${raw.href}" instead.`);
+  if (!isSafeLink(raw.href)) throw wrong(hrefWrong('action', raw.href));
   return { label: raw.label, href: raw.href };
 }
 

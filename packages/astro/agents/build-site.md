@@ -125,6 +125,7 @@ Finish "Before you say you're done" in `AGENTS.md`. Then tell them:
 - Any defaults you chose and any open questions.
 - The live site's address, worked out from the preview's (`ship.md`, beside this file). They may never have seen it.
 - The preview address, and: "This is a pull request, a proposed change. Nothing goes live until you click **Merge** on GitHub."
+- That the next change is best asked for after that merge. One made before it joins this pull request and waits for the same approval, even a one-line notice. After the merge, a change to content is a pull request of its own and passes by itself.
 - Anything in Carapace itself that was wrong or unclear (`ship.md`, the last part).
 
 ## Done when
