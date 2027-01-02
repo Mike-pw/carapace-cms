@@ -1,5 +1,8 @@
 ---
 // Props come from the block registry, through the Markdoc schema, with defaults filled in.
-const { summary } = Astro.props;
+const { summary, open = false, group, marker = 'arrow' } = Astro.props;
+// Several with the same name are one set: the browser shuts the others when one opens, with no script.
+// The name is the author's word with a prefix, so it can never be the header menu's.
+const name = typeof group === 'string' && group.trim() !== '' ? `group-${group.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-')}` : undefined;
 ---
-<details><summary>{summary}</summary><slot /></details>
+<details class={marker === 'arrow' ? undefined : `details-${marker}`} name={name} open={open || undefined}><summary>{summary}</summary><slot /></details>
