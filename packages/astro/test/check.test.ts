@@ -414,6 +414,23 @@ describe('one problem for one mistake', () => {
     expect(rest).toEqual([]);
   });
 
+  test.each([
+    ['mailto:hello@example.com?subject=Booking', '?subject=Booking'],
+    ['mailto:hello@example.com?body=Hi&subject=Booking', '?body=Hi&subject=Booking'],
+    ['mailto:a@example.com,b@example.com', ',b@example.com'],
+  ])('an email link with more than its address says what to take out: %s', (href, extra) => {
+    const [problem] = problemsIn(page(`{% card href="${href}" %}\nText.\n{% /card %}\n`));
+    const address = href.slice(0, href.length - extra.length);
+    expect(problem?.fix).toBe(
+      `Take out '${extra}'. An email link holds one address and nothing after it, so write ${address}. A subject, a body or a second address can't be set from a link.`,
+    );
+  });
+
+  test('an email link that is wrong in another way keeps the rule', () => {
+    const [problem] = problemsIn(page('{% card href="mailto:hello?subject=Hi" %}\nText.\n{% /card %}\n'));
+    expect(problem?.fix).toBe('Use a site path (/about/), an http(s) address, a phone number (tel:+15550100) or an email address (mailto:hello@example.com).');
+  });
+
   test('a required attribute left out', () => {
     const [problem] = problemsIn(page('{% figure %}\nText.\n{% /figure %}\n'));
     expect(problem?.message).toBe("'figure' needs the attribute 'caption'.");
