@@ -1,4 +1,4 @@
-import { readFileSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { addressProblems, readRedirects } from '../addresses.js';
 import { contentFolder } from '../folders.js';
@@ -8,7 +8,7 @@ import { isTemplate, templatesIn, templateName, underscoreFilesIn } from '../tem
 import { siteBusinessAt } from '../found.js';
 import { builtFormProblems, formProblems, jsonLines } from '../forms.js';
 import { themeProblems } from '../theme.js';
-import { configLine, legacyFiles } from '../legacy.js';
+import { configFile, configLine, legacyFiles } from '../legacy.js';
 import { settingsFile } from '../settings-file.js';
 import { ownPrefix, type CarapacePlugin, type Site } from '../plugin.js';
 import type { Settings } from '../settings.js';
@@ -27,6 +27,27 @@ import { noAddressProblems, siteFileBroken, siteFileProblems, siteKeyProblems, s
 
 /** What the check says of a page `carapace format` would change. The page still builds, so the built pages are checked all the same. */
 export const needsTidying = 'The page needs tidying, from this line on.';
+
+/**
+ * A site built under a path (`base: '/docs/'` in the Astro config). A Carapace site lives at the root of its
+ * address: the default layout's links to the home page, the breadcrumb and a folder's menu all start at `/`,
+ * so under a path they lead outside the site. Said once, as a warning, since a layout of the site's own may get it right.
+ */
+export function basePathProblems(root: string, base: string): Problem[] {
+  if (base === '/' || base === '') return [];
+  const file = configFile(root);
+  const lines = file && existsSync(file) ? readFileSync(file, 'utf8').split('\n') : [];
+  const index = lines.findIndex((line) => /\bbase\s*:/.test(line));
+  return [
+    {
+      level: 'warn',
+      file: file ? path.basename(file) : 'astro.config.mjs',
+      line: index === -1 ? 1 : index + 1,
+      message: `This site is built under ${base}, and a Carapace site lives at the root of its address. The site’s name in the header, the breadcrumb and a folder’s menu link to / and so lead outside the site.`,
+      fix: 'Take `base` out of the Astro config and give the site an address of its own, such as docs.example.com. In a layout of your own, start those links with import.meta.env.BASE_URL.',
+    },
+  ];
+}
 
 /** A file a page names, looked for from the page's own folder. */
 const findFrom =
@@ -205,6 +226,11 @@ export function ownChecks(settings: Settings): CarapacePlugin[] {
       // The site says which version its content is at. Migrations start from it.
       name: `${ownPrefix}version`,
       check: (site) => (site.built ? [] : versionProblems(site.root)),
+    },
+    {
+      // A site built under a path. Known only once the build has read the Astro config.
+      name: `${ownPrefix}base-path`,
+      check: (site) => (site.built ? basePathProblems(site.root, site.built.base) : []),
     },
     {
       // The second look, at the pages a browser will get. Before the build, it names the pages that will skip it.
