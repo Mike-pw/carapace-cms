@@ -415,15 +415,17 @@ describe('one problem for one mistake', () => {
   });
 
   test.each([
-    ['mailto:hello@example.com?subject=Booking', '?subject=Booking'],
-    ['mailto:hello@example.com?body=Hi&subject=Booking', '?body=Hi&subject=Booking'],
-    ['mailto:a@example.com,b@example.com', ',b@example.com'],
-  ])('an email link with more than its address says what to take out: %s', (href, extra) => {
+    ['mailto:hello@example.com?body=Hi', "Take out '?body=Hi'. An email link holds one address, and after it only a subject, such as mailto:hello@example.com?subject=Table%20for%20two. A body or a second address can't be set from a link."],
+    ['mailto:a@example.com,b@example.com', "Take out ',b@example.com'. An email link holds one address, and after it only a subject, such as mailto:a@example.com?subject=Table%20for%20two. A body or a second address can't be set from a link."],
+    ['mailto:hello@example.com?subject=Booking&body=Hi', "Take out '&body=Hi'. After the address an email link holds a subject and nothing else. A body or a second address can't be set from a link."],
+    ['mailto:hello@example.com?subject=Table for two', 'Write the subject with %20 for each space and no other marks, such as mailto:hello@example.com?subject=Table%20for%20two.'],
+  ])('an email link with more than it may hold says what to change: %s', (href, fix) => {
     const [problem] = problemsIn(page(`{% card href="${href}" %}\nText.\n{% /card %}\n`));
-    const address = href.slice(0, href.length - extra.length);
-    expect(problem?.fix).toBe(
-      `Take out '${extra}'. An email link holds one address and nothing after it, so write ${address}. A subject, a body or a second address can't be set from a link.`,
-    );
+    expect(problem?.fix).toBe(fix);
+  });
+
+  test('an email link may carry a subject', () => {
+    expect(problemsIn(page('{% card href="mailto:hello@example.com?subject=Table%20for%20two" %}\nText.\n{% /card %}\n'))).toEqual([]);
   });
 
   test('an email link that is wrong in another way keeps the rule', () => {

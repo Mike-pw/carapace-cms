@@ -37,9 +37,9 @@
   --on-accent: #ffffff; /* the words on a button */
   --accent-ink: #2f5bd3; /* links, and small marks in the accent colour */
   --accent-soft: color-mix(in srgb, var(--accent) 8%, var(--paper)); /* the fill of an accent section: a pale wash that follows --accent, in light and in dark, until a site sets it */
-  --note: #2f5bd3; /* the callouts: the edge, the fill and the border of each */
-  --note-soft: #eef3ff;
-  --note-line: #cfdcfb;
+  --note: var(--accent-ink); /* the callouts: the edge, the fill and the border of each. A note follows the accent, in light and in dark, until a site sets it */
+  --note-soft: color-mix(in srgb, var(--accent) 8%, var(--paper));
+  --note-line: color-mix(in srgb, var(--accent) 25%, var(--paper));
   --tip: #0f766e;
   --tip-soft: #ecfdf8;
   --tip-line: #c4ede2;
@@ -118,9 +118,6 @@
     --accent: #8fb0ff;
     --on-accent: #0d1b2a;
     --accent-ink: #9dbaff;
-    --note: #8fb0ff;
-    --note-soft: #14274a;
-    --note-line: #2c4680;
     --tip: #5fd4c4;
     --tip-soft: #0f2e30;
     --tip-line: #1f5250;
@@ -3048,6 +3045,11 @@ aside {
   height: 6rem;
   margin-bottom: 0.75rem;
   border-radius: 50%;
+}
+
+.person-large .person-picture {
+  width: 12rem;
+  height: 12rem;
 }
 
 .person-name {

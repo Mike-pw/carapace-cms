@@ -15,7 +15,7 @@ That file holds named values and `@font-face`, and nothing else. A value can't h
 | Brand | `--accent`, `--on-accent`, `--accent-ink`, `--accent-soft` | Buttons and the words on them, links, and the fill of an accent section. The fill follows `--accent` until you set it |
 | Surfaces | `--paper`, `--paper-2`, `--line`, `--line-strong`, `--text`, `--muted`, `--ink`, `--band`, `--on-ink` and the rest of its family | The page, quiet boxes, borders, text, headings, the dark bands |
 | Cover | `--cover`, `--on-cover` | The layer over a cover hero's picture, drawn at 60%, and the words on it. They need 4.5:1 on any picture |
-| Status | `--note`, `--tip`, `--warn`, `--error`, each with `-soft` and `-line` | The four callouts, and a badge |
+| Status | `--note`, `--tip`, `--warn`, `--error`, each with `-soft` and `-line` | The four callouts, and a badge. A note follows `--accent` until you set it |
 | Type | `--font`, `--font-heading`, `--mono` | Text, headings, code |
 | Headings | `--heading-weight`, `--heading-tracking`, `--heading-scale` | How heavy the title and main headings are, the room between their letters, and every heading's size times a number (`1.2` is a fifth bigger) |
 | Shape | `--radius`, `--radius-sm` | Corners |

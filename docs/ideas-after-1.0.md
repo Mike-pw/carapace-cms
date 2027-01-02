@@ -153,3 +153,20 @@ Skip "best AI website builder" and "free website builder". Big sites hold those.
 **The first post, and the name** (from a fresh agent's review, 2026-12-31). "CMS" sets the wrong expectation when it is left unexplained, and works as a hook when the contradiction is said out loud: "The CMS with no dashboard, no database and no login", with how that works right beside it, so nobody goes looking for the admin screen. The origin story as the first post, something like "Why are we teaching AI to use a dashboard?": a real argument, people will disagree with it, and it is ours, so it is harder to copy than a list of builders. The one honest hole to answer in it: fixing a typo without an agent.
 
 **Before writing any of it.** Add carapace-cms.com to Search Console, and look for the same questions where people ask them. A new search often shows no volume in a keyword tool.
+
+## Shops and bookings through hosted checkout
+
+Recorded 2027-01-02. Mike asked whether a "Carapace App" belongs on the roadmap, for products, a shop, sign-in and pages that change for each visitor. He agreed to this instead, as the thing to look at after 1.0.
+
+**The idea.** A Carapace site stays static and sends the visitor to a service that holds the money and the calendar: a payment link, a hosted checkout, a booking page. The site shows the products, the prices and the times. The service takes the order.
+
+**Why this and not an app.** The checks, the block registry and the levels all rest on a page being built once and read by anyone. A site with sign-in and a basket has none of that, so a Carapace App would be mostly a rebuild. The guard, the installer and the pull request workflow would carry over. The registry and the checks would not.
+
+**What it would need.**
+
+- A block for a product or a bookable thing, with its price and its link out, and the structured data for it.
+- The services a link may go to, on the allow-list, the way embeds are today.
+- A check that a price on the page is a number and a currency, and that the link out is one of the allowed services.
+- A guide for the agent on what the owner has to set up with the service, since an agent never signs up for one.
+
+**A Carapace App** stays an idea and not a plan. It would be looked at only if sites keep asking for what hosted checkout can't do.

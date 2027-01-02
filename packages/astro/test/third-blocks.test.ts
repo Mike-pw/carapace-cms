@@ -27,6 +27,8 @@ describe('the third batch, in the check', () => {
 
   test('a person’s image is a picture file', () => {
     expect(said('{% person name="Ana Ruiz" image="./ana.jpg" /%}')).toEqual([]);
+    expect(said('{% person name="Ana Ruiz" image="./ana.jpg" size="large" /%}')).toEqual([]);
+    expect(said('{% person name="Ana Ruiz" image="./ana.jpg" size="huge" /%}')).toHaveLength(1);
     expect(said('{% person name="Ana Ruiz" image="./ana.mp4" /%}')).toEqual([`'person' takes a picture as its image. Got './ana.mp4'.`]);
   });
 
@@ -82,7 +84,7 @@ describe('the third batch in a built site', () => {
     writeFileSync(
       path.join(root, 'content/third.mdoc'),
       '---\ntitle: The third batch of blocks\ndescription: A page that draws the people, the timeline, the plans and the logos, to read what the build writes.\n---\n\n# The third batch\n\n' +
-        '{% grid columns=2 %}\n{% person name="Ana Ruiz" role="Head mechanic" image="./hills.jpg" %}\nTwenty years of building wheels.\n{% /person %}\n\n{% person name="Priya Nair" %}\nJoined us in 2025.\n{% /person %}\n{% /grid %}\n\n' +
+        '{% grid columns=2 %}\n{% person name="Ana Ruiz" role="Head mechanic" image="./hills.jpg" %}\nTwenty years of building wheels.\n{% /person %}\n\n{% person name="Priya Nair" image="./hills.jpg" size="large" %}\nJoined us in 2025.\n{% /person %}\n{% /grid %}\n\n' +
         '{% timeline %}\n- **1987** The shop opens in a converted stable.\n- **2004** We start building wheels to order.\n{% /timeline %}\n\n' +
         `{% grid columns=3 %}\n${tuneUp}\n\n{% plan\n   name="Full service"\n   price="$140"\n   per="per bike"\n   href="/contact/"\n   action="Book a service"\n   featured=true %}\n- Everything in a tune-up\n{% /plan %}\n\n{% plan name="Safety check" price="Free" %}\n- Ten minutes, while you wait\n{% /plan %}\n{% /grid %}\n\n` +
         '{% logos %}\n![Shimano](./hills.jpg)\n![Brompton](./small.jpg)\n{% /logos %}\n',
@@ -99,11 +101,13 @@ describe('the third batch in a built site', () => {
   test('people sit in a grid, and each person is a name, what they do and a small square picture that says nothing', () => {
     const html = strip(built('third/index.html'));
     const people = html.slice(html.indexOf('<div class="grid grid-2">'), html.indexOf('<div class="timeline">'));
-    expect(people.match(/<div class="person">/g)).toHaveLength(2);
+    expect(people.match(/<div class="person(?: person-large)?">/g)).toHaveLength(2);
     expect(people).toMatch(/<p class="person-name"><strong>Ana Ruiz<\/strong><span>Head mechanic<\/span><\/p>\s*<p>Twenty years of building wheels\.<\/p>/);
-    expect(people).toMatch(/<div class="person">\s*<p class="person-name"><strong>Priya Nair<\/strong><\/p>/);
+    expect(people).toMatch(/<div class="person person-large">\s*<picture>.*?<\/picture>\s*<p class="person-name"><strong>Priya Nair<\/strong><\/p>/);
     const pictures = people.match(/<picture>.*?<\/picture>/g) ?? [];
-    expect(pictures).toHaveLength(1);
+    // The second is size="large": twice as wide, from the same file.
+    expect(pictures).toHaveLength(2);
+    expect(pictures[1]).toContain(' width="192" height="192"');
     expect(pictures[0]).toContain('srcset="avif 96w, avif 192w, avif 288w"');
     expect(pictures[0]).toContain(' width="96" height="96"');
     expect(pictures[0]).toContain('class="person-picture pic-1x1 pic-center"');

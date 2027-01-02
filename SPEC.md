@@ -764,7 +764,7 @@ The check says: a quote with no `by`, a quote's `image` that isn't a picture fil
 
 | Block | What an author writes | What Carapace decides |
 | --- | --- | --- |
-| `person` (inside `people` until 2026-12-29) | `name`, and if there is one a `role` and an `image`, with a line about them between the tags | One person. Several go in a `grid`. The picture is 96 px, round, cut square by the build, and says nothing to a screen reader, since the name is beside it |
+| `person` (inside `people` until 2026-12-29) | `name`, and if there is one a `role`, an `image` and a `size`, with a line about them between the tags | One person. Several go in a `grid`. The picture is 96 px, or 192 px with `size="large"` (2027-01-02), round, cut square by the build, and says nothing to a screen reader, since the name is beside it |
 | `timeline` | One list. Each item is a date or a label in bold, then what happened | The list down a line, with a dot at each date. It is still a list to a screen reader |
 | `plan` (inside `plans` until 2026-12-29) | `name`, `price`, and if wanted `per`, `href` with `action`, and `featured`. What it includes is a list between the tags | A card. Several go in a `grid`, and those in a row are one height. The featured one has the accent outline and the filled button |
 | `logos` | Markdown images, one to a line, each with the name as its alt text | A row that wraps. Each logo keeps its own shape and is drawn 40 px high |
@@ -1675,7 +1675,7 @@ What a small business site can’t go without, and where each stands. It is less
 | --- | --- |
 | Pages, a menu, a 404 page, a title and description per page | Built |
 | A preview before anything is live, and a way back | Built, through pull requests |
-| A phone number that dials when tapped, and an email link | Built (step 16, part one). A card’s and a button’s `href` take `tel:` and `mailto:`, each matched whole. A `src` takes neither |
+| A phone number that dials when tapped, and an email link | Built (step 16, part one). A card’s and a button’s `href` take `tel:` and `mailto:`, each matched whole. An email link may end `?subject=` with `%20` for each space (2027-01-02, after two test sites wanted a booking request that arrives with its subject). It never takes a body or a second address, and the fix line says which part to take out. A `src` takes neither |
 | One clear action in the header (Book, Call, Get a quote) | Built (step 16, part one): `"action"` in `content/site.json`, where the menu is |
 | A contact form that works | The `form` block is built and v0.1 ships nowhere to post to. A step of its own (step 17): fields written once, posting to a form service, a CRM or a webhook the owner names |
 | A sitemap, redirects | Step 15 |

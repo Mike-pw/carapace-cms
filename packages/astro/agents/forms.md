@@ -13,7 +13,7 @@ If they don't want a form service at all, don't add a form. A form that looks ri
 ```markdoc
 {% button href="tel:+15550100" label="Call us" /%}
 
-{% button href="mailto:hello@example.com" label="Email us" tone="plain" /%}
+{% button href="mailto:hello@example.com?subject=Table%20for%20two" label="Email us" tone="plain" /%}
 ```
 
 ## Steps

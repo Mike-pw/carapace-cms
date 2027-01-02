@@ -3,10 +3,11 @@
 import PagePic from './PagePic.astro';
 
 // Props come from the block registry, through the Markdoc schema.
-const { name, role, image } = Astro.props;
+const { name, role, image, size = 'small' } = Astro.props;
+const large = size === 'large';
 ---
-<div class="person">
-  {image && <PagePic block="person" class="person-picture" src={image} alt="" ratio="1:1" shown={96} />}
+<div class:list={['person', large && 'person-large']}>
+  {image && <PagePic block="person" class="person-picture" src={image} alt="" ratio="1:1" shown={large ? 192 : 96} />}
   <p class="person-name"><strong>{name}</strong>{role && <span>{role}</span>}</p>
   <slot />
 </div>
