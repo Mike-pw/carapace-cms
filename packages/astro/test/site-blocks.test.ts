@@ -88,7 +88,7 @@ export const blocks = {
     write('src/blocks.mjs', blocks);
     write('src/blocks/Pullquote.astro', '---\nconst { by } = Astro.props;\n---\n<blockquote class="pullquote"><slot /><footer>{by}</footer></blockquote>\n');
     write('src/blocks/PriceCard.astro', "---\nimport Card from '@carapace-cms/astro/components/Card.astro';\n---\n<div class=\"price-card\"><Card {...Astro.props}><slot /></Card></div>\n");
-    write('content/index.mdoc', '---\ntitle: Home\ndescription: A page with two blocks of the site’s own.\n---\n\n# Home\n\n{% pullquote by="Dana" %}\nIt builds in a second.\n{% /pullquote %}\n\n{% price-card tone="accent" %}\nTune-up, 40 dollars.\n{% /price-card %}\n\n{% card %}\nCarapace’s own card still works.\n{% /card %}\n');
+    write('content/index.mdoc', '---\ntitle: Home\ndescription: A page with two blocks of the site’s own.\n---\n\n# Home\n\n{% pullquote by="Dana" %}\nIt builds in a second.\n{% /pullquote %}\n\n{% price-card tone="dark" %}\nTune-up, 40 dollars.\n{% /price-card %}\n\n{% card %}\nCarapace’s own card still works.\n{% /card %}\n');
   });
   afterAll(() => rmSync(path.dirname(root), { recursive: true, force: true }));
 
@@ -98,7 +98,7 @@ export const blocks = {
     expect(checked.ok, checked.output).toBe(true);
     const home = readFileSync(path.join(root, 'dist/index.html'), 'utf8');
     expect(home).toContain('<blockquote class="pullquote"><p>It builds in a second.</p><footer>Dana</footer></blockquote>');
-    expect(home).toContain('<div class="price-card"><div class="card card-dark card-accent card-span-1">');
+    expect(home).toContain('<div class="price-card"><div class="card card-dark card-span-1">');
     expect(home).toContain('<div class="card card-plain card-span-1">');
   }, 60_000);
 

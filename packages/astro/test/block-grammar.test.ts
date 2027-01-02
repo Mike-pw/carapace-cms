@@ -174,7 +174,7 @@ describe('a site written with the new names', () => {
       'content/choices.mdoc',
       page(
         ['tone="soft"', 'tone="dark" width="full" align="center"', 'tone="solid"', 'image="./back.svg" focus="top"'].map((choice) => `{% section ${choice} %}\nWords in a band.\n{% /section %}`).join('\n\n') +
-          '\n\n{% grid columns=2 align="center" %}\n{% card border="top" %}\nOne.\n{% /card %}\n\n{% card border="none" %}\nTwo.\n{% /card %}\n\n{% card tone="accent" %}\nThree.\n{% /card %}\n{% /grid %}\n\n' +
+          '\n\n{% grid columns=2 align="center" %}\n{% card border="top" %}\nOne.\n{% /card %}\n\n{% card border="none" %}\nTwo.\n{% /card %}\n\n{% card tone="dark" %}\nThree.\n{% /card %}\n{% /grid %}\n\n' +
           '{% steps direction="row" %}\n1. Book.\n1. Ride.\n{% /steps %}\n\n{% steps %}\n1. Book.\n1. Ride.\n{% /steps %}\n\n{% input name="level" label="Level" type="range" value=2 min=1 max=10 /%}',
       ).replace('# A page', '# The choices'),
     );
@@ -214,7 +214,7 @@ describe('a site written with the new names', () => {
     // The picture behind a section's words is decoration: it is the band's first child, with an empty alt.
     expect(html).toMatch(/<section class="section section-plain section-cover"><img (?=[^>]*class="section-picture pic-16x9 pic-top")(?=[^>]*\balt(?:=""|[ >]))/);
     expect(html).toContain('<div class="grid grid-2 grid-center">');
-    expect([...html.matchAll(/<div class="(card[^"]*)"/g)].map((found) => found[1])).toEqual(['card card-plain card-border-top card-span-1', 'card card-plain card-border-none card-span-1', 'card card-dark card-accent card-span-1']);
+    expect([...html.matchAll(/<div class="(card[^"]*)"/g)].map((found) => found[1])).toEqual(['card card-plain card-border-top card-span-1', 'card card-plain card-border-none card-span-1', 'card card-dark card-span-1']);
     expect([...html.matchAll(/<div class="(steps[^"]*)"/g)].map((found) => found[1])).toEqual(['steps steps-row', 'steps']);
     // A slider says where it stands, to a visitor who sees it. A screen reader hears the slider's own value.
     expect(html).toContain('<input type="range" value="2" min="1" max="10" step="1" data-sum="level" disabled><output class="input-value" aria-hidden="true">2</output></label></p>');
@@ -276,7 +276,8 @@ describe('a site written with the new names', () => {
 });
 
 describe('a card’s dark tone', () => {
-  test('dark is a value, and accent, its old name, still passes', () => {
-    expect(registry.card?.attributes.tone?.values).toEqual(['plain', 'dark', 'accent']);
+  test('dark is a value, and accent, its old name, is refused with the two that work', () => {
+    expect(registry.card?.attributes.tone?.values).toEqual(['plain', 'dark']);
+    expect(said('{% card tone="accent" %}\nOne.\n{% /card %}').map(({ level, message }) => `${level}: ${message}`)).toEqual([`error: Attribute 'tone' must match one of ["plain","dark"]. Got 'accent' instead.`]);
   });
 });

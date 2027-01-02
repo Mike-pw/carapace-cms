@@ -269,9 +269,9 @@ We are open Monday to Friday, 9 to 5.
       },
       tone: {
         type: 'string',
-        description: 'Use dark to make one card stand out from the others. `accent` is the old name for dark and still works.',
+        description: 'Use dark to make one card stand out from the others.',
         required: false,
-        values: ['plain', 'dark', 'accent'],
+        values: ['plain', 'dark'],
         default: 'plain',
       },
       border: {

@@ -2,8 +2,7 @@
 // Props come from the block registry, through the Markdoc schema, with defaults filled in.
 // `visibleSteps` and `visibleHidden` come from the build, for a card with `visible`.
 const { href, tone, border, span, visibleSteps, visibleHidden, class: named } = Astro.props;
-// `accent` is the old name for `dark`, and keeps its class for a site's own rules.
 // With a link, the whole card is the link.
 const Element = href ? 'a' : 'div';
 ---
-<Element class={`card${named ? ` ${named}` : ''} card-${tone === 'accent' ? 'dark card-accent' : tone}${border && border !== 'all' ? ` card-border-${border}` : ''} card-span-${span}`} href={href} data-visible={visibleSteps} hidden={visibleHidden}><slot /></Element>
+<Element class={`card${named ? ` ${named}` : ''} card-${tone}${border && border !== 'all' ? ` card-border-${border}` : ''} card-span-${span}`} href={href} data-visible={visibleSteps} hidden={visibleHidden}><slot /></Element>
