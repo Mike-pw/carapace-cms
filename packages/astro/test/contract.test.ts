@@ -161,7 +161,14 @@ describe('the stylesheet’s side of the contract', () => {
     expect(closed).not.toContain('transition');
     const open = bodyOf("details:not([name='site-nav'], .site-menu)[open]::details-content");
     expect(open).toContain('opacity: 1');
-    expect(open).toMatch(/transition:\s*opacity var\(--speed\) var\(--ease\),\s*translate var\(--speed\) var\(--ease\),\s*content-visibility var\(--speed\) allow-discrete/);
+    // Twice as long as a colour under the pointer, and nothing when the visitor asked for less motion, since --speed is 0 then.
+    const twice = 'calc\\(var\\(--speed\\) \\* 2\\)';
+    expect(open).toMatch(new RegExp(`transition:\\s*opacity ${twice} var\\(--ease\\),\\s*translate ${twice} var\\(--ease\\),\\s*content-visibility ${twice} allow-discrete`));
+    // A mark at the far end takes the browser's arrow off, and says nothing aloud.
+    expect(bodyOf(':is(.details-plus, .details-chevron) > summary')).toMatch(/justify-content: space-between;[\s\S]*list-style: none/);
+    expect(bodyOf('.details-plus > summary::after')).toContain("content: '+' / ''");
+    expect(bodyOf('.details-plus[open] > summary::after')).toContain("content: '−' / ''");
+    expect(bodyOf('.details-chevron[open] > summary::after')).toContain('rotate: -135deg');
   });
 
   test('a browser with no popover draws no large picture in the page', () => {

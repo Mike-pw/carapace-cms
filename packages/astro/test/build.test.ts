@@ -154,6 +154,8 @@ describe('the basic fixture', () => {
         'referrerpolicy="strict-origin-when-cross-origin"></iframe>',
     ],
     ['details', '<details><summary>Can I change my booking?</summary><p>Yes, up to a day before.</p></details>'],
+    // One of a set that starts open, with its mark at the far end.
+    ['details in a group', '<details class="details-plus" name="group-faq" open><summary>What to bring</summary><p>The bike and its keys.</p></details>'],
     ['aside', '<aside><p>The shop opened in 1987 in a converted stable.</p></aside>'],
     [
       'table',

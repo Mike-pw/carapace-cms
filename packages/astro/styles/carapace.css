@@ -2226,22 +2226,72 @@ summary {
   padding: 0.9rem 0;
 }
 
-/* A details in a page opens with a short fade and a small drop, and shuts at once: a fade on the way out
+/* A details in a page opens with a fade and a small drop, and shuts at once: a fade on the way out
    left the open box standing for a moment and then snapping shut. Its height is not animated, since that
    lays the page out again on every frame. A browser that doesn't know the rule opens it at once.
+   It takes twice as long as a colour under the pointer: at that speed it read as a jump (Mike, 2027-01-02).
    The header's menus are left alone. */
 details:not([name='site-nav'], .site-menu)::details-content {
   opacity: 0;
-  translate: 0 -0.25rem;
+  translate: 0 -0.4rem;
 }
 
 details:not([name='site-nav'], .site-menu)[open]::details-content {
   opacity: 1;
   translate: 0 0;
   transition:
-    opacity var(--speed) var(--ease),
-    translate var(--speed) var(--ease),
-    content-visibility var(--speed) allow-discrete;
+    opacity calc(var(--speed) * 2) var(--ease),
+    translate calc(var(--speed) * 2) var(--ease),
+    content-visibility calc(var(--speed) * 2) allow-discrete;
+}
+
+/* marker="plus" and marker="chevron": the browser's arrow is off, and the mark sits at the far end of the
+   summary. A site draws its own by giving `.details-plus > summary::after` other content. */
+:is(.details-plus, .details-chevron) > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  list-style: none;
+}
+
+:is(.details-plus, .details-chevron) > summary::-webkit-details-marker {
+  display: none;
+}
+
+:is(.details-plus, .details-chevron) > summary::after {
+  flex: none;
+  color: var(--muted);
+}
+
+/* The second `content` keeps the mark from being read aloud, where a browser knows how. */
+.details-plus > summary::after {
+  content: '+';
+  content: '+' / '';
+  font-size: 1.4em;
+  font-weight: 400;
+  line-height: 1;
+}
+
+.details-plus[open] > summary::after {
+  content: '−';
+  content: '−' / '';
+}
+
+.details-chevron > summary::after {
+  content: '';
+  width: 0.5em;
+  height: 0.5em;
+  margin: 0 0.2em 0.2em;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  rotate: 45deg;
+  transition: rotate calc(var(--speed) * 2) var(--ease);
+}
+
+.details-chevron[open] > summary::after {
+  margin-bottom: -0.2em;
+  rotate: -135deg;
 }
 
 aside {

@@ -591,6 +591,24 @@ Order a day ahead.
         description: 'The line that is always visible.',
         required: true,
       },
+      open: {
+        type: 'boolean',
+        description: 'Starts open. In a group, put it on the first.',
+        required: false,
+        default: false,
+      },
+      group: {
+        type: 'string',
+        description: 'A name several share, such as `faq`. Opening one of them shuts the others.',
+        required: false,
+      },
+      marker: {
+        type: 'string',
+        description: 'The mark that says it opens: `arrow` before the summary, or `plus` or `chevron` after it, at the far end.',
+        required: false,
+        values: ['arrow', 'plus', 'chevron'],
+        default: 'arrow',
+      },
     },
     children: 'flow',
     example: `{% details summary="Can I change my booking?" %}
