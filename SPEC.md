@@ -1463,6 +1463,8 @@ Every message at every stage has the file, the line and a fix, and the nearest v
 
 ## Portability and install
 
+**A site lives at the root of its address** (decided with Mike, 2027-01-02). `https://example.com/` and `https://docs.example.com/` are both fine. A site built under a path, with `base: '/docs/'` in the Astro config, is not supported: the default layout's link to the home page, the breadcrumb and a folder's menu start at `/`, so they lead outside the site. The check, the sitemap, the forms and a collection's links do read the base, so the site builds, and `carapace check` warns once on the line that sets `base`, with the fix. It is a warning and not an error, since a layout of the site's own can write those links right.
+
 **Git first:** the core needs only git, Node and a folder. A pre-commit hook runs `carapace check`, so the guardrails hold with no hub and no CI. Drafts are branches, history is commits, rollback is `git revert`.
 
 **Hub second (adapters):** `carapace init --hub` writes the CI file and CODEOWNERS.
