@@ -75,7 +75,7 @@
   "devDependencies": {
     "@astrojs/markdoc": "^2.1.7",
     "@types/jsdom": "30.0.0",
-    "@types/node": "^24.19.5",
+    "@types/node": "^26.6.12",
     "astro": "^7.5.3",
     "axe-core": "4.14.1",
     "jsdom": "31.3.0",
