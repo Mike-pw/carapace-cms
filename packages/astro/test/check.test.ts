@@ -34,8 +34,10 @@ const page = (body: string): string => `${frontmatter}\n# Opening hours\n\n${bod
 const bodyStarts = 8;
 
 const problemsIn = (source: string): Problem[] => checkPage(source, 'content/index.mdoc');
-/** The same, with no warning: an old block has one of its own on each use (block-grammar.test.ts). */
-const errors = (source: string): string[] => problemsIn(source).filter(({ level }) => level === 'error').map(({ line, message }) => `${line}: ${message}`);
+/** An old block is refused by name on each use (block-grammar.test.ts). Its own rules are still read, and these tests are about them. */
+const oldName = ({ message }: Problem): boolean => message.endsWith('is an old block. It no longer works.');
+/** The errors, with no warning and no old name. */
+const errors = (source: string): string[] => problemsIn(source).filter((each) => each.level === 'error' && !oldName(each)).map(({ line, message }) => `${line}: ${message}`);
 /** Every problem in a page, as `line: message`. */
 const found = (source: string): string[] => problemsIn(source).map(({ line, message }) => `${line}: ${message}`);
 
@@ -256,7 +258,7 @@ describe('alt text', () => {
   });
 
   test('the old media needs alt', () => {
-    const [problem, ...rest] = problemsIn(page('{% media src="./a.jpg" /%}\n')).filter(({ level }) => level === 'error');
+    const [problem, ...rest] = problemsIn(page('{% media src="./a.jpg" /%}\n')).filter((each) => each.level === 'error' && !oldName(each));
     expect(problem).toMatchObject({ line: bodyStarts, message: "'media' needs alt text." });
     expect(problem?.fix).toContain('decorative=true');
     expect(rest).toEqual([]);
@@ -592,7 +594,7 @@ describe('a file next to the page', () => {
 
   test('of the old media has to be a file its type loads', () => {
     const find = beside('./tour.mp4', './notes.pdf');
-    expect(checkPage(page('{% media src="./tour.mp4" alt="A tour" /%}\n'), 'content/index.mdoc', settingsFrom(), find).filter(({ level }) => level === 'error')).toMatchObject([
+    expect(checkPage(page('{% media src="./tour.mp4" alt="A tour" /%}\n'), 'content/index.mdoc', settingsFrom(), find).filter((each) => each.level === 'error' && !oldName(each))).toMatchObject([
       {
         line: bodyStarts,
         message: `'media' with type="image" loads a png, jpg, jpeg, webp, avif, gif or svg file. Got './tour.mp4'.`,

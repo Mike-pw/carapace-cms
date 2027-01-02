@@ -172,7 +172,8 @@ describe('in the check, the stylesheet and the script', () => {
   const said = (body: string): string[] =>
     checkPage(`---\ntitle: A page\ndescription: A page that holds one block, to read what the check says about it.\n---\n\n# A page\n\n${body}\n`, 'content/index.mdoc', settingsFrom(), () => ({ path: '', exists: true }))
       .filter(({ level }) => level === 'error')
-      .map(({ message }) => message);
+      .map(({ message }) => message)
+      .filter((message) => !message.endsWith('is an old block. It no longer works.'));
 
   test('section, grid and figure take reveal, and stat and the old stats take count', () => {
     expect(said('{% section reveal=true %}\nWords.\n{% /section %}')).toEqual([]);

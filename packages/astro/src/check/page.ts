@@ -639,11 +639,11 @@ export function checkPage(
         });
       }
 
-      // An old name is drawn as it always was until 1.0, and each use says what to write.
+      // An old name is an error, and each use says what to write in its place.
       const instead = registry[tag]?.replacedBy;
       if (instead !== undefined) {
         const now = renamedTags[tag];
-        warn(lineOf(node), now ? `'${tag}' is now '${now}'. The old name stops working in 1.0.` : `'${tag}' is an old block. It stops working in 1.0.`, instead);
+        error(lineOf(node), now ? `'${tag}' is now '${now}'. The old name no longer works.` : `'${tag}' is an old block. It no longer works.`, instead);
       }
 
       const { alt, decorative } = node.attributes;
